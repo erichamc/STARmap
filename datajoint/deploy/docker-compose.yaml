@@ -1,0 +1,68 @@
+# Kubernetes deployment for STARmap datajoint pipeline.
+#
+# The deployment consists many replicas of a computer (pod)
+# running two programs (containers):
+# 1. A prepublished Cloud Proxy container that makes a Cloud SQL
+#    instance look like it is available locally at 127.0.01:3306.
+#    Technially, it is more secure to run the Cloud Proxy than
+#    to connect directly via IP address.
+# 2. The users pipeline code, which is passed the database
+#    username and login via
+
+apiVersion: extensions/v1beta1
+kind: Deployment
+metadata:
+  name: ${TAG}-deploy
+  labels:
+    app: ${TAG}-deploy
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: ${TAG}-pod
+  template:
+    metadata:
+      labels:
+        app: ${TAG}-pod
+    spec:
+      volumes:
+      - name: datajoint-cloudsql-credentials
+        secret:
+          secretName: datajoint-cloudsql-credentials
+      - name: datajoint-gcs-credentials
+        secret:
+          secretName: datajoint-gcs-credentials
+      containers:
+      - name: ${TAG}
+        image: ${DOCKER_TAG}
+        env:
+        - name: DJ_USER
+          valueFrom:
+            secretKeyRef:
+              name: datajoint-db-login
+              key: username
+        - name: DJ_PASS
+          valueFrom:
+            secretKeyRef:
+              name: datajoint-db-login
+              key: password
+        - name: DJ_HOST
+          value: 127.0.0.1
+        - name: GOOGLE_APPLICATION_CREDENTIALS
+          value: /secrets/gcs/credentials.json
+        volumeMounts:
+          - name: datajoint-gcs-credentials
+            mountPath: /secrets/gcs
+            readOnly: true
+      - name: cloudsql-proxy
+        image: gcr.io/cloudsql-docker/gce-proxy:1.14
+        command: ["/cloud_sql_proxy",
+                  "-instances=${PROJECT_ID}:${ZONE}:${DATABASE_NAME}=tcp:3306",
+                  "-credential_file=/secrets/cloudsql/credentials.json"]
+        securityContext:
+          runAsUser: 2  # non-root user
+          allowPrivilegeEscalation: false
+        volumeMounts:
+          - name: datajoint-cloudsql-credentials
+            mountPath: /secrets/cloudsql
+            readOnly: true

@@ -1,0 +1,28 @@
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[dev-packages]
+pylint = "*"
+pytest = "*"
+v = {editable = true,version = "*"}
+
+[packages]
+flowdec = {extras = ["tf"],version = "*"}
+gcsfs = "*"
+google-cloud-logging = "*"
+h5py = "*"
+numba = "*"
+numpy = "*"
+pandas = "*"
+pyyaml = "*"
+scikit-image = "*"
+scipy = "*"
+tables = "*"
+tensorflow = "==1.14"
+tifffile = "*"
+trackpy = "*"
+
+[requires]
+python_version = "3.7"

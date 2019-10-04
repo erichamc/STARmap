@@ -1,0 +1,43 @@
+# Parameters of this job
+chn_base: 1  # Channel to base registration and histogram normalization against.
+
+# I/O locations
+data_dir: /Users/chrisroat/data
+out_dir: /Users/chrisroat/output  # Not needed for datajoint
+#data_dir: 'gs://starmap-dev/data'
+#out_dir: 'gs://starmap-dev/${USER}/output'
+
+# Dataset details
+dataset: 20190728_ofc204_A1_right
+barcode_file: '{data_dir}/barcodes/picky_ofc_merged204_5base_barcodes.csv'
+chn_to_dibase:
+  0: ['CT', 'AG', 'TC', 'GA']
+  1: ['GT', 'TG', 'AC', 'CA']
+  2: ['AT', 'CG', 'GC', 'TA']
+  3: ['TT', 'GG', 'CC', 'AA']
+
+# Deconvolution parameters
+deconv_iters: 30
+psf_set: 'fiji'
+psf_size: 8
+psf_file_list:
+  - '{data_dir}/psf/{psf_set}/PSF-Channel0-809nm-{psf_size}px.tif'
+  - '{data_dir}/psf/{psf_set}/PSF-Channel1-594nm-{psf_size}px.tif'
+  - '{data_dir}/psf/{psf_set}/PSF-Channel2-685nm-{psf_size}px.tif'
+  - '{data_dir}/psf/{psf_set}/PSF-Channel3-521nm-{psf_size}px.tif'
+
+# Datafile patterns
+raw_file_list:
+  - '{data_dir}/raw/{dataset}/{dataset}_F{fov:03}.ims'
+  - '{data_dir}/raw/{dataset}/{dataset}_1_F{fov:03}.ims'
+  - '{data_dir}/raw/{dataset}/{dataset}_2_F{fov:03}.ims'
+  - '{data_dir}/raw/{dataset}/{dataset}_3_F{fov:03}.ims'
+  - '{data_dir}/raw/{dataset}/{dataset}_4_F{fov:03}.ims'
+  - '{data_dir}/raw/{dataset}/{dataset}_5_F{fov:03}.ims'
+deconv_file_list:   # Not needed for datajoint
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_0_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_1_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_2_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_3_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_4_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_5_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
