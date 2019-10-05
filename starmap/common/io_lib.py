@@ -61,7 +61,7 @@ def read_psfs(filename_list):
     return np.stack([read_tiff(f) for f in filename_list])
 
 def read_tiff(filename):
-    with File(filename, 'rb') as f:
+    with File(filename, 'r') as f:
         return tifffile.imread(f)
 
 def read_imagej_tiff(filename):

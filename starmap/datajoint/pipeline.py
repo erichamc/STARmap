@@ -3,12 +3,11 @@
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import datajoint as dj
 
-import sys
-sys.path.append('../..')
-from common import featurization
-from common import io_lib
-from common import processing
-from common import registration
+from starmap.common import featurization
+from starmap.common import io_lib
+from starmap.common import processing
+from starmap.common import registration
+
 
 # TODO: Parameterize
 schema = dj.schema('dev_db', locals())

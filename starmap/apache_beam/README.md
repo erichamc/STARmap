@@ -7,18 +7,10 @@ separate, dependent steps that can be executed in parallel across multiple field
 
 ## Local execution
 
-To setup your environment:
-
-```sh
-cd apache_beam
-pipenv install  # Only needs to be done the first time
-pipenv shell
-```
-
 To run the pipeline:
 
 ```sh
-python run.py --param_file=../params/example_params.yaml --fov 45 46
+python starmap/apache_beam/run.py --param_file=starmap/params/example_params.yaml --fov 45 46
 ```
 
 ## Cluster execution

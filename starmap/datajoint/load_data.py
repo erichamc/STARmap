@@ -2,9 +2,8 @@ import logging
 import numpy as np
 import pipeline
 
-import sys
-sys.path.append('../..')
-from common import parameters
+from standalone.common import parameters
+
 
 def main(fov, rnd_base, chn_base,
          data_dir, out_dir,

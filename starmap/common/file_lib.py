@@ -8,9 +8,7 @@ def fs():
     global _GCS_FILE_SYSTEM
     if not _GCS_FILE_SYSTEM:
         import gcsfs
-        _GCS_FILE_SYSTEM = gcsfs.GCSFileSystem(
-            project='starmap-251322',
-            token='/Users/chrisroat/.config/gcloud/legacy_credentials/croat@stanford.edu/adc.json')
+        _GCS_FILE_SYSTEM = gcsfs.GCSFileSystem()
     return _GCS_FILE_SYSTEM
 
 

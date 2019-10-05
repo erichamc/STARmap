@@ -6,25 +6,7 @@ the processing is broken into separate steps.  The difference is that the depend
 are encoded via a database schema, rather than programatically.  This allows for very
 nice recording of data provenance and easy data & pipeline sharing.
 
-Install dependencies.
-
-```sh
-cd deps
-pipenv install
-pipenv shell
-cd ../app
-```
-
 ## Local execution
-
-Install dependencies.
-
-```sh
-cd deps
-pipenv install
-pipenv shell
-cd ../app
-```
 
 You also need to setup a [MySQL database](https://dev.mysql.com/doc/mysql-getting-started/en/)
 (or a MariaDB).  Once your DB is setup, create a user and grant them privileges to
@@ -58,60 +40,27 @@ belongs to which channel.
 To load the data:
 
 ```sh
-python load_data.py --param_file=../../params/example_params.yaml
+python starmap/datajoint/load_data.py --param_file=starmap/params/example_params.yaml
 ```
 
 The next step is to run the data pipeline.  The pipeline will ask the database for unprocessed
 data, and work on each new chunk it gets.
+
+```sh
+python starmap/datajoint/run.py
+```
+
 
 ## Cluster execution
 
 To deploy a pipeline on a cluster, several steps are necessary to package the
 code, setup credentials, configure a database connection, etc.
 
-### Necessary tools
-
-We will use the Google Cloud to run our processes.  You need to first install the
-[Google Cloud SDK](https://cloud.google.com/sdk/).
-
-The application will be packaged using [Docker](https://www.docker.com/), so first make sure
-to install it.
-
-Setting up environmental variables will be helpful below.  Make sure to bump
-up the version on the `DOCKER_TAG` variable when working with successive versions.
-
-```sh
-export PROJECT_ID=starmap-251322
-export TAG=${USER}-pipeline
-export DOCKER_TAG=gcr.io/${PROJECT_ID}/${TAG}:v1
-export REGION=us-central-1  # Cheap region
-export ZONE=us-central-1a  # Zone with GPUs
-export DATABASE_NAME=starmap-datajoint
-```
-
-### Google Cloud Setup
-
-It is handy to setup your gcloud environment with variables command that will
-be used across all your commands for authentication, billing, and job placement.
-
-```sh
-gcloud config configurations create starmap-dev
-gcloud config set account <your-google-account>
-gcloud config set project ${PROJECT_ID}
-gcloud config set compute/zone ${ZONE}
-gcloud auth configure-docker  # Sets up connection between docker/gcloud
-```
-
-If you switch to another enviornment, you can always switch back with:
-
-```sh
-gcloud config configurations activate starmap-dev
-```
 
 ### Database
 
-A Cloud SQL database has already been created called `starmap-datajoint`, which is in
-the environmental variable `DATABASE_NAME`.
+A Cloud SQL database has already been created called `starmap-datajoint`, on which
+you can create test databases.
 
 ### Credentials
 
@@ -131,18 +80,6 @@ resources, and we create two separate accounts, each of which can access one res
 use them below.  Go to "IAM & admin" > "Service Accounts", choose a service
 account, select "+ CREATE KEY", and download a JSON formatted key.  Do
 this for both accounts.
-
-### Packaging Code
-
-Build the Docker image of the the Pipeline.  Also push the image to the
-cloud so that we can create clusters using it.  The actual details of
-the image are in the [Dockerfile](Dockerfile).
-
-```sh
-# In the main directory with the Dockerfile, build the package and upload it to the Google Registry.
-docker build -t ${DOCKER_TAG} .
-docker push ${DOCKER_TAG}
-```
 
 ### Cluster Creation
 

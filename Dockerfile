@@ -15,14 +15,18 @@ ENV LANG C.UTF-8
 # Install basic python+pipenv environment.
 RUN apt-get update
 RUN apt-get install -y python3-pip python3.7
-RUN pip3 install --upgrade pip pipenv
+RUN python3.7 -m pip install --upgrade pip pipenv setuptools
 
-# Install python packages system-wide (no virtualenv)
-WORKDIR /deps
-ADD ./deps /deps
-RUN pipenv install --deploy --system
+# The next stanza is not technically needed, since the setup.py
+# call below will install dependencies.  However, it greatly
+# speeds up Dockerfile creation because it will be cached.
+# The setup.py command cannot be cached because it is called
+# after the `ADD ./starmap /starmap` command, which is often
+# changing.
+COPY ./Pipfile ./Pipfile.lock /
+WORKDIR /
+RUN pipenv --python 3.7 install --deploy --system
 
-# Install main pipeline application, and off we go.
+ADD . /app
 WORKDIR /app
-ADD ./app /app
-CMD ["python3", "run.py"]
+RUN python3.7 setup.py install

@@ -2,10 +2,10 @@
 chn_base: 1  # Channel to base registration and histogram normalization against.
 
 # I/O locations
-data_dir: /Users/chrisroat/data
-out_dir: /Users/chrisroat/output  # Not needed for datajoint
-#data_dir: 'gs://starmap-dev/data'
-#out_dir: 'gs://starmap-dev/${USER}/output'
+#data_dir: /Users/chrisroat/data
+#out_dir: /Users/chrisroat/output  # Not needed for datajoint
+data_dir: 'gs://starmap-dev/data'
+out_dir: 'gs://starmap-dev/output'  # TODO: needs to be parameterized.
 
 # Dataset details
 dataset: 20190728_ofc204_A1_right

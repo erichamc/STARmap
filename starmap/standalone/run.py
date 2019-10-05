@@ -1,13 +1,11 @@
 import argparse
 import logging
 
-import sys
-sys.path.append('..')
-from common import featurization
-from common import io_lib
-from common import parameters
-from common import processing
-from common import registration
+from starmap.common import featurization
+from starmap.common import io_lib
+from starmap.common import parameters
+from starmap.common import processing
+from starmap.common import registration
 
 
 def main(fov, data_dir, out_dir,
