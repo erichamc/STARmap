@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "9dec396166c8e543bf4cba9d64ee56e1af6f39620434d5bf8514124ecd6f7c3b"
+            "sha256": "561449e19203f6977977428dcf0d57946959313d322752b05319343748bd58e1"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -212,10 +212,9 @@
         },
         "fsspec": {
             "hashes": [
-                "sha256:578f05df294ebba4b7116cb49a4c2be04f6f1163c0615fbc3d5afd9dd329222e",
-                "sha256:5a1446e70d1a106e4b8086be5dd2dc13008b946fbdf8c3423f38442f7cdaede5"
+                "sha256:6531a5fa9ea6bf27a5180d225558a8a7aa5d7c3cbf7e8b146dd37ac699017937"
             ],
-            "version": "==0.5.1"
+            "version": "==0.5.2"
         },
         "future": {
             "hashes": [
@@ -231,11 +230,10 @@
         },
         "gcsfs": {
             "hashes": [
-                "sha256:3102a9c46312cac05ff695b60171afc042c238313d7c860c1a4ec34eb14f7cba",
-                "sha256:3b7d1039cee84082b8bc9c029b484d2874a45b8e06dbfcfcbce05c62fdda62c8"
+                "sha256:63e2ee5ec7c296dd851bac07c25ff7d53c7d9919adb3943799e05467e9a595c4"
             ],
             "index": "pypi",
-            "version": "==0.3.0"
+            "version": "==0.3.1"
         },
         "google-api-core": {
             "extras": [
@@ -440,10 +438,10 @@
         },
         "imageio": {
             "hashes": [
-                "sha256:1a2bbbb7cd38161340fa3b14d806dfbf914abf3ee6fd4592af2afb87d049f209",
-                "sha256:42e65aadfc3d57a1043615c92bdf6319b67589e49a0aae2b985b82144aceacad"
+                "sha256:1dd286bb607e32a5e8240a4782d1efd456ae191758737bf8ec54098ff2f003af",
+                "sha256:cfafaedf42bc8cdc7d45b0886b0e332932729492a6d04d46123a8f32f95c3583"
             ],
-            "version": "==2.5.0"
+            "version": "==2.6.0"
         },
         "ipython": {
             "hashes": [
@@ -911,10 +909,10 @@
         },
         "pytz": {
             "hashes": [
-                "sha256:26c0b32e437e54a18161324a2fca3c4b9846b74a8dccddd843113109e1116b32",
-                "sha256:c894d57500a4cd2d5c71114aaab77dbab5eabd9022308ce5ac9bb93a60a6f0c7"
+                "sha256:1c557d7d0e871de1f5ccd5833f60fb2550652da6be2693c1e02300743d21500d",
+                "sha256:b02c06db6cf09c12dd25137e563b31700d3b80fcc4ad23abb7a315f2789819be"
             ],
-            "version": "==2019.2"
+            "version": "==2019.3"
         },
         "pywavelets": {
             "hashes": [
@@ -1104,14 +1102,6 @@
                 "sha256:1d6d69ce66211143803fbc56652b41d73b4a400a2891d7bf7a1cdf4c02de613b"
             ],
             "version": "==1.1.0"
-        },
-        "tifffile": {
-            "hashes": [
-                "sha256:30726441bcdc7b61c664152b8cb45000f4a0458d1b338ddfcf747c67d44fe5d8",
-                "sha256:82c5c72de4dc19cc7011e4e8c45492e17121bd02cfa98c015ddd2a83e36f09bc"
-            ],
-            "index": "pypi",
-            "version": "==2019.7.26"
         },
         "tqdm": {
             "hashes": [
@@ -1388,10 +1378,9 @@
         },
         "fsspec": {
             "hashes": [
-                "sha256:578f05df294ebba4b7116cb49a4c2be04f6f1163c0615fbc3d5afd9dd329222e",
-                "sha256:5a1446e70d1a106e4b8086be5dd2dc13008b946fbdf8c3423f38442f7cdaede5"
+                "sha256:6531a5fa9ea6bf27a5180d225558a8a7aa5d7c3cbf7e8b146dd37ac699017937"
             ],
-            "version": "==0.5.1"
+            "version": "==0.5.2"
         },
         "future": {
             "hashes": [
@@ -1407,11 +1396,10 @@
         },
         "gcsfs": {
             "hashes": [
-                "sha256:3102a9c46312cac05ff695b60171afc042c238313d7c860c1a4ec34eb14f7cba",
-                "sha256:3b7d1039cee84082b8bc9c029b484d2874a45b8e06dbfcfcbce05c62fdda62c8"
+                "sha256:63e2ee5ec7c296dd851bac07c25ff7d53c7d9919adb3943799e05467e9a595c4"
             ],
             "index": "pypi",
-            "version": "==0.3.0"
+            "version": "==0.3.1"
         },
         "google-api-core": {
             "extras": [
@@ -1616,10 +1604,10 @@
         },
         "imageio": {
             "hashes": [
-                "sha256:1a2bbbb7cd38161340fa3b14d806dfbf914abf3ee6fd4592af2afb87d049f209",
-                "sha256:42e65aadfc3d57a1043615c92bdf6319b67589e49a0aae2b985b82144aceacad"
+                "sha256:1dd286bb607e32a5e8240a4782d1efd456ae191758737bf8ec54098ff2f003af",
+                "sha256:cfafaedf42bc8cdc7d45b0886b0e332932729492a6d04d46123a8f32f95c3583"
             ],
-            "version": "==2.5.0"
+            "version": "==2.6.0"
         },
         "importlib-metadata": {
             "hashes": [
@@ -2161,11 +2149,11 @@
         },
         "pytest": {
             "hashes": [
-                "sha256:13c1c9b22127a77fc684eee24791efafcef343335d855e3573791c68588fe1a5",
-                "sha256:d8ba7be9466f55ef96ba203fc0f90d0cf212f2f927e69186e1353e30bc7f62e5"
+                "sha256:7e4800063ccfc306a53c461442526c5571e1462f61583506ce97e4da6a1d88c8",
+                "sha256:ca563435f4941d0cb34767301c27bc65c510cb82e90b9ecf9cb52dc2c63caaa0"
             ],
             "index": "pypi",
-            "version": "==5.2.0"
+            "version": "==5.2.1"
         },
         "python-dateutil": {
             "hashes": [
@@ -2176,10 +2164,10 @@
         },
         "pytz": {
             "hashes": [
-                "sha256:26c0b32e437e54a18161324a2fca3c4b9846b74a8dccddd843113109e1116b32",
-                "sha256:c894d57500a4cd2d5c71114aaab77dbab5eabd9022308ce5ac9bb93a60a6f0c7"
+                "sha256:1c557d7d0e871de1f5ccd5833f60fb2550652da6be2693c1e02300743d21500d",
+                "sha256:b02c06db6cf09c12dd25137e563b31700d3b80fcc4ad23abb7a315f2789819be"
             ],
-            "version": "==2019.2"
+            "version": "==2019.3"
         },
         "pywavelets": {
             "hashes": [
@@ -2383,7 +2371,6 @@
                 "sha256:30726441bcdc7b61c664152b8cb45000f4a0458d1b338ddfcf747c67d44fe5d8",
                 "sha256:82c5c72de4dc19cc7011e4e8c45492e17121bd02cfa98c015ddd2a83e36f09bc"
             ],
-            "index": "pypi",
             "version": "==2019.7.26"
         },
         "tqdm": {

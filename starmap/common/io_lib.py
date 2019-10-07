@@ -1,10 +1,11 @@
 import csv
+import io
 import logging
 import os
 
 import h5py
 import numpy as np
-import tifffile
+import skimage
 
 from .file_lib import File
 from .file_lib import makedirs as _makedirs
@@ -61,12 +62,11 @@ def read_psfs(filename_list):
     return np.stack([read_tiff(f) for f in filename_list])
 
 def read_tiff(filename):
-    with File(filename, 'r') as f:
-        return tifffile.imread(f)
+    with File(filename, 'rb') as f:
+        return skimage.io.imread(f, plugin='tifffile')
 
 def read_imagej_tiff(filename):
-    with File(filename, 'rb') as f:
-        data_imagej = tifffile.imread(f)
+    data_imagej = read_tiff(filename)
 
     assert len(data_imagej.shape) == 4, 'read_tiff only reads 4-d images'
     sz, sc, sy, sx = data_imagej.shape
@@ -85,6 +85,13 @@ def write_imagej_tiff(data, filename):
     for z in range(sz):
         for c in range(sc):
             data_imagej[z, c] = data[c, z]
-    os.makedirs(os.path.dirname(filename), exist_ok=True)
+
+    # Tiff file writing requires seeks, which are not allowed on the file objects created by the
+    # gcsfs library in write mode.  Instead, write to in-memory buffer and then stream to file.
+    bytes_io = io.BytesIO()
+    skimage.io.imsave(bytes_io, data_imagej, plugin='tifffile', imagej=True)
+    bytes_io.seek(0)  # Need to rewind buffer to the start
+
+    makedirs(os.path.dirname(filename), exist_ok=True)
     with File(filename, 'wb') as f:
-        tifffile.imwrite(f, data_imagej, imagej=True)
+        f.write(bytes_io.read())

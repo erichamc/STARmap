@@ -37,7 +37,6 @@ setuptools.setup(
         'scipy',
         'tables',
         'tensorflow==1.14',
-        'tifffile',
         'trackpy',
     ],
     extras_require={
