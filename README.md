@@ -87,3 +87,16 @@ image will be based on the current state of your repository.
 docker build -t ${DOCKER_TAG} .
 docker push ${DOCKER_TAG}
 ```
+
+In order to run the container on a Google Cloud instance, use the following
+command.  The privileged mode is need to mount Google Cloud Storage to
+the filesystem.
+
+```sh
+gcloud compute instances create-with-container starmap \
+   --container-image ${DOCKER_TAG} \
+   --container-restart-policy=on-failure \
+   --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+   --scopes=storage-full \
+   --container-privileged
+```

@@ -2,8 +2,8 @@
 chn_base: 1  # Channel to base registration and histogram normalization against.
 
 # I/O locations
-data_dir: starmap-dev/data
-out_dir: starmap-dev/output  # Not needed for datajoint
+data_dir: /starmap-dev/data
+out_dir: /starmap-dev/output  # Not needed for datajoint
 
 # Dataset details
 dataset: 20190728_ofc204_A1_right
