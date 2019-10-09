@@ -17,7 +17,7 @@ def extract_features(data):
     logging.info('Extracting features')
     # Extract from round 0.  Extract each channel individually to avoid overcrowding.
     # TODO: parameterize
-    df_features = tp.batch(data[0], diameter=(3,5,5), minmass=None, separation=(2,4,4), engine='numba')
+    df_features = tp.batch(data[0], diameter=(3,5,5), processes='auto', minmass=None, separation=(2,4,4), engine='numba')
     logging.info('  Total features: %s', len(df_features.index))
     if not len(df_features.index):
         raise RuntimeError('Feature extraction failed')

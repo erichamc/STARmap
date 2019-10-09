@@ -6,17 +6,11 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
-pylint = "*"
-pytest = "*"
-starmap = {editable = true,extras = ["apache-beam", "datajoint"],path = "."}
-v = {editable = true,version = "*"}
+starmap = {editable = true,path = "."}
 
 [packages]
-apache-beam = {extras = ["gcp"],version = "*"}
 cython = "*"
-datajoint = "*"
-flowdec = {extras = ["tf"],version = "*"}
-gcsfs = "*"
+flowdec = {extras = ["tf_gpu"],version = "*"}
 google-cloud-logging = "*"
 google-cloud-storage = "*"
 h5py = "*"
@@ -28,8 +22,8 @@ pyyaml = "*"
 scikit-image = "*"
 scipy = "*"
 tables = "*"
-tensorflow = "==1.14"
-trackpy = "*"
+tensorflow-gpu = "==1.14.0"
+trackpy = "==0.4.2rc2"
 
 [requires]
-python_version = "3.7"
+python_version = "3.6"

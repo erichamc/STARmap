@@ -57,7 +57,7 @@ up the version on the `DOCKER_TAG` variable when working with successive version
 ```sh
 export PROJECT_ID=starmap-251322
 export CONTAINER_NAME=starmap
-export DOCKER_TAG=gcr.io/${PROJECT_ID}/${CONTAINER_NAME}:v1
+export DOCKER_TAG=gcr.io/${PROJECT_ID}/${CONTAINER_NAME}:v2
 export REGION=us-central-1  # Cheap region
 export ZONE=us-central-1a  # Zone with GPUs
 ```
@@ -88,15 +88,18 @@ docker build -t ${DOCKER_TAG} .
 docker push ${DOCKER_TAG}
 ```
 
-In order to run the container on a Google Cloud instance, use the following
-command.  The privileged mode is need to mount Google Cloud Storage to
-the filesystem.
-
 ```sh
-gcloud compute instances create-with-container starmap \
-   --container-image ${DOCKER_TAG} \
-   --container-restart-policy=on-failure \
-   --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
-   --scopes=storage-full \
-   --container-privileged
+gcloud container clusters create starmap-cluster \
+    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+    --scopes=storage-full \
+    --num-nodes 1 \
+    --machine-type=n1-standard-4 \
+    --accelerator type=nvidia-tesla-k80
+
+kubectl apply -f https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/nvidia-driver-installer/cos/daemonset-preloaded.yaml
+
+kubectl run starmap \
+    --image=${DOCKER_TAG} \
+    --limits="nvidia.com/gpu=1" \
+    --rm -it -- /bin/bash
 ```

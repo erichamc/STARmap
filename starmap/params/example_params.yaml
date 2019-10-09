@@ -2,8 +2,8 @@
 chn_base: 1  # Channel to base registration and histogram normalization against.
 
 # I/O locations
-data_dir: /starmap-dev/data
-out_dir: /starmap-dev/output  # Not needed for datajoint
+data_dir: gs://starmap-dev/data
+out_dir: gs://starmap-dev/output  # Not needed for datajoint
 
 # Dataset details
 dataset: 20190728_ofc204_A1_right
@@ -28,14 +28,14 @@ psf_file_list:
 raw_file_list:
   - '{data_dir}/raw/{dataset}/{dataset}_F{fov:03}.ims'
   - '{data_dir}/raw/{dataset}/{dataset}_1_F{fov:03}.ims'
-  - '{data_dir}/raw/{dataset}/{dataset}_2_F{fov:03}.ims'
-  - '{data_dir}/raw/{dataset}/{dataset}_3_F{fov:03}.ims'
-  - '{data_dir}/raw/{dataset}/{dataset}_4_F{fov:03}.ims'
-  - '{data_dir}/raw/{dataset}/{dataset}_5_F{fov:03}.ims'
+  # - '{data_dir}/raw/{dataset}/{dataset}_2_F{fov:03}.ims'
+  # - '{data_dir}/raw/{dataset}/{dataset}_3_F{fov:03}.ims'
+  # - '{data_dir}/raw/{dataset}/{dataset}_4_F{fov:03}.ims'
+  # - '{data_dir}/raw/{dataset}/{dataset}_5_F{fov:03}.ims'
 deconv_file_list:   # Not needed for datajoint
   - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_0_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
   - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_1_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
-  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_2_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
-  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_3_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
-  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_4_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
-  - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_5_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  # - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_2_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  # - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_3_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  # - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_4_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'
+  # - '{out_dir}/deconv/{dataset}/{dataset}_F{fov:03}_5_psf{psf_set}_size{psf_size}_iter{deconv_iters}.tiff'

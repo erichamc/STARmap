@@ -15,16 +15,14 @@ setuptools.setup(
     packages=setuptools.find_packages(),
     classifiers=[
         'Development Status :: 1 - Planning',
-        'Programming Language :: Python :: 3.7',
+        'Programming Language :: Python :: 3.6',
         'Operating System :: OS Independent',
     ],
-    python_requires='>=3.7',
+    python_requires='>=3.6',
     # NOTE: Should be kept in sync with Pipfile
     install_requires=[
         'cython',
-        'datajoint',
-        'flowdec[tf]',
-        'gcsfs',
+        'flowdec[tf_gpu]',
         'google-cloud-logging',
         'google-cloud-storage',
         'h5py',
@@ -36,8 +34,8 @@ setuptools.setup(
         'scikit-image',
         'scipy',
         'tables',
-        'tensorflow==1.14',
-        'trackpy',
+        'tensorflow-gpu==1.14',
+        'trackpy==0.4.2rc2',
     ],
     extras_require={
         'apache-beam': ['apache-beam[gcp]'],
