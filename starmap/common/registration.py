@@ -1,5 +1,6 @@
 import logging
 
+import dask.array as da
 import numpy as np
 from numpy import fft  # from scipy import fft
 import pandas as pd
@@ -15,16 +16,26 @@ def register(data, chn_base):
     data_reg = full_reg(data_eq, df_chn, df_rnd)
     return df_chn, df_rnd, data_reg
 
+
 def equalize(data, chn_base):
-    data_eq = np.zeros_like(data)
-    for rnd in range(data.shape[0]):
-        logging.info('Equalizing histograms in round %s', rnd)
-        for chn in range(data.shape[1]):
-            if chn == chn_base:
-                data_eq[rnd][chn] = data[rnd][chn]
-            else:
-                data_eq[rnd][chn] = transform.match_histograms(data[rnd][chn], data[rnd][chn_base])
-    return data_eq
+    """For each round, equalize every channel's histogram to the base channel's histogram."""
+
+    # Parallel implementation, using dask arrays.
+    def equalize_block(ar, block_id=None):
+        chn = block_id[1]
+        if chn == chn_base:
+            return ar
+        rnd = block_id[0]
+        return transform.match_histograms(ar, data[rnd:rnd+1, chn_base:chn_base+1])
+
+    # Chunk data to round+channel granularity.
+    chunks = [1, 1] + list(data.shape[2:]) 
+    data_eq_da = da.from_array(data, chunks=chunks)
+
+    # Map the computation over each of the chunks.
+    result = data_eq_da.map_blocks(equalize_block, dtype=data.dtype)
+    return result.compute()
+
 
 def chn_reg(data):
     data_list = []

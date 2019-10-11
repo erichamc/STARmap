@@ -7,6 +7,10 @@ verify_ssl = true
 
 [dev-packages]
 starmap = {editable = true,path = "."}
+v = {editable = true,version = "*"}
+pylint = "*"
+pytest = "*"
+pytest-xdist = "*"
 
 [packages]
 cython = "*"
@@ -24,6 +28,7 @@ scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
 trackpy = "==0.4.2rc2"
+dask = {extras = ["array"],version = "*"}
 
 [requires]
 python_version = "3.6"
