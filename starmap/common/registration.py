@@ -16,6 +16,15 @@ def register(data, chn_base):
     data_reg = full_reg(data_eq, df_chn, df_rnd)
     return df_chn, df_rnd, data_reg
 
+def register_list(data_list):
+    """Using first image as a base, register subsequent data items using 3-d translations."""
+    df_data = []
+    data_fft_base = fft.fftn(data_list[0])
+    for index in range(1, len(data_list)):
+        data_fft = fft.fftn(data_list[index])
+        reg_shift, error, diffphase = feature.register_translation(data_fft_base, data_fft, upsample_factor=10, space='fourier')
+        df_data.append((index, reg_shift, error, diffphase))
+    return pd.DataFrame(df_data, columns=['index', 'reg_shift', 'error', 'diffphase'])
 
 def equalize(data, chn_base):
     """For each round, equalize every channel's histogram to the base channel's histogram."""
