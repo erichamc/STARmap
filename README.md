@@ -59,7 +59,7 @@ export PROJECT_ID=starmap-251322
 export CONTAINER_NAME=starmap
 export DOCKER_TAG=gcr.io/${PROJECT_ID}/${CONTAINER_NAME}:v2
 export REGION=us-central-1  # Cheap region
-export ZONE=us-central-1a  # Zone with GPUs
+export ZONE=us-central-1c  # Zone with K80 GPUs that seem available
 ```
 
 It is handy to setup your gcloud environment with variables command that will
@@ -89,15 +89,21 @@ docker push ${DOCKER_TAG}
 ```
 
 ```sh
+# Start cluster of nodes
 gcloud container clusters create starmap-cluster \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full \
-    --num-nodes 1 \
+    --num-nodes 2 \
     --machine-type=n1-standard-4 \
     --accelerator type=nvidia-tesla-k80
 
+# Add nvidia drivers
 kubectl apply -f https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/nvidia-driver-installer/cos/daemonset-preloaded.yaml
 
+# Check that the nvidia drivers are installed (everything Running)
+kubectl get pods -n kube-system
+
+# Test out the container directly from command line
 kubectl run starmap \
     --image=${DOCKER_TAG} \
     --limits="nvidia.com/gpu=1" \
