@@ -1,45 +1,66 @@
 #!/bin/bash
 set -e
 
-proj=20190716_ofc36_thinsection
-bindir=~/bin
-datadir=/mnt/ssd/data/raw
+usage() { echo "Usage: $0 bin_dir xml_base"; exit 1; }
 
-projin=${proj}.xml
-proj1=${proj}_FirstStep.xml
-projout=${proj}_Out.xml
-stitched=${proj}_StichedImage.ims
-metadata=${proj}_F00.ims
+[ $# == 2 ] || usage
 
-cd ${datadir}/${proj}
+bin_dir="${1}"
+xml_base="${2}"
+script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 
-# ${bindir}/terastitcher \
-#     -1 \
-#     --imin_channel=0 \
-#     --projin="${projin}" \
-#     --projout="${proj1}" \
-#     --volin_plugin="TiledXY|3Dseries" \
-#     --imout_depth=16 \
-#     --imin_plugin=IMS_HDF5
+data_dir="$(dirname ${xml_base})"
+cd "${data_dir}"
 
-# ${bindir}/terastitcher \
-#     --imin_channel=0 \
-#     --volin_plugin="TiledXY|3Dseries" \
-#     --imin_plugin=IMS_HDF5 \
-#     --projin="${proj1}" \
-#     --projout="${projout}" \
-#     --threshold=0.6 \
-#     -2 -3 -4 -5 \
-#     --sH=24 \
-#     --sV=24 \
-#     --sD=1
+for xml_orig in ${xml_base}{_?,}.xml; do
 
-# rm -f ${stitched}
+    xml_orig="$(basename ${xml_orig})"
+    echo "Working on ${xml_orig}"
 
-# ${bindir}/teraconverter \
-#     -s="${projout}" \
-#     -d="${stitched}" \
-#     --imin_plugin=IMS_HDF5 \
-#     --sfmt="TIFF (unstitched, 3D)" \
-#     --dfmt="HDF5 (Imaris IMS)" \
-#     --mdata_fname="${metadata}"
+    xml="${xml_orig%.xml}_flip.xml"
+
+    python ${script_dir}/flip_xml.py --input ${xml_orig} --output ${xml}
+
+    xml_intermediate="${xml%.xml}_FirstStep.xml"
+    xml_final="${xml%.xml}_Out.xml"
+    stitched_img="${xml%.xml}_StitchedImage.ims"
+    mdata_bin="${dir}/mdata.bin"
+
+    metadata_img="${xml_orig%.xml}_F00.ims"
+
+    rm -f \
+        "${xml_intermediate}" \
+        "${xml_final}" \
+        "${stitched_img}" \
+        "${mdata_bin}"
+
+    ${bin_dir}/terastitcher \
+        -1 \
+        --projin="${xml}" \
+        --projout="${xml_intermediate}" \
+        --imin_channel=0 \
+        --imin_plugin=IMS_HDF5 \
+        --volin_plugin="TiledXY|3Dseries" \
+        --imout_depth=16
+
+    ${bin_dir}/terastitcher \
+        -2 -3 -4 -5 \
+        --projin="${xml_intermediate}" \
+        --projout="${xml_final}" \
+        --imin_channel=0 \
+        --imin_plugin=IMS_HDF5 \
+        --volin_plugin="TiledXY|3Dseries" \
+        --threshold=0.6 \
+        --sH=24 \
+        --sV=24 \
+        --sD=1
+
+    ${bin_dir}/teraconverter \
+        --imin_plugin=IMS_HDF5 \
+        -s="${xml_final}" \
+        -d="${stitched_img}" \
+        --sfmt="TIFF (unstitched, 3D)" \
+        --dfmt="HDF5 (Imaris IMS)" \
+        --mdata_fname="${metadata_img}"
+
+done

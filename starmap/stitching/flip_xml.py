@@ -51,11 +51,11 @@ if __name__ == '__main__':
                         level=logging.INFO)
     parser = argparse.ArgumentParser(description='Fix-up the microscope XML files')
     group = parser.add_argument_group('Required named arguments')
-    group.add_argument('--input_filename', type=str, help='Name of existing XML filename that needs flipping')
-    group.add_argument('--output_filename', type=str, help='Name of output XML filename with flipped traversal')
+    group.add_argument('--input', type=str, help='Name of existing XML filename that needs flipping')
+    group.add_argument('--output', type=str, help='Name of output XML filename with flipped traversal')
     args = parser.parse_args()
 
-    with open(args.input_filename) as f:
+    with open(args.input) as f:
         data = flip(f.read())
-    with open(args.output_filename, 'w') as f:
+    with open(args.output, 'w') as f:
         f.write(data)
