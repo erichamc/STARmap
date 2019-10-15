@@ -12,7 +12,7 @@ def read_barcode_file(filename):
     with CachedFile(filename, 'r') as cf:
         return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cf)]
 
-def read_raw_ims(filename_list):
+def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('Reading in raw IMS files')
     data_list = []
     for filename in filename_list:
@@ -26,16 +26,17 @@ def read_raw_ims(filename_list):
                 # TODO: This is likely true for x/y-extent.
                 z_bytes = hf['DataSetInfo/Image'].attrs['Z']
                 z_max = int(z_bytes.tostring())
+                slices = (slice(0,z_max), xy_slice, xy_slice)
 
                 chn_list = []
-                while True:  # Read all channels
+                while chn_max is None or len(chn_list) < chn_max:  # Read all channels
                     chn = len(chn_list)
                     name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
                     try:
                         img = hf[name]
                     except KeyError:
                         break
-                    img = img[0:z_max,:,:]
+                    img = img[slices]
                     chn_list.append(img)
         data_list.append(np.stack(chn_list))
     result = np.stack(data_list)

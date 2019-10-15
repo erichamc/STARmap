@@ -14,10 +14,12 @@ pytest-xdist = "*"
 
 [packages]
 cython = "*"
+dask = {extras = ["array"],version = "*"}
 flowdec = {extras = ["tf_gpu"],version = "*"}
 google-cloud-logging = "*"
 google-cloud-storage = "*"
 h5py = "*"
+mahotas = "*"
 numba = "*"
 numpy = "*"
 pandas = "*"
@@ -28,7 +30,6 @@ scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
 trackpy = "==0.4.2rc2"
-dask = {extras = ["array"],version = "*"}
 
 [requires]
 python_version = "3.6"

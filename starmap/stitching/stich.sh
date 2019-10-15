@@ -18,21 +18,21 @@ for xml_orig in ${xml_base}{_?,}.xml; do
     echo "Working on ${xml_orig}"
 
     xml="${xml_orig%.xml}_flip.xml"
-
-    python ${script_dir}/flip_xml.py --input ${xml_orig} --output ${xml}
-
     xml_intermediate="${xml%.xml}_FirstStep.xml"
     xml_final="${xml%.xml}_Out.xml"
     stitched_img="${xml%.xml}_StitchedImage.ims"
-    mdata_bin="${dir}/mdata.bin"
+    mdata_bin="mdata.bin"
 
     metadata_img="${xml_orig%.xml}_F00.ims"
 
     rm -f \
+        "${xml}" \
         "${xml_intermediate}" \
         "${xml_final}" \
         "${stitched_img}" \
         "${mdata_bin}"
+
+    python ${script_dir}/flip_xml.py --input ${xml_orig} --output ${xml}
 
     ${bin_dir}/terastitcher \
         -1 \
@@ -62,5 +62,4 @@ for xml_orig in ${xml_base}{_?,}.xml; do
         --sfmt="TIFF (unstitched, 3D)" \
         --dfmt="HDF5 (Imaris IMS)" \
         --mdata_fname="${metadata_img}"
-
 done
