@@ -2,11 +2,8 @@ import argparse
 import logging
 import os
 
-from starmap.common import io_lib
-
-from matplotlib import colors
-
 import mahotas
+from matplotlib import colors
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy import ndimage
@@ -15,6 +12,8 @@ from skimage import exposure
 from skimage import filters
 from skimage import io
 from skimage import morphology
+
+from starmap.common import io_lib
 
 
 def main():
@@ -39,7 +38,7 @@ def main():
     logging.info('Filtering')
     filtered = ndimage.median_filter(rescaled, size=filter_size) if filter_size else rescaled
     logging.info('Smoothing')
-    smoothed = ndimage.gaussian_filter(threshold, sigma=smoothing_size) if smoothing_size else filtered
+    smoothed = ndimage.gaussian_filter(filtered, sigma=smoothing_size) if smoothing_size else filtered
     logging.info('Thresholding')
     threshold = filters.threshold_otsu(smoothed)
     thresholded = smoothed >= threshold
@@ -56,7 +55,7 @@ def main():
     logging.info('Watershed - regmax')
     maxima = mahotas.morph.regmax(distances, Bc=Bc)
     logging.info('Watershed - label')
-    spots, n_spots = mahotas.label(maxima, Bc=Bc)
+    spots, unused_n_spots = mahotas.label(maxima, Bc=Bc)
     surface = (distances.max() - distances)
     logging.info('Watershed - watershed')
     areas = mahotas.cwatershed(surface, spots)
@@ -84,7 +83,6 @@ def main():
     io.imsave(f'{prefix}.tiff', output, imagej=True)
     io.imsave(f'{prefix}_colored.tiff', (65535*colored).astype(np.int16))
     logging.info('Done')
-
 
     # h5_file = f'{full_out_dir}/data_{fov}.h5'
 
