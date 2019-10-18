@@ -43,6 +43,26 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('  Shape: %s', result.shape)
     return result
 
+def read_ims(filename):
+    logging.info(f'Reading in raw IMS file: {filename}')
+    with h5py.File(filename, 'r') as hf:
+        # IMS files are padded with empty z-slices.  Need to find the
+        # actual z-extent from the metadata.
+        # TODO: This is likely true for x/y-extent, as well!
+        z_bytes = hf['DataSetInfo/Image'].attrs['Z']
+        z_max = int(z_bytes.tostring())
+        chn_list = []
+        while True: 
+            chn = len(chn_list)
+            name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
+            try:
+                img = hf[name]
+            except KeyError:
+                break
+            img = img[:z_max]
+            chn_list.append(img)
+    return np.stack(chn_list)
+
 def read_deconv(filename_list):
     return np.stack([read_imagej_tiff(f) for f in filename_list])
 

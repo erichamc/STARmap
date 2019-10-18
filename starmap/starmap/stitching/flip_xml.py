@@ -18,6 +18,9 @@ import logging
 import numpy as np
 import re
 import string
+from xml.etree import ElementTree
+
+import numpy as np
 
 
 def flip_file(fin, fout):
@@ -27,29 +30,45 @@ def flip_file(fin, fout):
         f.write(data)
 
 def flip(data):
-    logging.warning('Using hardcoded 4x3 pattern - get pattern from xml file directly!')
-    mat_in = np.array([
-        [11, 6, 5, 0],
-        [10, 7, 4, 1],
-        [9, 8, 3, 2],
-    ])
+    mat_in = extract_layout(data)
     mat_out = np.flip(mat_in)  # Flips all axes.
 
-    # Intermediate placeholder values for the filenames.  We need this for doing swaps.
-    # 'aa', 'ab', 'ac', ..., 'zz'
-    placeholders = [''.join(e) for e in itertools.product(string.ascii_lowercase, repeat=2)]
+    mapping = {i: j for i, j in zip(mat_in.ravel(), mat_out.ravel())}
+    return update_fields(data, mapping)
 
-    # in_fov --> placeholder --> out_fov
-    mapping = [(f'F{i:02}.ims', f'F{p}.ims', f'F{j:02}.ims')
-               for i, p, j in zip(mat_in.ravel(), placeholders, mat_out.ravel())]
+def extract_layout(terastitcher_xml):
+    """Return the layout of the fields as a 2d numpy matrix"""
+    root = ElementTree.fromstring(terastitcher_xml)
 
-    for k, v, _ in mapping:
-        data = data.replace(k, v)
-    for _, k, v in mapping:
-        data = data.replace(k, v)
+    dims = root.find('dimensions')
+    ncols = int(dims.attrib['stack_columns'])
+    nrows = int(dims.attrib['stack_rows'])
+    nslices = int(dims.attrib['stack_slices'])
+    assert nslices == -1
 
-    return data
+    matrix = np.full((nrows, ncols), -1, dtype=np.int)
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        img = stack.attrib['IMG_REGEX']
+        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+        field = field_search.group('field')
+        col = int(stack.attrib['COL'])
+        row = int(stack.attrib['ROW'])
+        matrix[row, col] = field
+    return matrix
 
+def update_fields(terastitcher_xml, mapping):
+    """Remap the image field names."""
+    tree = ElementTree.fromstring(terastitcher_xml)
+    root = tree.getroot()
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        img = stack.attrib['IMG_REGEX']
+        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+        field = field_search.group('field')
+        new_field = mapping[field]
+        img.replace(f'_F{field:02}.ims', f'_F{new_field:02}.ims')
+    return ElementTree.tostring(root)
 
 if __name__ == '__main__':
     logging.basicConfig(format='%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s',
