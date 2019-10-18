@@ -1,0 +1,18 @@
+[
+    {
+      "origin": [
+        "http://localhost:80",
+        "http://localhost:8080",
+        "http://localhost:8081",
+        "http://localhost:8082",
+        "http://localhost:8888",
+        "http://localhost:8889",
+        "https://neuroglancer-demo.appspot.com",
+        "http://35.223.143.48",
+        "https://35.223.143.48"
+      ],
+      "responseHeader": ["Content-Type"],
+      "method": ["GET", "HEAD"],
+      "maxAgeSeconds": 10
+    }
+]
