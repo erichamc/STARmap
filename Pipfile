@@ -30,6 +30,7 @@ scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
 trackpy = "==0.4.2rc2"
+datajoint = "*"
 
 [requires]
 python_version = "3.6"

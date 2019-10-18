@@ -20,6 +20,12 @@ import re
 import string
 
 
+def flip_file(fin, fout):
+    with open(fin) as f:
+        data = flip(f.read())
+    with open(fout, 'w') as f:
+        f.write(data)
+
 def flip(data):
     logging.warning('Using hardcoded 4x3 pattern - get pattern from xml file directly!')
     mat_in = np.array([
@@ -55,7 +61,4 @@ if __name__ == '__main__':
     group.add_argument('--output', type=str, help='Name of output XML filename with flipped traversal')
     args = parser.parse_args()
 
-    with open(args.input) as f:
-        data = flip(f.read())
-    with open(args.output, 'w') as f:
-        f.write(data)
+    flip_file(args.input, args.output)
