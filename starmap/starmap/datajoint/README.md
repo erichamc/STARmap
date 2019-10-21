@@ -165,12 +165,12 @@ Do not forget to teardown the cluster when you are done:
 gcloud container clusters delete ${TAG}-cluster
 ```
 
-# STARTING OVER
+## STARTING OVER
 
 ```bash
 gcloud compute instances create-with-container starmap \
     --container-image=${DOCKER_TAG} \
-    --tags worker
+    --tags worker \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
     --container-env-file=env/worker.env \
