@@ -164,3 +164,16 @@ Do not forget to teardown the cluster when you are done:
 ```sh
 gcloud container clusters delete ${TAG}-cluster
 ```
+
+# STARTING OVER
+
+```bash
+gcloud compute instances create-with-container starmap \
+    --container-image=${DOCKER_TAG} \
+    --tags worker
+    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+    --scopes=storage-full,sql-admin \
+    --container-env-file=env/worker.env \
+    --machine-type=n1-highmem-4 \
+    --accelerator type=nvidia-tesla-k80 \
+```

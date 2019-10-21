@@ -32,14 +32,12 @@ def flip_file(fin, fout):
 def flip(data):
     mat_in = extract_layout(data)
     mat_out = np.flip(mat_in)  # Flips all axes.
-
     mapping = {i: j for i, j in zip(mat_in.ravel(), mat_out.ravel())}
     return update_fields(data, mapping)
 
 def extract_layout(terastitcher_xml):
     """Return the layout of the fields as a 2d numpy matrix"""
     root = ElementTree.fromstring(terastitcher_xml)
-
     dims = root.find('dimensions')
     ncols = int(dims.attrib['stack_columns'])
     nrows = int(dims.attrib['stack_rows'])
@@ -51,7 +49,7 @@ def extract_layout(terastitcher_xml):
     for stack in stacks:
         img = stack.attrib['IMG_REGEX']
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field = field_search.group('field')
+        field = int(field_search.group('field'))
         col = int(stack.attrib['COL'])
         row = int(stack.attrib['ROW'])
         matrix[row, col] = field
@@ -59,16 +57,15 @@ def extract_layout(terastitcher_xml):
 
 def update_fields(terastitcher_xml, mapping):
     """Remap the image field names."""
-    tree = ElementTree.fromstring(terastitcher_xml)
-    root = tree.getroot()
+    root = ElementTree.fromstring(terastitcher_xml)
     stacks = root.find('STACKS')
     for stack in stacks:
         img = stack.attrib['IMG_REGEX']
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field = field_search.group('field')
+        field = int(field_search.group('field'))
         new_field = mapping[field]
-        img.replace(f'_F{field:02}.ims', f'_F{new_field:02}.ims')
-    return ElementTree.tostring(root)
+        stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:02}.ims', f'_F{new_field:02}.ims')
+    return ElementTree.tostring(root).decode('utf-8')
 
 if __name__ == '__main__':
     logging.basicConfig(format='%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s',
