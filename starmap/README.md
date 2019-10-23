@@ -109,19 +109,3 @@ kubectl run starmap \
     --limits="nvidia.com/gpu=1" \
     --rm -it -- /bin/bash
 ```
-
-# STARTING OVER
-
-```bash
-gcloud compute instances create-with-container starmap \
-    --container-image=${DOCKER_TAG} \
-    --tags worker
-    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
-    --scopes=storage-full,sql-admin \
-    --container-env-file=env/worker.env \
-#    --machine-type=n1-highmem-4 \
-#    --accelerator type=nvidia-tesla-k80 \
-
-gcloud compute ssh 
-
-```

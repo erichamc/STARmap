@@ -3,7 +3,7 @@
 # Based on Ubuntu linux distribution, but with nvidia and cuda libraries setup.
 FROM nvidia/cuda:10.0-cudnn7-runtime-ubuntu18.04
 
-MAINTAINER Chris Roat <croat@stanford.edu>
+LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
 # Needed so that packages installed in /usr/local are easily available.
 ENV PATH /usr/local/bin:$PATH
@@ -49,4 +49,7 @@ WORKDIR /app
 ADD . /app
 RUN pipenv --python 3.6 install --deploy --system --dev
 
-CMD ["echo", "Done."]
+CMD ["echo", "$DJ_HOST"]
+
+# RUN mkdir /work
+# CMD ["python3", "starmap/datajoint/stitching_run.py", "--workdir", "/work"]

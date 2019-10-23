@@ -50,12 +50,10 @@ data, and work on each new chunk it gets.
 python starmap/datajoint/run.py
 ```
 
-
 ## Cluster execution
 
 To deploy a pipeline on a cluster, several steps are necessary to package the
 code, setup credentials, configure a database connection, etc.
-
 
 ### Database
 

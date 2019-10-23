@@ -22,10 +22,13 @@ setuptools.setup(
     # NOTE: Should be kept in sync with Pipfile
     install_requires=[
         'cython',
+        'dask[array]',
+        'datajoint',
         'flowdec[tf_gpu]',
         'google-cloud-logging',
         'google-cloud-storage',
         'h5py',
+        'mahotas',
         'numba',
         'numpy',
         'pandas',
@@ -39,6 +42,5 @@ setuptools.setup(
     ],
     extras_require={
         'apache-beam': ['apache-beam[gcp]'],
-        'datajoint': ['datajoint'],
     },
 )

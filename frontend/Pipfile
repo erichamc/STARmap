@@ -1,0 +1,22 @@
+# NOTE: Should be kept in sync with install_requires list in setup.py
+
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[dev-packages]
+pylint = "*"
+pytest = "*"
+pytest-xdist = "*"
+
+[packages]
+datajoint = "==0.12.dev8"
+flask = "*"
+matplotlib = "*"
+networkx = "==1.11"
+pygraphviz = "*"
+pydotplus = "*"
+
+[requires]
+python_version = "3.6"

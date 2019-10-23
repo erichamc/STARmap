@@ -41,15 +41,14 @@ are visiting `www.what-i-want-to-view.com`.
 gsutil cors set cors-json-file.json gs://starmap-dev
 ```
 
-Start the webserver on a cloud computer, and allow the outside world access via HTTP:
+Start the webserver on a cloud computer, and allow the outside world access via HTTP
+at the reserved ip address.
 
 ```bash
 gcloud compute instances create-with-container neuroglancer \
     --container-image ${VIEWER_DTAG} \
-    --tags http-server
-
-gcloud compute firewall-rules create allow-http \
-    --allow tcp:80 --target-tags http-server
+    --tags http-server \
+    --address 35.223.143.48
 ```
 
 ## Developers

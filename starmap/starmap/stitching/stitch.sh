@@ -30,7 +30,7 @@ cd $(dirname ${xml_file})
 
 # Creates an updated XML file.
 script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-python "${script_dir}/flip_xml.py" --input "${xml_orig}" --output="${xml}"
+python3 "${script_dir}/flip_xml.py" --input "${xml_orig}" --output="${xml}"
 
 # Terastitcher step 1: Import and prepare the volume.
 terastitcher \
