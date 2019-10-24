@@ -53,7 +53,7 @@ class Parameters(dj.Manual):
     """
 
 @schema
-class AcquisitionRoundStitching(dj.Manual):
+class AcquisitionRoundStitchAndViz(dj.Manual):
     definition = """
     -> AcquisitionRound
     -> Parameters
@@ -63,7 +63,7 @@ class AcquisitionRoundStitching(dj.Manual):
 @schema
 class StitchedRound(dj.Computed):
     definition = """
-    -> AcquisitionRoundStitching
+    -> AcquisitionRoundStitchAndViz
     ---
     stitched_filename: varchar(1024)  # File containing fully stiched aquisition
     """
