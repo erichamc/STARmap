@@ -11,6 +11,7 @@ v = {editable = true,version = "*"}
 pylint = "*"
 pytest = "*"
 pytest-xdist = "*"
+rope = "*"
 
 [packages]
 cython = "*"

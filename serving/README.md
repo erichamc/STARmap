@@ -53,7 +53,7 @@ gcloud compute instances create-with-container neuroglancer \
 
 ## Developers
 
-The IP address assigned during instance creation was reserved for the project.  You can 
+The IP address assigned during instance creation was reserved for the project.  You can
 see the IP addresses reserved at the
 [Reserve a static addresss](https://console.cloud.google.com/networking/addresses/)
 page.  It is important that this address match what is in the [CORS file](cors-json-file.json).

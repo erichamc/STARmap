@@ -9,14 +9,19 @@ verify_ssl = true
 pylint = "*"
 pytest = "*"
 pytest-xdist = "*"
+python-dotenv = "*"
+v = {editable = true,version = "*"}
 
 [packages]
 datajoint = "==0.12.dev8"
 flask = "*"
+flask-wtf = "*"
 matplotlib = "*"
-networkx = "==1.11"
+networkx = "==2.3"  # Temporary until datajoint/diagram.py is updated to work with current version.
 pygraphviz = "*"
-pydotplus = "*"
+starmap = {editable = true,path = "../starmap"}
+wtforms = "*"
+prodict = "*"
 
 [requires]
 python_version = "3.6"

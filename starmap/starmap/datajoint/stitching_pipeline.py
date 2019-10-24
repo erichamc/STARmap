@@ -18,7 +18,7 @@ class ImageCollection(dj.Manual):
     collection_name: varchar(64)
     ---
     collection_description: varchar(1024)
-    image_collection_ts = CURRENT_TIMESTAMP : timestamp
+    collection_ts = CURRENT_TIMESTAMP : timestamp
     """
 
 @schema
@@ -50,7 +50,6 @@ class ParameterGroup(dj.Manual):
     param_group_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    @schema
     class Parameters(dj.Part):
         definition = """
         -> master

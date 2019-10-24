@@ -9,7 +9,6 @@ LABEL maintainer "Chris Roat <croat@stanford.edu>"
 ENV PATH /usr/local/bin:$PATH
 
 # Needed to set this in order to install packages below.
-# Might be only needed when building on MacOS.
 ENV LC_ALL C.UTF-8
 ENV LANG C.UTF-8
 
