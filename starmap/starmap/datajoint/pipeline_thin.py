@@ -1,5 +1,5 @@
-# TODO: Add timestamps to all tables
-# ts = CURRENT_TIMESTAMP : timestamp
+"""Processing pipeline for STARmap thin-section data processing."""
+
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import datajoint as dj
 

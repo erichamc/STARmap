@@ -165,13 +165,19 @@ gcloud container clusters delete ${TAG}-cluster
 
 ## STARTING OVER
 
+export STARMAP_DTAG=gcr.io/starmap-251322/starmap:v1
+docker build -t ${STARMAP_DTAG} .
+docker push -t ${STARMAP_DTAG}
+
 ```bash
-gcloud compute instances create-with-container starmap \
-    --container-image=${DOCKER_TAG} \
+gcloud compute instance-templates create-with-container starmap-cpu \
+    --container-image=${STARMAP_DTAG} \
     --tags worker \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
     --container-env-file=env/worker.env \
-    --machine-type=n1-highmem-4 \
-    --accelerator type=nvidia-tesla-k80 \
+    --boot-disk-size=100GB \
+    --machine-type=n1-standard-16
+
+#    --accelerator type=nvidia-tesla-k80 \
 ```

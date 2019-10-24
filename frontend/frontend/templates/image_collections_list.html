@@ -4,15 +4,15 @@
 
 {% block content %}
 <p>
-<button type="button" 
-        class="btn btn-primary" 
-        data-toggle="modal" 
+<button type="button"
+        class="btn btn-primary"
+        data-toggle="modal"
         data-target="#addImageCollection">
     Add New Image Collection
 </button>
 </p>
 
-<table class="table table-bordered table-hover">
+<table class="table table-bordered">
     <caption>List of Image Collections</caption>
     <thead class="thead-dark">
         <tr>
@@ -22,7 +22,8 @@
             <th>Acquisition Round</th>
             <th>Acquisition Round #FOV</th>
             <th>Acquisition Created</th>
-            <th>Create Visualizations</th>
+            <th>Pass Processing</th>
+            <th>Run Pipeline</th>
         </tr>
     </thead>
     <tbody>
@@ -38,7 +39,12 @@
             <td>{{ r.num_fov }}</td>
             <td>{{ r.round_ts }}</td>
             <td>
-                <a class="btn-sm btn-secondary" href="{{url_for('stitch_and_viz', c.collection_name, r.round)}}">Process</a>
+                {% for p in r.processes %}
+                {{ p.param_group_name }} {{ p.round_processing_ts }}<br>
+                {% endfor %}
+            </td>
+            <td class="text-center">
+                <a class="btn-sm btn-secondary text-center" href="{{url_for('round_processing', collection_name=c.collection_name, rnd=r.round)}}">Process</a>
             </td>
         </tr>
         {% endfor %}
@@ -59,11 +65,11 @@
                 {{ form.csrf_token }}
                 <div class="modal-body">
                     <div class="form-group">
-                        {{ form.collection_name.label(class="col-form-label") }}: 
+                        {{ form.collection_name.label(class="col-form-label") }}:
                         {{ form.collection_name(class="form-control") }}
                     </div>
                     <div class="form-group">
-                        {{ form.collection_description.label(class="col-form-label") }}: 
+                        {{ form.collection_description.label(class="col-form-label") }}:
                         {{ form.collection_description(class="form-control") }}
                     </div>
                 </div>

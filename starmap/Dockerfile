@@ -48,7 +48,5 @@ WORKDIR /app
 ADD . /app
 RUN pipenv --python 3.6 install --deploy --system --dev
 
-CMD ["echo", "$DJ_HOST"]
-
-# RUN mkdir /work
-# CMD ["python3", "starmap/datajoint/stitching_run.py", "--workdir", "/work"]
+RUN mkdir /work
+CMD ["python3", "starmap/datajoint/pipeline_thick_run.py"]

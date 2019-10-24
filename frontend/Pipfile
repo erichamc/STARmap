@@ -13,9 +13,10 @@ python-dotenv = "*"
 v = {editable = true,version = "*"}
 jupyter = "*"
 pandas = "*"
+rope = "*"
 
 [packages]
-datajoint = "==0.12.dev8"
+datajoint = "==0.12.dev9"
 flask = "*"
 flask-wtf = "*"
 matplotlib = "*"
@@ -24,7 +25,6 @@ prodict = "*"
 pygraphviz = "*"
 starmap = {editable = true,path = "../starmap"}
 wtforms = "*"
-prodict = "*"
 
 [requires]
 python_version = "3.6"
