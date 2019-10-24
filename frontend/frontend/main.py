@@ -17,6 +17,7 @@ from wtforms.validators import Length
 from starmap.datajoint.stitching_pipeline import schema
 from starmap.datajoint.stitching_pipeline import ImageCollection
 from starmap.datajoint.stitching_pipeline import AcquisitionRound
+from starmap.datajoint.stitching_pipeline import AcquisitionRoundStitching
 # Instead of the above imports, can use these to create classes directly from database, using the following.
 # The downside of the code below is that IDE's do not know about the classes.
 #import datajoint as dj
@@ -52,15 +53,35 @@ def image_collections():
         form.populate_obj(data)
         ImageCollection().insert1(data)
         flash(f'Created new Collection {form.data["collection_name"]}')
-    colls = (ImageCollection * AcquisitionRound).fetch(order_by='collection_ts DESC', as_dict=True)
-    print(colls)
+    img_colls = ImageCollection().fetch(order_by='collection_ts DESC', format='frame')
+    rounds = AcquisitionRound().fetch(format='frame')
+    fovs = AcquisitionRound.Fov.fetch(format='frame')
+    fov_count = fovs.groupby(['collection_name', 'round']).size().sort_index()
+    colls = []
+    for coll_name, row in img_colls.iterrows():
+        round_info = []
+        for rnd, rnd_ts in rounds.loc[coll_name, 'round_ts'].iteritems():
+            num_fov = fov_count.loc[(coll_name, rnd)]
+            round_info.append({'round': rnd, 'round_ts': rnd_ts, 'num_fov': num_fov})
+        row = {'collection_name': coll_name,
+               'collection_description': row.collection_description,
+               'collection_ts': row.collection_ts,
+               'round_info': round_info}
+        colls.append(row)
+    
     return render_template('image_collections_list.html', colls=colls, form=form)
 
+@app.route('/pipeline/sitch_and_viz/<string:collection_name>/<int:rnd>', methods=['GET'])
+def stitch_and_viz(collection_name, rnd):
+    param_group_name = 'default'
+    AcquisitionRoundStitching().insert1({'collection_name': collection_name,
+                                         'round': rnd,
+                                         'param_group_name': param_group_name})
 
-@app.route('/image_collections/<string:collection_name>', methods=['GET'])
-def image_collection(collection_name, methods=['GET']):
-    result = (ImageCollection() & {'collection_name': collection_name}).fetch1()
-    return jsonify(result)
+# @app.route('/image_collections/<string:collection_name>', methods=['GET'])
+# def image_collection(collection_name, methods=['GET']):
+#     result = (ImageCollection() & {'collection_name': collection_name}).fetch1()
+#     return jsonify(result)
 
 if __name__ == '__main__':
     # Only for debugging while developing.

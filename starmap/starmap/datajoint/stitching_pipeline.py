@@ -18,6 +18,7 @@ class ImageCollection(dj.Manual):
     collection_name: varchar(64)
     ---
     collection_description: varchar(1024)
+    collection_complete: bool
     collection_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -42,38 +43,27 @@ class AcquisitionRound(dj.Manual):
         """
 
 @schema
-class ParameterGroup(dj.Manual):
+class Parameters(dj.Manual):
     definition = """
-    param_group_id: int auto_increment
+    param_group_name: varchar(64)
     ---
-    param_group_name: varchar(64) unique
+    worker_tmp_dir: varchar(1024)
+    output_data_dir: varchar(1024)
     param_group_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    class Parameters(dj.Part):
-        definition = """
-        -> master
-        name: varchar(64)
-        ---
-        worker_tmp_dir: varchar(1024)
-        output_data_dir: varchar(1024)
-        """
-
-
 @schema
-class AcquisitionRoundProcessing(dj.Manual):
+class AcquisitionRoundStitching(dj.Manual):
     definition = """
-    acq_round_processing_id: int auto_increment
-    ---
-    -> ImageCollection
-    -> ParameterGroup
+    -> AcquisitionRound
+    -> Parameters
     """    
     
 
 @schema
-class StitchedImage(dj.Computed):
+class StitchedRound(dj.Computed):
     definition = """
-    -> AcquisitionRoundProcessing
+    -> AcquisitionRoundStitching
     ---
     stitched_filename: varchar(1024)  # File containing fully stiched aquisition
     """
@@ -82,7 +72,7 @@ class StitchedImage(dj.Computed):
         xml_filename = (AcquisitionRound & key).fetch1('terastitcher_xml_filename')
         raw_filename_list = (AcquisitionRound.Fov & key).fetch('raw_filename')
         
-        params = (ParameterGroup.Parameters & key).fetch1(as_dict=True)
+        params = (Parameters & key).fetch1(as_dict=True)
 
         with tempfile.TemporaryDirectory(prefix=__name__, dir=params['worker_tmp_dir']) as temp_dir:
             logging.info('Copying data to local directory: %s', temp_dir)

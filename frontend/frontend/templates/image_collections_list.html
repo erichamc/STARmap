@@ -12,24 +12,36 @@
 </button>
 </p>
 
-<table class="table table-striped table-bordered table-hover">
+<table class="table table-bordered table-hover">
     <caption>List of Image Collections</caption>
     <thead class="thead-dark">
         <tr>
-            <th>Name</th>
-            <th>Description</th>
-            <th>Time Created</th>
-            <th>Details</th>
+            <th>Image Collection</th>
+            <th>Image Collection Description</th>
+            <th>Image Collection Created</th>
+            <th>Acquisition Round</th>
+            <th>Acquisition Round #FOV</th>
+            <th>Acquisition Created</th>
+            <th>Create Visualizations</th>
         </tr>
     </thead>
     <tbody>
         {% for c in colls %}
+        {% for r in c.round_info %}
         <tr>
-            <td>{{ c.collection_name }}</td>
-            <td>{{ c.collection_description }}</td>
-            <td>{{ c.collection_ts }}</td>
-            <td><a href="{{ url_for('image_collection', collection_name=c.collection_name) }}">Details</a></td>
+            {% if loop.first %}
+            <td rowspan="{{c.round_info|length}}">{{ c.collection_name }}</td>
+            <td rowspan="{{c.round_info|length}}">{{ c.collection_description }}</td>
+            <td rowspan="{{c.round_info|length}}">{{ c.collection_ts }}</td>
+            {% endif %}
+            <td>{{ r.round }}</td>
+            <td>{{ r.num_fov }}</td>
+            <td>{{ r.round_ts }}</td>
+            <td>
+                <a class="btn-sm btn-secondary" href="{{url_for('stitch_and_viz', c.collection_name, r.round)}}">Process</a>
+            </td>
         </tr>
+        {% endfor %}
         {% endfor %}
     </tbody>
 </table>

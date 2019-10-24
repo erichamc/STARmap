@@ -8,33 +8,35 @@ import stitching_pipeline
 
 
 def load(collection_name, collection_description):
-    restrict = {'collection_name': collection_name}
-    query = stitching_pipeline.ImageCollection & restrict
-
-    try:
-        collection_name = query.fetch1('collection_name')
-    except DataJointError:
-        coll = {'collection_name': collection_name,
-                'collection_description': collection_description}
-        stitching_pipeline.ImageCollection().insert1(coll)
-
+    coll = {'collection_name': collection_name,
+            'collection_description': collection_description,
+            'collection_complete': False}
     prefix_base = f'gs://starmap-dev/data/raw/{collection_name}/{collection_name}'
+    
+    img_coll = stitching_pipeline.ImageCollection()
     acq_round = stitching_pipeline.AcquisitionRound()
-    for rnd in range(1):
-        prefix = prefix_base + f'_{rnd}' if rnd else prefix_base
-        rnd_data = {
-            'collection_name': collection_name,
-            'round': rnd, 
-            'done_filename': prefix+'.done',
-            'terastitcher_xml_filename': prefix+'.xml',
-        }
+    params = stitching_pipeline.Parameters()
+    
+    with img_coll.connection.transaction:
+        img_coll.insert1(coll)
+        params.insert1({'param_group_name': 'dev',
+                        'worker_tmp_dir': '/work',
+                        'output_data_dir': 'gs://starmap-dev/data'})
 
-        fov_data = [{'collection_name': collection_name, 
-                     'round': rnd, 
-                     'fov': fov, 
-                     'raw_filename': prefix + f'_F{fov:02}.ims'} 
-                    for fov in range(12)]
-        with acq_round.connection.transaction:
+        for rnd in range(5):
+            prefix = prefix_base + f'_{rnd}' if rnd else prefix_base
+            rnd_data = {
+                'collection_name': collection_name,
+                'round': rnd, 
+                'done_filename': prefix+'.done',
+                'terastitcher_xml_filename': prefix+'.xml',
+            }
+
+            fov_data = [{'collection_name': collection_name, 
+                        'round': rnd, 
+                        'fov': fov, 
+                        'raw_filename': prefix + f'_F{fov:02}.ims'} 
+                        for fov in range(12)]
             acq_round.insert1(rnd_data)
             acq_round.Fov().insert(fov_data)
 
