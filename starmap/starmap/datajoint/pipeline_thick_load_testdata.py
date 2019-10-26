@@ -35,22 +35,14 @@ def load(collection_name, collection_description, num_rounds, num_fovs):
     """Load a test set of data."""
     coll = {'collection_name': collection_name,
             'collection_description': collection_description,
-            'collection_complete': False}
+            'collection_complete': True}
     prefix_base = f'gs://starmap-dev/data/raw/{collection_name}/{collection_name}'
 
     img_coll = pipeline_thick.ImageCollection()
     acq_round = pipeline_thick.AcquisitionRound()
-    params = pipeline_thick.Parameters()
 
     with img_coll.connection.transaction:  # Commit in a transaction: all-or-nothing.
         img_coll.insert1(coll)
-        params.insert1({'param_group_name': 'dev',
-                        'worker_tmp_dir': '/work',
-                        'output_data_dir': 'gs://starmap-dev/data'})
-        params.insert1({'param_group_name': 'prod',
-                        'worker_tmp_dir': '/work',
-                        'output_data_dir': 'gs://starmap-prod/data'})
-
         for rnd in range(num_rounds):
             prefix = prefix_base + f'_{rnd}' if rnd else prefix_base
             rnd_data = {

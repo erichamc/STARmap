@@ -17,13 +17,13 @@
     <thead class="thead-dark">
         <tr>
             <th>Image Collection</th>
-            <th>Image Collection Description</th>
             <th>Image Collection Created</th>
             <th>Acquisition Round</th>
-            <th>Acquisition Round #FOV</th>
-            <th>Acquisition Created</th>
-            <th>Pass Processing</th>
-            <th>Run Pipeline</th>
+            <th>#FOV</th>
+            <th>Acquisition Entered in DB</th>
+            <th>Stitching Completed</th>
+            <th>CloudVolume Completed</th>
+            <th>CloudVolume</th>
         </tr>
     </thead>
     <tbody>
@@ -31,20 +31,23 @@
         {% for r in c.round_info %}
         <tr>
             {% if loop.first %}
-            <td rowspan="{{c.round_info|length}}">{{ c.collection_name }}</td>
-            <td rowspan="{{c.round_info|length}}">{{ c.collection_description }}</td>
-            <td rowspan="{{c.round_info|length}}">{{ c.collection_ts }}</td>
+            <td rowspan="{{ c.round_info|length }}">
+                <a href="{{ url_for('image_collection', collection_name=c.collection_name)}}">
+                    {{ c.collection_name }}
+                </a>
+            </td>
+            <!-- TODO: Make a tooltip for description {{ c.collection_description }} -->
+            <td rowspan="{{ c.round_info|length }}">{{ c.collection_ts }}</td>
             {% endif %}
             <td>{{ r.round }}</td>
             <td>{{ r.num_fov }}</td>
             <td>{{ r.round_ts }}</td>
+            <td>{{ r.stitched_image_ts if r.stitched_image_ts }}</td>
+            <td>{{ r.cloud_volume_stitched_ts if r.cloud_volume_stitched_ts }}</td>
             <td>
-                {% for p in r.processes %}
-                {{ p.param_group_name }} {{ p.round_processing_ts }}<br>
-                {% endfor %}
-            </td>
-            <td class="text-center">
-                <a class="btn-sm btn-secondary text-center" href="{{url_for('round_processing', collection_name=c.collection_name, rnd=r.round)}}">Process</a>
+                {% if r.cloud_volume_stitched_url %}
+                <a href="{{ r.cloud_volume_stitched_url }}">Cloud Volume</a>
+                {% endif %}
             </td>
         </tr>
         {% endfor %}

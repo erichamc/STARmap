@@ -14,6 +14,7 @@ pytest-xdist = "*"
 rope = "*"
 
 [packages]
+cloud-volume = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
 datajoint = "*"
@@ -26,12 +27,14 @@ numba = "*"
 numpy = "*"
 pandas = "*"
 pyarrow = "*"
+python-json-logger = "*"
 pyyaml = "*"
 scikit-image = "*"
 scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
 trackpy = "==0.4.2rc2"
+
 
 [requires]
 python_version = "3.6"

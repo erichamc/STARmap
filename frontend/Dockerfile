@@ -8,13 +8,15 @@ LABEL maintainer "Chris Roat <croat@stanford.edu>"
 ENV LC_ALL C.UTF-8
 ENV LANG C.UTF-8
 
+# Install needed libraries
 RUN apt-get update && apt-get upgrade -y
 RUN apt-get install -y \
     graphviz
 
+# Install python dependencies
 WORKDIR /deps
 COPY ./Pipfile ./Pipfile.lock /deps/
 RUN pipenv --python 3.6 install --deploy --system
 
-
+# Put the application code where uwsgi-nginx-flask looks for it.
 COPY ./frontend /app

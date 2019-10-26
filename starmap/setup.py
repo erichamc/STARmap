@@ -21,6 +21,7 @@ setuptools.setup(
     python_requires='>=3.6',
     # NOTE: Should be kept in sync with Pipfile
     install_requires=[
+        'cloud-volume',
         'cython',
         'dask[array]',
         'datajoint',
@@ -33,6 +34,7 @@ setuptools.setup(
         'numpy',
         'pandas',
         'pyarrow',
+        'python-json-logger',
         'pyyaml',
         'scikit-image',
         'scipy',

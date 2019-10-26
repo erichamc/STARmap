@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+
+{% block title %}Image Collection {{ coll.collection_name }}{% endblock %}
+
+{% block content %}
+
+<p>
+    <a href="{{ url_for('image_collections') }}">&lt;-- Back to Image Collection List</a>
+</p>
+<dl>
+    <dt>Name</dt>
+    <dd>{{ coll.collection_name }}</dd>
+
+    <dt>Description</dt>
+    <dd>{{ coll.collection_description }}</dd>
+
+    <dt>Complete</dt>
+    <dd>{{ 'Yes' if coll.collection_complete else 'No' }}</dd>
+
+    <dt>Creation Time</dt>
+    <dd>{{ coll.collection_ts }}</dd>
+</dl>
+
+<table class="table table-bordered">
+    <caption>Fields of View</caption>
+    <thead class="thead-dark">
+        <tr>
+            <th></th>
+            {% for round in range(data[0]|length) %}
+            <th>Round {{ round }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for fov in data %}
+        <tr>
+            <td>
+                FOV {{ loop.index-1 }}
+            </td>
+            {% for round_fov in fov %}
+            <td>
+                {% if round_fov.url %}
+                <a href="{{ round_fov.url }}">Cloud Volume</a>
+                {% endif %}
+            </td>
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

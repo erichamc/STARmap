@@ -23,7 +23,7 @@ matplotlib = "*"
 networkx = "==2.3"  # Temporary until datajoint/diagram.py is updated to work with current version.
 prodict = "*"
 pygraphviz = "*"
-starmap = {editable = true,path = "../starmap"}
+starmap = {editable = true,path = "./../starmap"}
 wtforms = "*"
 
 [requires]

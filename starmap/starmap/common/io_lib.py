@@ -1,5 +1,6 @@
+"""Library of methods for converting files to/from our in-memory data structures."""
+
 import csv
-import io
 import logging
 import os
 
@@ -9,31 +10,33 @@ import skimage
 
 
 def read_barcode_file(filename):
-    with CachedFile(filename, 'r') as cf:
-        return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cf)]
+    with CachedFile(filename, 'r') as cached_file:
+        return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cached_file)]
 
+
+# TODO: Remove this function
 def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('Reading in raw IMS files')
     data_list = []
     for filename in filename_list:
         chn_list = []
-        logging.info(f'  Reading {filename}')
-        with CachedFile(filename, 'rb') as cf:
-            with h5py.File(cf, 'r') as hf:
+        logging.info('  Reading %s', filename)
+        with CachedFile(filename, 'rb') as cached_file:
+            with h5py.File(cached_file, 'r') as h5_file:
 
                 # IMS files are padded with empty z-slices.  Need to find the
                 # actual z-extent from the metadata.
                 # TODO: This is likely true for x/y-extent.
-                z_bytes = hf['DataSetInfo/Image'].attrs['Z']
+                z_bytes = h5_file['DataSetInfo/Image'].attrs['Z']
                 z_max = int(z_bytes.tostring())
-                slices = (slice(0,z_max), xy_slice, xy_slice)
+                slices = (slice(0, z_max), xy_slice, xy_slice)
 
                 chn_list = []
                 while chn_max is None or len(chn_list) < chn_max:  # Read all channels
                     chn = len(chn_list)
                     name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
                     try:
-                        img = hf[name]
+                        img = h5_file[name]
                     except KeyError:
                         break
                     img = img[slices]
@@ -43,25 +46,56 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('  Shape: %s', result.shape)
     return result
 
+# TODO: Remove this function
 def read_ims(filename):
-    logging.info(f'Reading in raw IMS file: {filename}')
-    with h5py.File(filename, 'r') as hf:
+    logging.info('Reading in raw IMS file: %s', filename)
+    with h5py.File(filename, 'r') as h5_file:
         # IMS files are padded with empty z-slices.  Need to find the
         # actual z-extent from the metadata.
         # TODO: This is likely true for x/y-extent, as well!
-        z_bytes = hf['DataSetInfo/Image'].attrs['Z']
+        z_bytes = h5_file['DataSetInfo/Image'].attrs['Z']
         z_max = int(z_bytes.tostring())
         chn_list = []
-        while True: 
+        while True:
             chn = len(chn_list)
             name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
             try:
-                img = hf[name]
+                img = h5_file[name]
             except KeyError:
                 break
             img = img[:z_max]
             chn_list.append(img)
     return np.stack(chn_list)
+
+
+def read_ims_and_dims(filename):
+    logging.info('Reading in raw IMS file: %s', filename)
+    with h5py.File(filename, 'r') as h5_file:
+        img_info = h5_file['DataSetInfo/Image']
+        # The next two lambas convert from byte-array data stored in the IMS files.
+        conv_int = lambda x: int(img_info.attrs[x].tostring())
+        conv_flt = lambda x: float(img_info.attrs[x].tostring())
+        voxel_size_nm = np.zeros(3, np.float64)
+        slices = []
+        for dim_index, dim_name in enumerate(['Z', 'Y', 'X']):
+            extent = conv_flt('ExtMax%d' % dim_index) - conv_flt('ExtMin%d' % dim_index)
+            pixels = conv_int(dim_name)
+            # TODO: Extract and use units (not always present?)
+            voxel_size_nm[dim_index] = 1000 * extent / pixels
+            slices.append(slice(0, pixels))
+
+        chn_list = []
+        while True:
+            chn = len(chn_list)
+            name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
+            try:
+                img = h5_file[name]
+            except KeyError:
+                break
+            img = img[tuple(slices)]
+            chn_list.append(img)
+
+    return np.stack(chn_list), voxel_size_nm
 
 def read_deconv(filename_list):
     return np.stack([read_imagej_tiff(f) for f in filename_list])
@@ -76,8 +110,8 @@ def read_psfs(filename_list):
     return np.stack([read_tiff(f) for f in filename_list])
 
 def read_tiff(filename):
-    with CachedFile(filename, 'rb') as cf:
-        return skimage.io.imread(cf, plugin='tifffile')
+    with CachedFile(filename, 'rb') as cached_file:
+        return skimage.io.imread(cached_file, plugin='tifffile')
 
 def read_imagej_tiff(filename):
     data = read_tiff(filename)
@@ -92,16 +126,16 @@ def write_imagej_tiff(data, filename):
     # ImageJ wants tiffs formatted with channel/z swapped compared to our data layout.
     # sc, sz, sy, sx -> sz, sc, sy, sx
     data_imagej = np.moveaxis(data, 0, 1)
-    with CachedFile(filename, 'wb') as cf:
-        skimage.io.imsave(cf, data_imagej, plugin='tifffile', imagej=True)
+    with CachedFile(filename, 'wb') as cached_file:
+        skimage.io.imsave(cached_file, data_imagej, plugin='tifffile', imagej=True)
 
 
 STORAGE_CACHE_DIR = 'gcs_cache'
 _STORAGE_CLIENT = None
 def get_storage_client():
-    global _STORAGE_CLIENT
+    global _STORAGE_CLIENT  # pylint: disable=global-statement
     if not _STORAGE_CLIENT:
-        from google.cloud import storage  # pylint: disable=no-name-in-module
+        from google.cloud import storage  # pylint: disable=import-outside-toplevel
         _STORAGE_CLIENT = storage.Client(project='starmap-251322')
     return _STORAGE_CLIENT
 
@@ -142,7 +176,8 @@ class CachedFile:
             self.local_fname = fname
             if mode.find('w') >= 0:
                 dirname = os.path.dirname(fname)
-                if not os.path.isdir(dirname):  # TODO: handle existing file with same name as dirname.
+                # TODO: handle existing file with same name as dirname.
+                if not os.path.isdir(dirname):
                     os.makedirs(dirname, exist_ok=True)
                 print('Opening for write: %s' % fname)
             self.file_obj = open(fname, mode)
@@ -150,7 +185,7 @@ class CachedFile:
     def __enter__(self):
         return self.file_obj
 
-    def __exit__(self, type, value, traceback):
+    def __exit__(self, exc_type, exc_value, traceback):
         self.file_obj.close()
         if self.blob:  # GCS write mode
             logging.info('Uploading %s', self.local_fname)

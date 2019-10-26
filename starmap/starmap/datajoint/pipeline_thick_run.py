@@ -6,6 +6,8 @@ import time
 
 import pipeline_thick
 
+MAX_CALLS = 2
+
 def main():
     """Run basic setup and then start looping over tasks."""
     args = setup()
@@ -21,16 +23,17 @@ def setup():
                         level=logging.INFO)
 
     parser = argparse.ArgumentParser(description='Run DataJoint Stitching Pipeline')
-    group = parser.add_argument_group('Required named arguments')
-    group.add_argument('--loop_pause_sec', type=int, default=10, required=True,
-                       help='Time to wait before checking for new work.')
+    parser.add_argument('--loop_pause_sec', type=int, default=10,
+                        help='Time to wait before checking for new work.')
     return parser.parse_args()
 
 
 def loop():
     """A single pass over the pipeline to run currently available work."""
     logging.info('Start of populate loop')
-    pipeline_thick.StitchedRound().populate(reserve_jobs=True)
+    pipeline_thick.StitchedRound().populate(reserve_jobs=True, max_calls=MAX_CALLS)
+    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=True, max_calls=MAX_CALLS)
+    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=True, max_calls=MAX_CALLS)
 
 
 if __name__ == '__main__':

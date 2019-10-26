@@ -39,6 +39,7 @@ All code is written in python and can be easily run using virtual environments. 
 environment.
 
 To setup your environment, including the `starmap` package from the local repo in an editable state:
+
 ```sh
 pipenv shell
 pipenv install -dev
@@ -108,4 +109,24 @@ kubectl run starmap \
     --image=${DOCKER_TAG} \
     --limits="nvidia.com/gpu=1" \
     --rm -it -- /bin/bash
+```
+
+## STARTING OVER
+
+```bash
+export STARMAP_DTAG=gcr.io/starmap-251322/starmap:v1
+docker build -t ${STARMAP_DTAG} .
+docker push ${STARMAP_DTAG}
+
+```bash
+gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
+    --container-image=${STARMAP_DTAG} \
+    --tags worker \
+    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+    --scopes=storage-full,sql-admin \
+    --container-env-file=../env/worker.env \
+    --boot-disk-size=100GB \
+    --machine-type=n1-standard-4
+
+#    --accelerator type=nvidia-tesla-k80 \
 ```

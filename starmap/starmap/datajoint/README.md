@@ -167,7 +167,7 @@ gcloud container clusters delete ${TAG}-cluster
 
 export STARMAP_DTAG=gcr.io/starmap-251322/starmap:v1
 docker build -t ${STARMAP_DTAG} .
-docker push -t ${STARMAP_DTAG}
+docker push ${STARMAP_DTAG}
 
 ```bash
 gcloud compute instance-templates create-with-container starmap-cpu \

@@ -10,13 +10,13 @@ from starmap.common import registration
 
 
 # TODO: Parameterize
-schema = dj.schema('dev_db', locals())
+SCHEMA = dj.schema('dev_db', locals())
 dj.config['external'] = {
     'protocol': 'file',
     'location': '/Users/chrisroat/datajoint-external',
 }
 
-@schema
+@SCHEMA
 class MicroscopeSetup(dj.Manual):
     definition = """
     microscope_setup_id: int
@@ -31,7 +31,7 @@ class MicroscopeSetup(dj.Manual):
         psf_filename: varchar(1024)
         """
 
-@schema
+@SCHEMA
 class ImageCollection(dj.Manual):
     definition = """
     # Rounds of Processing
@@ -55,7 +55,7 @@ class ImageCollection(dj.Manual):
         raw_filename: varchar(1024)  # File containing multi-channel image
         """
 
-@schema
+@SCHEMA
 class DeconvolvedData(dj.Computed):
     definition = """
     # Deconvolve each channel on a separate worker.
@@ -73,7 +73,7 @@ class DeconvolvedData(dj.Computed):
         key['deconvolved_data'] = data
         self.insert1(key)
 
-@schema
+@SCHEMA
 class RegisteredImages(dj.Computed):
     definition = """
     -> DeconvolvedData
@@ -90,7 +90,7 @@ class RegisteredImages(dj.Computed):
         key['registered_data'] = data_reg
         self.insert1(key)
 
-@schema
+@SCHEMA
 class Features(dj.Computed):
     definition = """
     -> RegisteredImages
