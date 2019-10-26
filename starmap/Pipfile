@@ -6,12 +6,13 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
-starmap = {editable = true,path = "."}
-v = {editable = true,version = "*"}
+pyfakefs = "*"
 pylint = "*"
 pytest = "*"
 pytest-xdist = "*"
 rope = "*"
+starmap = {editable = true,path = "."}
+v = {editable = true,version = "*"}
 
 [packages]
 cloud-volume = "*"

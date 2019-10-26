@@ -12,6 +12,8 @@ from starmap.common import cloud_volume
 from starmap.stitching import ims_stitch
 
 STITCHED_DIR = 'stitched'  # Where within the data directory to store stitched images,
+CLOUD_VOLUME_DIR = 'cloud_volume'
+
 
 # TODO: Make these pipeline parameters.
 PARAMS = {
@@ -100,8 +102,17 @@ class CloudVolumeFov(dj.Computed):
     def make(self, key):
         name, rnd, fov, fname = (AcquisitionRound.Fov & key).fetch1(
             'collection_name', 'round', 'fov', 'fov_filename')
-        output_dir = '%s/%s/%s/%s' % (PARAMS['output_data_dir'], name, rnd, fov)
-        path = cloud_volume.convert_ims(fname, output_dir, PARAMS['worker_tmp_dir'])
+
+        with tempfile.TemporaryDirectory(prefix=__name__, dir=PARAMS['worker_tmp_dir']) as temp_dir:
+            logging.info('Copying data to local directory: %s', temp_dir)
+            cmd = ['gsutil', '-m', 'cp', fname, temp_dir]
+            subprocess.run(cmd, check=True)
+            local_fname = os.path.join(temp_dir, os.path.basename(fname))
+            raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
+
+        path = '%s/%s/%s/%02d/%03d' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd, fov)
+        dataset_name = '%s-round%02d-fov%03d' % (name, rnd, fov)
+        path = cloud_volume.convert_ims(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_fov_path'] = path
         self.insert1(key)
 
@@ -118,7 +129,16 @@ class CloudVolumeStitchedRound(dj.Computed):
     def make(self, key):
         name, rnd, fname = (StitchedRound & key).fetch1(
             'collection_name', 'round', 'stitched_filename')
-        output_dir = '%s/%s/stitched/%s' % (PARAMS['output_data_dir'], name, rnd)
-        path = cloud_volume.convert_ims(fname, output_dir, PARAMS['worker_tmp_dir'])
+
+        with tempfile.TemporaryDirectory(prefix=__name__, dir=PARAMS['worker_tmp_dir']) as temp_dir:
+            logging.info('Copying data to local directory: %s', temp_dir)
+            cmd = ['gsutil', '-m', 'cp', fname, temp_dir]
+            subprocess.run(cmd, check=True)
+            local_fname = os.path.join(temp_dir, os.path.basename(fname))
+            raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
+
+        path = '%s/%s/%s/%02d/stitched' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd)
+        dataset_name = '%s-round%02d' % (name, rnd)
+        path = cloud_volume.convert_ims(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_stitched_path'] = path
         self.insert1(key)
