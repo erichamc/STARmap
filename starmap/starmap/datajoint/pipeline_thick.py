@@ -9,10 +9,26 @@ import tempfile
 import datajoint as dj
 
 from starmap.common import cloud_volume
+from starmap.common import io_lib
 from starmap.stitching import ims_stitch
 
 STITCHED_DIR = 'stitched'  # Where within the data directory to store stitched images,
+
 CLOUD_VOLUME_DIR = 'cloud_volume'
+def cloud_volume_path(output_dir, name, rnd, fov):
+    """Standard path for cloud volumes."""
+    base = f'{output_dir}/{CLOUD_VOLUME_DIR}/{name}/round{rnd:02}/'
+    if isinstance(fov, str):
+        return f'{base}fov{fov}'
+    return f'{base}{fov:03}'
+
+
+def cloud_volume_dataset_name(name, rnd, fov):
+    """Standard dataset name for cloud volumes."""
+    base = f'{name}-round{rnd:02}-'
+    if isinstance(fov, str):
+        return f'{base}{fov}'
+    return f'{base}fov{fov:03}'
 
 
 # TODO: Make these pipeline parameters.
@@ -110,9 +126,9 @@ class CloudVolumeFov(dj.Computed):
             local_fname = os.path.join(temp_dir, os.path.basename(fname))
             raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
 
-        path = '%s/%s/%s/%02d/%03d' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd, fov)
-        dataset_name = '%s-round%02d-fov%03d' % (name, rnd, fov)
-        path = cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
+        path = cloud_volume_path(PARAMS['output_data_dir'], name, rnd, fov)
+        dataset_name = cloud_volume_dataset_name(name, rnd, fov)
+        cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_fov_path'] = path
         self.insert1(key)
 
@@ -137,8 +153,8 @@ class CloudVolumeStitchedRound(dj.Computed):
             local_fname = os.path.join(temp_dir, os.path.basename(fname))
             raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
 
-        path = '%s/%s/%s/%02d/stitched' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd)
-        dataset_name = '%s-round%02d' % (name, rnd)
-        path = cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
+        path = cloud_volume_path(PARAMS['output_data_dir'], name, rnd, 'stitched')
+        dataset_name = cloud_volume_dataset_name(name, rnd, 'stitched')
+        cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_stitched_path'] = path
         self.insert1(key)

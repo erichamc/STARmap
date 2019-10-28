@@ -1,19 +1,29 @@
 """Module for converting STARmap images into Cloud Volumes for viewing in Neuroglancer."""
+import logging
 import time
 
 import cloudvolume
 import numpy as np
 
-DEFAULT_OFFSET = (0, 0, 0)
-DEFAULT_CHUNK_SIZE = (128, 128, 16)
+DEFAULT_OFFSET_ZYX = (0, 0, 0)
+DEFAULT_CHUNK_SIZE_ZYX = (16, 128, 128)
 
-def create(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAULT_OFFSET,
-           chunk_size=DEFAULT_CHUNK_SIZE):
-    """Convert an existing IMS file into Cloud-Volume format."""
-    # Starmap io_lib returns c, z, y, z
+def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
+           offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
+    """Convert a 4-d (c, z, y, x) array into Cloud-Volume format."""
+    if len(raw_data_czyx.shape) != 4:
+        raise ValueError('Expected shape 4-d cloud volume data, got: %s' % (raw_data_czyx.shape,))
+    if len(voxel_size_zyx_nm) != 3:
+        raise ValueError('Expected 3-d voxel sizes, got: %s' % voxel_size_zyx_nm)
+
     # Cloud volume expects x, y, z, c
-    raw_data = np.flip(raw_data)
-    voxel_size_nm = np.flip(voxel_size_nm)
+    raw_data = np.transpose(raw_data_czyx)
+    voxel_size_nm = np.transpose(voxel_size_zyx_nm)
+    offset = np.transpose(offset_zyx)
+    chunk_size = np.transpose(chunk_size_zyx)
+
+    logging.info('Storing raw_data (x,y,z,c) cloud-volume shape: %s', raw_data.shape)
+    logging.info('Storing cloud-volume with x, y, z voxel sizes (nm): %s', voxel_size_nm)
 
     info = cloudvolume.CloudVolume.create_new_info(
         num_channels=raw_data.shape[3],
@@ -31,8 +41,9 @@ def create(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAULT_OFF
     vol.commit_info()
     vol.provenance.processing.append({
         'dataset_name': dataset_name,
-        'method': 'starmap.common.cloud_volume.convert_ims',
+        'method': 'starmap.common.cloud_volume.create',
         'date': time.strftime('%Y-%m-%d %H:%M %Z')
     })
     vol.commit_provenance()
     vol[()] = raw_data  # pylint: disable=unsupported-assignment-operation
+    return vol
