@@ -112,7 +112,7 @@ class CloudVolumeFov(dj.Computed):
 
         path = '%s/%s/%s/%02d/%03d' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd, fov)
         dataset_name = '%s-round%02d-fov%03d' % (name, rnd, fov)
-        path = cloud_volume.convert_ims(raw_data, voxel_size_nm, path, dataset_name)
+        path = cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_fov_path'] = path
         self.insert1(key)
 
@@ -139,6 +139,6 @@ class CloudVolumeStitchedRound(dj.Computed):
 
         path = '%s/%s/%s/%02d/stitched' % (PARAMS['output_data_dir'], CLOUD_VOLUME_DIR, name, rnd)
         dataset_name = '%s-round%02d' % (name, rnd)
-        path = cloud_volume.convert_ims(raw_data, voxel_size_nm, path, dataset_name)
+        path = cloud_volume.create(raw_data, voxel_size_nm, path, dataset_name)
         key['cloud_volume_stitched_path'] = path
         self.insert1(key)

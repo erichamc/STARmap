@@ -105,3 +105,4 @@ venv.bak/
 
 # Virtual Studio
 .vscode/
+*.code-workspace

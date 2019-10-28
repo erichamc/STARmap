@@ -1,3 +1,4 @@
+"""Methods for registration of STARmap FOVs, both across rounds and across channels."""
 import logging
 
 import dask.array as da
@@ -5,11 +6,25 @@ import numpy as np
 from numpy import fft  # from scipy import fft
 import pandas as pd
 from scipy import ndimage
-from skimage import transform
+from skimage import exposure
 from skimage import feature
 
 
 def register(data, chn_base):
+    """Perform full registration across rounds, and then across channels.
+
+    - Initial image preprocessing
+    - Registers subequent rounds to round 0, separately for each channel
+    - Sums within channel, and registers channels to channel `chn_base`
+
+
+    Args:
+        data: array of shape (rounds, channels, z, y, x)
+        chn_base: index of channel to use as base to register all other channels against
+
+    Returns:
+        Registration offsets per-channel and per-roudn, along with fully registered data
+    """
     data_eq = equalize(data, chn_base)
     df_chn, data_chn_shifted = chn_reg(data_eq)
     df_rnd = rnd_reg(data_chn_shifted, chn_base)
@@ -22,7 +37,8 @@ def register_list(data_list):
     data_fft_base = fft.fftn(data_list[0])
     for index in range(1, len(data_list)):
         data_fft = fft.fftn(data_list[index])
-        reg_shift, error, diffphase = feature.register_translation(data_fft_base, data_fft, upsample_factor=10, space='fourier')
+        reg_shift, error, diffphase = feature.register_translation(
+            data_fft_base, data_fft, upsample_factor=10, space='fourier')
         df_data.append((index, reg_shift, error, diffphase))
     return pd.DataFrame(df_data, columns=['index', 'reg_shift', 'error', 'diffphase'])
 
@@ -30,15 +46,15 @@ def equalize(data, chn_base):
     """For each round, equalize every channel's histogram to the base channel's histogram."""
 
     # Parallel implementation, using dask arrays.
-    def equalize_block(ar, block_id=None):
+    def equalize_block(arr, block_id=None):
         chn = block_id[1]
         if chn == chn_base:
-            return ar
+            return arr
         rnd = block_id[0]
-        return transform.match_histograms(ar, data[rnd:rnd+1, chn_base:chn_base+1])
+        return exposure.match_histograms(arr, data[rnd:rnd+1, chn_base:chn_base+1])
 
     # Chunk data to round+channel granularity.
-    chunks = [1, 1] + list(data.shape[2:]) 
+    chunks = [1, 1] + list(data.shape[2:])
     data_eq_da = da.from_array(data, chunks=chunks)
 
     # Map the computation over each of the chunks.
@@ -47,6 +63,7 @@ def equalize(data, chn_base):
 
 
 def chn_reg(data):
+    """Register all the rounds to round 0, calculatingeach channel independently."""
     data_list = []
     data_shifted = np.zeros_like(data)
     data_shifted[0] = data[0]  # Register everything against round 0
@@ -55,28 +72,46 @@ def chn_reg(data):
         data_fft_base = fft.fftn(data[0][chn])
         for rnd in range(1, data.shape[0]):
             data_fft = fft.fftn(data[rnd][chn])
-            reg_shift, error, diffphase = feature.register_translation(data_fft_base, data_fft, upsample_factor=10, space='fourier')
+            reg_shift, error, diffphase = feature.register_translation(
+                data_fft_base, data_fft, upsample_factor=10, space='fourier')
             data_shifted[rnd][chn] = ndimage.shift(data[rnd][chn], reg_shift)
             data_list.append((rnd, chn, reg_shift, error, diffphase))
             logging.info('  Round %d shift: %s', rnd, reg_shift)
-    df = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
+    frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
     data_shifted = data_shifted.sum(axis=0)
-    return df.set_index(['rnd', 'chn']), data_shifted
+    return frame.set_index(['rnd', 'chn']), data_shifted
 
 def rnd_reg(data_shifted, chn_base):
+    """Register all channels to `chn_base`.
+
+    Args:
+        data_shifted: array of shape (channel, z, y, x), pre-corrected for round-to-round movement.
+        chn_base: index of channel to use as base to register all other channels against
+
+    """
     logging.info('Registering across channels')
     data_list = []
     data_fft_base = fft.fftn(data_shifted[chn_base])
     for chn in range(data_shifted.shape[0]):
         if chn != chn_base:
             data_fft = fft.fftn(data_shifted[chn])
-            reg_shift, error, diffphase = feature.register_translation(data_fft_base, data_fft, upsample_factor=10, space='fourier')
+            reg_shift, error, diffphase = feature.register_translation(
+                data_fft_base, data_fft, upsample_factor=10, space='fourier')
             data_list.append((chn, reg_shift, error, diffphase))
             logging.info('  Channel %d shift: %s', chn, reg_shift)
-    df = pd.DataFrame(data_list, columns=['chn', 'reg_shift', 'error', 'diffphase'])
-    return df.set_index(['chn'])
+    frame = pd.DataFrame(data_list, columns=['chn', 'reg_shift', 'error', 'diffphase'])
+    return frame.set_index(['chn'])
 
 def full_reg(data, df_chn, df_rnd):
+    """Apply final calculated shifts to initial data array.
+
+    Args:
+    - data: array of (round, channel, z, y, x)
+    - df_chn: dataframe with index (round, channel) containing 3-d translations in `reg_shift`
+      column of shape (3,)
+    - df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
+      column of shape (3,)
+    """
     logging.info('Applying full registration shift')
     data_full = np.zeros_like(data)
     for chn in range(data.shape[1]):
@@ -84,7 +119,7 @@ def full_reg(data, df_chn, df_rnd):
         for rnd in range(data.shape[0]):
             shift_chn = df_chn.loc[rnd, chn].reg_shift if (rnd, chn) in df_chn.index else None
             if shift_chn is not None or shift_rnd is not None:
-                shift = np.array([0.,0.,0.])
+                shift = np.array([0., 0., 0.])
                 if shift_chn is not None:
                     shift += shift_chn
                 if shift_rnd is not None:

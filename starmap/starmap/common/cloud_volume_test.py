@@ -1,14 +1,19 @@
+"""Tests for cloud_volume.py module."""
+import os
+
 import numpy as np
-import pyfakefs
+import pyfakefs  # pylint: disable=unused-import
 
 from starmap.common import cloud_volume
 
 
-def test_cloud_volume(fs):
+def test_cloud_volume(fs):  # pylint: disable=invalid-name
     """Simple test to verify basic functionality."""
-    output_dir = '/output_dir'
-    fs.create_directory(output_dir)
-    raw_data = np.zeros((2, 3, 4, 5, 5))
+    output_dir = '/output'
+    fs.create_dir(output_dir)
+    raw_data = np.zeros((2, 3, 4, 4))
     voxel_size_nm = np.array([1000, 500, 500], dtype=np.int)
-    dataset_name = 'test_cloud_volume'
-    assert os.listdir('/output_dir/') == ['info']
+    cloud_volume.create(raw_data, voxel_size_nm,
+                        'precomputed://file:///output_dir/test_cloud_volume',
+                        'test_cloud_volume')
+    assert 'info' in os.listdir('/output_dir/test_cloud_volume')

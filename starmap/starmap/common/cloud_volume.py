@@ -1,18 +1,14 @@
 """Module for converting STARmap images into Cloud Volumes for viewing in Neuroglancer."""
-
-import logging
 import time
 
 import cloudvolume
 import numpy as np
 
-from starmap.common import io_lib
-
 DEFAULT_OFFSET = (0, 0, 0)
 DEFAULT_CHUNK_SIZE = (128, 128, 16)
 
-def convert_ims(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAULT_OFFSET,
-                chunk_size=DEFAULT_CHUNK_SIZE):
+def create(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAULT_OFFSET,
+           chunk_size=DEFAULT_CHUNK_SIZE):
     """Convert an existing IMS file into Cloud-Volume format."""
     # Starmap io_lib returns c, z, y, z
     # Cloud volume expects x, y, z, c
@@ -31,6 +27,7 @@ def convert_ims(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAUL
     )
 
     vol = cloudvolume.CloudVolume(output_dir, info=info, progress=False)
+    # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({
         'dataset_name': dataset_name,
@@ -38,4 +35,4 @@ def convert_ims(raw_data, voxel_size_nm, output_dir, dataset_name, offset=DEFAUL
         'date': time.strftime('%Y-%m-%d %H:%M %Z')
     })
     vol.commit_provenance()
-    vol[()] = raw_data
+    vol[()] = raw_data  # pylint: disable=unsupported-assignment-operation
