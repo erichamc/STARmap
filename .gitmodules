@@ -1,4 +1,4 @@
-[submodule "serving/neuroglancer"]
-	path = serving/neuroglancer
+[submodule "viewer/neuroglancer"]
+	path = viewer/neuroglancer
 	url = https://github.com/google/neuroglancer.git
 	branch = master

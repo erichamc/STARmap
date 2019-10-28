@@ -1,5 +1,150 @@
 # STARmap
 
+STARmap processing pipeline for at-scale data.
+
+
+## Overview
+
+### Pipeline
+
+The [DataJoint](https://datajoint.io/) platform defines a pipeline, as
+a collection of steps arranged in a graph defined by a database
+schema: database tables are nodes, and foreign keys are directed
+edges.  Processing is done by a [Managed Instance
+Group](https://cloud.google.com/compute/docs/instance-groups/), which
+provides a scalable way to process data in parallel.  The deployed
+scripts are stateless: cluster machines greedily consume outstanding
+work by asking the database for a chunk of computation to perform.
+Intermediate and output data are stored in the database, maintaining a
+coherent picture of all parameters and processing steps that occur.
+
+
+### Data Viewer
+
+The [Neuroglancer](https://github.com/google/neuroglancer) project is
+used to view data created in StarMap pipelines.  The neuroglancer repo
+is cloned and built into a Docker container for deployment.
+
+
+
+## Basic Setup
+
+### Code
+
+Make sure the neuroglancer code is checked out.  Git
+[submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) are used.
+
+```bash
+git submodule init
+git submodule update
+```
+
+
+### Environment
+
+All code is written in python and can be easily run using virtual environments.  The code requires
+[python version 3.6](https://www.python.org/downloads/) to be installed, and uses
+[pipenv](https://pipenv.kennethreitz.org/en/latest/) for managing dependencies and setting up your
+environment.
+
+To setup your environment, including the `starmap` package from the local repo in an editable state:
+
+```sh
+pipenv shell
+pipenv install -dev
+```
+
+### Google Cloud
+
+Google Cloud is used to run our processes.  You need to install
+the [Google Cloud SDK](https://cloud.google.com/sdk/).  The
+application will be packaged using [Docker](https://www.docker.com/),
+so install it.
+
+Setting up environmental variables will be helpful below.  Make sure to bump
+up the version on the `DOCKER_TAG` variable when working with successive versions.
+
+```sh
+export PROJECT_ID=starmap-251322
+export CONTAINER_NAME=starmap
+export DOCKER_TAG=gcr.io/${PROJECT_ID}/${CONTAINER_NAME}:v1
+export REGION=us-central-1  # Cheap region
+export ZONE=us-central-1c  # Zone with K80 GPUs that seem available
+```
+
+It is handy to setup your gcloud environment with variables command that will
+be used across all your commands for authentication, billing, and job placement.
+
+```sh
+gcloud config configurations create starmap-dev
+gcloud config set account <your-google-account>
+gcloud config set project ${PROJECT_ID}
+gcloud config set compute/zone ${ZONE}
+gcloud auth configure-docker  # Sets up connection between docker/gcloud
+```
+
+If you switch to another enviornment, you can always switch back with:
+
+```sh
+gcloud config configurations activate starmap-dev
+```
+
+## Build
+
+Build the image with the commands below.
+
+
+```bash
+docker-compose build --pull
+docker-compose push
+```
+
+You can safely ignore warnings about asset size limits, or
+any of the following.
+- Missiong optional dependency on `fsevents`: these are special for MacOS environements (the build uses Linux)
+- Missing peer dependendency on `webpack`: we are not using webpack for serving
+- DeprecationWarning: these are not a problem now, but may need fixing at a future date.
+
+
+
+## One-time Configuration
+
+
+You also need to setup a [MySQL database](https://dev.mysql.com/doc/mysql-getting-started/en/)
+(or a MariaDB).  Once your DB is setup, create a user and grant them privileges to
+create development databases, which we denote with a `dev_` prefix.
+
+```sql
+CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<elided>';
+GRANT ALL PRIVILEGES ON `dev\_%`.* TO 'starmap-dev'@'%';
+```
+
+Create an env-file with the environmental variables needed for
+accessing the DataJoint database: `DJ_HOST` is the interal IP address
+assigned to the database created above.  The `DJ_USER` and `DJ_PASS`
+variables should correspond to the user created and granted
+permissions.
+
+Using the env-file, create an "instance template" for the workers that
+will process the data.  This specifies the kind of machine to use, the
+disk size, etc.  It does *not* actually start the machines (see the
+[Run](#Run) section below.)
+
+```bash
+gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
+    --container-image=gcr.io/starmap-251322/starmap:v1 \
+    --tags=worker \
+    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+    --scopes=storage-full,sql-admin \
+    --container-env-file=[env-file] \
+    --boot-disk-size=200GB \
+    --machine-type=n1-standard-4
+
+# TODO: Still working to setup GPUs.  Have to get NDVIDIA drivers installed.
+#    --accelerator type=nvidia-tesla-k80 \
+```
+
+
 Setup a rule that any server tagged with `http-server` will be allowed
 to serve web traffic.
 
@@ -8,3 +153,115 @@ gcloud compute firewall-rules create allow-http \
     --allow tcp:80 \
     --target-tags http-server
 ```
+
+IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
+addresses or view the currently reserved addresses, go to the [External IP addresses]
+(https://console.cloud.google.com/networking/addresses/) page.
+
+
+## Developers
+
+The IP address assigned during instance creation was reserved for the project.  You can
+see the IP addresses reserved at the
+[Reserve a static addresss](https://console.cloud.google.com/networking/addresses/)
+page.  It is important that this address match what is in the [CORS file](cors-json-file.json).
+
+
+## Run
+
+TODO: Update with instructions for using instance-templates and move to one-time configuration.
+
+Start the frontend.
+
+```bash
+gcloud compute instances create-with-container frontend \
+    --container-image=gcr.io/starmap-251322/frontend:v1 \
+    --tags=http-server \
+    --address=35.223.53.39
+```
+
+Start the data viewer on a cloud computer, and allow the outside world access via HTTP
+at the reserved ip address.
+
+```bash
+gcloud compute instances create-with-container viewer \
+    --container-image=gcr.io/starmap-251322/viewer:v1 \
+    --tags=http-server \
+    --address=35.223.143.48
+```
+
+Start the worker cluster using the types of machines defined above.
+
+```bash
+gcloud compute instance-groups managed create \
+    --template=starmap-cpu-standard-4 \
+    --size=5
+```
+
+The worker cluster should automatically resize, depending on the current load.  To
+manually resize, use the following command:
+
+```
+gcloud compute instance-groups managed resize starmap-cpu-standard-4 \
+    --size [NEW_SIZE]
+```
+
+## Test data
+
+To see if the pipeline is running, you can load some test data
+
+```bash
+python starmap/datajoint/pipeline_thick_load_testdata.py \
+    --collection_name=20190826OFC1 \
+    --collection_description='Thick section test sample' \
+    --num_rounds=2 --num_fovs=36
+```
+
+TODO: Show how to verify that the pipeline is running:
+
+- frontend
+- viewing logs
+- checking the database
+
+
+## Data Viewer Caveats
+
+Currently, neuroglancer only can view data stored in publicly readable objects.  Whenever
+new data is created in neuroglancer format (a "precomputed" cloud volume), the following
+should be run over the data, so that it can be viewed.  We will work to remove this
+restriction by making neuroglancer authentication-aware for precomputed volumes.
+
+```bash
+gsutil acl set -r public-read gs://starmap-dev/data/cloud_volume
+```
+
+Additionally, due to browser security concerns when doing data fetches, we need to disable
+[CORS](http://performantcode.com/web/do-you-really-know-cors) checking.  Essentially,
+browsers have to be careful when fetching data from `www.some-other-site.com` if you
+are visiting `www.what-i-want-to-view.com`.  With this command, we allow our server
+and development hosts to access the data from within a browser.
+
+```bash
+gsutil cors set cors-json-file.json gs://starmap-dev
+```
+
+## Other pipeline options
+
+
+- [standalone](starmap/starmap/standalone): The pipeline is defined as a single script that can process one or more
+  entire fields of view. In order to scale, a compute cluster needs to be created and managed
+  separately. A large dataset can be embarassingly parallelized by deploying the script on each
+  cluster machine and assigning  each machine a subset of all the fields of view.
+
+- [apache_beam](starmap/starmap/apache_beam): With [Apache Beam](https://beam.apache.org/), The pipeline is designed
+  as a set of steps that are programmatically chained together to process a single field of fiew.
+  Scaling is built-in and accomplished by changing a command-line flag to point the processing to
+  the [DataFlow](https://cloud.google.com/dataflow/) service, which is a cluster created and managed
+  automagically (a big plus!). Multiple fields of view can be processed simultaneously, as the
+  framework will schedule all the steps optimally (handling sharding, merging, and load balancing).
+  **Note that DataFlow does not currently support GPUs** for cluster machines.  To use GPUs, cluster
+  management needs to be more hands on, likely using a
+  [DataProc](https://cloud.google.com/dataproc/) cluster with Beam's [Apache
+  Flink](https://flink.apache.org/) runner (not tested yet).
+
+- Airflow -- still needs investigation
