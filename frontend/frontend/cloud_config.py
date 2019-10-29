@@ -1,9 +1,9 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
 
 import json
+from urllib import parse
 
-CLOUD_VIEWER_IP = 'http://35.223.143.48'
-
+CLOUD_VIEWER_IP = 'http://34.70.88.164'
 
 # TODO: Read the image information from the path and construct more meaningful shader.
 def create_url(layers):
@@ -26,5 +26,6 @@ void main() {
         'layers': layer_config_list,
         'layout': '4panel'
     }
-    config_data = json.dumps(config, ensure_ascii=True)
+    config_str = json.dumps(config, ensure_ascii=True)
+    config_data = parse.quote(config_str)
     return '%s/#!%s' % (CLOUD_VIEWER_IP, config_data)

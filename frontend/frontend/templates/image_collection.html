@@ -39,8 +39,10 @@
             </td>
             {% for round_fov in fov %}
             <td>
-                {% if round_fov.url %}
-                <a href="{{ round_fov.url }}">Cloud Volume</a>
+                {% if round_fov.viewer_url %}
+                <a href="{{ round_fov.viewer_url }}" target="_blank">Cloud Volume</a>
+                {% else %}
+                Not Processed
                 {% endif %}
             </td>
             {% endfor %}

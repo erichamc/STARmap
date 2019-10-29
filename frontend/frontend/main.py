@@ -1,4 +1,6 @@
 """Website for monitoring and interacting with STARmap pipeline."""
+import os
+
 import datajoint as dj
 import prodict  # pylint: disable=syntax-error
 from flask import (Flask, Markup, flash, jsonify, render_template,
@@ -21,6 +23,8 @@ import cloud_config
 #schema.spawn_missing_classes()
 
 app = Flask(__name__)  # pylint: disable=invalid-name
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
+
 
 @app.route('/')
 def index():
@@ -75,7 +79,7 @@ def image_collections():
                 if not pd.isnull(rnd_row[opt_field]):
                     info[opt_field] = rnd_row[opt_field]
             if not pd.isnull(rnd_row['cloud_volume_stitched_path']):
-                layer_name = f'{coll_name}-round{rnd}'
+                layer_name = f'{coll_name}-round{rnd}-stitched'
                 layer_path = rnd_row['cloud_volume_stitched_path']
                 layers = [{'name': layer_name, 'path': layer_path}]
                 url = cloud_config.create_url(layers)
@@ -106,8 +110,12 @@ def image_collection(collection_name):
         row_data = []
         for rnd in round_list:
             key = (name, rnd, fov)
-            url = cv_data.loc[key, 'cloud_volume_fov_path'] if key in cv_data else None
-            row_data.append({'url': url})
+            gcs_url = cv_data.loc[key, 'cloud_volume_fov_path'] if key in cv_data.index else None
+            if gcs_url:
+                layer_name = f'{name}-round{rnd}-fov{fov}'
+                layers = [{'name': layer_name, 'path': gcs_url}]
+                viewer_url = cloud_config.create_url(layers)
+            row_data.append({'viewer_url': viewer_url})
         data.append(row_data)
 
     return render_template('image_collection.html', coll=coll, data=data)
