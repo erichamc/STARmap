@@ -1,16 +1,11 @@
 import setuptools
 
-with open('README.md', 'r') as fh:
-    long_description = fh.read()
-
 setuptools.setup(
     name='starmap',
     version='0.0.1',
     author='Chris Roat',
     author_email='croat@stanford.edu',
     description='STARmap processing pipeline',
-    long_description=long_description,
-    long_description_content_type='text/markdown',
     url='https://github.com/erichamc/STARmap',
     packages=setuptools.find_packages(),
     classifiers=[

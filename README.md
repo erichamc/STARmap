@@ -159,12 +159,8 @@ addresses or view the currently reserved addresses, go to the [External IP addre
 (https://console.cloud.google.com/networking/addresses/) page.
 
 
-## Developers
-
-The IP address assigned during instance creation was reserved for the project.  You can
-see the IP addresses reserved at the
-[Reserve a static addresss](https://console.cloud.google.com/networking/addresses/)
-page.  It is important that this address match what is in the [CORS file](cors-json-file.json).
+It is important that the `viewer` address match what is in the [CORS
+file](viewer/cors-json-file.json).
 
 
 ## Run

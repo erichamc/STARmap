@@ -11,7 +11,11 @@ ENV LANG C.UTF-8
 # Install needed libraries
 RUN apt-get update && apt-get upgrade -y
 RUN apt-get install -y \
-    graphviz
+    graphviz \
+    python3-pip
+
+# Setup python environment.
+RUN python3.6 -m pip install --upgrade pip pipenv setuptools
 
 # Install python dependencies
 WORKDIR /deps
