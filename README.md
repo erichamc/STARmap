@@ -110,6 +110,13 @@ any of the following.
 ## One-time Configuration
 
 
+IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
+addresses or view the currently reserved addresses, go to the [External IP addresses]
+(https://console.cloud.google.com/networking/addresses/) page.
+
+It is important that the `viewer` address match what is in the [CORS
+file](viewer/cors-json-file.json).
+
 You also need to setup a [MySQL database](https://dev.mysql.com/doc/mysql-getting-started/en/)
 (or a MariaDB).  Once your DB is setup, create a user and grant them privileges to
 create development databases, which we denote with a `dev_` prefix.
@@ -125,7 +132,7 @@ assigned to the database created above.  The `DJ_USER` and `DJ_PASS`
 variables should correspond to the user created and granted
 permissions.
 
-Using the env-file, create an "instance template" for the workers that
+Using the env-file, create an template for the workers that
 will process the data.  This specifies the kind of machine to use, the
 disk size, etc.  It does *not* actually start the machines (see the
 [Run](#Run) section below.)
@@ -133,73 +140,77 @@ disk size, etc.  It does *not* actually start the machines (see the
 ```bash
 gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
     --container-image=gcr.io/starmap-251322/starmap:v1 \
-    --tags=worker \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
     --container-env-file=[env-file] \
     --boot-disk-size=200GB \
-    --machine-type=n1-standard-4
+    --machine-type=n1-standard-4 \
+    --tags=worker
 
 # TODO: Still working to setup GPUs.  Have to get NDVIDIA drivers installed.
 #    --accelerator type=nvidia-tesla-k80 \
 ```
 
-
-Setup a rule that any server tagged with `http-server` will be allowed
-to serve web traffic.
+Similarly, create an template for the frontend server.
 
 ```bash
-gcloud compute firewall-rules create allow-http \
-    --allow tcp:80 \
-    --target-tags http-server
-```
-
-IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
-addresses or view the currently reserved addresses, go to the [External IP addresses]
-(https://console.cloud.google.com/networking/addresses/) page.
-
-
-It is important that the `viewer` address match what is in the [CORS
-file](viewer/cors-json-file.json).
-
-
-## Run
-
-TODO: Update with instructions for using instance-templates and move to one-time configuration.
-
-Start the frontend.
-
-```bash
-gcloud compute instances create-with-container frontend \
+gcloud compute instance-templates create-with-container frontend \
     --container-image=gcr.io/starmap-251322/frontend:v1 \
+    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
+    --scopes=storage-full,sql-admin \
+    --container-env-file=[env-file] \
+    --boot-disk-size=200GB \
     --tags=http-server \
     --address=35.223.53.39
 ```
 
-Start the data viewer on a cloud computer, and allow the outside world access via HTTP
-at the reserved ip address.
+And lastly, create a template for the data viewer.  The viewer does not need
+any special account/scope access, and does not need the env-file.
 
 ```bash
-gcloud compute instances create-with-container viewer \
+gcloud compute instance-templates create-with-container viewer \
     --container-image=gcr.io/starmap-251322/viewer:v1 \
     --tags=http-server \
-    --address=35.223.143.48
+    --address=34.70.88.164
 ```
+
+Setup a firewall rule that any server tagged with `http-server` will be allowed
+to serve web traffic.
+
+```bash
+gcloud compute firewall-rules create allow-http \
+    --allow=tcp:80 \
+    --target-tags=http-server
+```
+
+## Run
 
 Start the worker cluster using the types of machines defined above.
 
 ```bash
-gcloud compute instance-groups managed create \
+gcloud compute instance-groups managed create starmap-cpu-standard-4 \
     --template=starmap-cpu-standard-4 \
-    --size=5
+    --size=2
+gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-4 \
+    --max-num-replicas=20
 ```
 
-The worker cluster should automatically resize, depending on the current load.  To
-manually resize, use the following command:
+Start the frontend.
+(We need to specify address, though not sure why -- it is specified in the template.)
 
+```bash
+gcloud compute instances create frontend \
+    --source-instance-template=frontend \
+    --address=35.223.53.39
 ```
-gcloud compute instance-groups managed resize starmap-cpu-standard-4 \
-    --size [NEW_SIZE]
+
+Start the data viewer.
+(We need to specify address, though not sure why -- it is specified in the template.)
+
+```bash
+gcloud compute instances create viewer \
+    --source-instance-template=viewer \
+    --address=34.70.88.164
 ```
 
 ## Test data
