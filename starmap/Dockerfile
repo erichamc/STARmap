@@ -45,7 +45,7 @@ RUN pipenv --python 3.6 install --deploy --system
 # This should generate a thin docker layer with the up-to-date app code.  It will
 # try to add all deps, but most should be already present from the previous layer.
 WORKDIR /app
-ADD . /app
+COPY . /app/
 RUN pipenv --python 3.6 install --deploy --system --dev
 
 RUN mkdir /work

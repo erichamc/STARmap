@@ -18,9 +18,10 @@ RUN apt-get install -y \
 RUN python3.6 -m pip install --upgrade pip pipenv setuptools
 
 # Install python dependencies
+COPY starmap /starmap/
+COPY frontend/Pipfile frontend/Pipfile.lock /deps/
 WORKDIR /deps
-COPY ./Pipfile ./Pipfile.lock /deps/
 RUN pipenv --python 3.6 install --deploy --system
 
 # Put the application code where uwsgi-nginx-flask looks for it.
-COPY ./frontend /app
+COPY frontend/frontend /app/
