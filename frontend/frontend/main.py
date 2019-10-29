@@ -21,7 +21,10 @@ import cloud_config
 #schema.spawn_missing_classes()
 
 app = Flask(__name__)  # pylint: disable=invalid-name
-app.config.from_object('env.local_settings')
+
+@app.route('/')
+def index():
+    return "Hello World"
 
 @app.route('/pipeline/diagram')
 def pipeline_diagram():
