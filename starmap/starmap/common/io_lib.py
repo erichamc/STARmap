@@ -10,6 +10,7 @@ import skimage
 
 
 def read_barcode_file(filename):
+    """Read a file with mappings between gene and barcode."""
     with CachedFile(filename, 'r') as cached_file:
         return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cached_file)]
 
@@ -69,6 +70,7 @@ def read_ims(filename):
 
 
 def read_ims_and_dims(filename):
+    """Reads a single IMS filename and returns the multi-channel data and voxel size."""
     logging.info('Reading in raw IMS file: %s', filename)
     with h5py.File(filename, 'r') as h5_file:
         img_info = h5_file['DataSetInfo/Image']
@@ -85,8 +87,8 @@ def read_ims_and_dims(filename):
             slices.append(slice(0, pixels))
 
         # Reverse these to conform to our standard z, y, x ordering.
-        voxel_size_nm = reversed(voxel_size_nm)
-        slices = reversed(slices)
+        voxel_size_nm = list(reversed(voxel_size_nm))
+        slices = list(reversed(slices))
 
         chn_list = []
         while True:

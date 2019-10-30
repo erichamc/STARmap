@@ -9,7 +9,7 @@ import pipeline_thick
 def main():
     """Run setup and call the loading function."""
     args = setup()
-    load(args.collection_name, args.collection_description, args.num_rounds, args.num_fovs)
+    load(args.data_dir, args.collection_name, args.collection_description, args.num_rounds, args.num_fovs)
 
 
 def setup():
@@ -28,15 +28,17 @@ def setup():
                        help='Number of imaging rounds that were acquired.')
     group.add_argument('--num_fovs', type=int, required=True,
                        help='Number of fields of view that were acquired.')
+    group.add_argument('--data_dir', type=str, required=True,
+                       help='Root location of directory containing all datasets')
     return parser.parse_args()
 
 
-def load(collection_name, collection_description, num_rounds, num_fovs):
+def load(data_dir, collection_name, collection_description, num_rounds, num_fovs):
     """Load a test set of data."""
     coll = {'collection_name': collection_name,
             'collection_description': collection_description,
             'collection_complete': True}
-    prefix_base = f'gs://starmap-dev/data/raw/{collection_name}/{collection_name}'
+    prefix_base = f'{data_dir}/raw/{collection_name}/{collection_name}'
 
     img_coll = pipeline_thick.ImageCollection()
     acq_round = pipeline_thick.AcquisitionRound()

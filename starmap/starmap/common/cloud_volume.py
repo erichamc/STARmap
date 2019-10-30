@@ -22,12 +22,14 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
 
     # Swap axes.  Cloud volume expects x, y, z, c
     raw_data = np.transpose(raw_data_czyx)
-    voxel_size_nm = np.transpose(voxel_size_zyx_nm)
-    offset = np.transpose(offset_zyx)
-    chunk_size = np.transpose(chunk_size_zyx)
+    voxel_size_nm = np.flip(voxel_size_zyx_nm)
+    offset = np.flip(offset_zyx)
+    chunk_size = np.flip(chunk_size_zyx)
 
-    logging.info('Storing raw_data (x,y,z,c) cloud-volume shape: %s', raw_data.shape)
+    logging.info('Storing cloud-volume with x, y, z, c shape: %s', raw_data.shape)
     logging.info('Storing cloud-volume with x, y, z voxel sizes (nm): %s', voxel_size_nm)
+    logging.info('Storing cloud-volume with x, y, z offset: %s', offset)
+    logging.info('Storing cloud-volume with x, y, z chunk size: %s', chunk_size)
 
     info = cloudvolume.CloudVolume.create_new_info(
         num_channels=raw_data.shape[3],

@@ -5,7 +5,7 @@
 {% block content %}
 
 <p>
-    <a href="{{ url_for('image_collections') }}">&lt;-- Back to Image Collection List</a>
+    <a href="{{ url_for('image_collections.image_collections') }}">&lt;-- Back to Image Collection List</a>
 </p>
 <dl>
     <dt>Name</dt>
@@ -40,7 +40,7 @@
             {% for round_fov in fov %}
             <td>
                 {% if round_fov.viewer_url %}
-                <a href="{{ round_fov.viewer_url }}" target="_blank">Cloud Volume</a>
+                <a href="{{ round_fov.viewer_url }}" target="_blank">Cloud Viewer</a>
                 {% else %}
                 Not Processed
                 {% endif %}

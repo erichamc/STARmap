@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+
+{% block title %}Current Job Reservations{% endblock %}
+
+{% block content %}
+
+<p>
+    <button type="button"
+            class="btn btn-primary"
+            data-toggle="modal"
+            data-target="#removeErrors">
+        Remove Errors
+    </button>
+</p>
+
+<table class="table table-bordered">
+    <caption>List of Current Job Reservations</caption>
+    <thead class="thead-dark">
+        <tr>
+            <th>Key Hash</th>
+            <th>Table Name</th>
+            <th>Job Status</th>
+            <th>Error Message</th>
+            <th>User</th>
+            <th>Host</th>
+            <th>PID</th>
+            <th>Connection ID</th>
+            <th>Timestamp</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for j in jobs %}
+        <tr>
+            <td>{{ j.key_hash }}</td>
+            <td>{{ j.table_name }}</td>
+            <td>{{ j.status }}</td>
+            <td>{{ j.error_message }}</td>
+            <td>{{ j.user }}</td>
+            <td>{{ j.host }}</td>
+            <td>{{ j.pid }}</td>
+            <td>{{ j.connection_id }}</td>
+            <td>{{ j.timestamp }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="modal fade" id="removeErrors" tabindex="-1" role="dialog" aria-labelledby="titleLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="titleLabel">Confirm Removing All Job Reservations with Errors</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form method="POST">
+                {{ form.csrf_token }}
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Yes, Remove All</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}

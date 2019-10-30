@@ -6,8 +6,6 @@ import time
 
 import pipeline_thick
 
-MAX_CALLS = 2
-
 def main():
     """Run basic setup and then start looping over tasks."""
     args = setup()
@@ -31,9 +29,9 @@ def setup():
 def loop():
     """A single pass over the pipeline to run currently available work."""
     logging.info('Start of populate loop')
-    pipeline_thick.StitchedRound().populate(reserve_jobs=True, max_calls=MAX_CALLS)
-    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=True, max_calls=MAX_CALLS)
-    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=True, max_calls=MAX_CALLS)
+    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=True)
+    pipeline_thick.StitchedRound().populate(reserve_jobs=True)
+    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=True)
 
 
 if __name__ == '__main__':

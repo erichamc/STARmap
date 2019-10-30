@@ -4,42 +4,48 @@ import json
 from urllib import parse
 
 from google.cloud import storage
-import numpy as np
+from starmap.common import io_lib
 
-# TODO: Move this to the environment
-CLOUD_VIEWER_IP = 'http://34.70.88.164'
+
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
-def create_url(layers):
-    storage_client = storage.Client()
+def create_payload(layers):
+    """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
-        info_file = '%s/info' % layer['path']
-        blob = storage.Blob.from_string(info_file)
-        info = blob.download_as_string(storage_client)
-        quantiles = info['quantiles']
-
-        shader = create_shader(zip(quantiles[2], quantiles[18]))   # 10% -> 90%
-
         layer_config = {
             'name': layer['name'],
             'source': 'precomputed://' + layer['path'],
             'type': 'image',
-            'shader': shader,
         }
+
+        info_file = '%s/info' % layer['path']
+        if info_file.startswith('gs://'):
+            storage_client = io_lib.get_storage_client()
+            blob = storage.Blob.from_string(info_file)
+            info_str = blob.download_as_string(storage_client)
+            info = json.loads(info_str)
+        else:
+            info = json.load(info_file)
+        quantiles = info.get('quantiles')
+        if quantiles:
+            layer_config['shader'] = create_shader(zip(quantiles[2], quantiles[18]))   # 10% -> 90%
+
         layer_config_list.append(layer_config)
 
     config = {'layers': layer_config_list, 'layout': '4panel'}
     config_str = json.dumps(config, ensure_ascii=True)
-    config_data = parse.quote(config_str)
-    return '%s/#!%s' % (CLOUD_VIEWER_IP, config_data)
+    payload = parse.quote(config_str)
+    return payload
+
 
 
 def create_shader(bound_list):
     controls = []
     calculations = []
     sums = []
-    for chan, (bounds, color) in enumerate(zip(bound_list, COLORS)):  # Length is the shorter of bound_list, COLORS
+    # Length of the following is the shorter of bound_list and COLORS.
+    for chan, (bounds, color) in enumerate(zip(bound_list, COLORS)):
         lower, upper = bounds
         span = upper - lower
         controls.extend([
@@ -49,7 +55,7 @@ def create_shader(bound_list):
         ])
         calculations.extend([
             f'float norm{chan} = (float(getDataValue({chan}).value) - {lower:.2f}) / {span:.2f};',
-            f'float val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});'
+            f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});'
         ])
         sums.append(f'val{chan}')
     controls = '\n'.join(controls)
