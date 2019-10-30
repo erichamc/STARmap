@@ -190,9 +190,11 @@ Start the worker cluster using the types of machines defined above.
 ```bash
 gcloud compute instance-groups managed create starmap-cpu-standard-4 \
     --template=starmap-cpu-standard-4 \
-    --size=2
+    --size=1
 gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-4 \
-    --max-num-replicas=20
+    --min-num-replicas=1 \
+    --max-num-replicas=20 \
+    --target-cpu-utilization 0.3
 ```
 
 Start the frontend.
@@ -213,9 +215,10 @@ gcloud compute instances create viewer \
     --address=34.70.88.164
 ```
 
-## Test data
+## Sample data
 
-To see if the pipeline is running, you can load some test data
+To see if the pipeline is running, you can load an intial thick section
+data sample.
 
 ```bash
 python starmap/datajoint/pipeline_thick_load_testdata.py \
