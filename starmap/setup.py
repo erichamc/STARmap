@@ -21,7 +21,7 @@ setuptools.setup(
         'cloud-volume',
         'cython',
         'dask[array]',
-        'datajoint==0.12dev9',
+        'datajoint==0.12.dev9',
         'deprecated',
         'flowdec[tf_gpu]',
         'google-cloud-logging',

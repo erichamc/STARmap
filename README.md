@@ -109,7 +109,6 @@ any of the following.
 
 ## One-time Configuration
 
-
 IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
 addresses or view the currently reserved addresses, go to the [External IP addresses]
 (https://console.cloud.google.com/networking/addresses/) page.
@@ -136,6 +135,18 @@ Using the env-file, create an template for the workers that
 will process the data.  This specifies the kind of machine to use, the
 disk size, etc.  It does *not* actually start the machines (see the
 [Run](#Run) section below.)
+
+
+To setup the pipeline tables the first time, use the following command.
+It will insert information about the environment you are running in.
+The following example shows how you might run it locally.
+
+```bash
+python starmap/datajoint/setup_env.py \
+    --worker_tmp_dir=/work \
+    --output_data_dir=/mnt/ssd/data \
+    --viewer_ip=localhost:8080
+```
 
 ```bash
 gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \

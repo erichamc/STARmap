@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "0abbd7f5c3639b5e884500cbe1625c784a59c5eca2c0ec8a03945cd462c13fe3"
+            "sha256": "63753362e0e756a814238adc7ac1430c6c26bb176396ad41b7b9c296ee6b471f"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -202,11 +202,11 @@
         },
         "datajoint": {
             "hashes": [
-                "sha256:07b763eafdd02c9851c7d585fe91944165e6f7ab63cb0ca6cadb879776543b5b",
-                "sha256:7616f05b6992985ddc8d7246c155e7f8c9bc4ae1fbffeeee5fbe47b9c92879f9"
+                "sha256:02a849eff0959e8b0fc97595771f99067a7d607a4a1b3a520eae5b9f513675d1",
+                "sha256:7ae284c559a3b18eaa08df17cd27faaeaacbab5d19b1068ab1477d108b22ff58"
             ],
             "index": "pypi",
-            "version": "==0.11.3"
+            "version": "==0.12.dev9"
         },
         "decorator": {
             "hashes": [
@@ -698,10 +698,9 @@
         },
         "networkx": {
             "hashes": [
-                "sha256:cdfbf698749a5014bf2ed9db4a07a5295df1d3a53bf80bf3cbd61edf9df05fa1",
-                "sha256:f8f4ff0b6f96e4f9b16af6b84622597b5334bf9cae8cf9b2e42e7985d5c95c64"
+                "sha256:8311ddef63cf5c5c5e7c1d0212dd141d9a1fe3f474915281b73597ed5f1d4e3d"
             ],
-            "version": "==2.4"
+            "version": "==2.3"
         },
         "numba": {
             "hashes": [
@@ -1256,10 +1255,10 @@
         },
         "trackpy": {
             "hashes": [
-                "sha256:cca51f515a4fe3bdd4da5364c690d70d94efdc196f981e257839e160ff51b997"
+                "sha256:ed3e53087cd98480e09473d774f13077906dca3cbdbc7c7cbb8c2ac6e3d95d70"
             ],
             "index": "pypi",
-            "version": "==0.4.2rc2"
+            "version": "==0.4.2"
         },
         "traitlets": {
             "hashes": [
@@ -1516,11 +1515,11 @@
         },
         "datajoint": {
             "hashes": [
-                "sha256:07b763eafdd02c9851c7d585fe91944165e6f7ab63cb0ca6cadb879776543b5b",
-                "sha256:7616f05b6992985ddc8d7246c155e7f8c9bc4ae1fbffeeee5fbe47b9c92879f9"
+                "sha256:02a849eff0959e8b0fc97595771f99067a7d607a4a1b3a520eae5b9f513675d1",
+                "sha256:7ae284c559a3b18eaa08df17cd27faaeaacbab5d19b1068ab1477d108b22ff58"
             ],
             "index": "pypi",
-            "version": "==0.11.3"
+            "version": "==0.12.dev9"
         },
         "decorator": {
             "hashes": [
@@ -2059,10 +2058,9 @@
         },
         "networkx": {
             "hashes": [
-                "sha256:cdfbf698749a5014bf2ed9db4a07a5295df1d3a53bf80bf3cbd61edf9df05fa1",
-                "sha256:f8f4ff0b6f96e4f9b16af6b84622597b5334bf9cae8cf9b2e42e7985d5c95c64"
+                "sha256:8311ddef63cf5c5c5e7c1d0212dd141d9a1fe3f474915281b73597ed5f1d4e3d"
             ],
-            "version": "==2.4"
+            "version": "==2.3"
         },
         "numba": {
             "hashes": [
@@ -2661,10 +2659,10 @@
         },
         "trackpy": {
             "hashes": [
-                "sha256:cca51f515a4fe3bdd4da5364c690d70d94efdc196f981e257839e160ff51b997"
+                "sha256:ed3e53087cd98480e09473d774f13077906dca3cbdbc7c7cbb8c2ac6e3d95d70"
             ],
             "index": "pypi",
-            "version": "==0.4.2rc2"
+            "version": "==0.4.2"
         },
         "traitlets": {
             "hashes": [

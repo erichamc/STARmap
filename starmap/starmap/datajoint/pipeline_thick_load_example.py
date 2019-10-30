@@ -14,7 +14,7 @@ def main():
 
 def setup():
     """Set up logging and read command line arguments."""
-    log_format = '%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s'
+    log_format = '%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s:%(lineno)s %(message)s'
     logging.basicConfig(format=log_format,
                         datefmt='%Y%m%d %H%M%S',
                         level=logging.INFO)

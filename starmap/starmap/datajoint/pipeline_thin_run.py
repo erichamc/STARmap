@@ -8,7 +8,7 @@ import pipeline_thin
 
 def main():
     """Setup logging and run loop over pipeline tasks."""
-    log_fmt = '%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s'
+    log_fmt = '%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s:%(lineno)s %(message)s'
     logging.basicConfig(format=log_fmt,
                         datefmt='%Y-%m-%d %H%:M%:S',
                         level=logging.INFO)
