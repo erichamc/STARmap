@@ -19,6 +19,7 @@ rope = "*"
 datajoint = "==0.12.dev9"
 flask = "*"
 flask-wtf = "*"
+google-cloud-storage = "*"
 matplotlib = "*"
 networkx = "==2.3"  # Temporary until datajoint/diagram.py is updated to work with current version.
 prodict = "*"

@@ -77,12 +77,16 @@ def read_ims_and_dims(filename):
         conv_flt = lambda x: float(img_info.attrs[x].tostring())
         voxel_size_nm = np.zeros(3, np.float64)
         slices = []
-        for dim_index, dim_name in enumerate(['Z', 'Y', 'X']):
+        for dim_index, dim_name in enumerate(['X', 'Y', 'Z']):
             extent = conv_flt('ExtMax%d' % dim_index) - conv_flt('ExtMin%d' % dim_index)
             pixels = conv_int(dim_name)
             # TODO: Extract and use units (not always present?)
             voxel_size_nm[dim_index] = 1000 * extent / pixels
             slices.append(slice(0, pixels))
+
+        # Reverse these to conform to our standard z, y, x ordering.
+        voxel_size_nm = reversed(voxel_size_nm)
+        slices = reversed(slices)
 
         chn_list = []
         while True:

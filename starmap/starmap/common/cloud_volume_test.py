@@ -1,4 +1,5 @@
 """Tests for cloud_volume.py module."""
+import json
 import os
 
 import numpy as np
@@ -17,3 +18,8 @@ def test_cloud_volume(fs):  # pylint: disable=invalid-name
                         'precomputed://file:///output_dir/test_cloud_volume',
                         'test_cloud_volume')
     assert 'info' in os.listdir('/output_dir/test_cloud_volume')
+    with open('/output_dir/test_cloud_volume/info') as info_file:
+        info = json.load(info_file)
+    quantiles = info['quantiles']
+    quantiles = np.array(quantiles)
+    assert (21, 2) == quantiles.shape

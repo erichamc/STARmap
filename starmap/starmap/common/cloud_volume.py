@@ -16,7 +16,11 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     if len(voxel_size_zyx_nm) != 3:
         raise ValueError('Expected 3-d voxel sizes, got: %s' % voxel_size_zyx_nm)
 
-    # Cloud volume expects x, y, z, c
+    # Quantiles every 0.05 for each color channel.  It is more efficient to do this
+    # before swapping axes order.
+    quantiles = np.quantile(raw_data_czyx, np.linspace(0, 1, 21), axis=[1, 2, 3])
+
+    # Swap axes.  Cloud volume expects x, y, z, c
     raw_data = np.transpose(raw_data_czyx)
     voxel_size_nm = np.transpose(voxel_size_zyx_nm)
     offset = np.transpose(offset_zyx)
@@ -35,6 +39,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         chunk_size=chunk_size,
         volume_size=raw_data.shape[:3],
     )
+    info['quantiles'] = quantiles.tolist()
 
     vol = cloudvolume.CloudVolume(output_dir, info=info, progress=False)
     # pylint: disable=no-member
