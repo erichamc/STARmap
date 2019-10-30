@@ -18,7 +18,6 @@ import cloud_config
 
 # Instead of the above imports, can use these to create classes directly from database.
 # The downside of the code below is that IDE's do not know about the classes.
-#import datajoint as dj
 #schema = dj.schema('dev_starmap')
 #schema.spawn_missing_classes()
 
@@ -115,6 +114,8 @@ def image_collection(collection_name):
                 layer_name = f'{name}-round{rnd}-fov{fov}'
                 layers = [{'name': layer_name, 'path': gcs_url}]
                 viewer_url = cloud_config.create_url(layers)
+            else:
+                viewer_url = None
             row_data.append({'viewer_url': viewer_url})
         data.append(row_data)
 
