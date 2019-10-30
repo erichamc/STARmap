@@ -8,17 +8,20 @@ import pandas as pd
 from wtforms import StringField, TextAreaField
 from wtforms.validators import DataRequired, Length
 
-from starmap.datajoint.pipeline_thick import (AcquisitionRound,
-                                              ImageCollection, StitchedRound,
-                                              CloudVolumeFov,
-                                              CloudVolumeStitchedRound)
 import cloud_config
+from starmap.datajoint.pipeline_thick import (AcquisitionRound,
+                                              CloudVolumeFov,
+                                              CloudVolumeStitchedRound,
+                                              Environment,
+                                              ImageCollection,
+                                              StitchedRound)
+# Instead of the above imports, can use these to create classes directly from database.
+# The downside of the code below is that IDE's do not know about the classes.
+#schema = dj.schema('dev_starmap')
+#schema.spawn_missing_classes()
 
-# TODO: Move this to the environment
-CLOUD_VIEWER_IP = 'http://34.70.88.164'
 
-IMAGE_COLLECTIONS_BLUEPRINT = Blueprint('image_collections', __name__)
-
+IMAGE_COLL_BP = Blueprint('image_collections', __name__)
 
 class ImageCollectionsForm(FlaskForm):
     """Form used for creating a new Image Collections."""
@@ -28,7 +31,7 @@ class ImageCollectionsForm(FlaskForm):
                                            validators=[DataRequired(), Length(max=1024)])
 
 
-@IMAGE_COLLECTIONS_BLUEPRINT.route('/', methods=['GET', 'POST'])
+@IMAGE_COLL_BP.route('/', methods=['GET', 'POST'])
 def image_collections():
     """Endpoint for viewing and adding information on image collections."""
     form = ImageCollectionsForm()
@@ -63,9 +66,8 @@ def image_collections():
                 if not pd.isnull(rnd_row[opt_field]):
                     info[opt_field] = rnd_row[opt_field]
             if not pd.isnull(rnd_row['cloud_volume_stitched_path']):
-                info['cloud_volume_stitched_url'] = url_for('image_collections.image_viewer_redirect',
-                                                            collection_name=coll_name,
-                                                            rnd=rnd, fov=-1)
+                info['cloud_volume_stitched_url'] = url_for(
+                    'image_collections.image_viewer_redirect', collection_name=coll_name, rnd=rnd)
 
             round_info.append(info)
         row = {'collection_name': coll_name,
@@ -78,7 +80,7 @@ def image_collections():
 
 
 
-@IMAGE_COLLECTIONS_BLUEPRINT.route('/<string:collection_name>', methods=['GET'])
+@IMAGE_COLL_BP.route('/<string:collection_name>', methods=['GET'])
 def image_collection(collection_name):
     """Endpoint for viewing details about a specific image collection."""
     coll = (ImageCollection() & {'collection_name': collection_name}).fetch1()
@@ -95,7 +97,8 @@ def image_collection(collection_name):
         for rnd in round_list:
             key = (name, rnd, fov)
             if key in cv_data.index:
-                viewer_url = url_for('image_collections.image_viewer_redirect', collection_name=collection_name,
+                viewer_url = url_for('image_collections.image_viewer_redirect',
+                                     collection_name=collection_name,
                                      rnd=rnd, fov=fov)
             else:
                 viewer_url = None
@@ -105,10 +108,13 @@ def image_collection(collection_name):
     return render_template('image_collection.html', coll=coll, data=data)
 
 
-@IMAGE_COLLECTIONS_BLUEPRINT.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None}, methods=['GET'])
-@IMAGE_COLLECTIONS_BLUEPRINT.route('/view/<string:collection_name>/<int:rnd>/<int:fov>', methods=['GET'])
+@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None},
+                     methods=['GET'])
+@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>', methods=['GET'])
 def image_viewer_redirect(collection_name, rnd, fov):
     """Endpoint to redirect to the cloud viewer for a given FOV."""
+    viewer_ip = (Environment() & {'parameter': 'viewer_ip'}).fetch1('value')
+
     if fov is not None:
         restrict = {'collection_name': collection_name, 'round': rnd, 'fov': fov}
         cv_fov = (CloudVolumeFov & restrict).fetch1()
@@ -122,5 +128,5 @@ def image_viewer_redirect(collection_name, rnd, fov):
 
     layers = [{'name': layer_name, 'path': layer_path}]
     payload = cloud_config.create_payload(layers)
-    url = '%s/#!%s' % (CLOUD_VIEWER_IP, payload)
+    url = '%s/#!%s' % (viewer_ip, payload)
     return redirect(url)

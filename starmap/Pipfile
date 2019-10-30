@@ -18,7 +18,8 @@ v = {editable = true,version = "*"}
 cloud-volume = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
-datajoint = "*"
+datajoint = "==0.12.dev9"
+deprecated = "*"
 flowdec = {extras = ["tf_gpu"],version = "*"}
 google-cloud-logging = "*"
 google-cloud-storage = "*"
@@ -34,7 +35,7 @@ scikit-image = "*"
 scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
-trackpy = "==0.4.2rc2"
+trackpy = "==0.4.2"
 
 
 [requires]

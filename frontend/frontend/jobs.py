@@ -6,13 +6,13 @@ from flask_wtf import FlaskForm
 from starmap.datajoint.pipeline_thick import SCHEMA
 
 
-JOBS_BLUEPRINT = Blueprint('jobs', __name__)
+JOBS_BP = Blueprint('jobs', __name__)
 
 class RemoveErrorsForm(FlaskForm):
     """Empty form for deleting all jobs."""
 
 
-@JOBS_BLUEPRINT.route('/', methods=['GET', 'POST'])
+@JOBS_BP.route('/', methods=['GET', 'POST'])
 def jobs():
     """Endpoint for viewing and adding information on image collections."""
     form = RemoveErrorsForm()

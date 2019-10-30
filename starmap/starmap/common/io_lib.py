@@ -4,6 +4,7 @@ import csv
 import logging
 import os
 
+from deprecated import deprecated
 import h5py
 import numpy as np
 import skimage
@@ -15,7 +16,7 @@ def read_barcode_file(filename):
         return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cached_file)]
 
 
-# TODO: Remove this function
+@deprecated(reason='Use read_ims_and_dims')
 def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('Reading in raw IMS files')
     data_list = []
@@ -47,7 +48,7 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('  Shape: %s', result.shape)
     return result
 
-# TODO: Remove this function
+@deprecated(reason='Use read_ims_and_dims')
 def read_ims(filename):
     logging.info('Reading in raw IMS file: %s', filename)
     with h5py.File(filename, 'r') as h5_file:
@@ -127,6 +128,14 @@ def read_imagej_tiff(filename):
     # sz, sy, sx, sc -> sc, sz, sy, sx
     return np.moveaxis(data, -1, 0)
 
+def write_imagej_tiff2(data, filename):
+    assert len(data.shape) == 4, 'write_tiff only reads 4-d images'
+    # ImageJ wants tiffs formatted with channel/z swapped compared to our data layout.
+    # sc, sz, sy, sx -> sz, sc, sy, sx
+    data_imagej = np.moveaxis(data, 0, 1)
+    skimage.io.imsave(filename, data_imagej, plugin='tifffile', imagej=True)
+
+@deprecated(reason='Use write_imagej_tiff2')
 def write_imagej_tiff(data, filename):
     assert len(data.shape) == 4, 'write_tiff only reads 4-d images'
     # ImageJ wants tiffs formatted with channel/z swapped compared to our data layout.

@@ -11,8 +11,6 @@ pytest = "*"
 pytest-xdist = "*"
 python-dotenv = "*"
 v = {editable = true,version = "*"}
-jupyter = "*"
-pandas = "*"
 rope = "*"
 
 [packages]
@@ -21,7 +19,7 @@ flask = "*"
 flask-wtf = "*"
 google-cloud-storage = "*"
 matplotlib = "*"
-networkx = "==2.3"  # Temporary until datajoint/diagram.py is updated to work with current version.
+networkx = "<2.4"  # Temporary until datajoint/diagram.py is updated to work with current version.
 prodict = "*"
 pygraphviz = "*"
 starmap = {editable = true,path = "./../starmap"}

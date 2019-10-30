@@ -1,3 +1,5 @@
+"""Details about starmap module."""
+
 import setuptools
 
 setuptools.setup(
@@ -19,7 +21,8 @@ setuptools.setup(
         'cloud-volume',
         'cython',
         'dask[array]',
-        'datajoint',
+        'datajoint==0.12dev9',
+        'deprecated',
         'flowdec[tf_gpu]',
         'google-cloud-logging',
         'google-cloud-storage',
@@ -35,9 +38,6 @@ setuptools.setup(
         'scipy',
         'tables',
         'tensorflow-gpu==1.14',
-        'trackpy==0.4.2rc2',
+        'trackpy==0.4.2',
     ],
-    extras_require={
-        'apache-beam': ['apache-beam[gcp]'],
-    },
 )

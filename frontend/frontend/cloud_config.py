@@ -39,8 +39,12 @@ def create_payload(layers):
     return payload
 
 
-
 def create_shader(bound_list):
+    """Create fragment shader code for rendering images in cloud viewer.
+
+    See:
+    https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
+    """
     controls = []
     calculations = []
     sums = []
