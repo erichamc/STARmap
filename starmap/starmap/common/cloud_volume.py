@@ -43,6 +43,8 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     )
     info['quantiles'] = quantiles.tolist()
 
+    if output_dir.startswith('/'):
+        output_dir = f'file://{output_dir}'
     vol = cloudvolume.CloudVolume(output_dir, info=info, progress=False)
     # pylint: disable=no-member
     vol.commit_info()

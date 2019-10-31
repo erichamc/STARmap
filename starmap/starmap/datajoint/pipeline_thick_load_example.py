@@ -9,7 +9,7 @@ import pipeline_thick
 def main():
     """Run setup and call the loading function."""
     args = setup()
-    load(args.data_dir, args.collection_name, args.collection_description, args.num_rounds, args.num_fovs)
+    load(args.collection_name, args.collection_description, args.num_rounds, args.num_fovs)
 
 
 def setup():
@@ -28,13 +28,15 @@ def setup():
                        help='Number of imaging rounds that were acquired.')
     group.add_argument('--num_fovs', type=int, required=True,
                        help='Number of fields of view that were acquired.')
-    group.add_argument('--data_dir', type=str, required=True,
-                       help='Root location of directory containing all datasets')
     return parser.parse_args()
 
 
-def load(data_dir, collection_name, collection_description, num_rounds, num_fovs):
+def load(collection_name, collection_description, num_rounds, num_fovs):
     """Load a test set of data."""
+    df_env = pipeline_thick.Environment().fetch(format='frame')
+    env = df_env.to_dict()['value']
+    data_dir = env['output_data_dir']
+
     coll = {'collection_name': collection_name,
             'collection_description': collection_description,
             'collection_complete': True}

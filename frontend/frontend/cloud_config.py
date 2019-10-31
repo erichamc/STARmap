@@ -26,7 +26,7 @@ def create_payload(layers):
             info_str = blob.download_as_string(storage_client)
             info = json.loads(info_str)
         else:
-            info = json.load(info_file)
+            info = json.load(open(info_file))
         quantiles = info.get('quantiles')
         if quantiles:
             layer_config['shader'] = create_shader(zip(quantiles[2], quantiles[18]))   # 10% -> 90%

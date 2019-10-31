@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 import datajoint as dj
+dj.config["enable_python_native_blobs"] = True
 
 from starmap.common import cell_segmentation
 from starmap.common import cloud_volume
@@ -219,8 +220,7 @@ class CloudVolumeFov(dj.Computed):
             local_fname = os.path.join(temp_dir, os.path.basename(fname))
             raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
 
-        dirname, fname = output_path(env['output_data_dir'], 'cloud_volume', name, rnd, fov=fov)
-        path = os.path.join(dirname, fname)
+        path = output_path(env['output_data_dir'], 'cloud_volume', name, rnd, fov=fov)
         cloud_volume.create(raw_data, voxel_size_nm, path, fname)
         key['cloud_volume_fov_path'] = path
         self.insert1(key)
@@ -249,8 +249,7 @@ class CloudVolumeStitchedRound(dj.Computed):
             local_fname = os.path.join(temp_dir, os.path.basename(fname))
             raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
 
-        dirname, fname = output_path(env['output_data_dir'], 'cloud_volume', name, rnd)
-        path = os.path.join(dirname, fname)
+        path = output_path(env['output_data_dir'], 'cloud_volume', name, rnd)
         cloud_volume.create(raw_data, voxel_size_nm, path, fname)
         key['cloud_volume_stitched_path'] = path
         self.insert1(key)
