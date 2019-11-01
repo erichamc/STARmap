@@ -9,9 +9,12 @@ import pipeline_thick
 def main():
     """Run basic setup and then start looping over tasks."""
     args = setup()
-    while True:
-        loop()
-        time.sleep(args.loop_pause_sec)
+    if args.loop:
+        while True:
+            loop(reserve_jobs=True, max_calls=args.max_calls)
+            time.sleep(args.loop_pause_sec)
+    else:
+        loop(reserve_jobs=False, max_calls=args.max_calls)
 
 def setup():
     """Setup logging and parse command-line arguments."""
@@ -23,15 +26,20 @@ def setup():
     parser = argparse.ArgumentParser(description='Run DataJoint Stitching Pipeline')
     parser.add_argument('--loop_pause_sec', type=int, default=10,
                         help='Time to wait before checking for new work.')
+    parser.add_argument('--loop', default=False, action='store_true',
+                        help='If true, continue looping to look for more data')
+    parser.add_argument('--max_calls', type=int, default=None,
+                        help='Maximum number of keys to process in each "populate" call')
     return parser.parse_args()
 
 
-def loop():
+def loop(reserve_jobs, max_calls):
     """A single pass over the pipeline to run currently available work."""
     logging.info('Start of populate loop')
-    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=True)
-    pipeline_thick.StitchedRound().populate(reserve_jobs=True)
-    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=True)
+    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    pipeline_thick.StitchedRound().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    pipeline_thick.NucleiSegmentation().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
 
 
 if __name__ == '__main__':

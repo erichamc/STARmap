@@ -6,7 +6,7 @@ import cloudvolume
 import numpy as np
 
 DEFAULT_OFFSET_ZYX = (0, 0, 0)
-DEFAULT_CHUNK_SIZE_ZYX = (16, 128, 128)
+DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 
 def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
            offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):

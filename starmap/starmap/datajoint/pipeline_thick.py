@@ -19,19 +19,19 @@ dj.config["enable_python_native_blobs"] = True
 STITCHED_DIR = 'stitched'  # Where within the data directory to store stitched images,
 CLOUD_VOLUME_DIR = 'cloud_volume'
 
-SCHEMA = dj.schema(os.environ['DJ_DB'], locals())
+SCHEMA = dj.schema('dev_starmap', locals())
 
 
 # TODO: Need to add parameter keys.
 def output_path(output_dir, processing, name, rnd, fov=None, detail=None, ext=None):
     """Standard path for output data."""
     path = f'{output_dir}/{processing}/{name}/{processing}-{name}-round{rnd:02}'
-    if fov:
+    if fov is not None:
         path += f'-fov{fov:03}'
     if detail:
         path += f'-{detail}'
     if ext:
-        path += f'.{ext}'
+        path += f'{ext}'
     return path
 
 @SCHEMA
@@ -107,7 +107,7 @@ class StitchedRound(dj.Computed):
             stitched_local = ims_stitch.terastitch(xml_filename_local)
 
             stitched_remote = output_path(env['output_data_dir'], 'stitched', collection_name,
-                                          rnd, ext='.tiff')
+                                          rnd, ext='.ims4')
 
             logging.info('Copying stitched image: %s -> %s', stitched_local, stitched_remote)
             cmd = ['gsutil', '-m', 'cp', stitched_local, stitched_remote]
@@ -122,10 +122,11 @@ class NucleiSegmentationParameters(dj.Manual):
     definition = """
     nuclei_seg_param_group_id: int auto_increment
     ---
-    watershed_filter_size_nm: float
-    watershed_smoothing_size_nm: float
-    watershed_fill_radius_nm: float
-    watershed_footprint_nm: float
+    watershed_filter_size_nm: int
+    watershed_smoothing_size_nm: int
+    watershed_fill_radius_nm: int
+    watershed_footprint_nm: int
+    nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
     """
 
 @SCHEMA
@@ -135,12 +136,12 @@ class NucleiSegmentation(dj.Computed):
     -> StitchedRound
     -> NucleiSegmentationParameters
     ---
-    feature_thresholded_path: varchar(1024)
-    feature_filled_path: varchar(1024)
-    feature_areas_path: varchar(1024)
-    feature_mask_path: varchar(1024)
-    feature_colorized_path: varchar(1024)
-    feature_ts = CURRENT_TIMESTAMP : timestamp
+    nuclei_seg_thresholded_path: varchar(1024)
+    nuclei_seg_filled_path: varchar(1024)
+    nuclei_seg_areas_path: varchar(1024)
+    nuclei_seg_mask_path: varchar(1024)
+    nuclei_seg_colorized_path: varchar(1024)
+    nuclei_seg_ts = CURRENT_TIMESTAMP : timestamp
     """
     @property
     def key_source(self):
@@ -153,14 +154,14 @@ class NucleiSegmentation(dj.Computed):
 
         voxel_size_nm = (ImageCollection & key).fetch1('voxel_z_nm', 'voxel_y_nm', 'voxel_x_nm')
         voxel_size_nm = np.array(voxel_size_nm)
-        dapi_channel = (AcquisitionRound.Fov & key).fetch1('dapi_channel')
+        dapi_channel = (AcquisitionRound & key).fetch1('dapi_channel')
         name, rnd, fname = (StitchedRound & key).fetch1('collection_name',
                                                         'round',
                                                         'stitched_filename')
-        params = (NucleiSegmentationParameters & key).fetch1('watershed_filter_size',
-                                                             'watershed_smoothing_size',
-                                                             'watershed_fill_radius',
-                                                             'watershed_footprint')
+        params = (NucleiSegmentationParameters & key).fetch1('watershed_filter_size_nm',
+                                                             'watershed_smoothing_size_nm',
+                                                             'watershed_fill_radius_nm',
+                                                             'watershed_footprint_nm')
         filter_size_nm, smoothing_size_nm, fill_radius_nm, footprint_nm = params
 
         to_int = lambda v: np.ceil(v).astype(np.int)
@@ -189,7 +190,7 @@ class NucleiSegmentation(dj.Computed):
                 logging.info('Writing %s', local_fname)
                 io_lib.write_imagej_tiff2(results[detail], local_fname)
                 remote_dir = os.path.dirname(remote_fname)
-                key[f'feature_{detail}_path'] = remote_fname
+                key[f'nuclei_seg_{detail}_path'] = remote_fname
 
             logging.info('Copying data to remote')
             cmd = ['gsutil', '-m', 'cp'] + fnames + [remote_dir]
@@ -197,15 +198,15 @@ class NucleiSegmentation(dj.Computed):
 
 
 
-# class FeatureLocations(dj.Part):
-#     """Location information about features in the mask."""
+# class nuclei_segLocations(dj.Part):
+#     """Location information about nuclei_segs in the mask."""
 #     definition = """
-#     -> Features
-#     feature_id: int
+#     -> nuclei_segs
+#     nuclei_seg_id: int
 #     ---
-#     feature_z: float
-#     feature_y: float
-#     feature_x: float
+#     nuclei_seg_z: float
+#     nuclei_seg_y: float
+#     nuclei_seg_x: float
 #     """
         # # Parameters for chunking image to process regions in parallel.
         # block_xy = 256
@@ -216,9 +217,9 @@ class NucleiSegmentation(dj.Computed):
         # areas = results['areas']
         # pixel_lists = cell_segmentation.get_image_pixel_lists(areas, block_xy, overlap,
         #                                                       cell_dilation)
-        # locations = [{'feature_id': fid, 'feature_z': fz, 'feature_y': fy, 'feature_x': fx}
+        # locations = [{'nuclei_seg_id': fid, 'nuclei_seg_z': fz, 'nuclei_seg_y': fy, 'nuclei_seg_x': fx}
         #              for fid, fz, fy, fx in pixel_lists]
-        # Features.FeatureLocations.insert(locations)
+        # nuclei_segs.nuclei_segLocations.insert(locations)
         # self.insert1(key)
 
 
@@ -286,5 +287,8 @@ class Processing(dj.Manual):
     definition = """
     processing_id: int auto_increment
     ---
+    -> ImageCollection
     -> NucleiSegmentationParameters
+    processing_ts = CURRENT_TIMESTAMP : timestamp
+    unique index (ImageCollection, NucleiSegmentationParameters)
     """

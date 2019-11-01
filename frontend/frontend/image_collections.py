@@ -1,20 +1,14 @@
 """Endpoints related to images."""
 
-import os
 from flask import (Blueprint, flash, jsonify, redirect, render_template,
                    request, url_for)
 from flask_wtf import FlaskForm
-import pandas as pd
 from wtforms import StringField, TextAreaField
 from wtforms.validators import DataRequired, Length
 
 import cloud_config
 import image_collections_lib as ic_lib
 import starmap_api
-# Instead of the above imports, can use these to create classes directly from database.
-# The downside of the code below is that IDE's do not know about the classes.
-#schema = dj.schema('dev_starmap')
-#schema.spawn_missing_classes()
 
 
 IMAGE_COLL_BP = Blueprint('image_collections', __name__)
@@ -39,7 +33,8 @@ def image_collections():
         ic_data = ic_lib.parse_image_files(form.collection_name.data,
                                            form.collection_description.data,
                                            form.collection_location.data)
-        starmap_api.collection_insert_full(ic_data)
+        with starmap_api.transaction():
+            starmap_api.collection_insert_full(ic_data)
         flash(f'Created new Collection {form.collection_name.data}', category='success')
 
     colls = starmap_api.collection_list()
@@ -49,39 +44,39 @@ def image_collections():
 @IMAGE_COLL_BP.route('/<string:collection_name>')
 def image_collection(collection_name):
     """Endpoint for viewing details about a specific image collection."""
-    full_coll_dct = starmap_api.collection_get_full(collection_name)
+    coll_dct_full = starmap_api.collection_get_full(collection_name)
 
-    rnd_list = full_coll_dct['acquisition_round_list']
+    rnd_list = coll_dct_full['acquisition_round_list']
     for rnd_dct_full in rnd_list:
         rnd_dct = rnd_dct_full['acquisition_round']
         rnd_info = rnd_dct_full['info']
         fov_list = rnd_dct_full['acquisition_round_fov_list']
         if rnd_info.get('has_cloud_volume'):
-            rnd_dct['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
-                                                  collection_name=rnd_dct['collection_name'],
-                                                  rnd=rnd_dct['round'])
+            rnd_info['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
+                                                   collection_name=rnd_dct['collection_name'],
+                                                   rnd=rnd_dct['round'])
         for fov_dct_full in fov_list:
             fov_dct = fov_dct_full['acquisition_round_fov']
             fov_info = fov_dct_full['info']
             if fov_info.get('has_cloud_volume'):
-                fov_dct['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
-                                                      collection_name=fov_dct['collection_name'],
-                                                      rnd=fov_dct['round'], fov=fov_dct['fov'])
-    return render_template('image_collection.html', coll=full_coll_dct)
-
+                fov_info['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
+                                                       collection_name=fov_dct['collection_name'],
+                                                       rnd=fov_dct['round'], fov=fov_dct['fov'])
+    return render_template('image_collection.html', coll_full=coll_dct_full)
 
 @IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None})
 @IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>')
 def image_viewer_redirect(collection_name, rnd, fov):
     """Endpoint to redirect to the cloud viewer for a given FOV."""
+    print('fovzzz', fov)
     if fov is not None:
-        cv = starmap_api.fov_cloud_volume_get(collection_name, rnd, fov)
+        cloud_volume = starmap_api.fov_cloud_volume_get(collection_name, rnd, fov)
         layer_name = f'{collection_name}-round{rnd:02}-fov{fov:03}'
-        layer_path = cv['cloud_volume_fov_path']
+        layer_path = cloud_volume['cloud_volume_fov_path']
     else:
-        cv = starmap_api.round_cloud_volume_get(collection_name, rnd)
+        cloud_volume = starmap_api.round_cloud_volume_get(collection_name, rnd)
         layer_name = f'{collection_name}-round{rnd:02}-stitched'
-        layer_path = cv['cloud_volume_stitched_path']
+        layer_path = cloud_volume['cloud_volume_stitched_path']
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     layers = [{'name': layer_name, 'path': layer_path}]

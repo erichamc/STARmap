@@ -33,7 +33,7 @@ def setup():
 
 def add_parameters(**kwargs):
     """Add key/value items to the Environment table."""
-    pipeline_thick.Environment().insert(kwargs.items())
+    pipeline_thick.Environment().insert(kwargs.items(), replace=True)
 
 
 if __name__ == '__main__':

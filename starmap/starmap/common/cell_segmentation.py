@@ -25,12 +25,12 @@ watershed_footprint = %s""",
 
     # Filter and threshold
     logging.info('Filtering')
-    if filter_size:
+    if isinstance(filter_size, np.ndarray) or filter_size:
         filtered = ndimage.median_filter(rescaled, size=filter_size)
     else:
         filtered = rescaled
     logging.info('Smoothing')
-    if smoothing_size:
+    if isinstance(smoothing_size, np.ndarray) or smoothing_size:
         smoothed = ndimage.gaussian_filter(filtered, sigma=smoothing_size)
     else:
         smoothed = filtered
@@ -40,8 +40,11 @@ watershed_footprint = %s""",
 
     # Fill holes
     logging.info('Fill holes')
-    fill_size = (4.0 / 3.0) * np.pi * (fill_radius ** 3)
-    filled = morphology.remove_small_holes(thresholded, fill_size)
+    if fill_radius:
+        fill_size = (4.0 / 3.0) * np.pi * (fill_radius ** 3)
+        filled = morphology.remove_small_holes(thresholded, fill_size)
+    else:
+        filled = thresholded
 
     # Watershed
     logging.info('Watershed: distances')

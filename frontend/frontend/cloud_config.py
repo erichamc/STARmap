@@ -1,6 +1,7 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
 
 import json
+import logging
 from urllib import parse
 
 from google.cloud import storage
@@ -13,27 +14,27 @@ def create_payload(layers):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
-        layer_config = {
-            'name': layer['name'],
-            'source': 'precomputed://' + layer['path'],
-            'type': 'image',
-        }
-
+        path = layer['path']
         info_file = '%s/info' % layer['path']
-        if info_file.startswith('gs://'):
+
+        if path.startswith('gs://'):
             storage_client = io_lib.get_storage_client()
             blob = storage.Blob.from_string(info_file)
             info_str = blob.download_as_string(storage_client)
             info = json.loads(info_str)
         else:
             info = json.load(open(info_file))
+            logging.warning('Assuming file is being served via local webhost.')
+            path = 'http://localhost%s' % path
+
+        layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': 'image'}
         quantiles = info.get('quantiles')
         if quantiles:
             layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
 
         layer_config_list.append(layer_config)
 
-    config = {'layers': layer_config_list, 'layout': '4panel'}
+    config = {'layers': layer_config_list, 'layout': 'xy'}
     config_str = json.dumps(config, ensure_ascii=True)
     payload = parse.quote(config_str)
     return payload
@@ -46,7 +47,7 @@ def create_shader(bound_list):
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
     controls = []
-    calculations = []
+    calculations = ['vec3 zeros = vec3(0., 0., 0.);']
     sums = []
     # Length of the following is the shorter of bound_list and COLORS.
     for chan, (bounds, color) in enumerate(zip(bound_list, COLORS)):
@@ -54,24 +55,25 @@ def create_shader(bound_list):
         span = upper - lower
         controls.extend([
             f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(min=-1, max=1)',
-            f'#uicontrol float contrast{chan} slider(min=-3, max=3, step=0.01)',
+            f'#uicontrol float brightness{chan} slider(default=0, min=-1, max=1)',
+            f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5)',
         ])
         calculations.extend([
             f'float norm{chan} = (float(getDataValue({chan}).value) - {lower:.2f}) / {span:.2f};',
-            f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});'
+            f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});',
+            f'val{chan} = max(val{chan}, zeros);'
         ])
         sums.append(f'val{chan}')
     controls = '\n'.join(controls)
-    calculations = '\n    '.join(calculations)
+    calculations = '\n  '.join(calculations)
     sums = ' + '.join(sums)
 
     return f"""
 {controls}
 
 void main() {{
-    {calculations}
+  {calculations}
 
-    emitRGB({sums});
+  emitRGB({sums});
 }}
 """

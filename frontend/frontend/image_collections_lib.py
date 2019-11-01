@@ -1,13 +1,12 @@
-""""""
+"""Methods for handling Image Collections in the Frontend."""
+
 import collections
-import os
 import re
 
 import os_lib
-import starmap_api
 
 
-FUSION_RE = re.compile(r'^(\d{4}-\d{2}-\d{2}_\d{2}.\d{2}.\d{2})_\S+(\.done|\.bat|\.xml|_F(\d+)\.ims|_F0+_metadata\.txt)$')
+FUSION_RE = re.compile(r'^\S*(\d{4}-\d{2}-\d{2}_\d{2}.\d{2}.\d{2})_\S+(\.done|\.bat|\.xml|_F(\d+)\.ims|_F0+_metadata\.txt)$')
 
 NestedDict = lambda: collections.defaultdict(NestedDict)
 
@@ -70,8 +69,10 @@ def create_info(name, description, info_dct, voxel_size_nm):
                    'dapi_channel': 4,  # TODO: Fix this
                    'round_done_filename': rnd_info['done'],
                    'terastitcher_xml_filename': rnd_info['xml']}
-        fov_list = [{'fov_filename': fov_filename}
-                    for _, fov_filename in sorted(rnd_info['fovs'].items())]
+        fov_list = []
+        for _, fov_filename in sorted(rnd_info['fovs'].items()):
+            fov_dct = {'fov_filename': fov_filename}
+            fov_list.append({'acquisition_round_fov': fov_dct})
         rnd_list.append({'acquisition_round': rnd_dct,
                          'acquisition_round_fov_list': fov_list})
     return {'image_collection': img_coll_dct, 'acquisition_round_list': rnd_list}

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Image Collection {{ coll.collection_name }}{% endblock %}
+{% block title %}Image Collection {{ coll_full.image_collection.collection_name }}{% endblock %}
 
 {% block content %}
 
@@ -9,21 +9,21 @@
 </p>
 <dl>
     <dt>Name</dt>
-    <dd>{{ coll.collection_name }}</dd>
+    <dd>{{ coll_full.image_collection.collection_name }}</dd>
 
     <dt>Description</dt>
-    <dd>{{ coll.collection_description }}</dd>
+    <dd>{{ coll_full.image_collection.collection_description }}</dd>
 
     <dt>Collection Complete</dt>
-    <dd>{{ 'Yes' if coll.collection_complete else 'No' }}</dd>
+    <dd>{{ 'Yes' if coll_full.image_collection.collection_complete else 'No' }}</dd>
 
     <dt>DB Initialization Time</dt>
-    <dd>{{ coll.collection_ts }}</dd>
+    <dd>{{ coll_full.image_collection.collection_ts }}</dd>
 </dl>
 
 <table class="table table-bordered">
     <caption>Acquisition Rounds</caption>
-    <thead class="thead-dark">
+    <thead class="thead-light">
         <tr>
             <th>Round</th>
             <th>Acquisition Start</th>
@@ -33,15 +33,15 @@
         </tr>
     </thead>
     <tbody>
-        {% for rnd in rnd_data %}
+        {% for rnd_full in coll_full.acquisition_round_list %}
         <tr>
-            <td>{{ rnd.round }}</td>
-            <td>{{ rnd.acquisition_ts }}</td>
-            <td>{{ rnd.dapi_channel }}</td>
-            <td>{{ rnd.round_ts }}</td>
+            <td>{{ rnd_full.acquisition_round.round }}</td>
+            <td>{{ rnd_full.acquisition_round.acquisition_ts }}</td>
+            <td>{{ rnd_full.acquisition_round.dapi_channel }}</td>
+            <td>{{ rnd_full.acquisition_round.round_ts }}</td>
             <td>
-                {% if rnd.viewer_url %}
-                <a href="{{ rnd.viewer_url }}" target="_blank">Cloud Viewer</a>
+                {% if rnd_full.info.cloud_volume_url %}
+                <a href="{{ rnd_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
                 {% else %}
                 Not Processed
                {% endif %}
@@ -53,24 +53,26 @@
 
 <table class="table table-bordered">
     <caption>Fields of View</caption>
-    <thead class="thead-dark">
+    <thead class="thead-light">
         <tr>
             <th></th>
-            {% for rnd in rnd_data %}
-            <th>Round {{ rnd.round }}</th>
+            {% for rnd_full in coll_full.acquisition_round_list %}
+            <th>Round {{ rnd_full.acquisition_round.round }}</th>
             {% endfor %}
         </tr>
     </thead>
     <tbody>
-        {% for fov in fov_data %}
+        {% for fov_full_outer in coll_full.acquisition_round_list[0].acquisition_round_fov_list %}
+        {% set outer_loop = loop %}
         <tr>
             <td>
-                FOV {{ loop.index-1 }}
+                FOV {{ fov_full_outer.acquisition_round_fov.fov }}
             </td>
-            {% for round_fov in fov %}
+            {% for rnd_full in coll_full.acquisition_round_list %}
+            {% set fov_full = rnd_full.acquisition_round_fov_list[outer_loop.index0] %}
             <td>
-                {% if round_fov.viewer_url %}
-                <a href="{{ round_fov.viewer_url }}" target="_blank">Cloud Viewer</a>
+                {% if fov_full.info.cloud_volume_url %}
+                <a href="{{ fov_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
                 {% else %}
                 Not Processed
                 {% endif %}
