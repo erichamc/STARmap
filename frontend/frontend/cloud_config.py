@@ -29,7 +29,7 @@ def create_payload(layers):
             info = json.load(open(info_file))
         quantiles = info.get('quantiles')
         if quantiles:
-            layer_config['shader'] = create_shader(zip(quantiles[2], quantiles[18]))   # 10% -> 90%
+            layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
 
         layer_config_list.append(layer_config)
 
@@ -65,6 +65,7 @@ def create_shader(bound_list):
     controls = '\n'.join(controls)
     calculations = '\n    '.join(calculations)
     sums = ' + '.join(sums)
+
     return f"""
 {controls}
 
