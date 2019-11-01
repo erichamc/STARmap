@@ -17,42 +17,23 @@
     <thead class="thead-light">
         <tr>
             <th>Image Collection</th>
+            <th>Description</th>
             <th>DB Initialization Time</th>
-            <th>All Rounds Inserted</th>
-            <th>Acquisition Round</th>
-            <th>#FOV</th>
-            <th>Acquisition Entered in DB</th>
-            <th>Stitching Completed</th>
-            <th>CloudVolume Completed</th>
-            <th>CloudVolume</th>
+            <th>Collection Complete</th>
         </tr>
     </thead>
     <tbody>
         {% for c in colls %}
-        {% for r in c.round_info %}
         <tr>
-            {% if loop.first %}
-            <td rowspan="{{ c.round_info|length }}">
+            <td>
                 <a href="{{ url_for('image_collections.image_collection', collection_name=c.collection_name)}}">
                     {{ c.collection_name }}
                 </a>
             </td>
-            <!-- TODO: Make a tooltip for description {{ c.collection_description }} -->
-            <td rowspan="{{ c.round_info|length }}">{{ c.collection_ts }}</td>
-            <td rowspan="{{ c.round_info|length }}">{{ 'Yes' if c.collection_complete else 'No' }}</td>
-            {% endif %}
-            <td>{{ r.round }}</td>
-            <td>{{ r.num_fov }}</td>
-            <td>{{ r.round_ts }}</td>
-            <td>{{ r.stitched_image_ts if r.stitched_image_ts }}</td>
-            <td>{{ r.cloud_volume_stitched_ts if r.cloud_volume_stitched_ts }}</td>
-            <td>
-                {% if r.cloud_volume_stitched_url %}
-                <a href="{{ r.cloud_volume_stitched_url }}" target="_blank">Cloud Viewer</a>
-                {% endif %}
-            </td>
+            <td>{{ c.collection_description }}</td>
+            <td>{{ c.collection_ts }}</td>
+            <td>{{ 'Yes' if c.collection_complete else 'No' }}</td>
         </tr>
-        {% endfor %}
         {% endfor %}
     </tbody>
 </table>

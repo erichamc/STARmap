@@ -14,7 +14,7 @@
     <dt>Description</dt>
     <dd>{{ coll.collection_description }}</dd>
 
-    <dt>All Rounds Inserted</dt>
+    <dt>Collection Complete</dt>
     <dd>{{ 'Yes' if coll.collection_complete else 'No' }}</dd>
 
     <dt>DB Initialization Time</dt>
@@ -22,17 +22,47 @@
 </dl>
 
 <table class="table table-bordered">
+    <caption>Acquisition Rounds</caption>
+    <thead class="thead-dark">
+        <tr>
+            <th>Round</th>
+            <th>Acquisition Start</th>
+            <th>DAPI Channel</th>
+            <th>DB Initialization Time</th>
+            <th>Cloud Viewer</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for rnd in rnd_data %}
+        <tr>
+            <td>{{ rnd.round }}</td>
+            <td>{{ rnd.acquisition_ts }}</td>
+            <td>{{ rnd.dapi_channel }}</td>
+            <td>{{ rnd.round_ts }}</td>
+            <td>
+                {% if rnd.viewer_url %}
+                <a href="{{ rnd.viewer_url }}" target="_blank">Cloud Viewer</a>
+                {% else %}
+                Not Processed
+               {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<table class="table table-bordered">
     <caption>Fields of View</caption>
     <thead class="thead-dark">
         <tr>
             <th></th>
-            {% for round in range(data[0]|length) %}
-            <th>Round {{ round }}</th>
+            {% for rnd in rnd_data %}
+            <th>Round {{ rnd.round }}</th>
             {% endfor %}
         </tr>
     </thead>
     <tbody>
-        {% for fov in data %}
+        {% for fov in fov_data %}
         <tr>
             <td>
                 FOV {{ loop.index-1 }}

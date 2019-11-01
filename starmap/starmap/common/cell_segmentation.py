@@ -7,15 +7,19 @@ import mahotas
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy import ndimage
-from skimage import color
-from skimage import draw
-from skimage import exposure
-from skimage import filters
-from skimage import morphology
+from skimage import color, draw, exposure, filters, morphology
 
 
 def run(data, filter_size, smoothing_size, fill_radius, watershed_footprint):
     """Run a basic watershed to segment an image."""
+
+    logging.info("""Running cell segmentation with parameters:
+data.shape = %s
+filter_size = %s
+smoothing_size = %s
+fill_radius = %s
+watershed_footprint = %s""",
+    data.shape, filter_size, smoothing_size, fill_radius, watershed_footprint)
 
     rescaled = exposure.rescale_intensity(data.astype(np.float))
 
@@ -42,7 +46,10 @@ def run(data, filter_size, smoothing_size, fill_radius, watershed_footprint):
     # Watershed
     logging.info('Watershed: distances')
     distances = mahotas.stretch(mahotas.distance(filled))
-    structure = np.ones((watershed_footprint, watershed_footprint, watershed_footprint))
+    if len(watershed_footprint) == 3:
+        structure = np.ones(watershed_footprint)
+    else:
+        structure = np.ones((watershed_footprint, watershed_footprint, watershed_footprint))
     logging.info('Watershed: regmax')
     maxima = mahotas.morph.regmax(distances, Bc=structure)
     logging.info('Watershed: label')

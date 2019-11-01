@@ -1,5 +1,6 @@
 """Endpoints related to images."""
 
+import os
 import prodict  # pylint: disable=syntax-error
 from flask import (Blueprint, flash, jsonify, redirect, render_template,
                    request, url_for)
@@ -9,6 +10,7 @@ from wtforms import StringField, TextAreaField
 from wtforms.validators import DataRequired, Length
 
 import cloud_config
+import image_collections_lib as ic_lib
 from starmap.datajoint.pipeline_thick import (AcquisitionRound,
                                               CloudVolumeFov,
                                               CloudVolumeStitchedRound,
@@ -37,80 +39,61 @@ def image_collections():
     form = ImageCollectionsForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(success=False, errors=form.errors)
+            return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        ImageCollection().insert1(data)
-        flash(f'Created new Collection {form.data["collection_name"]}')
-    img_colls = ImageCollection().fetch(order_by='collection_ts DESC', format='frame')
+        ic_lib.insert_image_collection(data.collection_name, data.collection_description)
+        flash(f'Created new Collection {data["collection_name"]}', category='success')
+
+    colls = ImageCollection().fetch(order_by='collection_ts DESC', as_dict=True)
+    return render_template('image_collections_list.html', colls=colls, form=form)
+
+
+@IMAGE_COLL_BP.route('/<string:collection_name>')
+def image_collection(collection_name):
+    """Endpoint for viewing details about a specific image collection."""
+    coll = (ImageCollection() & {'collection_name': collection_name}).fetch1()
+    fov_df = (AcquisitionRound.Fov & {'collection_name': collection_name}).fetch(format='frame')
+    cvf_df = (CloudVolumeFov & {'collection_name': collection_name}).fetch(format='frame')
+    cvr_df = (CloudVolumeStitchedRound & {'collection_name': collection_name}).fetch(format='frame')
+
     # TODO: Why doesn't the following work?
-    #rounds = (AcquisitionRound +  StitchedRound + CloudVolumeStitchedRound).fetch(format='frame')
-    rounds = AcquisitionRound().fetch(format='frame').join(
+    # rnd_df = (AcquisitionRound +  StitchedRound + CloudVolumeStitchedRound).fetch(format='frame')
+    rnd_df = AcquisitionRound().fetch(format='frame').join(
         StitchedRound().fetch(format='frame')
     ).join(
         CloudVolumeStitchedRound().fetch(format='frame')
     )
-    fovs = AcquisitionRound.Fov().fetch(format='frame')
-    fov_count = fovs.groupby(['collection_name', 'round']).size().sort_index()
-    colls = []
-    for coll_name, row in img_colls.iterrows():
-        round_info = []
-        for rnd, rnd_row in rounds.loc[coll_name].iterrows():
-            num_fov = fov_count.loc[(coll_name, rnd)]
-            info = {
-                'round': rnd,
-                'num_fov': num_fov,
-                'round_ts': rnd_row['round_ts']
-            }
-            for opt_field in ['stitched_image_ts', 'cloud_volume_stitched_ts']:
-                if not pd.isnull(rnd_row[opt_field]):
-                    info[opt_field] = rnd_row[opt_field]
-            if not pd.isnull(rnd_row['cloud_volume_stitched_path']):
-                info['cloud_volume_stitched_url'] = url_for(
-                    'image_collections.image_viewer_redirect', collection_name=coll_name, rnd=rnd)
-
-            round_info.append(info)
-        row = {'collection_name': coll_name,
-               'collection_description': row.collection_description,
-               'collection_ts': row.collection_ts,
-               'round_info': round_info}
-        colls.append(row)
-
-    return render_template('image_collections_list.html', colls=colls, form=form)
-
-
-
-@IMAGE_COLL_BP.route('/<string:collection_name>', methods=['GET'])
-def image_collection(collection_name):
-    """Endpoint for viewing details about a specific image collection."""
-    coll = (ImageCollection() & {'collection_name': collection_name}).fetch1()
-    fov_data = (AcquisitionRound.Fov & {'collection_name': collection_name}).fetch(format='frame')
-    cv_data = (CloudVolumeFov & {'collection_name': collection_name}).fetch(format='frame')
 
     name = coll['collection_name']
-    fov_list = sorted(fov_data.index.levels[2])
-    round_list = sorted(fov_data.index.levels[1])
+    fov_list = sorted(fov_df.index.levels[2])
+    rnd_list = sorted(fov_df.index.levels[1])
 
-    data = []
+    rnd_data = []
+    for rnd in rnd_list:
+        key = (name, rnd)
+        rnd_info = rnd_df.loc[(name, rnd)]
+        if key in cvr_df:
+            rnd_info['viewer_url'] = url_for('image_collections.image_viewer_redirect',
+                                             collection_name=collection_name, rnd=rnd)
+        rnd_data.append(rnd_info)
+
+    fov_data = []
     for fov in fov_list:
-        row_data = []
-        for rnd in round_list:
-            key = (name, rnd, fov)
-            if key in cv_data.index:
+        rnd_fov_data = []
+        for rnd in rnd_list:
+            viewer_url = None
+            if (name, rnd, fov) in cvf_df.index:
                 viewer_url = url_for('image_collections.image_viewer_redirect',
-                                     collection_name=collection_name,
-                                     rnd=rnd, fov=fov)
-            else:
-                viewer_url = None
-            row_data.append({'viewer_url': viewer_url})
-        data.append(row_data)
+                                     collection_name=collection_name, rnd=rnd, fov=fov)
+            rnd_fov_data.append({'viewer_url': viewer_url})
+        fov_data.append(rnd_fov_data)
 
-    return render_template('image_collection.html', coll=coll, data=data)
+    return render_template('image_collection.html', coll=coll, fov_data=fov_data, rnd_data=rnd_data)
 
 
-@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None},
-                     methods=['GET'])
-@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>', methods=['GET'])
+@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None})
+@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>')
 def image_viewer_redirect(collection_name, rnd, fov):
     """Endpoint to redirect to the cloud viewer for a given FOV."""
     viewer_ip = (Environment() & {'parameter': 'viewer_ip'}).fetch1('value')
