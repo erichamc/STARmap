@@ -4,9 +4,12 @@ import time
 
 import cloudvolume
 import numpy as np
+import tinybrain
 
 DEFAULT_OFFSET_ZYX = (0, 0, 0)
 DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
+MAX_MIP_DIM = 512
+COMPRESS = None  # Default is gzip.  Set False for no compression
 
 def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
            offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
@@ -21,8 +24,9 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     quantiles = np.quantile(raw_data_czyx, np.linspace(0, 1, 21), axis=[1, 2, 3])
 
     # Swap axes.  Cloud volume expects x, y, z, c
+    logging.info('Transposing data')
     raw_data = np.transpose(raw_data_czyx)
-    voxel_size_nm = np.flip(voxel_size_zyx_nm)
+    voxel_size_nm = np.flip(voxel_size_zyx_nm).astype(np.int)
     offset = np.flip(offset_zyx)
     chunk_size = np.flip(chunk_size_zyx)
 
@@ -30,6 +34,10 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     logging.info('Storing cloud-volume with x, y, z voxel sizes (nm): %s', voxel_size_nm)
     logging.info('Storing cloud-volume with x, y, z offset: %s', offset)
     logging.info('Storing cloud-volume with x, y, z chunk size: %s', chunk_size)
+
+    max_mip_scale_factor = np.max(raw_data.shape[:3]) / MAX_MIP_DIM
+    max_mip = np.log2(max_mip_scale_factor)
+    max_mip = np.ceil(max_mip).astype(np.int)
 
     info = cloudvolume.CloudVolume.create_new_info(
         num_channels=raw_data.shape[3],
@@ -40,19 +48,32 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         voxel_offset=offset,
         chunk_size=chunk_size,
         volume_size=raw_data.shape[:3],
+        max_mip=max_mip,
     )
     info['quantiles'] = quantiles.tolist()
 
     if output_dir.startswith('/'):
         output_dir = f'file://{output_dir}'
-    vol = cloudvolume.CloudVolume(output_dir, info=info, progress=False)
+
+    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False,
+                                  parallel=True)
     # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({
         'dataset_name': dataset_name,
         'method': 'starmap.common.cloud_volume.create',
-        'date': time.strftime('%Y-%m-%d %H:%M %Z')
+        'date': time.strftime('%Y-%m-%d %H:%M:%s %Z')
     })
     vol.commit_provenance()
+    logging.info('Storing original resolution: %s', raw_data.shape)
     vol[()] = raw_data  # pylint: disable=unsupported-assignment-operation
+
+    logging.info('Downsampling %d times', max_mip)
+    downsamples = tinybrain.downsample_with_averaging(raw_data, (2, 2, 1, 1), num_mips=max_mip)
+    for mip, downsample in enumerate(downsamples):
+        vol = cloudvolume.CloudVolume(output_dir, mip=mip+1, compress=COMPRESS, progress=False,
+                                      parallel=True)
+        logging.info('Storing downsampled resolution: %s', downsample.shape)
+        vol[()] = downsample  # pylint: disable=unsupported-assignment-operation
+
     return vol

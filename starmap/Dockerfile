@@ -19,6 +19,8 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get install -y \
     ca-certificates \
     curl \
     cuda-10-0 \
+    libopenmpi-dev \
+    openmpi-bin \
     python3-pip \
     unzip
 

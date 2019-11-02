@@ -9,18 +9,23 @@
 set -e  # Exit script whenever any command inside the script fails.
 set -x  # Output the command being run
 
-usage() { echo "Usage: $0 [xml_file]"; exit 1; }
-[ $# == 1 ] || usage
+usage() { echo "Usage: $0 [xml_file] [merge_channel]"; exit 1; }
+[ $# == 2 ] || usage
 xml_file="${1}"
+merge_channel="${2}"
 xml_orig=$(basename "${xml_file}")
 
-# XML files used or created by the Terastitcher binaries.
+# Output files for the various stages of the stitching pipeline.
 xml="${xml_orig%.xml}_flip.xml"
-xml_intermediate="${xml%.xml}_FirstStep.xml"
-xml_final="${xml%.xml}_Out.xml"
+xml_import="${xml%.xml}_import.xml"
+xml_displcompute="${xml%.xml}_displcompute.xml"
+xml_displproj="${xml%.xml}_displproj.xml"
+xml_displthres="${xml%.xml}_displthres.xml"
+xml_placetiles="${xml%.xml}_placetiles.xml"
+exectimes="${xml%.xml}_displcompute_exectimes"
 
 # Metadata from an image is necessary for the final step.
-metadata_img="${xml_orig%.xml}_F00.ims"
+metadata_img=$(find * -maxdepth 1 -type f -regex "${xml_orig%.xml}_F0+.ims")
 
 # Final output image
 stitched_img="${xml_orig%.xml}_StitchedImage.ims"
@@ -32,43 +37,78 @@ cd $(dirname ${xml_file})
 script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 python3 "${script_dir}/flip_xml.py" --input "${xml_orig}" --output="${xml}"
 
-# Terastitcher step 1: Import and prepare the volume.
+echo "Step 1: import a volume into TeraStitcher and prepare it for processing."
 terastitcher \
+    --import \
     --noprogressbar \
-    -1 \
     --projin="${xml}" \
-    --projout="${xml_intermediate}" \
-    --imin_channel=0 \
+    --projout="${xml_import}" \
+    --imin_channel="${merge_channel}" \
     --imin_plugin=IMS_HDF5 \
     --volin_plugin="TiledXY|3Dseries" \
     --imout_depth=16
 
-# Terastitcher steps 2-5: Determine the tile displacments and calculate the optimal tile placement.
+echo "Step 2: compute pairwise stacks displacements."
 terastitcher \
-    -2 -3 -4 -5 \
+    --displcompute \
     --noprogressbar \
-    --projin="${xml_intermediate}" \
-    --projout="${xml_final}" \
+    --projin="${xml_import}" \
+    --projout="${xml_displcompute}" \
     --imin_channel=0 \
     --imin_plugin=IMS_HDF5 \
     --volin_plugin="TiledXY|3Dseries" \
-    --threshold=0.6 \
     --sH=24 \
     --sV=24 \
     --sD=1
 
-# NOTE: Step 6 of a Terastitcher pipeline, which handles multi-resolution tiles, is skipped because
-# our data is single-resolution.
+#    --exectimes \
+#    --exectimesfile="${exectimes}"
+#--subvoldim=60 \
 
-# Teraconverter writes out the fully stitched image.
-teraconverter \
+echo "Step 3: project existing displacements along Z axis for each stack by selecting the most reliable one."
+terastitcher \
+    --displproj \
     --noprogressbar \
+    --projin="${xml_displcompute}" \
+    --projout="${xml_displproj}"
+
+echo "Step 4: threshold displacements using the given reliability threshold."
+terastitcher \
+    --displthres \
+    --noprogressbar \
+    --projin="${xml_displcompute}" \
+    --projout="${xml_displthres}" \
+    --threshold=0.6
+
+echo "Step 5: places tiles in the image space using a globally optimal tiles placement algorithm."
+terastitcher \
+    --placetiles \
+    --noprogressbar \
+    --projin="${xml_displthres}" \
+    --projout="${xml_placetiles}"
+
+# NOTE: Step 6 of a Terastitcher pipeline is best handled by Teraconverter
+echo "Step 6: merges tiles at different resolutions."
+teraconverter \
     --imin_plugin=IMS_HDF5 \
-    -s="${xml_final}" \
+    -s="${xml_placetiles}" \
     -d="${stitched_img}" \
     --sfmt="TIFF (unstitched, 3D)" \
     --dfmt="HDF5 (Imaris IMS)" \
     --mdata_fname="${metadata_img}"
+
+# mpirun \
+#     -n 2 \
+#     python2 /usr/local/bin/paraconverter2.2.2.py \
+#     -s="${xml_placetiles}" \
+#     -d="${stitched_img}" \
+#     --sfmt="TIFF (unstitched, 3D)" \
+#     --dfmt="HDF5 (Imaris IMS)" \
+#     --height=4096 \
+#     --width=4096 \
+#     --depth=128 \
+#     --mdata_fname="${metadata_img}"
+
 
 # If there was an error in the above commands, they do not exit with error codes.  The best change
 # to find an error is to notice that the stitched image was not created.

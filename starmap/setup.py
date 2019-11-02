@@ -28,6 +28,7 @@ setuptools.setup(
         'google-cloud-storage',
         'h5py',
         'mahotas',
+        'mpi4py',
         'numba',
         'numpy',
         'pandas',
@@ -38,6 +39,7 @@ setuptools.setup(
         'scipy',
         'tables',
         'tensorflow-gpu==1.14',
+        'tinybrain',
         'trackpy==0.4.2',
     ],
 )

@@ -25,6 +25,7 @@ google-cloud-logging = "*"
 google-cloud-storage = "*"
 h5py = "*"
 mahotas = "*"
+mpi4py = "*"
 numba = "*"
 numpy = "*"
 pandas = "*"
@@ -35,8 +36,8 @@ scikit-image = "*"
 scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
+tinybrain = "*"
 trackpy = "==0.4.2"
-
 
 [requires]
 python_version = "3.6"

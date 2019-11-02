@@ -65,7 +65,14 @@ python D:\Software\Update_Ch_Num.py --filename xml_merging_ch1.xml --num_in 0 --
 
 python D:\Software\Update_Ch_Num.py --filename mdata.bin --num_in 0 --num_out 1
 
-mpiexec -n 7 python D:\Software\Parastitcher\paraconverter2.2.2.py --s="xml_merging_ch1.xml" --d="\\DLab-server-03\COLM_2_Stitched\2019-08-26\Im10x_Mus_COLM_ChunZhao_20190826_210159\Para_Stitched_ch1" --sfmt="TIFF (unstitched, 3D)" --dfmt="TIFF (series, 2D)" --height=8774 --width=5770 --depth=52"
+mpiexec -n 7 python D:\Software\Parastitcher\paraconverter2.2.2.py \
+    --s="xml_merging_ch1.xml" \
+    --d="\\DLab-server-03\COLM_2_Stitched\2019-08-26\Im10x_Mus_COLM_ChunZhao_20190826_210159\Para_Stitched_ch1" \
+    --sfmt="TIFF (unstitched, 3D)" \
+    --dfmt="TIFF (series, 2D)" \
+    --height=8774 \
+    --width=5770 \
+    --depth=52
 
 @echo channel 1 stitched
 

@@ -95,7 +95,9 @@ class StitchedRound(dj.Computed):
         env = df_env.to_dict()['value']
 
         collection_name = (ImageCollection & key).fetch1('collection_name')
-        rnd, xml_filename = (AcquisitionRound & key).fetch1('round', 'terastitcher_xml_filename')
+        rnd, xml_filename, dapi_channel = (AcquisitionRound & key).fetch1('round',
+                                                                          'terastitcher_xml_filename',
+                                                                          'dapi_channel')
         raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
 
         with tempfile.TemporaryDirectory(prefix=__name__, dir=env['worker_tmp_dir']) as temp_dir:
@@ -104,10 +106,10 @@ class StitchedRound(dj.Computed):
             subprocess.run(cmd, check=True)
             xml_filename_local = os.path.join(temp_dir, os.path.basename(xml_filename))
 
-            stitched_local = ims_stitch.terastitch(xml_filename_local)
+            stitched_local = ims_stitch.terastitch(xml_filename_local, dapi_channel)
 
             stitched_remote = output_path(env['output_data_dir'], 'stitched', collection_name,
-                                          rnd, ext='.ims4')
+                                          rnd, ext='.ims')
 
             logging.info('Copying stitched image: %s -> %s', stitched_local, stitched_remote)
             cmd = ['gsutil', '-m', 'cp', stitched_local, stitched_remote]
