@@ -4,11 +4,11 @@ services:
   starmap:
     build: ./starmap
     image: gcr.io/starmap-251322/starmap:v1
-  frontend:
-    build:
-      context: ./
-      dockerfile: ./frontend/Dockerfile
-    image: gcr.io/starmap-251322/frontend:v1
+#   frontend:
+#     build:
+#       context: ./
+#       dockerfile: ./frontend/Dockerfile
+#     image: gcr.io/starmap-251322/frontend:v1
   viewer:
     build: ./viewer
     image: gcr.io/starmap-251322/viewer:v1
