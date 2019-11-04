@@ -133,17 +133,31 @@ will process the data.  This specifies the kind of machine to use, the
 disk size, etc.  It does *not* actually start the machines (see the
 [Run](#Run) section below.)
 
+### Pipeline Environment
 
-To setup the pipeline tables the first time, use the following command.
-It will insert information about the environment you are running in.
-The following example shows how you might run it locally.
+To setup the pipeline tables the first time, use a command like one
+of the following.  It will insert information about the environment 
+you are running in.
 
+Example of setting up environment for local testing:
 ```bash
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \
     --output_data_dir=/mnt/ssd/data \
     --viewer_ip=localhost:8080
 ```
+
+Setting up environment for cloud development:
+```bash
+python starmap/datajoint/setup_env.py \
+    --worker_tmp_dir=/work \
+    --output_data_dir=gs://starmap-dev/data/ \
+    --viewer_ip=34.70.88.164
+```
+
+### Cloud Instance Templates
+
+Create a template for the workers.
 
 ```bash
 gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
@@ -159,7 +173,7 @@ gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
 #    --accelerator type=nvidia-tesla-k80 \
 ```
 
-Similarly, create an template for the frontend server.
+Create a template for the frontend server.
 
 ```bash
 gcloud compute instance-templates create-with-container frontend \
@@ -199,6 +213,7 @@ Start the worker cluster using the types of machines defined above.
 gcloud compute instance-groups managed create starmap-cpu-standard-4 \
     --template=starmap-cpu-standard-4 \
     --size=1
+    
 gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-4 \
     --min-num-replicas=1 \
     --max-num-replicas=20 \
