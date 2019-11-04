@@ -61,13 +61,10 @@ the [Google Cloud SDK](https://cloud.google.com/sdk/).  The
 application will be packaged using [Docker](https://www.docker.com/),
 so install it.
 
-Setting up environmental variables will be helpful below.  Make sure to bump
-up the version on the `DOCKER_TAG` variable when working with successive versions.
+Setting up environmental variables will be helpful below.
 
 ```sh
 export PROJECT_ID=starmap-251322
-export CONTAINER_NAME=starmap
-export DOCKER_TAG=gcr.io/${PROJECT_ID}/${CONTAINER_NAME}:v1
 export REGION=us-central-1  # Cheap region
 export ZONE=us-central-1c  # Zone with K80 GPUs that seem available
 ```
