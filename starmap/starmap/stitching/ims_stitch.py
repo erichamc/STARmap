@@ -11,7 +11,7 @@ def terastitch(xml_filename, dapi_channel):
     logging.info('Stitching')
     dir_path = os.path.dirname(os.path.realpath(__file__))
     stitch_bin = os.path.join(dir_path, 'stitch.sh')
-    cmd = [stitch_bin, xml_filename, dapi_channel]
+    cmd = [stitch_bin, xml_filename, str(dapi_channel)]
     for output_line in execute(cmd):
         print(output_line, end="")
     stitched_local = output_line.strip()  # Final output of successful script is filename
