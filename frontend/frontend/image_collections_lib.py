@@ -3,7 +3,7 @@
 import collections
 import re
 
-import os_lib
+from starmap.common import os_lib
 
 
 FUSION_RE = re.compile(r'^\S*(\d{4}-\d{2}-\d{2}_\d{2}.\d{2}.\d{2})_\S+(\.done|\.bat|\.xml|_F(\d+)\.ims|_F0+_metadata\.txt)$')
@@ -17,8 +17,7 @@ def parse_image_files(name, description, location):
 def filenames_to_info(name, description, filenames):
     info_dct = extract_info_dct(filenames)
     check_info_dct(info_dct)
-    voxel_size_nm = (2000, 1200, 1200)  # TODO: Fix this
-    return create_info(name, description, info_dct, voxel_size_nm)
+    return create_info(name, description, info_dct)
 
 def extract_info_dct(filenames):
     info_dct = NestedDict()
@@ -54,19 +53,15 @@ def check_info_dct(info_dct):
     if errors:
         raise ValueError('Inconsistencies in filenames found:\n' + '\n'.join(errors))
 
-def create_info(name, description, info_dct, voxel_size_nm):
+def create_info(name, description, info_dct):
     img_coll_dct = {
         'collection_name': name,
         'collection_description': description,
         'collection_complete': True,
-        'voxel_z_nm': voxel_size_nm[0],
-        'voxel_y_nm': voxel_size_nm[1],
-        'voxel_x_nm': voxel_size_nm[2],
     }
     rnd_list = []
     for timestamp, rnd_info in sorted(info_dct.items()):
         rnd_dct = {'acquisition_ts': timestamp,
-                   'dapi_channel': 4,  # TODO: Fix this
                    'round_done_filename': rnd_info['done'],
                    'terastitcher_xml_filename': rnd_info['xml']}
         fov_list = []

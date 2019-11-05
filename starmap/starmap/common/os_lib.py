@@ -6,7 +6,6 @@ import re
 
 from starmap.common import io_lib
 
-
 GCS_RE = re.compile(r'^gs://(?P<bucket>\S+?)/(?P<path>\S+)$')
 
 def listdir(dirname):
@@ -18,3 +17,16 @@ def listdir(dirname):
         blobs = storage_client.list_blobs(bucket, prefix=path)
         return [f'gs://{bucket}/{b.name}' for b in blobs]
     return [os.path.join(dirname, f) for f in os.listdir(dirname)]
+
+def basename(filename):
+    match = GCS_RE.match(filename)
+    if match:
+        path = match.group('path')
+        return path.split('/')[-1]
+    return os.path.basename(filename)
+
+def pathjoin(path, *paths):
+    match = GCS_RE.match(path)
+    if match:
+        return '/'.join([path] + paths)
+    return os.path.join(path, *paths)

@@ -36,9 +36,11 @@ def setup():
 def loop(reserve_jobs, max_calls):
     """A single pass over the pipeline to run currently available work."""
     logging.info('Start of populate loop')
-    pipeline_thick.CloudVolumeFov().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
-    pipeline_thick.StitchedRound().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
-    pipeline_thick.NucleiSegmentation().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    pipeline_thick.ImageCollectionMetadata().populate(reserve_jobs=reserve_jobs,
+                                                      max_calls=max_calls)
+    #pipeline_thick.CloudVolumeFov().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    #pipeline_thick.StitchedRound().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+    #pipeline_thick.NucleiSegmentation().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
 
 
 if __name__ == '__main__':
