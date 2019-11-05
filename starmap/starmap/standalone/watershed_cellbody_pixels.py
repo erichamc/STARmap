@@ -13,9 +13,9 @@ from starmap.common import io_lib
 
 
 def main():
-    img = None
-    block_xy = 256
-    overlap = 32
+    img = io.imread('/work/20190826OFC1_watershed_uint32.tiff')
+    block_xy = 128
+    overlap = 0
     cell_dilation = 4
 
     cellbody_selem = draw.ellipsoid(cell_dilation, cell_dilation, cell_dilation)[1:-1,1:-1,1:-1]
