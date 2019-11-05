@@ -53,4 +53,4 @@ RUN pipenv --python 3.6 install --deploy --system --dev
 RUN mkdir /work
 # Do not run CMD as and execution list (CMD ["...", "..."]) because that is not run via shell
 # and will not pick up environmental variables properly.
-CMD python3 starmap/datajoint/pipeline_thick_run.py
+CMD python3 starmap/datajoint/pipeline_thick_run.py --loop

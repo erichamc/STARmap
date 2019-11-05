@@ -10,8 +10,9 @@ pylint = "*"
 pytest = "*"
 pytest-xdist = "*"
 python-dotenv = "*"
-v = {editable = true,version = "*"}
 rope = "*"
+starmap = {editable = true,path = "./../starmap"}
+v = {editable = true,version = "*"}
 
 [packages]
 datajoint = "==0.12.dev9"
@@ -22,7 +23,6 @@ matplotlib = "*"
 networkx = "<2.4"  # Temporary until datajoint/diagram.py is updated to work with current version.
 prodict = "*"
 pygraphviz = "*"
-starmap = {editable = true,path = "./../starmap"}
 wtforms = "*"
 
 [requires]

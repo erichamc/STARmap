@@ -38,8 +38,6 @@ def loop(reserve_jobs, max_calls):
     logging.info('Start of populate loop')
     pipeline_thick.CloudVolumeFov().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
     pipeline_thick.StitchedRound().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
-    pipeline_thick.CloudVolumeStitchedRound().populate(reserve_jobs=reserve_jobs,
-                                                       max_calls=max_calls)
     pipeline_thick.NucleiSegmentation().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
 
 

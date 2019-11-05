@@ -28,10 +28,8 @@ exectimes="${xml%.xml}_displcompute_exectimes"
 cd "$(dirname ${xml_file})"
 
 # Final output directory
-stitched_img="${xml%.xml}_stitched.ims"
-
-# Metadata from an image is necessary for the final step.
-mdata_fname=$(find * -maxdepth 1 -type f -regex "${xml_orig%.xml}_F0+.ims")
+stitched_dest="${xml%.xml}_stitched"
+mkdir -p "${stitched_dest}"
 
 # Creates an updated XML file.
 script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
@@ -89,44 +87,25 @@ terastitcher \
 
 # NOTE: Step 6 of a Terastitcher pipeline is best handled by Teraconverter
 echo "Step 6: merges tiles at different resolutions."
-
-# Output HDF5 file.  Single-threaded and very slow.
-teraconverter \
-    -s="${xml_placetiles}" \
-    -d="${stitched_img}" \
-    --sfmt="TIFF (unstitched, 3D)" \
-    --dfmt="HDF5 (Imaris IMS)" \
-    --mdata_fname="${mdata_fname}"
-
-# Output a hierarchy of tiff files representing a 4-D tiling.
-# teraconverter \
-#     -s="${xml_placetiles}" \
-#     -d="${stitched_dir}" \
-#     --sfmt="TIFF (unstitched, 3D)" \
-#     --dfmt="TIFF (tiled, 4D)" \
-#     --height=1024 \
-#     --width=1024 \
-#     --depth=16
-
 # Parallel output of a hierarchy of tiff files representing a 4-D tiling.
 # Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
 # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
-# mpirun \
-#     -n 3 \
-#     python2 /usr/local/bin/paraconverter2.2.2.py \
-#     -s="${xml_placetiles}" \
-#     -d="${stitched_dir}" \
-#     --sfmt="TIFF (unstitched, 3D)" \
-#     --dfmt="TIFF (tiled, 4D)" \
-#     --height=1024 \
-#     --width=1024 \
-#     --depth=16
+mpirun \
+    -n 3 \
+    python2 /usr/local/bin/paraconverter2.2.2.py \
+    -s="${xml_placetiles}" \
+    -d="${stitched_dest}" \
+    --sfmt="TIFF (unstitched, 3D)" \
+    --dfmt="TIFF (tiled, 4D)" \
+    --height=1024 \
+    --width=1024 \
+    --depth=16
 
 # If there was an error in the above commands, they do not exit with error codes.  The best change
-# to find an error is to notice that the stitched image was not created.
-if [ ! -f "${stitched_img}" ]; then
-   exit -1
+# to find an error is to notice that a tile was not created.
+if [ ! -f "${stitched_dest}/CH_0/*/*/00000_00000_00000.tif" ]; then
+  exit -1
 fi
 
 # Provide the name of the output directory to downstream processing scripts.
-echo $(realpath "${stitched_dir}")
+echo $(realpath "${stitched_dest}")

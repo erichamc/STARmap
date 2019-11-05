@@ -14,7 +14,7 @@ def listdir(dirname):
     if match:
         bucket = match.group('bucket')
         path = match.group('path')
-        blobs = storage_client.list_blobs(bucket, prefix=path)
         storage_client = io_lib.get_storage_client()
-        return [b.name for b in blobs]
+        blobs = storage_client.list_blobs(bucket, prefix=path)
+        return [f'gs://{bucket}/{b.name}' for b in blobs]
     return [os.path.join(dirname, f) for f in os.listdir(dirname)]
