@@ -28,8 +28,8 @@ exectimes="${xml%.xml}_displcompute_exectimes"
 cd "$(dirname ${xml_file})"
 
 # Final output directory
-stitched_dest="${xml%.xml}_stitched"
-mkdir -p "${stitched_dest}"
+stitched_dest_parallel="${xml%.xml}_stitched_parallel"
+mkdir -p "${stitched_dest_parallel}"
 
 # Creates an updated XML file.
 script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
@@ -91,21 +91,15 @@ echo "Step 6: merges tiles at different resolutions."
 # Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
 # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
 mpirun \
-    -n 3 \
+    -n 30 \
     python2 /usr/local/bin/paraconverter2.2.2.py \
     -s="${xml_placetiles}" \
-    -d="${stitched_dest}" \
+    -d="${stitched_dest_parallel}" \
     --sfmt="TIFF (unstitched, 3D)" \
     --dfmt="TIFF (tiled, 4D)" \
-    --height=1024 \
-    --width=1024 \
-    --depth=16
-
-# If there was an error in the above commands, they do not exit with error codes.  The best change
-# to find an error is to notice that a tile was not created.
-if [ ! -f "${stitched_dest}/CH_0/*/*/00000_00000_00000.tif" ]; then
-  exit -1
-fi
+    --height=8192 \
+    --width=8192 \
+    --depth=8
 
 # Provide the name of the output directory to downstream processing scripts.
-echo $(realpath "${stitched_dest}")
+echo $(realpath "${stitched_dest_parallel}")

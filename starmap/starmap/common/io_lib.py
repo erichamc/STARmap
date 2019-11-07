@@ -1,13 +1,17 @@
 """Library of methods for converting files to/from our in-memory data structures."""
-
 import csv
 import logging
 import os
+import shutil
+import subprocess
+import tempfile
 
-from deprecated import deprecated
 import h5py
 import numpy as np
 import skimage
+from deprecated import deprecated
+
+from starmap.common import os_lib
 
 
 def read_barcode_file(filename):
@@ -16,7 +20,7 @@ def read_barcode_file(filename):
         return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cached_file)]
 
 
-@deprecated(reason='Use read_ims_and_dims')
+@deprecated(reason='Use read_ims')
 def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('Reading in raw IMS files')
     data_list = []
@@ -48,7 +52,6 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('  Shape: %s', result.shape)
     return result
 
-@deprecated(reason='Use read_ims_and_dims')
 def read_ims(filename):
     logging.info('Reading in raw IMS file: %s', filename)
     with h5py.File(filename, 'r') as h5_file:
@@ -69,7 +72,7 @@ def read_ims(filename):
             chn_list.append(img)
     return np.stack(chn_list)
 
-
+@deprecated(reason='Use read_ims')
 def read_ims_and_dims(filename):
     """Reads a single IMS filename and returns the multi-channel data and voxel size."""
     logging.info('Reading in raw IMS file: %s', filename)
@@ -205,3 +208,48 @@ class CachedFile:
         if self.blob:  # GCS write mode
             logging.info('Uploading %s', self.local_fname)
             self.blob.upload_from_filename(self.local_fname)
+
+
+
+class FileLevel:
+    """Abstracts away file locations from external systems, like GCS.
+
+    Use the `filename_map` member to access a mapping from the original filename
+    to the working filename.
+
+    GCS files are copied to a local working directory, which is deleted once
+    this context manager exists.
+    """
+    class TempWrapper:
+        def __init__(self, basedir):
+            self.temp_dir = tempfile.mkdtemp(dir=basedir)
+            self.filename_map = {}
+
+    def __init__(self, basedir, filename_list, force_transfer=True, cleanup=False):
+        self.temp_wrapper = FileLevel.TempWrapper(basedir)
+        self.cleanup = cleanup
+        transfers = set()
+        basenames = set()
+        for filename in filename_list:
+            if os_lib.isgcs(filename) or force_transfer:
+                basename = os_lib.basename(filename)
+                if basename is basenames:
+                    raise ValueError(f'Retreiving multiple files with same basename: {basename}')
+                basenames.add(basename)
+                transfers.add(filename)
+                self.temp_wrapper.filename_map[filename] = os.path.join(self.temp_wrapper.temp_dir,
+                                                                        basename)
+            else:
+                self.temp_wrapper.filename_map[filename] = filename
+
+        if transfers:
+            logging.info('Copying data to local directory: %s', self.temp_wrapper.temp_dir)
+            cmd = ['gsutil', '-m', 'cp'] + list(transfers) + [self.temp_wrapper.temp_dir]
+            subprocess.run(cmd, check=True)
+
+    def __enter__(self):
+        return self.temp_wrapper
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if self.cleanup:
+            shutil.rmtree(self.temp_wrapper.temp_dir)

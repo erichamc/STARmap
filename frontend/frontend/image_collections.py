@@ -76,7 +76,7 @@ def image_viewer_redirect(collection_name, rnd, fov):
     else:
         cloud_volume = starmap_api.round_cloud_volume_get(collection_name, rnd)
         layer_name = f'{collection_name}-round{rnd:02}-stitched'
-        layer_path = cloud_volume['cloud_volume_stitched_path']
+        layer_path = cloud_volume['cloud_volume_round_path']
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     layers = [{'name': layer_name, 'path': layer_path}]

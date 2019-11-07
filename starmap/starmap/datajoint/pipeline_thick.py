@@ -2,20 +2,13 @@
 
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import json
-import logging
-import os
-import subprocess
-import tempfile
 
+import cloudvolume
 import datajoint as dj
 import h5py
 import numpy as np
 
-from starmap.common import cell_segmentation
-from starmap.common import cloud_volume
-from starmap.common import ims_lib
-from starmap.common import io_lib
-from starmap.common import os_lib
+from starmap.common import cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib
 from starmap.stitching import ims_stitch
 
 dj.config["enable_python_native_blobs"] = True
@@ -32,7 +25,7 @@ def output_path(output_dir, processing, name, rnd, fov=None):
     dataset_name = output_dataset_name(processing, name, rnd, fov)
     return f'{output_dir}/{processing}/{name}/{dataset_name}'
 
-def output_dataset_name(processing, name, rnd, fov):
+def output_dataset_name(processing, name, rnd, fov=None):
     dataset_name = f'{processing}-{name}-round{rnd:02}'
     if fov is not None:
         dataset_name += f'-fov{fov:03}'
@@ -53,7 +46,7 @@ class ImageCollection(dj.Manual):
     definition = """
     collection_name: varchar(64)
     ---
-    collection_description: varchar(1024)
+    collection_description'] = ''
     collection_complete: bool
     collection_ts = CURRENT_TIMESTAMP : timestamp
     """
@@ -66,8 +59,8 @@ class AcquisitionRound(dj.Manual):
     round: int
     ---
     acquisition_ts: timestamp
-    round_done_filename: varchar(1024)
-    terastitcher_xml_filename: varchar(1024)  # File containing FOV layout information
+    round_done_filename'] = ''
+    terastitcher_xml_filename'] = ''  # File containing FOV layout information
     round_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -77,7 +70,7 @@ class AcquisitionRound(dj.Manual):
         -> AcquisitionRound
         fov: int
         ---
-        fov_filename: varchar(1024)  # File containing multi-channel image
+        fov_filename'] = ''  # File containing multi-channel image
         fov_ts = CURRENT_TIMESTAMP : timestamp
         """
 
@@ -121,42 +114,37 @@ class ImageCollectionMetadata(dj.Computed):
         fovs = (AcquisitionRound.Fov & key).fetch('round', 'fov', 'fov_filename', as_dict=True)
         fov_filenames = [f['fov_filename'] for f in fovs]
 
-        with tempfile.TemporaryDirectory(prefix=__name__, dir=env['worker_tmp_dir']) as temp_dir:
-            cmd = ['gsutil', '-m', 'cp'] + fov_filenames + [temp_dir]
-            subprocess.run(cmd, check=True)
+        with io_lib.FileLevel(env['worker_tmp_dir'], fov_filenames) as flevel:
             for fov_dct in fovs:
                 rnd = fov_dct['round']
                 fov = fov_dct['fov']
-                remote_filename = fov_dct['fov_filename']
-                basename = os_lib.basename(remote_filename)
-                filename = os_lib.pathjoin(temp_dir, basename)
-                with h5py.File(filename, 'r') as hf:
-                    metadata = ims_lib.get_metadata(hf)
+                fov_filename = fov_dct['fov_filename']
+                filename = flevel.filename_map[fov_filename]
+
+                with h5py.File(filename, 'r') as h5_file:
+                    metadata = ims_lib.get_metadata(h5_file)
 
                 fov_key = dict(key, round=rnd, fov=fov, fov_metadata=json.dumps(metadata))
                 ImageCollectionMetadata.FovMetadata().insert1(fov_key)
 
-                info = metadata['DataSetInfo']
-
+                info_md = metadata['DataSetInfo']
                 if fov == 0:
-                    num_channels = info['CustomData']['NumberOfChannels']
+                    num_channels = info_md['CustomData']['NumberOfChannels']
                     for chn in range(num_channels):
-                        chn_metadata = info[f'Channel {chn}']
-                        ex_wavelength_nm = chn_metadata['LSMExcitationWavelength']
-                        em_wavelength_nm = chn_metadata['LSMEmissionWavelength']
+                        chn_md = info_md[f'Channel {chn}']
                         chn_key = dict(key,
                                        round=rnd,
                                        channel=chn,
-                                       channel_metadata=json.dumps(chn_metadata),
-                                       excitation_wavelength_nm=ex_wavelength_nm,
-                                       emission_wavelength_nm=em_wavelength_nm)
+                                       channel_metadata=json.dumps(chn_md),
+                                       excitation_wavelength_nm=chn_md['LSMExcitationWavelength'],
+                                       emission_wavelength_nm=chn_md['LSMEmissionWavelength'])
                         ImageCollectionMetadata.ChannelMetadata().insert1(chn_key)
                     if rnd == 0:
-                        img_metadata = info['Image']
+                        img_md = info_md['Image']
                         voxel_size_nm = np.zeros(3, np.float64)
                         for dim_index, dim_name in enumerate(['X', 'Y', 'Z']):
-                            extent = img_metadata['ExtMax%d' % dim_index] - img_metadata['ExtMin%d' % dim_index]
-                            pixels = img_metadata[dim_name]
+                            extent = img_md['ExtMax%d' % dim_index] - img_md['ExtMin%d' % dim_index]
+                            pixels = img_md[dim_name]
                             voxel_size_nm[dim_index] = 1000 * extent / pixels
 
                         coll_key = dict(key,
@@ -166,101 +154,137 @@ class ImageCollectionMetadata(dj.Computed):
                         self.insert1(coll_key)
 
 
+@SCHEMA
+class StitchedRound(dj.Computed):
+    """An image stitched from all the FOVs in one round."""
+    definition = """
+    -> AcquisitionRound
+    ---
+    cloud_volume_round_path'] = ''  # Cloud Volume containing fully stiched aquisition round
+    stitched_image_ts = CURRENT_TIMESTAMP : timestamp
+    """
+    def make(self, key):
+        if len(ImageCollectionMetadata & key) == 0:
+            return
 
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
+                                                                   'voxel_size_y_nm',
+                                                                   'voxel_size_x_nm')
 
-# @SCHEMA
-# class StitchedRound(dj.Computed):
-#     """An image stitched from all the FOVs in one round."""
-#     definition = """
-#     -> AcquisitionRound
-#     ---
-#     cloud_volume_round_path: varchar(1024)  # Cloud Volume containing fully stiched aquisition round
-#     stitched_image_ts = CURRENT_TIMESTAMP : timestamp
-#     """
-#     def make(self, key):
-#         df_env = Environment().fetch(format='frame')
-#         env = df_env.to_dict()['value']
+        df_env = Environment().fetch(format='frame')
+        env = df_env.to_dict()['value']
 
-#         collection_name = (ImageCollection & key).fetch1('collection_name')
-#         rnd, xml_filename, dapi_channel = (AcquisitionRound & key).fetch1('round',
-#                                                                           'terastitcher_xml_filename',
-#                                                                           'dapi_channel')
-#         raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
+        collection_name = key['collection_name']
+        rnd = key['round']
 
-#         with tempfile.TemporaryDirectory(prefix=__name__, dir=env['worker_tmp_dir']) as temp_dir:
-#             logging.info('Copying data to local directory: %s', temp_dir)
-#             cmd = ['gsutil', '-m', 'cp', xml_filename] + list(raw_filename_list) + [temp_dir]
-#             subprocess.run(cmd, check=True)
-#             xml_filename_local = os.path.join(temp_dir, os.path.basename(xml_filename))
+        xml_filename = (AcquisitionRound & key).fetch1('terastitcher_xml_filename')
+        raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
 
-#             stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel)
+        dapi_channel = 4  # TODO: Figure out where to store this
 
-#             voxel_size_nm = (ImageCollection & key).fetch1('voxel_z_nm', 'voxel_y_nm', 'voxel_x_nm')
-#             path = output_path(env['output_data_dir'], 'cloud_volume', collection_name, rnd)
-#             dset_name = f'{collection_name}-rnd{rnd}'
-#             cloud_volume.create_from_dir(stitched_dir, voxel_size_nm, path, dset_name)
-#         key['cloud_volume_round_path'] = path
-#         self.insert1(key)
+        path = output_path(env['output_data_dir'], 'cloud_volume', collection_name, rnd)
+        dset_name = output_dataset_name('cloud_volume', collection_name, rnd)
 
-# @SCHEMA
-# class NucleiSegmentationParameters(dj.Manual):
-#     """Parameterization of the algorithms used for segmentation of nuclei."""
-#     definition = """
-#     nuclei_seg_param_group_id: int auto_increment
-#     ---
-#     watershed_filter_size_nm: int
-#     watershed_smoothing_size_nm: int
-#     watershed_fill_radius_nm: int
-#     watershed_footprint_nm: int
-#     nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
-#     """
+        files_needed = [xml_filename] + list(raw_filename_list)
 
-# @SCHEMA
-# class NucleiSegmentation(dj.Computed):
-#     """Image Mask and locations of nuclei extracted from stitched image."""
-#     definition = """
-#     -> StitchedRound
-#     -> NucleiSegmentationParameters
-#     ---
-#     nuclei_seg_thresholded_path: varchar(1024)
-#     nuclei_seg_filled_path: varchar(1024)
-#     nuclei_seg_areas_path: varchar(1024)
-#     nuclei_seg_mask_path: varchar(1024)
-#     nuclei_seg_colorized_path: varchar(1024)
-#     nuclei_seg_ts = CURRENT_TIMESTAMP : timestamp
-#     """
-#     @property
-#     def key_source(self):
-#         """Restrict incoming keys to the subset requested by the Processing table."""
-#         return super().key_source & Processing
+        with io_lib.FileLevel(env['worker_tmp_dir'], files_needed) as flevel:
+            xml_filename_local = flevel.filename_map[xml_filename]
+            stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel)
+            tiffs = os_lib.glob(os_lib.pathjoin(stitched_dir, '*', '*', '*', '*', '*.tif'))
+            if not tiffs:
+                raise RuntimeError('No output found from stitching')
+            cloud_volume.create_from_dir(stitched_dir, voxel_size_zyx_nm, path, dset_name)
 
-#     def make(self, key):
-#         df_env = Environment().fetch(format='frame')
-#         env = df_env.to_dict()['value']
+        key['cloud_volume_round_path'] = path
+        self.insert1(key)
 
-#         voxel_size_nm = (ImageCollection & key).fetch1('voxel_z_nm', 'voxel_y_nm', 'voxel_x_nm')
-#         voxel_size_nm = np.array(voxel_size_nm)
-#         dapi_channel = (AcquisitionRound & key).fetch1('dapi_channel')
-#         name, rnd, fname = (StitchedRound & key).fetch1('collection_name',
-#                                                         'round',
-#                                                         'stitched_filename')
-#         params = (NucleiSegmentationParameters & key).fetch1('watershed_filter_size_nm',
-#                                                              'watershed_smoothing_size_nm',
-#                                                              'watershed_fill_radius_nm',
-#                                                              'watershed_footprint_nm')
-#         filter_size_nm, smoothing_size_nm, fill_radius_nm, footprint_nm = params
+# filter=3
+# smoothing=0
+# fill=5
+# local_max=5
+# label=3
+# connectivity=3
 
-#         to_int = lambda v: np.ceil(v).astype(np.int)
+@SCHEMA
+class NucleiSegmentationParameters(dj.Manual):
+    """Parameterization of the algorithms used for segmentation of nuclei."""
+    definition = """
+    nuclei_seg_param_group_id: int auto_increment
+    ---
+    watershed_filter_size_nm: int
+    watershed_smoothing_size_nm: int
+    watershed_fill_radius_nm: int
+    watershed_local_max_footprint_nm: int
+    watershed_lable_structure_nm: int
+    watershed_connectivity_nm: int
 
-#         filter_size = to_int(filter_size_nm / voxel_size_nm)
-#         smoothing_size = to_int(smoothing_size_nm / voxel_size_nm)
-#         fill_radius = to_int(fill_radius_nm / voxel_size_nm[2])  # Fill radius is just based on xy size.
-#         footprint = to_int(footprint_nm / voxel_size_nm)
+    nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
+    """
 
-#         data = None  # Get from Cloud Volume
-#         results = cell_segmentation.run(data, filter_size, smoothing_size, fill_radius, footprint)
+@SCHEMA
+class NucleiSegmentation(dj.Computed):
+    """Image Mask and locations of nuclei extracted from stitched image."""
+    definition = """
+    -> StitchedRound
+    -> NucleiSegmentationParameters
+    ---
+    nuclei_seg_areas_path: varchar(1024)
+    nuclei_seg_ts = CURRENT_TIMESTAMP : timestamp
+    """
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
 
-#         cloud_volume.create(watershed, voxel_size_nm, path, dset_name)
+    def make(self, key):
+        df_env = Environment().fetch(format='frame')
+        env = df_env.to_dict()['value']
+
+        collection_name = key['collection_name']
+        rnd = key['round']
+
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
+                                                                   'voxel_size_y_nm',
+                                                                   'voxel_size_x_nm')
+        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+
+        dapi_channel = 4  # TODO: Find a place to store this
+
+        cloud_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
+        params = (NucleiSegmentationParameters & key).fetch1('watershed_filter_size_nm',
+                                                             'watershed_smoothing_size_nm',
+                                                             'watershed_fill_radius_nm',
+                                                             'watershed_local_max_footprint_nm',
+                                                             'watershed_label_structure_nm',
+                                                             'watershed_connectivity_nm')
+
+        filter_nm, smoothing_nm, fill_nm, local_max_nm, label_nm, connectivity_nm = params
+
+        to_int = lambda v: np.ceil(v).astype(np.int)
+
+        filter_size = to_int(filter_nm / voxel_size_zyx_nm)
+        smoothing_size = to_int(smoothing_nm / voxel_size_zyx_nm)
+        fill_radius = to_int(fill_nm / voxel_size_zyx_nm[2])  # Fill radius is just based on xy size.
+        local_max = to_int(local_max_nm / voxel_size_zyx_nm)
+        label = to_int(label_nm / voxel_size_zyx_nm)
+        connectivity = to_int(connectivity_nm / voxel_size_zyx_nm)
+
+        vol = cloudvolume.CloudVolume(cloud_volume_path, mip=0, progress=False, parallel=True)
+        data = vol[dapi_channel]  # pylint: disable=unsubscriptable-object
+
+        results = cell_segmentation.run(data, filter_size, smoothing_size, fill_radius, local_max,
+                                        label, connectivity)
+
+        segments = results['areas']
+        segments = np.expand_dims(segments, axis=0)  # Add color dimension
+
+        path = output_path(env['output_data_dir'], 'nuclei_segmentation', collection_name, rnd)
+        dset_name = output_dataset_name('nuclei_segmentation', collection_name, rnd)
+
+        cloud_volume.create(results['areas'], voxel_size_zyx_nm, path, dset_name)
+
+        key['nuclei_seg_areas_path'] = path
+        self.insert1(key)
 
 
 
@@ -289,43 +313,52 @@ class ImageCollectionMetadata(dj.Computed):
 #         # self.insert1(key)
 
 
+@SCHEMA
+class CloudVolumeFov(dj.Computed):
+    """Cloud Volume format of a single field of view."""
+    definition = """
+    -> AcquisitionRound.Fov
+    ---
+    cloud_volume_fov_path: varchar(1024)  # Path to cloud volume data
+    cloud_volume_fov_ts = CURRENT_TIMESTAMP : timestamp
+    """
+    def make(self, key):
+        if len(ImageCollectionMetadata & key) == 0:
+            return
 
-# @SCHEMA
-# class CloudVolumeFov(dj.Computed):
-#     """Cloud Volume format of a single field of view."""
-#     definition = """
-#     -> AcquisitionRound.Fov
-#     ---
-#     cloud_volume_fov_path: varchar(1024)  # Path to cloud volume data
-#     cloud_volume_fov_ts = CURRENT_TIMESTAMP : timestamp
-#     """
-#     def make(self, key):
-#         df_env = Environment().fetch(format='frame')
-#         env = df_env.to_dict()['value']
-#         name, rnd, fov, fname = (AcquisitionRound.Fov & key).fetch1(
-#             'collection_name', 'round', 'fov', 'fov_filename')
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
+                                                                   'voxel_size_y_nm',
+                                                                   'voxel_size_x_nm')
 
-#         with tempfile.TemporaryDirectory(prefix=__name__, dir=env['worker_tmp_dir']) as temp_dir:
-#             logging.info('Copying data to local directory: %s', temp_dir)
-#             cmd = ['gsutil', '-m', 'cp', fname, temp_dir]
-#             subprocess.run(cmd, check=True)
-#             local_fname = os.path.join(temp_dir, os.path.basename(fname))
-#             raw_data, voxel_size_nm = io_lib.read_ims_and_dims(local_fname)
+        df_env = Environment().fetch(format='frame')
+        env = df_env.to_dict()['value']
 
-#         path = output_path(env['output_data_dir'], 'cloud_volume', name, rnd, fov=fov)
-#         cloud_volume.create(raw_data, voxel_size_nm, path, fname)
-#         key['cloud_volume_fov_path'] = path
-#         self.insert1(key)
+        collection_name = key['collection_name']
+        rnd = key['round']
+        fov = key['fov']
+
+        fname = (AcquisitionRound.Fov & key).fetch1('fov_filename')
+
+        with io_lib.FileLevel(env['worker_tmp_dir'], [fname]) as flevel:
+            local_fname = flevel.filename_map[fname]
+            data_czyx = io_lib.read_ims(local_fname)
+
+        path = output_path(env['output_data_dir'], 'cloud_volume', collection_name, rnd, fov)
+        dset_name = output_dataset_name('cloud_volume', collection_name, rnd, fov)
+
+        cloud_volume.create(data_czyx, voxel_size_zyx_nm, path, dset_name)
+        key['cloud_volume_fov_path'] = path
+        self.insert1(key)
 
 
-# @SCHEMA
-# class Processing(dj.Manual):
-#     """Desired Pipeline Processing."""
-#     definition = """
-#     processing_id: int auto_increment
-#     ---
-#     -> ImageCollection
-#     -> NucleiSegmentationParameters
-#     processing_ts = CURRENT_TIMESTAMP : timestamp
-#     unique index (collection_name, nuclei_seg_param_group_id)
-#     """
+@SCHEMA
+class Processing(dj.Manual):
+    """Desired Pipeline Processing."""
+    definition = """
+    processing_id: int auto_increment
+    ---
+    -> ImageCollection
+    -> NucleiSegmentationParameters
+    processing_ts = CURRENT_TIMESTAMP : timestamp
+    unique index (collection_name, nuclei_seg_param_group_id)
+    """

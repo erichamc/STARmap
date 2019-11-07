@@ -1,12 +1,12 @@
 """Basic API library."""
 
 from starmap.datajoint.pipeline_thick import (AcquisitionRound,
-                                              #CloudVolumeFov,
-                                              #CloudVolumeStitchedRound,
+                                              CloudVolumeFov,
+                                              StitchedRound,
                                               Environment,
                                               ImageCollection,
-                                              #NucleiSegmentationParameters,
-                                              #Processing,
+                                              NucleiSegmentationParameters,
+                                              Processing,
 )
 
 def transaction():
@@ -20,8 +20,8 @@ def collection_get_full(collection_name):
     img_coll_dct = (ImageCollection() & restrict).fetch1()
     rnd_fetch = (AcquisitionRound() & restrict).fetch(order_by='round', as_dict=True)
     fov_fetch = (AcquisitionRound.Fov() & restrict).fetch(order_by=['round', 'fov'], as_dict=True)
-    #cvf_df = (CloudVolumeFov & restrict).fetch(format='frame')
-    #cvr_df = (CloudVolumeStitchedRound & restrict).fetch(format='frame')
+    cvf_df = (CloudVolumeFov & restrict).fetch(format='frame')
+    cvr_df = (StitchedRound & restrict).fetch(format='frame')
 
     num_rounds = len(rnd_fetch)
     num_fovs = len(fov_fetch) // num_rounds
@@ -31,15 +31,15 @@ def collection_get_full(collection_name):
 
     rnd_list = []
     for rnd_index, rnd_dct in enumerate(rnd_fetch):
-        #rnd_key = (rnd_dct['collection_name'], rnd_dct['round'])
-        rnd_has_cloud_volume = False # rnd_key in cvr_df.index
+        rnd_key = (rnd_dct['collection_name'], rnd_dct['round'])
+        rnd_has_cloud_volume = rnd_key in cvr_df.index
         fov_list = []
         for fov_index in range(num_fovs):
             fov_dct = fov_fetch[rnd_index * num_fovs + fov_index]
             assert fov_dct['round'] == rnd_dct['round']
             assert fov_dct['fov'] == len(fov_list)
-            #fov_key = (fov_dct['collection_name'], fov_dct['round'], fov_dct['fov'])
-            fov_has_cloud_volume = False # fov_key in cvf_df.index
+            fov_key = (fov_dct['collection_name'], fov_dct['round'], fov_dct['fov'])
+            fov_has_cloud_volume = fov_key in cvf_df.index
             fov_list.append({'acquisition_round_fov': fov_dct,
                              'info': {'has_cloud_volume': fov_has_cloud_volume}})
         rnd_list.append({'acquisition_round': rnd_dct,
@@ -84,7 +84,7 @@ def fov_cloud_volume_get(collection_name, rnd, fov):
 
 def round_cloud_volume_get(collection_name, rnd):
     restrict = {'collection_name': collection_name, 'round': rnd}
-    return (CloudVolumeStitchedRound & restrict).fetch1()
+    return (StitchedRound & restrict).fetch1()
 
 def processing_list():
     query = (Processing * ImageCollection * NucleiSegmentationParameters)

@@ -18,8 +18,10 @@ v = {editable = true,version = "*"}
 cloud-volume = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
+dask_image = "*"
 datajoint = "==0.12.dev9"
 deprecated = "*"
+edt = "*"
 flowdec = {extras = ["tf_gpu"],version = "*"}
 google-cloud-logging = "*"
 google-cloud-storage = "*"

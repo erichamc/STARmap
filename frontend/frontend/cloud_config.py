@@ -25,7 +25,9 @@ def create_payload(layers):
         else:
             info = json.load(open(info_file))
             logging.warning('Assuming file is being served via local webhost.')
-            path = 'http://localhost:8000%s' % path
+            #path = 'http://localhost:8000%s' % path
+            path = 'http://localhost%s' % path
+
 
         layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': 'image'}
         quantiles = info.get('quantiles')

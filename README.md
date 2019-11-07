@@ -136,7 +136,7 @@ disk size, etc.  It does *not* actually start the machines (see the
 ### Pipeline Environment
 
 To setup the pipeline tables the first time, use a command like one
-of the following.  It will insert information about the environment 
+of the following.  It will insert information about the environment
 you are running in.
 
 Example of setting up environment for local testing:
@@ -144,7 +144,7 @@ Example of setting up environment for local testing:
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \
     --output_data_dir=/mnt/ssd/data \
-    --viewer_ip=localhost:8080
+    --viewer_ip=http://localhost:8080
 ```
 
 Setting up environment for cloud development:
@@ -213,7 +213,7 @@ Start the worker cluster using the types of machines defined above.
 gcloud compute instance-groups managed create starmap-cpu-standard-4 \
     --template=starmap-cpu-standard-4 \
     --size=1
-    
+
 gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-4 \
     --min-num-replicas=1 \
     --max-num-replicas=20 \

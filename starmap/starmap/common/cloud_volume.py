@@ -1,15 +1,115 @@
 """Module for converting STARmap images into Cloud Volumes for viewing in Neuroglancer."""
 import logging
+import os
+import re
 import time
 
 import cloudvolume
 import numpy as np
+from skimage.external import tifffile
 import tinybrain
+
+from starmap.common import os_lib
 
 DEFAULT_OFFSET_ZYX = (0, 0, 0)
 DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
-COMPRESS = None  # Default is gzip.  Set False for no compression
+QUANTILE_SAMPLES = 100000
+COMPRESS = False  # Default is gzip.  Set False for no compression
+
+RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
+
+def tera_order(dir_list):
+    try:
+        basenames = [os.path.basename(b) for b in dir_list]
+        basenames = [b for b in basenames if b != 'mdata.bin']
+        basenames = [os.path.splitext(b)[0] for b in basenames]
+
+        def convert(x):
+            index = x.find('-')
+            if index >= 0:
+                x = x[index:]
+            return int(x)
+
+        basenames = [b.split('_') for b in basenames]
+        basenames = [[convert(p) for p in b] for b in basenames]
+
+        basenames = [(i, b) for i, b in enumerate(basenames)]
+        basenames = sorted(basenames, key=lambda x: x[1])
+
+        result = [dir_list[b[0]] for b in basenames]
+    except:
+        logging.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
+        raise
+    return result
+
+def create_from_dir(dirname, voxel_size_zyx_nm, output_dir, dataset_name,
+                    offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
+    res_dirs = os_lib.listdir(dirname)
+    if len(res_dirs) != 1:
+        raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
+    match = RES_RE.search(res_dirs[0])
+    if not match:
+        raise ValueError('Could not parse resolution directory: %s' % res_dirs[0])
+
+    num_colors = len(os_lib.glob(os_lib.pathjoin(res_dirs[0], 'CH_*')))
+    full_shape_czyx = [num_colors] + [int(e) for e in match.group('z', 'y', 'x')]
+
+    logging.info('Reading Terastitcher tiff files with full_shape_cyxz=%s', full_shape_czyx)
+
+    data = None
+    offset = np.zeros((4,), dtype=np.int)
+
+    for channel in range(num_colors):
+        ch_dir = os_lib.pathjoin(res_dirs[0], f'CH_{channel}')
+
+        y_dirs = os_lib.listdir(ch_dir)
+        y_dirs = tera_order(y_dirs)
+        for y_dir in reversed(y_dirs):
+            y_size = None
+            x_dirs = os_lib.listdir(y_dir)
+            x_dirs = tera_order(x_dirs)
+            for x_dir in x_dirs:
+                x_size = None
+                z_files = os_lib.listdir(x_dir)
+                z_files = tera_order(z_files)
+                for filename in z_files:
+                    tif = tifffile.TiffFile(filename)
+                    series = tif.series[0]  # pylint: disable=unsubscriptable-object
+                    shape = series.shape
+
+                    if x_size is None:
+                        x_size = shape[2]
+                    else:
+                        assert x_size == shape[2]
+
+                    if y_size is None:
+                        y_size = shape[1]
+                    else:
+                        assert y_size == shape[1]
+
+                    if data is None:
+                        data = np.zeros(full_shape_czyx, dtype=series.dtype)
+
+                    shape_expanded = [1] + list(shape)  # Add color dimension
+                    ranges = zip(offset, offset+shape_expanded)
+                    slices = tuple(map(lambda x: slice(*x), ranges))
+
+                    logging.info('File, shape = %s %s %s %s', filename, shape, offset, slices)
+
+                    data[slices] = tif.asarray()
+
+                    offset[1] += shape[0]
+
+                offset[1] = 0
+                offset[3] += x_size
+
+            offset[3] = 0
+            offset[2] += y_size
+
+        offset[2] = 0
+        offset[0] += 1  # channel
+    return create(data, voxel_size_zyx_nm, output_dir, dataset_name, offset_zyx, chunk_size_zyx)
 
 def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
            offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
@@ -21,7 +121,10 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
 
     # Quantiles every 0.05 for each color channel.  It is more efficient to do this
     # before swapping axes order.
-    quantiles = np.quantile(raw_data_czyx, np.linspace(0, 1, 21), axis=[1, 2, 3])
+    q_list = np.linspace(0, 1, 21)
+    samples = [np.random.choice(c.ravel(), QUANTILE_SAMPLES) for c in raw_data_czyx]
+    # Transpose to arrive at same format as normal quantile call
+    quantiles = np.array([np.quantile(s, q_list) for s in samples]).T
 
     # Swap axes.  Cloud volume expects x, y, z, c
     logging.info('Transposing data')
