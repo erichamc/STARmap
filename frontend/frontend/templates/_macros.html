@@ -5,7 +5,7 @@
             class="btn btn-primary"
             data-toggle="modal"
             data-target="#{{ id }}">
-        {{ title }}
+    {{ title }}
     </button>
 </p>
 
@@ -25,6 +25,14 @@
                     <div class="form-group">
                         {{ field.label(class="col-form-label") }}:
                         {{ field(class="form-control") }}
+
+                        {% if field.errors %}
+                        <span class="alert alert-danger">{{ field.errors|join(', ') }}</span>
+                        {% endif %}
+
+                        {% if field.description %}
+                        <small class="form-text text-muted">{{ field.description|safe }}</small>
+                        {% endif %}
                     </div>
                     {% endfor %}
                 </div>
