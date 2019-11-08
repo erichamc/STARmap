@@ -33,6 +33,7 @@ def collection_get_full(collection_name):
     fov_fetch = (Join.create(AcquisitionRound.Fov(), CloudVolumeFov(), keep_all_rows=True) & restrict).fetch(
         order_by=['round', 'fov'], as_dict=True)
 
+    # TODO: Fix the issue that num_rounds=0 entries are filtered out.
     proc_list = (Processing & restrict).aggr(NucleiSegmentation, num_rounds="count(*)")
     proc_list *= Processing  # Need to get back secondary attributes lost during the aggr step
     proc_list *= NucleiSegmentationParameters
