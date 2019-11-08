@@ -158,7 +158,8 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     if output_dir.startswith('/'):
         output_dir = f'file://{output_dir}'
 
-    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False)
+    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False,
+                                  parallel=True)
     # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({

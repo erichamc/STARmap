@@ -4,6 +4,7 @@ services:
   starmap:
     build: ./starmap
     image: gcr.io/starmap-251322/starmap:v1
+    shm_size: '60gb'
 #   frontend:
 #     build:
 #       context: ./
