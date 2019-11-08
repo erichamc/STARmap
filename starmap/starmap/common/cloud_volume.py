@@ -16,6 +16,7 @@ DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
 COMPRESS = None  # Default is gzip.  Set False for no compression
+PARALLEL = 1  # Using parallelism on cloud causes shared memory issues and a bus error
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
@@ -159,7 +160,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         output_dir = f'file://{output_dir}'
 
     vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False,
-                                  parallel=True)
+                                  parallel=PARALLEL)
     # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({
