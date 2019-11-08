@@ -32,19 +32,21 @@
         </tr>
     </thead>
     <tbody>
-        {% for proc_full in coll_full.processing_list %}
+        {% for proc in coll_full.processing_list %}
         <tr>
             <td>
-                {% for name, value in proc_full.nuclei_seg.items() %}
+                {% for name in ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
+                                'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'] %}
                 <div>
-                    <strong>{{ name }}=</strong>
-                    {{ value }}
+                    <strong>{{ name }}</strong> = {{ proc[name] }}
                 </div>
                 {% endfor %}
             </td>
             <td>
-                {% if proc_full.info.cloud_volume_url %}
-                <a href="{{ proc_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
+                {% if proc.cloud_volume_url %}
+                <a href="{{ proc.cloud_volume_url }}" target="_blank">
+                    {% if proc.complete %}Fully Processed{% else %}Partially Processed{% endif %}
+                </a>
                 {% else %}
                 Not Processed
                 {% endif %}
@@ -73,11 +75,11 @@
             <td>{{ rnd_full.acquisition_round.acquisition_ts }}</td>
             <td>{{ rnd_full.acquisition_round.round_ts }}</td>
             <td>
-                {% if rnd_full.info.cloud_volume_url %}
-                <a href="{{ rnd_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
+                {% if rnd_full.acquisition_round.cloud_volume_url %}
+                <a href="{{ rnd_full.acquisition_round.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
                 {% else %}
                 Not Processed
-               {% endif %}
+                {% endif %}
             </td>
         </tr>
         {% endfor %}
@@ -104,8 +106,8 @@
             {% for rnd_full in coll_full.acquisition_round_list %}
             {% set fov_full = rnd_full.acquisition_round_fov_list[outer_loop.index0] %}
             <td>
-                {% if fov_full.info.cloud_volume_url %}
-                <a href="{{ fov_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
+                {% if fov_full.acquisition_round_fov.cloud_volume_url %}
+                <a href="{{ fov_full.acquisition_round_fov.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
                 {% else %}
                 Not Processed
                 {% endif %}

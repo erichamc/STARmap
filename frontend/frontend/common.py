@@ -1,5 +1,6 @@
 """Library of common routines for multiple blueprints."""
 
+
 def make_processing(processings_fetch):
     nested_vars = {
         'processing': [
@@ -14,6 +15,7 @@ def make_processing(processings_fetch):
             'watershed_fill_radius_nm',
             'watershed_local_max_footprint_nm',
             'watershed_connectivity_nm',
+            'nuclei_seg_areas_path',
         ],
     }
     processing_list = []

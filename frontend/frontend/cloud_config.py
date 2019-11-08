@@ -11,11 +11,12 @@ from starmap.common import io_lib
 # Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
+
 class Shader(Enum):
     """Defines supported shader types."""
     DEFAULT = 0
     COLORMAP_JET = 1
-    MULTI_ROUND = 2
+    MULTI_CHANNEL = 2
 
 
 def create_payload(layers):
@@ -37,13 +38,12 @@ def create_payload(layers):
             #path = 'http://localhost:8000%s' % path
             path = 'http://localhost%s' % path
 
-
         layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': 'image'}
 
         if shader_type == Shader.COLORMAP_JET:
             quantiles = info.get('quantiles')
             layer_config['shader'] = create_colormap_jet_shader(quantiles[0][0], quantiles[-1][0])
-        elif shader_type == Shader.MULTI_ROUND:
+        elif shader_type == Shader.MULTI_CHANNEL:
             quantiles = info.get('quantiles')
             if quantiles:
                 layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
@@ -64,6 +64,7 @@ void main () {{
   emitRGB(colormapJet(norm));
 }}
 """
+
 
 def create_shader(bound_list):
     """Create fragment shader code for rendering images in cloud viewer.

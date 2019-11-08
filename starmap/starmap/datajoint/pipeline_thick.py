@@ -3,7 +3,6 @@
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import json
 
-import cloudvolume
 import datajoint as dj
 import h5py
 import numpy as np
