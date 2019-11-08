@@ -176,7 +176,7 @@ Setting up environment for cloud development:
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \
     --output_data_dir=gs://starmap-dev/data/ \
-    --viewer_ip=34.70.88.164
+    --viewer_ip=http://34.70.88.164
 ```
 
 ### Cloud Instance Templates
