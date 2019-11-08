@@ -30,15 +30,15 @@ def run(data, voxel_size_zyx_nm, watershed_params):
     local_max_fp = to_int(p['watershed_local_max_footprint_nm'] / voxel_size_zyx_nm)
     connectivity = to_int(p['watershed_connectivity_nm'] / voxel_size_zyx_nm[2])
 
-    logging.info("""Running watershed:
+    logging.info(
+        """Running watershed:
     data.shape = %s
     filter_size = %s
     smoothing_size = %s
     fill_radius = %s
     local_max = %s
     connectivity = %s
-    """,
-                 data.shape, filter_size, smoothing_size, fill_radius, local_max_fp, connectivity)
+    """, data.shape, filter_size, smoothing_size, fill_radius, local_max_fp, connectivity)
 
     rescaled = exposure.rescale_intensity(data.astype(np.float))
 
@@ -63,7 +63,7 @@ def run(data, voxel_size_zyx_nm, watershed_params):
     # Fill holes
     logging.info('Fill holes')
     if fill_radius:
-        fill_size = (4.0 / 3.0) * np.pi * (fill_radius ** 3)
+        fill_size = (4.0 / 3.0) * np.pi * (fill_radius**3)
         filled = morphology.remove_small_holes(thresholded, fill_size)
     else:
         filled = thresholded
@@ -83,14 +83,16 @@ def run(data, voxel_size_zyx_nm, watershed_params):
     areas = morphology.watershed(surface, spots, connectivity=connectivity)  # Same dtype as spots
 
     areas *= filled
-    mask = areas > 0
 
-    logging.info('Colorizing')
-    cmap = plt.cm.get_cmap('jet')
-    color_list = list(map(cmap, range(256)))
-    np.random.shuffle(color_list)
-    color_list[0] = (0, 0, 0, 1)  # Make value==0 black.
-    colorized = color.label2rgb(areas, colors=color_list)
+    # Randomize the labels
+    labels = np.unique(areas)  # This is sorted
+    assert labels[0] == 0, 'Background pixels not present in labeling'
+    labels_new = np.zeros_like(labels)
+    labels_new[1:] = np.random.permutation(labels[1:])
+    label_mapping = dict(zip(labels, labels_new))
+    vfunc = np.vectorize(lambda lab: label_mapping[lab])
+
+    areas = vfunc(areas)
 
     return {
         'rescaled': rescaled,
@@ -98,8 +100,6 @@ def run(data, voxel_size_zyx_nm, watershed_params):
         'thresholded': thresholded,
         'filled': filled,
         'areas': areas,
-        'mask': mask,
-        'colorized': colorized,
     }
 
 
@@ -121,11 +121,9 @@ def run(data, voxel_size_zyx_nm, watershed_params):
 #     output = dask.delayed(concat_nonempty)(result)
 #     return output.compute()
 
-
 # def concat_nonempty(results):
 #     """Concatenate non-empty elements in input list."""
 #     return np.concatenate([r for r in results if r])
-
 
 # def get_chunk_pixel_lists(chunk, y_offset, x_offset, xy_max, selem):
 #     """Return lists of pixels for each value present in chunk."""
