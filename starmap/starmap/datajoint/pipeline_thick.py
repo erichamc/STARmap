@@ -46,7 +46,7 @@ class ImageCollection(dj.Manual):
     definition = """
     collection_name: varchar(64)
     ---
-    collection_description'] = ''
+    collection_description: varchar(1024)
     collection_complete: bool
     collection_ts = CURRENT_TIMESTAMP : timestamp
     """
@@ -59,8 +59,8 @@ class AcquisitionRound(dj.Manual):
     round: int
     ---
     acquisition_ts: timestamp
-    round_done_filename'] = ''
-    terastitcher_xml_filename'] = ''  # File containing FOV layout information
+    round_done_filename: varchar(1024)
+    terastitcher_xml_filename: varchar(1024)  # File containing FOV layout information
     round_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -70,7 +70,7 @@ class AcquisitionRound(dj.Manual):
         -> AcquisitionRound
         fov: int
         ---
-        fov_filename'] = ''  # File containing multi-channel image
+        fov_filename: varchar(1024)  # File containing multi-channel image
         fov_ts = CURRENT_TIMESTAMP : timestamp
         """
 
@@ -160,7 +160,7 @@ class StitchedRound(dj.Computed):
     definition = """
     -> AcquisitionRound
     ---
-    cloud_volume_round_path'] = ''  # Cloud Volume containing fully stiched aquisition round
+    cloud_volume_round_path: varchar(1024)  # Cloud Volume containing fully stiched aquisition round
     stitched_image_ts = CURRENT_TIMESTAMP : timestamp
     """
     def make(self, key):
