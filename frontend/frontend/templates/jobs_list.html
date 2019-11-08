@@ -10,8 +10,8 @@
     <caption>List of Current Job Reservations</caption>
     <thead class="thead-light">
         <tr>
-            <th>Key Hash</th>
             <th>Table Name</th>
+            <th>Key</th>
             <th>Job Status</th>
             <th>Error Message</th>
             <th>User</th>
@@ -24,8 +24,12 @@
     <tbody>
         {% for j in jobs %}
         <tr>
-            <td>{{ j.key_hash }}</td>
             <td>{{ j.table_name }}</td>
+            <td>
+                {% for name, value in j.key.items() %}
+                <strong>{{ name }}</strong> = {{ value }}<br>
+                {% endfor %}
+            </td>
             <td>{{ j.status }}</td>
             <td>{{ j.error_message }}</td>
             <td>{{ j.user }}</td>
