@@ -30,7 +30,6 @@ setuptools.setup(
         'google-cloud-storage',
         'h5py',
         'mahotas',
-        'mpi4py',
         'numba',
         'numpy',
         'pandas',

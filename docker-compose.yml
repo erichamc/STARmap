@@ -4,7 +4,7 @@ services:
   starmap:
     build: ./starmap
     image: gcr.io/starmap-251322/starmap:v1
-    shm_size: '60gb'
+#    shm_size: '60gb'  # May be necessary for cloud-volume parallel upload, which uses shared-mem.
 #   frontend:
 #     build:
 #       context: ./

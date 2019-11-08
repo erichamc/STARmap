@@ -1,4 +1,5 @@
 # Image for cluster workers running STARmap pipeline.
+# NOTE: Python2 is needed for Terastitching in parallel
 
 # Based on Ubuntu linux distribution, but with nvidia and cuda libraries setup.
 FROM nvidia/cuda:10.0-cudnn7-runtime-ubuntu18.04
@@ -43,19 +44,19 @@ RUN gsutil cp \
     /usr/local/bin
 
 # Setup python environment.
-RUN python3.6 -m pip install --upgrade pip pipenv setuptools
-RUN python2 -m pip install --upgrade pip mpi4py
+RUN pip2 install --upgrade pip mpi4py
+RUN pip3 install --upgrade pip pipenv setuptools
 
 # Create a cached docker layer with basic deps installed on full system.
 WORKDIR /deps
 COPY ./Pipfile ./Pipfile.lock /deps/
-RUN pipenv --python 3.6 install --deploy --system
+RUN pipenv --three install --deploy --system
 
 # This should generate a thin docker layer with the up-to-date app code.  It will
 # try to add all deps, but most should be already present from the previous layer.
 WORKDIR /app
 COPY . /app/
-RUN pipenv --python 3.6 install --deploy --system --dev
+RUN pipenv --three install --deploy --system --dev
 
 RUN mkdir /work
 # Do not run CMD as and execution list (CMD ["...", "..."]) because that is not run via shell
