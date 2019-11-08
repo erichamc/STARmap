@@ -22,6 +22,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get install -y \
     libopenmpi-dev \
     openmpi-bin \
     python3-pip \
+    ssh \
     unzip
 
 # Install Google Cloud SDK

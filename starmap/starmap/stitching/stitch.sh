@@ -92,6 +92,7 @@ echo "Step 6: merges tiles at different resolutions."
 # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
 mpirun \
     -n $(nproc) \
+    --allow-run-as-root \
     python2 /usr/local/bin/paraconverter2.2.2.py \
     -s="${xml_placetiles}" \
     -d="${stitched_dest_parallel}" \
