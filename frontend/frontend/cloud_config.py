@@ -8,10 +8,11 @@ from urllib import parse
 from google.cloud import storage
 from starmap.common import io_lib
 
-
+# Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
 class Shader(Enum):
+    """Defines supported shader types."""
     DEFAULT = 0
     COLORMAP_JET = 1
     MULTI_ROUND = 2
@@ -56,6 +57,7 @@ def create_payload(layers):
 
 
 def create_colormap_jet_shader(lo, hi):
+    """Create fragment shader code for rendering single-channel images with colorjet mapping."""
     return f"""
 void main () {{
   float norm = (float(getDataValue().value) - {lo:.2f}) / {hi:.2f};
@@ -78,8 +80,8 @@ def create_shader(bound_list):
         span = upper - lower
         controls.extend([
             f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(default=0, min=-1, max=1)',
-            f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5)',
+            f'#uicontrol float brightness{chan} slider(default=0, min=-1, max=1, step=0.05)',
+            f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5, step=0.1)',
         ])
         calculations.extend([
             f'float norm{chan} = (float(getDataValue({chan}).value) - {lower:.2f}) / {span:.2f};',
