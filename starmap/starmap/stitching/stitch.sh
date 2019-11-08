@@ -91,7 +91,7 @@ echo "Step 6: merges tiles at different resolutions."
 # Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
 # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
 mpirun \
-    -n 30 \
+    -n $(nproc) \
     python2 /usr/local/bin/paraconverter2.2.2.py \
     -s="${xml_placetiles}" \
     -d="${stitched_dest_parallel}" \
