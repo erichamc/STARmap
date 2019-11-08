@@ -21,6 +21,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get install -y \
     cuda-10-0 \
     libopenmpi-dev \
     openmpi-bin \
+    python-pip \
     python3-pip \
     ssh \
     unzip
@@ -33,12 +34,17 @@ RUN apt-get update && apt-get install -y google-cloud-sdk
 
 # Install terastitcher
 WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.6-Linux.zip terastitcher.zip
-RUN unzip terastitcher.zip
+RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.6-Linux.zip .
+RUN unzip TeraStitcher-portable-1.11.6-Linux.zip
 RUN mv TeraStitcher-portable-1.11.6-Linux/terastitcher TeraStitcher-portable-1.11.6-Linux/teraconverter /usr/local/bin
+RUN gsutil cp \
+    gs://starmap-prod/source_code/paraconverter2.2.2.py \
+    gs://starmap-prod/source_code/parastitcher2.0.1.py \
+    /usr/local/bin
 
 # Setup python environment.
 RUN python3.6 -m pip install --upgrade pip pipenv setuptools
+RUN python2 -m pip install --upgrade pip mpi4py
 
 # Create a cached docker layer with basic deps installed on full system.
 WORKDIR /deps
