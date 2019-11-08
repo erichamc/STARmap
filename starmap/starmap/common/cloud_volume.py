@@ -15,7 +15,7 @@ DEFAULT_OFFSET_ZYX = (0, 0, 0)
 DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
-COMPRESS = False  # Default is gzip.  Set False for no compression
+COMPRESS = None  # Default is gzip.  Set False for no compression
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
@@ -158,8 +158,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     if output_dir.startswith('/'):
         output_dir = f'file://{output_dir}'
 
-    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False,
-                                  parallel=True)
+    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False)
     # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({
