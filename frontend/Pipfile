@@ -13,6 +13,7 @@ python-dotenv = "*"
 rope = "*"
 starmap = {editable = true,path = "./../starmap"}
 v = {editable = true,version = "*"}
+yapf = "*"
 
 [packages]
 datajoint = "==0.12.1"

@@ -25,11 +25,13 @@ def output_path(output_dir, processing, name, rnd, fov=None):
     dataset_name = output_dataset_name(processing, name, rnd, fov)
     return f'{output_dir}/{processing}/{name}/{dataset_name}'
 
+
 def output_dataset_name(processing, name, rnd, fov=None):
     dataset_name = f'{processing}-{name}-round{rnd:02}'
     if fov is not None:
         dataset_name += f'-fov{fov:03}'
     return dataset_name
+
 
 @SCHEMA
 class Environment(dj.Lookup):
@@ -39,6 +41,7 @@ class Environment(dj.Lookup):
     ---
     value: varchar(256)
     """
+
 
 @SCHEMA
 class ImageCollection(dj.Manual):
@@ -50,6 +53,7 @@ class ImageCollection(dj.Manual):
     collection_complete: bool
     collection_ts = CURRENT_TIMESTAMP : timestamp
     """
+
 
 @SCHEMA
 class AcquisitionRound(dj.Manual):
@@ -163,12 +167,12 @@ class StitchedRound(dj.Computed):
     cloud_volume_round_path: varchar(1024)  # Cloud Volume containing fully stiched aquisition round
     stitched_image_ts = CURRENT_TIMESTAMP : timestamp
     """
+
     def make(self, key):
         if len(ImageCollectionMetadata & key) == 0:
             return
 
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
-                                                                   'voxel_size_y_nm',
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
 
         df_env = Environment().fetch(format='frame')
@@ -214,6 +218,7 @@ class NucleiSegmentationParameters(dj.Manual):
     nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
     """
 
+
 @SCHEMA
 class NucleiSegmentation(dj.Computed):
     """Image Mask and locations of nuclei extracted from stitched image."""
@@ -224,6 +229,7 @@ class NucleiSegmentation(dj.Computed):
     nuclei_seg_areas_path: varchar(1024)
     nuclei_seg_ts = CURRENT_TIMESTAMP : timestamp
     """
+
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
@@ -236,25 +242,23 @@ class NucleiSegmentation(dj.Computed):
         collection_name = key['collection_name']
         rnd = key['round']
 
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
-                                                                   'voxel_size_y_nm',
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
         voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
 
         dapi_channel = 4  # TODO: Find a place to store this
 
         cloud_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
-        param_list = ['watershed_filter_size_nm',
-                      'watershed_smoothing_size_nm',
-                      'watershed_fill_radius_nm',
-                      'watershed_local_max_footprint_nm',
-                      'watershed_connectivity_nm']
+        param_list = [
+            'watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
+            'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'
+        ]
         param_fetch = (NucleiSegmentationParameters & key).fetch1(*param_list)
         param_dct = dict(zip(param_list, param_fetch))
 
         if not cloud_volume_path.startswith('gs://'):
             cloud_volume_path = f'file://{cloud_volume_path}'
-        vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=0, progress=False, parallel=True)
+        vol_xyzc = cloud_volume.open_from_path(cloud_volume_path)
 
         data_xyz = vol_xyzc[:, :, :, dapi_channel]  # pylint: disable=unsubscriptable-object
         data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
@@ -275,7 +279,6 @@ class NucleiSegmentation(dj.Computed):
 
         key['nuclei_seg_areas_path'] = path
         self.insert1(key)
-
 
 
 # # class nuclei_segLocations(dj.Part):
@@ -312,12 +315,13 @@ class CloudVolumeFov(dj.Computed):
     cloud_volume_fov_path: varchar(1024)  # Path to cloud volume data
     cloud_volume_fov_ts = CURRENT_TIMESTAMP : timestamp
     """
+
     def make(self, key):
+        # TODO: Move this into key source.
         if len(ImageCollectionMetadata & key) == 0:
             return
 
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm',
-                                                                   'voxel_size_y_nm',
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
 
         df_env = Environment().fetch(format='frame')

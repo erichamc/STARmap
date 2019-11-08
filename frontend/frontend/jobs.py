@@ -6,14 +6,13 @@ from wtforms import SelectField
 
 from starmap.datajoint.pipeline_thick import SCHEMA
 
-
 JOBS_BP = Blueprint('jobs', __name__)
+
 
 class RemoveJobsForm(FlaskForm):
     """Empty form for jobs."""
-    job_type = SelectField('Job Reservations to Remove',
-                           choices=[('errors', 'Reservations with Errors'),
-                                    ('all', 'All Reservations')])
+    reservation_filter = SelectField('Job Reservations to Remove',
+                                     choices=[('errors', 'Reservations with Errors'), ('all', 'All Reservations')])
 
 
 @JOBS_BP.route('/', methods=['GET', 'POST'])
@@ -22,7 +21,7 @@ def jobs():
     form = RemoveJobsForm()
     if request.method == 'POST':
         query = SCHEMA.jobs
-        if form.job_filter.data == 'errors':
+        if form.reservation_filter.data == 'errors':
             query &= {'status': 'error'}
         query.delete()
 

@@ -184,13 +184,13 @@ python starmap/datajoint/setup_env.py \
 Create a template for the workers.
 
 ```bash
-gcloud compute instance-templates create-with-container starmap-cpu-standard-4 \
+gcloud compute instance-templates create-with-container starmap-cpu-standard-32 \
     --container-image=gcr.io/starmap-251322/starmap:v1 \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
     --container-env-file=[env-file] \
     --boot-disk-size=200GB \
-    --machine-type=n1-standard-4 \
+    --machine-type=n1-standard-32 \
     --tags=worker
 
 # TODO: Still working to setup GPUs.  Have to get NDVIDIA drivers installed.
@@ -234,11 +234,11 @@ gcloud compute firewall-rules create allow-http \
 Start the worker cluster using the types of machines defined above.
 
 ```bash
-gcloud compute instance-groups managed create starmap-cpu-standard-4 \
-    --template=starmap-cpu-standard-4 \
+gcloud compute instance-groups managed create starmap-cpu-standard-32 \
+    --template=starmap-cpu-standard-32 \
     --size=1
 
-gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-4 \
+gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-32 \
     --min-num-replicas=1 \
     --max-num-replicas=20 \
     --target-cpu-utilization 0.3

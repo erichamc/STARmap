@@ -20,6 +20,7 @@ PARALLEL = 1  # Using parallelism on cloud causes shared memory issues and a bus
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
+
 def tera_order(dir_list):
     try:
         basenames = [os.path.basename(b) for b in dir_list]
@@ -44,8 +45,13 @@ def tera_order(dir_list):
         raise
     return result
 
-def create_from_dir(dirname, voxel_size_zyx_nm, output_dir, dataset_name,
-                    offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
+
+def create_from_dir(dirname,
+                    voxel_size_zyx_nm,
+                    output_dir,
+                    dataset_name,
+                    offset_zyx=DEFAULT_OFFSET_ZYX,
+                    chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
     res_dirs = os_lib.listdir(dirname)
     if len(res_dirs) != 1:
         raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
@@ -59,7 +65,7 @@ def create_from_dir(dirname, voxel_size_zyx_nm, output_dir, dataset_name,
     logging.info('Reading Terastitcher tiff files with full_shape_cyxz=%s', full_shape_czyx)
 
     data = None
-    offset = np.zeros((4,), dtype=np.int)
+    offset = np.zeros((4, ), dtype=np.int)
 
     for channel in range(num_colors):
         ch_dir = os_lib.pathjoin(res_dirs[0], f'CH_{channel}')
@@ -93,7 +99,7 @@ def create_from_dir(dirname, voxel_size_zyx_nm, output_dir, dataset_name,
                         data = np.zeros(full_shape_czyx, dtype=series.dtype)
 
                     shape_expanded = [1] + list(shape)  # Add color dimension
-                    ranges = zip(offset, offset+shape_expanded)
+                    ranges = zip(offset, offset + shape_expanded)
                     slices = tuple(map(lambda x: slice(*x), ranges))
 
                     logging.info('File, shape = %s %s %s %s', filename, shape, offset, slices)
@@ -112,11 +118,16 @@ def create_from_dir(dirname, voxel_size_zyx_nm, output_dir, dataset_name,
         offset[0] += 1  # channel
     return create(data, voxel_size_zyx_nm, output_dir, dataset_name, offset_zyx, chunk_size_zyx)
 
-def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
-           offset_zyx=DEFAULT_OFFSET_ZYX, chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
+
+def create(raw_data_czyx,
+           voxel_size_zyx_nm,
+           output_dir,
+           dataset_name,
+           offset_zyx=DEFAULT_OFFSET_ZYX,
+           chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
     """Convert a 4-d (c, z, y, x) array into Cloud-Volume format."""
     if len(raw_data_czyx.shape) != 4:
-        raise ValueError('Expected shape 4-d cloud volume data, got: %s' % (raw_data_czyx.shape,))
+        raise ValueError('Expected shape 4-d cloud volume data, got: %s' % (raw_data_czyx.shape, ))
     if len(voxel_size_zyx_nm) != 3:
         raise ValueError('Expected 3-d voxel sizes, got: %s' % voxel_size_zyx_nm)
 
@@ -147,7 +158,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         num_channels=raw_data.shape[3],
         layer_type='image',
         data_type=raw_data.dtype.name,
-        encoding='raw', # raw, jpeg, compressed_segmentation, fpzip, kempressed
+        encoding='raw',  # raw, jpeg, compressed_segmentation, fpzip, kempressed
         resolution=voxel_size_nm,  # nanometers
         voxel_offset=offset,
         chunk_size=chunk_size,
@@ -159,8 +170,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
     if output_dir.startswith('/'):
         output_dir = f'file://{output_dir}'
 
-    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False,
-                                  parallel=PARALLEL)
+    vol = cloudvolume.CloudVolume(output_dir, info=info, compress=COMPRESS, progress=False, parallel=PARALLEL)
     # pylint: disable=no-member
     vol.commit_info()
     vol.provenance.processing.append({
@@ -176,9 +186,13 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         logging.info('Downsampling %d times', max_mip)
         downsamples = tinybrain.downsample_with_averaging(raw_data, (2, 2, 1, 1), num_mips=max_mip)
         for mip, downsample in enumerate(downsamples):
-            vol = cloudvolume.CloudVolume(output_dir, mip=mip+1, compress=COMPRESS, progress=False,
-                                          parallel=PARALLEL)
+            vol = cloudvolume.CloudVolume(output_dir, mip=mip + 1, compress=COMPRESS, progress=False, parallel=PARALLEL)
             logging.info('Storing downsampled resolution: %s', downsample.shape)
             vol[()] = downsample  # pylint: disable=unsupported-assignment-operation
 
     return vol
+
+
+def open_from_path(cloud_volume_path, mip=0):
+    """Open a cloud volume based on an existing path.  Does not initiate any data transfer."""
+    return cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
