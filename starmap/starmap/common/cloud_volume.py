@@ -177,7 +177,7 @@ def create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name,
         downsamples = tinybrain.downsample_with_averaging(raw_data, (2, 2, 1, 1), num_mips=max_mip)
         for mip, downsample in enumerate(downsamples):
             vol = cloudvolume.CloudVolume(output_dir, mip=mip+1, compress=COMPRESS, progress=False,
-                                        parallel=True)
+                                          parallel=PARALLEL)
             logging.info('Storing downsampled resolution: %s', downsample.shape)
             vol[()] = downsample  # pylint: disable=unsupported-assignment-operation
 
