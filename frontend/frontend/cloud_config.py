@@ -1,5 +1,6 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
 
+from enum import Enum
 import json
 import logging
 from urllib import parse
@@ -10,11 +11,18 @@ from starmap.common import io_lib
 
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
+class Shader(Enum):
+    DEFAULT = 0
+    COLORMAP_JET = 1
+    MULTI_ROUND = 2
+
+
 def create_payload(layers):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
         path = layer['path']
+        shader_type = layer['shader']
         info_file = '%s/info' % layer['path']
 
         if path.startswith('gs://'):
@@ -30,9 +38,14 @@ def create_payload(layers):
 
 
         layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': 'image'}
-        quantiles = info.get('quantiles')
-        if quantiles:
-            layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
+
+        if shader_type == Shader.COLORMAP_JET:
+            quantiles = info.get('quantiles')
+            layer_config['shader'] = create_colormap_jet_shader(quantiles[0][0], quantiles[-1][0])
+        elif shader_type == Shader.MULTI_ROUND:
+            quantiles = info.get('quantiles')
+            if quantiles:
+                layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
 
         layer_config_list.append(layer_config)
 
@@ -41,6 +54,14 @@ def create_payload(layers):
     payload = parse.quote(config_str)
     return payload
 
+
+def create_colormap_jet_shader(lo, hi):
+    return f"""
+void main () {{
+  float norm = (float(getDataValue().value) - {lo:.2f}) / {hi:.2f};
+  emitRGB(colormapJet(norm));
+}}
+"""
 
 def create_shader(bound_list):
     """Create fragment shader code for rendering images in cloud viewer.

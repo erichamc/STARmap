@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "e7394328af764e67e9c62c7329f2f09cd32a62139802e69f9cfdc37782ea8364"
+            "sha256": "56baaac69432b563fc1258daf86b1992ebd9ca5567b369911b424ec08d204420"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -213,11 +213,11 @@
         },
         "datajoint": {
             "hashes": [
-                "sha256:02a849eff0959e8b0fc97595771f99067a7d607a4a1b3a520eae5b9f513675d1",
-                "sha256:7ae284c559a3b18eaa08df17cd27faaeaacbab5d19b1068ab1477d108b22ff58"
+                "sha256:679d5762715c5e99cc70112e53d035e62f8a71de374ae5622f27ad5bb91567c2",
+                "sha256:c230e451f92ceba39f345a300a3b5e2abc374281d68b31bd0280bc02f13cf3a4"
             ],
             "index": "pypi",
-            "version": "==0.12.dev9"
+            "version": "==0.12.1"
         },
         "decorator": {
             "hashes": [
@@ -1606,11 +1606,11 @@
         },
         "datajoint": {
             "hashes": [
-                "sha256:02a849eff0959e8b0fc97595771f99067a7d607a4a1b3a520eae5b9f513675d1",
-                "sha256:7ae284c559a3b18eaa08df17cd27faaeaacbab5d19b1068ab1477d108b22ff58"
+                "sha256:679d5762715c5e99cc70112e53d035e62f8a71de374ae5622f27ad5bb91567c2",
+                "sha256:c230e451f92ceba39f345a300a3b5e2abc374281d68b31bd0280bc02f13cf3a4"
             ],
             "index": "pypi",
-            "version": "==0.12.dev9"
+            "version": "==0.12.1"
         },
         "decorator": {
             "hashes": [
@@ -2786,13 +2786,6 @@
                 "sha256:1d6d69ce66211143803fbc56652b41d73b4a400a2891d7bf7a1cdf4c02de613b"
             ],
             "version": "==1.1.0"
-        },
-        "tifffile": {
-            "hashes": [
-                "sha256:30726441bcdc7b61c664152b8cb45000f4a0458d1b338ddfcf747c67d44fe5d8",
-                "sha256:82c5c72de4dc19cc7011e4e8c45492e17121bd02cfa98c015ddd2a83e36f09bc"
-            ],
-            "version": "==2019.7.26"
         },
         "tinybrain": {
             "hashes": [

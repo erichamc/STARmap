@@ -46,15 +46,25 @@ def image_collection(collection_name):
     """Endpoint for viewing details about a specific image collection."""
     coll_dct_full = starmap_api.collection_get_full(collection_name)
 
+    proc_list = coll_dct_full['processing_list']
+    for proc_dct_full in proc_list:
+        proc_dct = proc_dct_full['processing']
+        proc_dct_full['info'] = {
+            'cloud_volume_url': url_for('image_collections.processing_viewer_redirect',
+                                        collection_name=coll_dct_full['image_collection']['collection_name'],
+                                        processing_id=proc_dct['processing_id'])
+        }
+
     rnd_list = coll_dct_full['acquisition_round_list']
     for rnd_dct_full in rnd_list:
         rnd_dct = rnd_dct_full['acquisition_round']
+
         rnd_info = rnd_dct_full['info']
-        fov_list = rnd_dct_full['acquisition_round_fov_list']
         if rnd_info.get('has_cloud_volume'):
             rnd_info['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
                                                    collection_name=rnd_dct['collection_name'],
                                                    rnd=rnd_dct['round'])
+        fov_list = rnd_dct_full['acquisition_round_fov_list']
         for fov_dct_full in fov_list:
             fov_dct = fov_dct_full['acquisition_round_fov']
             fov_info = fov_dct_full['info']
@@ -68,7 +78,6 @@ def image_collection(collection_name):
 @IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>')
 def image_viewer_redirect(collection_name, rnd, fov):
     """Endpoint to redirect to the cloud viewer for a given FOV."""
-    print('fovzzz', fov)
     if fov is not None:
         cloud_volume = starmap_api.fov_cloud_volume_get(collection_name, rnd, fov)
         layer_name = f'{collection_name}-round{rnd:02}-fov{fov:03}'
@@ -79,7 +88,26 @@ def image_viewer_redirect(collection_name, rnd, fov):
         layer_path = cloud_volume['cloud_volume_round_path']
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
-    layers = [{'name': layer_name, 'path': layer_path}]
+    layers = [{'name': layer_name, 'path': layer_path,
+               'shader': cloud_config.Shader.MULTI_ROUND}]
+    payload = cloud_config.create_payload(layers)
+    url = '%s/#!%s' % (viewer_ip, payload)
+    return redirect(url)
+
+@IMAGE_COLL_BP.route('/processing/view/<string:collection_name>/<int:processing_id>')
+def processing_viewer_redirect(collection_name, processing_id):
+    """Endpoint to redirect to the cloud viewer for a specific processing."""
+    cloud_volumes = starmap_api.nuclei_seg_cloud_volume_get(collection_name, processing_id)
+
+    layers = []
+    for cloud_volume in cloud_volumes:
+        rnd = cloud_volume['round']
+        layer_name = f'{collection_name}-processing{processing_id:03}-rnd{rnd:02}'
+        layer_path = cloud_volume['nuclei_seg_areas_path']
+        layers.append({'name': layer_name, 'path': layer_path,
+                       'shader': cloud_config.Shader.COLORMAP_JET})
+
+    viewer_ip = starmap_api.env_param_get('viewer_ip')
     payload = cloud_config.create_payload(layers)
     url = '%s/#!%s' % (viewer_ip, payload)
     return redirect(url)

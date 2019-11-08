@@ -15,12 +15,11 @@ starmap = {editable = true,path = "./../starmap"}
 v = {editable = true,version = "*"}
 
 [packages]
-datajoint = "==0.12.dev9"
+datajoint = "==0.12.1"
 flask = "*"
 flask-wtf = "*"
 google-cloud-storage = "*"
 matplotlib = "*"
-networkx = "<2.4"  # Temporary until datajoint/diagram.py is updated to work with current version.
 prodict = "*"
 pygraphviz = "*"
 wtforms = "*"

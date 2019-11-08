@@ -21,13 +21,47 @@
     <dd>{{ coll_full.image_collection.collection_ts }}</dd>
 </dl>
 
+<h2>Processing</h2>
+
 <table class="table table-bordered">
-    <caption>Acquisition Rounds</caption>
+    <caption>List of Processings</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Nuclei Segmentation Parameters</th>
+            <th>Cloud Viewer</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for proc_full in coll_full.processing_list %}
+        <tr>
+            <td>
+                {% for name, value in proc_full.nuclei_seg.items() %}
+                <div>
+                    <strong>{{ name }}=</strong>
+                    {{ value }}
+                </div>
+                {% endfor %}
+            </td>
+            <td>
+                {% if proc_full.info.cloud_volume_url %}
+                <a href="{{ proc_full.info.cloud_volume_url }}" target="_blank">Cloud Viewer</a>
+                {% else %}
+                Not Processed
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<h2>Raw Data</h2>
+
+<table class="table table-bordered">
+    <caption>List of Acquisition Rounds</caption>
     <thead class="thead-light">
         <tr>
             <th>Round</th>
             <th>Acquisition Start</th>
-            <th>DAPI Channel</th>
             <th>DB Initialization Time</th>
             <th>Cloud Viewer</th>
         </tr>
@@ -37,7 +71,6 @@
         <tr>
             <td>{{ rnd_full.acquisition_round.round }}</td>
             <td>{{ rnd_full.acquisition_round.acquisition_ts }}</td>
-            <td>{{ rnd_full.acquisition_round.dapi_channel }}</td>
             <td>{{ rnd_full.acquisition_round.round_ts }}</td>
             <td>
                 {% if rnd_full.info.cloud_volume_url %}
@@ -52,7 +85,7 @@
 </table>
 
 <table class="table table-bordered">
-    <caption>Fields of View</caption>
+    <caption>List of Fields of View</caption>
     <thead class="thead-light">
         <tr>
             <th></th>

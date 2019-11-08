@@ -22,7 +22,7 @@ setuptools.setup(
         'cython',
         'dask[array]',
         'dask_image',
-        'datajoint==0.12.dev9',
+        'datajoint==0.12.1',
         'deprecated',
         'edt',
         'flowdec[tf_gpu]',
@@ -42,6 +42,6 @@ setuptools.setup(
         'tables',
         'tensorflow-gpu==1.14',
         'tinybrain',
-        'trackpy==0.4.2',
+        'trackpy',
     ],
 )

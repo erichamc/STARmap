@@ -3,33 +3,42 @@
 import logging
 
 import dask.array as da
-from dask_image import ndfilters
 import edt
 import mahotas
 import matplotlib.pyplot as plt
 import numpy as np
+from dask_image import ndfilters
 from scipy import ndimage
-from skimage import color
-from skimage import exposure
-from skimage import feature
-from skimage import filters
-from skimage import morphology
+from skimage import color, exposure, feature, filters, morphology
 
 
-def run(data, filter_size, smoothing_size, fill_radius, local_max_fp, label_struct, connectivity):
+def run(data, voxel_size_zyx_nm, watershed_params):
     """Run a basic watershed to segment an image."""
 
-    logging.info("""Running cell segmentation with parameters:
+    to_int = lambda v: np.ceil(v).astype(np.int)
+
+    p = watershed_params  # pylint: disable=invalid-name
+    if p['watershed_filter_size_nm']:
+        filter_size = to_int(p['watershed_filter_size_nm'] / voxel_size_zyx_nm)
+    else:
+        filter_size = None
+    if p['watershed_smoothing_size_nm']:
+        smoothing_size = to_int(p['watershed_smoothing_size_nm'] / voxel_size_zyx_nm)
+    else:
+        smoothing_size = None
+    fill_radius = to_int(p['watershed_fill_radius_nm'] / voxel_size_zyx_nm[2])
+    local_max_fp = to_int(p['watershed_local_max_footprint_nm'] / voxel_size_zyx_nm)
+    connectivity = to_int(p['watershed_connectivity_nm'] / voxel_size_zyx_nm[2])
+
+    logging.info("""Running watershed:
     data.shape = %s
     filter_size = %s
     smoothing_size = %s
     fill_radius = %s
     local_max = %s
-    label_structure = %s
     connectivity = %s
     """,
-                 data.shape, filter_size, smoothing_size, fill_radius, local_max_fp, label_struct,
-                 connectivity)
+                 data.shape, filter_size, smoothing_size, fill_radius, local_max_fp, connectivity)
 
     rescaled = exposure.rescale_intensity(data.astype(np.float))
 
@@ -61,17 +70,17 @@ def run(data, filter_size, smoothing_size, fill_radius, local_max_fp, label_stru
 
     # Watershed
     logging.info('Watershed: distances')
-    distances = mahotas.stretch(edt.edt(filled))
+    distances = mahotas.stretch(edt.edt(filled, anisotropy=voxel_size_zyx_nm))  # pylint: disable=c-extension-no-member
 
     logging.info('Watershed: max')
     maxima = feature.peak_local_max(distances, indices=False, footprint=np.ones(local_max_fp))
 
     logging.info('Watershed: label')
-    spots, _ = ndimage.label(maxima, structure=np.ones(label_struct))
+    spots, _ = ndimage.label(maxima, structure=np.ones((3, 3, 3)))
 
     logging.info('Watershed: watershed')
     surface = (distances.max() - distances)
-    areas = morphology.watershed(surface, spots, connectivity=np.ones(connectivity))
+    areas = morphology.watershed(surface, spots, connectivity=connectivity)  # Same dtype as spots
 
     areas *= filled
     mask = areas > 0

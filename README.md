@@ -90,7 +90,6 @@ gcloud config configurations activate starmap-dev
 
 Build the image with the commands below.
 
-
 ```bash
 docker-compose build --pull
 docker-compose push
@@ -102,10 +101,9 @@ any of the following.
 - Missing peer dependendency on `webpack`: we are not using webpack for serving
 - DeprecationWarning: these are not a problem now, but may need fixing at a future date.
 
-
-
 ## One-time Configuration
 
+### IP Addresses
 IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
 addresses or view the currently reserved addresses, go to the [External IP addresses]
 (https://console.cloud.google.com/networking/addresses/) page.
@@ -113,8 +111,30 @@ addresses or view the currently reserved addresses, go to the [External IP addre
 It is important that the `viewer` address match what is in the [CORS
 file](viewer/cors-json-file.json).
 
-You also need to setup a [MySQL database](https://dev.mysql.com/doc/mysql-getting-started/en/)
-(or a MariaDB).  Once your DB is setup, create a user and grant them privileges to
+### Database
+
+First, setup a MySQL v5.7 database, either
+[locally](https://dev.mysql.com/doc/mysql-getting-started/en/) or on
+[Google Cloud](https://cloud.google.com/sql/docs/mysql/).
+
+With Google Cloud SQL, you will need to enable connections to the
+external IP in order to access the device.  You will want to find out
+the IP address (or IP address range) of any machines that will need
+access.  To find your current machine's IP address, you can [use
+Google](https://www.google.com/search?q=what%27s+my+ip) To enter IP
+addresses, to `Connections` > `Connectivity` and select `Add network`
+under the `Public IP` section.  Make sure to press the `Save` button.
+
+Also with Google Cloud SQL, access from Google resources will
+be necessary.  This is accomplished by created a private IP that
+can be used internal to Google's network.
+Go to `Connections` > `Connectivity` and setup a `Private IP`.
+It will take a few moments for the machine to be updated and
+ready.
+
+TODO: Setup SSL certificates and required secure connections.
+
+In your new server, ceate a dev user and grant them privileges to
 create development databases, which we denote with a `dev_` prefix.
 
 ```sql
@@ -122,8 +142,10 @@ CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<elided>';
 GRANT ALL PRIVILEGES ON `dev\_%`.* TO 'starmap-dev'@'%';
 ```
 
+### Environments
+
 Create an env-file with the environmental variables needed for
-accessing the DataJoint database: `DJ_HOST` is the interal IP address
+accessing the DataJoint database: `DJ_HOST` is the exteral IP address
 assigned to the database created above.  The `DJ_USER` and `DJ_PASS`
 variables should correspond to the user created and granted
 permissions.
@@ -140,6 +162,7 @@ of the following.  It will insert information about the environment
 you are running in.
 
 Example of setting up environment for local testing:
+
 ```bash
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \
@@ -148,6 +171,7 @@ python starmap/datajoint/setup_env.py \
 ```
 
 Setting up environment for cloud development:
+
 ```bash
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \

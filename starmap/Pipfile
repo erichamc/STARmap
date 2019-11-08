@@ -19,7 +19,7 @@ cloud-volume = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"
-datajoint = "==0.12.dev9"
+datajoint = "==0.12.1"
 deprecated = "*"
 edt = "*"
 flowdec = {extras = ["tf_gpu"],version = "*"}
@@ -39,7 +39,7 @@ scipy = "*"
 tables = "*"
 tensorflow-gpu = "==1.14.0"
 tinybrain = "*"
-trackpy = "==0.4.2"
+trackpy = "*"
 
 [requires]
 python_version = "3.6"

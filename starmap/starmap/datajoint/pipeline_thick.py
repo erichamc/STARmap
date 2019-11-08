@@ -198,12 +198,6 @@ class StitchedRound(dj.Computed):
         key['cloud_volume_round_path'] = path
         self.insert1(key)
 
-# filter=3
-# smoothing=0
-# fill=5
-# local_max=5
-# label=3
-# connectivity=3
 
 @SCHEMA
 class NucleiSegmentationParameters(dj.Manual):
@@ -215,7 +209,6 @@ class NucleiSegmentationParameters(dj.Manual):
     watershed_smoothing_size_nm: int
     watershed_fill_radius_nm: int
     watershed_local_max_footprint_nm: int
-    watershed_lable_structure_nm: int
     watershed_connectivity_nm: int
 
     nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
@@ -251,37 +244,34 @@ class NucleiSegmentation(dj.Computed):
         dapi_channel = 4  # TODO: Find a place to store this
 
         cloud_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
-        params = (NucleiSegmentationParameters & key).fetch1('watershed_filter_size_nm',
-                                                             'watershed_smoothing_size_nm',
-                                                             'watershed_fill_radius_nm',
-                                                             'watershed_local_max_footprint_nm',
-                                                             'watershed_label_structure_nm',
-                                                             'watershed_connectivity_nm')
+        param_list = ['watershed_filter_size_nm',
+                      'watershed_smoothing_size_nm',
+                      'watershed_fill_radius_nm',
+                      'watershed_local_max_footprint_nm',
+                      'watershed_connectivity_nm']
+        param_fetch = (NucleiSegmentationParameters & key).fetch1(*param_list)
+        param_dct = dict(zip(param_list, param_fetch))
 
-        filter_nm, smoothing_nm, fill_nm, local_max_nm, label_nm, connectivity_nm = params
+        if not cloud_volume_path.startswith('gs://'):
+            cloud_volume_path = f'file://{cloud_volume_path}'
+        vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=0, progress=False, parallel=True)
 
-        to_int = lambda v: np.ceil(v).astype(np.int)
+        data_xyz = vol_xyzc[:, :, :, dapi_channel]  # pylint: disable=unsubscriptable-object
+        data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
+        data_zyx = np.transpose(data_xyz)
 
-        filter_size = to_int(filter_nm / voxel_size_zyx_nm)
-        smoothing_size = to_int(smoothing_nm / voxel_size_zyx_nm)
-        fill_radius = to_int(fill_nm / voxel_size_zyx_nm[2])  # Fill radius is just based on xy size.
-        local_max = to_int(local_max_nm / voxel_size_zyx_nm)
-        label = to_int(label_nm / voxel_size_zyx_nm)
-        connectivity = to_int(connectivity_nm / voxel_size_zyx_nm)
+        results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
 
-        vol = cloudvolume.CloudVolume(cloud_volume_path, mip=0, progress=False, parallel=True)
-        data = vol[dapi_channel]  # pylint: disable=unsubscriptable-object
+        areas = results['areas']
+        areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
+        areas = np.expand_dims(areas, axis=0)  # Add color dimension
 
-        results = cell_segmentation.run(data, filter_size, smoothing_size, fill_radius, local_max,
-                                        label, connectivity)
+        processing_id = (Processing & key).fetch1('processing_id')
+        processing = f'nuclei_segmentation-proc{processing_id}'
+        path = output_path(env['output_data_dir'], processing, collection_name, rnd)
+        dset_name = output_dataset_name(processing, collection_name, rnd)
 
-        segments = results['areas']
-        segments = np.expand_dims(segments, axis=0)  # Add color dimension
-
-        path = output_path(env['output_data_dir'], 'nuclei_segmentation', collection_name, rnd)
-        dset_name = output_dataset_name('nuclei_segmentation', collection_name, rnd)
-
-        cloud_volume.create(results['areas'], voxel_size_zyx_nm, path, dset_name)
+        cloud_volume.create(areas, voxel_size_zyx_nm, path, dset_name)
 
         key['nuclei_seg_areas_path'] = path
         self.insert1(key)

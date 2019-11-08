@@ -13,7 +13,8 @@
             <th>Filter Size (nm)</th>
             <th>Smoothing Size (nm)</th>
             <th>Fill Radius (nm)</th>
-            <th>Footprint (nm)</th>
+            <th>Local Max Footprint (nm)</th>
+            <th>Connectivity (nm)</th>
         </tr>
     </thead>
     <tbody>
@@ -22,7 +23,8 @@
             <td>{{ p.watershed_filter_size_nm }}</td>
             <td>{{ p.watershed_smoothing_size_nm }}</td>
             <td>{{ p.watershed_fill_radius_nm }}</td>
-            <td>{{ p.watershed_footprint_nm }}</td>
+            <td>{{ p.watershed_local_max_footprint_nm }}</td>
+            <td>{{ p.watershed_connectivity_nm }}</td>
         </tr>
         {% endfor %}
     </tbody>
