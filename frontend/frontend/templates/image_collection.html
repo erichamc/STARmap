@@ -7,19 +7,52 @@
 <p>
     <a href="{{ url_for('image_collections.image_collections') }}">&lt;-- Back to Image Collection List</a>
 </p>
-<dl>
-    <dt>Name</dt>
-    <dd>{{ coll_full.image_collection.collection_name }}</dd>
 
-    <dt>Description</dt>
-    <dd>{{ coll_full.image_collection.collection_description }}</dd>
+<div class="row">
+    <div class="col-md-6">
+        <dl>
+            <dt>Name</dt>
+            <dd>{{ coll_full.image_collection.collection_name }}</dd>
 
-    <dt>Collection Complete</dt>
-    <dd>{{ 'Yes' if coll_full.image_collection.collection_complete else 'No' }}</dd>
+            <dt>Description</dt>
+            <dd>{{ coll_full.image_collection.collection_description }}</dd>
 
-    <dt>DB Initialization Time</dt>
-    <dd>{{ coll_full.image_collection.collection_ts }}</dd>
-</dl>
+            <dt>Voxel Size (Z x Y x X &mu;m<sup>3</sup>)</dt>
+            <dd>
+                {{ coll_full.image_collection.voxel_size_z_nm / 1000 }} x
+                {{ coll_full.image_collection.voxel_size_y_nm / 1000 }} x
+                {{ coll_full.image_collection.voxel_size_x_nm / 1000 }}
+            </dd>
+
+            <dt>Collection Fully Uploaded</dt>
+            <dd>{{ 'Yes' if coll_full.image_collection.collection_complete else 'No' }}</dd>
+
+            <dt>DB Initialization Time</dt>
+            <dd>{{ coll_full.image_collection.collection_ts }}</dd>
+        </dl>
+    </div>
+    <div>
+        <table class="table table-bordered">
+            <caption>Channel Metadata</caption>
+            <thead class="thead-light">
+                <tr>
+                    <th>Channel</th>
+                    <th>Excitation &lambda; (nm)</th>
+                    <th>Emission &lambda; (nm)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for chn_md in coll_full.image_collection.channel_metadata %}
+                <tr>
+                    <td>{{ chn_md.channel }}</td>
+                    <td>{{ chn_md.excitation_wavelength_nm }}</td>
+                    <td>{{ chn_md.emission_wavelength_nm }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
 
 <h2>Processing</h2>
 

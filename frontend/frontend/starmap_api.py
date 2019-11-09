@@ -9,6 +9,7 @@ from starmap.datajoint.pipeline_thick import (
     StitchedRound,
     Environment,
     ImageCollection,
+    ImageCollectionMetadata,
     NucleiSegmentation,
     NucleiSegmentationParameters,
     Processing,
@@ -27,17 +28,17 @@ def collection_get_full(collection_name):
     restrict = {'collection_name': collection_name}
     img_coll_dct = (ImageCollection() & restrict).fetch1()
 
+    img_coll_md = (ImageCollectionMetadata() & restrict).fetch1()
+    img_coll_dct.update(img_coll_md)
+
+    chn_md = (ImageCollectionMetadata.ChannelMetadata & restrict & {'round': 0}).fetch(order_by=['channel'], as_dict=True)
+    img_coll_dct['channel_metadata'] = chn_md
+
     rnd_fetch = (Join.create(AcquisitionRound(), StitchedRound(), keep_all_rows=True) & restrict).fetch(
         order_by='round', as_dict=True)
 
     fov_fetch = (Join.create(AcquisitionRound.Fov(), CloudVolumeFov(), keep_all_rows=True) & restrict).fetch(
         order_by=['round', 'fov'], as_dict=True)
-
-    # TODO: Fix the issue that num_rounds=0 entries are filtered out.
-    proc_list = (Processing & restrict).aggr(NucleiSegmentation, num_rounds="count(*)")
-    proc_list *= Processing  # Need to get back secondary attributes lost during the aggr step
-    proc_list *= NucleiSegmentationParameters
-    proc_list = proc_list.fetch(order_by='processing_ts DESC', as_dict=True)
 
     num_rounds = len(rnd_fetch)
     num_fovs = len(fov_fetch) // num_rounds
@@ -54,10 +55,17 @@ def collection_get_full(collection_name):
             assert fov_dct['fov'] == len(fov_list)
             fov_list.append({'acquisition_round_fov': fov_dct})
         rnd_list.append({'acquisition_round': rnd_dct, 'acquisition_round_fov_list': fov_list})
+
+    # TODO: Fix the issue that num_rounds=0 entries are filtered out.
+    proc_list = (Processing & restrict).aggr(NucleiSegmentation, num_rounds="count(*)")
+    proc_list *= Processing  # Need to get back secondary attributes lost during the aggr step
+    proc_list *= NucleiSegmentationParameters
+    proc_list = proc_list.fetch(order_by='processing_ts DESC', as_dict=True)
+
     return {
         'image_collection': img_coll_dct,
-        'processing_list': proc_list,
         'acquisition_round_list': rnd_list,
+        'processing_list': proc_list,
     }
 
 
