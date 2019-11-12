@@ -152,7 +152,10 @@ def create(raw_data_czyx,
 
     max_mip_scale_factor = np.max(raw_data.shape[:3]) / MAX_MIP_DIM
     max_mip = np.log2(max_mip_scale_factor)
-    max_mip = np.ceil(max_mip).astype(np.int)
+    if max_mip <= 0:
+        max_mip = 0
+    else:
+        max_mip = np.ceil(max_mip).astype(np.int)
 
     info = cloudvolume.CloudVolume.create_new_info(
         num_channels=raw_data.shape[3],

@@ -12,10 +12,9 @@ def test_cloud_volume(fs):  # pylint: disable=invalid-name
     """Simple test to verify basic functionality."""
     output_dir = '/output'
     fs.create_dir(output_dir)
-    raw_data = np.zeros((2, 3, 4, 4))
+    raw_data = np.zeros((2, 4, 8, 8))
     voxel_size_nm = np.array([1000, 500, 500], dtype=np.int)
-    cloud_volume.create(raw_data, voxel_size_nm,
-                        'precomputed://file:///output_dir/test_cloud_volume',
+    cloud_volume.create(raw_data, voxel_size_nm, 'precomputed://file:///output_dir/test_cloud_volume',
                         'test_cloud_volume')
     assert 'info' in os.listdir('/output_dir/test_cloud_volume')
     with open('/output_dir/test_cloud_volume/info') as info_file:

@@ -258,8 +258,8 @@ class NucleiSegmentation(dj.Computed):
         data_zyx = cloud_volume.read_from_path(cloud_volume_path, dapi_channel)
 
         results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
-
         areas = results['areas']
+        areas = cell_segmentation.randomize_labels(areas)
         areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
         areas = np.expand_dims(areas, axis=0)  # Add color dimension
 
