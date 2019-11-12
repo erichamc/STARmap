@@ -193,6 +193,12 @@ def create(raw_data_czyx,
     return vol
 
 
-def open_from_path(cloud_volume_path, mip=0):
-    """Open a cloud volume based on an existing path.  Does not initiate any data transfer."""
-    return cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
+def read_from_path(cloud_volume_path, channel, mip=0):
+    """Open a cloud volume and download data for one channel into zyx format."""
+    if not cloud_volume_path.startswith('gs://'):
+        cloud_volume_path = f'file://{cloud_volume_path}'
+    vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
+    data_xyz = vol_xyzc[:, :, :, channel]  # pylint: disable=unsubscriptable-object
+    data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
+    data_zyx = np.transpose(data_xyz)
+    return data_zyx

@@ -1,0 +1,16 @@
+{% macro nuclei_segmentation_params(processing) %}
+<td>
+    {% for name in ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
+                    'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'] %}
+    {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
+    {% endfor %}
+</td>
+{% endmacro %}
+
+{% macro nuclei_segmentation_analysis_params(processing) %}
+<td>
+    {% for name in ['nuc_seg_ana_min_pixel_count'] %}
+    {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
+    {% endfor %}
+</td>
+{% endmacro %}

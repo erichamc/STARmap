@@ -255,13 +255,7 @@ class NucleiSegmentation(dj.Computed):
         param_fetch = (NucleiSegmentationParameters & key).fetch1(*param_list)
         param_dct = dict(zip(param_list, param_fetch))
 
-        if not cloud_volume_path.startswith('gs://'):
-            cloud_volume_path = f'file://{cloud_volume_path}'
-        vol_xyzc = cloud_volume.open_from_path(cloud_volume_path)
-
-        data_xyz = vol_xyzc[:, :, :, dapi_channel]  # pylint: disable=unsubscriptable-object
-        data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
-        data_zyx = np.transpose(data_xyz)
+        data_zyx = cloud_volume.read_from_path(cloud_volume_path, dapi_channel)
 
         results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
 
@@ -278,6 +272,61 @@ class NucleiSegmentation(dj.Computed):
 
         key['nuclei_seg_areas_path'] = path
         self.insert1(key)
+
+
+@SCHEMA
+class NucSegAnaParams(dj.Manual):
+    """Parameterization of the algorithms used for segmentation of nuclei."""
+    definition = """
+    nuc_seg_ana_params_id: int auto_increment
+    ---
+    nuc_seg_ana_min_pixel_count: int
+
+    nuc_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+
+@SCHEMA
+class NucSegAna(dj.Computed):
+    """Calculates the centroids of labelled areas in segmentation images."""
+    definition = """
+    -> NucleiSegmentation
+    -> NucSegAnaParams
+    """
+
+    class NucSegDetails(dj.Part):
+        """Coordinates of the segmented regions."""
+        definition = """
+        -> master
+        segment_label: int
+        ---
+        centroid_z_px: float
+        centroid_y_px: float
+        centroid_x_px: float
+        segment_num_pixels: float
+        segment_signal_sum: float
+        """
+
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
+
+    def make(self, key):
+        dapi_channel = 4  # TODO: Find a place to store this
+
+        image_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
+        image = cloud_volume.read_from_path(image_volume_path, dapi_channel)
+
+        segmentation_path = (NucleiSegmentation & key).fetch1('nuclei_seg_areas_path')
+        segmentation = cloud_volume.read_from_path(segmentation_path, dapi_channel)
+
+        min_pixel_count = (NucSegAnaParams & key).fetch1('nuc_seg_ana_min_pixel_count')
+
+        segmentation_stats = cell_segmentation.calculate_stats(image, segmentation, min_pixel_count)
+
+        self.insert1(key)
+        self.NucleiSegDetails().insert(segmentation_stats)
 
 
 # # class nuclei_segLocations(dj.Part):
@@ -351,7 +400,9 @@ class Processing(dj.Manual):
     processing_id: int auto_increment
     ---
     -> ImageCollection
-    -> NucleiSegmentationParameters
+    -> [nullable] NucleiSegmentationParameters
+    -> [nullable] NucSegAnaParams
+
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, nuclei_seg_param_group_id)
+    unique index (collection_name, nuclei_seg_param_group_id, nuc_seg_ana_params_id)
     """

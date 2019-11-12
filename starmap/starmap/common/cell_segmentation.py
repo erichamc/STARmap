@@ -5,11 +5,11 @@ import logging
 import dask.array as da
 import edt
 import mahotas
-import matplotlib.pyplot as plt
 import numpy as np
+import pandas as pd
 from dask_image import ndfilters
 from scipy import ndimage
-from skimage import color, exposure, feature, filters, morphology
+from skimage import exposure, feature, filters, morphology
 
 
 def run(data, voxel_size_zyx_nm, watershed_params):
@@ -101,6 +101,33 @@ def run(data, voxel_size_zyx_nm, watershed_params):
         'filled': filled,
         'areas': areas,
     }
+
+
+def calculate_stats(image, segmentation, min_pixel_count):
+    """Return statistics about each segmentation region.
+
+    Args:
+      image: ndarray of signal
+      segmentation: ndarray representing regions by positive integers
+
+    Returns:
+       Pandas dataframe with one row of statistics per segmentation region.
+    """
+
+    bincount = np.bincount(segmentation.ravel())
+    bincount[0] = 0  # Do not do any work for background pixels.  pylint: disable=unsupported-assignment-operation
+    labels_of_interest = np.nonzero(bincount >= min_pixel_count)  # Ignore small regions
+    labels_of_interest = labels_of_interest[0]  # Convert 1-item tuple to single item.
+
+    centroids = ndimage.measurements.center_of_mass(image, segmentation, labels_of_interest)
+    sums = ndimage.measurements.sum(image, segmentation, labels_of_interest)
+
+    segmentation_stats = pd.DataFrame(centroids, columns=['centroid_z', 'centroid_y', 'centroid_x'])
+    segmentation_stats['segment_label'] = labels_of_interest
+    segmentation_stats['segment_num_pixels'] = bincount[labels_of_interest]
+    segmentation_stats['segment_signal_sum'] = sums
+
+    return segmentation_stats
 
 
 # def get_image_pixel_lists(img, block_xy, overlap, cell_dilation):

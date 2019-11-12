@@ -1,0 +1,25 @@
+{% extends 'processing_base.html' %}
+
+{% block processing_title %}Nuclei Segmentation Analaysis Parameter Sets{% endblock %}
+
+{% block processing_content %}
+
+{{ dialog_form(form, 'createParams', 'Create Parameter Set') }}
+
+<table class="table table-bordered">
+    <caption>List of Parameter Sets</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Minimum Pixel Count (nm)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in param_list %}
+        <tr>
+            <td>{{ p.nuc_seg_ana_min_pixel_count }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

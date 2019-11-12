@@ -2,13 +2,13 @@
 import os
 
 from flask import Flask, render_template
+from flask.helpers import send_from_directory
 
 # Not sure why pylint cannot find IMAGE_COLL_BP
-from image_collections import IMAGE_COLL_BP  # pylint: disable=no-name-in-module
+from image_collections import IMAGE_COLL_BP
 from jobs import JOBS_BP
 from pipeline import PIPELINE_BP
 from processing import PROCESSING_BP
-
 
 app = Flask(__name__)  # pylint: disable=invalid-name
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
@@ -17,10 +17,16 @@ app.register_blueprint(JOBS_BP, url_prefix='/jobs')
 app.register_blueprint(PIPELINE_BP, url_prefix='/pipeline')
 app.register_blueprint(PROCESSING_BP, url_prefix='/processing')
 
+
 @app.route('/')
 def index():
     """Endpoint for basic landing page."""
     return render_template('index.html')
+
+
+@app.route('/static/<path:path>')
+def send_static(path):
+    return send_from_directory('static', path)
 
 
 if __name__ == '__main__':

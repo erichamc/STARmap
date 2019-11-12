@@ -1,8 +1,8 @@
-{% extends 'base.html' %}
+{% extends 'processing_base.html' %}
 
-{% block title %}Processing{% endblock %}
+{% block processing_title %}Processing Runs{% endblock %}
 
-{% block content %}
+{% block processing_content %}
 
 {{ dialog_form(form, 'createProcessing', 'Create Processing') }}
 
@@ -10,36 +10,25 @@
     <caption>List of Processing</caption>
     <thead class="thead-light">
         <tr>
-            <th>ID</th>
             <th>
                 <a href="{{ url_for('image_collections.image_collections') }}">
                     Image Collection
                 </a>
             </th>
-            <th>
-                <a href="{{ url_for('processing.nuclei_segmentation_params') }}">
-                    Nuclei Segmentation Parameters
-                </a>
-            </th>
+            <th>Nuclei Segmentation Parameters</th>
+            <th>Nuclei Segmentation Analysis Parameters</th>
         </tr>
     </thead>
     <tbody>
-        {% for p in processings %}
+        {% for proc in processings %}
         <tr>
-            <td>{{ p.processing_id }}</td>
             <td>
-                <a href="{{ url_for('image_collections.image_collection', collection_name=p.collection_name) }}">
-                    {{ p.collection_name }}
+                <a href="{{ url_for('image_collections.image_collection', collection_name=proc.collection_name) }}">
+                    {{ proc.collection_name }}
                 </a>
             </td>
-            <td>
-                {% for name, value in p.nuclei_seg.items() %}
-                <div>
-                <strong>{{ name }}=</strong>
-                {{ value }}
-                </div>
-                {% endfor %}
-            </td>
+            {{ pmacros.nuclei_segmentation_params(proc) }}
+            {{ pmacros.nuclei_segmentation_analysis_params(proc) }}
         </tr>
         {% endfor %}
     </tbody>

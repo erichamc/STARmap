@@ -12,6 +12,7 @@ from starmap.datajoint.pipeline_thick import (
     ImageCollectionMetadata,
     NucleiSegmentation,
     NucleiSegmentationParameters,
+    NucSegAnaParams,
     Processing,
 )
 
@@ -31,7 +32,9 @@ def collection_get_full(collection_name):
     img_coll_md = (ImageCollectionMetadata() & restrict).fetch1()
     img_coll_dct.update(img_coll_md)
 
-    chn_md = (ImageCollectionMetadata.ChannelMetadata & restrict & {'round': 0}).fetch(order_by=['channel'], as_dict=True)
+    chn_md = (ImageCollectionMetadata.ChannelMetadata & restrict & {
+        'round': 0
+    }).fetch(order_by=['channel'], as_dict=True)
     img_coll_dct['channel_metadata'] = chn_md
 
     rnd_fetch = (Join.create(AcquisitionRound(), StitchedRound(), keep_all_rows=True) & restrict).fetch(
@@ -59,7 +62,8 @@ def collection_get_full(collection_name):
     # TODO: Fix the issue that num_rounds=0 entries are filtered out.
     proc_list = (Processing & restrict).aggr(NucleiSegmentation, num_rounds="count(*)")
     proc_list *= Processing  # Need to get back secondary attributes lost during the aggr step
-    proc_list *= NucleiSegmentationParameters
+    proc_list = Join.create(proc_list, NucleiSegmentationParameters, keep_all_rows=True)
+    proc_list = Join.create(proc_list, NucSegAnaParams, keep_all_rows=True)
     proc_list = proc_list.fetch(order_by='processing_ts DESC', as_dict=True)
 
     return {
@@ -121,20 +125,28 @@ def nuclei_seg_cloud_volume_get(collection_name, processing_id):
 
 
 def processing_list():
-    query = (Processing * ImageCollection * NucleiSegmentationParameters)
+    query = (Processing * ImageCollection * NucleiSegmentationParameters * NucSegAnaParams)
     return query.fetch(order_by='processing_ts DESC', as_dict=True)
 
 
-def processing_insert(proc_dct):
-    Processing().insert1(proc_dct)
+def processing_insert(dct):
+    Processing().insert1(dct)
 
 
 def nuclei_segmentation_params_list():
     return NucleiSegmentationParameters().fetch(order_by='nuclei_seg_params_ts DESC', as_dict=True)
 
 
-def nuclei_segmentation_params_insert(ns_dct):
-    NucleiSegmentationParameters().insert1(ns_dct)
+def nuclei_segmentation_params_insert(dct):
+    NucleiSegmentationParameters().insert1(dct)
+
+
+def nuclei_segmentation_analysis_params_list():
+    return NucSegAnaParams().fetch(order_by='nuc_seg_ana_params_ts DESC', as_dict=True)
+
+
+def nuclei_segmentation_analysis_params_insert(dct):
+    NucSegAnaParams().insert1(dct)
 
 
 def env_param_get(name):

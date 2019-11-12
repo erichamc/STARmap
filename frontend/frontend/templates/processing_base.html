@@ -1,0 +1,41 @@
+{% extends 'base.html' %}
+{% import "_processing_macros.html" as pmacros %}
+
+{% block title %}Data Processing{% endblock %}
+
+{% block content %}
+
+
+<div class="row">
+    <nav class="col-md-2 d-none d-md-block bg-light sidebar navbar navbar-light">
+        <div class="sidebar-sticky">
+            <ul class="nav flex-column navbar-nav">
+                <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('processing.processings') }}">
+                        Processing Runs
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link small" href="{{ url_for('processing.nuclei_segmentation_params') }}">
+                        Nuc. Segmentation Params
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link small" href="{{ url_for('processing.nuclei_segmentation_analysis_params') }}">
+                        Nuc. Segmentation Analysis Params
+                    </a>
+                </li>
+
+            </ul>
+        </div>
+    </nav>
+    <main role="main" class="col-md-10 ml-sm-auto col-leg-10 px-4">
+        <h3>{% block processing_title %}{% endblock %}</h3>
+        {% block processing_content %}
+        {% endblock %}
+    </main>
+</div>
+
+
+
+{% endblock %}

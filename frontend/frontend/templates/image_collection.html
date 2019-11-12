@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% import "_processing_macros.html" as pmacros %}
 
 {% block title %}Image Collection {{ coll_full.image_collection.collection_name }}{% endblock %}
 
@@ -61,20 +62,15 @@
     <thead class="thead-light">
         <tr>
             <th>Nuclei Segmentation Parameters</th>
+            <th>Nuclei Segmentation Analysis Parameters</th>
             <th>Cloud Viewer</th>
         </tr>
     </thead>
     <tbody>
         {% for proc in coll_full.processing_list %}
         <tr>
-            <td>
-                {% for name in ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
-                                'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'] %}
-                <div>
-                    <strong>{{ name }}</strong> = {{ proc[name] }}
-                </div>
-                {% endfor %}
-            </td>
+            {{ pmacros.nuclei_segmentation_params(proc) }}
+            {{ pmacros.nuclei_segmentation_analysis_params(proc) }}
             <td>
                 {% if proc.cloud_volume_url %}
                 <a href="{{ proc.cloud_volume_url }}" target="_blank">

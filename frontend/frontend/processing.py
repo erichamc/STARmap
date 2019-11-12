@@ -6,15 +6,17 @@ from flask_wtf import FlaskForm
 from wtforms import IntegerField, SelectField
 from wtforms.validators import DataRequired, NumberRange
 
-import common
 import starmap_api
 
 PROCESSING_BP = Blueprint('processing', __name__)
+
 
 class ProcessingForm(FlaskForm):
     """Form used for creating a new Image Collections."""
     collection_name = SelectField('Collection Name')
     nuclei_seg_param_group_id = SelectField('Nuclei Segmentation Params', coerce=int)
+    nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
+
 
 def nuclei_seg_name(params):
     """Dropdown name given for a set of segmentation parameters."""
@@ -27,17 +29,22 @@ connectivity={params['watershed_connectivity_nm']}
 """
 
 
+def nuclei_seg_analysis_name(params):
+    """Dropdown name given for a set of segmentation analysis parameters."""
+    return f"""
+min_pixel_count={params['nuc_seg_ana_min_pixel_count']}
+"""
 
-@PROCESSING_BP.route('/processings', methods=['GET', 'POST'])
+
+@PROCESSING_BP.route('/', methods=['GET', 'POST'])
 def processings():
     """Endpoint for showing processing details."""
     form = ProcessingForm()
-    form.collection_name.choices = [(c['collection_name'], c['collection_name'])
-                                    for c in starmap_api.collection_list()]
-    form.nuclei_seg_param_group_id.choices = [
-        (p['nuclei_seg_param_group_id'], nuclei_seg_name(p))
-        for p in starmap_api.nuclei_segmentation_params_list()
-    ]
+    form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
+    form.nuclei_seg_param_group_id.choices = [(p['nuclei_seg_param_group_id'], nuclei_seg_name(p))
+                                              for p in starmap_api.nuclei_segmentation_params_list()]
+    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], nuclei_seg_analysis_name(p))
+                                          for p in starmap_api.nuclei_segmentation_analysis_params_list()]
     if request.method == 'POST':
         if not form.validate_on_submit():
             return jsonify(errors=form.errors)
@@ -45,35 +52,38 @@ def processings():
         form.populate_obj(data)
         starmap_api.processing_insert(data)
 
-    processings_fetch = starmap_api.processing_list()
-    processing_list = common.make_processing(processings_fetch)
-
+    processing_list = starmap_api.processing_list()
     return render_template('processing_list.html', processings=processing_list, form=form)
 
-class NucleiSegmentationForm(FlaskForm):
-    """Form used for creating a new Image Collections."""
 
-    watershed_filter_size_nm = IntegerField(
-        'Watershed - Filter Size (nm)', validators=[NumberRange(min=0)],
-        description='Size of initial median filtering pass (0 means no filter)'
-    )
+class NucleiSegmentationForm(FlaskForm):
+    """Form used for creating a new parameter sets for nuclei segmentation algorithms."""
+
+    watershed_filter_size_nm = IntegerField('Watershed - Filter Size (nm)',
+                                            validators=[NumberRange(min=0)],
+                                            description='Size of initial median filtering pass (0 means no filter)')
     watershed_smoothing_size_nm = IntegerField(
-        'Watershed - Smoothing Size (nm)', validators=[NumberRange(min=0)],
-        description='Size of initial Gaussian smoothing pass (0 means no smoothing)'
-    )
+        'Watershed - Smoothing Size (nm)',
+        validators=[NumberRange(min=0)],
+        description='Size of initial Gaussian smoothing pass (0 means no smoothing)')
     watershed_fill_radius_nm = IntegerField(
-        'Watershed - Hole Fill Radius (nm)', validators=[NumberRange(min=0)],
-        description='Max radius of holes to fill in after thresholding (0 means no fill-in)'
-    )
-    watershed_local_max_footprint_nm = IntegerField(
-        'Watershed - Max Search Footprint Size (nm)',
-        validators=[DataRequired(), NumberRange(min=1)],
-        description='Region size to find local maxima in smoothed image'
-    )
-    watershed_connectivity_nm = IntegerField(
-        'Watershed - Connectivity Size (nm)', validators=[DataRequired(), NumberRange(min=1)],
-        description=''
-    )
+        'Watershed - Hole Fill Radius (nm)',
+        validators=[NumberRange(min=0)],
+        description='Max radius of holes to fill in after thresholding (0 means no fill-in)')
+    watershed_local_max_footprint_nm = IntegerField('Watershed - Max Search Footprint Size (nm)',
+                                                    validators=[DataRequired(), NumberRange(min=1)],
+                                                    description='Region size to find local maxima in smoothed image')
+    watershed_connectivity_nm = IntegerField('Watershed - Connectivity Size (nm)',
+                                             validators=[DataRequired(), NumberRange(min=1)],
+                                             description='')
+
+
+class NucleiSegmentationAnalysisForm(FlaskForm):
+    """Form used for creating a new parameter sets for nuclei segmentation analysis."""
+
+    nuc_seg_ana_min_pixel_count = IntegerField('Minimum pixel count for segments',
+                                               validators=[NumberRange(min=0)],
+                                               description='Segments with size below this limit will not be returned')
 
 
 @PROCESSING_BP.route('/nuclei_segmentation_params', methods=['GET', 'POST'])
@@ -87,5 +97,18 @@ def nuclei_segmentation_params():
         form.populate_obj(data)
         starmap_api.nuclei_segmentation_params_insert(data)
     param_list = starmap_api.nuclei_segmentation_params_list()
-    return render_template('nuclei_seg_params.html', param_list=param_list,
-                           form=form)
+    return render_template('nuclei_seg_params.html', param_list=param_list, form=form)
+
+
+@PROCESSING_BP.route('/nuclei_segmentation_analysis_params', methods=['GET', 'POST'])
+def nuclei_segmentation_analysis_params():
+    """Endpoint for viewing and adding parameters for nuclei segmentation analysis."""
+    form = NucleiSegmentationAnalysisForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.nuclei_segmentation_analysis_params_insert(data)
+    param_list = starmap_api.nuclei_segmentation_analysis_params_list()
+    return render_template('nuclei_seg_analysis_params.html', param_list=param_list, form=form)
