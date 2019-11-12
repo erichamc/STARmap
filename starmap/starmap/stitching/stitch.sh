@@ -55,8 +55,8 @@ terastitcher \
     --imin_channel=0 \
     --imin_plugin=IMS_HDF5 \
     --volin_plugin="TiledXY|3Dseries" \
-    --sH=24 \
-    --sV=24 \
+    --sH=1 \
+    --sV=1 \
     --sD=1
 
 #    --exectimes \
