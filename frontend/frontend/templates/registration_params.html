@@ -1,0 +1,29 @@
+{% extends 'processing_base.html' %}
+
+{% block processing_title %}Registration Parameters{% endblock %}
+
+{% block processing_content %}
+
+{{ dialog_form(form, 'createParams', 'Create Parameter Set') }}
+
+<table class="table table-bordered">
+    <caption>List of Parameter Sets</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Method</th>
+            <th>Base Round</th>
+            <th>Upsample Factor</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in param_list %}
+        <tr>
+            <td>{{ p.registration_method }}</td>
+            <td>{{ p.registration_base_round }}</td>
+            <td>{{ p.registration_upsample_factor }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

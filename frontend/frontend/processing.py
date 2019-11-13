@@ -4,7 +4,7 @@ import prodict  # pylint: disable=syntax-error
 from flask import Blueprint, jsonify, render_template, request
 from flask_wtf import FlaskForm
 from wtforms import IntegerField, SelectField
-from wtforms.validators import DataRequired, NumberRange
+from wtforms.validators import DataRequired, InputRequired, NumberRange
 
 import starmap_api
 
@@ -16,24 +16,7 @@ class ProcessingForm(FlaskForm):
     collection_name = SelectField('Collection Name')
     nuclei_seg_param_group_id = SelectField('Nuclei Segmentation Params', coerce=int)
     nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
-
-
-def nuclei_seg_name(params):
-    """Dropdown name given for a set of segmentation parameters."""
-    return f"""
-filter={params['watershed_filter_size_nm']}
-smoothing={params['watershed_smoothing_size_nm']}
-fill={params['watershed_fill_radius_nm']}
-local_max_footprint={params['watershed_local_max_footprint_nm']}
-connectivity={params['watershed_connectivity_nm']}
-"""
-
-
-def nuclei_seg_analysis_name(params):
-    """Dropdown name given for a set of segmentation analysis parameters."""
-    return f"""
-min_pixel_count={params['nuc_seg_ana_min_pixel_count']}
-"""
+    registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
 
 
 @PROCESSING_BP.route('/', methods=['GET', 'POST'])
@@ -45,6 +28,8 @@ def processings():
                                               for p in starmap_api.nuclei_segmentation_params_list()]
     form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], nuclei_seg_analysis_name(p))
                                           for p in starmap_api.nuclei_segmentation_analysis_params_list()]
+    form.registration_params_id = [(p['registration_params_id'], registration_params_name(p))
+                                   for p in starmap_api.registration_params_list()]
     if request.method == 'POST':
         if not form.validate_on_submit():
             return jsonify(errors=form.errors)
@@ -78,12 +63,15 @@ class NucleiSegmentationForm(FlaskForm):
                                              description='')
 
 
-class NucleiSegmentationAnalysisForm(FlaskForm):
-    """Form used for creating a new parameter sets for nuclei segmentation analysis."""
-
-    nuc_seg_ana_min_pixel_count = IntegerField('Minimum pixel count for segments',
-                                               validators=[NumberRange(min=0)],
-                                               description='Segments with size below this limit will not be returned')
+def nuclei_seg_name(params):
+    """Dropdown name given for a set of segmentation parameters."""
+    return f"""
+filter={params['watershed_filter_size_nm']}
+smoothing={params['watershed_smoothing_size_nm']}
+fill={params['watershed_fill_radius_nm']}
+local_max_footprint={params['watershed_local_max_footprint_nm']}
+connectivity={params['watershed_connectivity_nm']}
+"""
 
 
 @PROCESSING_BP.route('/nuclei_segmentation_params', methods=['GET', 'POST'])
@@ -100,6 +88,21 @@ def nuclei_segmentation_params():
     return render_template('nuclei_seg_params.html', param_list=param_list, form=form)
 
 
+class NucleiSegmentationAnalysisForm(FlaskForm):
+    """Form used for creating a new parameter sets for nuclei segmentation analysis."""
+
+    nuc_seg_ana_min_pixel_count = IntegerField('Minimum pixel count for segments',
+                                               validators=[NumberRange(min=0)],
+                                               description='Segments with size below this limit will not be returned')
+
+
+def nuclei_seg_analysis_name(params):
+    """Dropdown name given for a set of segmentation analysis parameters."""
+    return f"""
+min_pixel_count={params['nuc_seg_ana_min_pixel_count']}
+"""
+
+
 @PROCESSING_BP.route('/nuclei_segmentation_analysis_params', methods=['GET', 'POST'])
 def nuclei_segmentation_analysis_params():
     """Endpoint for viewing and adding parameters for nuclei segmentation analysis."""
@@ -112,3 +115,40 @@ def nuclei_segmentation_analysis_params():
         starmap_api.nuclei_segmentation_analysis_params_insert(data)
     param_list = starmap_api.nuclei_segmentation_analysis_params_list()
     return render_template('nuclei_seg_analysis_params.html', param_list=param_list, form=form)
+
+
+class RegistrationParamsForm(FlaskForm):
+    """Form used for new parameter sets for cross-round registration."""
+    registration_method = SelectField('Method',
+                                      validators=[DataRequired()],
+                                      description='Algorithm for performing across-round registration')
+    registration_base_round = IntegerField('Base Round',
+                                           validators=[InputRequired()],
+                                           description='Round number against which to register other rounds')
+    registration_upsample_factor = IntegerField(
+        'Upsample Factor',
+        validators=[DataRequired()],
+        description='Images will be registered to within 1 / [Upsample Factor] of a pixel.')
+
+
+def registration_params_name(params):
+    """Text shown in the dropdown value when selecting registration parameters."""
+    return f"""
+method={params['registration_method']}
+base_round={params['base_round']}
+upsample_factor={params['upsample_factor']}
+"""
+
+
+@PROCESSING_BP.route('/registration_params', methods=['GET', 'POST'])
+def registration_params():
+    """Endpoint for viewing and adding parameters for registration algorithms."""
+    form = RegistrationParamsForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.registration_params_insert(data)
+    param_list = starmap_api.registration_params_list()
+    return render_template('registration_params.html', param_list=param_list, form=form)

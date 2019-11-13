@@ -1,6 +1,25 @@
 """Tests for registration.py module."""
 import numpy as np
+import pytest
+from scipy import ndimage
+from skimage import draw
+
 from starmap.common import registration
+
+
+def test_register_rounds():
+    """Simple test to verify basic register_rounds functionality."""
+    base_data = np.zeros((10, 10, 10))
+    base_data[1:8, 1:8, 1:8] = draw.ellipsoid(2, 2, 2)
+
+    data = ndimage.shift(base_data, (3, 1, -1))
+
+    reg_shift, error, diffphase, registered_data = registration.register_rounds(base_data, data)
+
+    np.testing.assert_array_equal(reg_shift, (-3, -1, 1))
+    assert error[0] == pytest.approx(0, abs=0.1)
+    assert diffphase == pytest.approx(0, abs=1e-3)
+    np.testing.assert_allclose(base_data, registered_data, atol=0.1)
 
 
 def test_equalize():

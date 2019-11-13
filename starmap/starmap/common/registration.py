@@ -10,6 +10,12 @@ from skimage import exposure
 from skimage import feature
 
 
+def register_rounds(base_data, data, upsample_factor=10):
+    reg_shift, error, diffphase = feature.register_translation(base_data, data, upsample_factor=upsample_factor)
+    registered_data = ndimage.shift(data, reg_shift)
+    return reg_shift, error, diffphase, registered_data
+
+
 def register(data, chn_base):
     """Perform full registration across rounds, and then across channels.
 
@@ -31,16 +37,20 @@ def register(data, chn_base):
     data_reg = full_reg(data_eq, df_chn, df_rnd)
     return df_chn, df_rnd, data_reg
 
+
 def register_list(data_list):
     """Using first image as a base, register subsequent data items using 3-d translations."""
     df_data = []
     data_fft_base = fft.fftn(data_list[0])
     for index in range(1, len(data_list)):
         data_fft = fft.fftn(data_list[index])
-        reg_shift, error, diffphase = feature.register_translation(
-            data_fft_base, data_fft, upsample_factor=10, space='fourier')
+        reg_shift, error, diffphase = feature.register_translation(data_fft_base,
+                                                                   data_fft,
+                                                                   upsample_factor=10,
+                                                                   space='fourier')
         df_data.append((index, reg_shift, error, diffphase))
     return pd.DataFrame(df_data, columns=['index', 'reg_shift', 'error', 'diffphase'])
+
 
 def equalize(data, chn_base):
     """For each round, equalize every channel's histogram to the base channel's histogram."""
@@ -51,7 +61,7 @@ def equalize(data, chn_base):
         if chn == chn_base:
             return arr
         rnd = block_id[0]
-        return exposure.match_histograms(arr, data[rnd:rnd+1, chn_base:chn_base+1])
+        return exposure.match_histograms(arr, data[rnd:rnd + 1, chn_base:chn_base + 1])
 
     # Chunk data to round+channel granularity.
     chunks = [1, 1] + list(data.shape[2:])
@@ -72,14 +82,17 @@ def chn_reg(data):
         data_fft_base = fft.fftn(data[0][chn])
         for rnd in range(1, data.shape[0]):
             data_fft = fft.fftn(data[rnd][chn])
-            reg_shift, error, diffphase = feature.register_translation(
-                data_fft_base, data_fft, upsample_factor=10, space='fourier')
+            reg_shift, error, diffphase = feature.register_translation(data_fft_base,
+                                                                       data_fft,
+                                                                       upsample_factor=10,
+                                                                       space='fourier')
             data_shifted[rnd][chn] = ndimage.shift(data[rnd][chn], reg_shift)
             data_list.append((rnd, chn, reg_shift, error, diffphase))
             logging.info('  Round %d shift: %s', rnd, reg_shift)
     frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
     data_shifted = data_shifted.sum(axis=0)
     return frame.set_index(['rnd', 'chn']), data_shifted
+
 
 def rnd_reg(data_shifted, chn_base):
     """Register all channels to `chn_base`.
@@ -95,12 +108,15 @@ def rnd_reg(data_shifted, chn_base):
     for chn in range(data_shifted.shape[0]):
         if chn != chn_base:
             data_fft = fft.fftn(data_shifted[chn])
-            reg_shift, error, diffphase = feature.register_translation(
-                data_fft_base, data_fft, upsample_factor=10, space='fourier')
+            reg_shift, error, diffphase = feature.register_translation(data_fft_base,
+                                                                       data_fft,
+                                                                       upsample_factor=10,
+                                                                       space='fourier')
             data_list.append((chn, reg_shift, error, diffphase))
             logging.info('  Channel %d shift: %s', chn, reg_shift)
     frame = pd.DataFrame(data_list, columns=['chn', 'reg_shift', 'error', 'diffphase'])
     return frame.set_index(['chn'])
+
 
 def full_reg(data, df_chn, df_rnd):
     """Apply final calculated shifts to initial data array.
