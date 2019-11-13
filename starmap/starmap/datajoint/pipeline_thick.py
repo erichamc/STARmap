@@ -238,6 +238,8 @@ class NucleiSegmentation(dj.Computed):
         df_env = Environment().fetch(format='frame')
         env = df_env.to_dict()['value']
 
+        processing_id = (Processing & key).fetch1('processing_id')
+
         collection_name = key['collection_name']
         rnd = key['round']
 
@@ -263,7 +265,6 @@ class NucleiSegmentation(dj.Computed):
         areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
         areas = np.expand_dims(areas, axis=0)  # Add color dimension
 
-        processing_id = (Processing & key).fetch1('processing_id')
         processing = f'nuclei_segmentation-proc{processing_id}'
         path = output_path(env['output_data_dir'], processing, collection_name, rnd)
         dset_name = output_dataset_name(processing, collection_name, rnd)
