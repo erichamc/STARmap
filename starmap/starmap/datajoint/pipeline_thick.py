@@ -320,39 +320,22 @@ class NucSegAna(dj.Computed):
         image = cloud_volume.read_from_path(image_volume_path, dapi_channel)
 
         segmentation_path = (NucleiSegmentation & key).fetch1('nuclei_seg_areas_path')
-        segmentation = cloud_volume.read_from_path(segmentation_path, dapi_channel)
+        segmentation = cloud_volume.read_from_path(segmentation_path, channel=0)  # Only one channel in segmentation image
 
         min_pixel_count = (NucSegAnaParams & key).fetch1('nuc_seg_ana_min_pixel_count')
 
-        segmentation_stats = cell_segmentation.calculate_stats(image, segmentation, min_pixel_count)
+        segmentation_stats_df = cell_segmentation.calculate_stats(image, segmentation, min_pixel_count)
+        # Add primary key values to the Dataframe, and set its index to match table index.
+        for key_name, value in key.items():
+            segmentation_stats_df[key_name] = value
+        segmentation_stats_df.set_index(self.NucSegDetails.primary_key, inplace=True)
 
         self.insert1(key)
-        self.NucleiSegDetails().insert(segmentation_stats)
 
-
-# # class nuclei_segLocations(dj.Part):
-# #     """Location information about nuclei_segs in the mask."""
-# #     definition = """
-# #     -> nuclei_segs
-# #     nuclei_seg_id: int
-# #     ---
-# #     nuclei_seg_z: float
-# #     nuclei_seg_y: float
-# #     nuclei_seg_x: float
-# #     """
-#         # # Parameters for chunking image to process regions in parallel.
-#         # block_xy = 256
-#         # overlap = 32
-
-#         # # Parameters for determining cell bodies.
-#         # cell_dilation = 4
-#         # areas = results['areas']
-#         # pixel_lists = cell_segmentation.get_image_pixel_lists(areas, block_xy, overlap,
-#         #                                                       cell_dilation)
-#         # locations = [{'nuclei_seg_id': fid, 'nuclei_seg_z': fz, 'nuclei_seg_y': fy, 'nuclei_seg_x': fx}
-#         #              for fid, fz, fy, fx in pixel_lists]
-#         # nuclei_segs.nuclei_segLocations.insert(locations)
-#         # self.insert1(key)
+        num_chunks = 500
+        for index in range(0, segmentation_stats_df.shape[0], num_chunks):
+            df_chunk = segmentation_stats_df[index:index + num_chunks]
+            self.NucSegDetails().insert(df_chunk)
 
 
 @SCHEMA
