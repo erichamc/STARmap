@@ -1,6 +1,7 @@
 """Tests for registration.py module."""
 import numpy as np
 import pandas as pd
+from scipy import ndimage
 
 from . import cell_segmentation
 
@@ -70,3 +71,50 @@ def test_stats_simple():
         'segment_signal_sum': [1., 4.],
     })
     pd.testing.assert_frame_equal(actual, expected)
+
+
+def test_dilate_no_dilation():
+    """Verify dilation works does nothing in 1-pixel dilation."""
+    data = np.zeros((5, 5, 5), dtype=np.int)
+    data[2, 2, 2] = 1
+    data[3, 3, 3] = 2
+    data[4, 4, 4] = 3
+
+    actual = cell_segmentation.dilate(data, np.array([[[1]]]))
+    np.testing.assert_array_equal(actual, data)
+
+
+def test_dilate_no_overlap():
+    """Verify dilation works with labels which *do not* overlap on dilation."""
+    data = np.zeros((5, 5), dtype=np.int)
+    data[1, 1] = 1
+    data[3, 3] = 2
+
+    footprint = ndimage.generate_binary_structure(2, 1)
+    actual = cell_segmentation.dilate(data, footprint)
+    expected = np.array([[0, 1, 0, 0, 0], [1, 1, 1, 0, 0], [0, 1, 0, 2, 0], [0, 0, 2, 2, 2], [0, 0, 0, 2, 0]])
+    np.testing.assert_array_equal(actual, expected)
+
+
+def test_dilate_overlap():
+    """Verify dilation works with labels which *do* overlap on dilation."""
+    data = np.zeros((5, 5), dtype=np.int)
+    data[2, 2] = 1
+    data[3, 3] = 2
+
+    footprint = ndimage.generate_binary_structure(2, 1)
+    actual = cell_segmentation.dilate(data, footprint)
+    expected = np.array([[0, 0, 0, 0, 0], [0, 0, 1, 0, 0], [0, 1, 1, 0, 0], [0, 0, 0, 2, 2], [0, 0, 0, 2, 0]])
+    np.testing.assert_array_equal(actual, expected)
+
+
+def test_dilate_overlap_neighbors():
+    """Verify dilation works with labels which *do* overlap on dilation."""
+    data = np.zeros((5, 5), dtype=np.int)
+    data[2, 2] = 1
+    data[2, 3] = 2
+
+    footprint = ndimage.generate_binary_structure(2, 1)
+    actual = cell_segmentation.dilate(data, footprint)
+    expected = np.array([[0, 0, 0, 0, 0], [0, 0, 1, 2, 0], [0, 1, 1, 2, 2], [0, 0, 1, 2, 0], [0, 0, 0, 0, 0]])
+    np.testing.assert_array_equal(actual, expected)
