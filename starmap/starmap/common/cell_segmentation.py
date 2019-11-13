@@ -133,45 +133,23 @@ def calculate_stats(image, segmentation, min_pixel_count):
     return segmentation_stats
 
 
-def dilate_numpy(labels, footprint):
-    """Dilate a labelled segmentation image.  Any overlapping regions are considered background.
+def cell_body_via_constant_dilation(nuclei_labels, footprint):
+    """Dilate a labelled segmentation image to determined the cell body.  Any overlapping regions are considered background."""
+    nuclei_labels = da.from_array(nuclei_labels, chunks=512)
 
-    Numpy version, in case the dask version does not work out.
-    """
-
-    # Use maximum filter on labels to create a dilated image in which the maximum label "wins".
-    labels_max = ndimage.maximum_filter(labels, footprint=footprint)
+    # Use maximum filter on labels to create a dilated image in which the maximum label "wins" in contested regions.
+    labels_max = ndfilters.maximum_filter(nuclei_labels, footprint=footprint)
 
     # Create a corresponding image where the minimum label "wins" in contested regions.
-    dtype_max = np.iinfo(labels.dtype).max
-    labels_min = np.where(labels == 0, dtype_max, labels)  # Change background to max value
-    labels_min = ndimage.minimum_filter(labels_min, footprint=footprint)
-
-    # Find regions where max & min agree.  This is where the regions between labels are now correct.
-    labels_minmax = np.where(labels_max == labels_min, labels_max, 0)
-
-    # It is possible that a neighboring region dilated and overwrote an original region.  So we overwrite
-    # the original regions back into final image.
-    return np.where(labels != 0, labels, labels_minmax)
-
-
-def dilate(labels, footprint):
-    """Dilate a labelled segmentation image.  Any overlapping regions are considered background."""
-    labels = da.from_array(labels, chunks=512)
-
-    # Use maximum filter on labels to create a dilated image in which the maximum label "wins".
-    labels_max = ndfilters.maximum_filter(labels, footprint=footprint)
-
-    # Create a corresponding image where the minimum label "wins" in contested regions.
-    dtype_max = np.iinfo(labels.dtype).max
-    labels_min = da.where(labels == 0, dtype_max, labels)  # Change background to max value
+    dtype_max = np.iinfo(nuclei_labels.dtype).max
+    labels_min = da.where(nuclei_labels == 0, dtype_max, nuclei_labels)  # Change background to max value
     labels_min = ndfilters.minimum_filter(labels_min, footprint=footprint)
 
-    # Find regions where max & min agree.  This is where the regions between labels are now correct.
+    # Find regions where max & min agree.  This are where the regions between labels are correct.
+    # It is OK that there may be nuclear regions that overlapped with other cells which will be now considered background.
     labels_minmax = da.where(labels_max == labels_min, labels_max, 0)
 
-    # It is possible that a neighboring region dilated and overwrote an original region.  So we overwrite
-    # the original regions back into final image.
-    result = da.where(labels != 0, labels, labels_minmax)
+    # Now, zero out the regions of the original labels (nuclei), leaving only the cell body.
+    result = da.where(nuclei_labels != 0, 0, labels_minmax)
 
     return result.compute()
