@@ -9,10 +9,11 @@
 set -e  # Exit script whenever any command inside the script fails.
 set -x  # Output the command being run
 
-usage() { echo "Usage: $0 [xml_file] [merge_channel]"; exit 1; }
-[ $# == 2 ] || usage
+usage() { echo "Usage: $0 [xml_file] [merge_channel] [stitch_params]"; exit 1; }
+[ $# == 3 ] || usage
 xml_file="${1}"
 merge_channel="${2}"
+stitch_params="${3}"
 xml_orig=$(basename "${xml_file}")
 
 # Output files for the various stages of the stitching pipeline.
@@ -44,46 +45,23 @@ terastitcher \
     --imin_channel="${merge_channel}" \
     --imin_plugin=IMS_HDF5 \
     --volin_plugin="TiledXY|3Dseries" \
-    --imout_depth=16
+    --imout_depth=16 \
+    ${stitch_params}
 
-echo "Step 2: compute pairwise stacks displacements."
+echo "Step 2-5: compute pairwise stacks displacements."
 terastitcher \
     --displcompute \
-    --noprogressbar \
-    --projin="${xml_import}" \
-    --projout="${xml_displcompute}" \
-    --imin_channel=0 \
-    --imin_plugin=IMS_HDF5 \
-    --volin_plugin="TiledXY|3Dseries" \
-    --sH=1 \
-    --sV=1 \
-    --sD=1
-
-#    --exectimes \
-#    --exectimesfile="${exectimes}"
-#--subvoldim=60 \
-
-echo "Step 3: project existing displacements along Z axis for each stack by selecting the most reliable one."
-terastitcher \
     --displproj \
-    --noprogressbar \
-    --projin="${xml_displcompute}" \
-    --projout="${xml_displproj}"
-
-echo "Step 4: threshold displacements using the given reliability threshold."
-terastitcher \
     --displthres \
-    --noprogressbar \
-    --projin="${xml_displcompute}" \
-    --projout="${xml_displthres}" \
-    --threshold=0.6
-
-echo "Step 5: places tiles in the image space using a globally optimal tiles placement algorithm."
-terastitcher \
     --placetiles \
     --noprogressbar \
-    --projin="${xml_displthres}" \
-    --projout="${xml_placetiles}"
+    --projin="${xml_import}" \
+    --projout="${xml_placetiles}" \
+    --imin_channel=${merge_channel} \
+    --imin_plugin=IMS_HDF5 \
+    --volin_plugin="TiledXY|3Dseries" \
+    --threshold=0.6 \
+    ${stitch_params}
 
 # NOTE: Step 6 of a Terastitcher pipeline is best handled by Teraconverter
 echo "Step 6: merges tiles at different resolutions."
@@ -98,9 +76,9 @@ mpirun \
     -d="${stitched_dest_parallel}" \
     --sfmt="TIFF (unstitched, 3D)" \
     --dfmt="TIFF (tiled, 4D)" \
-    --height=8192 \
-    --width=8192 \
-    --depth=8
+    --height=2048 \
+    --width=2048 \
+    --depth=128
 
 # Provide the name of the output directory to downstream processing scripts.
 echo $(realpath "${stitched_dest_parallel}")

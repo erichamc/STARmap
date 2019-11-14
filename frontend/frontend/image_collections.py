@@ -30,7 +30,7 @@ def image_collections():
                                            form.collection_location.data)
         with starmap_api.transaction():
             starmap_api.collection_insert_full(ic_data)
-        flash(f'Created new Collection {form.collection_name.data}', category='success')
+        flash(f'Created new collection "{form.collection_name.data}"', category='success')
 
     colls = starmap_api.collection_list()
     return render_template('image_collections_list.html', colls=colls, form=form)
@@ -44,26 +44,23 @@ def image_collection(collection_name):
     rnd_list = coll_dct_full['acquisition_round_list']
     for rnd_dct_full in rnd_list:
         rnd_dct = rnd_dct_full['acquisition_round']
-        if rnd_dct.get('cloud_volume_round_path'):
+        if rnd_dct.get('stitched_path'):
             rnd_dct['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
                                                   collection_name=rnd_dct['collection_name'],
                                                   rnd=rnd_dct['round'])
         fov_list = rnd_dct_full['acquisition_round_fov_list']
         for fov_dct_full in fov_list:
             fov_dct = fov_dct_full['acquisition_round_fov']
-            if fov_dct.get('cloud_volume_fov_path'):
+            if fov_dct.get('fov_path'):
                 fov_dct['cloud_volume_url'] = url_for('image_collections.image_viewer_redirect',
                                                       collection_name=fov_dct['collection_name'],
                                                       rnd=fov_dct['round'],
                                                       fov=fov_dct['fov'])
     proc_list = coll_dct_full['processing_list']
     for proc_dct in proc_list:
-        proc_rounds = proc_dct['num_rounds']
-        proc_dct['complete'] = proc_rounds == len(rnd_list)
-        if proc_rounds > 0:
-            proc_dct['cloud_volume_url'] = url_for('image_collections.processing_viewer_redirect',
-                                                   collection_name=coll_dct_full['image_collection']['collection_name'],
-                                                   processing_id=proc_dct['processing_id'])
+        proc_dct['cloud_volume_url'] = url_for('image_collections.processing_viewer_redirect',
+                                               collection_name=coll_dct_full['image_collection']['collection_name'],
+                                               processing_id=proc_dct['processing_id'])
 
     return render_template('image_collection.html', coll_full=coll_dct_full)
 
@@ -75,11 +72,11 @@ def image_viewer_redirect(collection_name, rnd, fov):
     if fov is not None:
         cloud_volume = starmap_api.fov_cloud_volume_get(collection_name, rnd, fov)
         layer_name = f'{collection_name}-round{rnd:02}-fov{fov:03}'
-        layer_path = cloud_volume['cloud_volume_fov_path']
+        layer_path = cloud_volume['fov_path']
     else:
         cloud_volume = starmap_api.round_cloud_volume_get(collection_name, rnd)
         layer_name = f'{collection_name}-round{rnd:02}-stitched'
-        layer_path = cloud_volume['cloud_volume_round_path']
+        layer_path = cloud_volume['stitched_path']
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     layers = [{'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL}]

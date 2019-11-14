@@ -12,9 +12,10 @@ PROCESSING_BP = Blueprint('processing', __name__)
 
 
 class ProcessingForm(FlaskForm):
-    """Form used for creating a new Image Collections."""
+    """Form used for creating a new processing parameterizations."""
     collection_name = SelectField('Collection Name')
-    nuclei_seg_param_group_id = SelectField('Nuclei Segmentation Params', coerce=int)
+    stitching_params_id = SelectField('Stitching Params', coerce=int)
+    nuc_seg_params_id = SelectField('Nuclei Segmentation Params', coerce=int)
     nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
     registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
 
@@ -23,13 +24,21 @@ class ProcessingForm(FlaskForm):
 def processings():
     """Endpoint for showing processing details."""
     form = ProcessingForm()
+
     form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
-    form.nuclei_seg_param_group_id.choices = [(p['nuclei_seg_param_group_id'], nuclei_seg_name(p))
-                                              for p in starmap_api.nuclei_segmentation_params_list()]
-    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], nuclei_seg_analysis_name(p))
+
+    form.stitching_params_id.choices = [(p['stitching_params_id'], stitching_pname(p))
+                                        for p in starmap_api.stitching_params_list()]
+
+    form.nuc_seg_params_id.choices = [(p['nuc_seg_params_id'], nuc_seg_pname(p))
+                                      for p in starmap_api.nuclei_segmentation_params_list()]
+
+    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], nuc_seg_ana_pname(p))
                                           for p in starmap_api.nuclei_segmentation_analysis_params_list()]
-    form.registration_params_id = [(p['registration_params_id'], registration_params_name(p))
-                                   for p in starmap_api.registration_params_list()]
+
+    form.registration_params_id.choices = [(p['registration_params_id'], registration_pname(p))
+                                           for p in starmap_api.registration_params_list()]
+
     if request.method == 'POST':
         if not form.validate_on_submit():
             return jsonify(errors=form.errors)
@@ -39,6 +48,36 @@ def processings():
 
     processing_list = starmap_api.processing_list()
     return render_template('processing_list.html', processings=processing_list, form=form)
+
+
+class StitchingForm(FlaskForm):
+    """Creating/Modify parameter sets for stitching algorithms."""
+    stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)')
+    stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)')
+    stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)')
+
+
+def stitching_pname(params):
+    """Dropdown name given for a set of stitching parameters."""
+    return f"""
+max_x={params['stitching_max_displacement_x']}
+max_y={params['stitching_max_displacement_y']}
+max_z={params['stitching_max_displacement_z']}
+"""
+
+
+@PROCESSING_BP.route('/stitching_params', methods=['GET', 'POST'])
+def stitching_params():
+    """Endpoint for viewing and adding parameters for nuclei segmentation algorithms."""
+    form = StitchingForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.stitching_params_insert(data)
+    param_list = starmap_api.stitching_params_list()
+    return render_template('stitching_params.html', param_list=param_list, form=form)
 
 
 class NucleiSegmentationForm(FlaskForm):
@@ -63,7 +102,7 @@ class NucleiSegmentationForm(FlaskForm):
                                              description='')
 
 
-def nuclei_seg_name(params):
+def nuc_seg_pname(params):
     """Dropdown name given for a set of segmentation parameters."""
     return f"""
 filter={params['watershed_filter_size_nm']}
@@ -96,7 +135,7 @@ class NucleiSegmentationAnalysisForm(FlaskForm):
                                                description='Segments with size below this limit will not be returned')
 
 
-def nuclei_seg_analysis_name(params):
+def nuc_seg_ana_pname(params):
     """Dropdown name given for a set of segmentation analysis parameters."""
     return f"""
 min_pixel_count={params['nuc_seg_ana_min_pixel_count']}
@@ -121,7 +160,8 @@ class RegistrationParamsForm(FlaskForm):
     """Form used for new parameter sets for cross-round registration."""
     registration_method = SelectField('Method',
                                       validators=[DataRequired()],
-                                      description='Algorithm for performing across-round registration')
+                                      description='Algorithm for performing across-round registration',
+                                      choices=[('fft_translation', 'FFT-based 3D-translations')])
     registration_base_round = IntegerField('Base Round',
                                            validators=[InputRequired()],
                                            description='Round number against which to register other rounds')
@@ -131,12 +171,12 @@ class RegistrationParamsForm(FlaskForm):
         description='Images will be registered to within 1 / [Upsample Factor] of a pixel.')
 
 
-def registration_params_name(params):
+def registration_pname(params):
     """Text shown in the dropdown value when selecting registration parameters."""
     return f"""
 method={params['registration_method']}
-base_round={params['base_round']}
-upsample_factor={params['upsample_factor']}
+base_round={params['registration_base_round']}
+upsample_factor={params['registration_upsample_factor']}
 """
 
 

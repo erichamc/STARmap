@@ -2,6 +2,7 @@
 
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import json
+import logging
 
 import datajoint as dj
 import h5py
@@ -22,18 +23,33 @@ class PipelineError(Exception):
     pass
 
 
-# TODO: Need to add parameter keys.
-def output_path(output_dir, processing, name, rnd, fov=None):
-    """Standard path for output data."""
-    dataset_name = output_dataset_name(processing, name, rnd, fov)
-    return f'{output_dir}/{processing}/{name}/{dataset_name}'
+def dset_info(stage_name, key):
+    df_env = Environment().fetch(format='frame')
+    env = df_env.to_dict()['value']
+
+    processing_id = (Processing & key).fetch1('processing_id')
+    proc_name = f'proc{processing_id}'
+
+    dct = {**env, **key, 'stage_name': stage_name, 'proc_name': proc_name}
+
+    dataset_tmpl = '{collection_name}-{stage_name}-{proc_name}'
+    if 'round' in dct:
+        dataset_tmpl += '-round{round}'
+    if 'fov' in dct:
+        dataset_tmpl += '-fov{fov}'
+    dataset_name = dataset_tmpl.format_map(dct)
+
+    output_path = os_lib.pathjoin(dct['output_data_dir'], dct['collection_name'], dct['stage_name'], proc_name,
+                                  dataset_name)
+
+    tmp_dir = env['worker_tmp_dir']
+
+    return dataset_name, output_path, tmp_dir
 
 
-def output_dataset_name(processing, name, rnd, fov=None):
-    dataset_name = f'{processing}-{name}-round{rnd:02}'
-    if fov is not None:
-        dataset_name += f'-fov{fov:03}'
-    return dataset_name
+def params_fetch(query, param_list):
+    param_fetch = query.fetch1(*param_list)
+    return dict(zip(param_list, param_fetch))
 
 
 @SCHEMA
@@ -65,9 +81,9 @@ class AcquisitionRound(dj.Manual):
     -> ImageCollection
     round: int
     ---
-    acquisition_ts: timestamp
+    round_acquisition_ts: timestamp
     round_done_filename: varchar(1024)
-    terastitcher_xml_filename: varchar(1024)  # File containing FOV layout information
+    round_terastitcher_xml_filename: varchar(1024)  # File containing FOV layout information
     round_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -91,19 +107,22 @@ class ImageCollectionMetadata(dj.Computed):
     voxel_size_z_nm: int
     voxel_size_y_nm: int
     voxel_size_x_nm: int
+
+    collection_metadata_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    class ChannelMetadata(dj.Part):
+    class RoundMetadata(dj.Part):
+        """Metadata for all data taken in a single acquisition round."""
         definition = """
         -> AcquisitionRound
         channel: int
         ---
-        excitation_wavelength_nm: int
-        emission_wavelength_nm: int
+        channel_description: varchar(128)
         channel_metadata: blob
         """
 
     class FovMetadata(dj.Part):
+        """Metadata for a single field of view."""
         definition = """
         -> AcquisitionRound.Fov
         ---
@@ -115,13 +134,12 @@ class ImageCollectionMetadata(dj.Computed):
         if not collection_complete:
             return
 
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
+        _, _, tmp_dir = dset_info('metadata', key)
 
         fovs = (AcquisitionRound.Fov & key).fetch('round', 'fov', 'fov_filename', as_dict=True)
         fov_filenames = [f['fov_filename'] for f in fovs]
 
-        with io_lib.FileLevel(env['worker_tmp_dir'], fov_filenames) as flevel:
+        with io_lib.FileLevel(tmp_dir, fov_filenames) as flevel:
             for fov_dct in fovs:
                 rnd = fov_dct['round']
                 fov = fov_dct['fov']
@@ -132,20 +150,20 @@ class ImageCollectionMetadata(dj.Computed):
                     metadata = ims_lib.get_metadata(h5_file)
 
                 fov_key = dict(key, round=rnd, fov=fov, fov_metadata=json.dumps(metadata))
-                ImageCollectionMetadata.FovMetadata().insert1(fov_key)
+                self.FovMetadata().insert1(fov_key)
 
                 info_md = metadata['DataSetInfo']
                 if fov == 0:
                     num_channels = info_md['CustomData']['NumberOfChannels']
                     for chn in range(num_channels):
                         chn_md = info_md[f'Channel {chn}']
+                        channel_description = 'dapi' if chn == num_channels - 1 else 'unknown'  # TODO: Get this from a file
                         chn_key = dict(key,
                                        round=rnd,
                                        channel=chn,
-                                       channel_metadata=json.dumps(chn_md),
-                                       excitation_wavelength_nm=chn_md['LSMExcitationWavelength'],
-                                       emission_wavelength_nm=chn_md['LSMEmissionWavelength'])
-                        ImageCollectionMetadata.ChannelMetadata().insert1(chn_key)
+                                       channel_description=channel_description,
+                                       channel_metadata=json.dumps(chn_md))
+                        self.RoundMetadata().insert1(chn_key)
                     if rnd == 0:
                         img_md = info_md['Image']
                         voxel_size_nm = np.zeros(3, np.float64)
@@ -162,55 +180,70 @@ class ImageCollectionMetadata(dj.Computed):
 
 
 @SCHEMA
+class StitchingParams(dj.Manual):
+    """Parameter sets for stitching together all FOVs for a round."""
+    definition = """
+    stitching_params_id: int auto_increment
+    ---
+    stitching_max_displacement_x: int
+    stitching_max_displacement_y: int
+    stitching_max_displacement_z: int
+
+    stitching_params_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+
+@SCHEMA
 class StitchedRound(dj.Computed):
     """An image stitched from all the FOVs in one round."""
     definition = """
     -> AcquisitionRound
+    -> StitchingParams
     ---
-    cloud_volume_round_path: varchar(1024)  # Cloud Volume containing fully stiched aquisition round
-    stitched_image_ts = CURRENT_TIMESTAMP : timestamp
+    stitched_path: varchar(1024)  # Cloud Volume containing fully stiched aquisition round
+    stitched_ts = CURRENT_TIMESTAMP : timestamp
     """
+
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
 
     def make(self, key):
         if len(ImageCollectionMetadata & key) == 0:
             return
 
+        dset_name, path, tmp_dir = dset_info('stitching', key)
+
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
-
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
-
-        collection_name = key['collection_name']
-        rnd = key['round']
-
-        xml_filename = (AcquisitionRound & key).fetch1('terastitcher_xml_filename')
+        xml_filename = (AcquisitionRound & key).fetch1('round_terastitcher_xml_filename')
         raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
 
-        dapi_channel = 4  # TODO: Figure out where to store this
-
-        path = output_path(env['output_data_dir'], 'cloud_volume', collection_name, rnd)
-        dset_name = output_dataset_name('cloud_volume', collection_name, rnd)
+        param_list = ['stitching_max_displacement_x', 'stitching_max_displacement_y', 'stitching_max_displacement_z']
+        stitching_params = params_fetch(StitchingParams & key, param_list)
 
         files_needed = [xml_filename] + list(raw_filename_list)
 
-        with io_lib.FileLevel(env['worker_tmp_dir'], files_needed) as flevel:
+        with io_lib.FileLevel(tmp_dir, files_needed) as flevel:
             xml_filename_local = flevel.filename_map[xml_filename]
-            stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel)
+            stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel, stitching_params)
+
             tiffs = os_lib.glob(os_lib.pathjoin(stitched_dir, '*', '*', '*', '*', '*.tif'))
             if not tiffs:
                 raise RuntimeError('No output found from stitching')
             cloud_volume.create_from_dir(stitched_dir, voxel_size_zyx_nm, path, dset_name)
 
-        key['cloud_volume_round_path'] = path
+        key['stitched_path'] = path
         self.insert1(key)
 
 
 @SCHEMA
-class NucleiSegmentationParameters(dj.Manual):
+class NucSegParams(dj.Manual):
     """Parameterization of the algorithms used for segmentation of nuclei."""
     definition = """
-    nuclei_seg_param_group_id: int auto_increment
+    nuc_seg_params_id: int auto_increment
     ---
     watershed_filter_size_nm: int
     watershed_smoothing_size_nm: int
@@ -218,64 +251,53 @@ class NucleiSegmentationParameters(dj.Manual):
     watershed_local_max_footprint_nm: int
     watershed_connectivity_nm: int
 
-    nuclei_seg_params_ts = CURRENT_TIMESTAMP : timestamp
+    nuc_seg_params_ts = CURRENT_TIMESTAMP : timestamp
     """
 
 
 @SCHEMA
-class NucleiSegmentation(dj.Computed):
+class NucSeg(dj.Computed):
     """Image Mask and locations of nuclei extracted from stitched image."""
     definition = """
     -> StitchedRound
-    -> NucleiSegmentationParameters
+    -> NucSegParams
     ---
-    nuclei_seg_areas_path: varchar(1024)
-    nuclei_seg_ts = CURRENT_TIMESTAMP : timestamp
+    nuc_seg_path: varchar(1024)
+    nuc_seg_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
     def key_source(self):
-        """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing & {'round': 0}
+        """Restrict to the subset requested by the Processing table.  Only segment base round."""
+        return super().key_source & Processing & {'round': 0}  # TODO: This should be the base round for registration!
 
     def make(self, key):
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
-
-        processing_id = (Processing & key).fetch1('processing_id')
-
-        collection_name = key['collection_name']
-        rnd = key['round']
+        dset_name, path, _ = dset_info('nuc_seg', key)
 
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
         voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
 
-        dapi_channel = 4  # TODO: Find a place to store this
+        dapi_channel = ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}.fetch1('channel')
 
-        cloud_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
+        cloud_volume_path = (StitchedRound & key).fetch1('stitched_path')
         param_list = [
             'watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
             'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'
         ]
-        param_fetch = (NucleiSegmentationParameters & key).fetch1(*param_list)
-        param_dct = dict(zip(param_list, param_fetch))
+        param_dct = params_fetch(NucSegParams & key, param_list)
 
         data_zyx = cloud_volume.read_from_path(cloud_volume_path, dapi_channel)
 
         results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
-        areas = results['areas']
-        areas = cell_segmentation.randomize_labels(areas)
-        areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
-        areas = np.expand_dims(areas, axis=0)  # Add color dimension
 
-        processing = f'nuclei_segmentation-proc{processing_id}'
-        path = output_path(env['output_data_dir'], processing, collection_name, rnd)
-        dset_name = output_dataset_name(processing, collection_name, rnd)
+        areas = cell_segmentation.randomize_labels(results['areas'])
+        areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
+        areas = np.expand_dims(areas, axis=0)  # Add channel dimension
 
         cloud_volume.create(areas, voxel_size_zyx_nm, path, dset_name)
 
-        key['nuclei_seg_areas_path'] = path
+        key['nuc_seg_path'] = path
         self.insert1(key)
 
 
@@ -295,7 +317,7 @@ class NucSegAnaParams(dj.Manual):
 class NucSegAna(dj.Computed):
     """Calculates the centroids of labelled areas in segmentation images."""
     definition = """
-    -> NucleiSegmentation
+    -> NucSeg
     -> NucSegAnaParams
     """
 
@@ -318,12 +340,12 @@ class NucSegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dapi_channel = 4  # TODO: Find a place to store this
+        dapi_channel = ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}.fetch1('channel')
 
-        image_volume_path = (StitchedRound & key).fetch1('cloud_volume_round_path')
+        image_volume_path = (StitchedRound & key).fetch1('stitched_path')
         image = cloud_volume.read_from_path(image_volume_path, dapi_channel)
 
-        segmentation_path = (NucleiSegmentation & key).fetch1('nuclei_seg_areas_path')
+        segmentation_path = (NucSeg & key).fetch1('nuc_seg_path')
         segmentation = cloud_volume.read_from_path(segmentation_path,
                                                    channel=0)  # Only one channel in segmentation image
 
@@ -363,6 +385,11 @@ class RegisteredRound(dj.Computed):
     -> StitchedRound
     -> RegistrationParams
     ---
+    registration_shift_x = NULL: float
+    registration_shift_y = NULL: float
+    registration_shift_z = NULL: float
+    registration_error = NULL: float
+    registration_diffphase = NULL: float
     registered_round_path: varchar(1024)
     registered_round_ts = CURRENT_TIMESTAMP : timestamp
     """
@@ -373,39 +400,42 @@ class RegisteredRound(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dapi_channel = 4  # TODO: Find a place to store this
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
+        dset_name, path, _ = dset_info('registration', key)
 
-        collection_name = key['collection_name']
-        rnd = key['round']
-        processing = 'register%s' % key['registration_params_id']
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
+        logging.info('DAPI channel: %d', dapi_channel)
+
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
         voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
 
-        method, base_round, upsample_factor = (RegistrationParams & key).fetch('registration_method',
-                                                                               'registration_base_round',
-                                                                               'registration_upsample_factor')
+        method, base_round, upsample_factor = (RegistrationParams & key).fetch1('registration_method',
+                                                                                'registration_base_round',
+                                                                                'registration_upsample_factor')
         if method != 'fft_translation':
             raise PipelineError('Unknown registration method: %s' % method)
 
-        volume = (StitchedRound & key).fetch1('cloud_volume_round_path')
+        volume = (StitchedRound & key).fetch1('stitched_path')
         if key['round'] == base_round:
             key['registered_round_path'] = volume
             self.insert1(key)
             return
 
         base_key = {**key, 'round': base_round}
-        base_volume = (StitchedRound & base_key).fetch1('cloud_volume_round_path')
+        base_volume = (StitchedRound & base_key).fetch1('stitched_path')
 
         data = cloud_volume.read_from_path(volume, dapi_channel)
         base_data = cloud_volume.read_from_path(base_volume, dapi_channel)
-        reg_shift, error, diffphase, registered_data = registration.register_rounds(data, base_data, upsample_factor)
 
-        path = output_path(env['output_data_dir'], processing, collection_name, rnd)
-        dset_name = output_dataset_name(processing, collection_name, rnd)
+        min_shape = list(map(min, zip(data.shape, base_data.shape)))
+        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape, base_data.shape, min_shape)
+        data = np.resize(data, min_shape)
+        base_data = np.resize(base_data, min_shape)
+
+        reg_shift, error, diffphase, registered_data = registration.register_rounds(base_data, data, upsample_factor)
+
         cloud_volume.create(registered_data, voxel_size_zyx_nm, path, dset_name)
+        registered_data = np.expand_dims(registered_data, axis=0)  # Add channel dimension
 
         key['registration_shift_z'] = reg_shift[0]
         key['registration_shift_y'] = reg_shift[1]
@@ -422,8 +452,8 @@ class CloudVolumeFov(dj.Computed):
     definition = """
     -> AcquisitionRound.Fov
     ---
-    cloud_volume_fov_path: varchar(1024)  # Path to cloud volume data
-    cloud_volume_fov_ts = CURRENT_TIMESTAMP : timestamp
+    fov_path: varchar(1024)  # Path to cloud volume data
+    fov_path_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     def make(self, key):
@@ -431,27 +461,19 @@ class CloudVolumeFov(dj.Computed):
         if len(ImageCollectionMetadata & key) == 0:
             return
 
+        dset_name, path, tmp_dir = dset_info('cloud-fov', key)
+
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
 
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
-
-        collection_name = key['collection_name']
-        rnd = key['round']
-        fov = key['fov']
-
         fname = (AcquisitionRound.Fov & key).fetch1('fov_filename')
 
-        with io_lib.FileLevel(env['worker_tmp_dir'], [fname]) as flevel:
+        with io_lib.FileLevel(tmp_dir, [fname]) as flevel:
             local_fname = flevel.filename_map[fname]
             data_czyx = io_lib.read_ims(local_fname)
 
-        path = output_path(env['output_data_dir'], 'cloud_volume', collection_name, rnd, fov)
-        dset_name = output_dataset_name('cloud_volume', collection_name, rnd, fov)
-
         cloud_volume.create(data_czyx, voxel_size_zyx_nm, path, dset_name)
-        key['cloud_volume_fov_path'] = path
+        key['fov_path'] = path
         self.insert1(key)
 
 
@@ -462,10 +484,11 @@ class Processing(dj.Manual):
     processing_id: int auto_increment
     ---
     -> ImageCollection
-    -> [nullable] NucleiSegmentationParameters
+    -> [nullable] StitchingParams
+    -> [nullable] NucSegParams
     -> [nullable] NucSegAnaParams
     -> [nullable] RegistrationParams
 
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, nuclei_seg_param_group_id, nuc_seg_ana_params_id)
+    unique index (collection_name, stitching_params_id, nuc_seg_params_id, nuc_seg_ana_params_id, registration_params_id)
     """

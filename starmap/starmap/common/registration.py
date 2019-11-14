@@ -11,8 +11,11 @@ from skimage import feature
 
 
 def register_rounds(base_data, data, upsample_factor=10):
+    logging.info('Starting registration')
     reg_shift, error, diffphase = feature.register_translation(base_data, data, upsample_factor=upsample_factor)
+    logging.info('Shifting image by %s', reg_shift)
     registered_data = ndimage.shift(data, reg_shift)
+    logging.info('Registration complete')
     return reg_shift, error, diffphase, registered_data
 
 

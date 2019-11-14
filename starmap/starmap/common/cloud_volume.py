@@ -16,7 +16,7 @@ DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
 COMPRESS = None  # Default is gzip.  Set False for no compression
-PARALLEL = 1  # Using parallelism on cloud causes shared memory issues and a bus error
+PARALLEL = True  # Integer or Boolean.  True = num_cpu.  Note that using parallelism on cloud causes shared memory issues and a bus error
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
@@ -200,8 +200,10 @@ def read_from_path(cloud_volume_path, channel, mip=0):
     """Open a cloud volume and download data for one channel into zyx format."""
     if not cloud_volume_path.startswith('gs://'):
         cloud_volume_path = f'file://{cloud_volume_path}'
+    logging.info('Reading channel %d from %s', channel, cloud_volume_path)
     vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
     data_xyz = vol_xyzc[:, :, :, channel]  # pylint: disable=unsubscriptable-object
     data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
     data_zyx = np.transpose(data_xyz)
+    logging.info('Reading complete')
     return data_zyx

@@ -1,5 +1,4 @@
 {% extends 'base.html' %}
-{% import "_processing_macros.html" as pmacros %}
 
 {% block title %}Data Processing{% endblock %}
 
@@ -13,6 +12,11 @@
                 <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('processing.processings') }}">
                         Processing Runs
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link small" href="{{ url_for('processing.stitching_params') }}">
+                        Stitching Params
                     </a>
                 </li>
                 <li class="nav-item">

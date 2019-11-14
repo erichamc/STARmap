@@ -20,9 +20,13 @@
 
             <dt>Voxel Size (Z x Y x X &mu;m<sup>3</sup>)</dt>
             <dd>
+                {% if coll_full.image_collection.voxel_size_z_nm %}
                 {{ coll_full.image_collection.voxel_size_z_nm / 1000 }} x
                 {{ coll_full.image_collection.voxel_size_y_nm / 1000 }} x
                 {{ coll_full.image_collection.voxel_size_x_nm / 1000 }}
+                {% else %}
+                Metadata has not been processed yet.
+                {% endif %}
             </dd>
 
             <dt>Collection Fully Uploaded</dt>
@@ -34,20 +38,20 @@
     </div>
     <div>
         <table class="table table-bordered">
-            <caption>Channel Metadata</caption>
+            <caption>Round Metadata</caption>
             <thead class="thead-light">
                 <tr>
+                    <th>Round</th>
                     <th>Channel</th>
-                    <th>Excitation &lambda; (nm)</th>
-                    <th>Emission &lambda; (nm)</th>
+                    <th>Description</th>
                 </tr>
             </thead>
             <tbody>
                 {% for chn_md in coll_full.image_collection.channel_metadata %}
                 <tr>
+                    <td>{{ chn_md.round }}</td>
                     <td>{{ chn_md.channel }}</td>
-                    <td>{{ chn_md.excitation_wavelength_nm }}</td>
-                    <td>{{ chn_md.emission_wavelength_nm }}</td>
+                    <td>{{ chn_md.channel_description }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
@@ -61,25 +65,21 @@
     <caption>List of Processings</caption>
     <thead class="thead-light">
         <tr>
-            <th>Nuclei Segmentation Parameters</th>
-            <th>Nuclei Segmentation Analysis Parameters</th>
             <th>Cloud Viewer</th>
+            {{ pmacros.processing_ths() }}
         </tr>
     </thead>
     <tbody>
         {% for proc in coll_full.processing_list %}
         <tr>
-            {{ pmacros.nuclei_segmentation_params(proc) }}
-            {{ pmacros.nuclei_segmentation_analysis_params(proc) }}
             <td>
                 {% if proc.cloud_volume_url %}
                 <a href="{{ proc.cloud_volume_url }}" target="_blank">
-                    {% if proc.complete %}Fully Processed{% else %}Partially Processed{% endif %}
+                    Cloud Volume
                 </a>
-                {% else %}
-                Not Processed
                 {% endif %}
             </td>
+            {{ pmacros.processing_tds(proc) }}
         </tr>
         {% endfor %}
     </tbody>
@@ -101,7 +101,7 @@
         {% for rnd_full in coll_full.acquisition_round_list %}
         <tr>
             <td>{{ rnd_full.acquisition_round.round }}</td>
-            <td>{{ rnd_full.acquisition_round.acquisition_ts }}</td>
+            <td>{{ rnd_full.acquisition_round.round_acquisition_ts }}</td>
             <td>{{ rnd_full.acquisition_round.round_ts }}</td>
             <td>
                 {% if rnd_full.acquisition_round.cloud_volume_url %}

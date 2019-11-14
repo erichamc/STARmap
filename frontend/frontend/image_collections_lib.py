@@ -5,19 +5,22 @@ import re
 
 from starmap.common import os_lib
 
-
-FUSION_RE = re.compile(r'^\S*(\d{4}-\d{2}-\d{2}_\d{2}.\d{2}.\d{2})_\S+(\.done|\.bat|\.xml|_F(\d+)\.ims|_F0+_metadata\.txt)$')
+FUSION_RE = re.compile(
+    r'^\S*(\d{4}-\d{2}-\d{2}_\d{2}.\d{2}.\d{2})_\S+(\.done|\.bat|\.xml|_F(\d+)\.ims|_F0+_metadata\.txt)$')
 
 NestedDict = lambda: collections.defaultdict(NestedDict)
+
 
 def parse_image_files(name, description, location):
     filenames = os_lib.listdir(location)
     return filenames_to_info(name, description, filenames)
 
+
 def filenames_to_info(name, description, filenames):
     info_dct = extract_info_dct(filenames)
     check_info_dct(info_dct)
     return create_info(name, description, info_dct)
+
 
 def extract_info_dct(filenames):
     info_dct = NestedDict()
@@ -36,6 +39,7 @@ def extract_info_dct(filenames):
             info_dct[timestamp]['done'] = filename
     return info_dct
 
+
 def check_info_dct(info_dct):
     # Consistency checks
     errors = []
@@ -49,9 +53,10 @@ def check_info_dct(info_dct):
             errors.append('Missing done file for rnd: %s' % rnd)
         fov_list = rnd_data['fovs']
         if sorted(fov_list) != list(range(len(fov_list))):
-            errors.append('Round %s has non-contiguous fovs: %s' %(rnd, fov_list))
+            errors.append('Round %s has non-contiguous fovs: %s' % (rnd, fov_list))
     if errors:
         raise ValueError('Inconsistencies in filenames found:\n' + '\n'.join(errors))
+
 
 def create_info(name, description, info_dct):
     img_coll_dct = {
@@ -61,13 +66,14 @@ def create_info(name, description, info_dct):
     }
     rnd_list = []
     for timestamp, rnd_info in sorted(info_dct.items()):
-        rnd_dct = {'acquisition_ts': timestamp,
-                   'round_done_filename': rnd_info['done'],
-                   'terastitcher_xml_filename': rnd_info['xml']}
+        rnd_dct = {
+            'round_acquisition_ts': timestamp,
+            'round_done_filename': rnd_info['done'],
+            'round_terastitcher_xml_filename': rnd_info['xml']
+        }
         fov_list = []
         for _, fov_filename in sorted(rnd_info['fovs'].items()):
             fov_dct = {'fov_filename': fov_filename}
             fov_list.append({'acquisition_round_fov': fov_dct})
-        rnd_list.append({'acquisition_round': rnd_dct,
-                         'acquisition_round_fov_list': fov_list})
+        rnd_list.append({'acquisition_round': rnd_dct, 'acquisition_round_fov_list': fov_list})
     return {'image_collection': img_coll_dct, 'acquisition_round_list': rnd_list}

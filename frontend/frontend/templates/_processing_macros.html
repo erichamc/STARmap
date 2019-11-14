@@ -1,15 +1,21 @@
-{% macro nuclei_segmentation_params(processing) %}
-<td>
-    {% for name in ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
-                    'watershed_local_max_footprint_nm', 'watershed_connectivity_nm'] %}
-    {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
-    {% endfor %}
-</td>
+{% macro processing_ths() %}
+<th>Stitching Parameters</th>
+<th>Nuclei Segmentation Parameters</th>
+<th>Nuclei Segmentation Analysis Parameters</th>
+<th>Registration Parameters</th>
 {% endmacro %}
 
-{% macro nuclei_segmentation_analysis_params(processing) %}
+{% macro processing_tds(processiong) %}
+{{ display_params(processiong, ['stitching_max_displacement_x', 'stitching_max_displacement_y', 'stitching_max_displacement_z']) }}
+{{ display_params(processiong, ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
+                                'watershed_local_max_footprint_nm', 'watershed_connectivity_nm']) }}
+{{ display_params(processiong, ['nuc_seg_ana_min_pixel_count']) }}
+{{ display_params(processiong, ['registration_method', 'registration_base_round', 'registration_upsample_factor']) }}
+{% endmacro %}
+
+{% macro display_params(processing, param_list) %}
 <td>
-    {% for name in ['nuc_seg_ana_min_pixel_count'] %}
+    {% for name in param_list %}
     {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
     {% endfor %}
 </td>
