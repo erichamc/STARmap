@@ -10,11 +10,14 @@ from skimage import exposure
 from skimage import feature
 
 
-def register_rounds(base_data, data, upsample_factor=10):
+def register_volume_to_dapi(dapi_base_data, data, dapi_channel, upsample_factor=10):
     logging.info('Starting registration')
-    reg_shift, error, diffphase = feature.register_translation(base_data, data, upsample_factor=upsample_factor)
+    reg_shift, error, diffphase = feature.register_translation(dapi_base_data,
+                                                               data[dapi_channel],
+                                                               upsample_factor=upsample_factor)
     logging.info('Shifting image by %s', reg_shift)
-    registered_data = ndimage.shift(data, reg_shift)
+    full_shift = [0.] + list(reg_shift)  # Shift 4-d volume with no shift in channel dimension
+    registered_data = ndimage.shift(data, full_shift)
     logging.info('Registration complete')
     return reg_shift, error, diffphase, registered_data
 

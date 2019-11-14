@@ -16,7 +16,7 @@ DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
 COMPRESS = None  # Default is gzip.  Set False for no compression
-PARALLEL = 1  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
+PARALLEL = True  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
@@ -196,14 +196,28 @@ def create(raw_data_czyx,
     return vol
 
 
-def read_from_path(cloud_volume_path, channel, mip=0):
+def read_from_path(cloud_volume_path, mip=0):
+    """Open a cloud volume and download data entire volume into zyx format."""
+    if not cloud_volume_path.startswith('gs://'):
+        cloud_volume_path = f'file://{cloud_volume_path}'
+    logging.info('Reading %s', cloud_volume_path)
+    data_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
+    data_czyx = np.transpose(data_xyzc[()])
+    logging.info('Reading complete with shape %s', data_czyx.shape)
+    return data_czyx
+
+
+def read_channel_from_path(cloud_volume_path, channel, mip=0):
     """Open a cloud volume and download data for one channel into zyx format."""
     if not cloud_volume_path.startswith('gs://'):
         cloud_volume_path = f'file://{cloud_volume_path}'
     logging.info('Reading channel %d from %s', channel, cloud_volume_path)
     vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
     data_xyz = vol_xyzc[:, :, :, channel]  # pylint: disable=unsubscriptable-object
-    data_xyz = np.squeeze(data_xyz, axis=3)  # Remove length=1 channel dimension
+
+    # Remove length=1 channel dimension  (slicing on cloud volumes leaves all dims!)
+    data_xyz = np.squeeze(data_xyz, axis=3)
+
     data_zyx = np.transpose(data_xyz)
-    logging.info('Reading complete')
+    logging.info('Reading complete with shape %s', data_zyx.shape)
     return data_zyx

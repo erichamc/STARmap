@@ -13,13 +13,15 @@ def test_register_rounds():
     base_data[1:8, 1:8, 1:8] = draw.ellipsoid(2, 2, 2)
 
     data = ndimage.shift(base_data, (3, 1, -1))
+    data = np.stack([data, data])  # 2 identical color channels
 
-    reg_shift, error, diffphase, registered_data = registration.register_rounds(base_data, data)
+    reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(base_data, data, 1)
 
     np.testing.assert_array_equal(reg_shift, (-3, -1, 1))
     assert error[0] == pytest.approx(0, abs=0.1)
     assert diffphase == pytest.approx(0, abs=1e-3)
-    np.testing.assert_allclose(base_data, registered_data, atol=0.1)
+    np.testing.assert_allclose(base_data, registered_data[0], atol=0.1)
+    np.testing.assert_allclose(base_data, registered_data[1], atol=0.1)
 
 
 def test_equalize():
