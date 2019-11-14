@@ -16,7 +16,7 @@ DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
 COMPRESS = None  # Default is gzip.  Set False for no compression
-PARALLEL = True  # Integer or Boolean.  True = num_cpu.  Note that using parallelism on cloud causes shared memory issues and a bus error
+PARALLEL = 1  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 

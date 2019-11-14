@@ -278,7 +278,7 @@ class NucSeg(dj.Computed):
                                                                    'voxel_size_x_nm')
         voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
 
-        dapi_channel = ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}.fetch1('channel')
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
 
         cloud_volume_path = (StitchedRound & key).fetch1('stitched_path')
         param_list = [
@@ -340,7 +340,7 @@ class NucSegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dapi_channel = ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}.fetch1('channel')
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
 
         image_volume_path = (StitchedRound & key).fetch1('stitched_path')
         image = cloud_volume.read_from_path(image_volume_path, dapi_channel)
@@ -434,8 +434,8 @@ class RegisteredRound(dj.Computed):
 
         reg_shift, error, diffphase, registered_data = registration.register_rounds(base_data, data, upsample_factor)
 
-        cloud_volume.create(registered_data, voxel_size_zyx_nm, path, dset_name)
         registered_data = np.expand_dims(registered_data, axis=0)  # Add channel dimension
+        cloud_volume.create(registered_data, voxel_size_zyx_nm, path, dset_name)
 
         key['registration_shift_z'] = reg_shift[0]
         key['registration_shift_y'] = reg_shift[1]

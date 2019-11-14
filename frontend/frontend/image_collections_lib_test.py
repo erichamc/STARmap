@@ -22,9 +22,9 @@ def test_filenames_to_info():
     assert info == {
         'acquisition_round_list': [{
             'acquisition_round': {
-                'acquisition_ts': '2000-01-01 00:00:00',
+                'round_acquisition_ts': '2000-01-01 00:00:00',
                 'round_done_filename': '2000-01-01_00.00.00_dataset_name.done',
-                'terastitcher_xml_filename': '2000-01-01_00.00.00_dataset_name.xml'
+                'round_terastitcher_xml_filename': '2000-01-01_00.00.00_dataset_name.xml'
             },
             'acquisition_round_fov_list': [{
                 'acquisition_round_fov': {
@@ -37,9 +37,9 @@ def test_filenames_to_info():
             }]
         }, {
             'acquisition_round': {
-                'acquisition_ts': '2000-01-01 01:00:00',
+                'round_acquisition_ts': '2000-01-01 01:00:00',
                 'round_done_filename': '2000-01-01_01.00.00_dataset_name.done',
-                'terastitcher_xml_filename': '2000-01-01_01.00.00_dataset_name.xml'
+                'round_terastitcher_xml_filename': '2000-01-01_01.00.00_dataset_name.xml'
             },
             'acquisition_round_fov_list': [{
                 'acquisition_round_fov': {
