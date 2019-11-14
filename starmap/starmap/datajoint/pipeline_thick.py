@@ -289,7 +289,7 @@ class NucSeg(dj.Computed):
         cloud_volume_path = (StitchedRound & key).fetch1('stitched_path')
         param_dct = params_fetch(NucSegParams, key)
 
-        data_zyx = cloud_volume.read_from_path(cloud_volume_path, dapi_channel)
+        data_zyx = cloud_volume.read_channel_from_path(cloud_volume_path, dapi_channel)
 
         results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
 
@@ -344,7 +344,7 @@ class CellBodySeg(dj.Computed):
         cloud_volume_path = (NucSeg & key).fetch1('nuc_seg_path')
         param_dct = params_fetch(CellBodySegParams, key)
 
-        data_zyx = cloud_volume.read_from_path(cloud_volume_path, 0)  # Only the 0th channel is present.
+        data_zyx = cloud_volume.read_channel_from_path(cloud_volume_path, 0)  # Only the 0th channel is present.
 
         result = cell_segmentation.cellbody_segmentation(data_zyx, voxel_size_zyx_nm, param_dct)
 
@@ -397,11 +397,11 @@ class NucSegAna(dj.Computed):
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
 
         image_volume_path = (StitchedRound & key).fetch1('stitched_path')
-        image = cloud_volume.read_from_path(image_volume_path, dapi_channel)
+        image = cloud_volume.read_channel_from_path(image_volume_path, dapi_channel)
 
         segmentation_path = (NucSeg & key).fetch1('nuc_seg_path')
-        segmentation = cloud_volume.read_from_path(segmentation_path,
-                                                   channel=0)  # Only one channel in segmentation image
+        segmentation = cloud_volume.read_channel_from_path(segmentation_path,
+                                                           channel=0)  # Only one channel in segmentation image
 
         min_pixel_count = (NucSegAnaParams & key).fetch1('nuc_seg_ana_min_pixel_count')
 
@@ -478,17 +478,18 @@ class RegisteredRound(dj.Computed):
         base_key = {**key, 'round': base_round}
         base_volume = (StitchedRound & base_key).fetch1('stitched_path')
 
-        data = cloud_volume.read_from_path(volume, dapi_channel)
-        base_data = cloud_volume.read_from_path(base_volume, dapi_channel)
+        data = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
+        dapi_base_data = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
 
-        min_shape = list(map(min, zip(data.shape, base_data.shape)))
-        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape, base_data.shape, min_shape)
-        data = np.resize(data, min_shape)
-        base_data = np.resize(base_data, min_shape)
+        min_shape = list(map(min, zip(data.shape[1:], dapi_base_data.shape)))
+        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], dapi_base_data.shape,
+                     min_shape)
 
-        reg_shift, error, diffphase, registered_data = registration.register_rounds(base_data, data, upsample_factor)
+        data = np.resize(data, [data.shape[0]] + min_shape)  # Do not reshape in channel dimension
+        dapi_base_data = np.resize(dapi_base_data, min_shape)
 
-        registered_data = np.expand_dims(registered_data, axis=0)  # Add channel dimension
+        reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(
+            dapi_base_data, data, dapi_channel, upsample_factor)
         cloud_volume.create(registered_data, voxel_size_zyx_nm, path, dset_name)
 
         key['registration_shift_z'] = reg_shift[0]
