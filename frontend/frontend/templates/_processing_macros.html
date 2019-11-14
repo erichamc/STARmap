@@ -1,20 +1,22 @@
 {% macro processing_ths() %}
 <th>Stitching Parameters</th>
+<th>Registration Parameters</th>
 <th>Nuclei Segmentation Parameters</th>
 <th>Nuclei Segmentation Analysis Parameters</th>
-<th>Registration Parameters</th>
+<th>Cell Body Segmentation Parameters</th>
 {% endmacro %}
 
 {% macro processing_tds(processiong) %}
 {{ display_params(processiong, ['stitching_max_displacement_x', 'stitching_max_displacement_y', 'stitching_max_displacement_z']) }}
+{{ display_params(processiong, ['registration_method', 'registration_base_round', 'registration_upsample_factor']) }}
 {{ display_params(processiong, ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
                                 'watershed_local_max_footprint_nm', 'watershed_connectivity_nm']) }}
 {{ display_params(processiong, ['nuc_seg_ana_min_pixel_count']) }}
-{{ display_params(processiong, ['registration_method', 'registration_base_round', 'registration_upsample_factor']) }}
+{{ display_params(processiong, ['cellbody_seg_method', 'cellbody_seg_dilation_size_nm']) }}
 {% endmacro %}
 
 {% macro display_params(processing, param_list) %}
-<td>
+<td class="text-nowrap">
     {% for name in param_list %}
     {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
     {% endfor %}

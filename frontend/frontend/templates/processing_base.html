@@ -20,6 +20,11 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link small" href="{{ url_for('processing.registration_params') }}">
+                        Registration Params
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link small" href="{{ url_for('processing.nuclei_segmentation_params') }}">
                         Nuc. Segmentation Params
                     </a>
@@ -30,11 +35,10 @@
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.registration_params') }}">
-                        Registration Params
+                    <a class="nav-link small" href="{{ url_for('processing.cellbody_segmentation_params') }}">
+                        Cell Body Segmentation Params
                     </a>
                 </li>
-
             </ul>
         </div>
     </nav>

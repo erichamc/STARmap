@@ -90,19 +90,30 @@ def processing_viewer_redirect(collection_name, processing_id):
     """Endpoint to redirect to the cloud viewer for a specific processing."""
     layers = []
 
-    coll_cloud_volumes = starmap_api.collection_cloud_volume_get(collection_name)
-    for coll_cloud_volume in coll_cloud_volumes:
+    registered_volumes = starmap_api.registered_cloud_volume_get(collection_name, processing_id)
+    for coll_cloud_volume in registered_volumes:
         rnd = coll_cloud_volume['round']
-        layer_name = f'{collection_name}-rnd{rnd:02}'
-        layer_path = coll_cloud_volume['cloud_volume_round_path']
+        layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:003}-registered'
+        layer_path = coll_cloud_volume['registered_round_path']
         layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
 
-    nuclei_seg_cloud_volumes = starmap_api.nuclei_seg_cloud_volume_get(collection_name, processing_id)
-    for nuclei_seg_cloud_volume in nuclei_seg_cloud_volumes:
-        rnd = nuclei_seg_cloud_volume['round']
-        layer_name = f'{collection_name}-processing{processing_id:03}-rnd{rnd:02}'
-        layer_path = nuclei_seg_cloud_volume['nuclei_seg_areas_path']
+    nuclei_seg_cloud_volume = starmap_api.nuclei_seg_cloud_volume_get(collection_name, processing_id)
+    if nuclei_seg_cloud_volume:
+        layer_name = f'{collection_name}-proc{processing_id:03}-nucseg'
+        layer_path = nuclei_seg_cloud_volume['nuc_seg_path']
         layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+
+    cellbody_seg_volume = starmap_api.cellbody_seg_cloud_volume_get(collection_name, processing_id)
+    if cellbody_seg_volume:
+        print(cellbody_seg_volume)
+        layer_name = f'{collection_name}-proc{processing_id:03}-cellbodyseg'
+        layer_path = cellbody_seg_volume['cellbody_seg_path']
+        layers.append({
+            'name': layer_name,
+            'path': layer_path,
+            'shader': cloud_config.Shader.COLORMAP_JET,
+            'shader_scale': 2.0
+        })
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     payload = cloud_config.create_payload(layers)

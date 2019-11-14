@@ -15,9 +15,10 @@ class ProcessingForm(FlaskForm):
     """Form used for creating a new processing parameterizations."""
     collection_name = SelectField('Collection Name')
     stitching_params_id = SelectField('Stitching Params', coerce=int)
+    registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
     nuc_seg_params_id = SelectField('Nuclei Segmentation Params', coerce=int)
     nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
-    registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
+    cellbody_seg_params_id = SelectField('CellBody Segmentation Analysis Params', coerce=int)
 
 
 @PROCESSING_BP.route('/', methods=['GET', 'POST'])
@@ -25,19 +26,25 @@ def processings():
     """Endpoint for showing processing details."""
     form = ProcessingForm()
 
+    # Dropdown name given for a set of stitching parameters.
+    pname = lambda params: '\n'.join('%s=%s' % (key, val) for key, val in params.items())
+
     form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
 
-    form.stitching_params_id.choices = [(p['stitching_params_id'], stitching_pname(p))
+    form.stitching_params_id.choices = [(p['stitching_params_id'], pname(p))
                                         for p in starmap_api.stitching_params_list()]
 
-    form.nuc_seg_params_id.choices = [(p['nuc_seg_params_id'], nuc_seg_pname(p))
+    form.registration_params_id.choices = [(p['registration_params_id'], pname(p))
+                                           for p in starmap_api.registration_params_list()]
+
+    form.nuc_seg_params_id.choices = [(p['nuc_seg_params_id'], pname(p))
                                       for p in starmap_api.nuclei_segmentation_params_list()]
 
-    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], nuc_seg_ana_pname(p))
+    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], pname(p))
                                           for p in starmap_api.nuclei_segmentation_analysis_params_list()]
 
-    form.registration_params_id.choices = [(p['registration_params_id'], registration_pname(p))
-                                           for p in starmap_api.registration_params_list()]
+    form.cellbody_seg_params_id.choices = [(p['cellbody_seg_params_id'], pname(p))
+                                           for p in starmap_api.cellbody_segmentation_params_list()]
 
     if request.method == 'POST':
         if not form.validate_on_submit():
@@ -55,15 +62,6 @@ class StitchingForm(FlaskForm):
     stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)')
     stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)')
     stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)')
-
-
-def stitching_pname(params):
-    """Dropdown name given for a set of stitching parameters."""
-    return f"""
-max_x={params['stitching_max_displacement_x']}
-max_y={params['stitching_max_displacement_y']}
-max_z={params['stitching_max_displacement_z']}
-"""
 
 
 @PROCESSING_BP.route('/stitching_params', methods=['GET', 'POST'])
@@ -102,17 +100,6 @@ class NucleiSegmentationForm(FlaskForm):
                                              description='')
 
 
-def nuc_seg_pname(params):
-    """Dropdown name given for a set of segmentation parameters."""
-    return f"""
-filter={params['watershed_filter_size_nm']}
-smoothing={params['watershed_smoothing_size_nm']}
-fill={params['watershed_fill_radius_nm']}
-local_max_footprint={params['watershed_local_max_footprint_nm']}
-connectivity={params['watershed_connectivity_nm']}
-"""
-
-
 @PROCESSING_BP.route('/nuclei_segmentation_params', methods=['GET', 'POST'])
 def nuclei_segmentation_params():
     """Endpoint for viewing and adding parameters for nuclei segmentation algorithms."""
@@ -135,13 +122,6 @@ class NucleiSegmentationAnalysisForm(FlaskForm):
                                                description='Segments with size below this limit will not be returned')
 
 
-def nuc_seg_ana_pname(params):
-    """Dropdown name given for a set of segmentation analysis parameters."""
-    return f"""
-min_pixel_count={params['nuc_seg_ana_min_pixel_count']}
-"""
-
-
 @PROCESSING_BP.route('/nuclei_segmentation_analysis_params', methods=['GET', 'POST'])
 def nuclei_segmentation_analysis_params():
     """Endpoint for viewing and adding parameters for nuclei segmentation analysis."""
@@ -154,6 +134,29 @@ def nuclei_segmentation_analysis_params():
         starmap_api.nuclei_segmentation_analysis_params_insert(data)
     param_list = starmap_api.nuclei_segmentation_analysis_params_list()
     return render_template('nuclei_seg_analysis_params.html', param_list=param_list, form=form)
+
+
+class CellBodySegmentationForm(FlaskForm):
+    """Creating/Modify parameter sets for cell body detection algorithms."""
+    cellbody_seg_method = SelectField('Method',
+                                      validators=[DataRequired()],
+                                      description='Algorithm for performing cell body detection and segmentation',
+                                      choices=[('constant_dilation', 'Dilation by a Constant')])
+    cellbody_seg_dilation_size_nm = IntegerField('Size of dilation (nm)')
+
+
+@PROCESSING_BP.route('/cellbody_segmentation_params', methods=['GET', 'POST'])
+def cellbody_segmentation_params():
+    """Endpoint for viewing and adding parameters for nuclei segmentation algorithms."""
+    form = CellBodySegmentationForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.cellbody_segmentation_params_insert(data)
+    param_list = starmap_api.cellbody_segmentation_params_list()
+    return render_template('cellbody_seg_params.html', param_list=param_list, form=form)
 
 
 class RegistrationParamsForm(FlaskForm):
@@ -169,15 +172,6 @@ class RegistrationParamsForm(FlaskForm):
         'Upsample Factor',
         validators=[DataRequired()],
         description='Images will be registered to within 1 / [Upsample Factor] of a pixel.')
-
-
-def registration_pname(params):
-    """Text shown in the dropdown value when selecting registration parameters."""
-    return f"""
-method={params['registration_method']}
-base_round={params['registration_base_round']}
-upsample_factor={params['registration_upsample_factor']}
-"""
 
 
 @PROCESSING_BP.route('/registration_params', methods=['GET', 'POST'])

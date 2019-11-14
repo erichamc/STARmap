@@ -25,6 +25,7 @@ def create_payload(layers):
     for layer in layers:
         path = layer['path']
         shader_type = layer['shader']
+        shader_scale = layer.get('shader_scale', 1.0)
         info_file = '%s/info' % layer['path']
 
         if path.startswith('gs://'):
@@ -42,7 +43,7 @@ def create_payload(layers):
 
         if shader_type == Shader.COLORMAP_JET:
             quantiles = info.get('quantiles')
-            layer_config['shader'] = create_colormap_jet_shader(quantiles[0][0], quantiles[-1][0])
+            layer_config['shader'] = create_colormap_jet_shader(quantiles[0][0], quantiles[-1][0], shader_scale)
         elif shader_type == Shader.MULTI_CHANNEL:
             quantiles = info.get('quantiles')
             if quantiles:
@@ -56,12 +57,12 @@ def create_payload(layers):
     return payload
 
 
-def create_colormap_jet_shader(lo, hi):
+def create_colormap_jet_shader(lo, hi, scale):
     """Create fragment shader code for rendering single-channel images with colorjet mapping."""
     return f"""
 void main () {{
   float norm = (float(getDataValue().value) - {lo:.2f}) / {hi:.2f};
-  emitRGB(colormapJet(norm));
+  emitRGB(colormapJet(norm) / {scale:.2f});
 }}
 """
 

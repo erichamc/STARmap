@@ -9,7 +9,11 @@ import mahotas
 import numpy as np
 import pandas as pd
 from scipy import ndimage
-from skimage import exposure, feature, filters, morphology
+from skimage import draw, exposure, feature, filters, morphology
+
+
+class CellSegmentationError(Exception):
+    pass
 
 
 def run(data, voxel_size_zyx_nm, watershed_params):
@@ -133,8 +137,22 @@ def calculate_stats(image, segmentation, min_pixel_count):
     return segmentation_stats
 
 
+def cellbody_segmentation(nuclei_labels, voxel_size_nm, param_dct):
+    if param_dct['cellbody_seg_method'] != 'constant_dilation':
+        raise CellSegmentationError('Cannot segment cell bodies with method %s' % param_dct['cellbody_seg_method'])
+
+    dilation = param_dct['cellbody_seg_dilation_size_nm'] / voxel_size_nm
+    logging.info('Dilation footprint size: %s/%s = %s', param_dct['cellbody_seg_dilation_size_nm'], voxel_size_nm,
+                 dilation)
+    footprint = draw.ellipsoid(*dilation)
+    footprint = footprint[1:-1, 1:-1, 1:-1]  # Get rid of zero padding that skimage.draw includes
+    return cell_body_via_constant_dilation(nuclei_labels, footprint)
+
+
 def cell_body_via_constant_dilation(nuclei_labels, footprint):
     """Dilate a labelled segmentation image to determined the cell body.  Any overlapping regions are considered background."""
+    logging.info('Detecting cell bodies with constant dilation footprint')
+
     nuclei_labels = da.from_array(nuclei_labels, chunks=512)
 
     # Use maximum filter on labels to create a dilated image in which the maximum label "wins" in contested regions.
