@@ -37,21 +37,28 @@
         </dl>
     </div>
     <div>
-        <table class="table table-bordered">
-            <caption>Round Metadata</caption>
+        {% set chn_md = coll_full.image_collection.channel_metadata %}
+        {% set ncols = chn_md.shape[1] %}
+        <table class="table table-bordered text-center">
+            <caption>Channel Metadata</caption>
             <thead class="thead-light">
                 <tr>
-                    <th>Round</th>
-                    <th>Channel</th>
-                    <th>Description</th>
+                    <th rowspan="2">Round</th>
+                    <th colspan="{{ ncols }}">Channel</th>
+                </tr>
+                <tr>
+                    {% for c in range(ncols) %}
+                    <td>{{ c }}</td>
+                    {% endfor %}
                 </tr>
             </thead>
             <tbody>
-                {% for chn_md in coll_full.image_collection.channel_metadata %}
+                {% for round in chn_md %}
                 <tr>
-                    <td>{{ chn_md.round }}</td>
-                    <td>{{ chn_md.channel }}</td>
-                    <td>{{ chn_md.channel_description }}</td>
+                    <td>{{ loop.index0 }}</td>
+                    {% for channel_description in round %}
+                    <td>{{ channel_description }}</td>
+                    {% endfor %}
                 </tr>
                 {% endfor %}
             </tbody>

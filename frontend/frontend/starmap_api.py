@@ -28,8 +28,10 @@ def collection_get_full(collection_name):
     if len(img_coll_md) == 1:
         img_coll_dct.update(img_coll_md[0])
 
-    chn_md = (ImageCollectionMetadata.RoundMetadata & restrict).fetch(order_by=['round', 'channel'], as_dict=True)
-    img_coll_dct['channel_metadata'] = chn_md
+    chn_md_df = (ImageCollectionMetadata.RoundMetadata & restrict).fetch(order_by=['round', 'channel'], format='frame')
+    chn_md_df.index = chn_md_df.index.droplevel(0)
+    chn_md_df = chn_md_df.unstack()['channel_description']
+    img_coll_dct['channel_metadata'] = chn_md_df.to_numpy()
 
     rnd_fetch = (Join.create(AcquisitionRound(), StitchedRound(), keep_all_rows=True) & restrict).fetch(
         order_by='round', as_dict=True)
