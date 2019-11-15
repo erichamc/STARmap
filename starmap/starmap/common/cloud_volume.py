@@ -6,6 +6,7 @@ import time
 
 import cloudvolume
 import numpy as np
+from scipy import stats
 from skimage.external import tifffile
 import tinybrain
 
@@ -14,7 +15,7 @@ from starmap.common import os_lib
 DEFAULT_OFFSET_ZYX = (0, 0, 0)
 DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
-QUANTILE_SAMPLES = 100000
+QUANTILE_SAMPLES = 1000 * 1000
 COMPRESS = None  # Default is gzip.  Set False for no compression
 PARALLEL = 1  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
 
@@ -137,6 +138,7 @@ def create(raw_data_czyx,
     samples = [np.random.choice(c.ravel(), QUANTILE_SAMPLES) for c in raw_data_czyx]
     # Transpose to arrive at same format as normal quantile call
     quantiles = np.array([np.quantile(s, q_list) for s in samples]).T
+    _, sigma_clip_lo, sigma_clip_hi = stats.sigmaclip(samples)
 
     # Swap axes.  Cloud volume expects x, y, z, c
     logging.info('Transposing data')
@@ -169,6 +171,7 @@ def create(raw_data_czyx,
         max_mip=max_mip,
     )
     info['quantiles'] = quantiles.tolist()
+    info['sigma_clip'] = [sigma_clip_lo, sigma_clip_hi]
 
     if output_dir.startswith('/'):
         output_dir = f'file://{output_dir}'
