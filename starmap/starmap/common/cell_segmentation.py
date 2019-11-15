@@ -209,8 +209,10 @@ def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
     return pd.concat(df_list).set_index(['segment_label', 'channel'])
 
 
-def cellbody_scale_labels(labels, stats_df):
-    num_channels = stats_df.index.unique(level='channel').max() + 1
+def cellbody_scale_labels(labels, series):
+    num_channels = series.index.unique(level='channel').max() + 1
     shape = [num_channels] + list(labels.shape)
-    result = np.zeros(shape, dtype=np.int)
+    result = np.zeros(shape)
+    for (label, chn), value in series.items():
+        result[chn][labels == label] = value
     return result

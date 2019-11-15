@@ -561,7 +561,7 @@ class CellBodySegAna(dj.Computed):
         reg_vol = cloud_volume.read_from_path(reg_path)
 
         cellbody_stats_df = cell_segmentation.cell_body_analyze(reg_vol, cell_vol, dapi_channel, params)
-        cellbody_labels = cell_segmentation.scale_labels(nuc_vol, cellbody_stats_df)
+        cellbody_labels = cell_segmentation.scale_labels(nuc_vol, cellbody_stats_df['cellbody_pixel_count'])
 
         cloud_volume.create(cellbody_labels, voxel_size_zyx_nm, path, dset_name)
         key['cellbody_seg_ana_path'] = path

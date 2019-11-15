@@ -144,17 +144,22 @@ def test_cell_body_seg_ana_count_sig_pixels():
 
 
 def test_cellbody_scale_labels():
-    labels = np.zeros(100, dtype=np.int)
-    labels[10:15] = 1
-    labels[50:52] = 2
+    labels = np.zeros(10, dtype=np.int)
+    labels[1:4] = 1
+    labels[8:9] = 2
     stats_df = pd.DataFrame({
         'segment_label': [1, 2, 1, 2],
         'channel': [1, 1, 2, 2],
         'cellbody_pixel_count': [3., 2., 1., 2.],
-        'cellbody_pixel_sum': [60., 80., 20., 80.],
     })
-    stats_df = stats_df.set_index(['segment_label', 'channel'])
-    actual = cell_segmentation.cellbody_scale_labels(labels, stats_df)
+    stats = stats_df.set_index(['segment_label', 'channel'])['cellbody_pixel_count']
+    actual = cell_segmentation.cellbody_scale_labels(labels, stats)
 
-    expected = np.zeros((3, 100), dtype=np.int)
+    expected = np.zeros((3, 10))
+
+    expected[1][labels == 1] = 3
+    expected[1][labels == 2] = 2
+    expected[2][labels == 1] = 1
+    expected[2][labels == 2] = 2
+
     np.testing.assert_equal(actual, expected)
