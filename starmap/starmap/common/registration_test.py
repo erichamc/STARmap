@@ -23,6 +23,23 @@ def test_register_rounds():
     np.testing.assert_allclose(base_data, registered_data[0], atol=0.1)
     np.testing.assert_allclose(base_data, registered_data[1], atol=0.1)
 
+def test_shift_zyx():
+    """Simple test to verify basic functionality."""
+    data = np.arange(2*1024*1024).reshape((1, 2, 1024, 1024))
+    actual = registration.shift_zyx(data, np.array((1, -1, 1)))
+    expected = np.array([
+        [[0, 0, 0, 0, 0],
+         [0, 0, 0, 0, 0],
+         [0, 0, 0, 0, 0],
+         [0, 0, 0, 0, 0],
+         [0, 0, 0, 0, 0]],
+        [[0, 1024, 1025, 1026, 1027],
+         [0, 2048, 2049, 2050, 2051],
+         [0, 3072, 3073, 3074, 3075],
+         [0, 4096, 4097, 4098, 4099],
+         [0, 5120, 5121, 5122, 5123]],
+    ])
+    np.testing.assert_equal(actual[0, :, :5, :5], expected)
 
 def test_equalize():
     """Simple test to verify basic functionality."""

@@ -1,5 +1,6 @@
 """Methods for registration of STARmap FOVs, both across rounds and across channels."""
 import logging
+import math
 
 import dask.array as da
 import numpy as np
@@ -10,16 +11,47 @@ from skimage import exposure
 from skimage import feature
 
 
+class RegistrationError(Exception):
+    pass
+
+
 def register_volume_to_dapi(dapi_base_data, data, dapi_channel, upsample_factor=10):
     logging.info('Starting registration')
     reg_shift, error, diffphase = feature.register_translation(dapi_base_data,
                                                                data[dapi_channel],
                                                                upsample_factor=upsample_factor)
-    logging.info('Shifting image by %s', reg_shift)
-    full_shift = [0.] + list(reg_shift)  # Shift 4-d volume with no shift in channel dimension
-    registered_data = ndimage.shift(data, full_shift)
+    registered_data = shift_zyx(data, reg_shift)
     logging.info('Registration complete')
     return reg_shift, error, diffphase, registered_data
+
+
+def shift_zyx(data, shift):
+    """Shift each channel of the data using ndimage.shift."""
+    logging.info('Shifting image by %s', shift)
+
+    # Using dask array for parallel computation.
+    arr = da.from_array(data, chunks=(1, 64, 512, 512))  # Chunks should be single-channel
+
+    def _shift(chunk):
+        """Shift a single chunk, first squeezing out the channel dimension."""
+        if chunk.shape[0] != 1:
+            raise RegistrationError('Chunks should be single-channel, but shape is: %s' % chunk.shape)
+        chunk = np.squeeze(chunk, axis=0)
+        chunk = ndimage.shift(chunk, shift)
+        return np.expand_dims(chunk, axis=0)
+
+    # Depth is the padding from neighboring chunks to add when doing overlapping calculations.
+    def get_depth(value):
+        if value < 0:
+            return 0, math.ceil(abs(value))
+        return math.ceil(value), 0
+    # +1 is because shift is 3d, but our data is 4d because it includes channel
+    depth = {i+1: get_depth(v) for i, v in enumerate(shift)}
+
+    # Boundary must be 'none' when using asymmetric depth.  Edge pixels shifted in will
+    # be set to 0, including pixels interpolated from those shifted in.
+    result = arr.map_overlap(_shift, depth=depth, boundary='none', dtype=arr.dtype)
+    return result.compute()
 
 
 def register(data, chn_base):
