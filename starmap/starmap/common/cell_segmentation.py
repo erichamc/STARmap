@@ -211,7 +211,7 @@ def cellbody_scale_labels(labels, series):
 
     def _scale_labels(chunk):
         shape = [num_channels] + list(chunk.shape)
-        result = np.zeros(shape)
+        result = np.zeros(shape, dtype=np.float32)
         unique_labels = desired_labels.intersection(np.unique(chunk))
 
         for label in unique_labels:
@@ -221,5 +221,5 @@ def cellbody_scale_labels(labels, series):
         return result
 
     arr = da.from_array(labels, chunks=128)
-    arr = arr.map_blocks(_scale_labels, new_axis=0, dtype=np.float)
+    arr = arr.map_blocks(_scale_labels, new_axis=0)
     return arr.compute()
