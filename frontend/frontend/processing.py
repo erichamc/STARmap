@@ -50,7 +50,7 @@ def processing_viewer_redirect(processing_id):
         rnd = entity['round']
         layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:03}-cellbodysegviz'
         layer_path = entity['cellbody_seg_ana_viz_path']
-        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     payload = cloud_config.create_payload(layers)
