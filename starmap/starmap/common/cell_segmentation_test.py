@@ -114,3 +114,47 @@ def test_cell_body_via_constant_dilation_overlap_neighbors():
     actual = cell_segmentation.cell_body_via_constant_dilation(data, footprint)
     expected = np.array([[0, 0, 0, 0, 0], [0, 0, 1, 2, 0], [0, 1, 0, 0, 2], [0, 0, 1, 2, 0], [0, 0, 0, 0, 0]])
     np.testing.assert_array_equal(actual, expected)
+
+
+def test_cell_body_seg_ana_count_sig_pixels():
+    params = {'cellbody_seg_ana_method': 'count_sig_pixels'}
+
+    labels = np.zeros(100, dtype=np.int)
+    labels[10:15] = 1
+    labels[50:52] = 2
+
+    data = np.full((3, 100), 100.0)
+    data[1, 12:15] += 20  # Label overlap of 3 pixels
+    data[1, 49:54] += 40  # Label overlap of 2 pixels
+    data[2, 9:11] += 20  # Label overlap of 1 pixels
+    data[2, 50:52] += 40  # Label overlap of 2 pixels
+
+    actual = cell_segmentation.cellbody_seg_ana(data, labels, 0, params)
+
+    expected = pd.DataFrame({
+        'segment_label': [1, 2, 1, 2],
+        'channel': [1, 1, 2, 2],
+        'cellbody_pixel_count': [3., 2., 1., 2.],
+        'cellbody_pixel_sum': [60., 80., 20., 80.],
+    })
+    expected = expected.set_index(['segment_label', 'channel'])
+
+    # Setting check_like means the order of index/columns is irrelevant.
+    pd.testing.assert_frame_equal(actual, expected, check_like=True)
+
+
+def test_cellbody_scale_labels():
+    labels = np.zeros(100, dtype=np.int)
+    labels[10:15] = 1
+    labels[50:52] = 2
+    stats_df = pd.DataFrame({
+        'segment_label': [1, 2, 1, 2],
+        'channel': [1, 1, 2, 2],
+        'cellbody_pixel_count': [3., 2., 1., 2.],
+        'cellbody_pixel_sum': [60., 80., 20., 80.],
+    })
+    stats_df = stats_df.set_index(['segment_label', 'channel'])
+    actual = cell_segmentation.cellbody_scale_labels(labels, stats_df)
+
+    expected = np.zeros((3, 100), dtype=np.int)
+    np.testing.assert_equal(actual, expected)

@@ -15,6 +15,7 @@ dj.config["enable_python_native_blobs"] = True
 
 STITCHED_DIR = 'stitched'  # Where within the data directory to store stitched images,
 CLOUD_VOLUME_DIR = 'cloud_volume'
+MAX_ROWS_TO_INSERT = 500
 
 SCHEMA = dj.schema('dev_starmap', locals())
 
@@ -413,9 +414,8 @@ class NucSegAna(dj.Computed):
 
         self.insert1(key)
 
-        num_chunks = 500
-        for index in range(0, segmentation_stats_df.shape[0], num_chunks):
-            df_chunk = segmentation_stats_df[index:index + num_chunks]
+        for index in range(0, segmentation_stats_df.shape[0], MAX_ROWS_TO_INSERT):
+            df_chunk = segmentation_stats_df[index:index + MAX_ROWS_TO_INSERT]
             self.NucSegDetails().insert(df_chunk)
 
 
@@ -499,6 +499,83 @@ class RegisteredRound(dj.Computed):
         key['registration_diffphase'] = diffphase
         key['registered_round_path'] = path
         self.insert1(key)
+
+
+@SCHEMA
+class CellBodySegAnaParams(dj.Manual):
+    """Parameters governing how cell body analysis is performed."""
+    definition = """
+    cellbody_seg_ana_params_id: int auto_increment
+    ---
+    cellbody_seg_ana_method: varchar(32)
+
+    cellbody_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+
+@SCHEMA
+class CellBodySegAna(dj.Computed):
+    """"""
+    definition = """
+    -> NucSeg
+    -> CellBodySeg
+    -> RegisteredRound
+    -> CellBodySegAnaParams
+    ---
+    cellbody_seg_ana_path: varchar(1024)
+    cellbody_seg_ana_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+    class CellBodyDetails(dj.Part):
+        """Pixels per cell body."""
+        definition = """
+        -> master
+        segment_label: int
+        channel: int
+        ---
+        cellbody_pixel_count: int
+        cellbody_pixel_sum: int
+        """
+
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
+
+    def make(self, key):
+        dset_name, path, _ = dset_info('cellbody_seg_ana', key)
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
+
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
+                                                                   'voxel_size_x_nm')
+        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+
+        params = params_fetch(CellBodySegAnaParams, key)
+
+        nuc_path = (NucSeg & key).fetch1('nuc_seg_path')
+        cell_path = (CellBodySeg & key).fetch1('cellbody_seg_path')
+        reg_path = (RegisteredRound & key).fetch1('registered_round_path')
+
+        nuc_vol = cloud_volume.read_channel_from_path(nuc_path, 0)
+        cell_vol = cloud_volume.read_channel_from_path(cell_path, 0)
+        reg_vol = cloud_volume.read_from_path(reg_path)
+
+        cellbody_stats_df = cell_segmentation.cell_body_analyze(reg_vol, cell_vol, dapi_channel, params)
+        cellbody_labels = cell_segmentation.scale_labels(nuc_vol, cellbody_stats_df)
+
+        cloud_volume.create(cellbody_labels, voxel_size_zyx_nm, path, dset_name)
+        key['cellbody_seg_ana_path'] = path
+
+        self.insert1(key)
+
+        # Add primary key values to the Dataframe, and set its index to match table index.
+        for key_name, value in key.items():
+            cellbody_stats_df[key_name] = value
+        cellbody_stats_df.set_index(self.NucSegDetails.primary_key, inplace=True)
+
+        for index in range(0, cellbody_stats_df.shape[0], MAX_ROWS_TO_INSERT):
+            df_chunk = cellbody_stats_df[index:index + MAX_ROWS_TO_INSERT]
+            self.NucSegDetails().insert(df_chunk)
 
 
 @SCHEMA

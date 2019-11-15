@@ -8,8 +8,10 @@ import edt
 import mahotas
 import numpy as np
 import pandas as pd
-from scipy import ndimage
+from scipy import ndimage, stats
 from skimage import draw, exposure, feature, filters, morphology
+
+CELL_BODY_BG_SAMPLES = 1000 * 1000
 
 
 class CellSegmentationError(Exception):
@@ -171,3 +173,44 @@ def cell_body_via_constant_dilation(nuclei_labels, footprint):
     result = da.where(nuclei_labels != 0, 0, labels_minmax)
 
     return result.compute()
+
+
+def cellbody_seg_ana(data, labels, channel_skip, params):
+    if params['cellbody_seg_ana_method'] != 'count_sig_pixels':
+        raise CellSegmentationError('Do not understand cell body analysis method: %s' %
+                                    params['cellbody_seg_ana_method'])
+    return cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip)
+
+
+def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
+    bincount = np.bincount(labels.ravel())
+    bincount[0] = 0  # Do not do any work for background pixels.  pylint: disable=unsupported-assignment-operation
+    labels_of_interest = np.nonzero(bincount > 0)  # Ignore small regions
+    labels_of_interest = labels_of_interest[0]  # Convert 1-item tuple to single item.
+
+    df_list = []
+    for chn, chn_data in enumerate(data):
+        if chn != channel_skip:
+            samples = np.random.choice(chn_data.ravel(), size=CELL_BODY_BG_SAMPLES)
+            _, critlower, critupper = stats.sigmaclip(samples)
+
+            mean = (critlower + critupper) / 2.0
+            sums = ndimage.measurements.sum(chn_data - mean, labels, labels_of_interest)
+
+            chn_mask = chn_data > critupper
+            counts = ndimage.measurements.sum(chn_mask, labels, labels_of_interest)
+
+            chn_df = pd.DataFrame(labels_of_interest, columns=['segment_label'])
+            chn_df['channel'] = chn
+            chn_df['cellbody_pixel_sum'] = sums
+            chn_df['cellbody_pixel_count'] = counts
+            df_list.append(chn_df)
+
+    return pd.concat(df_list).set_index(['segment_label', 'channel'])
+
+
+def cellbody_scale_labels(labels, stats_df):
+    num_channels = stats_df.index.unique(level='channel').max() + 1
+    shape = [num_channels] + list(labels.shape)
+    result = np.zeros(shape, dtype=np.int)
+    return result
