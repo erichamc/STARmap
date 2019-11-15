@@ -56,6 +56,8 @@ def params_fetch(table, key):
     """
     param_list = [a for a in table.heading.secondary_attributes if not a.endswith('_ts')]
     fetch = (table & key).fetch1(*param_list)
+    if len(param_list) == 1:  # fetch1 returns value if one attribute requested, otherwise list
+        fetch = [fetch]
     return dict(zip(param_list, fetch))
 
 
@@ -197,6 +199,8 @@ class StitchingParams(dj.Manual):
     stitching_max_displacement_z: int
 
     stitching_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (stitching_max_displacement_x, stitching_max_displacement_y, stitching_max_displacement_z)
     """
 
 
@@ -258,6 +262,8 @@ class NucSegParams(dj.Manual):
     watershed_connectivity_nm: int
 
     nuc_seg_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (watershed_filter_size_nm, watershed_smoothing_size_nm, watershed_fill_radius_nm, watershed_local_max_footprint_nm, watershed_connectivity_nm)
     """
 
 
@@ -315,6 +321,8 @@ class CellBodySegParams(dj.Manual):
     cellbody_seg_dilation_size_nm: int
 
     cellbody_seg_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (cellbody_seg_method, cellbody_seg_dilation_size_nm)
     """
 
 
@@ -365,6 +373,8 @@ class NucSegAnaParams(dj.Manual):
     nuc_seg_ana_min_pixel_count: int
 
     nuc_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (nuc_seg_ana_min_pixel_count)
     """
 
 
@@ -429,6 +439,8 @@ class RegistrationParams(dj.Manual):
     registration_base_round: int
     registration_upsample_factor: int
     registration_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (registration_method, registration_base_round, registration_upsample_factor)
     """
 
 
@@ -510,6 +522,8 @@ class CellBodySegAnaParams(dj.Manual):
     cellbody_seg_ana_method: varchar(32)
 
     cellbody_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (cellbody_seg_ana_method)
     """
 
 
@@ -517,12 +531,10 @@ class CellBodySegAnaParams(dj.Manual):
 class CellBodySegAna(dj.Computed):
     """"""
     definition = """
-    -> NucSeg
     -> CellBodySeg
     -> RegisteredRound
     -> CellBodySegAnaParams
     ---
-    cellbody_seg_ana_path: varchar(1024)
     cellbody_seg_ana_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -533,8 +545,8 @@ class CellBodySegAna(dj.Computed):
         segment_label: int
         channel: int
         ---
-        cellbody_pixel_count: int
-        cellbody_pixel_sum: int
+        cellbody_pixel_count: float
+        cellbody_pixel_sum: float
         """
 
     @property
@@ -543,39 +555,84 @@ class CellBodySegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dset_name, path, _ = dset_info('cellbody_seg_ana', key)
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
-
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
-
-        params = params_fetch(CellBodySegAnaParams, key)
-
-        nuc_path = (NucSeg & key).fetch1('nuc_seg_path')
         cell_path = (CellBodySeg & key).fetch1('cellbody_seg_path')
         reg_path = (RegisteredRound & key).fetch1('registered_round_path')
 
-        nuc_vol = cloud_volume.read_channel_from_path(nuc_path, 0)
-        cell_vol = cloud_volume.read_channel_from_path(cell_path, 0)
         reg_vol = cloud_volume.read_from_path(reg_path)
+        cell_vol = cloud_volume.read_channel_from_path(cell_path, 0)
 
-        cellbody_stats_df = cell_segmentation.cell_body_analyze(reg_vol, cell_vol, dapi_channel, params)
-        cellbody_labels = cell_segmentation.scale_labels(nuc_vol, cellbody_stats_df['cellbody_pixel_count'])
-
-        cloud_volume.create(cellbody_labels, voxel_size_zyx_nm, path, dset_name)
-        key['cellbody_seg_ana_path'] = path
+        cellbody_stats_df = cell_segmentation.cellbody_seg_ana_count_sig_pixels(reg_vol, cell_vol, dapi_channel)
 
         self.insert1(key)
 
         # Add primary key values to the Dataframe, and set its index to match table index.
         for key_name, value in key.items():
             cellbody_stats_df[key_name] = value
-        cellbody_stats_df.set_index(self.NucSegDetails.primary_key, inplace=True)
+        cellbody_stats_df.reset_index().set_index(self.CellBodyDetails.primary_key, inplace=True)
 
         for index in range(0, cellbody_stats_df.shape[0], MAX_ROWS_TO_INSERT):
             df_chunk = cellbody_stats_df[index:index + MAX_ROWS_TO_INSERT]
-            self.NucSegDetails().insert(df_chunk)
+            self.CellBodyDetails.insert(df_chunk)
+
+
+@SCHEMA
+class CellBodySegAnaVizParams(dj.Manual):
+    """Parameters governing how cell body analysis is performed."""
+    definition = """
+    cellbody_seg_ana_viz_params_id: int auto_increment
+    ---
+    cellbody_seg_ana_viz_method: varchar(32)
+
+    cellbody_seg_ana_viz_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (cellbody_seg_ana_viz_method)
+    """
+
+
+@SCHEMA
+class CellBodySegAnaViz(dj.Computed):
+    """"""
+    definition = """
+    -> NucSeg
+    -> CellBodySegAna
+    -> CellBodySegAnaVizParams
+    ---
+    cellbody_seg_ana_viz_path: varchar(1024)
+    cellbody_seg_ana_viz_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
+
+    def make(self, key):
+        dset_name, path, _ = dset_info('cellbody_seg_ana_viz', key)
+
+        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
+                                                                   'voxel_size_x_nm')
+        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+
+        method = (CellBodySegAnaVizParams & key).fetch1('cellbody_seg_ana_viz_method')
+
+        query = CellBodySegAna.CellBodyDetails & key
+        query = query & f'{method} > 0'
+        stats_df = query.fetch(format='frame')
+
+        levels_to_remove = list(set(stats_df.index.names) - {'segment_label', 'channel'})
+        stats_df = stats_df.droplevel(levels_to_remove)
+        series = stats_df[method]
+
+        nuc_path = (NucSeg & key).fetch1('nuc_seg_path')
+        nuc_labels = cloud_volume.read_channel_from_path(nuc_path, 0)
+
+        cellbody_labels = cell_segmentation.cellbody_scale_labels(nuc_labels, series)
+
+        cloud_volume.create(cellbody_labels, voxel_size_zyx_nm, path, dset_name)
+
+        key['cellbody_seg_ana_viz_path'] = path
+        self.insert1(key)
 
 
 @SCHEMA
@@ -616,12 +673,14 @@ class Processing(dj.Manual):
     processing_id: int auto_increment
     ---
     -> ImageCollection
-    -> [nullable] StitchingParams
-    -> [nullable] NucSegParams
-    -> [nullable] NucSegAnaParams
-    -> [nullable] RegistrationParams
-    -> [nullable] CellBodySegParams
+    -> StitchingParams
+    -> NucSegParams
+    -> NucSegAnaParams
+    -> RegistrationParams
+    -> CellBodySegParams
+    -> CellBodySegAnaParams
+    -> CellBodySegAnaVizParams
 
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, stitching_params_id, nuc_seg_params_id, nuc_seg_ana_params_id, registration_params_id, cellbody_seg_params_id)
+    unique index (collection_name, stitching_params_id, nuc_seg_params_id, nuc_seg_ana_params_id, registration_params_id, cellbody_seg_params_id, cellbody_seg_ana_params_id, cellbody_seg_ana_viz_params_id)
     """

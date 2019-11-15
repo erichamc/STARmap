@@ -58,15 +58,14 @@ def image_collection(collection_name):
                                                       fov=fov_dct['fov'])
     proc_list = coll_dct_full['processing_list']
     for proc_dct in proc_list:
-        proc_dct['cloud_volume_url'] = url_for('image_collections.processing_viewer_redirect',
-                                               collection_name=coll_dct_full['image_collection']['collection_name'],
+        proc_dct['cloud_volume_url'] = url_for('processing.processing_viewer_redirect',
                                                processing_id=proc_dct['processing_id'])
 
     return render_template('image_collection.html', coll_full=coll_dct_full)
 
 
-@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/', defaults={'fov': None})
-@IMAGE_COLL_BP.route('/view/<string:collection_name>/<int:rnd>/<int:fov>')
+@IMAGE_COLL_BP.route('<string:collection_name>/<int:rnd>/view', defaults={'fov': None})
+@IMAGE_COLL_BP.route('<string:collection_name>/<int:rnd>/<int:fov>/view')
 def image_viewer_redirect(collection_name, rnd, fov):
     """Endpoint to redirect to the cloud viewer for a given FOV."""
     if fov is not None:
@@ -80,42 +79,6 @@ def image_viewer_redirect(collection_name, rnd, fov):
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
     layers = [{'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL}]
-    payload = cloud_config.create_payload(layers)
-    url = '%s/#!%s' % (viewer_ip, payload)
-    return redirect(url)
-
-
-@IMAGE_COLL_BP.route('/processing/view/<string:collection_name>/<int:processing_id>')
-def processing_viewer_redirect(collection_name, processing_id):
-    """Endpoint to redirect to the cloud viewer for a specific processing."""
-    layers = []
-
-    registered_volumes = starmap_api.registered_cloud_volume_get(collection_name, processing_id)
-    for coll_cloud_volume in registered_volumes:
-        rnd = coll_cloud_volume['round']
-        layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:003}-registered'
-        layer_path = coll_cloud_volume['registered_round_path']
-        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
-
-    nuclei_seg_cloud_volume = starmap_api.nuclei_seg_cloud_volume_get(collection_name, processing_id)
-    if nuclei_seg_cloud_volume:
-        layer_name = f'{collection_name}-proc{processing_id:03}-nucseg'
-        layer_path = nuclei_seg_cloud_volume['nuc_seg_path']
-        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
-
-    cellbody_seg_volume = starmap_api.cellbody_seg_cloud_volume_get(collection_name, processing_id)
-    if cellbody_seg_volume:
-        print(cellbody_seg_volume)
-        layer_name = f'{collection_name}-proc{processing_id:03}-cellbodyseg'
-        layer_path = cellbody_seg_volume['cellbody_seg_path']
-        layers.append({
-            'name': layer_name,
-            'path': layer_path,
-            'shader': cloud_config.Shader.COLORMAP_JET,
-            'shader_scale': 2.0
-        })
-
-    viewer_ip = starmap_api.env_param_get('viewer_ip')
     payload = cloud_config.create_payload(layers)
     url = '%s/#!%s' % (viewer_ip, payload)
     return redirect(url)

@@ -1,14 +1,61 @@
 """Endpoints related to pipeline parameterization."""
 
 import prodict  # pylint: disable=syntax-error
-from flask import Blueprint, jsonify, render_template, request
+from flask import Blueprint, jsonify, redirect, render_template, request
 from flask_wtf import FlaskForm
 from wtforms import IntegerField, SelectField
 from wtforms.validators import DataRequired, InputRequired, NumberRange
 
+import cloud_config
 import starmap_api
 
 PROCESSING_BP = Blueprint('processing', __name__)
+
+
+@PROCESSING_BP.route('/<int:processing_id>/view')
+def processing_viewer_redirect(processing_id):
+    """Endpoint to redirect to the cloud viewer for a specific processing."""
+    layers = []
+
+    entities = starmap_api.registered_get(processing_id)
+    for entity in entities:
+        collection_name = entity['collection_name']
+        rnd = entity['round']
+        layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:03}-reg'
+        layer_path = entity['registered_round_path']
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
+
+    entity = starmap_api.nuclei_seg_get(processing_id)
+    if entity:
+        collection_name = entity['collection_name']
+        layer_name = f'{collection_name}-proc{processing_id:03}-nucseg'
+        layer_path = entity['nuc_seg_path']
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+
+    entity = starmap_api.cellbody_seg_get(processing_id)
+    if entity:
+        collection_name = entity['collection_name']
+        layer_name = f'{collection_name}-proc{processing_id:03}-cellbodyseg'
+        layer_path = entity['cellbody_seg_path']
+        layers.append({
+            'name': layer_name,
+            'path': layer_path,
+            'shader': cloud_config.Shader.COLORMAP_JET,
+            'shader_scale': 2.0
+        })
+
+    entities = starmap_api.cellbody_seg_ana_viz_get(processing_id)
+    for entity in entities:
+        collection_name = entity['collection_name']
+        rnd = entity['round']
+        layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:03}-cellbodysegviz'
+        layer_path = entity['cellbody_seg_ana_viz_path']
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+
+    viewer_ip = starmap_api.env_param_get('viewer_ip')
+    payload = cloud_config.create_payload(layers)
+    url = '%s/#!%s' % (viewer_ip, payload)
+    return redirect(url)
 
 
 class ProcessingForm(FlaskForm):
@@ -18,33 +65,31 @@ class ProcessingForm(FlaskForm):
     registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
     nuc_seg_params_id = SelectField('Nuclei Segmentation Params', coerce=int)
     nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
-    cellbody_seg_params_id = SelectField('CellBody Segmentation Analysis Params', coerce=int)
+    cellbody_seg_params_id = SelectField('CellBody Segmentation Params', coerce=int)
+    cellbody_seg_ana_params_id = SelectField('CellBody Segmentation Analysis Params', coerce=int)
+    cellbody_seg_ana_viz_params_id = SelectField('CellBody Segmentation Analysis Viz Params', coerce=int)
 
 
 @PROCESSING_BP.route('/', methods=['GET', 'POST'])
 def processings():
     """Endpoint for showing processing details."""
-    form = ProcessingForm()
-
     # Dropdown name given for a set of stitching parameters.
     pname = lambda params: '\n'.join('%s=%s' % (key, val) for key, val in params.items())
 
+    def param_choices(table_name):
+        key_name = f'{table_name}_params_id'
+        return [(p[key_name], pname(p)) for p in starmap_api.params_list(table_name)]
+
+    form = ProcessingForm()
     form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
 
-    form.stitching_params_id.choices = [(p['stitching_params_id'], pname(p))
-                                        for p in starmap_api.stitching_params_list()]
-
-    form.registration_params_id.choices = [(p['registration_params_id'], pname(p))
-                                           for p in starmap_api.registration_params_list()]
-
-    form.nuc_seg_params_id.choices = [(p['nuc_seg_params_id'], pname(p))
-                                      for p in starmap_api.nuclei_segmentation_params_list()]
-
-    form.nuc_seg_ana_params_id.choices = [(p['nuc_seg_ana_params_id'], pname(p))
-                                          for p in starmap_api.nuclei_segmentation_analysis_params_list()]
-
-    form.cellbody_seg_params_id.choices = [(p['cellbody_seg_params_id'], pname(p))
-                                           for p in starmap_api.cellbody_segmentation_params_list()]
+    form.stitching_params_id.choices = param_choices('stitching')
+    form.registration_params_id.choices = param_choices('registration')
+    form.nuc_seg_params_id.choices = param_choices('nuc_seg')
+    form.nuc_seg_ana_params_id.choices = param_choices('nuc_seg_ana')
+    form.cellbody_seg_params_id.choices = param_choices('cellbody_seg')
+    form.cellbody_seg_ana_params_id.choices = param_choices('cellbody_seg_ana')
+    form.cellbody_seg_ana_viz_params_id.choices = param_choices('cellbody_seg_ana_viz')
 
     if request.method == 'POST':
         if not form.validate_on_submit():
@@ -73,8 +118,8 @@ def stitching_params():
             return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.stitching_params_insert(data)
-    param_list = starmap_api.stitching_params_list()
+        starmap_api.params_insert('stitching', data)
+    param_list = starmap_api.params_list('stitching')
     return render_template('stitching_params.html', param_list=param_list, form=form)
 
 
@@ -109,8 +154,8 @@ def nuclei_segmentation_params():
             return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.nuclei_segmentation_params_insert(data)
-    param_list = starmap_api.nuclei_segmentation_params_list()
+        starmap_api.params_insert('nuc_seg', data)
+    param_list = starmap_api.params_list('nuc_seg')
     return render_template('nuclei_seg_params.html', param_list=param_list, form=form)
 
 
@@ -131,8 +176,8 @@ def nuclei_segmentation_analysis_params():
             return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.nuclei_segmentation_analysis_params_insert(data)
-    param_list = starmap_api.nuclei_segmentation_analysis_params_list()
+        starmap_api.params_insert('nuc_seg_ana', data)
+    param_list = starmap_api.params_list('nuc_seg_ana')
     return render_template('nuclei_seg_analysis_params.html', param_list=param_list, form=form)
 
 
@@ -147,16 +192,63 @@ class CellBodySegmentationForm(FlaskForm):
 
 @PROCESSING_BP.route('/cellbody_segmentation_params', methods=['GET', 'POST'])
 def cellbody_segmentation_params():
-    """Endpoint for viewing and adding parameters for nuclei segmentation algorithms."""
+    """Endpoint for viewing and adding parameters for cell body segmentation algorithms."""
     form = CellBodySegmentationForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
             return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.cellbody_segmentation_params_insert(data)
-    param_list = starmap_api.cellbody_segmentation_params_list()
+        starmap_api.params_insert('cellbody_seg', data)
+    param_list = starmap_api.params_list('cellbody_seg')
     return render_template('cellbody_seg_params.html', param_list=param_list, form=form)
+
+
+class CellBodySegmentationAnalysisForm(FlaskForm):
+    """Creating/Modify parameter sets for cell body segmentation analysis algorithms."""
+    cellbody_seg_ana_method = SelectField('Method',
+                                          validators=[DataRequired()],
+                                          description='Algorithm for performing analysis of cell body segmentation',
+                                          choices=[('standard', 'Standard')])
+
+
+@PROCESSING_BP.route('/cellbody_segmentation_analysis_params', methods=['GET', 'POST'])
+def cellbody_segmentation_analysis_params():
+    """Endpoint for viewing and adding parameters for cell body segmentation analysis algorithms."""
+    form = CellBodySegmentationAnalysisForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.params_insert('cellbody_seg_ana', data)
+    param_list = starmap_api.params_list('cellbody_seg_ana')
+    return render_template('cellbody_seg_ana_params.html', param_list=param_list, form=form)
+
+
+class CellBodySegmentationAnalysisVizForm(FlaskForm):
+    """Creating/Modify parameter sets for creating vizualizations of cell body segmentation analysis."""
+    cellbody_seg_ana_viz_method = SelectField('Method',
+                                              validators=[DataRequired()],
+                                              description='Metric to use to scale nuclei brightness',
+                                              choices=[
+                                                  ('cellbody_pixel_count', 'Count of significant pixels'),
+                                                  ('cellbody_pixel_sum', 'Sum of signal from significant pixels'),
+                                              ])
+
+
+@PROCESSING_BP.route('/cellbody_segmentation_analysis_viz_params', methods=['GET', 'POST'])
+def cellbody_segmentation_analysis_viz_params():
+    """Endpoint for viewing and adding parameters for vizualizing cell body segmentation analysis."""
+    form = CellBodySegmentationAnalysisVizForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            return jsonify(errors=form.errors)
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.params_insert('cellbody_seg_ana_viz', data)
+    param_list = starmap_api.params_list('cellbody_seg_ana_viz')
+    return render_template('cellbody_seg_ana_viz_params.html', param_list=param_list, form=form)
 
 
 class RegistrationParamsForm(FlaskForm):
@@ -183,6 +275,6 @@ def registration_params():
             return jsonify(errors=form.errors)
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.registration_params_insert(data)
-    param_list = starmap_api.registration_params_list()
+        starmap_api.params_insert('registration', data)
+    param_list = starmap_api.params_list('registration')
     return render_template('registration_params.html', param_list=param_list, form=form)

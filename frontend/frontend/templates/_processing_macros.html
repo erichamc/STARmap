@@ -1,9 +1,11 @@
 {% macro processing_ths() %}
-<th>Stitching Parameters</th>
-<th>Registration Parameters</th>
-<th>Nuclei Segmentation Parameters</th>
-<th>Nuclei Segmentation Analysis Parameters</th>
-<th>Cell Body Segmentation Parameters</th>
+<th>Stitching</th>
+<th>Registration</th>
+<th>Nuclei Segmentation</th>
+<th>Nuclei Segmentation Analysis</th>
+<th>Cell Body Segmentation</th>
+<th>Cell Body Segmentation Analysis</th>
+<th>Cell Body Segmentation Analysis Viz</th>
 {% endmacro %}
 
 {% macro processing_tds(processiong) %}
@@ -13,6 +15,8 @@
                                 'watershed_local_max_footprint_nm', 'watershed_connectivity_nm']) }}
 {{ display_params(processiong, ['nuc_seg_ana_min_pixel_count']) }}
 {{ display_params(processiong, ['cellbody_seg_method', 'cellbody_seg_dilation_size_nm']) }}
+{{ display_params(processiong, ['cellbody_seg_ana_method']) }}
+{{ display_params(processiong, ['cellbody_seg_ana_viz_method']) }}
 {% endmacro %}
 
 {% macro display_params(processing, param_list) %}

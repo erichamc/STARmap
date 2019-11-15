@@ -49,7 +49,7 @@ def run(data, voxel_size_zyx_nm, watershed_params):
     rescaled = exposure.rescale_intensity(data.astype(np.float))
 
     # Filtering is much faster using dask
-    rescaled_d = da.from_array(rescaled, chunks=(66, 256, 256))
+    rescaled_d = da.from_array(rescaled, chunks=256)
     logging.info('Filtering')
     if isinstance(filter_size, np.ndarray) or filter_size:
         filtered_d = ndfilters.median_filter(rescaled_d, size=filter_size)
@@ -175,14 +175,8 @@ def cell_body_via_constant_dilation(nuclei_labels, footprint):
     return result.compute()
 
 
-def cellbody_seg_ana(data, labels, channel_skip, params):
-    if params['cellbody_seg_ana_method'] != 'count_sig_pixels':
-        raise CellSegmentationError('Do not understand cell body analysis method: %s' %
-                                    params['cellbody_seg_ana_method'])
-    return cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip)
-
-
 def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
+    logging.info('Analyzing significant pixels')
     bincount = np.bincount(labels.ravel())
     bincount[0] = 0  # Do not do any work for background pixels.  pylint: disable=unsupported-assignment-operation
     labels_of_interest = np.nonzero(bincount > 0)  # Ignore small regions
@@ -191,14 +185,14 @@ def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
     df_list = []
     for chn, chn_data in enumerate(data):
         if chn != channel_skip:
+            logging.info('Working on channel %d', chn)
+
             samples = np.random.choice(chn_data.ravel(), size=CELL_BODY_BG_SAMPLES)
             _, critlower, critupper = stats.sigmaclip(samples)
-
             mean = (critlower + critupper) / 2.0
-            sums = ndimage.measurements.sum(chn_data - mean, labels, labels_of_interest)
 
-            chn_mask = chn_data > critupper
-            counts = ndimage.measurements.sum(chn_mask, labels, labels_of_interest)
+            counts = ndimage.measurements.sum(chn_data > critupper, labels, labels_of_interest)
+            sums = ndimage.measurements.sum(chn_data - mean, labels, labels_of_interest)
 
             chn_df = pd.DataFrame(labels_of_interest, columns=['segment_label'])
             chn_df['channel'] = chn
@@ -210,9 +204,22 @@ def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
 
 
 def cellbody_scale_labels(labels, series):
+    logging.info('Scaling labels')
+
+    desired_labels = series.index.unique(level='segment_label')
     num_channels = series.index.unique(level='channel').max() + 1
-    shape = [num_channels] + list(labels.shape)
-    result = np.zeros(shape)
-    for (label, chn), value in series.items():
-        result[chn][labels == label] = value
-    return result
+
+    def _scale_labels(chunk):
+        shape = [num_channels] + list(chunk.shape)
+        result = np.zeros(shape)
+        unique_labels = desired_labels.intersection(np.unique(chunk))
+
+        for label in unique_labels:
+            mask = chunk == label  # 3d mask
+            for chn, value in series.loc[label].items():
+                result[chn, mask] = value
+        return result
+
+    arr = da.from_array(labels, chunks=128)
+    arr = arr.map_blocks(_scale_labels, new_axis=0, dtype=np.float)
+    return arr.compute()

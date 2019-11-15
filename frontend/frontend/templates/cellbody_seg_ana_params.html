@@ -1,0 +1,25 @@
+{% extends 'processing_base.html' %}
+
+{% block processing_title %}Cell Body Segmentation Analysis Parameters{% endblock %}
+
+{% block processing_content %}
+
+{{ dialog_form(form, 'createParams', 'Create Parameter Set') }}
+
+<table class="table table-bordered">
+    <caption>List of Parameter Sets</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Method</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in param_list %}
+        <tr>
+            <td>{{ p.cellbody_seg_ana_method }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

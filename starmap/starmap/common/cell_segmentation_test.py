@@ -73,14 +73,14 @@ def test_stats_simple():
     pd.testing.assert_frame_equal(actual, expected)
 
 
-def test_cell_body_via_constant_dilation_no_dilation():
+def test_cellbody_via_constant_dilation_no_dilation():
     """Verify dilation works does nothing in 1-pixel dilation."""
     data = np.zeros((5, 5, 5), dtype=np.int)
     actual = cell_segmentation.cell_body_via_constant_dilation(data, np.array([[[1]]]))
     np.testing.assert_array_equal(actual, data)
 
 
-def test_cell_body_via_constant_dilation_no_overlap():
+def test_cellbody_via_constant_dilation_no_overlap():
     """Verify dilation works with labels which *do not* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
     data[1, 1] = 1
@@ -92,7 +92,7 @@ def test_cell_body_via_constant_dilation_no_overlap():
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_cell_body_via_constant_dilation_overlap():
+def test_cellbody_via_constant_dilation_overlap():
     """Verify dilation works with labels which *do* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
     data[2, 2] = 1
@@ -104,7 +104,7 @@ def test_cell_body_via_constant_dilation_overlap():
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_cell_body_via_constant_dilation_overlap_neighbors():
+def test_cellbody_via_constant_dilation_overlap_neighbors():
     """Verify dilation works with labels which *do* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
     data[2, 2] = 1
@@ -116,9 +116,7 @@ def test_cell_body_via_constant_dilation_overlap_neighbors():
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_cell_body_seg_ana_count_sig_pixels():
-    params = {'cellbody_seg_ana_method': 'count_sig_pixels'}
-
+def test_cellbody_seg_ana_count_sig_pixels():
     labels = np.zeros(100, dtype=np.int)
     labels[10:15] = 1
     labels[50:52] = 2
@@ -129,7 +127,7 @@ def test_cell_body_seg_ana_count_sig_pixels():
     data[2, 9:11] += 20  # Label overlap of 1 pixels
     data[2, 50:52] += 40  # Label overlap of 2 pixels
 
-    actual = cell_segmentation.cellbody_seg_ana(data, labels, 0, params)
+    actual = cell_segmentation.cellbody_seg_ana_count_sig_pixels(data, labels, 0)
 
     expected = pd.DataFrame({
         'segment_label': [1, 2, 1, 2],
