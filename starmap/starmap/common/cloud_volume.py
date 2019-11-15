@@ -16,7 +16,7 @@ DEFAULT_CHUNK_SIZE_ZYX = (32, 256, 256)
 MAX_MIP_DIM = 512
 QUANTILE_SAMPLES = 100000
 COMPRESS = None  # Default is gzip.  Set False for no compression
-PARALLEL = True  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
+PARALLEL = 1  # int or bool.  True => num_cpu.  Parallelism on cloud causes shared memory issues and a bus error
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
@@ -202,7 +202,7 @@ def read_from_path(cloud_volume_path, mip=0):
         cloud_volume_path = f'file://{cloud_volume_path}'
     logging.info('Reading %s', cloud_volume_path)
     data_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
-    data_czyx = np.transpose(data_xyzc[()])
+    data_czyx = np.transpose(data_xyzc[()])  # pylint: disable=unsubscriptable-object
     logging.info('Reading complete with shape %s', data_czyx.shape)
     return data_czyx
 
