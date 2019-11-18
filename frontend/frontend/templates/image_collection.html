@@ -36,6 +36,7 @@
             <dd>{{ coll_full.image_collection.collection_ts }}</dd>
         </dl>
     </div>
+    {% if 'channel_metadata' in coll_full.image_collection %}
     <div>
         {% set chn_md = coll_full.image_collection.channel_metadata %}
         {% set ncols = chn_md.shape[1] %}
@@ -64,6 +65,7 @@
             </tbody>
         </table>
     </div>
+    {% endif %}
 </div>
 
 <h2>Processing</h2>
