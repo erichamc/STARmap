@@ -47,8 +47,10 @@ def dset_info(stage_name, key):
 
     return dataset_name, output_path, tmp_dir
 
+
 def get_tmp_dir():
     return (Environment() & {'parameter': 'worker_tmp_dir'}).fetch1('value')
+
 
 def params_fetch(table, key):
     """Returns dictionary of param name-> value for a table, restricted by key.
@@ -141,6 +143,7 @@ class ImageCollectionMetadata(dj.Computed):
     """
 
     def make(self, key):
+        # TODO: Move into key_source
         collection_complete = (ImageCollection & key).fetch1('collection_complete')
         if not collection_complete:
             return
@@ -224,6 +227,7 @@ class StitchedRound(dj.Computed):
 
     def make(self, key):
         if len(ImageCollectionMetadata & key) == 0:
+            logging.info('Skipping stitching until metadata extraction is complete')
             return
 
         dset_name, path, tmp_dir = dset_info('stitching', key)
@@ -490,7 +494,12 @@ class RegisteredRound(dj.Computed):
             return
 
         base_key = {**key, 'round': base_round}
-        base_volume = (StitchedRound & base_key).fetch1('stitched_path')
+        base_volume = (StitchedRound & base_key).fetch('stitched_path')
+        if len(base_volume) == 0:
+            logging.info('Cannot register yet -- base round is not stitched.')
+            return
+        if len(base_volume) > 1:
+            raise PipelineError('Found multiple base rounds for key %s' % key)
 
         data = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
         dapi_base_data = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
@@ -652,7 +661,24 @@ class CloudVolumeFov(dj.Computed):
         if len(ImageCollectionMetadata & key) == 0:
             return
 
-        dset_name, path, tmp_dir = dset_info('cloud-fov', key)
+        # TODO: Harmonize non-processing based stages with processing based stages.
+        stage_name = 'cloud_fov'
+
+        df_env = Environment().fetch(format='frame')
+        env = df_env.to_dict()['value']
+
+        dct = {**env, **key, 'stage_name': stage_name}
+
+        dataset_tmpl = '{collection_name}-{stage_name}'
+        if 'round' in dct:
+            dataset_tmpl += '-round{round}'
+        if 'fov' in dct:
+            dataset_tmpl += '-fov{fov}'
+        dset_name = dataset_tmpl.format_map(dct)
+
+        path = os_lib.pathjoin(dct['output_data_dir'], dct['collection_name'], dct['stage_name'], dset_name)
+
+        tmp_dir = env['worker_tmp_dir']
 
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
