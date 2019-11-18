@@ -4,7 +4,7 @@ from flask import Blueprint, render_template, request
 from flask_wtf import FlaskForm
 from wtforms import SelectField
 
-from starmap.datajoint.pipeline_thick import SCHEMA
+import starmap_api
 
 JOBS_BP = Blueprint('jobs', __name__)
 
@@ -20,10 +20,7 @@ def jobs():
     """Endpoint for viewing and adding information on image collections."""
     form = RemoveJobsForm()
     if request.method == 'POST':
-        query = SCHEMA.jobs
-        if form.reservation_filter.data == 'errors':
-            query &= {'status': 'error'}
-        query.delete()
+        starmap_api.jobs_remove(form.reservation_filter.data)
 
-    job_list = SCHEMA.jobs.fetch(as_dict=True)
+    job_list = starmap_api.jobs_list()
     return render_template('jobs_list.html', form=form, jobs=job_list)
