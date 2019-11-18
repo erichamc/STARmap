@@ -33,7 +33,7 @@ def basename(filename):
 def pathjoin(path, *paths):
     match = GCS_RE.match(path)
     if match:
-        return '/'.join([path] + paths)
+        return '/'.join([path] + list(paths))
     return os.path.join(path, *paths)
 
 def glob(pattern):
