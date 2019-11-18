@@ -47,6 +47,8 @@ def dset_info(stage_name, key):
 
     return dataset_name, output_path, tmp_dir
 
+def get_tmp_dir():
+    return (Environment() & {'parameter': 'worker_tmp_dir'}).fetch1('value')
 
 def params_fetch(table, key):
     """Returns dictionary of param name-> value for a table, restricted by key.
@@ -143,7 +145,7 @@ class ImageCollectionMetadata(dj.Computed):
         if not collection_complete:
             return
 
-        _, _, tmp_dir = dset_info('metadata', key)
+        tmp_dir = get_tmp_dir()
 
         fovs = (AcquisitionRound.Fov & key).fetch('round', 'fov', 'fov_filename', as_dict=True)
         fov_filenames = [f['fov_filename'] for f in fovs]
