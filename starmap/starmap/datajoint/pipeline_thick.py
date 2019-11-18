@@ -13,12 +13,8 @@ from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os
 from starmap.stitching import ims_stitch
 
 dj.config["enable_python_native_blobs"] = True
-
-STITCHED_DIR = 'stitched'  # Where within the data directory to store stitched images,
-CLOUD_VOLUME_DIR = 'cloud_volume'
-MAX_ROWS_TO_INSERT = 500
-
 SCHEMA = dj.schema('dev_starmap', locals())
+MAX_ROWS_TO_INSERT = 500
 
 
 class PipelineError(Exception):
@@ -431,6 +427,7 @@ class NucSegAna(dj.Computed):
 
         self.insert1(key)
 
+        # TODO: Tuck this into a library
         for index in range(0, segmentation_stats_df.shape[0], MAX_ROWS_TO_INSERT):
             df_chunk = segmentation_stats_df[index:index + MAX_ROWS_TO_INSERT]
             self.NucSegDetails().insert(df_chunk)
