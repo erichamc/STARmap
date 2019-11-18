@@ -199,6 +199,10 @@ def create(raw_data_czyx,
     return vol
 
 
+def read_multiround_data(path_list):
+    return np.stack([read_from_path(p) for p in path_list])
+
+
 def read_from_path(cloud_volume_path, mip=0):
     """Open a cloud volume and download data entire volume into zyx format."""
     if not cloud_volume_path.startswith('gs://'):
