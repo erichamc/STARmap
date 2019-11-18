@@ -7,8 +7,9 @@ import logging
 import datajoint as dj
 import h5py
 import numpy as np
+from datajoint import DataJointError
 
-from starmap.common import cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration
+from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration)
 from starmap.stitching import ims_stitch
 
 dj.config["enable_python_native_blobs"] = True
@@ -494,12 +495,11 @@ class RegisteredRound(dj.Computed):
             return
 
         base_key = {**key, 'round': base_round}
-        base_volume = (StitchedRound & base_key).fetch('stitched_path')
-        if len(base_volume) == 0:
-            logging.info('Cannot register yet -- base round is not stitched.')
+        try:
+            base_volume = (StitchedRound & base_key).fetch1('stitched_path')
+        except DataJointError as error:
+            logging.info('Cannot register yet -- base round is not stitched.\n%s', error)
             return
-        if len(base_volume) > 1:
-            raise PipelineError('Found multiple base rounds for key %s' % key)
 
         data = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
         dapi_base_data = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
