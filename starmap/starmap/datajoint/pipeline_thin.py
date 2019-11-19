@@ -360,14 +360,14 @@ class RegisteredFovStack(dj.Computed):
 class FovStackFeatures(dj.Computed):
     definition = """
     -> RegisteredFovStack
-    ---
-    features: longblob
     """
 
     class FovStackDetails(dj.Part):
         definition = """
         -> master
-        feature_label: int
+        feature: int
+        chns: varchar(32)
+        gene: varchar(256)
         """
 
     def make(self, key):
