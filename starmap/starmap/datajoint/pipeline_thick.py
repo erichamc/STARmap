@@ -11,9 +11,10 @@ from datajoint import DataJointError
 
 from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration)
 from starmap.stitching import ims_stitch
+import dj_schema
 
-dj.config["enable_python_native_blobs"] = True
-SCHEMA = dj.schema('dev_starmap', locals())
+SCHEMA = dj_schema.get('starmap', locals())
+
 MAX_ROWS_TO_INSERT = 500
 
 

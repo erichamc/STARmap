@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import datajoint as dj
@@ -10,8 +11,10 @@ import numpy as np
 
 from starmap.common import cloud_volume, featurization, ims_lib, io_lib, os_lib, registration
 
-dj.config["enable_python_native_blobs"] = True
-SCHEMA = dj.schema('dev_thin', locals())
+import dj_schema
+
+SCHEMA = dj_schema.get('thick', locals())
+
 MAX_ROWS_TO_INSERT = 500
 
 
@@ -257,7 +260,7 @@ class DeconvolvedFov(dj.Computed):
     definition = """
     # Deconvolve each channel on a separate worker.
     -> MicroscopeSetup
-    -> AcquisitionRound.Fov
+    -> CloudVolumeFov
     -> DeconvolvedFovParams
     ---
     deconvolved_fov_path: varchar(1024)
@@ -272,7 +275,8 @@ class DeconvolvedFov(dj.Computed):
     def make(self, key):
         method = (DeconvolvedFovParams & key).fetch1('deconvolved_method')
         if method == 'no_deconvolution':
-            key['deconvolved_path'] = key['fov_path']
+            fov_path = (CloudVolumeFov & key).fetch1('fov_path')
+            key['deconvolved_fov_path'] = fov_path
         else:
             raise ThinSectionPipelineError('Do not recognize deconvolution method: %s' % method)
         # else:
