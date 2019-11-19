@@ -719,13 +719,13 @@ class Processing(dj.Manual):
 
 
 TABLES_TO_POPULATE = [
-    # ImageCollectionMetadata,
-    # StitchedRound,
-    # RegisteredRound,
-    # NucSeg,
+    ImageCollectionMetadata,
+    StitchedRound,
+    RegisteredRound,
+    NucSeg,
     NucSegAna,
-    # CellBodySeg,
-    # CellBodySegAna,
-    # CellBodySegAnaViz,
-    # CloudVolumeFov,
+    CellBodySeg,
+    CellBodySegAna,
+    CellBodySegAnaViz,
+    CloudVolumeFov,
 ]
