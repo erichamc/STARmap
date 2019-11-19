@@ -11,6 +11,19 @@ PIPELINE_BP = Blueprint('pipeline', __name__)
 def diagram():
     """Endpoint for displaying the DAG of the pipeline."""
     pipeline_diagram = starmap_api.erd_get()
+    dot = pipeline_diagram.make_dot()
 
-    svg = pipeline_diagram.make_dot().create_svg().decode('utf-8')
+    # Because they confuse the diagram and are not very useful, remove
+    # Processing node and any edges connected to it.
+    to_remove = []
+    for edge in dot.get_edges():
+        if edge.get_source() == 'Processing' or edge.get_destination() == 'Processing':
+            to_remove.append((edge.get_source(), edge.get_destination()))
+
+    for src, dst in to_remove:
+        dot.del_edge(src, dst)
+
+    dot.del_node('Processing')
+
+    svg = dot.create_svg().decode('utf-8')
     return render_template('pipeline_diagram.html', svg=Markup(svg))

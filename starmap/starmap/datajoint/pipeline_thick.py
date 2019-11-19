@@ -11,7 +11,7 @@ from datajoint import DataJointError
 
 from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration)
 from starmap.stitching import ims_stitch
-import dj_schema
+from starmap.datajoint import dj_schema
 
 SCHEMA = dj_schema.get('starmap', locals())
 

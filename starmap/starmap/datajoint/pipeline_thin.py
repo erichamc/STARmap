@@ -9,8 +9,7 @@ import h5py
 import numpy as np
 
 from starmap.common import cloud_volume, featurization, ims_lib, io_lib, os_lib, registration
-
-import dj_schema
+from starmap.datajoint import dj_schema
 
 SCHEMA = dj_schema.get('thick', locals())
 
