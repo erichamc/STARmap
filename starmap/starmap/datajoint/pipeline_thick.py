@@ -565,7 +565,6 @@ class CellBodySegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        return
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         cell_path = (CellBodySeg & key).fetch1('cellbody_seg_path')
         reg_path = (RegisteredRound & key).fetch1('registered_round_path')
