@@ -4,9 +4,6 @@ import argparse
 import logging
 import time
 
-import pipeline_thick
-import pipeline_thin
-
 
 def main():
     """Run basic setup and then start looping over tasks."""
@@ -47,12 +44,14 @@ def loop(pipeline, max_calls, reserve_jobs):
     logging.info('Start of populate loop')
 
     if pipeline == 'thick':
+        import pipeline_thick  # pylint: disable=import-outside-toplevel
         tables = pipeline_thick.TABLES_TO_POPULATE
     elif pipeline == 'thin':
+        import pipeline_thin  # pylint: disable=import-outside-toplevel
         tables = pipeline_thin.TABLES_TO_POPULATE
 
     for table in tables:
-        logging.info('Populating table %s', type(table).__name__)
+        logging.info('Populating table %s', table.full_table_name)
         table.populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
 
 
