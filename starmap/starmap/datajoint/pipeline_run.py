@@ -2,11 +2,13 @@
 
 import argparse
 import logging
+import os
 import time
 
 
 def main():
     """Run basic setup and then start looping over tasks."""
+    assert os.environ['DJ_DB_PREFIX'] != 'test', 'Environment is setup for testing, not development or prod'
     args = setup()
     if args.loop:
         while True:

@@ -10,7 +10,7 @@ from starmap.common import cloud_volume
 
 @pytest.fixture(name='schema')
 def _schema():
-    assert os.environ['DJ_DB_PREFIX'] == 'test'
+    assert os.environ['DJ_DB_PREFIX'] == 'test', 'Environment is not setup for testing'
     import pipeline_thin  # pylint: disable=import-outside-toplevel
     yield pipeline_thin
     pipeline_thin.SCHEMA.drop(force=True)
