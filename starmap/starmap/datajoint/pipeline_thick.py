@@ -411,16 +411,20 @@ class NucSegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
+        round_restrict = {'round': key['nuc_seg_round']}
 
-        image_volume_path = (StitchedRound & key).fetch1('stitched_path')
-        image = cloud_volume.read_channel_from_path(image_volume_path, dapi_channel)
+        dapi_query = ImageCollectionMetadata.RoundMetadata & key & round_restrict & {'channel_description': 'dapi'}
+        dapi_channel = dapi_query.fetch1('channel')
+
+        image_volume_path = (StitchedRound & key & round_restrict).fetch1('stitched_path')
 
         segmentation_path = (NucSeg & key).fetch1('nuc_seg_path')
-        segmentation = cloud_volume.read_channel_from_path(segmentation_path,
-                                                           channel=0)  # Only one channel in segmentation image
-
         min_pixel_count = (NucSegAnaParams & key).fetch1('nuc_seg_ana_min_pixel_count')
+
+        image = cloud_volume.read_channel_from_path(image_volume_path, dapi_channel)
+
+        # Only one channel (channel==0) exists in a segmentation image.
+        segmentation = cloud_volume.read_channel_from_path(segmentation_path, channel=0)
 
         segmentation_stats_df = cell_segmentation.calculate_stats(image, segmentation, min_pixel_count)
         # Add primary key values to the Dataframe, and set its index to match table index.
@@ -715,13 +719,13 @@ class Processing(dj.Manual):
 
 
 TABLES_TO_POPULATE = [
-    ImageCollectionMetadata,
-    StitchedRound,
-    RegisteredRound,
-    NucSeg,
+    # ImageCollectionMetadata,
+    # StitchedRound,
+    # RegisteredRound,
+    # NucSeg,
     NucSegAna,
-    CellBodySeg,
-    CellBodySegAna,
-    CellBodySegAnaViz,
-    CloudVolumeFov,
+    # CellBodySeg,
+    # CellBodySegAna,
+    # CellBodySegAnaViz,
+    # CloudVolumeFov,
 ]
