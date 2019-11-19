@@ -274,7 +274,7 @@ class NucSegParams(dj.Manual):
 class NucSeg(dj.Computed):
     """Labelled image of detected nuclei."""
     definition = """
-    -> StitchedRound
+    -> StitchedRound.proj(nuc_seg_round='round')
     -> NucSegParams
     ---
     nuc_seg_path: varchar(1024)
@@ -284,7 +284,8 @@ class NucSeg(dj.Computed):
     @property
     def key_source(self):
         """Restrict to the subset requested by the Processing table.  Only segment base round."""
-        return super().key_source & Processing & {'round': 0}  # TODO: This should be the base round for registration!
+        # TODO: This should be the base round for registration!
+        return super().key_source & Processing & {'nuc_seg_round': 0}
 
     def make(self, key):
         dset_name, path, _ = dset_info('nuc_seg', key)
@@ -363,6 +364,7 @@ class CellBodySeg(dj.Computed):
         # TODO: Add channel dimension within cloud_volume library.
         result = np.expand_dims(result, axis=0)  # Add channel dimension
         cloud_volume.create(result, voxel_size_zyx_nm, path, dset_name)
+
         key['cellbody_seg_path'] = path
         self.insert1(key)
 
@@ -563,6 +565,7 @@ class CellBodySegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
+        return
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         cell_path = (CellBodySeg & key).fetch1('cellbody_seg_path')
         reg_path = (RegisteredRound & key).fetch1('registered_round_path')
