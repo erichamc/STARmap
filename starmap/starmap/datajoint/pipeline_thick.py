@@ -709,3 +709,16 @@ class Processing(dj.Manual):
     processing_ts = CURRENT_TIMESTAMP : timestamp
     unique index (collection_name, stitching_params_id, nuc_seg_params_id, nuc_seg_ana_params_id, registration_params_id, cellbody_seg_params_id, cellbody_seg_ana_params_id, cellbody_seg_ana_viz_params_id)
     """
+
+
+TABLES_TO_POPULATE = [
+    ImageCollectionMetadata,
+    StitchedRound,
+    RegisteredRound,
+    NucSeg,
+    NucSegAna,
+    CellBodySeg,
+    CellBodySegAna,
+    CellBodySegAnaViz,
+    CloudVolumeFov,
+]

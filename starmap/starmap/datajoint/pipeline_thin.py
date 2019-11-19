@@ -406,3 +406,12 @@ class Processing(dj.Manual):
     processing_ts = CURRENT_TIMESTAMP : timestamp
     unique index (collection_name, deconvolved_params_id)
     """
+
+
+TABLES_TO_POPULATE = [
+    ImageCollectionMetadata,
+    CloudVolumeFov,
+    DeconvolvedFov,
+    RegisteredFovStack,
+    FovStackFeatures,
+]
