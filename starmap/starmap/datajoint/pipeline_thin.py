@@ -80,7 +80,7 @@ class ImageCollection(dj.Manual):
     ---
     collection_description: varchar(256)
     collection_complete: bool
-    collection_ts: CURRENT_TIMESTAMP : timestamp
+    collection_ts = CURRENT_TIMESTAMP : timestamp
     """
 
 
@@ -257,11 +257,11 @@ class DeconvolvedFov(dj.Computed):
     definition = """
     # Deconvolve each channel on a separate worker.
     -> MicroscopeSetup
-    -> ImageCollection.Fov
+    -> AcquisitionRound.Fov
     -> DeconvolvedFovParams
     ---
-    deconvolved_fov path: varchar(1024)
-    deconvolved_fov ts: CURRENT_TIMESTAMP : timestamp
+    deconvolved_fov_path: varchar(1024)
+    deconvolved_fov_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
@@ -310,7 +310,7 @@ class RegisteredFovStack(dj.Computed):
     registered_within_channel_shifts: longblob
     registered_across_channel_shifts: longblob
 
-    registered_ts: CURRENT_TIMESTAMP : timestamp
+    registered_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     class RegisteredFovRound(dj.Part):
@@ -401,7 +401,7 @@ class Processing(dj.Manual):
     processing_id: int auto_increment
     ---
     -> ImageCollection
-    -> DeconvolvedParams
+    -> DeconvolvedFovParams
 
     processing_ts = CURRENT_TIMESTAMP : timestamp
     unique index (collection_name, deconvolved_params_id)
