@@ -184,14 +184,14 @@ python starmap/datajoint/setup_env.py \
 Create a template for the workers.
 
 ```bash
-gcloud compute instance-templates create-with-container starmap-cpu-standard-32 \
+gcloud compute instance-templates create-with-container starmap-dev-cpu-standard-32 \
     --container-image=gcr.io/starmap-251322/starmap:v1 \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
-    --container-env-file=[env-file] \
     --boot-disk-size=200GB \
     --machine-type=n1-standard-32 \
-    --tags=worker
+    --tags=worker \
+    --container-env-file=envs/internal_dev.env
 
 # TODO: Still working to setup GPUs.  Have to get NDVIDIA drivers installed.
 #    --accelerator type=nvidia-tesla-k80 \
@@ -200,14 +200,14 @@ gcloud compute instance-templates create-with-container starmap-cpu-standard-32 
 Create a template for the frontend server.
 
 ```bash
-gcloud compute instance-templates create-with-container frontend \
+gcloud compute instance-templates create-with-container frontend-dev \
     --container-image=gcr.io/starmap-251322/frontend:v1 \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
-    --container-env-file=[env-file] \
     --boot-disk-size=200GB \
     --tags=http-server \
-    --address=35.223.53.39
+    --address=35.223.53.39 \
+    --container-env-file=envs/internal_dev.env
 ```
 
 And lastly, create a template for the data viewer.  The viewer does not need
@@ -234,11 +234,11 @@ gcloud compute firewall-rules create allow-http \
 Start the worker cluster using the types of machines defined above.
 
 ```bash
-gcloud compute instance-groups managed create starmap-cpu-standard-32 \
-    --template=starmap-cpu-standard-32 \
+gcloud compute instance-groups managed create starmap-dev-cpu-standard-32 \
+    --template=starmap-dev-cpu-standard-32 \
     --size=1
 
-gcloud compute instance-groups managed set-autoscaling starmap-cpu-standard-32 \
+gcloud compute instance-groups managed set-autoscaling starmap-dev-cpu-standard-32 \
     --min-num-replicas=1 \
     --max-num-replicas=20 \
     --target-cpu-utilization 0.3
@@ -248,8 +248,8 @@ Start the frontend.
 (We need to specify address, though not sure why -- it is specified in the template.)
 
 ```bash
-gcloud compute instances create frontend \
-    --source-instance-template=frontend \
+gcloud compute instances create frontend-dev \
+    --source-instance-template=frontend-dev \
     --address=35.223.53.39
 ```
 
