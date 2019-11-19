@@ -2,7 +2,6 @@
 
 import json
 import logging
-import os
 
 # pylint: disable=no-member  # Datajoint does not play well with linting
 import datajoint as dj
@@ -289,35 +288,22 @@ class DeconvolvedFov(dj.Computed):
         self.insert1(key)
 
 
-# This next one is super tricky.  It does not use the typical DataJoint construction, and so is brittle.  Be very
-# careful in updating dependencies or the key source.
-# The reason for the non-standard setup is because the grouping is changed from by-round to by-fov.  The direct
-# dependency is only on DeconvolvedFov, but is setup to group by fov.  To accomplish this:
-#   1. The dependencies in the `definition` are setup to be those dependencies of DeconvolvedFov, except for 'round'.
-#      Tables are used where possible, so any changes to those tables are immediately picked up here.  The use of
-#      `ImageCollection` and `fov` is the magic to group the rounds together by fov.
-#   2. The `key_source` is updated to only look for a single round from `DeconvolvedFov`, so only one round per fov is
-#      processed.
-#   3. In `make`, there is a check done to determine if all rounds have been deconvolved for the given fov.  If all
-#      rounds are deconvolved, all the data is downloaded and the full registration begins.
-
-
-# TODO: Move longblobs to Part tablesd.
+# This next table regroups the images by FOV using 3 features.
+# - It projects out the `round` variable in the table (by renaming it).  This means
+#   any future queries or joins against this table using `round` will not see the `round` field.
+# - A custom `key_source` picks out just one round of data to use in creating keys.
+# - The fetch within `make` will select all rounds of data for a given FOV.  This is because
+#   `round` has been renamed in the key (and so the fetch will not be restricted to a given round)
 @SCHEMA
 class RegisteredFovStack(dj.Computed):
     definition = """
-    -> MicroscopeSetup
-    -> DeconvolvedFovParams
-    -> ImageCollection
-    fov: int
+    -> DeconvolvedFov.proj(registered_round='round')
     ---
     registered_within_channel_shifts: longblob
     registered_across_channel_shifts: longblob
-
-    registered_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    class RegisteredFovRound(dj.Part):
+    class RegisteredFov(dj.Part):
         definition = """
         -> master
         round: int
@@ -327,17 +313,18 @@ class RegisteredFovStack(dj.Computed):
 
     @property
     def key_source(self):
-        """Restrict incoming keys to the subset requested by the Processing table."""
-        return DeconvolvedFov & {'round': 0}
+        # Just pick out the first round, so only get one key per FOV.
+        # The round is unused -- data from all rounds is fetched in `make`
+        return super().key_source & {'unused_round': 0}
 
     def make(self, key):
+        # Note that the key contains `unused_round`, so images with any `round` will be fetched.
+        deconvolved_paths = (DeconvolvedFov & key).fetch('deconvolved_fov_path', order_by='round')
+
         num_rounds = len(AcquisitionRound & {'collection_name': key['collection_name']})
 
-        round_key = {k: v for k, v in key.items() if k != 'round'}
-        deconvolved_paths = (DeconvolvedFov & round_key).fetch('deconvolved_path', order_by='round')
-
         if len(deconvolved_paths) != num_rounds:
-            logging.info('Waiting for all rounds to be processed for %s', key)
+            logging.info('Stacking will wait for all rounds to be processed for %s', key)
             return
 
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
@@ -347,17 +334,19 @@ class RegisteredFovStack(dj.Computed):
         deconvolved_data = cloud_volume.read_multiround_data(deconvolved_paths)
         df_chn, df_rnd, data_reg = registration.register(deconvolved_data, 0)  # TODO: Parameterize
 
-        key['registered_within_channel_shifts'] = df_chn.to_records().tostring()
-        key['registered_across_channel_shifts'] = df_rnd.to_records().tostring()
-        self.insert1(key)
+        main_key = {
+            **key,
+            'registered_within_channel_shifts': df_chn.to_records().tostring(),
+            'registered_across_channel_shifts': df_rnd.to_records().tostring(),
+        }
+        self.insert1(main_key)
 
         # TODO: Tuck this into cloud-volume
         for rnd in range(num_rounds):
-            registered_key = {**key, 'round': rnd}
-            dset_name, path, _ = dset_info('registered_fov', registered_key)
+            rnd_key = {**key, 'round': rnd}
+            dset_name, path, _ = dset_info('registered_fov', rnd_key)
             cloud_volume.create(data_reg[rnd], voxel_size_zyx_nm, path, dset_name)
-            rnd_key = {**key, 'registered_path': path}
-            self.RegisteredFovRound.insert1(rnd_key)
+            self.RegisteredFov.insert1({**rnd_key, 'registered_path': path})
 
 
 @SCHEMA
