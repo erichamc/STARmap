@@ -4,6 +4,9 @@ FROM tiangolo/uwsgi-nginx-flask:python3.6
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
+# Tweak nginx configuration.
+COPY frontend/conf/buffer-size.conf /etc/nginx/conf.d/
+
 # Needed to set this in order to install packages below.
 ENV LC_ALL C.UTF-8
 ENV LANG C.UTF-8
