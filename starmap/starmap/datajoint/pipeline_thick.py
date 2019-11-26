@@ -11,7 +11,8 @@ from datajoint import DataJointError
 
 from starmap.common import nuclei_detection
 from starmap.common import nuclei_segmentation
-from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration)
+from starmap.common import (cell_segmentation, cell_body_segmentation, cloud_volume, ims_lib, io_lib, os_lib,
+                            registration)
 from starmap.datajoint import dj_schema
 from starmap.stitching import ims_stitch
 
@@ -450,7 +451,7 @@ class CellBodySegmentation(dj.Computed):
         data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, 0)
 
         # Perform analysis.
-        result = cell_segmentation.cellbody_segmentation(data, voxel_size, param_dct)
+        result = cell_body_segmentation.run(data, voxel_size, param_dct)
 
         # Write output data.
         dataset_name, dataset_path = dset_info('cell_body_segmentation', key)
