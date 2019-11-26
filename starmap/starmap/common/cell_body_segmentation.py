@@ -40,8 +40,11 @@ def constant_dilation(nuclei_labels, footprint):
     logging.info('Detecting cell bodies with constant dilation footprint')
 
     # Use a watershed to partition entire space, assigning pixels to nearest label.
+    # Because surface is flat, compactness parameter essentially assigns pixels to the nearest label.
+    # Without a compactness parameter, region shapes can be arbitrary on a flat surface.
+    # On a constant surface, any non-zero value will have essentially the same effect.
     surface = np.zeros(nuclei_labels.shape, dtype=np.uint8)
-    shed = morphology.watershed(surface, markers=nuclei_labels, connectivity=footprint, compactness=0.01)
+    shed = morphology.watershed(surface, markers=nuclei_labels, connectivity=footprint, compactness=1)
 
     # Use dask array to parallelize following computations
     shed = da.from_array(shed, chunks=512)
