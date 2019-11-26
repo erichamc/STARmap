@@ -9,44 +9,61 @@ import h5py
 import numpy as np
 from datajoint import DataJointError
 
+from starmap.common import nuclei_detection
+from starmap.common import nuclei_segmentation
 from starmap.common import (cell_segmentation, cloud_volume, ims_lib, io_lib, os_lib, registration)
-from starmap.stitching import ims_stitch
 from starmap.datajoint import dj_schema
+from starmap.stitching import ims_stitch
 
 SCHEMA = dj_schema.get('starmap', locals())
 
 MAX_ROWS_TO_INSERT = 500
 
 
-class PipelineError(Exception):
-    pass
+class ThickPipelineError(Exception):
+    """Error occurred during thick section pipeline."""
+
+
+def chunked_write(table, key, dframe):
+    """Write large dataframe to db table in chunks.  Without chunking, timeouts occur."""
+
+    # Add primary key values to the Dataframe, and set its index to match table index.
+    for key_name, value in key.items():
+        dframe[key_name] = value
+    dframe.set_index(table.primary_key, inplace=True)
+
+    for index in range(0, dframe.shape[0], MAX_ROWS_TO_INSERT):
+        df_chunk = dframe[index:index + MAX_ROWS_TO_INSERT]
+        table.insert(df_chunk)
 
 
 def dset_info(stage_name, key):
-    df_env = Environment().fetch(format='frame')
-    env = df_env.to_dict()['value']
+    """Return a (name, path) tuple indicating the unique name and cloudpath for a processing stage."""
+    output_data_dir = (Environment() & {'parameter': 'output_data_dir'}).fetch1('value')
+    collection_name = key['collection_name']
 
-    processing_id = (Processing & key).fetch1('processing_id')
-    proc_name = f'proc{processing_id}'
+    dataset_name = '%s-%s' % (collection_name, stage_name)
+    output_path = os_lib.pathjoin(output_data_dir, collection_name, stage_name)
 
-    dct = {**env, **key, 'stage_name': stage_name, 'proc_name': proc_name}
+    try:
+        processing_id = (Processing & key).fetch1('processing_id')
+        proc_name = f'proc{processing_id}'
+        dataset_name += f'-{proc_name}'
+        output_path = os_lib.pathjoin(output_path, proc_name)
+    except DataJointError:
+        pass
 
-    dataset_tmpl = '{collection_name}-{stage_name}-{proc_name}'
-    if 'round' in dct:
-        dataset_tmpl += '-round{round}'
-    if 'fov' in dct:
-        dataset_tmpl += '-fov{fov}'
-    dataset_name = dataset_tmpl.format_map(dct)
+    if 'round' in key:
+        dataset_name += '-key{round}'
+    if 'fov' in key:
+        dataset_name += '-fov{fov}'
 
-    output_path = os_lib.pathjoin(dct['output_data_dir'], dct['collection_name'], dct['stage_name'], proc_name,
-                                  dataset_name)
-
-    tmp_dir = env['worker_tmp_dir']
-
-    return dataset_name, output_path, tmp_dir
+    output_path = os_lib.pathjoin(output_path, dataset_name)
+    return dataset_name, output_path
 
 
 def get_tmp_dir():
+    """Top-level directory for local temp workspace."""
     return (Environment() & {'parameter': 'worker_tmp_dir'}).fetch1('value')
 
 
@@ -140,12 +157,12 @@ class ImageCollectionMetadata(dj.Computed):
         fov_metadata: blob
     """
 
-    def make(self, key):
-        # TODO: Move into key_source
-        collection_complete = (ImageCollection & key).fetch1('collection_complete')
-        if not collection_complete:
-            return
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & {'collection_complete': True}
 
+    def make(self, key):
         tmp_dir = get_tmp_dir()
 
         fovs = (AcquisitionRound.Fov & key).fetch('round', 'fov', 'fov_filename', as_dict=True)
@@ -169,7 +186,8 @@ class ImageCollectionMetadata(dj.Computed):
                     num_channels = info_md['CustomData']['NumberOfChannels']
                     for chn in range(num_channels):
                         chn_md = info_md[f'Channel {chn}']
-                        channel_description = 'dapi' if chn == num_channels - 1 else 'unknown'  # TODO: Get this from a file
+                        # TODO: Get the dapi information from a file.
+                        channel_description = 'dapi' if chn == num_channels - 1 else 'unknown'
                         chn_key = dict(key,
                                        round=rnd,
                                        channel=chn,
@@ -228,18 +246,18 @@ class StitchedRound(dj.Computed):
             logging.info('Skipping stitching until metadata extraction is complete')
             return
 
-        dset_name, path, tmp_dir = dset_info('stitching', key)
-
+        # Get metadata from previous tables.
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
         xml_filename = (AcquisitionRound & key).fetch1('round_terastitcher_xml_filename')
         raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
-
         stitching_params = params_fetch(StitchingParams, key)
 
+        # Read input data.
+        dset_name, path = dset_info('stitching', key)
+        tmp_dir = get_tmp_dir()
         files_needed = [xml_filename] + list(raw_filename_list)
-
         with io_lib.FileLevel(tmp_dir, files_needed) as flevel:
             xml_filename_local = flevel.filename_map[xml_filename]
             stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel, stitching_params)
@@ -247,99 +265,113 @@ class StitchedRound(dj.Computed):
             tiffs = os_lib.glob(os_lib.pathjoin(stitched_dir, '*', '*', '*', '*', '*.tif'))
             if not tiffs:
                 raise RuntimeError('No output found from stitching')
+
+            # Perform analysis
             cloud_volume.create_from_dir(stitched_dir, voxel_size_zyx_nm, path, dset_name)
 
+        # Update and insert job key.
         key['stitched_path'] = path
         self.insert1(key)
 
 
 @SCHEMA
-class NucSegParams(dj.Manual):
-    """Parameterization of the algorithms used for segmentation of nuclei."""
+class NucleiDetectionParams(dj.Manual):
+    """Parameterization of nuclei detection methods."""
     definition = """
-    nuc_seg_params_id: int auto_increment
+    nuclei_detection_params_id: int auto_increment
     ---
-    watershed_filter_size_nm: int
-    watershed_smoothing_size_nm: int
-    watershed_fill_radius_nm: int
-    watershed_local_max_footprint_nm: int
-    watershed_connectivity_nm: int
+    nuclei_detection_median_filter_size_nm: int
+    nuclei_detection_gaussian_filter_sigma_nm: int
+    nuclei_detection_threshold_method: varchar(64)
+    nuclei_detection_clip_sigma: float
+    nuclei_detection_hysteresis_lo_sigma: float
+    nuclei_detection_hysteresis_hi_sigma: float
+    nuclei_detection_fill_radius: int
 
-    nuc_seg_params_ts = CURRENT_TIMESTAMP : timestamp
+    nuclei_detection_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (watershed_filter_size_nm, watershed_smoothing_size_nm, watershed_fill_radius_nm, watershed_local_max_footprint_nm, watershed_connectivity_nm)
+    unique index (nuclei_detection_median_filter_size_nm, nuclei_detection_gaussian_filter_sigma_nm, nuclei_detection_threshold_method, nuclei_detection_clip_sigma, nuclei_detection_hysteresis_lo_sigma, nuclei_detection_hysteresis_hi_sigma)
     """
 
 
 @SCHEMA
-class NucSeg(dj.Computed):
-    """Labelled image of detected nuclei."""
+class NucleiDetection(dj.Computed):
+    """Locations of detected nuclei."""
     definition = """
-    -> StitchedRound.proj(nuc_seg_round='round')
-    -> NucSegParams
+    -> StitchedRound.proj(nuclei_detection_round='round')
+    -> NucleiDetectionParams
     ---
-    nuc_seg_path: varchar(1024)
-    nuc_seg_ts = CURRENT_TIMESTAMP : timestamp
+    nuclei_detection_smoothed_data_path: varchar(1024)
+    nuclei_detection_nuclei_mask_path: varchar(1024)
+    nuclei_detection_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
     def key_source(self):
-        """Restrict to the subset requested by the Processing table.  Only segment base round."""
-        # TODO: This should be the base round for registration!
-        return super().key_source & Processing & {'nuc_seg_round': 0}
+        """Restrict to the subset requested by the Processing table.  Only detect and segment base round."""
+        # TODO: Get base round from metadata.
+        return super().key_source & Processing & {'nuclei_detection_round': 0}
 
     def make(self, key):
-        dset_name, path, _ = dset_info('nuc_seg', key)
+        # Get metadata from previous tables.
+        round_restrict = {'round': key['nuclei_detection_round']}
+        cloud_volume_path = (StitchedRound & key & round_restrict).fetch1('stitched_path')
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & round_restrict & {
+            'channel_description': 'dapi'
+        }).fetch1('channel')
+        param_dct = params_fetch(NucleiDetectionParams, key)
 
-        # TODO: Copy this over from Stitched Round
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+        # Read input data.
+        data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, dapi_channel)
 
-        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
+        # Perform analysis.
+        # TODO: Figure out automated way to change from nm to pixels.
+        median_size = param_dct['nuclei_detection_median_filter_size_nm'] / voxel_size
+        param_dct['nuclei_detection_median_filter_size'] = median_size.astype(np.int)
+        gaussian_size = param_dct['nuclei_detection_gaussian_filter_sigma_nm'] / voxel_size
+        param_dct['nuclei_detection_gaussian_filter_sigma'] = gaussian_size.astype(np.int)
+        smoothed_data, nuclei = nuclei_detection.run(data, param_dct)
 
-        cloud_volume_path = (StitchedRound & key).fetch1('stitched_path')
-        param_dct = params_fetch(NucSegParams, key)
+        # Write output data.
+        smoothed_name, smoothed_path = dset_info('nuclei_detection_smoothed_data', key)
+        cloud_volume.create_single_channel(smoothed_data, voxel_size, smoothed_path, smoothed_name)
+        nuclei_name, nuclei_path = dset_info('nuclei_detection_nuclei_mask', key)
+        cloud_volume.create_single_channel(nuclei, voxel_size, nuclei_path, nuclei_name)
 
-        data_zyx = cloud_volume.read_channel_from_path(cloud_volume_path, dapi_channel)
-
-        results = cell_segmentation.run(data_zyx, voxel_size_zyx_nm, param_dct)
-
-        areas = cell_segmentation.randomize_labels(results['areas'])
-        areas = areas.astype(np.uint32)  # Image comes back as int32, but cloud-volume needs uint32
-        areas = np.expand_dims(areas, axis=0)  # Add channel dimension
-
-        cloud_volume.create(areas, voxel_size_zyx_nm, path, dset_name)
-
-        key['nuc_seg_path'] = path
+        # Update and insert job key.
+        key['nuclei_detection_smoothed_data_path'] = smoothed_path
+        key['nuclei_detection_nuclei_mask_path'] = nuclei_path
         self.insert1(key)
 
 
 @SCHEMA
-class CellBodySegParams(dj.Manual):
-    """Parameterization of algorithms used for cell body segmentation."""
+class NucleiSegmentationParams(dj.Manual):
+    """Parameterization of the algorithms used for segmentation of nuclei."""
     definition = """
-    cellbody_seg_params_id: int auto_increment
+    nuclei_segmentation_params_id: int auto_increment
     ---
+    nuclei_segmentation_segmentation_method: varchar(64)
+    nuclei_segmentation_maxima_method: varchar(64)
+    nuclei_segmentation_metric: varchar(64)
+    nuclei_segmentation_footprint_nm: int
+    nuclei_segmentation_connectivity_nm: int
+    nuclei_segmentation_watershed_parallel: tinyint
 
-    cellbody_seg_method: varchar(32)
-    cellbody_seg_dilation_size_nm: int
+    nuclei_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    cellbody_seg_params_ts = CURRENT_TIMESTAMP : timestamp
-
-    unique index (cellbody_seg_method, cellbody_seg_dilation_size_nm)
+    unique index (nuclei_segmentation_segmentation_method, nuclei_segmentation_maxima_method, nuclei_segmentation_metric, nuclei_segmentation_footprint_nm, nuclei_segmentation_connectivity_nm, nuclei_segmentation_watershed_parallel)
     """
 
 
 @SCHEMA
-class CellBodySeg(dj.Computed):
-    """Labelled image of detected cell bodies."""
+class NucleiSegmentation(dj.Computed):
+    """Labelled image of detected nuclei."""
     definition = """
-    -> NucSeg
-    -> CellBodySegParams
+    -> NucleiDetection
+    -> NucleiSegmentationParams
     ---
-    cellbody_seg_path: varchar(1024)
-    cellbody_seg_ts = CURRENT_TIMESTAMP : timestamp
+    nuclei_segmentation_path: varchar(1024)
+    nuclei_segmentation_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
@@ -348,51 +380,110 @@ class CellBodySeg(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dset_name, path, _ = dset_info('cellbody_seg', key)
+        # Get metadata from previous tables.
+        smoothed_path = (NucleiDetection & key).fetch1('nuclei_detection_smoothed_data_path')
+        nuclei_path = (NucleiDetection & key).fetch1('nuclei_detection_nuclei_mask_path')
+        param_dct = params_fetch(NucleiSegmentationParams, key)
 
-        # TODO: Copy this over from Stitched Round
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+        # Read input data.
+        smoothed_data, voxel_size = cloud_volume.read_channel_from_path(smoothed_path, 0)
+        nuclei_mask, _ = cloud_volume.read_channel_from_path(nuclei_path, 0)
 
-        cloud_volume_path = (NucSeg & key).fetch1('nuc_seg_path')
-        param_dct = params_fetch(CellBodySegParams, key)
+        # Perform analysis.
+        # TODO: Figure out automated way to change from nm to pixels.
+        footprint = param_dct['nuclei_segmentation_footprint_nm'] / voxel_size
+        param_dct['nuclei_segmentation_footprint'] = footprint.astype(np.int)
+        # For connectivity, just want x (1) or y (1) dimension, which are the same
+        connectivity = param_dct['nuclei_segmentation_connectivity_nm'] / voxel_size[1]
+        param_dct['nuclei_segmentation_connectivity'] = connectivity
 
-        data_zyx = cloud_volume.read_channel_from_path(cloud_volume_path, 0)  # Only the 0th channel is present.
+        segments = nuclei_segmentation.run(smoothed_data, nuclei_mask, voxel_size, param_dct)
+        segments = cell_segmentation.randomize_labels(segments)
 
-        result = cell_segmentation.cellbody_segmentation(data_zyx, voxel_size_zyx_nm, param_dct)
+        # Write output data.
+        dataset_name, dataset_path = dset_info('nuclei_segmentation', key)
+        cloud_volume.create_single_channel(segments, voxel_size, dataset_path, dataset_name)
 
-        # TODO: Add channel dimension within cloud_volume library.
-        result = np.expand_dims(result, axis=0)  # Add channel dimension
-        cloud_volume.create(result, voxel_size_zyx_nm, path, dset_name)
-
-        key['cellbody_seg_path'] = path
+        # Update and insert job key.
+        key['nuclei_segmentation_path'] = dataset_path
         self.insert1(key)
 
 
 @SCHEMA
-class NucSegAnaParams(dj.Manual):
-    """Parameterization of the algorithms used for segmentation of nuclei."""
+class CellBodySegmentationParams(dj.Manual):
+    """Parameterization of algorithms used for cell body segmentation."""
     definition = """
-    nuc_seg_ana_params_id: int auto_increment
+    cell_body_segmentation_params_id: int auto_increment
     ---
-    nuc_seg_ana_min_pixel_count: int
 
-    nuc_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
+    cell_body_segmentation_method: varchar(32)
+    cell_body_segmentation_dilation_size_nm: int
 
-    unique index (nuc_seg_ana_min_pixel_count)
+    cell_body_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (cell_body_segmentation_method, cell_body_segmentation_dilation_size_nm)
     """
 
 
 @SCHEMA
-class NucSegAna(dj.Computed):
-    """Calculates the centroids of labelled areas in segmentation images."""
+class CellBodySegmentation(dj.Computed):
+    """Labelled image of detected cell bodies."""
     definition = """
-    -> NucSeg
-    -> NucSegAnaParams
+    -> NucleiSegmentation
+    -> CellBodySegmentationParams
+    ---
+    cell_body_segmentation_path: varchar(1024)
+    cell_body_segmentation_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    class NucSegDetails(dj.Part):
+    @property
+    def key_source(self):
+        """Restrict to the subset requested by the Processing table."""
+        return super().key_source & Processing
+
+    def make(self, key):
+        # Get metadata from previous tables.
+        cloud_volume_path = (NucleiSegmentation & key).fetch1('nuclei_segmentation_path')
+        param_dct = params_fetch(CellBodySegmentationParams, key)
+
+        # Read input data.
+        data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, 0)
+
+        # Perform analysis.
+        result = cell_segmentation.cellbody_segmentation(data, voxel_size, param_dct)
+
+        # Write output data.
+        dataset_name, dataset_path = dset_info('cell_body_segmentation', key)
+        cloud_volume.create_single_channel(result, voxel_size, dataset_path, dataset_name)
+
+        # Update and insert job key.
+        key['cell_body_segmentation_path'] = dataset_path
+        self.insert1(key)
+
+
+@SCHEMA
+class NucleiSegmentationAnalysisParams(dj.Manual):
+    """Parameterization of the algorithms used for segmentation of nuclei."""
+    definition = """
+    nuclei_segmentation_analysis_params_id: int auto_increment
+    ---
+    nuclei_segmentation_analysis_min_pixel_count: int
+
+    nuclei_segmentation_analysis_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (nuclei_segmentation_analysis_min_pixel_count)
+    """
+
+
+@SCHEMA
+class NucleiSegmentationAnalysis(dj.Computed):
+    """Calculates the centroids of labelled areas in segmentation images."""
+    definition = """
+    -> NucleiSegmentation
+    -> NucleiSegmentationAnalysisParams
+    """
+
+    class Data(dj.Part):
         """Coordinates of the segmented regions."""
         definition = """
         -> master
@@ -411,33 +502,28 @@ class NucSegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        round_restrict = {'round': key['nuc_seg_round']}
-
+        # Get metadata from previous tables.
+        # Several upstream tables are based on round, not `nuclei_segmentation_round`, so we must change the
+        # restriction to use `round`.
+        round_restrict = {'round': key['nuclei_detection_round']}
         dapi_query = ImageCollectionMetadata.RoundMetadata & key & round_restrict & {'channel_description': 'dapi'}
         dapi_channel = dapi_query.fetch1('channel')
-
         image_volume_path = (StitchedRound & key & round_restrict).fetch1('stitched_path')
+        # Segmentation does not need the round_restrict, since it is based on `nuclei_detection_round`
+        segmentation_path = (NucleiSegmentation & key).fetch1('nuclei_segmentation_path')
+        min_pixel_count = (NucleiSegmentationAnalysisParams
+                           & key).fetch1('nuclei_segmentation_analysis_min_pixel_count')
 
-        segmentation_path = (NucSeg & key).fetch1('nuc_seg_path')
-        min_pixel_count = (NucSegAnaParams & key).fetch1('nuc_seg_ana_min_pixel_count')
+        # Read input data.
+        image, _ = cloud_volume.read_channel_from_path(image_volume_path, dapi_channel)
+        segmentation, _ = cloud_volume.read_channel_from_path(segmentation_path, channel=0)
 
-        image = cloud_volume.read_channel_from_path(image_volume_path, dapi_channel)
-
-        # Only one channel (channel==0) exists in a segmentation image.
-        segmentation = cloud_volume.read_channel_from_path(segmentation_path, channel=0)
-
+        # Perform analysis.
         segmentation_stats_df = cell_segmentation.calculate_stats(image, segmentation, min_pixel_count)
-        # Add primary key values to the Dataframe, and set its index to match table index.
-        for key_name, value in key.items():
-            segmentation_stats_df[key_name] = value
-        segmentation_stats_df.set_index(self.NucSegDetails.primary_key, inplace=True)
 
+        # Insert data into database.
         self.insert1(key)
-
-        # TODO: Tuck this into a library
-        for index in range(0, segmentation_stats_df.shape[0], MAX_ROWS_TO_INSERT):
-            df_chunk = segmentation_stats_df[index:index + MAX_ROWS_TO_INSERT]
-            self.NucSegDetails().insert(df_chunk)
+        chunked_write(self.Data(), key, segmentation_stats_df)
 
 
 @SCHEMA
@@ -477,20 +563,16 @@ class RegisteredRound(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dset_name, path, _ = dset_info('registration', key)
+        dset_name, path = dset_info('registration', key)
 
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         logging.info('DAPI channel: %d', dapi_channel)
-
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
 
         method, base_round, upsample_factor = (RegistrationParams & key).fetch1('registration_method',
                                                                                 'registration_base_round',
                                                                                 'registration_upsample_factor')
         if method != 'fft_translation':
-            raise PipelineError('Unknown registration method: %s' % method)
+            raise ThickPipelineError('Unknown registration method: %s' % method)
 
         volume = (StitchedRound & key).fetch1('stitched_path')
         if key['round'] == base_round:
@@ -505,8 +587,8 @@ class RegisteredRound(dj.Computed):
             logging.info('Cannot register yet -- base round is not stitched.\n%s', error)
             return
 
-        data = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
-        dapi_base_data = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
+        data, voxel_size = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
+        dapi_base_data, _ = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
 
         min_shape = list(map(min, zip(data.shape[1:], dapi_base_data.shape)))
         logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], dapi_base_data.shape,
@@ -517,7 +599,7 @@ class RegisteredRound(dj.Computed):
 
         reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(
             dapi_base_data, data, dapi_channel, upsample_factor)
-        cloud_volume.create(registered_data, voxel_size_zyx_nm, path, dset_name)
+        cloud_volume.create(registered_data, voxel_size, path, dset_name)
 
         key['registration_shift_z'] = reg_shift[0]
         key['registration_shift_y'] = reg_shift[1]
@@ -529,39 +611,35 @@ class RegisteredRound(dj.Computed):
 
 
 @SCHEMA
-class CellBodySegAnaParams(dj.Manual):
+class CellBodySegmentationAnalysisParams(dj.Manual):
     """Parameters governing how cell body analysis is performed."""
     definition = """
-    cellbody_seg_ana_params_id: int auto_increment
+    cell_body_segmentation_analysis_params_id: int auto_increment
     ---
-    cellbody_seg_ana_method: varchar(32)
-
-    cellbody_seg_ana_params_ts = CURRENT_TIMESTAMP : timestamp
-
-    unique index (cellbody_seg_ana_method)
+    cell_body_segmentation_analysis_params_ts = CURRENT_TIMESTAMP : timestamp
     """
 
 
 @SCHEMA
-class CellBodySegAna(dj.Computed):
-    """"""
+class CellBodySegmentationAnalysis(dj.Computed):
+    """Calculate properties of cell body segments."""
     definition = """
-    -> CellBodySeg
+    -> CellBodySegmentation
     -> RegisteredRound
-    -> CellBodySegAnaParams
+    -> CellBodySegmentationAnalysisParams
     ---
-    cellbody_seg_ana_ts = CURRENT_TIMESTAMP : timestamp
+    cell_body_segmentation_analysis_ts = CURRENT_TIMESTAMP : timestamp
     """
 
-    class CellBodyDetails(dj.Part):
+    class Data(dj.Part):
         """Pixels per cell body."""
         definition = """
         -> master
         segment_label: int
         channel: int
         ---
-        cellbody_pixel_count: float
-        cellbody_pixel_sum: float
+        cell_body_pixel_count: float
+        cell_body_pixel_sum: float
         """
 
     @property
@@ -570,51 +648,48 @@ class CellBodySegAna(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
+        # Get metadata from previous tables.
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
-        cell_path = (CellBodySeg & key).fetch1('cellbody_seg_path')
+        cell_path = (CellBodySegmentation & key).fetch1('cell_body_segmentation_path')
         reg_path = (RegisteredRound & key).fetch1('registered_round_path')
 
-        reg_vol = cloud_volume.read_from_path(reg_path)
-        cell_vol = cloud_volume.read_channel_from_path(cell_path, 0)
+        # Read input data.
+        reg_vol, _ = cloud_volume.read_from_path(reg_path)
+        cell_vol, _ = cloud_volume.read_channel_from_path(cell_path, 0)
 
+        # Do analysis.
         cellbody_stats_df = cell_segmentation.cellbody_seg_ana_count_sig_pixels(reg_vol, cell_vol, dapi_channel)
 
+        # Write data.
         self.insert1(key)
-
-        # Add primary key values to the Dataframe, and set its index to match table index.
-        for key_name, value in key.items():
-            cellbody_stats_df[key_name] = value
-        cellbody_stats_df.reset_index().set_index(self.CellBodyDetails.primary_key, inplace=True)
-
-        for index in range(0, cellbody_stats_df.shape[0], MAX_ROWS_TO_INSERT):
-            df_chunk = cellbody_stats_df[index:index + MAX_ROWS_TO_INSERT]
-            self.CellBodyDetails.insert(df_chunk)
+        chunked_write(self.Data(), key, cellbody_stats_df)
 
 
 @SCHEMA
-class CellBodySegAnaVizParams(dj.Manual):
+class CellBodySegmentationAnalysisVizParams(dj.Manual):
     """Parameters governing how cell body analysis is performed."""
     definition = """
-    cellbody_seg_ana_viz_params_id: int auto_increment
+    cell_body_segmentation_analysis_viz_params_id: int auto_increment
     ---
-    cellbody_seg_ana_viz_method: varchar(32)
+    cell_body_segmentation_analysis_viz_method: varchar(32)
 
-    cellbody_seg_ana_viz_params_ts = CURRENT_TIMESTAMP : timestamp
+    cell_body_segmentation_analysis_viz_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (cellbody_seg_ana_viz_method)
+    unique index (cell_body_segmentation_analysis_viz_method)
     """
 
 
 @SCHEMA
-class CellBodySegAnaViz(dj.Computed):
-    """"""
+class CellBodySegmentationAnalysisViz(dj.Computed):
+    """Turn cell body properties into cloud volumes for visualization."""
     definition = """
-    -> NucSeg
-    -> CellBodySegAna
-    -> CellBodySegAnaVizParams
+    -> NucleiSegmentation
+    -> CellBodySegmentationAnalysis
+    -> CellBodySegmentationAnalysisVizParams
     ---
-    cellbody_seg_ana_viz_path: varchar(1024)
-    cellbody_seg_ana_viz_ts = CURRENT_TIMESTAMP : timestamp
+    cell_body_segmentation_analysis_viz_path: varchar(1024)
+
+    cell_body_segmentation_analysis_viz_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
@@ -623,30 +698,29 @@ class CellBodySegAnaViz(dj.Computed):
         return super().key_source & Processing
 
     def make(self, key):
-        dset_name, path, _ = dset_info('cellbody_seg_ana_viz', key)
 
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
+        # Get metadata and data from previous tables.
+        method = (CellBodySegmentationAnalysisVizParams & key).fetch1('cell_body_segmentation_analysis_viz_method')
+        nuc_path = (NucleiSegmentation & key).fetch1('nuclei_segmentation_path')
 
-        method = (CellBodySegAnaVizParams & key).fetch1('cellbody_seg_ana_viz_method')
+        # Read input data.
+        stats_df = (CellBodySegmentationAnalysis.Data & key & f'{method} > 0').fetch(format='frame')
+        nuc_labels, voxel_size = cloud_volume.read_channel_from_path(nuc_path, 0)
 
-        query = CellBodySegAna.CellBodyDetails & key
-        query = query & f'{method} > 0'
-        stats_df = query.fetch(format='frame')
-
+        # Preprocess data to remove the many index columns which are constant and unneeded (collection_name, round, analysis parameters, etc)
         levels_to_remove = list(set(stats_df.index.names) - {'segment_label', 'channel'})
         stats_df = stats_df.droplevel(levels_to_remove)
         series = stats_df[method]
 
-        nuc_path = (NucSeg & key).fetch1('nuc_seg_path')
-        nuc_labels = cloud_volume.read_channel_from_path(nuc_path, 0)
-
+        # Do analysis.
         cellbody_labels = cell_segmentation.cellbody_scale_labels(nuc_labels, series)
 
-        cloud_volume.create(cellbody_labels, voxel_size_zyx_nm, path, dset_name)
+        # Write output data.
+        dset_name, path = dset_info('cell_body_segmentation_analysis_viz', key)
+        cloud_volume.create(cellbody_labels, voxel_size, path, dset_name)
 
-        key['cellbody_seg_ana_viz_path'] = path
+        # Update and insert job key.
+        key['cell_body_segmentation_analysis_viz_path'] = path
         self.insert1(key)
 
 
@@ -660,40 +734,28 @@ class CloudVolumeFov(dj.Computed):
     fov_path_ts = CURRENT_TIMESTAMP : timestamp
     """
 
+    @property
+    def key_source(self):
+        """Restrict incoming keys to those containing metadata."""
+        return super().key_source * ImageCollectionMetadata
+
     def make(self, key):
-        # TODO: Move this into key source.
-        if len(ImageCollectionMetadata & key) == 0:
-            return
-
-        # TODO: Harmonize non-processing based stages with processing based stages.
-        stage_name = 'cloud_fov'
-
-        df_env = Environment().fetch(format='frame')
-        env = df_env.to_dict()['value']
-
-        dct = {**env, **key, 'stage_name': stage_name}
-
-        dataset_tmpl = '{collection_name}-{stage_name}'
-        if 'round' in dct:
-            dataset_tmpl += '-round{round}'
-        if 'fov' in dct:
-            dataset_tmpl += '-fov{fov}'
-        dset_name = dataset_tmpl.format_map(dct)
-
-        path = os_lib.pathjoin(dct['output_data_dir'], dct['collection_name'], dct['stage_name'], dset_name)
-
-        tmp_dir = env['worker_tmp_dir']
-
+        # Get metadata from previous tables.
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
-
         fname = (AcquisitionRound.Fov & key).fetch1('fov_filename')
 
+        # Read input data.
+        tmp_dir = get_tmp_dir()
         with io_lib.FileLevel(tmp_dir, [fname]) as flevel:
             local_fname = flevel.filename_map[fname]
             data_czyx = io_lib.read_ims(local_fname)
 
+        # Write output data.
+        dset_name, path = dset_info('cloud_fov', key)
         cloud_volume.create(data_czyx, voxel_size_zyx_nm, path, dset_name)
+
+        # Update job key and insert.
         key['fov_path'] = path
         self.insert1(key)
 
@@ -706,15 +768,16 @@ class Processing(dj.Manual):
     ---
     -> ImageCollection
     -> StitchingParams
-    -> NucSegParams
-    -> NucSegAnaParams
     -> RegistrationParams
-    -> CellBodySegParams
-    -> CellBodySegAnaParams
-    -> CellBodySegAnaVizParams
+    -> NucleiDetectionParams
+    -> NucleiSegmentationParams
+    -> NucleiSegmentationAnalysisParams
+    -> CellBodySegmentationParams
+    -> CellBodySegmentationAnalysisParams
+    -> CellBodySegmentationAnalysisVizParams
 
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, stitching_params_id, nuc_seg_params_id, nuc_seg_ana_params_id, registration_params_id, cellbody_seg_params_id, cellbody_seg_ana_params_id, cellbody_seg_ana_viz_params_id)
+    unique index (collection_name, stitching_params_id, nuclei_detection_params_id, nuclei_segmentation_params_id, nuclei_segmentation_analysis_params_id, registration_params_id, cell_body_segmentation_params_id, cell_body_segmentation_analysis_params_id, cell_body_segmentation_analysis_viz_params_id)
     """
 
 
@@ -722,10 +785,11 @@ TABLES_TO_POPULATE = [
     ImageCollectionMetadata,
     StitchedRound,
     RegisteredRound,
-    NucSeg,
-    NucSegAna,
-    CellBodySeg,
-    CellBodySegAna,
-    CellBodySegAnaViz,
+    NucleiDetection,
+    NucleiSegmentation,
+    NucleiSegmentationAnalysis,
+    CellBodySegmentation,
+    CellBodySegmentationAnalysis,
+    CellBodySegmentationAnalysisViz,
     CloudVolumeFov,
 ]

@@ -132,10 +132,9 @@ def test_cellbody_seg_ana_count_sig_pixels():
     expected = pd.DataFrame({
         'segment_label': [1, 2, 1, 2],
         'channel': [1, 1, 2, 2],
-        'cellbody_pixel_count': [3., 2., 1., 2.],
-        'cellbody_pixel_sum': [60., 80., 20., 80.],
+        'cell_body_pixel_sum': [60., 80., 20., 80.],
+        'cell_body_pixel_count': [3., 2., 1., 2.],
     })
-    expected = expected.set_index(['segment_label', 'channel'])
 
     # Setting check_like means the order of index/columns is irrelevant.
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
@@ -148,9 +147,9 @@ def test_cellbody_scale_labels():
     stats_df = pd.DataFrame({
         'segment_label': [1, 2, 1, 2],
         'channel': [1, 1, 2, 2],
-        'cellbody_pixel_count': [3., 2., 1., 2.],
+        'cell_body_pixel_count': [3., 2., 1., 2.],
     })
-    stats = stats_df.set_index(['segment_label', 'channel'])['cellbody_pixel_count']
+    stats = stats_df.set_index(['segment_label', 'channel'])['cell_body_pixel_count']
     actual = cell_segmentation.cellbody_scale_labels(labels, stats)
 
     expected = np.zeros((3, 10))

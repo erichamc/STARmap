@@ -21,23 +21,25 @@ def run(smoothed_data, detection_mask, voxel_size, params):
       detection_mask: masked area of where nuclei have been detected
       voxel_size: size of voxels, used for corrections for anisotropy
       params: dictionary of algorithm parameters:
-        nuc_seg_segmentation_method
-        nuc_seg_maxima_method
-        nuc_seg_metric
-        nuc_set_footprint
-        nuc_seg_connectivity
-        nuc_seg_watershed_parallel
+        nuclei_segmentation_segmentation_method
+        nuclei_segmentation_maxima_method
+        nuclei_segmentation_metric
+        nuclei_segmentation_footprint
+        nuclei_segmentation_connectivity
+        nuclei_segmentation_watershed_parallel
     """
-    method = params['nuc_seg_segmentation_method']
+    method = params['nuclei_segmentation_segmentation_method']
     if method == 'watershed':
-        maxima_method = params['nuc_seg_maxima_method']
-        metric = params['nuc_seg_metric']
-        footprint = params['nuc_seg_footprint']
-        connectivity = params['nuc_seg_connectivity']
-        watershed_parallel = params['nuc_seg_watershed_parallel']
+        maxima_method = params['nuclei_segmentation_maxima_method']
+        metric = params['nuclei_segmentation_metric']
+        footprint = params['nuclei_segmentation_footprint']
+        connectivity = params['nuclei_segmentation_connectivity']
+        watershed_parallel = params['nuclei_segmentation_watershed_parallel']
         segments = watershed(smoothed_data, detection_mask, voxel_size, maxima_method, metric, watershed_parallel,
                              footprint, connectivity)
+
         return segments * detection_mask
+
     raise NucleiSegmentationError('Unknown watershed method: %s' % method)
 
 
@@ -89,4 +91,4 @@ def segment(metric, markers, connectivity, mask, parallel):
             segments[oslice] = shed
     else:
         segments = morphology.watershed(surface, markers=markers, connectivity=connectivity, mask=mask)
-    return segments
+    return segments.astype(np.uint32)  # Convert from int32 to uint32

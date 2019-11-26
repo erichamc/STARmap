@@ -140,12 +140,13 @@ def calculate_stats(image, segmentation, min_pixel_count):
 
 
 def cellbody_segmentation(nuclei_labels, voxel_size_nm, param_dct):
-    if param_dct['cellbody_seg_method'] != 'constant_dilation':
-        raise CellSegmentationError('Cannot segment cell bodies with method %s' % param_dct['cellbody_seg_method'])
+    if param_dct['cell_body_segmentation_method'] != 'constant_dilation':
+        raise CellSegmentationError('Cannot segment cell bodies with method %s' %
+                                    param_dct['cell_body_segmentation_method'])
 
-    dilation = param_dct['cellbody_seg_dilation_size_nm'] / voxel_size_nm
-    logging.info('Dilation footprint size: %s/%s = %s', param_dct['cellbody_seg_dilation_size_nm'], voxel_size_nm,
-                 dilation)
+    dilation = param_dct['cell_body_segmentation_dilation_size_nm'] / voxel_size_nm
+    logging.info('Dilation footprint size: %s/%s = %s', param_dct['cell_body_segmentation_dilation_size_nm'],
+                 voxel_size_nm, dilation)
     footprint = draw.ellipsoid(*dilation)
     footprint = footprint[1:-1, 1:-1, 1:-1]  # Get rid of zero padding that skimage.draw includes
     return cell_body_via_constant_dilation(nuclei_labels, footprint)
@@ -196,15 +197,19 @@ def cellbody_seg_ana_count_sig_pixels(data, labels, channel_skip):
 
             chn_df = pd.DataFrame(labels_of_interest, columns=['segment_label'])
             chn_df['channel'] = chn
-            chn_df['cellbody_pixel_sum'] = sums
-            chn_df['cellbody_pixel_count'] = counts
+            chn_df['cell_body_pixel_sum'] = sums
+            chn_df['cell_body_pixel_count'] = counts
             df_list.append(chn_df)
 
-    return pd.concat(df_list).set_index(['segment_label', 'channel'])
+    return pd.concat(df_list, ignore_index=True)
 
 
 def cellbody_scale_labels(labels, series):
     logging.info('Scaling labels')
+
+    # TODO: handle empty dataframe better
+    if series.shape[0] == 0:
+        return np.zeros([1] + list(labels.shape), dtype=np.int)
 
     desired_labels = series.index.unique(level='segment_label')
     num_channels = series.index.unique(level='channel').max() + 1
@@ -221,5 +226,5 @@ def cellbody_scale_labels(labels, series):
         return result
 
     arr = da.from_array(labels, chunks=128)
-    arr = arr.map_blocks(_scale_labels, new_axis=0)
+    arr = arr.map_blocks(_scale_labels, new_axis=0, dtype=np.float32)
     return arr.compute()

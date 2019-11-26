@@ -120,6 +120,16 @@ def create_from_dir(dirname,
     return create(data, voxel_size_zyx_nm, output_dir, dataset_name, offset_zyx, chunk_size_zyx)
 
 
+def create_single_channel(raw_data_zyx,
+                          voxel_size_zyx_nm,
+                          output_dir,
+                          dataset_name,
+                          offset_zyx=DEFAULT_OFFSET_ZYX,
+                          chunk_size_zyx=DEFAULT_CHUNK_SIZE_ZYX):
+    raw_data_czyx = np.expand_dims(raw_data_zyx, axis=0)
+    return create(raw_data_czyx, voxel_size_zyx_nm, output_dir, dataset_name, offset_zyx, chunk_size_zyx)
+
+
 def create(raw_data_czyx,
            voxel_size_zyx_nm,
            output_dir,
@@ -200,7 +210,12 @@ def create(raw_data_czyx,
 
 
 def read_multiround_data(path_list):
-    return np.stack([read_from_path(p) for p in path_list])
+    data_list = []
+    resolution = None
+    for path in path_list:
+        data, resolution = read_from_path(path)
+        data_list.append(data)
+    return np.stack(data_list), resolution
 
 
 def read_from_path(cloud_volume_path, mip=0):
@@ -208,10 +223,15 @@ def read_from_path(cloud_volume_path, mip=0):
     if not cloud_volume_path.startswith('gs://'):
         cloud_volume_path = f'file://{cloud_volume_path}'
     logging.info('Reading %s', cloud_volume_path)
-    data_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
-    data_czyx = np.transpose(data_xyzc[()])  # pylint: disable=unsubscriptable-object
-    logging.info('Reading complete with shape %s', data_czyx.shape)
-    return data_czyx
+
+    vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
+    resolution_xyz = vol_xyzc.info['scales'][mip]['resolution']  # pylint: disable=no-member
+
+    data_czyx = np.transpose(vol_xyzc[()])  # pylint: disable=unsubscriptable-object
+    resolution_zyx = np.flip(resolution_xyz)
+
+    logging.info('Reading complete with shape %s and resolution %s', data_czyx.shape, resolution_zyx)
+    return data_czyx, resolution_zyx
 
 
 def read_channel_from_path(cloud_volume_path, channel, mip=0):
@@ -219,12 +239,16 @@ def read_channel_from_path(cloud_volume_path, channel, mip=0):
     if not cloud_volume_path.startswith('gs://'):
         cloud_volume_path = f'file://{cloud_volume_path}'
     logging.info('Reading channel %d from %s', channel, cloud_volume_path)
+
     vol_xyzc = cloudvolume.CloudVolume(cloud_volume_path, mip=mip, progress=False, parallel=PARALLEL)
-    data_xyz = vol_xyzc[:, :, :, channel]  # pylint: disable=unsubscriptable-object
+    resolution_xyz = vol_xyzc.info['scales'][mip]['resolution']  # pylint: disable=no-member
 
     # Remove length=1 channel dimension  (slicing on cloud volumes leaves all dims!)
+    data_xyz = vol_xyzc[:, :, :, channel]  # pylint: disable=unsubscriptable-object
     data_xyz = np.squeeze(data_xyz, axis=3)
 
     data_zyx = np.transpose(data_xyz)
-    logging.info('Reading complete with shape %s', data_zyx.shape)
-    return data_zyx
+    resolution_zyx = np.flip(resolution_xyz)
+    logging.info('Reading complete with shape %s and resolution=%s', data_zyx.shape, resolution_zyx)
+
+    return data_zyx, resolution_zyx

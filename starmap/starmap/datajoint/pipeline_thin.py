@@ -314,10 +314,10 @@ class RegisteredFovStack(dj.Computed):
     def key_source(self):
         # Just pick out the first round, so only get one key per FOV.
         # The round is unused -- data from all rounds is fetched in `make`
-        return super().key_source & {'unused_round': 0}
+        return super().key_source & {'registered_round': 0}
 
     def make(self, key):
-        # Note that the key contains `unused_round`, so images with any `round` will be fetched.
+        # Note that the key contains `registered_round`, so images with any `round` will be fetched.
         deconvolved_paths = (DeconvolvedFov & key).fetch('deconvolved_fov_path', order_by='round')
 
         num_rounds = len(AcquisitionRound & {'collection_name': key['collection_name']})
@@ -326,11 +326,7 @@ class RegisteredFovStack(dj.Computed):
             logging.info('Stacking will wait for all rounds to be processed for %s', key)
             return
 
-        voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
-                                                                   'voxel_size_x_nm')
-        voxel_size_zyx_nm = np.array(voxel_size_zyx_nm)
-
-        deconvolved_data = cloud_volume.read_multiround_data(deconvolved_paths)
+        deconvolved_data, volume_size = cloud_volume.read_multiround_data(deconvolved_paths)
         df_chn, df_rnd, data_reg = registration.register(deconvolved_data, 0)  # TODO: Parameterize
 
         main_key = {
@@ -344,7 +340,7 @@ class RegisteredFovStack(dj.Computed):
         for rnd in range(num_rounds):
             rnd_key = {**key, 'round': rnd}
             dset_name, path, _ = dset_info('registered_fov', rnd_key)
-            cloud_volume.create(data_reg[rnd], voxel_size_zyx_nm, path, dset_name)
+            cloud_volume.create(data_reg[rnd], volume_size, path, dset_name)
             self.RegisteredFov.insert1({**rnd_key, 'registered_path': path})
 
 
