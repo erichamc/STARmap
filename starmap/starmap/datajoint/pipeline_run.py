@@ -54,7 +54,7 @@ def loop(pipeline, max_calls, reserve_jobs):
 
     for table in tables:
         logging.info('Populating table %s', table.full_table_name)
-        table.populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
+        table().populate(reserve_jobs=reserve_jobs, max_calls=max_calls)
 
 
 if __name__ == '__main__':

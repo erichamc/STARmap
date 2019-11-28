@@ -33,11 +33,11 @@ def run(data, params):
     gaussian_filter_sigma = params['nuclei_detection_gaussian_filter_sigma']
     smoothed_data = filter_and_smooth(data, median_filter_size, gaussian_filter_sigma)
 
-    nuclei = apply_threshold(smoothed_data, params)
+    nuclei, threshold_lo, threshold_hi = apply_threshold(smoothed_data, params)
 
     fill_radius = params['nuclei_detection_fill_radius']
     nuclei = fill_holes(nuclei, fill_radius)
-    return smoothed_data, nuclei
+    return smoothed_data, nuclei, threshold_lo, threshold_hi
 
 
 def filter_and_smooth(data, median_filter_size, gaussian_filter_sigma):
@@ -87,14 +87,14 @@ def threshold_otsu(data):
     """Filters data using OTSU method for fg/bg separation."""
     logging.info('Threshold using otsu')
     threshold = filters.threshold_otsu(data)
-    return data > threshold
+    return data > threshold, threshold, threshold
 
 
 def threshold_clipped(data, clip_sigma):
     """Filters data using sigma-clipping to determine bg characterization."""
     logging.info('Threshold using clipping with sigma=%f', clip_sigma)
     _, _, clip_hi = stats.sigmaclip(data, clip_sigma, clip_sigma)
-    return data > clip_hi
+    return data > clip_hi, clip_hi, clip_hi
 
 
 def threshold_clipped_hysteresis(data, clip_sigma, hysteresis_lo_sigma, hysteresis_hi_sigma):
@@ -109,4 +109,4 @@ hysteresis_hi_sigma=%f""", clip_sigma, hysteresis_lo_sigma, hysteresis_hi_sigma)
     hysteresis_lo = bg_mean + hysteresis_lo_sigma * bg_sigma
     hysteresis_hi = bg_mean + hysteresis_hi_sigma * bg_sigma
     logging.info('Hysteresis thresholds: %f - %f', hysteresis_lo, hysteresis_hi)
-    return filters.apply_hysteresis_threshold(data, hysteresis_lo, hysteresis_hi)
+    return filters.apply_hysteresis_threshold(data, hysteresis_lo, hysteresis_hi), hysteresis_lo, hysteresis_hi

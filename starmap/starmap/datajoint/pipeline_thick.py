@@ -12,9 +12,8 @@ from datajoint import DataJointError
 from starmap.common import nuclei_detection
 from starmap.common import nuclei_segmentation
 from starmap.common import (cell_segmentation, cell_body_segmentation, cloud_volume, ims_lib, io_lib, os_lib,
-                            registration)
+                            registration, stitching)
 from starmap.datajoint import dj_schema
-from starmap.stitching import ims_stitch
 
 SCHEMA = dj_schema.get('starmap', locals())
 
@@ -216,6 +215,7 @@ class StitchingParams(dj.Manual):
     definition = """
     stitching_params_id: int auto_increment
     ---
+    stitching_method: varchar(64)
     stitching_max_displacement_x: int
     stitching_max_displacement_y: int
     stitching_max_displacement_z: int
@@ -240,20 +240,16 @@ class StitchedRound(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return (super().key_source * ImageCollectionMetadata) & Processing
 
     def make(self, key):
-        if len(ImageCollectionMetadata & key) == 0:
-            logging.info('Skipping stitching until metadata extraction is complete')
-            return
-
         # Get metadata from previous tables.
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         voxel_size_zyx_nm = (ImageCollectionMetadata & key).fetch1('voxel_size_z_nm', 'voxel_size_y_nm',
                                                                    'voxel_size_x_nm')
         xml_filename = (AcquisitionRound & key).fetch1('round_terastitcher_xml_filename')
         raw_filename_list = (AcquisitionRound.Fov & key).fetch('fov_filename')
-        stitching_params = params_fetch(StitchingParams, key)
+        params = params_fetch(StitchingParams, key)
 
         # Read input data.
         dset_name, path = dset_info('stitching', key)
@@ -261,14 +257,9 @@ class StitchedRound(dj.Computed):
         files_needed = [xml_filename] + list(raw_filename_list)
         with io_lib.FileLevel(tmp_dir, files_needed) as flevel:
             xml_filename_local = flevel.filename_map[xml_filename]
-            stitched_dir = ims_stitch.terastitch(xml_filename_local, dapi_channel, stitching_params)
-
-            tiffs = os_lib.glob(os_lib.pathjoin(stitched_dir, '*', '*', '*', '*', '*.tif'))
-            if not tiffs:
-                raise RuntimeError('No output found from stitching')
-
-            # Perform analysis
-            cloud_volume.create_from_dir(stitched_dir, voxel_size_zyx_nm, path, dset_name)
+            # Perform stitching and write output.
+            # For performance reasons, the algorithm and output-writing are simultaneous
+            stitching.run(xml_filename_local, dapi_channel, voxel_size_zyx_nm, path, dset_name, params)
 
         # Update and insert job key.
         key['stitched_path'] = path
@@ -302,6 +293,8 @@ class NucleiDetection(dj.Computed):
     -> StitchedRound.proj(nuclei_detection_round='round')
     -> NucleiDetectionParams
     ---
+    nuclei_detection_threshold_lo: float
+    nuclei_detection_threshold_hi: float
     nuclei_detection_smoothed_data_path: varchar(1024)
     nuclei_detection_nuclei_mask_path: varchar(1024)
     nuclei_detection_ts = CURRENT_TIMESTAMP : timestamp
@@ -331,7 +324,7 @@ class NucleiDetection(dj.Computed):
         param_dct['nuclei_detection_median_filter_size'] = median_size.astype(np.int)
         gaussian_size = param_dct['nuclei_detection_gaussian_filter_sigma_nm'] / voxel_size
         param_dct['nuclei_detection_gaussian_filter_sigma'] = gaussian_size.astype(np.int)
-        smoothed_data, nuclei = nuclei_detection.run(data, param_dct)
+        smoothed_data, nuclei, threshold_lo, threshold_hi = nuclei_detection.run(data, param_dct)
 
         # Write output data.
         smoothed_name, smoothed_path = dset_info('nuclei_detection_smoothed_data', key)
@@ -340,6 +333,8 @@ class NucleiDetection(dj.Computed):
         cloud_volume.create_single_channel(nuclei, voxel_size, nuclei_path, nuclei_name)
 
         # Update and insert job key.
+        key['nuclei_detection_threshold_lo'] = threshold_lo
+        key['nuclei_detection_threshold_hi'] = threshold_hi
         key['nuclei_detection_smoothed_data_path'] = smoothed_path
         key['nuclei_detection_nuclei_mask_path'] = nuclei_path
         self.insert1(key)

@@ -29,13 +29,15 @@ def flip_file(fin, fout):
     with open(fout, 'w') as f:
         f.write(data)
 
+
 def flip(data):
     mat_in = extract_layout(data)
     mat_out = np.flip(mat_in)  # Flips all axes.
     mapping = {i: j for i, j in zip(mat_in.ravel(), mat_out.ravel())}
     return update_fields(data, mapping)
 
-def extract_layout(terastitcher_xml):
+
+def extract_layout(terastitcher_xml, output_data=False):
     """Return the layout of the fields as a 2d numpy matrix"""
     root = ElementTree.fromstring(terastitcher_xml)
     dims = root.find('dimensions')
@@ -44,16 +46,31 @@ def extract_layout(terastitcher_xml):
     nslices = int(dims.attrib['stack_slices'])
     assert nslices == -1
 
-    matrix = np.full((nrows, ncols), -1, dtype=np.int)
+    if output_data:
+        matrix = np.full((nrows, ncols), None, dtype=object)
+    else:
+        matrix = np.full((nrows, ncols), -1, dtype=np.int)
+
     stacks = root.find('STACKS')
     for stack in stacks:
         img = stack.attrib['IMG_REGEX']
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field = int(field_search.group('field'))
         col = int(stack.attrib['COL'])
         row = int(stack.attrib['ROW'])
-        matrix[row, col] = field
+        if output_data:
+            abs_h = int(stack.attrib['ABS_H'])
+            abs_v = int(stack.attrib['ABS_V'])
+            data = {
+                'filename': img,
+                'x_offset': abs_h,
+                'y_offset': abs_v,
+            }
+            matrix[row, col] = data
+        else:
+            field = int(field_search.group('field'))
+            matrix[row, col] = field
     return matrix
+
 
 def update_fields(terastitcher_xml, mapping):
     """Remap the image field names."""
@@ -66,6 +83,7 @@ def update_fields(terastitcher_xml, mapping):
         new_field = mapping[field]
         stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:02}.ims', f'_F{new_field:02}.ims')
     return ElementTree.tostring(root).decode('utf-8')
+
 
 if __name__ == '__main__':
     logging.basicConfig(format='%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s',

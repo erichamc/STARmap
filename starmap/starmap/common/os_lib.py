@@ -8,11 +8,13 @@ from starmap.common import io_lib
 
 GCS_RE = re.compile(r'^gs://(?P<bucket>\S+?)/(?P<path>\S+)$')
 
+
 def isgcs(filename):
     return GCS_RE.match(filename)
 
-def listdir(dirname):
-    match = GCS_RE.match(dirname)
+
+def listdir(dir_name):
+    match = GCS_RE.match(dir_name)
     if match:
         bucket = match.group('bucket')
         path = match.group('path')
@@ -21,7 +23,15 @@ def listdir(dirname):
         storage_client = io_lib.get_storage_client()
         blobs = storage_client.list_blobs(bucket, prefix=path)
         return sorted([f'gs://{bucket}/{b.name}' for b in blobs])
-    return sorted([os.path.join(dirname, f) for f in os.listdir(dirname)])
+    return sorted([os.path.join(dir_name, f) for f in os.listdir(dir_name)])
+
+
+def dirname(filename):
+    match = GCS_RE.match(filename)
+    if match:
+        return '/'.join(filename.split('/')[:-1])
+    return os.path.dirname(filename)
+
 
 def basename(filename):
     match = GCS_RE.match(filename)
@@ -30,11 +40,13 @@ def basename(filename):
         return path.split('/')[-1]
     return os.path.basename(filename)
 
+
 def pathjoin(path, *paths):
     match = GCS_RE.match(path)
     if match:
         return '/'.join([path] + list(paths))
     return os.path.join(path, *paths)
+
 
 def glob(pattern):
     match = GCS_RE.match(pattern)

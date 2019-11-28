@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import tempfile
 
+import dask.array as da
 import h5py
 import numpy as np
 import skimage
@@ -52,25 +53,54 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     logging.info('  Shape: %s', result.shape)
     return result
 
+
 def read_ims(filename):
     logging.info('Reading in raw IMS file: %s', filename)
     with h5py.File(filename, 'r') as h5_file:
-        # IMS files are padded with empty z-slices.  Need to find the
-        # actual z-extent from the metadata.
-        # TODO: This is likely true for x/y-extent, as well!
-        z_bytes = h5_file['DataSetInfo/Image'].attrs['Z']
-        z_max = int(z_bytes.tostring())
-        chn_list = []
-        while True:
-            chn = len(chn_list)
-            name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
-            try:
-                img = h5_file[name]
-            except KeyError:
-                break
-            img = img[:z_max]
-            chn_list.append(img)
-    return np.stack(chn_list)
+        data = read_ims_file(h5_file)
+        return data.compute()
+
+
+def get_shape_zyx(h5_file):
+    def get_attr(attr):
+        """Get the integer value of an attribute."""
+        attr_bytes = h5_file['DataSetInfo/Image'].attrs[attr]
+        return int(attr_bytes.tostring())
+
+    z_max = get_attr('Z')
+    y_max = get_attr('Y')
+    x_max = get_attr('X')
+    return z_max, y_max, x_max
+
+
+def read_ims_file(h5_file):
+    z_max, y_max, x_max = get_shape_zyx(h5_file)
+    chn_list = []
+    while True:
+        chn = len(chn_list)
+        name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
+        try:
+            img = h5_file[name]
+        except KeyError:
+            break
+        chn_list.append(img)
+    return np.stack(chn_list)[:z_max, :y_max, :x_max]
+
+
+def read_ims_file_da(h5_file):
+    z_max, y_max, x_max = get_shape_zyx(h5_file)
+    chn_list = []
+    while True:
+        chn = len(chn_list)
+        name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
+        try:
+            img = da.from_array(h5_file[name])
+        except KeyError:
+            break
+        img = img[:z_max, :y_max, :x_max]
+        chn_list.append(img)
+    return da.stack(chn_list)
+
 
 @deprecated(reason='Use read_ims')
 def read_ims_and_dims(filename):
@@ -107,21 +137,26 @@ def read_ims_and_dims(filename):
 
     return np.stack(chn_list), voxel_size_nm
 
+
 def read_deconv(filename_list):
     return np.stack([read_imagej_tiff(f) for f in filename_list])
+
 
 def write_deconv(data, filename_list):
     assert data.shape[0] == len(filename_list)
     for data_rnd, filename in zip(data, filename_list):
         write_imagej_tiff(data_rnd, filename)
 
+
 def read_psfs(filename_list):
     # Use normal imread function, not read_imagej_tiff, because these are stored in zyx only.
     return np.stack([read_tiff(f) for f in filename_list])
 
+
 def read_tiff(filename):
     with CachedFile(filename, 'rb') as cached_file:
         return skimage.io.imread(cached_file, plugin='tifffile')
+
 
 def read_imagej_tiff(filename):
     data = read_tiff(filename)
@@ -131,12 +166,14 @@ def read_imagej_tiff(filename):
     # sz, sy, sx, sc -> sc, sz, sy, sx
     return np.moveaxis(data, -1, 0)
 
+
 def write_imagej_tiff2(data, filename):
     assert len(data.shape) == 4, 'write_tiff only reads 4-d images'
     # ImageJ wants tiffs formatted with channel/z swapped compared to our data layout.
     # sc, sz, sy, sx -> sz, sc, sy, sx
     data_imagej = np.moveaxis(data, 0, 1)
     skimage.io.imsave(filename, data_imagej, plugin='tifffile', imagej=True)
+
 
 @deprecated(reason='Use write_imagej_tiff2')
 def write_imagej_tiff(data, filename):
@@ -150,6 +187,8 @@ def write_imagej_tiff(data, filename):
 
 STORAGE_CACHE_DIR = 'gcs_cache'
 _STORAGE_CLIENT = None
+
+
 def get_storage_client():
     global _STORAGE_CLIENT  # pylint: disable=global-statement
     if not _STORAGE_CLIENT:
@@ -159,7 +198,6 @@ def get_storage_client():
 
 
 class CachedFile:
-
     def __init__(self, fname, mode):
         self.blob = None
         self.local_fname = None
@@ -169,7 +207,7 @@ class CachedFile:
 
             split = gcs_full_path.find('/')
             bucket_name = gcs_full_path[:split]
-            path = gcs_full_path[split+1:]
+            path = gcs_full_path[split + 1:]
             self.local_fname = os.path.join(STORAGE_CACHE_DIR, gcs_full_path)
 
             bucket = get_storage_client().get_bucket(bucket_name)
@@ -210,7 +248,6 @@ class CachedFile:
             self.blob.upload_from_filename(self.local_fname)
 
 
-
 class FileLevel:
     """Abstracts away file locations from external systems, like GCS.
 
@@ -237,8 +274,7 @@ class FileLevel:
                     raise ValueError(f'Retreiving multiple files with same basename: {basename}')
                 basenames.add(basename)
                 transfers.add(filename)
-                self.temp_wrapper.filename_map[filename] = os.path.join(self.temp_wrapper.temp_dir,
-                                                                        basename)
+                self.temp_wrapper.filename_map[filename] = os.path.join(self.temp_wrapper.temp_dir, basename)
             else:
                 self.temp_wrapper.filename_map[filename] = filename
 
