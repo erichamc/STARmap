@@ -1,4 +1,7 @@
-"""Module for converting STARmap images into Cloud Volumes for viewing in Neuroglancer."""
+"""Module for converting STARmap images into Cloud Volumes for viewing in Neuroglancer.
+
+This methods have been created ad-hoc and could use some consolidation and de-duplication.
+"""
 import logging
 import os
 import re
@@ -25,19 +28,24 @@ RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
 def tera_order(dir_list):
+    """Order a directory level created by terastitcher in increasing order for stacking.
+
+    TIFF output from terastitcher creates nested y/x/z directories, with ranges of 6-digit numbers
+    to indicate what datta is in a directory.
+    """
     try:
         basenames = [os.path.basename(b) for b in dir_list]
         basenames = [b for b in basenames if b != 'mdata.bin']
         basenames = [os.path.splitext(b)[0] for b in basenames]
 
-        def convert(x):
-            index = x.find('-')
+        def tera_str2int(val):
+            index = val.find('-')
             if index >= 0:
-                x = x[index:]
-            return int(x)
+                val = val[index:]
+            return int(val)
 
         basenames = [b.split('_') for b in basenames]
-        basenames = [[convert(p) for p in b] for b in basenames]
+        basenames = [[tera_str2int(p) for p in b] for b in basenames]
 
         basenames = [(i, b) for i, b in enumerate(basenames)]
         basenames = sorted(basenames, key=lambda x: x[1])
