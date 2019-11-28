@@ -14,7 +14,7 @@ def fixture_detection_image():
     img_size = (16, 16, 16)
     noise_sigma = 4
     img = np.zeros(img_size)
-    img[4:11, 4:11, 4:11] = 3 * noise_sigma * draw.ellipsoid(2, 2, 2)
+    img[4:11, 4:11, 4:11] = 12 * draw.ellipsoid(2, 2, 2)
     img += np.random.normal(0, noise_sigma, size=img_size)
     return img
 
@@ -27,8 +27,10 @@ def test_run_otsu(detection_image):
         'nuclei_detection_threshold_method': 'otsu',
         'nuclei_detection_fill_radius': 2,
     }
-    _, nuclei = nd.run(detection_image, params)
+    _, nuclei, threshold_lo, threshold_hi = nd.run(detection_image, params)
     assert np.count_nonzero(nuclei) == 1763
+    assert threshold_lo == threshold_hi
+    assert threshold_lo == pytest.approx(-0.18, abs=0.01)
 
 
 def test_run_sigma_clipped(detection_image):
@@ -40,8 +42,10 @@ def test_run_sigma_clipped(detection_image):
         'nuclei_detection_clip_sigma': 2,
         'nuclei_detection_fill_radius': 2,
     }
-    _, nuclei = nd.run(detection_image, params)
+    _, nuclei, threshold_lo, threshold_hi = nd.run(detection_image, params)
     assert np.count_nonzero(nuclei) == 554
+    assert threshold_lo == threshold_hi
+    assert threshold_lo == pytest.approx(-0.16, abs=0.01)
 
 
 def test_run_sigma_clipped_hysteresis(detection_image):
@@ -55,5 +59,7 @@ def test_run_sigma_clipped_hysteresis(detection_image):
         'nuclei_detection_hysteresis_hi_sigma': 3,
         'nuclei_detection_fill_radius': 2,
     }
-    _, nuclei = nd.run(detection_image, params)
+    _, nuclei, threshold_lo, threshold_hi = nd.run(detection_image, params)
     assert np.count_nonzero(nuclei) == 1131
+    assert threshold_lo == pytest.approx(-0.17, abs=0.01)
+    assert threshold_hi == pytest.approx(-0.14, abs=0.01)

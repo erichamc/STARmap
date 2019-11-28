@@ -90,6 +90,7 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
     # Setup a base processing run.
     base_schema.StitchingParams.insert1({
         'stitching_params_id': 1,
+        'stitching_method': 'crop',
         'stitching_max_displacement_x': 1,
         'stitching_max_displacement_y': 1,
         'stitching_max_displacement_z': 1,
