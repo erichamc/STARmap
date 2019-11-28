@@ -17,7 +17,7 @@ class StitchingError(Exception):
 def run(xml_filename, dapi_channel, voxel_size_zyx_nm, path, dset_name, params):
     """Run stitching algorithm on IMS dataset."""
     method = params['stitching_method']
-    if method == 'terastitch':
+    if method == 'terastitcher':
         terastitch(xml_filename, dapi_channel, voxel_size_zyx_nm, path, dset_name, params)
     elif method == 'crop':
         crop_da(xml_filename, voxel_size_zyx_nm, path, dset_name)
