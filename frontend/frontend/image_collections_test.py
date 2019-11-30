@@ -27,4 +27,4 @@ def test_image_collections(client):
     # View created collection
     response = client.get('/image_collections/test_collection_name')
     assert response.status_code == 200
-    assert b'Test Collection Descriptioan' in response.data
+    assert b'Test Collection Description' in response.data
