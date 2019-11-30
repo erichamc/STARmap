@@ -20,7 +20,7 @@ cloud-volume = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"
-datajoint = "==0.12.1"
+datajoint = "~=0.12"
 deprecated = "*"
 edt = "*"
 flowdec = {extras = ["tf_gpu"],version = "*"}

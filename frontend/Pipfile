@@ -16,7 +16,7 @@ v = {editable = true,version = "*"}
 yapf = "*"
 
 [packages]
-datajoint = "==0.12.1"
+datajoint = "~=0.12"
 flask = "*"
 flask-wtf = "*"
 google-cloud-storage = "*"
