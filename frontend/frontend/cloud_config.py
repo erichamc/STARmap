@@ -5,7 +5,6 @@ import json
 import logging
 from urllib import parse
 
-from google.cloud import storage
 from starmap.common import io_lib
 
 # Default colors for the first 6 channels of an image.
@@ -29,6 +28,7 @@ def create_payload(layers):
         info_file = '%s/info' % layer['path']
 
         if path.startswith('gs://'):
+            from google.cloud import storage
             storage_client = io_lib.get_storage_client()
             blob = storage.Blob.from_string(info_file)
             info_str = blob.download_as_string(storage_client)
