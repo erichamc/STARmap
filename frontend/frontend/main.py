@@ -4,7 +4,6 @@ import os
 from flask import Flask, render_template
 from flask.helpers import send_from_directory
 
-# Not sure why pylint cannot find IMAGE_COLL_BP
 from image_collections import IMAGE_COLL_BP
 from jobs import JOBS_BP
 from pipeline import PIPELINE_BP
