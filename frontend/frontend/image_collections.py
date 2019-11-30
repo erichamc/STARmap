@@ -1,4 +1,5 @@
 """Endpoints related to images."""
+import logging
 
 from flask import (Blueprint, flash, jsonify, redirect, render_template, request, url_for)
 from flask_wtf import FlaskForm
@@ -19,13 +20,14 @@ class ImageCollectionsForm(FlaskForm):
     collection_description = TextAreaField('Collection Description', validators=[DataRequired(), Length(max=1024)])
 
 
-@IMAGE_COLL_BP.route('/', methods=['GET', 'POST'])
+@IMAGE_COLL_BP.route('', methods=['GET', 'POST'])
 def image_collections():
     """Endpoint for viewing and adding information on image collections."""
     form = ImageCollectionsForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('Form input errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         ic_data = ic_lib.parse_image_files(form.collection_name.data, form.collection_description.data,
                                            form.collection_location.data)
         with starmap_api.transaction():
