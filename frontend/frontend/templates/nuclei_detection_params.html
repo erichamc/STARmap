@@ -1,0 +1,37 @@
+{% extends 'processing_base.html' %}
+
+{% block processing_title %}Nuclei Detection Parameters{% endblock %}
+
+{% block processing_content %}
+
+{{ dialog_form(form, 'createParams', 'Create Parameter Set') }}
+
+<table class="table table-bordered">
+    <caption>List of Parameter Sets</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Median Filter Size (nm)</th>
+            <th>Gaussian Smoothing Size (nm)</th>
+            <th>Method for Nuclei Pixel Detection</th>
+            <th>Sigma clipping: Number of sigma</th>
+            <th>Sigma clipping hysteresis: Lower threshold (# sigma)</th>
+            <th>Sigma clipping hysteresis: Higher threshold (# sigma)</th>
+            <th>Hole Fill Radius (nm)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in param_list %}
+        <tr>
+            <td>{{ p.nuclei_detection_median_filter_size_nm }}</td>
+            <td>{{ p.nuclei_detection_gaussian_filter_sigma_nm }}</td>
+            <td>{{ p.nuclei_detection_threshold_method }}</td>
+            <td>{{ p.nuclei_detection_clip_sigma }}</td>
+            <td>{{ p.nuclei_detection_hysteresis_lo_sigma }}</td>
+            <td>{{ p.nuclei_detection_hysteresis_hi_sigma }}</td>
+            <td>{{ p.nuclei_detection_fill_radius_nm }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

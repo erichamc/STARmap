@@ -21,14 +21,14 @@ def run(smoothed_data, detection_mask, voxel_size, params):
       detection_mask: masked area of where nuclei have been detected
       voxel_size: size of voxels, used for corrections for anisotropy
       params: dictionary of algorithm parameters:
-        nuclei_segmentation_segmentation_method
+        nuclei_segmentation_method
         nuclei_segmentation_maxima_method
         nuclei_segmentation_metric
         nuclei_segmentation_footprint
         nuclei_segmentation_connectivity
         nuclei_segmentation_watershed_parallel
     """
-    method = params['nuclei_segmentation_segmentation_method']
+    method = params['nuclei_segmentation_method']
     if method == 'watershed':
         maxima_method = params['nuclei_segmentation_maxima_method']
         metric = params['nuclei_segmentation_metric']

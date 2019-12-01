@@ -15,7 +15,7 @@ class RemoveJobsForm(FlaskForm):
                                      choices=[('errors', 'Reservations with Errors'), ('all', 'All Reservations')])
 
 
-@JOBS_BP.route('/', methods=['GET', 'POST'])
+@JOBS_BP.route('', methods=['GET', 'POST'])
 def jobs():
     """Endpoint for viewing and adding information on image collections."""
     form = RemoveJobsForm()

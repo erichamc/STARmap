@@ -40,7 +40,7 @@ def transaction():
 
 
 def erd_get():
-    return dj.ERD(SCHEMA)
+    return dj.Diagram(SCHEMA)
 
 
 def jobs_list():
@@ -203,12 +203,12 @@ def env_param_get(name):
 PARAM_KEY_MAP = {
     'stitching': (StitchingParams, StitchedRound),
     'registration': (RegistrationParams, RegisteredRound),
-    'nuc_seg': (NucleiSegmentationParams, NucleiSegmentation),
-    'nuc_det': (NucleiDetectionParams, NucleiDetection),
-    'nuc_seg_ana': (NucleiSegmentationAnalysisParams, NucleiSegmentationAnalysis),
-    'cell_body_seg': (CellBodySegmentationParams, CellBodySegmentation),
-    'cell_body_seg_ana': (CellBodySegmentationAnalysisParams, CellBodySegmentationAnalysis),
-    'cell_body_seg_ana_viz': (CellBodySegmentationAnalysisVizParams, CellBodySegmentationAnalysisViz),
+    'nuclei_segmentation': (NucleiSegmentationParams, NucleiSegmentation),
+    'nuclei_detection': (NucleiDetectionParams, NucleiDetection),
+    'nuclei_segmentation_analysis': (NucleiSegmentationAnalysisParams, NucleiSegmentationAnalysis),
+    'cell_body_segmentation': (CellBodySegmentationParams, CellBodySegmentation),
+    'cell_body_segmentation_analysis': (CellBodySegmentationAnalysisParams, CellBodySegmentationAnalysis),
+    'cell_body_segmentation_analysis_viz': (CellBodySegmentationAnalysisVizParams, CellBodySegmentationAnalysisViz),
 }
 
 

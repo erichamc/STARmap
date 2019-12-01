@@ -1,9 +1,12 @@
 """Endpoints related to pipeline parameterization."""
+# TODO: Derive html parameter templates from form text?
+
+import logging
 
 import prodict  # pylint: disable=syntax-error
 from flask import Blueprint, jsonify, redirect, render_template, request
 from flask_wtf import FlaskForm
-from wtforms import IntegerField, SelectField
+from wtforms import IntegerField, SelectField, FloatField
 from wtforms.validators import DataRequired, InputRequired, NumberRange
 
 import cloud_config
@@ -93,7 +96,8 @@ def processings():
 
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('ProcessingForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.processing_insert(data)
@@ -104,6 +108,10 @@ def processings():
 
 class StitchingForm(FlaskForm):
     """Creating/Modify parameter sets for stitching algorithms."""
+    stitching_method = SelectField('Method',
+                                   validators=[DataRequired()],
+                                   description='Algorithm for performing stitching of fields-of-view',
+                                   choices=[('crop', 'Simple Edge Crop'), ('terastitcher', 'Terastitcher')])
     stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)')
     stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)')
     stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)')
@@ -115,7 +123,8 @@ def stitching_params():
     form = StitchingForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('StitchingForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('stitching', data)
@@ -123,26 +132,82 @@ def stitching_params():
     return render_template('stitching_params.html', param_list=param_list, form=form)
 
 
+class NucleiDetectionForm(FlaskForm):
+    """Form used for creating a new parameter sets for nuclei detection algorithms."""
+
+    nuclei_detection_median_filter_size_nm = IntegerField(
+        'Median Filter Size (nm)',
+        validators=[NumberRange(min=0)],
+        description='Size of initial median filtering pass (0 means no filter)')
+    nuclei_detection_gaussian_filter_sigma_nm = IntegerField(
+        'Gaussian Smoothing Size (nm)',
+        validators=[NumberRange(min=0)],
+        description='Size of initial Gaussian smoothing pass (0 means no smoothing)')
+    nuclei_detection_threshold_method = SelectField(
+        'Method for Nuclei Pixel Detection',
+        validators=[DataRequired()],
+        description='Algorithm for detection of local maxima in smoothed image',
+        choices=[('otsu', 'Otsu\'s method'), ('sigma_clipped', 'Sigma clipped'),
+                 ('sigma_clipped_hysteresis', 'Sigma clipped with hysteresis')])
+    # TODO: Require certain fields below depending on which threshold method selected.
+    nuclei_detection_clip_sigma = FloatField(
+        'Sigma clipping: Number of sigma',
+        description=('The data will be iterated over, each time rejecting values that are less '
+                     'or more than a specified number of standard deviations from a center value.'))
+    nuclei_detection_hysteresis_lo_sigma = FloatField(
+        'Sigma clipping hysteresis: Lower threshold (# sigma)',
+        description=('If using hysteresis method, accept regions greater than lower threshold that are'
+                     'connected to a region greater than higher threshold.'))
+    nuclei_detection_hysteresis_hi_sigma = FloatField(
+        'Sigma clipping hysteresis: Higher threshold (# sigma)',
+        description='If using hysteresis method, accept all regions greater than higher threshold')
+    nuclei_detection_fill_radius_nm = IntegerField(
+        'Hole Fill Radius (nm)',
+        validators=[NumberRange(min=0)],
+        description='Max radius of holes to fill in after thresholding (0 means no fill-in)')
+
+
+@PROCESSING_BP.route('/nuclei_detection_params', methods=['GET', 'POST'])
+def nuclei_detection_params():
+    """Endpoint for viewing and adding parameters for nuclei detection algorithms."""
+    form = NucleiDetectionForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logging.error('NucleiDetectionForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.params_insert('nuclei_detection', data)
+    param_list = starmap_api.params_list('nuclei_detection')
+    return render_template('nuclei_detection_params.html', param_list=param_list, form=form)
+
+
 class NucleiSegmentationForm(FlaskForm):
     """Form used for creating a new parameter sets for nuclei segmentation algorithms."""
 
-    watershed_filter_size_nm = IntegerField('Watershed - Filter Size (nm)',
-                                            validators=[NumberRange(min=0)],
-                                            description='Size of initial median filtering pass (0 means no filter)')
-    watershed_smoothing_size_nm = IntegerField(
-        'Watershed - Smoothing Size (nm)',
-        validators=[NumberRange(min=0)],
-        description='Size of initial Gaussian smoothing pass (0 means no smoothing)')
-    watershed_fill_radius_nm = IntegerField(
-        'Watershed - Hole Fill Radius (nm)',
-        validators=[NumberRange(min=0)],
-        description='Max radius of holes to fill in after thresholding (0 means no fill-in)')
-    watershed_local_max_footprint_nm = IntegerField('Watershed - Max Search Footprint Size (nm)',
+    nuclei_segmentation_method = SelectField('Segmentation Method',
+                                             validators=[DataRequired()],
+                                             description='Algorithm for performing stitching of fields-of-view',
+                                             choices=[('watershed', 'Watershed')])
+    nuclei_segmentation_maxima_method = SelectField('Maxima Finding Method',
+                                                    validators=[DataRequired()],
+                                                    choices=[('region_max',
+                                                              'Region maximum (slower, searches connected regions)'),
+                                                             ('local_max', 'Local maximum (faster)')])
+    nuclei_segmentation_metric = SelectField('Segmentation Metric',
+                                             validators=[DataRequired()],
+                                             description='Metric to use for generating watershed surface',
+                                             choices=[('background_distance', 'Distance to nearest background pixel'),
+                                                      ('data', 'Channel intensity value')])
+    nuclei_segmentation_footprint_nm = IntegerField('Maxima Search Footprint Size (nm)',
                                                     validators=[DataRequired(), NumberRange(min=1)],
                                                     description='Region size to find local maxima in smoothed image')
-    watershed_connectivity_nm = IntegerField('Watershed - Connectivity Size (nm)',
-                                             validators=[DataRequired(), NumberRange(min=1)],
-                                             description='')
+    nuclei_segmentation_connectivity_nm = IntegerField('Watershed Connectivity Size (nm)',
+                                                       validators=[DataRequired(), NumberRange(min=1)])
+    nuclei_segmentation_watershed_parallel = SelectField('Run Watershed in Parallel Mode',
+                                                         choices=[(0, 'No (slower, more accurate)'),
+                                                                  (1, 'Yes (faster, less accurate)')],
+                                                         coerce=int)
 
 
 @PROCESSING_BP.route('/nuclei_segmentation_params', methods=['GET', 'POST'])
@@ -151,12 +216,13 @@ def nuclei_segmentation_params():
     form = NucleiSegmentationForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('NucleiSegmentationForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.params_insert('nuc_seg', data)
-    param_list = starmap_api.params_list('nuc_seg')
-    return render_template('nuclei_seg_params.html', param_list=param_list, form=form)
+        starmap_api.params_insert('nuclei_segmentation', data)
+    param_list = starmap_api.params_list('nuclei_segmentation')
+    return render_template('nuclei_segmentation_params.html', param_list=param_list, form=form)
 
 
 class NucleiSegmentationAnalysisForm(FlaskForm):
@@ -173,7 +239,8 @@ def nuclei_segmentation_analysis_params():
     form = NucleiSegmentationAnalysisForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('NucleiSegmentationAnalysisForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('nuc_seg_ana', data)
@@ -196,7 +263,8 @@ def cellbody_segmentation_params():
     form = CellBodySegmentationForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('CellBodySegmentationForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('cellbody_seg', data)
@@ -218,7 +286,8 @@ def cellbody_segmentation_analysis_params():
     form = CellBodySegmentationAnalysisForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('CellBodySegmentationAnalysisForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('cellbody_seg_ana', data)
@@ -243,7 +312,8 @@ def cellbody_segmentation_analysis_viz_params():
     form = CellBodySegmentationAnalysisVizForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('CellBodySegmentationAnalysisVizForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('cellbody_seg_ana_viz', data)
@@ -272,7 +342,8 @@ def registration_params():
     form = RegistrationParamsForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            return jsonify(errors=form.errors)
+            logging.error('RegistrationParamsForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
         starmap_api.params_insert('registration', data)

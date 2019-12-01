@@ -278,11 +278,11 @@ class NucleiDetectionParams(dj.Manual):
     nuclei_detection_clip_sigma: float
     nuclei_detection_hysteresis_lo_sigma: float
     nuclei_detection_hysteresis_hi_sigma: float
-    nuclei_detection_fill_radius: int
+    nuclei_detection_fill_radius_nm: int
 
     nuclei_detection_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (nuclei_detection_median_filter_size_nm, nuclei_detection_gaussian_filter_sigma_nm, nuclei_detection_threshold_method, nuclei_detection_clip_sigma, nuclei_detection_hysteresis_lo_sigma, nuclei_detection_hysteresis_hi_sigma)
+    unique index (nuclei_detection_median_filter_size_nm, nuclei_detection_gaussian_filter_sigma_nm, nuclei_detection_threshold_method, nuclei_detection_clip_sigma, nuclei_detection_hysteresis_lo_sigma, nuclei_detection_hysteresis_hi_sigma, nuclei_detection_fill_radius_nm)
     """
 
 
@@ -319,11 +319,13 @@ class NucleiDetection(dj.Computed):
         data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, dapi_channel)
 
         # Perform analysis.
-        # TODO: Figure out automated way to change from nm to pixels.
+        # TODO: Figure out automated way to change from nm to pixels.  Do not leave both in the dct.
         median_size = param_dct['nuclei_detection_median_filter_size_nm'] / voxel_size
         param_dct['nuclei_detection_median_filter_size'] = median_size.astype(np.int)
         gaussian_size = param_dct['nuclei_detection_gaussian_filter_sigma_nm'] / voxel_size
         param_dct['nuclei_detection_gaussian_filter_sigma'] = gaussian_size.astype(np.int)
+        fill_radius = param_dct['nuclei_detection_fill_radius_nm'] / voxel_size[1]
+        param_dct['nuclei_detection_fill_radius'] = fill_radius
         smoothed_data, nuclei, threshold_lo, threshold_hi = nuclei_detection.run(data, param_dct)
 
         # Write output data.
@@ -346,7 +348,7 @@ class NucleiSegmentationParams(dj.Manual):
     definition = """
     nuclei_segmentation_params_id: int auto_increment
     ---
-    nuclei_segmentation_segmentation_method: varchar(64)
+    nuclei_segmentation_method: varchar(64)
     nuclei_segmentation_maxima_method: varchar(64)
     nuclei_segmentation_metric: varchar(64)
     nuclei_segmentation_footprint_nm: int
@@ -355,7 +357,7 @@ class NucleiSegmentationParams(dj.Manual):
 
     nuclei_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (nuclei_segmentation_segmentation_method, nuclei_segmentation_maxima_method, nuclei_segmentation_metric, nuclei_segmentation_footprint_nm, nuclei_segmentation_connectivity_nm, nuclei_segmentation_watershed_parallel)
+    unique index (nuclei_segmentation_method, nuclei_segmentation_maxima_method, nuclei_segmentation_metric, nuclei_segmentation_footprint_nm, nuclei_segmentation_connectivity_nm, nuclei_segmentation_watershed_parallel)
     """
 
 
@@ -703,7 +705,8 @@ class CellBodySegmentationAnalysisViz(dj.Computed):
         stats_df = (CellBodySegmentationAnalysis.Data & key & f'{method} > 0').fetch(format='frame')
         nuc_labels, voxel_size = cloud_volume.read_channel_from_path(nuc_path, 0)
 
-        # Preprocess data to remove the many index columns which are constant and unneeded (collection_name, round, analysis parameters, etc)
+        # Preprocess data to remove the many index columns which are constant and unneeded
+        # (collection_name, round, analysis parameters, etc)
         levels_to_remove = list(set(stats_df.index.names) - {'segment_label', 'channel'})
         stats_df = stats_df.droplevel(levels_to_remove)
         series = stats_df[method]

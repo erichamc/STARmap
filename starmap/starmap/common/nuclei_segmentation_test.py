@@ -33,7 +33,7 @@ def test_watershed(smoothed_image, voxel_size, metric, touching, max_method, she
         mask[9:14, 9:14, 9:14] = True
 
     params = {
-        'nuclei_segmentation_segmentation_method': 'watershed',
+        'nuclei_segmentation_method': 'watershed',
         'nuclei_segmentation_maxima_method': max_method,
         'nuclei_segmentation_watershed_parallel': shed_parallel,
         'nuclei_segmentation_metric': metric,

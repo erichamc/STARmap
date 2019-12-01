@@ -103,11 +103,11 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
         'nuclei_detection_clip_sigma': 4,
         'nuclei_detection_hysteresis_lo_sigma': 1,
         'nuclei_detection_hysteresis_hi_sigma': 3,
-        'nuclei_detection_fill_radius': 1,
+        'nuclei_detection_fill_radius_nm': 1,
     })
     base_schema.NucleiSegmentationParams.insert1({
         'nuclei_segmentation_params_id': 1,
-        'nuclei_segmentation_segmentation_method': 'watershed',
+        'nuclei_segmentation_method': 'watershed',
         'nuclei_segmentation_maxima_method': 'local_max',
         'nuclei_segmentation_metric': 'background_distance',
         'nuclei_segmentation_footprint_nm': 1,
