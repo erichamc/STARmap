@@ -8,7 +8,6 @@ verify_ssl = true
 [dev-packages]
 pylint = "*"
 pytest = "*"
-pytest-xdist = "*"
 python-dotenv = "*"
 rope = "*"
 starmap = {editable = true,path = "./../starmap"}

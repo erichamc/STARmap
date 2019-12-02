@@ -267,6 +267,90 @@ class StitchedRound(dj.Computed):
 
 
 @SCHEMA
+class RegistrationParams(dj.Manual):
+    """Parameters governing how registration is performed."""
+    definition = """
+    registration_params_id: int auto_increment
+    ---
+    registration_method: varchar(32)
+    registration_base_round: int
+    registration_upsample_factor: int
+    registration_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (registration_method, registration_base_round, registration_upsample_factor)
+    """
+
+
+@SCHEMA
+class RegisteredRound(dj.Computed):
+    """Images after registering to round 0."""
+    definition = """
+    -> StitchedRound
+    -> RegistrationParams
+    ---
+    registration_shift_x = NULL: float
+    registration_shift_y = NULL: float
+    registration_shift_z = NULL: float
+    registration_error = NULL: float
+    registration_diffphase = NULL: float
+    registered_round_path: varchar(1024)
+    registered_round_ts = CURRENT_TIMESTAMP : timestamp
+    """
+
+    @property
+    def key_source(self):
+        """Restrict incoming keys to the subset requested by the Processing table."""
+        return super().key_source & Processing
+
+    def make(self, key):
+        dset_name, path = dset_info('registration', key)
+
+        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
+        logging.info('DAPI channel: %d', dapi_channel)
+
+        method, base_round, upsample_factor = (RegistrationParams & key).fetch1('registration_method',
+                                                                                'registration_base_round',
+                                                                                'registration_upsample_factor')
+        if method != 'fft_translation':
+            raise ThickPipelineError('Unknown registration method: %s' % method)
+
+        volume = (StitchedRound & key).fetch1('stitched_path')
+        if key['round'] == base_round:
+            key['registered_round_path'] = volume
+            self.insert1(key)
+            return
+
+        base_key = {**key, 'round': base_round}
+        try:
+            base_volume = (StitchedRound & base_key).fetch1('stitched_path')
+        except DataJointError as error:
+            logging.info('Cannot register yet -- base round is not stitched.\n%s', error)
+            return
+
+        data, voxel_size = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
+        dapi_base_data, _ = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
+
+        min_shape = list(map(min, zip(data.shape[1:], dapi_base_data.shape)))
+        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], dapi_base_data.shape,
+                     min_shape)
+
+        data = np.resize(data, [data.shape[0]] + min_shape)  # Do not reshape in channel dimension
+        dapi_base_data = np.resize(dapi_base_data, min_shape)
+
+        reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(
+            dapi_base_data, data, dapi_channel, upsample_factor)
+        cloud_volume.create(registered_data, voxel_size, path, dset_name)
+
+        key['registration_shift_z'] = reg_shift[0]
+        key['registration_shift_y'] = reg_shift[1]
+        key['registration_shift_x'] = reg_shift[2]
+        key['registration_error'] = error[0]
+        key['registration_diffphase'] = diffphase
+        key['registered_round_path'] = path
+        self.insert1(key)
+
+
+@SCHEMA
 class NucleiDetectionParams(dj.Manual):
     """Parameterization of nuclei detection methods."""
     definition = """
@@ -408,58 +492,6 @@ class NucleiSegmentation(dj.Computed):
 
 
 @SCHEMA
-class CellBodySegmentationParams(dj.Manual):
-    """Parameterization of algorithms used for cell body segmentation."""
-    definition = """
-    cell_body_segmentation_params_id: int auto_increment
-    ---
-
-    cell_body_segmentation_method: varchar(32)
-    cell_body_segmentation_dilation_size_nm: int
-
-    cell_body_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
-
-    unique index (cell_body_segmentation_method, cell_body_segmentation_dilation_size_nm)
-    """
-
-
-@SCHEMA
-class CellBodySegmentation(dj.Computed):
-    """Labelled image of detected cell bodies."""
-    definition = """
-    -> NucleiSegmentation
-    -> CellBodySegmentationParams
-    ---
-    cell_body_segmentation_path: varchar(1024)
-    cell_body_segmentation_ts = CURRENT_TIMESTAMP : timestamp
-    """
-
-    @property
-    def key_source(self):
-        """Restrict to the subset requested by the Processing table."""
-        return super().key_source & Processing
-
-    def make(self, key):
-        # Get metadata from previous tables.
-        cloud_volume_path = (NucleiSegmentation & key).fetch1('nuclei_segmentation_path')
-        param_dct = params_fetch(CellBodySegmentationParams, key)
-
-        # Read input data.
-        data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, 0)
-
-        # Perform analysis.
-        result = cell_body_segmentation.run(data, voxel_size, param_dct)
-
-        # Write output data.
-        dataset_name, dataset_path = dset_info('cell_body_segmentation', key)
-        cloud_volume.create_single_channel(result, voxel_size, dataset_path, dataset_name)
-
-        # Update and insert job key.
-        key['cell_body_segmentation_path'] = dataset_path
-        self.insert1(key)
-
-
-@SCHEMA
 class NucleiSegmentationAnalysisParams(dj.Manual):
     """Parameterization of the algorithms used for segmentation of nuclei."""
     definition = """
@@ -525,86 +557,54 @@ class NucleiSegmentationAnalysis(dj.Computed):
 
 
 @SCHEMA
-class RegistrationParams(dj.Manual):
-    """Parameters governing how registration is performed."""
+class CellBodySegmentationParams(dj.Manual):
+    """Parameterization of algorithms used for cell body segmentation."""
     definition = """
-    registration_params_id: int auto_increment
+    cell_body_segmentation_params_id: int auto_increment
     ---
-    registration_method: varchar(32)
-    registration_base_round: int
-    registration_upsample_factor: int
-    registration_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (registration_method, registration_base_round, registration_upsample_factor)
+    cell_body_segmentation_method: varchar(32)
+    cell_body_segmentation_dilation_size_nm: int
+
+    cell_body_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (cell_body_segmentation_method, cell_body_segmentation_dilation_size_nm)
     """
 
 
 @SCHEMA
-class RegisteredRound(dj.Computed):
-    """Images after registering to round 0."""
+class CellBodySegmentation(dj.Computed):
+    """Labelled image of detected cell bodies."""
     definition = """
-    -> StitchedRound
-    -> RegistrationParams
+    -> NucleiSegmentation
+    -> CellBodySegmentationParams
     ---
-    registration_shift_x = NULL: float
-    registration_shift_y = NULL: float
-    registration_shift_z = NULL: float
-    registration_error = NULL: float
-    registration_diffphase = NULL: float
-    registered_round_path: varchar(1024)
-    registered_round_ts = CURRENT_TIMESTAMP : timestamp
+    cell_body_segmentation_path: varchar(1024)
+    cell_body_segmentation_ts = CURRENT_TIMESTAMP : timestamp
     """
 
     @property
     def key_source(self):
-        """Restrict incoming keys to the subset requested by the Processing table."""
+        """Restrict to the subset requested by the Processing table."""
         return super().key_source & Processing
 
     def make(self, key):
-        dset_name, path = dset_info('registration', key)
+        # Get metadata from previous tables.
+        cloud_volume_path = (NucleiSegmentation & key).fetch1('nuclei_segmentation_path')
+        param_dct = params_fetch(CellBodySegmentationParams, key)
 
-        dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
-        logging.info('DAPI channel: %d', dapi_channel)
+        # Read input data.
+        data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, 0)
 
-        method, base_round, upsample_factor = (RegistrationParams & key).fetch1('registration_method',
-                                                                                'registration_base_round',
-                                                                                'registration_upsample_factor')
-        if method != 'fft_translation':
-            raise ThickPipelineError('Unknown registration method: %s' % method)
+        # Perform analysis.
+        result = cell_body_segmentation.run(data, voxel_size, param_dct)
 
-        volume = (StitchedRound & key).fetch1('stitched_path')
-        if key['round'] == base_round:
-            key['registered_round_path'] = volume
-            self.insert1(key)
-            return
+        # Write output data.
+        dataset_name, dataset_path = dset_info('cell_body_segmentation', key)
+        cloud_volume.create_single_channel(result, voxel_size, dataset_path, dataset_name)
 
-        base_key = {**key, 'round': base_round}
-        try:
-            base_volume = (StitchedRound & base_key).fetch1('stitched_path')
-        except DataJointError as error:
-            logging.info('Cannot register yet -- base round is not stitched.\n%s', error)
-            return
-
-        data, voxel_size = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
-        dapi_base_data, _ = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
-
-        min_shape = list(map(min, zip(data.shape[1:], dapi_base_data.shape)))
-        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], dapi_base_data.shape,
-                     min_shape)
-
-        data = np.resize(data, [data.shape[0]] + min_shape)  # Do not reshape in channel dimension
-        dapi_base_data = np.resize(dapi_base_data, min_shape)
-
-        reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(
-            dapi_base_data, data, dapi_channel, upsample_factor)
-        cloud_volume.create(registered_data, voxel_size, path, dset_name)
-
-        key['registration_shift_z'] = reg_shift[0]
-        key['registration_shift_y'] = reg_shift[1]
-        key['registration_shift_x'] = reg_shift[2]
-        key['registration_error'] = error[0]
-        key['registration_diffphase'] = diffphase
-        key['registered_round_path'] = path
+        # Update and insert job key.
+        key['cell_body_segmentation_path'] = dataset_path
         self.insert1(key)
 
 
@@ -614,6 +614,8 @@ class CellBodySegmentationAnalysisParams(dj.Manual):
     definition = """
     cell_body_segmentation_analysis_params_id: int auto_increment
     ---
+    cell_body_segmentation_analysis_method: varchar(64)
+
     cell_body_segmentation_analysis_params_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -650,6 +652,10 @@ class CellBodySegmentationAnalysis(dj.Computed):
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         cell_path = (CellBodySegmentation & key).fetch1('cell_body_segmentation_path')
         reg_path = (RegisteredRound & key).fetch1('registered_round_path')
+        method = (CellBodySegmentationAnalysisParams & key).fetch1('cell_body_segmentation_analysis_method')
+
+        if method != 'standard':
+            raise ThickPipelineError('Unknown Cell Segmentation Analysis method: %s' % method)
 
         # Read input data.
         reg_vol, _ = cloud_volume.read_from_path(reg_path)

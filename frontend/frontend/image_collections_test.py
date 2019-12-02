@@ -1,5 +1,5 @@
 """Tests of image_collections module."""
-from pathlib import Path
+import pathlib
 
 
 def test_image_collections(client):
@@ -10,7 +10,7 @@ def test_image_collections(client):
     assert response.status_code == 200
 
     # Creation
-    location = Path(__file__).parent.joinpath('testdata', 'test_image_collection')
+    location = pathlib.Path(__file__).parent.joinpath('testdata', 'test_image_collection')
     data = {
         'collection_name': 'test_collection_name',
         'collection_location': location,

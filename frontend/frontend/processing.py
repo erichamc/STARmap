@@ -66,15 +66,16 @@ class ProcessingForm(FlaskForm):
     collection_name = SelectField('Collection Name')
     stitching_params_id = SelectField('Stitching Params', coerce=int)
     registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
-    nuc_seg_params_id = SelectField('Nuclei Segmentation Params', coerce=int)
-    nuc_seg_ana_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
-    cellbody_seg_params_id = SelectField('CellBody Segmentation Params', coerce=int)
-    cellbody_seg_ana_params_id = SelectField('CellBody Segmentation Analysis Params', coerce=int)
-    cellbody_seg_ana_viz_params_id = SelectField('CellBody Segmentation Analysis Viz Params', coerce=int)
+    nuclei_detection_params_id = SelectField('Nuclei Detection Params', coerce=int)
+    nuclei_segmentation_params_id = SelectField('Nuclei Segmentation Params', coerce=int)
+    nuclei_segmentation_analysis_params_id = SelectField('Nuclei Segmentation Analysis Params', coerce=int)
+    cell_body_segmentation_params_id = SelectField('CellBody Segmentation Params', coerce=int)
+    cell_body_segmentation_analysis_params_id = SelectField('CellBody Segmentation Analysis Params', coerce=int)
+    cell_body_segmentation_analysis_viz_params_id = SelectField('CellBody Segmentation Analysis Viz Params', coerce=int)
 
 
-@PROCESSING_BP.route('/', methods=['GET', 'POST'])
-def processings():
+@PROCESSING_BP.route('', methods=['GET', 'POST'])
+def processing():
     """Endpoint for showing processing details."""
     # Dropdown name given for a set of stitching parameters.
     pname = lambda params: '\n'.join('%s=%s' % (key, val) for key, val in params.items())
@@ -88,11 +89,12 @@ def processings():
 
     form.stitching_params_id.choices = param_choices('stitching')
     form.registration_params_id.choices = param_choices('registration')
-    form.nuc_seg_params_id.choices = param_choices('nuc_seg')
-    form.nuc_seg_ana_params_id.choices = param_choices('nuc_seg_ana')
-    form.cellbody_seg_params_id.choices = param_choices('cellbody_seg')
-    form.cellbody_seg_ana_params_id.choices = param_choices('cellbody_seg_ana')
-    form.cellbody_seg_ana_viz_params_id.choices = param_choices('cellbody_seg_ana_viz')
+    form.nuclei_segmentation_params_id.choices = param_choices('nuclei_segmentation')
+    form.nuclei_detection_params_id.choices = param_choices('nuclei_segmentation')
+    form.nuclei_segmentation_analysis_params_id.choices = param_choices('nuclei_segmentation_analysis')
+    form.cell_body_segmentation_params_id.choices = param_choices('cell_body_segmentation')
+    form.cell_body_segmentation_analysis_params_id.choices = param_choices('cell_body_segmentation_analysis')
+    form.cell_body_segmentation_analysis_viz_params_id.choices = param_choices('cell_body_segmentation_analysis_viz')
 
     if request.method == 'POST':
         if not form.validate_on_submit():
@@ -130,6 +132,36 @@ def stitching_params():
         starmap_api.params_insert('stitching', data)
     param_list = starmap_api.params_list('stitching')
     return render_template('stitching_params.html', param_list=param_list, form=form)
+
+
+class RegistrationParamsForm(FlaskForm):
+    """Form used for new parameter sets for cross-round registration."""
+    registration_method = SelectField('Method',
+                                      validators=[DataRequired()],
+                                      description='Algorithm for performing across-round registration',
+                                      choices=[('fft_translation', 'FFT-based 3D-translations')])
+    registration_base_round = IntegerField('Base Round',
+                                           validators=[InputRequired()],
+                                           description='Round number against which to register other rounds')
+    registration_upsample_factor = IntegerField(
+        'Upsample Factor',
+        validators=[DataRequired()],
+        description='Images will be registered to within 1 / [Upsample Factor] of a pixel.')
+
+
+@PROCESSING_BP.route('/registration_params', methods=['GET', 'POST'])
+def registration_params():
+    """Endpoint for viewing and adding parameters for registration algorithms."""
+    form = RegistrationParamsForm()
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logging.error('RegistrationParamsForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.params_insert('registration', data)
+    param_list = starmap_api.params_list('registration')
+    return render_template('registration_params.html', param_list=param_list, form=form)
 
 
 class NucleiDetectionForm(FlaskForm):
@@ -228,9 +260,10 @@ def nuclei_segmentation_params():
 class NucleiSegmentationAnalysisForm(FlaskForm):
     """Form used for creating a new parameter sets for nuclei segmentation analysis."""
 
-    nuc_seg_ana_min_pixel_count = IntegerField('Minimum pixel count for segments',
-                                               validators=[NumberRange(min=0)],
-                                               description='Segments with size below this limit will not be returned')
+    nuclei_segmentation_analysis_min_pixel_count = IntegerField(
+        'Minimum pixel count for segments',
+        validators=[NumberRange(min=0)],
+        description='Segments with size below this limit will not be returned')
 
 
 @PROCESSING_BP.route('/nuclei_segmentation_analysis_params', methods=['GET', 'POST'])
@@ -243,22 +276,23 @@ def nuclei_segmentation_analysis_params():
             return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.params_insert('nuc_seg_ana', data)
-    param_list = starmap_api.params_list('nuc_seg_ana')
-    return render_template('nuclei_seg_analysis_params.html', param_list=param_list, form=form)
+        starmap_api.params_insert('nuclei_segmentation_analysis', data)
+    param_list = starmap_api.params_list('nuclei_segmentation_analysis')
+    return render_template('nuclei_segmentation_analysis_params.html', param_list=param_list, form=form)
 
 
 class CellBodySegmentationForm(FlaskForm):
     """Creating/Modify parameter sets for cell body detection algorithms."""
-    cellbody_seg_method = SelectField('Method',
-                                      validators=[DataRequired()],
-                                      description='Algorithm for performing cell body detection and segmentation',
-                                      choices=[('constant_dilation', 'Dilation by a Constant')])
-    cellbody_seg_dilation_size_nm = IntegerField('Size of dilation (nm)')
+    cell_body_segmentation_method = SelectField(
+        'Method',
+        validators=[DataRequired()],
+        description='Algorithm for performing cell body detection and segmentation',
+        choices=[('constant_dilation', 'Dilation by a Constant')])
+    cell_body_segmentation_dilation_size_nm = IntegerField('Size of dilation (nm)')
 
 
-@PROCESSING_BP.route('/cellbody_segmentation_params', methods=['GET', 'POST'])
-def cellbody_segmentation_params():
+@PROCESSING_BP.route('/cell_body_segmentation_params', methods=['GET', 'POST'])
+def cell_body_segmentation_params():
     """Endpoint for viewing and adding parameters for cell body segmentation algorithms."""
     form = CellBodySegmentationForm()
     if request.method == 'POST':
@@ -267,21 +301,22 @@ def cellbody_segmentation_params():
             return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.params_insert('cellbody_seg', data)
-    param_list = starmap_api.params_list('cellbody_seg')
-    return render_template('cellbody_seg_params.html', param_list=param_list, form=form)
+        starmap_api.params_insert('cell_body_segmentation', data)
+    param_list = starmap_api.params_list('cell_body_segmentation')
+    return render_template('cell_body_segmentation_params.html', param_list=param_list, form=form)
 
 
 class CellBodySegmentationAnalysisForm(FlaskForm):
     """Creating/Modify parameter sets for cell body segmentation analysis algorithms."""
-    cellbody_seg_ana_method = SelectField('Method',
-                                          validators=[DataRequired()],
-                                          description='Algorithm for performing analysis of cell body segmentation',
-                                          choices=[('standard', 'Standard')])
+    cell_body_segmentation_analysis_method = SelectField(
+        'Method',
+        validators=[DataRequired()],
+        description='Algorithm for performing analysis of cell body segmentation',
+        choices=[('standard', 'Standard')])
 
 
-@PROCESSING_BP.route('/cellbody_segmentation_analysis_params', methods=['GET', 'POST'])
-def cellbody_segmentation_analysis_params():
+@PROCESSING_BP.route('/cell_body_segmentation_analysis_params', methods=['GET', 'POST'])
+def cell_body_segmentation_analysis_params():
     """Endpoint for viewing and adding parameters for cell body segmentation analysis algorithms."""
     form = CellBodySegmentationAnalysisForm()
     if request.method == 'POST':
@@ -290,24 +325,26 @@ def cellbody_segmentation_analysis_params():
             return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.params_insert('cellbody_seg_ana', data)
-    param_list = starmap_api.params_list('cellbody_seg_ana')
-    return render_template('cellbody_seg_ana_params.html', param_list=param_list, form=form)
+        starmap_api.params_insert('cell_body_segmentation_analysis', data)
+    param_list = starmap_api.params_list('cell_body_segmentation_analysis')
+    return render_template('cell_body_segmentation_analysis_params.html', param_list=param_list, form=form)
 
 
 class CellBodySegmentationAnalysisVizForm(FlaskForm):
     """Creating/Modify parameter sets for creating vizualizations of cell body segmentation analysis."""
-    cellbody_seg_ana_viz_method = SelectField('Method',
-                                              validators=[DataRequired()],
-                                              description='Metric to use to scale nuclei brightness',
-                                              choices=[
-                                                  ('cellbody_pixel_count', 'Count of significant pixels'),
-                                                  ('cellbody_pixel_sum', 'Sum of signal from significant pixels'),
-                                              ])
+    cell_body_segmentation_analysis_viz_method = SelectField(
+        'Method',
+        validators=[DataRequired()],
+        description='Metric to use to scale nuclei brightness',
+        choices=[
+            ('cellbody_pixel_count', 'Count of significant pixels'),
+            ('cellbody_pixel_sum', 'Sum of signal from significant pixels'),
+        ],
+    )
 
 
-@PROCESSING_BP.route('/cellbody_segmentation_analysis_viz_params', methods=['GET', 'POST'])
-def cellbody_segmentation_analysis_viz_params():
+@PROCESSING_BP.route('/cell_body_segmentation_analysis_viz_params', methods=['GET', 'POST'])
+def cell_body_segmentation_analysis_viz_params():
     """Endpoint for viewing and adding parameters for vizualizing cell body segmentation analysis."""
     form = CellBodySegmentationAnalysisVizForm()
     if request.method == 'POST':
@@ -316,36 +353,6 @@ def cellbody_segmentation_analysis_viz_params():
             return jsonify(errors=form.errors), 400
         data = prodict.Prodict()
         form.populate_obj(data)
-        starmap_api.params_insert('cellbody_seg_ana_viz', data)
-    param_list = starmap_api.params_list('cellbody_seg_ana_viz')
-    return render_template('cellbody_seg_ana_viz_params.html', param_list=param_list, form=form)
-
-
-class RegistrationParamsForm(FlaskForm):
-    """Form used for new parameter sets for cross-round registration."""
-    registration_method = SelectField('Method',
-                                      validators=[DataRequired()],
-                                      description='Algorithm for performing across-round registration',
-                                      choices=[('fft_translation', 'FFT-based 3D-translations')])
-    registration_base_round = IntegerField('Base Round',
-                                           validators=[InputRequired()],
-                                           description='Round number against which to register other rounds')
-    registration_upsample_factor = IntegerField(
-        'Upsample Factor',
-        validators=[DataRequired()],
-        description='Images will be registered to within 1 / [Upsample Factor] of a pixel.')
-
-
-@PROCESSING_BP.route('/registration_params', methods=['GET', 'POST'])
-def registration_params():
-    """Endpoint for viewing and adding parameters for registration algorithms."""
-    form = RegistrationParamsForm()
-    if request.method == 'POST':
-        if not form.validate_on_submit():
-            logging.error('RegistrationParamsForm errors: %s', form.errors)
-            return jsonify(errors=form.errors), 400
-        data = prodict.Prodict()
-        form.populate_obj(data)
-        starmap_api.params_insert('registration', data)
-    param_list = starmap_api.params_list('registration')
-    return render_template('registration_params.html', param_list=param_list, form=form)
+        starmap_api.params_insert('cell_body_segmentation_analysis_viz', data)
+    param_list = starmap_api.params_list('cell_body_segmentation_analysis_viz')
+    return render_template('cell_body_segmentation_analysis_viz_params.html', param_list=param_list, form=form)

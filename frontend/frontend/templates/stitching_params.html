@@ -10,6 +10,7 @@
     <caption>List of Parameter Sets</caption>
     <thead class="thead-light">
         <tr>
+            <th>Method</th>
             <th>Max x-displacement (px)</th>
             <th>Max y-displacement (px)</th>
             <th>Max z-displacement (px)</th>
@@ -18,6 +19,7 @@
     <tbody>
         {% for p in param_list %}
         <tr>
+            <td>{{ p.stitching_method }}</td>
             <td>{{ p.stitching_max_displacement_x }}</td>
             <td>{{ p.stitching_max_displacement_y }}</td>
             <td>{{ p.stitching_max_displacement_z }}</td>

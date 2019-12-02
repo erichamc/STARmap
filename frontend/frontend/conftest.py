@@ -5,7 +5,7 @@ import os
 import pytest
 
 
-@pytest.fixture(name='client')
+@pytest.fixture(name='client', scope='function')
 def fixture_client():
     """Setup webserver.  Teardown test db on exit."""
     assert os.environ['DJ_DB_PREFIX'] == 'test', 'Environment is not setup for testing'
