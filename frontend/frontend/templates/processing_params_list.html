@@ -5,7 +5,9 @@
 
 {% block processing_content %}
 
+{% if form %}
 {{ dialog_form(form, 'createProcessingParams', 'Create Processing Parameter Set') }}
+{% endif %}
 
 <table class="table table-bordered table-responsive">
     <caption>List of Processing Parameter Sets</caption>
@@ -15,9 +17,9 @@
         </tr>
     </thead>
     <tbody>
-        {% for proc in processings %}
+        {% for processing_params in processing_params_list %}
         <tr>
-            {{ pmacros.processing_tds(proc) }}
+            {{ pmacros.processing_tds(processing_params) }}
         </tr>
         {% endfor %}
     </tbody>

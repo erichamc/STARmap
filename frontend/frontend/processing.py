@@ -104,22 +104,29 @@ def processing_params():
         starmap_api.processing_params_insert(data)
 
     processing_params_list = starmap_api.processing_params_list()
-    return render_template('processing_params_list.html', processings=processing_params_list, form=form)
+    return render_template('processing_params_list.html', processing_params_list=processing_params_list, form=form)
+
+
+@PROCESSING_BP.route('/processing_params/<string:processing_params_name>')
+def processing_params_set(processing_params_name):
+    """Endpoint for showing a single set of processing parameters."""
+    processing_params = starmap_api.processing_params_list(processing_params_name)
+    return render_template('processing_params_list.html', processing_params_list=processing_params)
 
 
 class ProcessingForm(FlaskForm):
     """Form used for creating a new processing parameterizations."""
-    collection_name = SelectField('Image Collection To Process', coerce=int)
-    processing_params_id = SelectField('Processing Params')
+    collection_name = SelectField('Image Collection To Process')
+    processing_params_name = SelectField('Processing Params')
 
 
-@PROCESSING_BP.route('')
+@PROCESSING_BP.route('', methods=['GET', 'POST'])
 def processing():
     """Endpoint for showing processing details."""
     form = ProcessingForm()
     form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
-    form.processing_params_id.choices = [(c['processing_params_name'], c['processing_params_name'])
-                                         for c in starmap_api.processing_params_list()]
+    form.processing_params_name.choices = [(c['processing_params_name'], c['processing_params_name'])
+                                           for c in starmap_api.processing_params_list()]
 
     if request.method == 'POST':
         if not form.validate_on_submit():

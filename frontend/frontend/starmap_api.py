@@ -185,8 +185,13 @@ def entity_get(query, processing_id, by_round):
     return result[0] if result else None
 
 
-def processing_params_list():
-    return ProcessingParams().fetch(order_by='processing_params_ts DESC', as_dict=True)
+def processing_params_list(processing_params_name=None):
+    query = ProcessingParams
+    for param_table, _ in PARAM_KEY_MAP.values():
+        query *= param_table
+    if processing_params_name:
+        query = query & {'processing_params_name': processing_params_name}
+    return query.fetch(order_by='processing_params_ts DESC', as_dict=True)
 
 
 def processing_params_insert(dct):

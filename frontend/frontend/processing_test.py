@@ -152,3 +152,21 @@ def test_processing_full(client):
     }
     response = client.post('/processing/processing_params', data=data)
     assert response.status_code == 200
+
+    # Need to insert an image collection to test processing.
+    location = pathlib.Path(__file__).parent.joinpath('testdata', 'test_image_collection')
+    data = {
+        'collection_name': 'test_collection_name',
+        'collection_location': location,
+        'collection_description': 'Test Collection Description',
+    }
+    response = client.post('/image_collections', data=data)
+    assert response.status_code == 200
+
+    # Processing
+    data = {
+        'collection_name': 'test_collection_name',
+        'processing_params_name': 'test_processing_params',
+    }
+    response = client.post('/processing', data=data)
+    assert response.status_code == 200
