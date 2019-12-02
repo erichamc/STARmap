@@ -46,7 +46,7 @@ def dset_info(stage_name, key):
     output_path = os_lib.pathjoin(output_data_dir, collection_name, stage_name)
 
     try:
-        processing_id = (Processing & key).fetch1('processing_id')
+        processing_id = ((Processing * ProcessingParams) & key).fetch1('processing_id')
         proc_name = f'proc{processing_id}'
         dataset_name += f'-{proc_name}'
         output_path = os_lib.pathjoin(output_path, proc_name)
@@ -54,9 +54,9 @@ def dset_info(stage_name, key):
         pass
 
     if 'round' in key:
-        dataset_name += '-key{round}'
+        dataset_name += f'-round{key["round"]}'
     if 'fov' in key:
-        dataset_name += '-fov{fov}'
+        dataset_name += f'-fov{key["fov"]}'
 
     output_path = os_lib.pathjoin(output_path, dataset_name)
     return dataset_name, output_path
@@ -94,7 +94,7 @@ class Environment(dj.Lookup):
 class ImageCollection(dj.Manual):
     """Collection of STARmap images, representing one entire dataset taken over several rounds."""
     definition = """
-    collection_name: varchar(64)
+    collection_name: varchar(256)
     ---
     collection_description: varchar(1024)
     collection_complete: bool
@@ -216,13 +216,11 @@ class StitchingParams(dj.Manual):
     stitching_params_id: int auto_increment
     ---
     stitching_method: varchar(64)
-    stitching_max_displacement_x: int
-    stitching_max_displacement_y: int
-    stitching_max_displacement_z: int
+    stitching_max_displacement_x = NULL: int
+    stitching_max_displacement_y = NULL: int
+    stitching_max_displacement_z = NULL: int
 
     stitching_params_ts = CURRENT_TIMESTAMP : timestamp
-
-    unique index (stitching_max_displacement_x, stitching_max_displacement_y, stitching_max_displacement_z)
     """
 
 
@@ -274,7 +272,8 @@ class RegistrationParams(dj.Manual):
     ---
     registration_method: varchar(32)
     registration_base_round: int
-    registration_upsample_factor: int
+    registration_upsample_factor = NULL: int
+
     registration_params_ts = CURRENT_TIMESTAMP : timestamp
 
     unique index (registration_method, registration_base_round, registration_upsample_factor)
@@ -300,7 +299,7 @@ class RegisteredRound(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         dset_name, path = dset_info('registration', key)
@@ -359,9 +358,9 @@ class NucleiDetectionParams(dj.Manual):
     nuclei_detection_median_filter_size_nm: int
     nuclei_detection_gaussian_filter_sigma_nm: int
     nuclei_detection_threshold_method: varchar(64)
-    nuclei_detection_clip_sigma: float
-    nuclei_detection_hysteresis_lo_sigma: float
-    nuclei_detection_hysteresis_hi_sigma: float
+    nuclei_detection_clip_sigma = NULL: float
+    nuclei_detection_hysteresis_lo_sigma = NULL: float
+    nuclei_detection_hysteresis_hi_sigma = NULL: float
     nuclei_detection_fill_radius_nm: int
 
     nuclei_detection_params_ts = CURRENT_TIMESTAMP : timestamp
@@ -381,6 +380,7 @@ class NucleiDetection(dj.Computed):
     nuclei_detection_threshold_hi: float
     nuclei_detection_smoothed_data_path: varchar(1024)
     nuclei_detection_nuclei_mask_path: varchar(1024)
+
     nuclei_detection_ts = CURRENT_TIMESTAMP : timestamp
     """
 
@@ -388,7 +388,7 @@ class NucleiDetection(dj.Computed):
     def key_source(self):
         """Restrict to the subset requested by the Processing table.  Only detect and segment base round."""
         # TODO: Get base round from metadata.
-        return super().key_source & Processing & {'nuclei_detection_round': 0}
+        return super().key_source & (Processing * ProcessingParams) & {'nuclei_detection_round': 0}
 
     def make(self, key):
         # Get metadata from previous tables.
@@ -459,7 +459,7 @@ class NucleiSegmentation(dj.Computed):
     @property
     def key_source(self):
         """Restrict to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         # Get metadata from previous tables.
@@ -529,7 +529,7 @@ class NucleiSegmentationAnalysis(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         # Get metadata from previous tables.
@@ -586,7 +586,7 @@ class CellBodySegmentation(dj.Computed):
     @property
     def key_source(self):
         """Restrict to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         # Get metadata from previous tables.
@@ -645,7 +645,7 @@ class CellBodySegmentationAnalysis(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         # Get metadata from previous tables.
@@ -699,7 +699,7 @@ class CellBodySegmentationAnalysisViz(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
 
@@ -766,12 +766,11 @@ class CloudVolumeFov(dj.Computed):
 
 
 @SCHEMA
-class Processing(dj.Manual):
-    """Desired Pipeline Processing."""
+class ProcessingParams(dj.Manual):
+    """A single set of processing parameters."""
     definition = """
-    processing_id: int auto_increment
+    processing_params_name: varchar(256)
     ---
-    -> ImageCollection
     -> StitchingParams
     -> RegistrationParams
     -> NucleiDetectionParams
@@ -781,8 +780,23 @@ class Processing(dj.Manual):
     -> CellBodySegmentationAnalysisParams
     -> CellBodySegmentationAnalysisVizParams
 
+    processing_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (stitching_params_id, nuclei_detection_params_id, nuclei_segmentation_params_id, nuclei_segmentation_analysis_params_id, registration_params_id, cell_body_segmentation_params_id, cell_body_segmentation_analysis_params_id, cell_body_segmentation_analysis_viz_params_id)
+    """
+
+
+@SCHEMA
+class Processing(dj.Manual):
+    """Expected processings of image collections using desired processing params."""
+    definition = """
+    processing_id: int auto_increment
+    ---
+    -> ImageCollection
+    -> ProcessingParams
+
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, stitching_params_id, nuclei_detection_params_id, nuclei_segmentation_params_id, nuclei_segmentation_analysis_params_id, registration_params_id, cell_body_segmentation_params_id, cell_body_segmentation_analysis_params_id, cell_body_segmentation_analysis_viz_params_id)
+    unique index (collection_name, processing_params_name)
     """
 
 
@@ -796,5 +810,5 @@ TABLES_TO_POPULATE = [
     CellBodySegmentation,
     CellBodySegmentationAnalysis,
     CellBodySegmentationAnalysisViz,
-    CloudVolumeFov,
+    #CloudVolumeFov,
 ]

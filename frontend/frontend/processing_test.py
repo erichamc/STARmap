@@ -138,19 +138,9 @@ def test_processing_full(client):
     assert response.status_code == 200
     assert b'<td>cellbody_pixel_count</td>' in response.data
 
-    # Processing
-    # Need to insert an image collection in order for this to work.
-    location = pathlib.Path(__file__).parent.joinpath('testdata', 'test_image_collection')
+    # Processing Params
     data = {
-        'collection_name': 'test_collection_name',
-        'collection_location': location,
-        'collection_description': 'Test Collection Description',
-    }
-    response = client.post('/image_collections', data=data)
-    assert response.status_code == 200
-
-    data = {
-        'collection_name': 'test_collection_name',
+        'processing_params_name': 'test_processing_params',
         'stitching_params_id': 1,
         'registration_params_id': 1,
         'nuclei_detection_params_id': 1,
@@ -160,5 +150,5 @@ def test_processing_full(client):
         'cell_body_segmentation_analysis_params_id': 1,
         'cell_body_segmentation_analysis_viz_params_id': 1,
     }
-    response = client.post('/processing', data=data)
+    response = client.post('/processing/processing_params', data=data)
     assert response.status_code == 200

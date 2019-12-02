@@ -309,9 +309,9 @@ def write_vol_da(data_czyx, path):
 
 def write_vol_da_mip(data_xyzc, path, max_mip):
     logging.info('Downsampling %d times', max_mip)
-    for mip in range(max_mip):
+    for mip in range(1, max_mip + 1):
 
-        scale = 2**(mip + 1)
+        scale = 2**mip
         factor = (scale, scale, 1, 1)
         logging.info('Working on mip %d with downscale xyzc factor=%s', mip, factor)
 
@@ -325,7 +325,7 @@ def write_vol_da_mip(data_xyzc, path, max_mip):
 
         downsample = data_xyzc.map_blocks(downsample_block, chunks=chunks).rechunk(data_xyzc.chunksize)
 
-        vol = cloudvolume.CloudVolume(path, mip=mip + 1, compress=COMPRESS, progress=False, parallel=PARALLEL)
+        vol = cloudvolume.CloudVolume(path, mip=mip, compress=COMPRESS, progress=False, parallel=PARALLEL)
 
         # TODO: Combine this with write_block above
         def write_block(chunk, block_info):

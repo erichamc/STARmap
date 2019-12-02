@@ -17,13 +17,15 @@ def diagram():
     # Processing node and any edges connected to it.
     to_remove = []
     for edge in dot.get_edges():
-        if edge.get_source() == 'Processing' or edge.get_destination() == 'Processing':
+        if (edge.get_source() in ['Processing', 'ProcessingParams']
+                or edge.get_destination() == ['Processing', 'ProcessingParams']):
             to_remove.append((edge.get_source(), edge.get_destination()))
 
     for src, dst in to_remove:
         dot.del_edge(src, dst)
 
     dot.del_node('Processing')
+    dot.del_node('ProcessingParams')
 
     svg = dot.create_svg().decode('utf-8')
     return render_template('pipeline_diagram.html', svg=Markup(svg))

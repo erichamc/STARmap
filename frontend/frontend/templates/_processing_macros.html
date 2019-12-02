@@ -1,6 +1,7 @@
 {% macro processing_ths() %}
 <th>Stitching</th>
 <th>Registration</th>
+<th>Nuclei Detection</th>
 <th>Nuclei Segmentation</th>
 <th>Nuclei Segmentation Analysis</th>
 <th>Cell Body Segmentation</th>
@@ -8,21 +9,38 @@
 <th>Cell Body Segmentation Analysis Viz</th>
 {% endmacro %}
 
-{% macro processing_tds(processiong) %}
-{{ display_params(processiong, ['stitching_max_displacement_x', 'stitching_max_displacement_y', 'stitching_max_displacement_z']) }}
-{{ display_params(processiong, ['registration_method', 'registration_base_round', 'registration_upsample_factor']) }}
-{{ display_params(processiong, ['watershed_filter_size_nm', 'watershed_smoothing_size_nm', 'watershed_fill_radius_nm',
-                                'watershed_local_max_footprint_nm', 'watershed_connectivity_nm']) }}
-{{ display_params(processiong, ['nuc_seg_ana_min_pixel_count']) }}
-{{ display_params(processiong, ['cellbody_seg_method', 'cellbody_seg_dilation_size_nm']) }}
-{{ display_params(processiong, ['cellbody_seg_ana_method']) }}
-{{ display_params(processiong, ['cellbody_seg_ana_viz_method']) }}
+{% macro processing_tds(processing) %}
+{{ display_params(processing, ['stitching_method',
+                               'stitching_max_displacement_x',
+                               'stitching_max_displacement_y',
+                               'stitching_max_displacement_z']) }}
+{{ display_params(processing, ['registration_method',
+                               'registration_base_round',
+                               'registration_upsample_factor']) }}
+{{ display_params(processing, ['nuclei_detection_median_filter_size_nm',
+                               'nuclei_detection_gaussian_filter_sigma_nm',
+                               'nuclei_detection_threshold_method',
+                               'nuclei_detection_clip_sigma',
+                               'nuclei_detection_hysteresis_lo_sigma',
+                               'nuclei_detection_hysteresis_hi_sigma',
+                               'nuclei_detection_fill_radius_nm']) }}
+{{ display_params(processing, ['nuclei_segmentation_method',
+                               'nuclei_segmentation_maxima_method',
+                               'nuclei_segmentation_metric',
+                               'nuclei_segmentation_footprint_nm',
+                               'nuclei_segmentation_connectivity_nm',
+                               'nuclei_segmentation_watershed_parallel']) }}
+{{ display_params(processing, ['nuclei_segmentation_analysis_min_pixel_count']) }}
+{{ display_params(processing, ['cell_body_segmentation_method',
+                               'cell_body_segmentation_dilation_size_nm']) }}
+{{ display_params(processing, ['cell_body_segmentation_analysis_method']) }}
+{{ display_params(processing, ['cell_body_segmentation_analysis_viz_method']) }}
 {% endmacro %}
 
 {% macro display_params(processing, param_list) %}
 <td class="text-nowrap">
     {% for name in param_list %}
-    {% if processing[name] %}<div><strong>{{ name }}</strong> = {{ processing[name] }}</div>{% endif %}
+    <div><strong>{{ name }}</strong> = {{ processing[name] }}</div>
     {% endfor %}
 </td>
 {% endmacro %}

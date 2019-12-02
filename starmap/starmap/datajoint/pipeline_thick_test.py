@@ -131,6 +131,7 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
     })
     base_schema.CellBodySegmentationAnalysisParams.insert1({
         'cell_body_segmentation_analysis_params_id': 1,
+        'cell_body_segmentation_analysis_method': 'standard',
     })
     base_schema.CellBodySegmentationAnalysisVizParams.insert1({
         'cell_body_segmentation_analysis_viz_params_id':
@@ -138,8 +139,8 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
         'cell_body_segmentation_analysis_viz_method':
         'cell_body_pixel_sum',
     })
-    base_schema.Processing.insert1({
-        'collection_name': 'test_collection_name',
+    base_schema.ProcessingParams.insert1({
+        'processing_params_name': 'test_processing_params',
         'stitching_params_id': 1,
         'registration_params_id': 1,
         'nuclei_detection_params_id': 1,
@@ -148,6 +149,10 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
         'cell_body_segmentation_params_id': 1,
         'cell_body_segmentation_analysis_params_id': 1,
         'cell_body_segmentation_analysis_viz_params_id': 1,
+    })
+    base_schema.Processing.insert1({
+        'collection_name': 'test_collection_name',
+        'processing_params_name': 'test_processing_params',
     })
 
     # No stitching is done during testing, as it is tricky to integrate terastitcher.

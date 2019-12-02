@@ -19,7 +19,7 @@ def setup():
 
     parser = argparse.ArgumentParser(description='Run Stitching')
 
-    parser.add_argument('--xml_intput_filename',
+    parser.add_argument('--xml_input_filename',
                         type=str,
                         required=True,
                         help='Location of terastitcher XML configuration file')
@@ -54,7 +54,8 @@ def setup():
 def stitch(xml_filename, voxel_size_zyx_um, method, output_path, dataset_name, stitch_channel):
     """Run stitching with hard-coded test parameters."""
     params = {'stitching_method': method}
-    stitching.run(xml_filename, stitch_channel, 1000 * voxel_size_zyx_um, output_path, dataset_name, params)
+    voxel_size_zyx_nm = list(map(lambda x: 1000 * x, voxel_size_zyx_um))
+    stitching.run(xml_filename, stitch_channel, voxel_size_zyx_nm, output_path, dataset_name, params)
 
 
 if __name__ == '__main__':

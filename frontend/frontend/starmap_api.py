@@ -24,6 +24,7 @@ from starmap.datajoint.pipeline_thick import (
     NucleiSegmentationAnalysis,
     NucleiSegmentationAnalysisParams,
     Processing,
+    ProcessingParams,
     RegistrationParams,
     RegisteredRound,
     StitchingParams,
@@ -94,13 +95,13 @@ def collection_get_full(collection_name):
             fov_list.append({'acquisition_round_fov': fov_dct})
         rnd_list.append({'acquisition_round': rnd_dct, 'acquisition_round_fov_list': fov_list})
 
-    proc_list = Processing & restrict
+    proc_list = (Processing * ProcessingParams) & restrict
     # TODO: Walk dependency graph here
     for table in [
             StitchingParams,
             RegistrationParams,
-            NucleiSegmentationParams,
             NucleiDetectionParams,
+            NucleiSegmentationParams,
             NucleiSegmentationAnalysisParams,
             CellBodySegmentationParams,
             CellBodySegmentationAnalysisParams,
@@ -176,12 +177,20 @@ def cellbody_seg_ana_viz_get(processing_id):
 
 
 def entity_get(query, processing_id, by_round):
-    query = (query * Processing) & {'processing_id': processing_id}
+    query = (query * Processing * ProcessingParams) & {'processing_id': processing_id}
     if by_round:
         return query.fetch(order_by='round', as_dict=True)
     result = query.fetch(as_dict=True)
     assert len(result) < 2, 'Expected zero or one entity per processing, got %d' % len(result)
     return result[0] if result else None
+
+
+def processing_params_list():
+    return ProcessingParams().fetch(order_by='processing_params_ts DESC', as_dict=True)
+
+
+def processing_params_insert(dct):
+    ProcessingParams().insert1(dct)
 
 
 def processing_list():

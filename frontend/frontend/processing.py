@@ -6,8 +6,8 @@ import logging
 import prodict  # pylint: disable=syntax-error
 from flask import Blueprint, jsonify, redirect, render_template, request
 from flask_wtf import FlaskForm
-from wtforms import IntegerField, SelectField, FloatField
-from wtforms.validators import DataRequired, InputRequired, NumberRange
+from wtforms import IntegerField, SelectField, FloatField, StringField
+from wtforms.validators import DataRequired, InputRequired, NumberRange, Optional, ValidationError, Length
 
 import cloud_config
 import starmap_api
@@ -61,9 +61,9 @@ def processing_viewer_redirect(processing_id):
     return redirect(url)
 
 
-class ProcessingForm(FlaskForm):
+class ProcessingParamsForm(FlaskForm):
     """Form used for creating a new processing parameterizations."""
-    collection_name = SelectField('Collection Name')
+    processing_params_name = StringField('Processing Params Name', validators=[DataRequired(), Length(max=256)])
     stitching_params_id = SelectField('Stitching Params', coerce=int)
     registration_params_id = SelectField('Cross-Round Registration Params', coerce=int)
     nuclei_detection_params_id = SelectField('Nuclei Detection Params', coerce=int)
@@ -74,9 +74,9 @@ class ProcessingForm(FlaskForm):
     cell_body_segmentation_analysis_viz_params_id = SelectField('CellBody Segmentation Analysis Viz Params', coerce=int)
 
 
-@PROCESSING_BP.route('', methods=['GET', 'POST'])
-def processing():
-    """Endpoint for showing processing details."""
+@PROCESSING_BP.route('/processing_params', methods=['GET', 'POST'])
+def processing_params():
+    """Endpoint for showing processing parameters."""
     # Dropdown name given for a set of stitching parameters.
     pname = lambda params: '\n'.join('%s=%s' % (key, val) for key, val in params.items())
 
@@ -84,8 +84,7 @@ def processing():
         key_name = f'{table_name}_params_id'
         return [(p[key_name], pname(p)) for p in starmap_api.params_list(table_name)]
 
-    form = ProcessingForm()
-    form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
+    form = ProcessingParamsForm()
 
     form.stitching_params_id.choices = param_choices('stitching')
     form.registration_params_id.choices = param_choices('registration')
@@ -95,6 +94,32 @@ def processing():
     form.cell_body_segmentation_params_id.choices = param_choices('cell_body_segmentation')
     form.cell_body_segmentation_analysis_params_id.choices = param_choices('cell_body_segmentation_analysis')
     form.cell_body_segmentation_analysis_viz_params_id.choices = param_choices('cell_body_segmentation_analysis_viz')
+
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logging.error('ProcessingParamsForm errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
+        data = prodict.Prodict()
+        form.populate_obj(data)
+        starmap_api.processing_params_insert(data)
+
+    processing_params_list = starmap_api.processing_params_list()
+    return render_template('processing_params_list.html', processings=processing_params_list, form=form)
+
+
+class ProcessingForm(FlaskForm):
+    """Form used for creating a new processing parameterizations."""
+    collection_name = SelectField('Image Collection To Process', coerce=int)
+    processing_params_id = SelectField('Processing Params')
+
+
+@PROCESSING_BP.route('')
+def processing():
+    """Endpoint for showing processing details."""
+    form = ProcessingForm()
+    form.collection_name.choices = [(c['collection_name'], c['collection_name']) for c in starmap_api.collection_list()]
+    form.processing_params_id.choices = [(c['processing_params_name'], c['processing_params_name'])
+                                         for c in starmap_api.processing_params_list()]
 
     if request.method == 'POST':
         if not form.validate_on_submit():
@@ -108,15 +133,23 @@ def processing():
     return render_template('processing_list.html', processings=processing_list, form=form)
 
 
+def terastitcher_rqd(form, field):
+    if form['stitching_method'].data == 'terastitcher':
+        validator = NumberRange(min=0)
+    else:
+        validator = Optional()
+    validator(form, field)
+
+
 class StitchingForm(FlaskForm):
     """Creating/Modify parameter sets for stitching algorithms."""
     stitching_method = SelectField('Method',
                                    validators=[DataRequired()],
                                    description='Algorithm for performing stitching of fields-of-view',
                                    choices=[('crop', 'Simple Edge Crop'), ('terastitcher', 'Terastitcher')])
-    stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)')
-    stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)')
-    stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)')
+    stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)', validators=[terastitcher_rqd])
+    stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)', validators=[terastitcher_rqd])
+    stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)', validators=[terastitcher_rqd])
 
 
 @PROCESSING_BP.route('/stitching_params', methods=['GET', 'POST'])
@@ -164,6 +197,53 @@ def registration_params():
     return render_template('registration_params.html', param_list=param_list, form=form)
 
 
+def sigma_clipped_rqd(form, field):
+    if form['nuclei_detection_threshold_method'].data in ['sigma_clipped', 'sigma_clipped_hysteresis']:
+        validator = NumberRange(min=0.001)
+    else:
+        validator = Optional()
+    validator(form, field)
+
+
+def sigma_clipped_hyst_rqd(form, field):
+    if form['nuclei_detection_threshold_method'].data == 'sigma_clipped_hysteresis':
+        validator = NumberRange(min=0.001)
+    else:
+        validator = Optional()
+    validator(form, field)
+
+
+class LargerThan:
+    """
+    Compares the values of two fields.
+    :param fieldname:
+        The name of the other field to compare to.
+    :param message:
+        Error message to raise in case of a validation error. Can be
+        interpolated with `%(other_label)s` and `%(other_name)s` to provide a
+        more helpful error.
+    """
+    def __init__(self, fieldname, message=None):
+        self.fieldname = fieldname
+        self.message = message
+
+    def __call__(self, form, field):
+        try:
+            other = form[self.fieldname]
+        except KeyError:
+            raise ValidationError(field.gettext("Invalid field name '%s'.") % self.fieldname)
+        if field.data <= other.data:
+            d = {
+                "other_label": hasattr(other, "label") and other.label.text or self.fieldname,
+                "other_name": self.fieldname,
+            }
+            message = self.message
+            if message is None:
+                message = field.gettext("Field must be greater than %(other_name)s.")
+
+            raise ValidationError(message % d)
+
+
 class NucleiDetectionForm(FlaskForm):
     """Form used for creating a new parameter sets for nuclei detection algorithms."""
 
@@ -184,14 +264,17 @@ class NucleiDetectionForm(FlaskForm):
     # TODO: Require certain fields below depending on which threshold method selected.
     nuclei_detection_clip_sigma = FloatField(
         'Sigma clipping: Number of sigma',
+        validators=[sigma_clipped_rqd],
         description=('The data will be iterated over, each time rejecting values that are less '
                      'or more than a specified number of standard deviations from a center value.'))
     nuclei_detection_hysteresis_lo_sigma = FloatField(
         'Sigma clipping hysteresis: Lower threshold (# sigma)',
+        validators=[sigma_clipped_hyst_rqd],
         description=('If using hysteresis method, accept regions greater than lower threshold that are'
                      'connected to a region greater than higher threshold.'))
     nuclei_detection_hysteresis_hi_sigma = FloatField(
         'Sigma clipping hysteresis: Higher threshold (# sigma)',
+        validators=[sigma_clipped_hyst_rqd, LargerThan('nuclei_detection_hysteresis_lo_sigma')],
         description='If using hysteresis method, accept all regions greater than higher threshold')
     nuclei_detection_fill_radius_nm = IntegerField(
         'Hole Fill Radius (nm)',

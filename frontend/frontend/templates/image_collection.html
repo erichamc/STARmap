@@ -74,13 +74,16 @@
     <caption>List of Processings</caption>
     <thead class="thead-light">
         <tr>
+            <th>Processing Parameters</th>
             <th>Cloud Viewer</th>
-            {{ pmacros.processing_ths() }}
         </tr>
     </thead>
     <tbody>
         {% for proc in coll_full.processing_list %}
         <tr>
+            <td>
+                {{ proc.processing_params_name }}
+            </td>
             <td>
                 {% if proc.cloud_volume_url %}
                 <a href="{{ proc.cloud_volume_url }}" target="_blank">
@@ -88,7 +91,6 @@
                 </a>
                 {% endif %}
             </td>
-            {{ pmacros.processing_tds(proc) }}
         </tr>
         {% endfor %}
     </tbody>

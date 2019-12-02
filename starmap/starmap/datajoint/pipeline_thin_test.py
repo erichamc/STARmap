@@ -65,7 +65,11 @@ def test_schema(schema, fs):  # pylint: disable=invalid-name
     schema.Environment.insert1({'parameter': 'worker_tmp_dir', 'value': '/tmp_dir'})
 
     schema.DeconvolvedFovParams.insert1({'deconvolved_params_id': 1, 'deconvolved_method': 'no_deconvolution'})
-    schema.Processing.insert1({'collection_name': 'test_collection_name', 'deconvolved_params_id': 1})
+    schema.ProcessingParams.insert1({'processing_params_name': 'test_processing_params', 'deconvolved_params_id': 1})
+    schema.Processing.insert1({
+        'collection_name': 'test_collection_name',
+        'processing_params_name': 'test_processing_params'
+    })
 
     schema.DeconvolvedFov.populate()
     schema.RegisteredFovStack.populate()

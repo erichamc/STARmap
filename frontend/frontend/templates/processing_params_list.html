@@ -1,0 +1,26 @@
+{% extends 'processing_base.html' %}
+{% import "_processing_macros.html" as pmacros %}
+
+{% block processing_title %}Processing Parameter Set{% endblock %}
+
+{% block processing_content %}
+
+{{ dialog_form(form, 'createProcessingParams', 'Create Processing Parameter Set') }}
+
+<table class="table table-bordered table-responsive">
+    <caption>List of Processing Parameter Sets</caption>
+    <thead class="thead-light">
+        <tr>
+            {{ pmacros.processing_ths() }}
+        </tr>
+    </thead>
+    <tbody>
+        {% for proc in processings %}
+        <tr>
+            {{ pmacros.processing_tds(proc) }}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

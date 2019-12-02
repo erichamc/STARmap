@@ -78,7 +78,7 @@ def crop(xml_filename, voxel_size_zyx_nm, path, dset_name):
     for info in file_info_matrix.ravel():
         filename = fname(info['filename'])
         with h5py.File(filename, 'r') as h5_file:
-            data_czyx = io_lib.read_ims_file(h5_file)
+            data_czyx = io_lib.read_ims_file_da(h5_file).compute()
             cloud_volume.write_vol(data_czyx, info['y_offset'], info['x_offset'], path)
 
 

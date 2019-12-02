@@ -1,18 +1,19 @@
 {% extends 'processing_base.html' %}
 {% import "_processing_macros.html" as pmacros %}
 
-{% block processing_title %}Processing Parameter Set{% endblock %}
+{% block processing_title %}Processing List{% endblock %}
 
 {% block processing_content %}
 
 {{ dialog_form(form, 'createProcessing', 'Create Processing') }}
 
 <table class="table table-bordered table-responsive">
-    <caption>List of Processing Parameter Sets</caption>
+    <caption>List of Processings</caption>
     <thead class="thead-light">
         <tr>
             <th>Image Collection</th>
-            {{ pmacros.processing_ths() }}
+            <th>Processing Parameter Set</th>
+            <th>Data</th>
         </tr>
     </thead>
     <tbody>
@@ -23,7 +24,15 @@
                     {{ proc.collection_name }}
                 </a>
             </td>
-            {{ pmacros.processing_tds(proc) }}
+            <td>
+                <a
+                    href="{{ url_for('processing.processing_params_list', collection_name=proc.processing_params_name) }}">
+                    {{ proc.processing_params_name }}
+                </a>
+            </td>
+            <td>
+                TODO: Link to data here
+            </td>
         </tr>
         {% endfor %}
     </tbody>

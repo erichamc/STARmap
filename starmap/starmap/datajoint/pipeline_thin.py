@@ -28,7 +28,7 @@ def dset_info(stage_name, key):
     df_env = Environment().fetch(format='frame')
     env = df_env.to_dict()['value']
 
-    processing_id = (Processing & key).fetch1('processing_id')
+    processing_id = ((Processing * ProcessingParams) & key).fetch1('processing_id')
     proc_name = f'proc{processing_id}'
 
     dct = {**env, **key, 'stage_name': stage_name, 'proc_name': proc_name}
@@ -77,9 +77,9 @@ class MicroscopeSetup(dj.Manual):
 class ImageCollection(dj.Manual):
     definition = """
     # Rounds of Processing
-    collection_name: varchar(64)
+    collection_name: varchar(256)
     ---
-    collection_description: varchar(256)
+    collection_description: varchar(1024)
     collection_complete: bool
     collection_ts = CURRENT_TIMESTAMP : timestamp
     """
@@ -268,7 +268,7 @@ class DeconvolvedFov(dj.Computed):
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
-        return super().key_source & Processing
+        return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
         method = (DeconvolvedFovParams & key).fetch1('deconvolved_method')
@@ -383,16 +383,31 @@ class FovStackFeatures(dj.Computed):
 
 
 @SCHEMA
+class ProcessingParams(dj.Manual):
+    """List of Processing Params."""
+    definition = """
+    processing_params_name: varchar(256)
+    ---
+    -> DeconvolvedFovParams
+
+    processing_params_ts = CURRENT_TIMESTAMP : timestamp
+
+    unique index (deconvolved_params_id)
+    """
+
+
+@SCHEMA
 class Processing(dj.Manual):
     """Desired Pipeline Processing."""
     definition = """
     processing_id: int auto_increment
     ---
     -> ImageCollection
-    -> DeconvolvedFovParams
+    -> ProcessingParams
 
     processing_ts = CURRENT_TIMESTAMP : timestamp
-    unique index (collection_name, deconvolved_params_id)
+
+    unique index (collection_name, processing_params_name)
     """
 
 

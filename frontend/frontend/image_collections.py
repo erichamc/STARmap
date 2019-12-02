@@ -15,7 +15,7 @@ IMAGE_COLL_BP = Blueprint('image_collections', __name__)
 
 class ImageCollectionsForm(FlaskForm):
     """Form used for creating a new Image Collections."""
-    collection_name = StringField('Collection Name', validators=[DataRequired(), Length(max=64)])
+    collection_name = StringField('Collection Name', validators=[DataRequired(), Length(max=256)])
     collection_location = StringField('Collection Location', validators=[DataRequired(), Length(max=1024)])
     collection_description = TextAreaField('Collection Description', validators=[DataRequired(), Length(max=1024)])
 

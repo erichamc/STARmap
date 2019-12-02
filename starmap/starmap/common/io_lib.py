@@ -57,7 +57,7 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
 def read_ims(filename):
     logging.info('Reading in raw IMS file: %s', filename)
     with h5py.File(filename, 'r') as h5_file:
-        data = read_ims_file(h5_file)
+        data = read_ims_file_da(h5_file)
         return data.compute()
 
 
@@ -73,18 +73,18 @@ def get_shape_zyx(h5_file):
     return z_max, y_max, x_max
 
 
-def read_ims_file(h5_file):
-    z_max, y_max, x_max = get_shape_zyx(h5_file)
-    chn_list = []
-    while True:
-        chn = len(chn_list)
-        name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
-        try:
-            img = h5_file[name]
-        except KeyError:
-            break
-        chn_list.append(img)
-    return np.stack(chn_list)[:z_max, :y_max, :x_max]
+# def read_ims_file(h5_file):
+#     z_max, y_max, x_max = get_shape_zyx(h5_file)
+#     chn_list = []
+#     while True:
+#         chn = len(chn_list)
+#         name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
+#         try:
+#             img = h5_file[name]
+#         except KeyError:
+#             break
+#         chn_list.append(img)
+#     return np.stack(chn_list)[:z_max, :y_max, :x_max]
 
 
 def read_ims_file_da(h5_file):
