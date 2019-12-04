@@ -175,20 +175,21 @@ Setting up environment for cloud development:
 ```bash
 python starmap/datajoint/setup_env.py \
     --worker_tmp_dir=/work \
-    --output_data_dir=gs://starmap-dev/data/ \
+    --output_data_dir=gs://starmap-dev/data/processed \
     --viewer_ip=http://34.70.88.164
 ```
 
 ### Cloud Instance Templates
 
-Create a template for the workers.
+Create a template for the workers.  The large bootdisk is to temporarily hold large
+datasets during processing.
 
 ```bash
 gcloud compute instance-templates create-with-container starmap-dev-cpu-standard-32 \
     --container-image=gcr.io/starmap-251322/starmap:v1 \
     --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
     --scopes=storage-full,sql-admin \
-    --boot-disk-size=200GB \
+    --boot-disk-size=1TB \
     --machine-type=n1-standard-32 \
     --tags=worker \
     --container-env-file=envs/internal_dev.env
@@ -197,8 +198,8 @@ gcloud compute instance-templates create-with-container starmap-dev-cpu-standard
 #    --accelerator type=nvidia-tesla-k80 \
 ```
 
-Create a template for the frontend server.
-
+Create a template for the frontend server.  The large boot disk is to handle the large
+image for the frontend.  TODO: Optimize frontend image to be smaller.
 ```bash
 gcloud compute instance-templates create-with-container frontend-dev \
     --container-image=gcr.io/starmap-251322/frontend:v1 \
