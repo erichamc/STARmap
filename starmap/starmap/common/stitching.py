@@ -65,14 +65,21 @@ def crop(xml_filename, voxel_size_zyx_nm, path, dset_name, params):
     def fname(filename):
         return os_lib.pathjoin(os_lib.dirname(xml_filename), filename)
 
+    # Assume dtype is the same across all files.
     first_ims_file = fname(file_info_matrix[0, 0]['filename'])
     with h5py.File(first_ims_file, 'r') as h5_file:
         dtype = h5_file['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
 
-    # Odd margins are OK.  The (negative) slice stop will be rounded away from zero.
-    slice_z = slice(displacement_z // 2, -displacement_z // 2)
-    slice_y = slice(displacement_y // 2, -displacement_y // 2)
-    slice_x = slice(displacement_x // 2, -displacement_x // 2)
+    def create_slice(displacement):
+        if displacement // 2 > 0:
+            # Odd margins are OK.  The (negative) slice stop will be rounded away from zero.
+            return slice(displacement // 2, -displacement // 2)
+        else:
+            return slice(None)
+
+    slice_z = create_slice(displacement_z)
+    slice_y = create_slice(displacement_y)
+    slice_x = create_slice(displacement_x)
     logging.info('Cropping to z, y, x slices: %s, %s, %s', slice_z, slice_y, slice_x)
 
     dask_arrays = []
