@@ -11,14 +11,18 @@
     <thead class="thead-light">
         <tr>
             <th>Method</th>
-            <th>Dilation Size (nm)</th>
+            <th>Dilation Size (xy)</th>
+            <th>Dilation Size (z)</th>
+            <th>Dilation Iterations</th>
         </tr>
     </thead>
     <tbody>
         {% for p in param_list %}
         <tr>
             <td>{{ p.cell_body_segmentation_method }}</td>
-            <td>{{ p.cell_body_segmentation_dilation_size_nm }}</td>
+            <td>{{ p.cell_body_segmentation_dilation_size_xy }}</td>
+            <td>{{ p.cell_body_segmentation_dilation_size_z }}</td>
+            <td>{{ p.cell_body_segmentation_dilation_iterations }}</td>
         </tr>
         {% endfor %}
     </tbody>
