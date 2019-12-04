@@ -137,11 +137,11 @@ def test_processing_full(client):
 
     # Cell Body Segmentation Analysis Viz
     data = {
-        'cell_body_segmentation_analysis_viz_method': 'cellbody_pixel_count',
+        'cell_body_segmentation_analysis_viz_method': 'cell_body_pixel_count',
     }
     response = client.post('/processing/cell_body_segmentation_analysis_viz_params', data=data)
     assert response.status_code == 200
-    assert b'<td>cellbody_pixel_count</td>' in response.data
+    assert b'<td>cell_body_pixel_count</td>' in response.data
 
     # Processing Params
     data = {

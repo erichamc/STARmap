@@ -2,9 +2,10 @@
 
 import cloud_config
 
+
 def test_create_shader():
     """Simple test to verify basic functionality."""
-    shader = cloud_config.create_shader([(10, 20), (5, 25)])
+    shader = cloud_config.create_shader([(10, 20), (5, 25)], dtype_name='uint8', colors=['red', 'green'])
     assert shader == """
 #uicontrol vec3 color0 color(default="red")
 #uicontrol float brightness0 slider(default=0, min=-1, max=1, step=0.05)
