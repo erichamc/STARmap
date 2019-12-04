@@ -13,8 +13,9 @@
             <th>Segmentation Method</th>
             <th>Maxima Finding Method</th>
             <th>Segmentation Metric</th>
-            <th>Maxima Search Footprint Size (nm)</th>
-            <th>Watershed Connectivity Size (nm)</th>
+            <th>Maxima Search Footprint Size (xy)</th>
+            <th>Maxima Search Footprint Size (z)</th>
+            <th>Watershed Connectivity Size</th>
             <th>Run watershed in parallel</th>
         </tr>
     </thead>
@@ -24,8 +25,9 @@
             <td>{{ p.nuclei_segmentation_method }}</td>
             <td>{{ p.nuclei_segmentation_maxima_method }}</td>
             <td>{{ p.nuclei_segmentation_metric }}</td>
-            <td>{{ p.nuclei_segmentation_footprint_nm }}</td>
-            <td>{{ p.nuclei_segmentation_connectivity_nm }}</td>
+            <td>{{ p.nuclei_segmentation_footprint_xy }}</td>
+            <td>{{ p.nuclei_segmentation_footprint_z }}</td>
+            <td>{{ p.nuclei_segmentation_connectivity }}</td>
             <td>{{ p.nuclei_segmentation_watershed_parallel }}</td>
         </tr>
         {% endfor %}

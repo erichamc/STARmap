@@ -60,9 +60,9 @@ def test_processing_full(client):
     # Stitching
     data = {
         'stitching_method': 'crop',
-        'stitching_max_displacement_x': 10,
-        'stitching_max_displacement_y': 10,
-        'stitching_max_displacement_z': 10,
+        'stitching_displacement_x': 10,
+        'stitching_displacement_y': 10,
+        'stitching_displacement_z': 10,
     }
     response = client.post('/processing/stitching_params', data=data)
     assert response.status_code == 200
@@ -80,13 +80,15 @@ def test_processing_full(client):
 
     # Nuclei Detection
     data = {
-        'nuclei_detection_median_filter_size_nm': 5000,
-        'nuclei_detection_gaussian_filter_sigma_nm': 5000,
+        'nuclei_detection_median_filter_size_xy': 4,
+        'nuclei_detection_median_filter_size_z': 2,
+        'nuclei_detection_gaussian_filter_sigma_xy': 4,
+        'nuclei_detection_gaussian_filter_sigma_z': 2,
         'nuclei_detection_threshold_method': 'sigma_clipped_hysteresis',
         'nuclei_detection_clip_sigma': 4,
         'nuclei_detection_hysteresis_lo_sigma': 1,
         'nuclei_detection_hysteresis_hi_sigma': 3,
-        'nuclei_detection_fill_radius_nm': 5000,
+        'nuclei_detection_fill_volume': 32,
     }
     response = client.post('/processing/nuclei_detection_params', data=data)
     assert response.status_code == 200
@@ -97,8 +99,9 @@ def test_processing_full(client):
         'nuclei_segmentation_method': 'watershed',
         'nuclei_segmentation_maxima_method': 'region_max',
         'nuclei_segmentation_metric': 'background_distance',
-        'nuclei_segmentation_footprint_nm': 5000,
-        'nuclei_segmentation_connectivity_nm': 5000,
+        'nuclei_segmentation_footprint_xy': 4,
+        'nuclei_segmentation_footprint_z': 2,
+        'nuclei_segmentation_connectivity': 2,
         'nuclei_segmentation_watershed_parallel': 1,
     }
     response = client.post('/processing/nuclei_segmentation_params', data=data)
@@ -116,7 +119,9 @@ def test_processing_full(client):
     # Cell Body Segmentation
     data = {
         'cell_body_segmentation_method': 'constant_dilation',
-        'cell_body_segmentation_dilation_size_nm': 5000,
+        'cell_body_segmentation_dilation_size_xy': 1,
+        'cell_body_segmentation_dilation_size_z': 2,
+        'cell_body_segmentation_dilation_iterations': 2,
     }
     response = client.post('/processing/cell_body_segmentation_params', data=data)
     assert response.status_code == 200

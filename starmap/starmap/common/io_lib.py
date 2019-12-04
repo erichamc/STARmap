@@ -262,7 +262,7 @@ class FileLevel:
             self.temp_dir = tempfile.mkdtemp(dir=basedir)
             self.filename_map = {}
 
-    def __init__(self, basedir, filename_list, force_transfer=True, cleanup=False):
+    def __init__(self, basedir, filename_list, force_transfer=True, cleanup=True):
         self.temp_wrapper = FileLevel.TempWrapper(basedir)
         self.cleanup = cleanup
         transfers = set()

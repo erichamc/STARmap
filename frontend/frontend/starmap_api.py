@@ -162,6 +162,10 @@ def registered_get(processing_id):
     return entity_get(RegisteredRound * RegistrationParams, processing_id, by_round=True)
 
 
+def nuclei_detection_get(processing_id):
+    return entity_get(NucleiDetection * NucleiDetectionParams, processing_id, by_round=False)
+
+
 def nuclei_seg_get(processing_id):
     return entity_get(NucleiSegmentation * NucleiSegmentationParams, processing_id, by_round=False)
 

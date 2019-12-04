@@ -2,6 +2,7 @@
 
 import logging
 
+import dask.array as da
 import edt
 import mahotas
 import numpy as np
@@ -24,7 +25,8 @@ def run(smoothed_data, detection_mask, voxel_size, params):
         nuclei_segmentation_method
         nuclei_segmentation_maxima_method
         nuclei_segmentation_metric
-        nuclei_segmentation_footprint
+        nuclei_segmentation_footprint_xy
+        nuclei_segmentation_footprint_z
         nuclei_segmentation_connectivity
         nuclei_segmentation_watershed_parallel
     """
@@ -32,7 +34,9 @@ def run(smoothed_data, detection_mask, voxel_size, params):
     if method == 'watershed':
         maxima_method = params['nuclei_segmentation_maxima_method']
         metric = params['nuclei_segmentation_metric']
-        footprint = params['nuclei_segmentation_footprint']
+        footprint_xy = params['nuclei_segmentation_footprint_xy']
+        footprint_z = params['nuclei_segmentation_footprint_z']
+        footprint = np.array([footprint_z, footprint_xy, footprint_xy])
         connectivity = params['nuclei_segmentation_connectivity']
         watershed_parallel = params['nuclei_segmentation_watershed_parallel']
         segments = watershed(smoothed_data, detection_mask, voxel_size, maxima_method, metric, watershed_parallel,
@@ -77,18 +81,28 @@ def find_and_label_maxima(metric, mask, method, footprint):
 
 def segment(metric, markers, connectivity, mask, parallel):
     """Segment the image based on an implementation of the watershed algorithm."""
-    logging.info('Watershed: watershed')
+    logging.info('Watershed: watershed on shape %s in parallel %s', metric.shape, parallel)
     surface = metric.max() - metric
 
     if parallel:
-        object_slices = ndimage.find_objects(mask)
-        segments = np.zeros_like(markers)
-        for oslice in object_slices:
-            shed = morphology.watershed(surface[oslice],
-                                        markers=markers[oslice],
-                                        connectivity=connectivity,
-                                        mask=mask[oslice])
-            segments[oslice] = shed
+
+        def watershed_chunk(surface_chunk, markers_chunk, mask_chunk):
+            object_slices = ndimage.find_objects(mask_chunk)
+            segments = np.zeros_like(markers_chunk)
+            for oslice in object_slices:
+                shed = morphology.watershed(surface_chunk[oslice],
+                                            markers=markers_chunk[oslice],
+                                            connectivity=connectivity,
+                                            mask=mask_chunk[oslice])
+                segments[oslice] = shed
+            return segments
+
+        chunks = (surface.shape[0], 1024, 1024)
+        surface_arr = da.from_array(surface, chunks=chunks)
+        markers_arr = da.from_array(markers, chunks=chunks)
+        mask_arr = da.from_array(mask, chunks=chunks)
+        segments_arr = da.map_blocks(watershed_chunk, surface_arr, markers_arr, mask_arr)
+        segments = segments_arr.compute()
     else:
         segments = morphology.watershed(surface, markers=markers, connectivity=connectivity, mask=mask)
     return segments.astype(np.uint32)  # Convert from int32 to uint32

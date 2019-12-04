@@ -37,7 +37,8 @@ def test_watershed(smoothed_image, voxel_size, metric, touching, max_method, she
         'nuclei_segmentation_maxima_method': max_method,
         'nuclei_segmentation_watershed_parallel': shed_parallel,
         'nuclei_segmentation_metric': metric,
-        'nuclei_segmentation_footprint': (5, 5, 5),
+        'nuclei_segmentation_footprint_xy': 5,
+        'nuclei_segmentation_footprint_z': 5,
         'nuclei_segmentation_connectivity': 4,
     }
 

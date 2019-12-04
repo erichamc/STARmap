@@ -9,10 +9,8 @@ import h5py
 import numpy as np
 from datajoint import DataJointError
 
-from starmap.common import nuclei_detection
-from starmap.common import nuclei_segmentation
-from starmap.common import (cell_segmentation, cell_body_segmentation, cloud_volume, ims_lib, io_lib, os_lib,
-                            registration, stitching)
+from starmap.common import (nuclei_detection, nuclei_segmentation, cell_segmentation, cell_body_segmentation,
+                            cloud_volume, ims_lib, io_lib, os_lib, registration, stitching)
 from starmap.datajoint import dj_schema
 
 SCHEMA = dj_schema.get('starmap', locals())
@@ -216,9 +214,9 @@ class StitchingParams(dj.Manual):
     stitching_params_id: int auto_increment
     ---
     stitching_method: varchar(64)
-    stitching_max_displacement_x = NULL: int
-    stitching_max_displacement_y = NULL: int
-    stitching_max_displacement_z = NULL: int
+    stitching_displacement_x = NULL: int
+    stitching_displacement_y = NULL: int
+    stitching_displacement_z = NULL: int
 
     stitching_params_ts = CURRENT_TIMESTAMP : timestamp
     """
@@ -355,17 +353,19 @@ class NucleiDetectionParams(dj.Manual):
     definition = """
     nuclei_detection_params_id: int auto_increment
     ---
-    nuclei_detection_median_filter_size_nm: int
-    nuclei_detection_gaussian_filter_sigma_nm: int
+    nuclei_detection_median_filter_size_xy: int
+    nuclei_detection_median_filter_size_z: int
+    nuclei_detection_gaussian_filter_sigma_xy: int
+    nuclei_detection_gaussian_filter_sigma_z: int
     nuclei_detection_threshold_method: varchar(64)
     nuclei_detection_clip_sigma = NULL: float
     nuclei_detection_hysteresis_lo_sigma = NULL: float
     nuclei_detection_hysteresis_hi_sigma = NULL: float
-    nuclei_detection_fill_radius_nm: int
+    nuclei_detection_fill_volume: int
 
     nuclei_detection_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (nuclei_detection_median_filter_size_nm, nuclei_detection_gaussian_filter_sigma_nm, nuclei_detection_threshold_method, nuclei_detection_clip_sigma, nuclei_detection_hysteresis_lo_sigma, nuclei_detection_hysteresis_hi_sigma, nuclei_detection_fill_radius_nm)
+    unique index (nuclei_detection_median_filter_size_xy, nuclei_detection_median_filter_size_z, nuclei_detection_gaussian_filter_sigma_xy, nuclei_detection_gaussian_filter_sigma_z, nuclei_detection_threshold_method, nuclei_detection_clip_sigma, nuclei_detection_hysteresis_lo_sigma, nuclei_detection_hysteresis_hi_sigma, nuclei_detection_fill_volume)
     """
 
 
@@ -403,13 +403,6 @@ class NucleiDetection(dj.Computed):
         data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, dapi_channel)
 
         # Perform analysis.
-        # TODO: Figure out automated way to change from nm to pixels.  Do not leave both in the dct.
-        median_size = param_dct['nuclei_detection_median_filter_size_nm'] / voxel_size
-        param_dct['nuclei_detection_median_filter_size'] = median_size.astype(np.int)
-        gaussian_size = param_dct['nuclei_detection_gaussian_filter_sigma_nm'] / voxel_size
-        param_dct['nuclei_detection_gaussian_filter_sigma'] = gaussian_size.astype(np.int)
-        fill_radius = param_dct['nuclei_detection_fill_radius_nm'] / voxel_size[1]
-        param_dct['nuclei_detection_fill_radius'] = fill_radius
         smoothed_data, nuclei, threshold_lo, threshold_hi = nuclei_detection.run(data, param_dct)
 
         # Write output data.
@@ -435,13 +428,14 @@ class NucleiSegmentationParams(dj.Manual):
     nuclei_segmentation_method: varchar(64)
     nuclei_segmentation_maxima_method: varchar(64)
     nuclei_segmentation_metric: varchar(64)
-    nuclei_segmentation_footprint_nm: int
-    nuclei_segmentation_connectivity_nm: int
+    nuclei_segmentation_footprint_xy: int
+    nuclei_segmentation_footprint_z: int
+    nuclei_segmentation_connectivity: int
     nuclei_segmentation_watershed_parallel: tinyint
 
     nuclei_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (nuclei_segmentation_method, nuclei_segmentation_maxima_method, nuclei_segmentation_metric, nuclei_segmentation_footprint_nm, nuclei_segmentation_connectivity_nm, nuclei_segmentation_watershed_parallel)
+    unique index (nuclei_segmentation_method, nuclei_segmentation_maxima_method, nuclei_segmentation_metric, nuclei_segmentation_footprint_xy, nuclei_segmentation_footprint_z, nuclei_segmentation_connectivity, nuclei_segmentation_watershed_parallel)
     """
 
 
@@ -472,13 +466,6 @@ class NucleiSegmentation(dj.Computed):
         nuclei_mask, _ = cloud_volume.read_channel_from_path(nuclei_path, 0)
 
         # Perform analysis.
-        # TODO: Figure out automated way to change from nm to pixels.
-        footprint = param_dct['nuclei_segmentation_footprint_nm'] / voxel_size
-        param_dct['nuclei_segmentation_footprint'] = footprint.astype(np.int)
-        # For connectivity, just want x (1) or y (1) dimension, which are the same
-        connectivity = param_dct['nuclei_segmentation_connectivity_nm'] / voxel_size[1]
-        param_dct['nuclei_segmentation_connectivity'] = connectivity
-
         segments = nuclei_segmentation.run(smoothed_data, nuclei_mask, voxel_size, param_dct)
         segments = cell_segmentation.randomize_labels(segments)
 
@@ -564,11 +551,13 @@ class CellBodySegmentationParams(dj.Manual):
     ---
 
     cell_body_segmentation_method: varchar(32)
-    cell_body_segmentation_dilation_size_nm: int
+    cell_body_segmentation_dilation_size_xy: int
+    cell_body_segmentation_dilation_size_z: int
+    cell_body_segmentation_dilation_iterations: int
 
     cell_body_segmentation_params_ts = CURRENT_TIMESTAMP : timestamp
 
-    unique index (cell_body_segmentation_method, cell_body_segmentation_dilation_size_nm)
+    unique index (cell_body_segmentation_method, cell_body_segmentation_dilation_size_xy, cell_body_segmentation_dilation_size_z, cell_body_segmentation_dilation_iterations)
     """
 
 
@@ -597,7 +586,7 @@ class CellBodySegmentation(dj.Computed):
         data, voxel_size = cloud_volume.read_channel_from_path(cloud_volume_path, 0)
 
         # Perform analysis.
-        result = cell_body_segmentation.run(data, voxel_size, param_dct)
+        result = cell_body_segmentation.run(data, param_dct)
 
         # Write output data.
         dataset_name, dataset_path = dset_info('cell_body_segmentation', key)
@@ -810,5 +799,5 @@ TABLES_TO_POPULATE = [
     CellBodySegmentation,
     CellBodySegmentationAnalysis,
     CellBodySegmentationAnalysisViz,
-    #CloudVolumeFov,
+    CloudVolumeFov,
 ]

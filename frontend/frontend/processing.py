@@ -28,18 +28,25 @@ def processing_viewer_redirect(processing_id):
         layer_path = entity['registered_round_path']
         layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
 
+    entity = starmap_api.nuclei_detection_get(processing_id)
+    if entity:
+        collection_name = entity['collection_name']
+        layer_name = f'{collection_name}-proc{processing_id:03}-nucdet'
+        layer_path = entity['nuclei_detection_nuclei_mask_path']
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+
     entity = starmap_api.nuclei_seg_get(processing_id)
     if entity:
         collection_name = entity['collection_name']
         layer_name = f'{collection_name}-proc{processing_id:03}-nucseg'
-        layer_path = entity['nuc_seg_path']
+        layer_path = entity['nuclei_segmentation_path']
         layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
 
     entity = starmap_api.cellbody_seg_get(processing_id)
     if entity:
         collection_name = entity['collection_name']
         layer_name = f'{collection_name}-proc{processing_id:03}-cellbodyseg'
-        layer_path = entity['cellbody_seg_path']
+        layer_path = entity['cell_body_segmentation_path']
         layers.append({
             'name': layer_name,
             'path': layer_path,
@@ -52,7 +59,7 @@ def processing_viewer_redirect(processing_id):
         collection_name = entity['collection_name']
         rnd = entity['round']
         layer_name = f'{collection_name}-rnd{rnd:02}-proc{processing_id:03}-cellbodysegviz'
-        layer_path = entity['cellbody_seg_ana_viz_path']
+        layer_path = entity['cell_body_segmentation_analysis_viz_path']
         layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.MULTI_CHANNEL})
 
     viewer_ip = starmap_api.env_param_get('viewer_ip')
@@ -110,8 +117,8 @@ def processing_params():
 @PROCESSING_BP.route('/processing_params/<string:processing_params_name>')
 def processing_params_set(processing_params_name):
     """Endpoint for showing a single set of processing parameters."""
-    processing_params = starmap_api.processing_params_list(processing_params_name)
-    return render_template('processing_params_list.html', processing_params_list=processing_params)
+    processing_params_list = starmap_api.processing_params_list(processing_params_name)
+    return render_template('processing_params_list.html', processing_params_list=processing_params_list)
 
 
 class ProcessingForm(FlaskForm):
@@ -140,23 +147,22 @@ def processing():
     return render_template('processing_list.html', processings=processing_list, form=form)
 
 
-def terastitcher_rqd(form, field):
-    if form['stitching_method'].data == 'terastitcher':
-        validator = NumberRange(min=0)
-    else:
-        validator = Optional()
-    validator(form, field)
-
-
 class StitchingForm(FlaskForm):
     """Creating/Modify parameter sets for stitching algorithms."""
     stitching_method = SelectField('Method',
                                    validators=[DataRequired()],
                                    description='Algorithm for performing stitching of fields-of-view',
                                    choices=[('crop', 'Simple Edge Crop'), ('terastitcher', 'Terastitcher')])
-    stitching_max_displacement_x = IntegerField('Max displacement in x-direction (px)', validators=[terastitcher_rqd])
-    stitching_max_displacement_y = IntegerField('Max displacement in y-direction (px)', validators=[terastitcher_rqd])
-    stitching_max_displacement_z = IntegerField('Max displacement in z-direction (px)', validators=[terastitcher_rqd])
+    description = 'For crop, the overlap between tiles.  For terastitcher, the overlap range to search for a fit.'
+    stitching_displacement_x = IntegerField('Displacement in x-direction (px)',
+                                            validators=[NumberRange(min=0)],
+                                            description=description)
+    stitching_displacement_y = IntegerField('Displacement in y-direction (px)',
+                                            validators=[NumberRange(min=0)],
+                                            description=description)
+    stitching_displacement_z = IntegerField('Displacement in z-direction (px)',
+                                            validators=[NumberRange(min=0)],
+                                            description=description)
 
 
 @PROCESSING_BP.route('/stitching_params', methods=['GET', 'POST'])
@@ -240,7 +246,7 @@ class LargerThan:
         except KeyError:
             raise ValidationError(field.gettext("Invalid field name '%s'.") % self.fieldname)
         if field.data <= other.data:
-            d = {
+            dct = {
                 "other_label": hasattr(other, "label") and other.label.text or self.fieldname,
                 "other_name": self.fieldname,
             }
@@ -248,20 +254,28 @@ class LargerThan:
             if message is None:
                 message = field.gettext("Field must be greater than %(other_name)s.")
 
-            raise ValidationError(message % d)
+            raise ValidationError(message % dct)
 
 
 class NucleiDetectionForm(FlaskForm):
     """Form used for creating a new parameter sets for nuclei detection algorithms."""
 
-    nuclei_detection_median_filter_size_nm = IntegerField(
-        'Median Filter Size (nm)',
+    nuclei_detection_median_filter_size_xy = IntegerField(
+        'Median Filter Size (x-y)',
         validators=[NumberRange(min=0)],
-        description='Size of initial median filtering pass (0 means no filter)')
-    nuclei_detection_gaussian_filter_sigma_nm = IntegerField(
-        'Gaussian Smoothing Size (nm)',
+        description='XY zize of initial median filtering pass (0 means no filter)')
+    nuclei_detection_median_filter_size_z = IntegerField(
+        'Median Filter Size (z)',
         validators=[NumberRange(min=0)],
-        description='Size of initial Gaussian smoothing pass (0 means no smoothing)')
+        description='Z size of initial median filtering pass (0 means no filter)')
+    nuclei_detection_gaussian_filter_sigma_xy = IntegerField(
+        'Gaussian Smoothing Size (xy)',
+        validators=[NumberRange(min=0)],
+        description='XY size of initial Gaussian smoothing pass (0 means no smoothing)')
+    nuclei_detection_gaussian_filter_sigma_z = IntegerField(
+        'Gaussian Smoothing Size (z)',
+        validators=[NumberRange(min=0)],
+        description='Z size of initial Gaussian smoothing pass (0 means no smoothing)')
     nuclei_detection_threshold_method = SelectField(
         'Method for Nuclei Pixel Detection',
         validators=[DataRequired()],
@@ -283,10 +297,10 @@ class NucleiDetectionForm(FlaskForm):
         'Sigma clipping hysteresis: Higher threshold (# sigma)',
         validators=[sigma_clipped_hyst_rqd, LargerThan('nuclei_detection_hysteresis_lo_sigma')],
         description='If using hysteresis method, accept all regions greater than higher threshold')
-    nuclei_detection_fill_radius_nm = IntegerField(
-        'Hole Fill Radius (nm)',
+    nuclei_detection_fill_volume = IntegerField(
+        'Hole Fill Volume',
         validators=[NumberRange(min=0)],
-        description='Max radius of holes to fill in after thresholding (0 means no fill-in)')
+        description='Max volume in pixels of holes to fill in after thresholding (0 means no fill-in)')
 
 
 @PROCESSING_BP.route('/nuclei_detection_params', methods=['GET', 'POST'])
@@ -321,14 +335,17 @@ class NucleiSegmentationForm(FlaskForm):
                                              description='Metric to use for generating watershed surface',
                                              choices=[('background_distance', 'Distance to nearest background pixel'),
                                                       ('data', 'Channel intensity value')])
-    nuclei_segmentation_footprint_nm = IntegerField('Maxima Search Footprint Size (nm)',
+    nuclei_segmentation_footprint_xy = IntegerField('Maxima Search Footprint Size (xy)',
                                                     validators=[DataRequired(), NumberRange(min=1)],
-                                                    description='Region size to find local maxima in smoothed image')
-    nuclei_segmentation_connectivity_nm = IntegerField('Watershed Connectivity Size (nm)',
-                                                       validators=[DataRequired(), NumberRange(min=1)])
+                                                    description='XY region size to find local maxima in smoothed image')
+    nuclei_segmentation_footprint_z = IntegerField('Maxima Search Footprint Size (z)',
+                                                   validators=[DataRequired(), NumberRange(min=1)],
+                                                   description='Z region size to find local maxima in smoothed image')
+    nuclei_segmentation_connectivity = IntegerField('Watershed Connectivity Size ',
+                                                    validators=[DataRequired(), NumberRange(min=1)])
     nuclei_segmentation_watershed_parallel = SelectField('Run Watershed in Parallel Mode',
-                                                         choices=[(0, 'No (slower, more accurate)'),
-                                                                  (1, 'Yes (faster, less accurate)')],
+                                                         choices=[(0, 'No (slower)'),
+                                                                  (1, 'Yes (faster -- still vetting)')],
                                                          coerce=int)
 
 
@@ -378,7 +395,9 @@ class CellBodySegmentationForm(FlaskForm):
         validators=[DataRequired()],
         description='Algorithm for performing cell body detection and segmentation',
         choices=[('constant_dilation', 'Dilation by a Constant')])
-    cell_body_segmentation_dilation_size_nm = IntegerField('Size of dilation (nm)')
+    cell_body_segmentation_dilation_size_xy = IntegerField('Size of dilation (xy)')
+    cell_body_segmentation_dilation_size_z = IntegerField('Size of dilation (z)')
+    cell_body_segmentation_dilation_iterations = IntegerField('Dilation iterations')
 
 
 @PROCESSING_BP.route('/cell_body_segmentation_params', methods=['GET', 'POST'])
@@ -427,8 +446,8 @@ class CellBodySegmentationAnalysisVizForm(FlaskForm):
         validators=[DataRequired()],
         description='Metric to use to scale nuclei brightness',
         choices=[
-            ('cellbody_pixel_count', 'Count of significant pixels'),
-            ('cellbody_pixel_sum', 'Sum of signal from significant pixels'),
+            ('cell_body_pixel_count', 'Count of significant pixels'),
+            ('cell_body_pixel_sum', 'Sum of signal from significant pixels'),
         ],
     )
 

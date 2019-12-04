@@ -3,56 +3,72 @@
 import logging
 
 import dask.array as da
-from dask_image import ndmorph
+from scipy.ndimage import filters
 import numpy as np
-from skimage import draw
-from skimage import morphology
 
 
 class CellBodySegmentationError(Exception):
     """Error occurred while running cell body segmentation."""
 
 
-def run(nuclei_labels, voxel_size_nm, params):
+def run(nuclei_labels, params):
     """Segment cell bodies surrounding nuclei.
 
     Args:
       nuclei_labels: integer ndarray representing a labelled image.  A nucleus consistes of a
                      set of pixels with the same value.
-      voxel_size_nm: ndarray of shape=(3,) containing voxel resolution in nm
       params: dictionary of parameter values:
           cell_body_segmentation_method
-          cell_body_segmentation_dilation_size
+          cell_body_segmentation_dilation_size_xy
+          cell_body_segmentation_dilation_size_z
+          cell_body_segmentation_dilation_iterations
     """
     method = params['cell_body_segmentation_method']
     if method == 'constant_dilation':
-        dilation = params['cell_body_segmentation_dilation_size_nm']
-        dilation = dilation / voxel_size_nm
-        footprint = draw.ellipsoid(*dilation)
-        footprint = footprint[1:-1, 1:-1, 1:-1]  # Get rid of zero padding that skimage.draw includes
-        return constant_dilation(nuclei_labels, footprint)
+        dilation_xy = params['cell_body_segmentation_dilation_size_xy']
+        dilation_z = params['cell_body_segmentation_dilation_size_z']
+        num_iterations = params['cell_body_segmentation_dilation_iterations']
+
+        # Footprint is a 3-d cross shape, with size given by dilation parameters
+        footprint_shape = 1 + 2 * np.array([dilation_z, dilation_xy, dilation_xy])
+        footprint = np.zeros(footprint_shape, dtype=np.bool)
+        footprint[1 + footprint_shape[0] // 2, :, :] = True
+        footprint[:, 1 + footprint_shape[1] // 2, :] = True
+        footprint[:, :, 1 + footprint_shape[2] // 2] = True
+
+        return constant_dilation(nuclei_labels, footprint, num_iterations)
 
     raise CellBodySegmentationError('Cannot segment cell bodies with method %s' % method)
 
 
-def constant_dilation(nuclei_labels, footprint):
-    """Dilate labels image to determined the cell body.  Overlapping regions are assigned to nearest nucleus."""
+def constant_dilation(nuclei_labels, footprint, num_iterations=1, chunks=512):
+    """Dilate a labelled segmentation image to determined the cell body."""
     logging.info('Detecting cell bodies with constant dilation footprint')
 
-    # Use a watershed to partition entire space, assigning pixels to nearest label.
-    # Because surface is flat, compactness parameter essentially assigns pixels to the nearest label.
-    # Without a compactness parameter, region shapes can be arbitrary on a flat surface.
-    # On a constant surface, any non-zero value will have essentially the same effect.
-    surface = np.zeros(nuclei_labels.shape, dtype=np.uint8)
-    shed = morphology.watershed(surface, markers=nuclei_labels, connectivity=footprint, compactness=1)
+    def process_chunk(labels_chunk):
+        """Expand."""
+        # Use maximum filter on labels to create a dilated image in which the maximum label "wins" in contested regions.
+        labels_max = filters.maximum_filter(labels_chunk, footprint=footprint)
 
-    # Use dask array to parallelize following computations
-    shed = da.from_array(shed, chunks=512)
+        # Create a corresponding image where the minimum label "wins" in contested regions.
+        dtype_max = np.iinfo(labels_chunk.dtype).max
+        labels_min = np.where(labels_chunk == 0, dtype_max, labels_chunk)  # Change background to max value
+        labels_min = filters.minimum_filter(labels_min, footprint=footprint)
 
-    # Compute a cell mask as the binary dilation of a nuclei mask.  Note that
-    # this loses all label information.
-    nuclei_mask = da.from_array(nuclei_labels > 0, chunks=512)
-    cell_mask = ndmorph.binary_dilation(nuclei_mask, structure=footprint)
+        # Find regions where max & min agree.  This are where the regions between labels are correct.
+        # If there is disagreement, go with the value from the original chunk OR the maximum label value wins.
+        labels_fall_back = np.where(labels_chunk == 0, labels_max, labels_chunk)
+        return np.where(labels_max == labels_min, labels_max, labels_fall_back)
 
-    # Recover labels for cell bodies (non-nucleus cell mask) from the watershed.
-    return da.where(cell_mask & ~nuclei_mask, shed, 0).compute()
+    depth = tuple(num_iterations * (np.array(footprint.shape) // 2))
+
+    labels_arr = da.from_array(nuclei_labels, chunks=chunks)
+    labels_mask_arr = labels_arr != 0
+
+    for _ in range(num_iterations):
+        labels_arr = labels_arr.map_overlap(process_chunk, depth=depth, dtype=labels_arr.dtype)
+
+    # Now, zero out the regions of the original labels (nuclei), leaving only the cell body.
+    cell_body_labels_arr = da.where(labels_mask_arr, 0, labels_arr)
+
+    return cell_body_labels_arr.compute()

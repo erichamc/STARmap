@@ -16,28 +16,33 @@
 </td>
 
 {{ display_params(processing, ['stitching_method',
-                               'stitching_max_displacement_x',
-                               'stitching_max_displacement_y',
-                               'stitching_max_displacement_z']) }}
+                               'stitching_displacement_x',
+                               'stitching_displacement_y',
+                               'stitching_displacement_z']) }}
 {{ display_params(processing, ['registration_method',
                                'registration_base_round',
                                'registration_upsample_factor']) }}
-{{ display_params(processing, ['nuclei_detection_median_filter_size_nm',
-                               'nuclei_detection_gaussian_filter_sigma_nm',
+{{ display_params(processing, ['nuclei_detection_median_filter_size_xy',
+                               'nuclei_detection_median_filter_size_xy',
+                               'nuclei_detection_gaussian_filter_sigma_xy',
+                               'nuclei_detection_gaussian_filter_sigma_z',
                                'nuclei_detection_threshold_method',
                                'nuclei_detection_clip_sigma',
                                'nuclei_detection_hysteresis_lo_sigma',
                                'nuclei_detection_hysteresis_hi_sigma',
-                               'nuclei_detection_fill_radius_nm']) }}
+                               'nuclei_detection_fill_volume']) }}
 {{ display_params(processing, ['nuclei_segmentation_method',
                                'nuclei_segmentation_maxima_method',
                                'nuclei_segmentation_metric',
-                               'nuclei_segmentation_footprint_nm',
-                               'nuclei_segmentation_connectivity_nm',
+                               'nuclei_segmentation_footprint_xy',
+                               'nuclei_segmentation_footprint_z',
+                               'nuclei_segmentation_connectivity',
                                'nuclei_segmentation_watershed_parallel']) }}
 {{ display_params(processing, ['nuclei_segmentation_analysis_min_pixel_count']) }}
 {{ display_params(processing, ['cell_body_segmentation_method',
-                               'cell_body_segmentation_dilation_size_nm']) }}
+                               'cell_body_segmentation_dilation_size_xy',
+                               'cell_body_segmentation_dilation_size_z',
+                               'cell_body_segmentation_dilation_iterations']) }}
 {{ display_params(processing, ['cell_body_segmentation_analysis_method']) }}
 {{ display_params(processing, ['cell_body_segmentation_analysis_viz_method']) }}
 {% endmacro %}

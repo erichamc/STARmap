@@ -10,25 +10,29 @@
     <caption>List of Parameter Sets</caption>
     <thead class="thead-light">
         <tr>
-            <th>Median Filter Size (nm)</th>
-            <th>Gaussian Smoothing Size (nm)</th>
+            <th>Median Filter Size (xy)</th>
+            <th>Median Filter Size (x)</th>
+            <th>Gaussian Smoothing Size (xy)</th>
+            <th>Gaussian Smoothing Size (z)</th>
             <th>Method for Nuclei Pixel Detection</th>
             <th>Sigma clipping: Number of sigma</th>
             <th>Sigma clipping hysteresis: Lower threshold (# sigma)</th>
             <th>Sigma clipping hysteresis: Higher threshold (# sigma)</th>
-            <th>Hole Fill Radius (nm)</th>
+            <th>Hole Fill Volume</th>
         </tr>
     </thead>
     <tbody>
         {% for p in param_list %}
         <tr>
-            <td>{{ p.nuclei_detection_median_filter_size_nm }}</td>
-            <td>{{ p.nuclei_detection_gaussian_filter_sigma_nm }}</td>
+            <td>{{ p.nuclei_detection_median_filter_size_xy }}</td>
+            <td>{{ p.nuclei_detection_median_filter_size_z }}</td>
+            <td>{{ p.nuclei_detection_gaussian_filter_sigma_xy }}</td>
+            <td>{{ p.nuclei_detection_gaussian_filter_sigma_z }}</td>
             <td>{{ p.nuclei_detection_threshold_method }}</td>
             <td>{{ p.nuclei_detection_clip_sigma }}</td>
             <td>{{ p.nuclei_detection_hysteresis_lo_sigma }}</td>
             <td>{{ p.nuclei_detection_hysteresis_hi_sigma }}</td>
-            <td>{{ p.nuclei_detection_fill_radius_nm }}</td>
+            <td>{{ p.nuclei_detection_fill_volume }}</td>
         </tr>
         {% endfor %}
     </tbody>

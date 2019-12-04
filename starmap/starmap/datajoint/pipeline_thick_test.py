@@ -59,18 +59,14 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
         base_schema.AcquisitionRound.insert1(rnd_dict)
 
         for chn in range(chn_max):
-            base_schema.ImageCollectionMetadata.RoundMetadata.insert1({
-                'collection_name':
-                'test_collection_name',
-                'round':
-                rnd,
-                'channel':
-                chn,
-                'channel_description':
-                'dapi' if chn == chn_max - 1 else 'unknown',
-                'channel_metadata':
-                ''
-            })
+            md_dict = {
+                'collection_name': 'test_collection_name',
+                'round': rnd,
+                'channel': chn,
+                'channel_description': 'dapi' if chn == chn_max - 1 else 'unknown',
+                'channel_metadata': '',
+            }
+            base_schema.ImageCollectionMetadata.RoundMetadata.insert1(md_dict)
 
         for fov in range(fov_max):
             fov_key = {**rnd_key, 'fov': fov}
@@ -91,33 +87,38 @@ def fixture_schema(base_schema, fs):  # pylint: disable=invalid-name
     base_schema.StitchingParams.insert1({
         'stitching_params_id': 1,
         'stitching_method': 'crop',
-        'stitching_max_displacement_x': 1,
-        'stitching_max_displacement_y': 1,
-        'stitching_max_displacement_z': 1,
+        'stitching_displacement_x': 1,
+        'stitching_displacement_y': 1,
+        'stitching_displacement_z': 1,
     })
     base_schema.NucleiDetectionParams.insert1({
         'nuclei_detection_params_id': 1,
-        'nuclei_detection_median_filter_size_nm': 1,
-        'nuclei_detection_gaussian_filter_sigma_nm': 1,
+        'nuclei_detection_median_filter_size_xy': 1,
+        'nuclei_detection_median_filter_size_z': 1,
+        'nuclei_detection_gaussian_filter_sigma_xy': 1,
+        'nuclei_detection_gaussian_filter_sigma_z': 1,
         'nuclei_detection_threshold_method': 'sigma_clipped_hysteresis',
         'nuclei_detection_clip_sigma': 4,
         'nuclei_detection_hysteresis_lo_sigma': 1,
         'nuclei_detection_hysteresis_hi_sigma': 3,
-        'nuclei_detection_fill_radius_nm': 1,
+        'nuclei_detection_fill_volume': 4,
     })
     base_schema.NucleiSegmentationParams.insert1({
         'nuclei_segmentation_params_id': 1,
         'nuclei_segmentation_method': 'watershed',
         'nuclei_segmentation_maxima_method': 'local_max',
         'nuclei_segmentation_metric': 'background_distance',
-        'nuclei_segmentation_footprint_nm': 1,
-        'nuclei_segmentation_connectivity_nm': 1,
+        'nuclei_segmentation_footprint_xy': 1,
+        'nuclei_segmentation_footprint_z': 1,
+        'nuclei_segmentation_connectivity': 1,
         'nuclei_segmentation_watershed_parallel': 0,
     })
     base_schema.CellBodySegmentationParams.insert1({
         'cell_body_segmentation_params_id': 1,
         'cell_body_segmentation_method': 'constant_dilation',
-        'cell_body_segmentation_dilation_size_nm': 1,
+        'cell_body_segmentation_dilation_size_xy': 1,
+        'cell_body_segmentation_dilation_size_z': 1,
+        'cell_body_segmentation_dilation_iterations': 2,
     })
     base_schema.RegistrationParams.insert1({
         'registration_params_id': 1,

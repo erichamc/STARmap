@@ -21,22 +21,31 @@ def run(data, params):
     Args:
       data: 3d greyscale image as an numpy array.
       params: dictionary of algorithm parameters:
-        nuclei_detection_median_filter_size
-        nuclei_detection_gaussian_filter_sigma
+        nuclei_detection_median_filter_size_xy
+        nuclei_detection_median_filter_size_z
+        nuclei_detection_gaussian_filter_sigma_xy
+        nuclei_detection_gaussian_filter_sigma_z
         nuclei_detection_threshold_method: 'otsu', 'sigma_clipped', or 'sigma_clipped_hysteresis'
         nuclei_detection_clip_sigma (for sigma_clipped* methods)
         nuclei_detection_hysteresis_lo_sigma (for sigma_clipped_hysteresis)
         nuclei_detection_hysteresis_hi_sigma (for sigma_clipped_hysteresis)
-        nuclei_detection_fill_radius
+        nuclei_detection_fill_volume
     """
-    median_filter_size = params['nuclei_detection_median_filter_size']
-    gaussian_filter_sigma = params['nuclei_detection_gaussian_filter_sigma']
+    median_filter_size_xy = params['nuclei_detection_median_filter_size_xy']
+    median_filter_size_z = params['nuclei_detection_median_filter_size_z']
+    median_filter_size = np.array([median_filter_size_z, median_filter_size_xy, median_filter_size_xy])
+
+    gaussian_filter_sigma_xy = params['nuclei_detection_gaussian_filter_sigma_xy']
+    gaussian_filter_sigma_z = params['nuclei_detection_gaussian_filter_sigma_z']
+    gaussian_filter_sigma = np.array([gaussian_filter_sigma_z, gaussian_filter_sigma_xy, gaussian_filter_sigma_xy])
+
     smoothed_data = filter_and_smooth(data, median_filter_size, gaussian_filter_sigma)
 
     nuclei, threshold_lo, threshold_hi = apply_threshold(smoothed_data, params)
 
-    fill_radius = params['nuclei_detection_fill_radius']
-    nuclei = fill_holes(nuclei, fill_radius)
+    fill_volume = params['nuclei_detection_fill_volume']
+    if fill_volume > 0:
+        nuclei = morphology.remove_small_holes(nuclei, fill_volume)
     return smoothed_data, nuclei, threshold_lo, threshold_hi
 
 
@@ -72,15 +81,6 @@ def apply_threshold(data, params):
         hyst_hi = params['nuclei_detection_hysteresis_hi_sigma']
         return threshold_clipped_hysteresis(data, clip_sigma, hyst_lo, hyst_hi)
     raise NucleiDetectionError(f'Unknown segmentation method: {method}')
-
-
-def fill_holes(data, fill_radius):
-    """Fills gaps in nuclei segments."""
-    if fill_radius:
-        fill_size = (4.0 / 3.0) * np.pi * (fill_radius**3)
-        logging.info('Filling holes of size=%f', fill_size)
-        return morphology.remove_small_holes(data, fill_size)
-    return data
 
 
 def threshold_otsu(data):

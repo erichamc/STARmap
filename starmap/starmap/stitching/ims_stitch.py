@@ -16,9 +16,9 @@ def terastitch(xml_filename, dapi_channel, params=None):
     stitch_bin = os.path.join(dir_path, 'stitch.sh')
 
     stitch_param_dict = {
-        'sH': params.get('stitching_max_displacement_x'),
-        'sV': params.get('stitching_max_displacement_y'),
-        'sD': params.get('stitching_max_displacement_z'),
+        'sH': params.get('stitching_displacement_x'),
+        'sV': params.get('stitching_displacement_y'),
+        'sD': params.get('stitching_displacement_z'),
     }
     stitch_param_str = ' '.join(f'--{k}={v}' for k, v in stitch_param_dict.items() if v is not None)
 

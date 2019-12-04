@@ -18,7 +18,7 @@ def diagram():
     to_remove = []
     for edge in dot.get_edges():
         if (edge.get_source() in ['Processing', 'ProcessingParams']
-                or edge.get_destination() == ['Processing', 'ProcessingParams']):
+                or edge.get_destination() in ['Processing', 'ProcessingParams']):
             to_remove.append((edge.get_source(), edge.get_destination()))
 
     for src, dst in to_remove:

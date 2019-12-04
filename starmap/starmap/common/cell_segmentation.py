@@ -3,6 +3,7 @@
 import logging
 
 import dask.array as da
+import dask.diagnostics as dd
 
 import numpy as np
 import pandas as pd
@@ -17,15 +18,22 @@ class CellSegmentationError(Exception):
 
 def randomize_labels(image):
     """For visualizing colormaps, relabel such that neighboring regions will not have similar labels."""
+    logging.info('Randomizing labels')
     labels = np.unique(image)  # This is sorted
     assert labels[0] == 0, 'Background pixels not present in labeling'
 
     labels_new = np.zeros_like(labels)
     labels_new[1:] = np.random.permutation(labels[1:])  # Do not relabel background.
-
     label_mapping = dict(zip(labels, labels_new))
-    vfunc = np.vectorize(lambda label: label_mapping[label])
-    return vfunc(image)
+
+    logging.info('  Relabeling')
+    vfunc = np.vectorize(label_mapping.__getitem__)
+
+    def relabel_chunk(chunk):
+        return vfunc(chunk)
+
+    image_arr = da.from_array(image, chunks=(image.shape[0], 256, 256))
+    return image_arr.map_blocks(relabel_chunk).compute()
 
 
 def calculate_stats(image, segmentation, min_pixel_count):
