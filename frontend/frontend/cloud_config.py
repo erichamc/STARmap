@@ -16,6 +16,7 @@ class Shader(Enum):
     DEFAULT = 0
     COLORMAP_JET = 1
     MULTI_CHANNEL = 2
+    SINGLE_CHANNEL = 3
 
 
 def create_payload(layers):
@@ -42,14 +43,20 @@ def create_payload(layers):
         layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': 'image'}
 
         if shader_type == Shader.COLORMAP_JET:
-            quantiles = info.get('quantiles')
+            quantiles = info['quantiles']
             low = quantiles[0][0]
             high = quantiles[-1][0]
             layer_config['shader'] = create_colormap_jet_shader(low, high, shader_scale)
         elif shader_type == Shader.MULTI_CHANNEL:
-            quantiles = info.get('quantiles')
-            if quantiles:
-                layer_config['shader'] = create_shader(zip(quantiles[0], quantiles[-1]))
+            quantiles = info['quantiles']
+            dtype_name = info['data_type']
+            bound_list = zip(quantiles[0], quantiles[-1])  # Per channel min and max
+            layer_config['shader'] = create_shader(bound_list, dtype_name, colors=COLORS)
+        elif shader_type == Shader.SINGLE_CHANNEL:
+            quantiles = info['quantiles']
+            dtype_name = info['data_type']
+            bound_list = zip(quantiles[0], quantiles[-1])  # Per channel min and max
+            layer_config['shader'] = create_shader(bound_list, dtype_name, colors=['grey'])
 
         layer_config_list.append(layer_config)
 
@@ -69,7 +76,7 @@ void main () {{
 """
 
 
-def create_shader(bound_list):
+def create_shader(bound_list, dtype_name, colors):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
@@ -78,8 +85,14 @@ def create_shader(bound_list):
     controls = []
     calculations = ['vec3 zeros = vec3(0., 0., 0.);']
     sums = []
-    # Length of the following is the shorter of bound_list and COLORS.
-    for chan, (bounds, color) in enumerate(zip(bound_list, COLORS)):
+
+    if dtype_name == 'float32':
+        suffix = ''
+    else:  # 'uint8', 'uint16', 'uint32', or 'uint64' are in structs with a .value member.
+        suffix = '.value'
+
+    # Length of the following is the shorter of bound_list and colors.
+    for chan, (bounds, color) in enumerate(zip(bound_list, colors)):
         lower, upper = bounds
         span = upper - lower
         controls.extend([
@@ -88,7 +101,7 @@ def create_shader(bound_list):
             f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5, step=0.1)',
         ])
         calculations.extend([
-            f'float norm{chan} = (float(getDataValue({chan}).value) - {lower:.2f}) / {span:.2f};',
+            f'float norm{chan} = (float(getDataValue({chan}){suffix}) - {lower:.2f}) / {span:.2f};',
             f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});',
             f'val{chan} = max(val{chan}, zeros);'
         ])

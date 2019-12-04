@@ -51,7 +51,7 @@ def run(data, params):
 
 def filter_and_smooth(data, median_filter_size, gaussian_filter_sigma):
     """Run a median filter followed by a Gaussian filter."""
-    data = exposure.rescale_intensity(data.astype(np.float))
+    data = exposure.rescale_intensity(data.astype(np.float32))
 
     # Filtering is much faster using dask parallel computations.
     data = da.from_array(data, chunks=256)
@@ -108,5 +108,5 @@ hysteresis_hi_sigma=%f""", clip_sigma, hysteresis_lo_sigma, hysteresis_hi_sigma)
     bg_sigma = (clip_hi - clip_lo) / (2 * clip_sigma)
     hysteresis_lo = bg_mean + hysteresis_lo_sigma * bg_sigma
     hysteresis_hi = bg_mean + hysteresis_hi_sigma * bg_sigma
-    logging.info('Hysteresis thresholds: %f - %f', hysteresis_lo, hysteresis_hi)
+    logging.info('Hysteresis thresholds: %f, %f', hysteresis_lo, hysteresis_hi)
     return filters.apply_hysteresis_threshold(data, hysteresis_lo, hysteresis_hi), hysteresis_lo, hysteresis_hi

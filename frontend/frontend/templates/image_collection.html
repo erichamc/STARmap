@@ -82,14 +82,15 @@
         {% for proc in coll_full.processing_list %}
         <tr>
             <td>
-                {{ proc.processing_params_name }}
+                <a
+                    href="{{ url_for('processing.processing_params_set', processing_params_name=proc.processing_params_name) }}">
+                    {{ proc.processing_params_name }}
+                </a>
             </td>
             <td>
-                {% if proc.cloud_volume_url %}
                 <a href="{{ proc.cloud_volume_url }}" target="_blank">
-                    Cloud Volume
+                    Cloud Viewer
                 </a>
-                {% endif %}
             </td>
         </tr>
         {% endfor %}

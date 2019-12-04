@@ -31,9 +31,14 @@ def processing_viewer_redirect(processing_id):
     entity = starmap_api.nuclei_detection_get(processing_id)
     if entity:
         collection_name = entity['collection_name']
+
+        layer_name = f'{collection_name}-proc{processing_id:03}-smooth'
+        layer_path = entity['nuclei_detection_smoothed_data_path']
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.SINGLE_CHANNEL})
+
         layer_name = f'{collection_name}-proc{processing_id:03}-nucdet'
         layer_path = entity['nuclei_detection_nuclei_mask_path']
-        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.COLORMAP_JET})
+        layers.append({'name': layer_name, 'path': layer_path, 'shader': cloud_config.Shader.SINGLE_CHANNEL})
 
     entity = starmap_api.nuclei_seg_get(processing_id)
     if entity:

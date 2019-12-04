@@ -409,7 +409,7 @@ class NucleiDetection(dj.Computed):
         smoothed_name, smoothed_path = dset_info('nuclei_detection_smoothed_data', key)
         cloud_volume.create_single_channel(smoothed_data, voxel_size, smoothed_path, smoothed_name)
         nuclei_name, nuclei_path = dset_info('nuclei_detection_nuclei_mask', key)
-        cloud_volume.create_single_channel(nuclei, voxel_size, nuclei_path, nuclei_name)
+        cloud_volume.create_single_channel(nuclei.astype(np.uint8), voxel_size, nuclei_path, nuclei_name)
 
         # Update and insert job key.
         key['nuclei_detection_threshold_lo'] = threshold_lo
