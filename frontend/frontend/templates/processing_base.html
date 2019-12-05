@@ -10,53 +10,48 @@
         <div class="sidebar-sticky">
             <ul class="nav flex-column navbar-nav">
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('processing.processing') }}">
-                        Processings
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('processing.processing_params') }}">
+                    <a class="nav-link" href="{{ url_for('parameters.processing_params') }}">
                         Parameter Sets
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.stitching_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.stitching_params') }}">
                         Stitching
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.registration_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.registration_params') }}">
                         Registration
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.nuclei_detection_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.nuclei_detection_params') }}">
                         Nuclei Detection
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.nuclei_segmentation_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.nuclei_segmentation_params') }}">
                         Nuclei Segmentation
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.nuclei_segmentation_analysis_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.nuclei_segmentation_analysis_params') }}">
                         Nuclei Segmentation Analysis
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.cell_body_segmentation_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.cell_body_segmentation_params') }}">
                         Cell Body Segmentation
                     </a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link small" href="{{ url_for('processing.cell_body_segmentation_analysis_params') }}">
+                    <a class="nav-link small" href="{{ url_for('parameters.cell_body_segmentation_analysis_params') }}">
                         Cell Body Segmentation Analysis
                     </a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link small"
-                        href="{{ url_for('processing.cell_body_segmentation_analysis_viz_params') }}">
+                        href="{{ url_for('parameters.cell_body_segmentation_analysis_viz_params') }}">
                         Cell Body Segmentation Analysis Vizualization
                     </a>
                 </li>

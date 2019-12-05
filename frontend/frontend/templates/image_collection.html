@@ -83,12 +83,13 @@
         <tr>
             <td>
                 <a
-                    href="{{ url_for('processing.processing_params_set', processing_params_name=proc.processing_params_name) }}">
+                    href="{{ url_for('parameters.processing_params_set', processing_params_name=proc.processing_params_name) }}">
                     {{ proc.processing_params_name }}
                 </a>
             </td>
             <td>
-                <a href="{{ proc.cloud_volume_url }}" target="_blank">
+                <a href="{{ url_for('processing.processing_viewer_redirect', processing_id=proc.processing_id) }}"
+                    target="_blank">
                     Cloud Viewer
                 </a>
             </td>

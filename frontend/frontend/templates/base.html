@@ -30,7 +30,7 @@
                     <a class="nav-link" href="{{ url_for('processing.processing') }}">Processing</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link" href="{{ url_for('processing.processing_params') }}">Processing Params</a>
+                    <a class="nav-link" href="{{ url_for('parameters.processing_params') }}">Parameter Sets</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link" href="{{ url_for('pipeline.diagram') }}">Pipeline Diagram</a>
@@ -70,11 +70,8 @@
 
     <script type="text/javascript">
         $(document).ready(function () {
-            var url = window.location.toString();
             $('nav a').filter(function () {
-                console.log(this.href);
-                console.log(url.indexOf(this.href));
-                return url.indexOf(this.href) !== -1;
+                return window.location.toString().startsWith(this.href);
             }).parent().addClass('active');
         });
     </script>

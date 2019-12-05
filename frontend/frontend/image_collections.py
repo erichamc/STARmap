@@ -58,10 +58,6 @@ def image_collection(collection_name):
                                                       collection_name=fov_dct['collection_name'],
                                                       rnd=fov_dct['round'],
                                                       fov=fov_dct['fov'])
-    proc_list = coll_dct_full['processing_list']
-    for proc_dct in proc_list:
-        proc_dct['cloud_volume_url'] = url_for('processing.processing_viewer_redirect',
-                                               processing_id=proc_dct['processing_id'])
 
     return render_template('image_collection.html', coll_full=coll_dct_full)
 
