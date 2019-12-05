@@ -204,8 +204,6 @@ def processing_params_insert(dct):
 
 def processing_list():
     query = (Processing * ImageCollection)
-    for param_table, _ in PARAM_KEY_MAP.values():
-        query *= param_table
     return query.fetch(order_by='processing_ts DESC', as_dict=True)
 
 
