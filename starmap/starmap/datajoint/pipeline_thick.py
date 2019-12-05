@@ -147,14 +147,6 @@ class ImageCollectionMetadata(dj.Computed):
         channel_metadata: blob
         """
 
-    class FovMetadata(dj.Part):
-        """Metadata for a single field of view."""
-        definition = """
-        -> AcquisitionRound.Fov
-        ---
-        fov_metadata: blob
-    """
-
     @property
     def key_source(self):
         """Restrict incoming keys to the subset requested by the Processing table."""
@@ -163,48 +155,45 @@ class ImageCollectionMetadata(dj.Computed):
     def make(self, key):
         tmp_dir = get_tmp_dir()
 
-        fovs = (AcquisitionRound.Fov & key).fetch('round', 'fov', 'fov_filename', as_dict=True)
+        fovs = (AcquisitionRound.Fov & key & {'fov': 0}).fetch('round', 'fov', 'fov_filename', as_dict=True)
+
         fov_filenames = [f['fov_filename'] for f in fovs]
 
         with io_lib.FileLevel(tmp_dir, fov_filenames) as flevel:
             for fov_dct in fovs:
                 rnd = fov_dct['round']
-                fov = fov_dct['fov']
                 fov_filename = fov_dct['fov_filename']
+
                 filename = flevel.filename_map[fov_filename]
 
                 with h5py.File(filename, 'r') as h5_file:
                     metadata = ims_lib.get_metadata(h5_file)
 
-                fov_key = dict(key, round=rnd, fov=fov, fov_metadata=json.dumps(metadata))
-                self.FovMetadata().insert1(fov_key)
-
                 info_md = metadata['DataSetInfo']
-                if fov == 0:
-                    num_channels = info_md['CustomData']['NumberOfChannels']
-                    for chn in range(num_channels):
-                        chn_md = info_md[f'Channel {chn}']
-                        # TODO: Get the dapi information from a file.
-                        channel_description = 'dapi' if chn == num_channels - 1 else 'unknown'
-                        chn_key = dict(key,
-                                       round=rnd,
-                                       channel=chn,
-                                       channel_description=channel_description,
-                                       channel_metadata=json.dumps(chn_md))
-                        self.RoundMetadata().insert1(chn_key)
-                    if rnd == 0:
-                        img_md = info_md['Image']
-                        voxel_size_nm = np.zeros(3, np.float64)
-                        for dim_index, dim_name in enumerate(['X', 'Y', 'Z']):
-                            extent = img_md['ExtMax%d' % dim_index] - img_md['ExtMin%d' % dim_index]
-                            pixels = img_md[dim_name]
-                            voxel_size_nm[dim_index] = 1000 * extent / pixels
+                num_channels = info_md['CustomData']['NumberOfChannels']
+                for chn in range(num_channels):
+                    chn_md = info_md[f'Channel {chn}']
+                    # TODO: Get the dapi information from a file.
+                    channel_description = 'dapi' if chn == num_channels - 1 else 'unknown'
+                    chn_key = dict(key,
+                                   round=rnd,
+                                   channel=chn,
+                                   channel_description=channel_description,
+                                   channel_metadata=json.dumps(chn_md))
+                    self.RoundMetadata().insert1(chn_key)
+                if rnd == 0:
+                    img_md = info_md['Image']
+                    voxel_size_nm = np.zeros(3, np.float64)
+                    for dim_index, dim_name in enumerate(['X', 'Y', 'Z']):
+                        extent = img_md['ExtMax%d' % dim_index] - img_md['ExtMin%d' % dim_index]
+                        pixels = img_md[dim_name]
+                        voxel_size_nm[dim_index] = 1000 * extent / pixels
 
-                        coll_key = dict(key,
-                                        voxel_size_x_nm=voxel_size_nm[0],
-                                        voxel_size_y_nm=voxel_size_nm[1],
-                                        voxel_size_z_nm=voxel_size_nm[2])
-                        self.insert1(coll_key)
+                    coll_key = dict(key,
+                                    voxel_size_x_nm=voxel_size_nm[0],
+                                    voxel_size_y_nm=voxel_size_nm[1],
+                                    voxel_size_z_nm=voxel_size_nm[2])
+                    self.insert1(coll_key)
 
 
 @SCHEMA
