@@ -8,7 +8,7 @@ LABEL maintainer "Chris Roat <croat@stanford.edu>"
 # provide different views of the database.
 # UWSGI_CHEAPER is the starting number of processes (default 2)
 # UWSGI_PROCESSES is the maximum number of processes (default 16)
-ENV UWSGI_CHEAPER 1
+ENV UWSGI_CHEAPER 0
 ENV UWSGI_PROCESSES 1
 
 # Tweaks we need in the nginx configuration.
