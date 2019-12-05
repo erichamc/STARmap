@@ -301,7 +301,7 @@ def write_vol_da(data_czyx, path):
 
     logging.info('Starting cloud volume block writing with xyzc chunking: %s', data_xyzc.chunks)
 
-    data_xyzc.map_blocks(write_block, dtype=data_xyzc.dtype).compute()
+    data_xyzc.map_blocks(write_block, dtype=data_xyzc.dtype).compute(num_workers=8)
     max_mip = len(vol.info['scales']) - 1
     if max_mip:
         write_vol_da_mip(data_xyzc, path, max_mip)
@@ -336,7 +336,7 @@ def write_vol_da_mip(data_xyzc, path, max_mip):
             vol[tuple(slices)] = chunk  # pylint: disable=unsupported-assignment-operation
             return np.full((1, 1, 1, 1), 0)  # No return value neeed.  Return dummmy value.
 
-        downsample.map_blocks(write_block, dtype=downsample.dtype).compute()
+        downsample.map_blocks(write_block, dtype=downsample.dtype).compute(num_workers=8)
 
 
 def create(raw_data_czyx,
