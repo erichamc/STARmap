@@ -4,7 +4,14 @@ FROM tiangolo/uwsgi-nginx-flask:python3.6
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
-# Tweak nginx configuration.
+# Only allow 1 uswgi processes.  Otherwise, database connections may get stale and
+# provide different views of the database.
+# UWSGI_CHEAPER is the starting number of processes (default 2)
+# UWSGI_PROCESSES is the maximum number of processes (default 16)
+ENV UWSGI_CHEAPER 1
+ENV UWSGI_PROCESSES 1
+
+# Tweaks we need in the nginx configuration.
 COPY frontend/conf/buffer-size.conf /etc/nginx/conf.d/
 
 # Needed to set this in order to install packages below.
