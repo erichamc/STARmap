@@ -13,6 +13,7 @@ ENV UWSGI_PROCESSES 1
 
 # Tweaks we need in the nginx configuration.
 COPY frontend/conf/buffer-size.conf /etc/nginx/conf.d/
+COPY frontend/conf/uwsgi.ini /app/
 
 # Needed to set this in order to install packages below.
 ENV LC_ALL C.UTF-8
