@@ -10,49 +10,49 @@ def test_processing_params(client):
 
 def test_stitching_params(client):
     """Verify empty listing of stitching parameters."""
-    response = client.get('/processing/stitching_params')
+    response = client.get('/parameters/stitching_params')
     assert response.status_code == 200
 
 
 def test_registration_params(client):
     """Verify empty listing of registration parameters."""
-    response = client.get('/processing/registration_params')
+    response = client.get('/parameters/registration_params')
     assert response.status_code == 200
 
 
 def test_nuclei_detection_params(client):
     """Verify empty listing of nuclei detection parameters."""
-    response = client.get('/processing/nuclei_detection_params')
+    response = client.get('/parameters/nuclei_detection_params')
     assert response.status_code == 200
 
 
 def test_nuclei_segmentation_params(client):
     """Verify empty listing of nuclei segmentation parameters."""
-    response = client.get('/processing/nuclei_segmentation_params')
+    response = client.get('/parameters/nuclei_segmentation_params')
     assert response.status_code == 200
 
 
 def test_nuclei_segmentation_analysis_params(client):
     """Verify empty listing of nuclei segmentation analysis parameters."""
-    response = client.get('/processing/nuclei_segmentation_analysis_params')
+    response = client.get('/parameters/nuclei_segmentation_analysis_params')
     assert response.status_code == 200
 
 
 def test_cell_body_segmentation_params(client):
     """Verify empty listing of cell body segmentation parameters."""
-    response = client.get('/processing/cell_body_segmentation_params')
+    response = client.get('/parameters/cell_body_segmentation_params')
     assert response.status_code == 200
 
 
 def test_cell_body_segmentation_analysis_params(client):
     """Verify empty listing of cell body segmentation analysis parameters."""
-    response = client.get('/processing/cell_body_segmentation_analysis_params')
+    response = client.get('/parameters/cell_body_segmentation_analysis_params')
     assert response.status_code == 200
 
 
 def test_cell_body_segmentation_analysis_viz_params(client):
     """Verify empty listing of cell body segmentation analysis visualization parameters."""
-    response = client.get('/processing/cell_body_segmentation_analysis_viz_params')
+    response = client.get('/parameters/cell_body_segmentation_analysis_viz_params')
     assert response.status_code == 200
 
 
@@ -64,7 +64,7 @@ def test_processing_full(client):
         'stitching_displacement_y': 10,
         'stitching_displacement_z': 10,
     }
-    response = client.post('/processing/stitching_params', data=data)
+    response = client.post('/parameters/stitching_params', data=data)
     assert response.status_code == 200
     assert b'<td>crop</td>' in response.data
 
@@ -74,7 +74,7 @@ def test_processing_full(client):
         'registration_base_round': 0,
         'registration_upsample_factor': 10,
     }
-    response = client.post('/processing/registration_params', data=data)
+    response = client.post('/parameters/registration_params', data=data)
     assert response.status_code == 200
     assert b'<td>fft_translation</td>' in response.data
 
@@ -90,7 +90,7 @@ def test_processing_full(client):
         'nuclei_detection_hysteresis_hi_sigma': 3,
         'nuclei_detection_fill_volume': 32,
     }
-    response = client.post('/processing/nuclei_detection_params', data=data)
+    response = client.post('/parameters/nuclei_detection_params', data=data)
     assert response.status_code == 200
     assert b'<td>sigma_clipped_hysteresis</td>' in response.data
 
@@ -104,7 +104,7 @@ def test_processing_full(client):
         'nuclei_segmentation_connectivity': 2,
         'nuclei_segmentation_watershed_parallel': 1,
     }
-    response = client.post('/processing/nuclei_segmentation_params', data=data)
+    response = client.post('/parameters/nuclei_segmentation_params', data=data)
     assert response.status_code == 200
     assert b'<td>watershed</td>' in response.data
 
@@ -112,7 +112,7 @@ def test_processing_full(client):
     data = {
         'nuclei_segmentation_analysis_min_pixel_count': 8,
     }
-    response = client.post('/processing/nuclei_segmentation_analysis_params', data=data)
+    response = client.post('/parameters/nuclei_segmentation_analysis_params', data=data)
     assert response.status_code == 200
     assert b'<td>8</td>' in response.data
 
@@ -123,7 +123,7 @@ def test_processing_full(client):
         'cell_body_segmentation_dilation_size_z': 2,
         'cell_body_segmentation_dilation_iterations': 2,
     }
-    response = client.post('/processing/cell_body_segmentation_params', data=data)
+    response = client.post('/parameters/cell_body_segmentation_params', data=data)
     assert response.status_code == 200
     assert b'<td>constant_dilation</td>' in response.data
 
@@ -131,7 +131,7 @@ def test_processing_full(client):
     data = {
         'cell_body_segmentation_analysis_method': 'standard',
     }
-    response = client.post('/processing/cell_body_segmentation_analysis_params', data=data)
+    response = client.post('/parameters/cell_body_segmentation_analysis_params', data=data)
     assert response.status_code == 200
     assert b'<td>standard</td>' in response.data
 
@@ -139,7 +139,7 @@ def test_processing_full(client):
     data = {
         'cell_body_segmentation_analysis_viz_method': 'cell_body_pixel_count',
     }
-    response = client.post('/processing/cell_body_segmentation_analysis_viz_params', data=data)
+    response = client.post('/parameters/cell_body_segmentation_analysis_viz_params', data=data)
     assert response.status_code == 200
     assert b'<td>cell_body_pixel_count</td>' in response.data
 
@@ -155,7 +155,7 @@ def test_processing_full(client):
         'cell_body_segmentation_analysis_params_id': 1,
         'cell_body_segmentation_analysis_viz_params_id': 1,
     }
-    response = client.post('/processing/processing_params', data=data)
+    response = client.post('/parameters', data=data)
     assert response.status_code == 200
 
     # Need to insert an image collection to test processing.
