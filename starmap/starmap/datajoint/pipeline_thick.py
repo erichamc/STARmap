@@ -293,7 +293,7 @@ class RegisteredRound(dj.Computed):
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         logging.info('DAPI channel: %d', dapi_channel)
         volume = (StitchedRound & key).fetch1('stitched_path')
-        params = params_fetch(NucleiDetectionParams, key)
+        params = params_fetch(RegistrationParams, key)
         base_round = params['registration_base_round']
 
         # Quick completion if this is the base round.
