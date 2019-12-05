@@ -290,7 +290,7 @@ should be run over the data, so that it can be viewed.  We will work to remove t
 restriction by making neuroglancer authentication-aware for precomputed volumes.
 
 ```bash
-gsutil -mq acl set -r public-read gs://starmap-dev/data/cloud_volume
+gsutil -mq acl set -r public-read gs://starmap-dev/data/processed
 ```
 
 Additionally, due to browser security concerns when doing data fetches, we need to disable
