@@ -15,7 +15,11 @@ def test_register_rounds():
     data = ndimage.shift(base_data, (3, 1, -1))
     data = np.stack([data, data])  # 2 identical color channels
 
-    reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(base_data, data, 1)
+    params = {'registration_method': 'fft_translation', 'registration_upsample_factor': 10}
+    reg_shift, error, diffphase, registered_data = registration.register_volume_to_channel(base_data,
+                                                                                           data,
+                                                                                           channel=1,
+                                                                                           params=params)
 
     np.testing.assert_array_equal(reg_shift, (-3, -1, 1))
     assert error[0] == pytest.approx(0, abs=0.1)
@@ -23,23 +27,18 @@ def test_register_rounds():
     np.testing.assert_allclose(base_data, registered_data[0], atol=0.1)
     np.testing.assert_allclose(base_data, registered_data[1], atol=0.1)
 
+
 def test_shift_zyx():
     """Simple test to verify basic functionality."""
-    data = np.arange(2*1024*1024).reshape((1, 2, 1024, 1024))
+    data = np.arange(2 * 1024 * 1024).reshape((1, 2, 1024, 1024))
     actual = registration.shift_zyx(data, np.array((1, -1, 1)))
     expected = np.array([
-        [[0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0],
-         [0, 0, 0, 0, 0]],
-        [[0, 1024, 1025, 1026, 1027],
-         [0, 2048, 2049, 2050, 2051],
-         [0, 3072, 3073, 3074, 3075],
-         [0, 4096, 4097, 4098, 4099],
-         [0, 5120, 5121, 5122, 5123]],
+        [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]],
+        [[0, 1024, 1025, 1026, 1027], [0, 2048, 2049, 2050, 2051], [0, 3072, 3073, 3074, 3075],
+         [0, 4096, 4097, 4098, 4099], [0, 5120, 5121, 5122, 5123]],
     ])
     np.testing.assert_equal(actual[0, :, :5, :5], expected)
+
 
 def test_equalize():
     """Simple test to verify basic functionality."""

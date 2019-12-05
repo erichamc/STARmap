@@ -289,23 +289,20 @@ class RegisteredRound(dj.Computed):
         return super().key_source & (Processing * ProcessingParams)
 
     def make(self, key):
-        dset_name, path = dset_info('registration', key)
-
+        # Get metadata from previous tables.
         dapi_channel = (ImageCollectionMetadata.RoundMetadata & key & {'channel_description': 'dapi'}).fetch1('channel')
         logging.info('DAPI channel: %d', dapi_channel)
-
-        method, base_round, upsample_factor = (RegistrationParams & key).fetch1('registration_method',
-                                                                                'registration_base_round',
-                                                                                'registration_upsample_factor')
-        if method != 'fft_translation':
-            raise ThickPipelineError('Unknown registration method: %s' % method)
-
         volume = (StitchedRound & key).fetch1('stitched_path')
+        params = params_fetch(NucleiDetectionParams, key)
+        base_round = params['registration_base_round']
+
+        # Quick completion if this is the base round.
         if key['round'] == base_round:
             key['registered_round_path'] = volume
             self.insert1(key)
             return
 
+        # Quick return if base round is not stitched yet.
         base_key = {**key, 'round': base_round}
         try:
             base_volume = (StitchedRound & base_key).fetch1('stitched_path')
@@ -313,20 +310,19 @@ class RegisteredRound(dj.Computed):
             logging.info('Cannot register yet -- base round is not stitched.\n%s', error)
             return
 
+        # Read input data
         data, voxel_size = cloud_volume.read_from_path(volume)  # 4d, including channel dimension
         dapi_base_data, _ = cloud_volume.read_channel_from_path(base_volume, dapi_channel)  # 3d: No channel dimension
 
-        min_shape = list(map(min, zip(data.shape[1:], dapi_base_data.shape)))
-        logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], dapi_base_data.shape,
-                     min_shape)
+        # Perform analysis
+        reg_shift, error, diffphase, registered_data = registration.register_volume_to_channel(
+            dapi_base_data, data, dapi_channel, params)
 
-        data = np.resize(data, [data.shape[0]] + min_shape)  # Do not reshape in channel dimension
-        dapi_base_data = np.resize(dapi_base_data, min_shape)
-
-        reg_shift, error, diffphase, registered_data = registration.register_volume_to_dapi(
-            dapi_base_data, data, dapi_channel, upsample_factor)
+        # Write output data.
+        dset_name, path = dset_info('registration', key)
         cloud_volume.create(registered_data, voxel_size, path, dset_name)
 
+        # Update and insert job key.
         key['registration_shift_z'] = reg_shift[0]
         key['registration_shift_y'] = reg_shift[1]
         key['registration_shift_x'] = reg_shift[2]

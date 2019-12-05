@@ -15,11 +15,28 @@ class RegistrationError(Exception):
     pass
 
 
-def register_volume_to_dapi(dapi_base_data, data, dapi_channel, upsample_factor=10):
+def register_volume_to_channel(base_channel_data, data, channel, params):
     logging.info('Starting registration')
-    reg_shift, error, diffphase = feature.register_translation(dapi_base_data,
-                                                               data[dapi_channel],
+
+    method = params['registration_method']
+    if method != 'fft_translation':
+        raise RegistrationError('Unknown registration method: %s' % method)
+
+    upsample_factor = params['registration_upsample_factor']
+
+    # For registration, data needs to be the same size. Crop to the minimum size in each dimension
+    # between the two datasets.  Datasets are usually the same within a handful of pixels.
+    min_shape = list(map(min, zip(data.shape[1:], base_channel_data.shape)))
+    slices = tuple(slice(None, limit) for limit in min_shape)
+    data_slices = (slice(channel, channel + 1), ) + slices  # Register just based on single channel
+
+    logging.info('Cropping data.shape=%s and base_data.shape=%s to %s', data.shape[1:], base_channel_data.shape,
+                 min_shape)
+    reg_shift, error, diffphase = feature.register_translation(base_channel_data[slices],
+                                                               data[data_slices].squeeze(),
                                                                upsample_factor=upsample_factor)
+
+    # Final registration can use the original, unsliced view of the data.
     registered_data = shift_zyx(data, reg_shift)
     logging.info('Registration complete')
     return reg_shift, error, diffphase, registered_data
@@ -45,8 +62,9 @@ def shift_zyx(data, shift):
         if value < 0:
             return 0, math.ceil(abs(value))
         return math.ceil(value), 0
+
     # +1 is because shift is 3d, but our data is 4d because it includes channel
-    depth = {i+1: get_depth(v) for i, v in enumerate(shift)}
+    depth = {i + 1: get_depth(v) for i, v in enumerate(shift)}
 
     # Boundary must be 'none' when using asymmetric depth.  Edge pixels shifted in will
     # be set to 0, including pixels interpolated from those shifted in.
