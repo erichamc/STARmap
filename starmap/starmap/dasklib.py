@@ -122,30 +122,6 @@ def dask_to_cloudvolume_mip(arr,
     ValueError
         If ``arr`` has ndim different that 3 or 4, or ``layer_type`` is unsupported.
     """
-    import dask.array as da
-    if not da.core._check_regular_chunks(arr.chunks):
-        raise ValueError('Attempt to save array to cloudvolume with irregular '
-                         'chunking, please call `arr.rechunk(...)` first.')
-
-    if not layer_type:
-        if arr.dtype in (np.bool, np.uint32, np.uint64, np.uint16):
-            layer_type = 'segmentation'
-        elif np.issubdtype(arr.dtype, np.integer) or np.issubdtype(
-                arr.dtype, np.floating):
-            layer_type = 'image'
-        else:
-            raise ValueError('Unsupported layer_type for CloudVolume: %s' %
-                             layer_type)
-
-    if arr.ndim == 3:
-        num_channels = 1
-        chunk_size = arr.chunksize
-    elif arr.ndim == 4:
-        num_channels = arr.shape[-1]
-        chunk_size = arr.chunksize[:3]
-    else:
-        raise ValueError('Unsupported ndim for CloudVolume: %d' % arr.ndim)
-
     vol = CloudVolume(vol_path, progress=False, mip=mip, **kwargs)
     return arr.store(vol,
                      lock=False,
