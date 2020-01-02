@@ -1,8 +1,12 @@
+import json
 import os
+import shutil
 
 import dask
 import dask.array as da
-import dasklib
+import zarr
+
+from . import dasklib
 
 
 def output_zarr(arr, path, xy_downsamples=0, **kwargs):
@@ -34,7 +38,7 @@ def output_zarr(arr, path, xy_downsamples=0, **kwargs):
 
     tasks = []
     for downsample in range(xy_downsamples + 1):
-        store_path = os.path.join(path, f's{downsample}')
+        store_path = os.path.join(path, 's%s' % downsample)
         store = zarr.N5Store(store_path)
         if downsample > 0:
             chunksize = arr.chunksize
@@ -69,16 +73,16 @@ def output_cv_raw(arr, path, resolution, max_mip=0):
                 task = dasklib.dask_to_cloudvolume_mip(arr_downsample, path, downsample)
                 tasks.append(task)
             else:
-                rnd_min = arr_rnd.min()
-                rnd_max = arr_rnd.max()
+                # rnd_min = arr_rnd.min()
+                # rnd_max = arr_rnd.max()
 
-                def write_stats(path, stats_min, stats_max):
-                    stats = {'min': stats_min, 'max': stats_max}
-                    with open(os.path.join(path, 'stats'), 'w') as stats_file:
-                        json.dump(stats, stats_file, indent=4)
+                # def write_stats(path, stats_min, stats_max):
+                #     stats = {'min': stats_min, 'max': stats_max}
+                #     with open(os.path.join(path, 'stats'), 'w') as stats_file:
+                #         json.dump(stats, stats_file, indent=4)
 
-                stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
-                tasks.append(stats)
+                # stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
+                # tasks.append(stats)
 
                 task = dasklib.dask_to_cloudvolume(arr_rnd, path, resolution, max_mip=max_mip, compute=False)
                 tasks.append(task)
