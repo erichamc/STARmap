@@ -10,7 +10,7 @@ def featurize(data_reg, gene_to_barcode, chn_to_dibase):
     df_intensity = get_intensity(data_reg, df_features)
     chns_to_gene = load_codebook(gene_to_barcode, chn_to_dibase, reverse=True)
     df_genes = get_genes(df_intensity, chns_to_gene)
-    return pd.concat([df_features, df_genes], axis=1)
+    return df_intensity, pd.concat([df_features, df_genes], axis=1)
 
 
 def extract_features(data):
