@@ -17,8 +17,8 @@ from starmap.common import os_lib
 
 def read_barcode_file(filename):
     """Read a file with mappings between gene and barcode."""
-    with CachedFile(filename, 'r') as cached_file:
-        return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(cached_file)]
+    with open(filename, 'r') as barcode_file:
+        return [(r['Gene'], 'C' + r['Barcode'] + 'C') for r in csv.DictReader(barcode_file)]
 
 
 @deprecated(reason='Use read_ims')
@@ -54,11 +54,23 @@ def read_raw_ims(filename_list, chn_max=None, xy_slice=slice(None)):
     return result
 
 
-def read_ims(filename):
-    logging.info('Reading in raw IMS file: %s', filename)
-    with h5py.File(filename, 'r') as h5_file:
-        data = read_ims_file_da(h5_file)
-        return data.compute()
+def read_ims_stack(filename_list):
+    data_list = []
+    for filename in filename_list:
+        h5_file = h5py.File(filename, 'r')
+        data_list.append(read_ims_file_da(h5_file))
+    return da.stack(data_list)
+
+
+def read_tiff_stack(filename_list):
+    # Use normal imread function, not read_imagej_tiff, because these are stored in zyx only.
+    return np.stack([skimage.io.imread(f, plugin='tifffile') for f in filename_list])
+
+
+# def read_ims(filename):
+#     logging.info('Reading in raw IMS file: %s', filename)
+#     with h5py.File(filename, 'r') as h5_file:
+#         return read_ims_file_da(h5_file)
 
 
 def get_shape_zyx(h5_file):
@@ -87,11 +99,13 @@ def get_shape_zyx(h5_file):
 #     return np.stack(chn_list)[:z_max, :y_max, :x_max]
 
 
-def read_ims_file_da(h5_file):
+def read_ims_file_da(h5_file, max_channel=None):
     z_max, y_max, x_max = get_shape_zyx(h5_file)
     chn_list = []
     while True:
         chn = len(chn_list)
+        if max_channel is not None and chn > max_channel:
+            break
         name = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
         try:
             img = da.from_array(h5_file[name])
