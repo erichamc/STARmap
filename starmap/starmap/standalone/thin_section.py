@@ -1,3 +1,4 @@
+import argparse
 import logging
 import os
 import subprocess
@@ -42,6 +43,11 @@ def run(fov):
             ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims data'],
             check=True)
 
+        # This copies any old artifacts from a previous round (i.e., deconvolution, registration)
+        subprocess.run(
+            ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/standalone/thinretroA4/{fov:03d}', 'output'],
+            check=True)
+
     _run(fov, dataset_dir, psf_dir, barcode_file, output_dir)
 
     if not LOCAL:
@@ -55,14 +61,13 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        # '2019-10-19_10.21.38',
+        '2019-10-19_10.21.38',
         # '2019-10-19_20.13.20',
         # '2019-10-20_15.16.39',
         # '2019-10-21_15.24.35',
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
     ]
-    max_channel = 2
     chn_base = 0
     deconvolve_iters = 20
     chn_to_dibase = {
@@ -73,7 +78,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
     }
     gene_to_barcode = io_lib.read_barcode_file(barcode_file)
 
-    convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel)
+    convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir)
     deconvolve_all(output_dir, deconvolve_iters)
     register(output_dir, chn_base)
     featurize(output_dir, gene_to_barcode, chn_to_dibase)
@@ -81,7 +86,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
 
 def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
-    data_raw = data_raw[:, :, 40:, :512, :512]
+    data_raw = data_raw[:, :, 40:, :1024, :1024]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
     data_psfs = read_psfs(psf_dir)
     task_psfs = write_zarr(output_dir, 'psfs', da.from_array(data_psfs))
@@ -175,4 +180,10 @@ if __name__ == '__main__':
     logging.basicConfig(format='%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s',
                         datefmt='%Y-%m-%d %H:%M:%S',
                         level=logging.INFO)
-    run()
+
+    parser = argparse.ArgumentParser(description='STARmap thin-section pipeline')
+    group = parser.add_argument_group('Required arguments')
+    group.add_argument('--fov', type=int, required=True)
+    args = parser.parse_args()
+
+    run(args.fov)
