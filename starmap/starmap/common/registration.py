@@ -91,7 +91,7 @@ def register(data, chn_base):
     df_chn, data_chn_shifted = chn_reg(data_eq)
     df_rnd = rnd_reg(data_chn_shifted, chn_base)
     data_reg = full_reg(data_eq, df_chn, df_rnd)
-    return df_chn, df_rnd, data_reg
+    return df_chn, df_rnd, data_eq, data_reg
 
 
 def register_list(data_list):
@@ -110,6 +110,7 @@ def register_list(data_list):
 
 def equalize(data, chn_base):
     """For each round, equalize every channel's histogram to the base channel's histogram."""
+    logging.info('Equalizing histograms')
 
     # Parallel implementation, using dask arrays.
     def equalize_block(arr, block_id=None):

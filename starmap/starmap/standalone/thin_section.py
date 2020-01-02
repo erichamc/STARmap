@@ -86,6 +86,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
 
 def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
+    # data_raw = data_raw[:, :, 40:, :512, :512]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
     data_psfs = read_psfs(psf_dir)
     task_psfs = write_zarr(output_dir, 'psfs', da.from_array(data_psfs))
@@ -117,16 +118,21 @@ def register(output_dir, chn_base):
     data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv'))
     chunks = data_deconv.chunks
     data_deconv = data_deconv.compute()
-    df_chn, df_rnd, data_reg = registration.register(data_deconv, chn_base)
+
+    df_chn, df_rnd, data_eq, data_reg = registration.register(data_deconv, chn_base)
+
+    task_eq = write_zarr(output_dir, 'eq', da.from_array(data_eq, chunks=chunks))
     task_reg = write_zarr(output_dir, 'reg', da.from_array(data_reg, chunks=chunks))
-    dask.compute(task_reg)
+    dask.compute(task_eq, task_reg)
+
     write_df(output_dir, 'chn', df_chn)
     write_df(output_dir, 'rnd', df_rnd)
 
 
 def featurize(output_dir, gene_to_barcode, chn_to_dibase):
     data_reg = da.from_zarr(os.path.join(output_dir, 'reg')).compute()
-    df_final = featurization.featurize(data_reg, gene_to_barcode, chn_to_dibase)
+    df_intensity, df_final = featurization.featurize(data_reg, gene_to_barcode, chn_to_dibase)
+    write_df(output_dir, 'intensity', df_intensity)
     write_df(output_dir, 'final', df_final)
 
 
