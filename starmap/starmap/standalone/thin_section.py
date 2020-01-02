@@ -1,5 +1,6 @@
 import logging
 import os
+import subprocess
 
 import dask
 import dask.array as da
@@ -33,14 +34,20 @@ def run(fov):
         barcode_file = 'barcodes/picky_ofc_merged204_5base_barcodes.csv'
         output_dir = 'output'
 
-        cmd('gsutil cp gs://starmap-dev/data/barcodes barcodes/picky_ofc_merged204_5base_barcodes.csv')
-        cmd('gsutil -m cp -r gs://starmap-dev/data/barcodes barcodes')
-        cmd(f'gsutil -m cp -r gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims data')
+        subprocess.run(
+            ['gsutil', 'cp', 'gs://starmap-dev/data/barcodes barcodes/picky_ofc_merged204_5base_barcodes.csv'],
+            check=True)
+        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes barcodes'], check=True)
+        subprocess.run(
+            ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims data'],
+            check=True)
 
     _run(fov, dataset_dir, psf_dir, barcode_file, output_dir)
 
     if not LOCAL:
-        cmd(f'gsutil -m cp -r output gs://starmap-dev/data/standalone/thinretroA4/{fov:03d}')
+        subprocess.run(
+            ['gsutil', '-m', 'cp', '-r', 'output', f'gs://starmap-dev/data/standalone/thinretroA4/{fov:03d}'],
+            check=True)
 
 
 def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
