@@ -1,3 +1,7 @@
+# NOTE: Assumes this script has full control of the machine and disks.  Do not allow
+#       sharing -- it may cause clobbering/deleting of files on a shared disk (i.e. during cleanup)
+#       or problems running on CPUs or using threads.  Be careful!
+
 import argparse
 import logging
 import os
@@ -5,8 +9,6 @@ import subprocess
 
 import dask
 import dask.array as da
-from flowdec import restoration as fd_restoration
-from flowdec import data as fd_data
 import h5py
 import numpy as np
 import skimage.io
@@ -15,45 +17,50 @@ from starmap.common import featurization
 from starmap.common import io_lib
 from starmap.common import registration
 
-LOCAL = True
 
+def run(fov, subdir, gcs):
+    dataset_dir = '/media/ssd/data/raw/thinretroA4'
+    psf_dir = '/media/ssd/data/psf'
+    barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
+    output_dir = f'/media/ssd/data/{subdir}/thinretroA4/F{fov:03d}'
 
-def run(fov):
-    if LOCAL:
-        dataset_dir = '/media/ssd/data/raw/thinretroA4'
-        psf_dir = '/media/ssd/data/psf'
-        barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
-        output_dir = '/media/ssd/data/standalone/thinretroA4'
-    else:
-        os.makedirs('data')
-        os.makedirs('psf')
-        os.makedirs('barcodes')
-        os.makedirs('output')
+    os.makedirs(output_dir)
 
-        dataset_dir = 'data'
-        psf_dir = 'psf'
-        barcode_file = 'barcodes/picky_ofc_merged204_5base_barcodes.csv'
-        output_dir = 'output'
+    if gcs:
+        barcode_dir = os.path.dirname(barcode_file)
 
-        subprocess.run(
-            ['gsutil', 'cp', 'gs://starmap-dev/data/barcodes barcodes/picky_ofc_merged204_5base_barcodes.csv'],
-            check=True)
-        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes barcodes'], check=True)
-        subprocess.run(
-            ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims data'],
-            check=True)
+        os.makedirs(dataset_dir)
+        os.makedirs(psf_dir)
+        os.makedirs(barcode_dir)
+
+        subprocess.run([
+            'gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims',
+            dataset_dir
+        ],
+                       check=True)
+
+        subprocess.run(['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/psf', psf_dir], check=True)
+        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes', barcode_dir], check=True)
 
         # This copies any old artifacts from a previous round (i.e., deconvolution, registration)
         subprocess.run(
-            ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/standalone/thinretroA4/{fov:03d}', 'output'],
+            ['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/{subdir}/thinretroA4/F{fov:03d}', output_dir],
             check=True)
 
-    _run(fov, dataset_dir, psf_dir, barcode_file, output_dir)
+    #_run(fov, dataset_dir, psf_dir, barcode_file, output_dir)
+    subprocess.run(['cp', barcode_file, output_dir], check=True)
+    subprocess.run(['cp', '/media/ssd/data/psf/fiji/PSF-Channel0-809nm-8px.tif', output_dir], check=True)
+    subprocess.run(
+        ['cp', f'/media/ssd/data/raw/thinretroA4/2019-10-18_16.09.49_thinretroA4_F{fov:03d}.ims', output_dir],
+        check=True)
 
-    if not LOCAL:
+    if gcs:
         subprocess.run(
-            ['gsutil', '-m', 'cp', '-r', 'output', f'gs://starmap-dev/data/standalone/thinretroA4/{fov:03d}'],
+            ['gsutil', '-m', 'mv', '-r', output_dir, f'gs://starmap-dev/data/{subdir}/thinretroA4/F{fov:03d}'],
             check=True)
+        subprocess.run(['rm', '-rf', dataset_dir], check=True)
+        subprocess.run(['rm', '-rf', psf_dir], check=True)
+        subprocess.run(['rm', '-rf', barcode_dir], check=True)
 
 
 def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
@@ -61,10 +68,11 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        '2019-10-19_10.21.38',
-        '2019-10-19_20.13.20',
-        '2019-10-20_15.16.39',
-        '2019-10-21_15.24.35',
+        #'2019-10-19_10.21.38',
+        #'2019-10-19_20.13.20',
+        #'2019-10-20_15.16.39',
+        #'2019-10-21_15.24.35',
+
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
     ]
@@ -86,7 +94,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir):
 
 def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
-    # data_raw = data_raw[:, :, 40:, :512, :512]
+    data_raw = data_raw[:, :, 40:, :512, :512]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
     data_psfs = read_psfs(psf_dir)
     task_psfs = write_zarr(output_dir, 'psfs', da.from_array(data_psfs))
@@ -96,6 +104,17 @@ def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_chan
 def deconvolve_all(output_dir, deconvolve_iters):
     psfs = da.from_zarr(os.path.join(output_dir, 'psfs')).compute()
     data_raw = da.from_zarr(os.path.join(output_dir, 'raw')).rechunk((1, 1, -1, 512, 512))
+
+    # Import these in this function, so we only load this library and setup the deconvolver if required.
+    from flowdec import restoration as fd_restoration
+    from flowdec import data as fd_data
+
+    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
+
+    def deconvolve(img, psf, iters):
+        acq = fd_data.Acquisition(data=img, kernel=psf)
+        res = algo.run(acq, niter=iters)
+        return res.data
 
     def deconvolve_chunk(chunk, block_info):
         # block_info[0] means first chunk being mapped over (we only have 1)
@@ -134,15 +153,6 @@ def featurize(output_dir, gene_to_barcode, chn_to_dibase):
     df_intensity, df_final = featurization.featurize(data_reg, gene_to_barcode, chn_to_dibase)
     write_df(output_dir, 'intensity', df_intensity)
     write_df(output_dir, 'final', df_final)
-
-
-ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
-
-
-def deconvolve(img, psf, iters):
-    acq = fd_data.Acquisition(data=img, kernel=psf)
-    res = ALGO.run(acq, niter=iters)
-    return res.data
 
 
 def read_raw(dataset_dir, dataset, rounds, fov, max_channel=None):
@@ -188,7 +198,11 @@ if __name__ == '__main__':
 
     parser = argparse.ArgumentParser(description='STARmap thin-section pipeline')
     group = parser.add_argument_group('Required arguments')
+
     group.add_argument('--fov', type=int, required=True)
+    group.add_argument('--subdir', type=str, required=True)
+    group.add_argument('--gcs', action='store_true')
+
     args = parser.parse_args()
 
-    run(args.fov)
+    run(args.fov, args.subdir, args.gcs)
