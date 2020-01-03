@@ -25,6 +25,7 @@ def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
     barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
 
     if gcs:
+        shutil.rmtree('/media/ssd/data')
         os.makedirs('/media/ssd/data')
         if do_convert:
             os.makedirs(dataset_dir)
@@ -79,7 +80,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
     if do_deconvolve:
         data_deconv = deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs)
     else:
-        data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv'))
+        data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv')).compute()
 
     print('Deconvolve done.  Starting registration')
 
@@ -109,13 +110,6 @@ def deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs):
     from flowdec import restoration as fd_restoration
     from flowdec import data as fd_data
 
-    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
-
-    def deconvolve(img, psf, iters):
-        acq = fd_data.Acquisition(data=img, kernel=psf)
-        res = algo.run(acq, niter=iters)
-        return res.data
-
     def deconvolve_chunk(chunk, block_info):
         # block_info[0] means first chunk being mapped over (we only have 1)
         # array-location index [1] means the 'channel' index
@@ -125,27 +119,31 @@ def deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs):
         chn = chns[0]
         psf = data_psfs[chn]
         chunk_squeeze = np.squeeze(chunk, axis=(0, 1))
-        chunk_deconv = deconvolve(chunk_squeeze, psf, deconvolve_iters)
-        return np.expand_dims(chunk_deconv, axis=(0, 1))
+
+        algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
+        acq = fd_data.Acquisition(data=chunk_squeeze, kernel=psf)
+        res = algo.run(acq, niter=deconvolve_iters)
+        return np.expand_dims(res.data, axis=(0, 1))
 
     data_deconv = data_raw.map_overlap(deconvolve_chunk, depth=(0, 0, 32, 32, 32), dtype=np.float32)
     task_deconv = write_zarr(output_dir, 'deconv', data_deconv)
-    dask.compute(task_deconv, num_workers=1)
+    data_deconv, _ = dask.compute(data_deconv, task_deconv, num_workers=1)
     return data_deconv
 
 
 def register(output_dir, chn_base, data_deconv):
-    chunks = data_deconv.chunks
-    data_deconv = data_deconv.compute()
-
     df_chn, df_rnd, data_eq, data_reg = registration.register(data_deconv, chn_base)
+    print('Writing registration output')
 
-    task_eq = write_zarr(output_dir, 'eq', da.from_array(data_eq, chunks=chunks))
-    task_reg = write_zarr(output_dir, 'reg', da.from_array(data_reg, chunks=chunks))
+    task_eq = write_zarr(output_dir, 'eq', da.from_array(data_eq, chunks=(1, -1, -1, 512, 512)))
+    task_reg = write_zarr(output_dir, 'reg', da.from_array(data_reg, chunks=(1, -1, -1, 512, 512)))
     dask.compute(task_eq, task_reg)
+    print('-- Done writing images')
 
     write_df(output_dir, 'chn', df_chn)
     write_df(output_dir, 'rnd', df_rnd)
+    print('-- Done writing offsets')
+
     return data_reg
 
 
@@ -187,8 +185,15 @@ def write_zarr(output_dir, stage, arr):
 
 
 def write_df(output_dir, stage, df):
-    filename = os.path.join(output_dir, stage + '.h5')
-    df.to_hdf(filename, 'df')
+    filename = os.path.join(output_dir, stage + '.csv')
+    if filename.startswith('gs://'):
+        import gcsfs
+        fs = gcsfs.GCSFileSystem()
+        f = fs.open(filename, 'w')
+    else:
+        f = open(filename, 'w')
+    df.to_csv(f)
+    f.close()
 
 
 if __name__ == '__main__':
