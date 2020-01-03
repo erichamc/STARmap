@@ -22,7 +22,7 @@ from starmap.common import registration
 def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
     if gcs:
         base_dir = f'/media/ssd/data/F{fov:03d}'
-        shutil.rmtree(base_dir)
+        shutil.rmtree(base_dir, ignore_errors=True)
 
         dataset_dir = f'{base_dir}/raw/thinretroA4'
 
