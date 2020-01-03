@@ -107,13 +107,13 @@ def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_chan
 
 
 def deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs):
-    data_raw = data_raw.rechunk((1, 1, -1, 512, 512))
-
-    # Import these in this function, so we only load this library and setup the deconvolver if required.
-    from flowdec import restoration as fd_restoration
-    from flowdec import data as fd_data
+    data_raw = data_raw.rechunk((1, 1, -1, 256, 256))
 
     def deconvolve_chunk(chunk, block_info):
+        # Import these in this function, so we only load this library and setup the deconvolver if required.
+        from flowdec import restoration as fd_restoration
+        from flowdec import data as fd_data
+
         # block_info[0] means first chunk being mapped over (we only have 1)
         # array-location index [1] means the 'channel' index
         chns = block_info[0]['array-location'][1]
