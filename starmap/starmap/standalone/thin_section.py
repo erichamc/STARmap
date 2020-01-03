@@ -20,13 +20,13 @@ from starmap.common import registration
 
 
 def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
-    dataset_dir = '/media/ssd/data/raw/thinretroA4'
-    psf_dir = '/media/ssd/data/psf'
-    barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
-
     if gcs:
-        shutil.rmtree('/media/ssd/data')
-        os.makedirs('/media/ssd/data')
+        base_dir = f'/media/ssd/data/F{fov:03d}'
+        shutil.rmtree(base_dir)
+
+        dataset_dir = f'{base_dir}/raw/thinretroA4'
+
+        os.makedirs(base_dir)
         if do_convert:
             os.makedirs(dataset_dir)
             subprocess.run([
@@ -35,15 +35,22 @@ def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
             ],
                            check=True)
         if do_deconvolve:
-            subprocess.run(['gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/psf', '/media/ssd/data'], check=True)
+            subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/psf', base_dir], check=True)
+        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes', base_dir], check=True)
 
-        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes', '/media/ssd/data'], check=True)
-
+        psf_dir = f'{base_dir}/psf'
+        barcode_file = f'{base_dir}/barcodes/picky_ofc_merged204_5base_barcodes.csv'
         output_dir = f'gs://starmap-dev/data/{subdir}/thinretroA4/F{fov:03d}'
     else:
+        dataset_dir = '/media/ssd/data/raw/thinretroA4'
+        psf_dir = '/media/ssd/data/psf'
+        barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
         output_dir = f'/media/ssd/data/{subdir}/thinretroA4/F{fov:03d}'
 
     _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize)
+
+    if gcs:
+        shutil.rmtree(base_dir)
 
 
 def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize):
@@ -51,10 +58,10 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        # '2019-10-19_10.21.38',
-        # '2019-10-19_20.13.20',
-        # '2019-10-20_15.16.39',
-        # '2019-10-21_15.24.35',
+        '2019-10-19_10.21.38',
+        '2019-10-19_20.13.20',
+        '2019-10-20_15.16.39',
+        '2019-10-21_15.24.35',
 
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
@@ -71,22 +78,18 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
 
     if do_convert:
         data_raw, data_psfs = convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir)
-    else:
+    elif do_deconvolve:
         data_raw = da.from_zarr(os.path.join(output_dir, 'raw'))
         data_psfs = da.from_zarr(os.path.join(output_dir, 'psfs')).compute()
 
-    print('Convert done.  Starting deconvolve.')
-
     if do_deconvolve:
         data_deconv = deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs)
-    else:
+    elif do_register:
         data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv')).compute()
-
-    print('Deconvolve done.  Starting registration')
 
     if do_register:
         data_reg = register(output_dir, chn_base, data_deconv)
-    else:
+    elif do_featurize:
         data_reg = da.from_zarr(os.path.join(output_dir, 'reg')).compute()
 
     if do_featurize:
@@ -95,7 +98,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
 
 def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
-    data_raw = data_raw[:, :, 40:, :512, :512]
+    # data_raw = data_raw[:, :, 40:, :512, :512]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
     data_psfs = read_psfs(psf_dir)
     task_psfs = write_zarr(output_dir, 'psfs', da.from_array(data_psfs))

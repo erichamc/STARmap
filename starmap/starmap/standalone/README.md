@@ -1,22 +1,16 @@
-# StandAlone STARmap Pipeline
+#
 
-This directory contains an example of running the STARmap pipeline as a single python script.  This
-is the simple single python script.  This is the simplest way to run the pipeline, as it requires no
-additional dependencies or external resources.  Fields of view are processed sequentially via
-looping.
+gcloud container clusters create starmap-cluster \
+       --machine-type n1-highmem-32 \
+       --disk-size 200 \
+       --local-ssd-count 1 \
+       --accelerator type=nvidia-tesla-t4,count=2 \
+       --metadata="install-nvidia-driver=True" \
+       --scopes=cloud-platform,userinfo-email,storage-full,logging-write,service-control,trace \
+       --num-nodes=1
 
-Executing a standalone script means that provenance (book-keeping), retries, and cluster
-management needs to be handled manually.  As an example of what is needed, the script
-shows how to re-use deconvolved images from earlier processing when re-running the pipeline.
+kubectl apply -f https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/nvidia-driver-installer/cos/daemonset-preloaded.yaml
 
-## Local execution
+alias render_template='python -c "from jinja2 import Template; import sys; print(Template(sys.stdin.read()).render());"'
 
-To run the pipeline:
-
-```sh
-python starmap/standalone/run.py --param_file=starmap/params/example_params.yaml --fov 45 46
-```
-
-## Cluster execution
-
-Need instructions for Docker packaging, setting up cluster, and deploying.
+cat starmap/standalone/thin_section.yaml.jinja2 | render_template | kubectl apply -f -
