@@ -16,23 +16,22 @@ v = {editable = true,version = "*"}
 yapf = "*"
 
 [packages]
-cloud-volume = "*"
+cloud-volume = "==0.66.0"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"
-datajoint = "~=0.12"
 deprecated = "*"
 edt = "*"
 flowdec = {extras = ["tf_gpu"],version = "*"}
-google-cloud-logging = "*"
-google-cloud-storage = "*"
+fsspec = "*"
+gcsfs = "*"
 h5py = "*"
+jinja2 = "*"
 mahotas = "*"
 numba = "*"
 numpy = "*"
 pandas = "*"
 pyarrow = "*"
-python-json-logger = "*"
 pyyaml = "*"
 scikit-image = "*"
 scipy = "*"
@@ -41,7 +40,6 @@ tensorflow-gpu = "==1.14.0"
 tinybrain = "*"
 trackpy = "*"
 zarr = "*"
-fsspec = "*"
 
 [requires]
 python_version = "3.6"
