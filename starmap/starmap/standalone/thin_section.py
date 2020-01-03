@@ -19,7 +19,7 @@ from starmap.common import io_lib
 from starmap.common import registration
 
 
-def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register):
+def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
     dataset_dir = '/media/ssd/data/raw/thinretroA4'
     psf_dir = '/media/ssd/data/psf'
     barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
@@ -42,18 +42,18 @@ def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register):
     else:
         output_dir = f'/media/ssd/data/{subdir}/thinretroA4/F{fov:03d}'
 
-    _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register)
+    _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize)
 
 
-def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register):
+def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize):
     dataset = 'thinretroA4'
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        #'2019-10-19_10.21.38',
-        #'2019-10-19_20.13.20',
-        #'2019-10-20_15.16.39',
-        #'2019-10-21_15.24.35',
+        # '2019-10-19_10.21.38',
+        # '2019-10-19_20.13.20',
+        # '2019-10-20_15.16.39',
+        # '2019-10-21_15.24.35',
 
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
@@ -74,17 +74,22 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
         data_raw = da.from_zarr(os.path.join(output_dir, 'raw'))
         data_psfs = da.from_zarr(os.path.join(output_dir, 'psfs')).compute()
 
+    print('Convert done.  Starting deconvolve.')
+
     if do_deconvolve:
         data_deconv = deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs)
     else:
         data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv'))
+
+    print('Deconvolve done.  Starting registration')
 
     if do_register:
         data_reg = register(output_dir, chn_base, data_deconv)
     else:
         data_reg = da.from_zarr(os.path.join(output_dir, 'reg')).compute()
 
-    featurize(output_dir, gene_to_barcode, chn_to_dibase, data_reg)
+    if do_featurize:
+        featurize(output_dir, gene_to_barcode, chn_to_dibase, data_reg)
 
 
 def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
@@ -202,7 +207,8 @@ if __name__ == '__main__':
     group.add_argument('--do_convert', action='store_true')
     group.add_argument('--do_deconvolve', action='store_true')
     group.add_argument('--do_register', action='store_true')
+    group.add_argument('--do_featurize', action='store_true')
 
     args = parser.parse_args()
 
-    run(args.fov, args.subdir, args.gcs, args.do_convert, args.do_deconvolve, args.do_register)
+    run(args.fov, args.subdir, args.gcs, args.do_convert, args.do_deconvolve, args.do_register, args.do_featurize)
