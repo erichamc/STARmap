@@ -58,10 +58,10 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        # '2019-10-19_10.21.38',
-        # '2019-10-19_20.13.20',
-        # '2019-10-20_15.16.39',
-        # '2019-10-21_15.24.35',
+        '2019-10-19_10.21.38',
+        '2019-10-19_20.13.20',
+        '2019-10-20_15.16.39',
+        '2019-10-21_15.24.35',
 
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
@@ -100,7 +100,7 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
 def convert_raw_data(dataset_dir, dataset, rounds, fov, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
     # TODO: Allow a 'test' flag to pull just a subset of data
-    data_raw = data_raw[:, :, :, :512, :512]
+    #data_raw = data_raw[:, :, :, :512, :512]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
     dask.compute(task_raw)
     return data_raw
