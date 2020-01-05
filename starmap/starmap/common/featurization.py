@@ -29,18 +29,7 @@ def extract_features(data):
     df_features = df_features[~df_features.raw_mass.isnull()]
     logging.info('  Non-null features: %s', len(df_features.index))
     df_features.index.name = 'feature'
-    df_features = df_features.rename(columns={'frame': 'chn_detected'})
-
-    # Remove noise: sigma-clip to find the noise pile-up, and consider signal if mass is
-    # greater than N sigma.
-    def sigmaclip(df):
-        # TODO: parameterize
-        unused_clipped, unused_lo, hi = stats.sigmaclip(df.mass, low=4, high=4)
-        return df[df.mass > hi]
-
-    df_features = df_features.groupby('chn_detected', group_keys=False).apply(sigmaclip)
-    logging.info('  Estimated signal features: %s', len(df_features.index))
-    return df_features
+    return df_features.rename(columns={'frame': 'chn_detected'})
 
 
 def get_intensity(data, df_features):

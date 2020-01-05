@@ -2,6 +2,7 @@
 import logging
 import math
 
+import cupy
 import dask.array as da
 import numpy as np
 from numpy import fft  # from scipy import fft
@@ -9,6 +10,18 @@ import pandas as pd
 from scipy import ndimage
 from skimage import exposure
 from skimage import feature
+
+# TODO: Only enable this if no interference with GPU-based deconvolultion (does TF release the GPU memory?)
+# TODO: Make this auto-detected
+# TODO: Try using cupyx.scipy.ndimage.shift, once it supports spline orders greater than 1
+HAS_GPU = False
+
+
+def best_fft(arr):
+    if HAS_GPU:
+        return cupy.fft.fftn(cupy.asarray(arr)).get()
+    else:
+        return fft.fftn(arr)
 
 
 class RegistrationError(Exception):
@@ -97,9 +110,9 @@ def register(data, chn_base):
 def register_list(data_list):
     """Using first image as a base, register subsequent data items using 3-d translations."""
     df_data = []
-    data_fft_base = fft.fftn(data_list[0])
+    data_fft_base = best_fft(data_list[0])
     for index in range(1, len(data_list)):
-        data_fft = fft.fftn(data_list[index])
+        data_fft = best_fft(data_list[index])
         reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                    data_fft,
                                                                    upsample_factor=10,
@@ -125,8 +138,11 @@ def equalize(data, chn_base):
     data_eq_da = da.from_array(data, chunks=chunks)
 
     # Map the computation over each of the chunks.
+
     result = data_eq_da.map_blocks(equalize_block, dtype=data.dtype)
-    return result.compute()
+
+    # Restrict workers so that memory does not blow up.
+    return result.compute(num_workers=4)
 
 
 def chn_reg(data):
@@ -136,9 +152,9 @@ def chn_reg(data):
     data_shifted[0] = data[0]  # Register everything against round 0
     for chn in range(data.shape[1]):
         logging.info('Registering within channel %d', chn)
-        data_fft_base = fft.fftn(data[0][chn])
+        data_fft_base = best_fft(data[0][chn])
         for rnd in range(1, data.shape[0]):
-            data_fft = fft.fftn(data[rnd][chn])
+            data_fft = best_fft(data[rnd][chn])
             reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                        data_fft,
                                                                        upsample_factor=10,
@@ -161,10 +177,10 @@ def rnd_reg(data_shifted, chn_base):
     """
     logging.info('Registering across channels')
     data_list = []
-    data_fft_base = fft.fftn(data_shifted[chn_base])
+    data_fft_base = best_fft(data_shifted[chn_base])
     for chn in range(data_shifted.shape[0]):
         if chn != chn_base:
-            data_fft = fft.fftn(data_shifted[chn])
+            data_fft = best_fft(data_shifted[chn])
             reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                        data_fft,
                                                                        upsample_factor=10,

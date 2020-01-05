@@ -18,7 +18,8 @@ setuptools.setup(
     python_requires='>=3.6',
     # NOTE: Should be kept in sync with Pipfile
     install_requires=[
-        'cloud-volume==0.66.0',
+        'cloud-volume',
+        'cupy-cuda100',
         'cython',
         'dask[array]',
         'dask_image',

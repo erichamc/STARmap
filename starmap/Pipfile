@@ -16,7 +16,8 @@ v = {editable = true,version = "*"}
 yapf = "*"
 
 [packages]
-cloud-volume = "==0.66.0"
+cloud-volume = "*"
+cupy-cuda100 = "*"
 cython = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"

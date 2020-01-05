@@ -58,10 +58,10 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
     rounds = [
         '2019-10-18_16.09.49',
         '2019-10-19_01.16.04',
-        '2019-10-19_10.21.38',
-        '2019-10-19_20.13.20',
-        '2019-10-20_15.16.39',
-        '2019-10-21_15.24.35',
+        # '2019-10-19_10.21.38',
+        # '2019-10-19_20.13.20',
+        # '2019-10-20_15.16.39',
+        # '2019-10-21_15.24.35',
 
         # '2019-10-22_00.30.08',
         # # '2019-10-22_09.37.14',
@@ -77,7 +77,8 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
     gene_to_barcode = io_lib.read_barcode_file(barcode_file)
 
     if do_convert:
-        data_raw, data_psfs = convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir)
+        data_raw = convert_raw_data(dataset_dir, dataset, rounds, fov, output_dir)
+        data_psfs = convert_raw_psfs(psf_dir, output_dir)
     elif do_deconvolve:
         data_raw = da.from_zarr(os.path.join(output_dir, 'raw'))
         data_psfs = da.from_zarr(os.path.join(output_dir, 'psfs')).compute()
@@ -96,56 +97,95 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
         featurize(output_dir, gene_to_barcode, chn_to_dibase, data_reg)
 
 
-def convert_raw(dataset_dir, dataset, rounds, fov, psf_dir, output_dir, max_channel=None):
+def convert_raw_data(dataset_dir, dataset, rounds, fov, output_dir, max_channel=None):
     data_raw = read_raw(dataset_dir, dataset, rounds, fov, max_channel)
-    # data_raw = data_raw[:, :, 40:, :512, :512]
+    # TODO: Allow a 'test' flag to pull just a subset of data
+    data_raw = data_raw[:, :, :, :512, :512]
     task_raw = write_zarr(output_dir, 'raw', data_raw)
+    dask.compute(task_raw)
+    return data_raw
+
+
+def convert_raw_psfs(psf_dir, output_dir):
+    # TODO: Emprical psfs
+    #data_psfs = da.from_zarr(os.path.join(psf_dir, 'beads', '60x_1x1_unfiltered.zarr')).compute()
     data_psfs = read_psfs(psf_dir)
     task_psfs = write_zarr(output_dir, 'psfs', da.from_array(data_psfs))
-    dask.compute([task_raw, task_psfs])
-    return data_raw, data_psfs
+    dask.compute(task_psfs)
+    return data_psfs
 
 
 def deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs):
-    data_raw = data_raw.rechunk((1, 1, -1, 256, 256))
+    logging.info('Starting deconvolution.')
+    from flowdec import restoration as fd_restoration
+    from flowdec import data as fd_data
 
-    def deconvolve_chunk(chunk, block_info):
-        # Import these in this function, so we only load this library and setup the deconvolver if required.
-        from flowdec import restoration as fd_restoration
-        from flowdec import data as fd_data
+    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='none').initialize()
 
-        # block_info[0] means first chunk being mapped over (we only have 1)
-        # array-location index [1] means the 'channel' index
-        chns = block_info[0]['array-location'][1]
-        # Slice of (min, max) for the channel index.  Channel slices are size 1.
-        # We just need the slice start.
-        chn = chns[0]
-        psf = data_psfs[chn]
-        chunk_squeeze = np.squeeze(chunk, axis=(0, 1))
+    step = 1024  # As big as possible without blowing up memory
+    depth = 32  # TODO: Should be half the psf size
+    data_deconv = np.zeros(data_raw.shape, dtype=np.float32)
+    for rnd in range(data_raw.shape[0]):
+        for chn in range(data_raw.shape[1]):
+            psf = data_psfs[chn]
+            for y in range(0, data_raw.shape[3], step):
 
-        algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
-        acq = fd_data.Acquisition(data=chunk_squeeze, kernel=psf)
-        res = algo.run(acq, niter=deconvolve_iters)
-        return np.expand_dims(res.data, axis=(0, 1))
+                ymin_pad = depth
+                ymin = y - ymin_pad
+                if ymin < 0:
+                    ymin = 0
+                    ymin_pad = y
 
-    data_deconv = data_raw.map_overlap(deconvolve_chunk, depth=(0, 0, 32, 32, 32), dtype=np.float32)
-    task_deconv = write_zarr(output_dir, 'deconv', data_deconv)
-    data_deconv, _ = dask.compute(data_deconv, task_deconv, num_workers=1)
+                ymax_pad = -depth
+                ymax = y + step - ymax_pad
+                if ymax > data_raw.shape[3]:
+                    ymax = y + step
+                    ymax_pad = None
+
+                for x in range(0, data_raw.shape[4], step):
+
+                    xmin_pad = depth
+                    xmin = x - xmin_pad
+                    if xmin < 0:
+                        xmin = 0
+                        xmin_pad = x
+
+                    xmax_pad = -depth
+                    xmax = x + step - xmax_pad
+                    if xmax > data_raw.shape[4]:
+                        xmax = x + step
+                        xmax_pad = None
+
+                    logging.info('ylim=%s, xlim=%s', (ymin, ymax), (xmin, xmax))
+                    logging.info('ypad=%s, xpad=%s', (ymin_pad, ymax_pad), (xmin_pad, xmax_pad))
+                    chunk = data_raw[rnd, chn, :, ymin:ymax, xmin:xmax].compute()
+                    logging.info('chunk shape=%s', chunk.shape)
+
+                    acq = fd_data.Acquisition(data=chunk, kernel=psf)
+                    res = algo.run(acq, niter=deconvolve_iters)  #, session_config=session_config)
+
+                    data_deconv[rnd, chn, :, y:y + step, x:x + step] = res.data[:, ymin_pad:ymax_pad, xmin_pad:xmax_pad]
+
+    logging.info('Writing deconvolution data.')
+    task_deconv = write_zarr(output_dir, 'deconv', da.from_array(data_deconv, chunks=(1, 1, -1, 512, 512)))
+    dask.compute(task_deconv, num_workers=1)
+    logging.info('Deconvolution complete.')
     return data_deconv
 
 
 def register(output_dir, chn_base, data_deconv):
+    logging.info('Starting registration')
     df_chn, df_rnd, data_eq, data_reg = registration.register(data_deconv, chn_base)
-    print('Writing registration output')
+    logging.info('Writing registration output')
 
     task_eq = write_zarr(output_dir, 'eq', da.from_array(data_eq, chunks=(1, -1, -1, 512, 512)))
     task_reg = write_zarr(output_dir, 'reg', da.from_array(data_reg, chunks=(1, -1, -1, 512, 512)))
     dask.compute(task_eq, task_reg)
-    print('-- Done writing images')
+    logging.info('-- Done writing images')
 
     write_df(output_dir, 'chn', df_chn)
     write_df(output_dir, 'rnd', df_rnd)
-    print('-- Done writing offsets')
+    logging.info('-- Done writing offsets')
 
     return data_reg
 
