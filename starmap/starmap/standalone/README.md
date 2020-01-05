@@ -7,6 +7,9 @@ gcloud container clusters create starmap-cluster \
        --accelerator type=nvidia-tesla-t4,count=2 \
        --metadata="install-nvidia-driver=True" \
        --scopes=cloud-platform,userinfo-email,storage-full,logging-write,service-control,trace \
+       --enable-autoscaling \
+       --min-nodes=1 \
+       --max-nodes=60 \
        --num-nodes=1
 
 kubectl apply -f https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/nvidia-driver-installer/cos/daemonset-preloaded.yaml
