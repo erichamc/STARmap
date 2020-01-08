@@ -1,0 +1,9 @@
+channels:
+  - conda-forge
+dependencies:
+  - pyfakefs==3.7.1
+  - pylint
+  - pytest
+  - pytest-xdist
+  - rope
+  - yapf
