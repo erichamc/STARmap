@@ -57,24 +57,27 @@ RUN apt-get update && apt-get install -y google-cloud-sdk
 
 # Install terastitcher
 WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.6-Linux.zip .
-RUN unzip TeraStitcher-portable-1.11.6-Linux.zip
-RUN mv TeraStitcher-portable-1.11.6-Linux/terastitcher TeraStitcher-portable-1.11.6-Linux/teraconverter /usr/local/bin
+RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.tar.gz .
+RUN tar -zxvf TeraStitcher-portable-1.11.10-Linux.tar.gz
+RUN mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
+    TeraStitcher-portable-1.11.10-Linux/teraconverter \
+    TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
+    /usr/local/bin
 RUN gsutil cp \
-    gs://starmap-prod/source_code/paraconverter2.2.2.py \
-    gs://starmap-prod/source_code/parastitcher2.0.1.py \
+    gs://starmap-prod/source_code/Paraconverter2.3.3.py \
+    gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
     /usr/local/bin
 
-WORKDIR /deps
+# Install environment
 COPY ./environment.yml /deps/
+RUN conda env update --name=base -f /deps/environment.yml
 
-RUN conda env update -f environment.yml
-
+# Cleanup conada
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
     && find /opt/conda/ -type f,l -name '*.js.map' -delete \
-    && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
+    #&& find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
     && rm -rf /opt/conda/pkgs
 
 # This should generate a thin docker layer with the up-to-date app code.

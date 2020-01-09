@@ -16,7 +16,7 @@ setuptools.setup(
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.6',
-    # NOTE: Should be kept in sync with Pipfile
+    # NOTE: Should be kept in sync with environment.yml or similar
     install_requires=[
         'cloud-volume',
         'cupy-cuda100',
@@ -39,7 +39,7 @@ setuptools.setup(
         'scikit-image',
         'scipy',
         'tables',
-        'tensorflow-gpu==1.14.0',
+        'tensorflow-gpu',
         'tinybrain',
         'trackpy',
         'zarr',

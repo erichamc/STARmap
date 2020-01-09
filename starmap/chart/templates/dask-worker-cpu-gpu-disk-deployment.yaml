@@ -33,9 +33,8 @@ spec:
           args:
             - {{ .Values.worker_cpu_gpu_disk.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
+            - --nthreads 1
           {{- if .Values.worker_cpu_gpu_disk.resources.limits }}
-            - --nthreads
-            - {{ .Values.worker_cpu_gpu_disk.resources.limits.cpu | default .Values.worker_cpu_gpu_disk.default_resources.cpu | quote }}
             - --memory-limit
             - {{ .Values.worker_cpu_gpu_disk.resources.limits.memory | default .Values.worker_cpu_gpu_disk.default_resources.memory | quote }}
           {{- end }}

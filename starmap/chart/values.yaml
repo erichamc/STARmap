@@ -43,7 +43,7 @@ webUI:
 worker_cpu:
   name: worker-cpu
   image:
-    repository: "daskdev/dask"
+    repository: "gcr.io/starmap-251322/starmap:v1"
     tag: 2.9.0
     pullPolicy: IfNotPresent
     # dask_worker: "dask-cuda-worker"
@@ -70,7 +70,7 @@ worker_cpu:
 worker_gpu:
   name: worker-gpu
   image:
-    repository: "daskdev/dask"
+    repository: "gcr.io/starmap-251322/starmap:v1"
     tag: 2.9.0
     pullPolicy: IfNotPresent
     # dask_worker: "dask-cuda-worker"
@@ -99,7 +99,7 @@ worker_gpu:
 worker_cpu_gpu_disk:
   name: worker-cpu-gpu-disk
   image:
-    repository: "daskdev/dask"
+    repository: "gcr.io/starmap-251322/starmap:v1"
     tag: 2.9.0
     pullPolicy: IfNotPresent
     # dask_worker: "dask-cuda-worker"
