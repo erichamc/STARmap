@@ -8,7 +8,10 @@ gcloud beta container node-pools delete default-pool
 gcloud beta container node-pools create worker-cpu-pool \
     --node-labels worker=cpu \
     --machine-type n1-highmem-2 \
-    --num-nodes 1
+    --num-nodes 1 \
+    --enable-autoscaling \
+    --min-nodes 1 \
+    --max-nodes 5
 
 # Create single-CPU workers with GPUs.
 gcloud beta container node-pools create worker-gpu-pool \
@@ -16,6 +19,9 @@ gcloud beta container node-pools create worker-gpu-pool \
     --machine-type n1-highmem-2 \
     --accelerator type=nvidia-tesla-t4,count=2 \
     --num-nodes 1 \
+    --enable-autoscaling \
+    --min-nodes 1 \
+    --max-nodes 5
 
 # Create workers with a GPU, many CPUS, and a large disk.
 gcloud beta container node-pools create worker-cpu-gpu-disk-pool \
@@ -23,7 +29,10 @@ gcloud beta container node-pools create worker-cpu-gpu-disk-pool \
     --machine-type n1-highmem-16 \
     --accelerator type=nvidia-tesla-t4,count=1 \
     --disk-size=10TB \
-    --num-nodes 1
+    --num-nodes 1 \
+    --enable-autoscaling \
+    --min-nodes 1 \
+    --max-nodes 5
 
 # This daemonset will cause the GPU drivers to be installed on every node with a GPU.
 kubectl apply \
@@ -43,3 +52,10 @@ kubectl patch deployment tiller-deploy \
     --namespace=kube-system \
     --type=json \
     --patch='[{"op": "add", "path": "/spec/template/spec/containers/0/command", "value": ["/tiller", "--listen=localhost:44134"]}]'
+
+# Start up dask clustere pods: jupyter notebook, scheduler, and several worker podse
+helm install ./chart
+
+#kubectl autoscale pod worker-cpu --min=1 --max=5 --cpu-percent=50
+#kubectl autoscale pod worker-gpu --min=1 --max=5 --cpu-percent=50
+#kubectl autoscale pod worker-cpu-gpu-disk --min=1 --max=5 --cpu-percent=50

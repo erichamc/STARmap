@@ -34,10 +34,10 @@ spec:
             - {{ .Values.worker_cpu_gpu_disk.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
             - --nthreads 1
-          {{- if .Values.worker_cpu_gpu_disk.resources.limits }}
             - --memory-limit
-            - {{ .Values.worker_cpu_gpu_disk.resources.limits.memory | default .Values.worker_cpu_gpu_disk.default_resources.memory | quote }}
-          {{- end }}
+            - {{ .Values.worker_cpu_gpu_disk.resources.limits.memory | quote }}
+            - --resources
+            - "GPU={{ .Values.worker_gpu.resources.nvidia.com/gpu }}"
             - --no-dashboard
           {{- if .Values.worker_cpu_gpu_disk.port }}
             - --worker-port

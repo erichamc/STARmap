@@ -33,12 +33,12 @@ spec:
           args:
             - {{ .Values.worker_gpu.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
-          {{- if .Values.worker_gpu.resources.limits }}
             - --nthreads
-            - {{ .Values.worker_gpu.resources.limits.cpu | default .Values.worker_gpu.default_resources.cpu | quote }}
+            - {{ .Values.worker_gpu.resources.limits.cpu | quote }}
             - --memory-limit
-            - {{ .Values.worker_gpu.resources.limits.memory | default .Values.worker_gpu.default_resources.memory | quote }}
-          {{- end }}
+            - {{ .Values.worker_gpu.resources.limits.memory | quote }}
+            - --resources
+            - "GPU={{ .Values.worker_gpu.resources.nvidia.com/gpu }}"
             - --no-dashboard
           {{- if .Values.worker_gpu.port }}
             - --worker-port

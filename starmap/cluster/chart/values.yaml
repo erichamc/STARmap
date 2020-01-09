@@ -46,13 +46,9 @@ worker_cpu:
     repository: "gcr.io/starmap-251322/starmap:v1"
     tag: 2.9.0
     pullPolicy: IfNotPresent
-    # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
   replicas: 3
-  default_resources:  # overwritten by resource limits if they exist
-    cpu: 1
-    memory: "4GiB"
   env:
   resources:
     limits:
@@ -77,9 +73,6 @@ worker_gpu:
     dask_worker: "dask-worker"
     pullSecrets:
   replicas: 3
-  default_resources:  # overwritten by resource limits if they exist
-    cpu: 1
-    memory: "4GiB"
   env:
   resources:
     limits:
@@ -106,18 +99,14 @@ worker_cpu_gpu_disk:
     dask_worker: "dask-worker"
     pullSecrets:
   replicas: 3
-  default_resources:  # overwritten by resource limits if they exist
-    cpu: 1
-    memory: "4GiB"
   env:
-  # Even though it's a 16-core machine, worker is single-threaded.  Extra cores are for more processes, if desired.
   resources:
     limits:
-      cpu: 1
+      cpu: 16
       memory: 104G
       nvidia.com/gpu: 1
     requests:
-      cpu: 1
+      cpu: 16
       memory: 104G
       nvidia.com/gpu: 1
   tolerations: []
