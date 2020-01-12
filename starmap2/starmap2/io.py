@@ -145,7 +145,7 @@ def output_cv(arr, path, resolution, layer_type, max_mip=0):
                                                               compress=False)
         else:
             arr = downscale_array(arr)
-            task_downsample = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False)
+            task_downsample = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False, compress=False)
         tasks.append(task_downsample)
     return tasks
 
@@ -166,6 +166,6 @@ def downscale(chunk):
     return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
 
 
-def to_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False):
-    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip)
+def to_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=True):
+    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
