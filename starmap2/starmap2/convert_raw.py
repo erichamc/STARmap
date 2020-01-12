@@ -10,17 +10,20 @@ def convert_round(data_dir, dataset, round_name, cv_downsamples=0):
     ims_prefix = io.sm_join(data_dir, 'raw', dataset, round_name)
     fov_data_dct, resolution = read_round(ims_prefix)
 
-    padding = max(fov_data_dct.keys())
+    fov_max = max(fov_data_dct.keys())
+    fov_padding = len(str(fov_max))
 
     tasks = []
     for fov, fov_data in fov_data_dct.items():
-        fov_name = f'F{fov:0{padding}d}'
-        fov_data = fov_data.rechunk((-1, 32, 256, 256))
-        zarr_path = io.sm_join(data_dir, 'processed', dataset, fov_name, 'raw_zarr')
-        tasks_zarr = io.output_zarr(fov_data, zarr_path)
+        fov_name = f'F{fov:0{fov_padding}d}'
 
+        fov_data_zarr = fov_data.rechunk((-1, -1, 256, 256))
+        zarr_path = io.sm_join(data_dir, 'processed', dataset, fov_name, 'raw_zarr')
+        tasks_zarr = io.output_zarr(fov_data_zarr, zarr_path)
+
+        fov_data_cv = fov_data.rechunk((-1, 32, 256, 256))
         cv_path = io.sm_join(data_dir, 'processed', dataset, fov_name, 'raw_cv')
-        tasks_cv = io.output_cv(fov_data, cv_path, resolution, 'image', cv_downsamples)
+        tasks_cv = io.output_cv(fov_data_cv, cv_path, resolution, 'image', cv_downsamples)
 
         tasks.append({'zarr': tasks_zarr, 'cv': tasks_cv})
     return tasks

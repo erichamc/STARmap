@@ -12,6 +12,7 @@ import gcsfs
 import h5py
 import numpy as np
 from skimage import transform
+import zarr
 
 _GCS = None
 
@@ -73,11 +74,18 @@ def read_hdf5(fname, group, shape):
     return arr[:shape[0], :shape[1], :shape[2]]
 
 
-def output_zarr(arr, path, xy_downsamples=0, **kwargs):
+def output_zarr(arr, path, **kwargs):
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(path)
+    return arr.to_zarr(path, compute=False, **kwargs)
+
+
+def output_zarr_n5(arr, path, xy_downsamples=0, **kwargs):
     if arr.ndim < 2:
         raise ValueError('Require ndim >= 2')
 
-    clean_path(path)
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(path)
 
     # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
     # directories.  Untested if BigDataViewer will be able to read this format.  See:
@@ -93,17 +101,10 @@ def output_zarr(arr, path, xy_downsamples=0, **kwargs):
     tasks = []
     for downsample in range(xy_downsamples + 1):
         store_path = os.path.join(path, 's%s' % downsample)
-        # store = zarr.N5Store(store_path)
-        store = store_path
+        store = zarr.N5Store(store_path)
         if downsample > 0:
-            chunksize = arr.chunksize
-            chunks = chunksize[:-2] + (chunksize[-2] // 2, chunksize[-1] // 2)
-            arr_downsample = arr.map_blocks(downscale, chunks=chunks, dtype=arr.dtype)
-            arr_downsample = arr_downsample.rechunk(chunksize)
-        else:
-            arr_downsample = arr
-
-        tasks_downsample = arr_downsample.to_zarr(store, compute=False, overwrite=True, **kwargs)
+            arr = downscale_array(arr)
+        tasks_downsample = arr.to_zarr(store, compute=False, **kwargs)
         tasks.append(tasks_downsample)
     return tasks
 
@@ -112,7 +113,9 @@ def output_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
-    clean_path(path)
+    shutil.rmtree(path, ignore_errors=True)
+    os.makedirs(path)
+
     if path.startswith('gs://'):
         cv_path = path
     else:
@@ -120,39 +123,42 @@ def output_cv(arr, path, resolution, layer_type, max_mip=0):
 
     tasks = []
     for downsample in range(max_mip + 1):
-        if downsample > 0:
-            chunksize = arr.chunksize
-            chunks = chunksize[:-2] + (chunksize[-2] // 2, chunksize[-1] // 2)
-            print(arr.dtype, arr.shape, chunksize, chunks)
-            arr = arr.map_blocks(downscale, chunks=chunks, dtype=arr.dtype)
-            print(arr.dtype, arr.shape)
-            arr = arr.rechunk(chunksize)
-            print(arr.dtype, arr.shape)
-            task = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False)
-            tasks.append(task)
-            print()
-        else:
-            # Return maximum per-channel (axis=0)
-            rnd_min = arr.min(axis=(1, 2, 3))
-            rnd_max = arr.max(axis=(1, 2, 3))
+        if downsample == 0:
 
             def write_stats(path, stats_min, stats_max):
                 stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
                 with sm_open(os.path.join(path, 'stats'), 'w') as stats_file:
                     json.dump(stats, stats_file, indent=4)
 
-            stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
-            tasks.append(stats)
+            # Return maximum per-channel (axis=0)
+            rnd_min = arr.min(axis=(1, 2, 3))
+            rnd_max = arr.max(axis=(1, 2, 3))
+            task_stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
+            tasks.append(task_stats)
 
-            task = cloudvolume.dask.to_cloudvolume(arr.T,
-                                                   cv_path,
-                                                   resolution=np.flip(resolution),
-                                                   layer_type=layer_type,
-                                                   max_mip=max_mip,
-                                                   compute=False,
-                                                   compress=False)  # Compression screws up threading/GIL
-            tasks.append(task)
+            task_downsample = cloudvolume.dask.to_cloudvolume(arr.T,
+                                                              cv_path,
+                                                              resolution=np.flip(resolution),
+                                                              layer_type=layer_type,
+                                                              max_mip=max_mip,
+                                                              compute=False,
+                                                              compress=False)
+        else:
+            arr = downscale_array(arr)
+            task_downsample = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False)
+        tasks.append(task_downsample)
     return tasks
+
+
+def downscale_array(arr):
+    chunksize = arr.chunksize
+    updated_chunks = downscale_chunks(arr.chunks)
+    return arr.map_blocks(downscale, chunks=updated_chunks, dtype=arr.dtype).rechunk(chunksize)
+
+
+def downscale_chunks(chunks):
+    half = lambda c: tuple(v // 2 for v in c)
+    return chunks[:-2] + tuple((half(chunks[-2]), half(chunks[-1])))
 
 
 def downscale(chunk):
@@ -163,11 +169,3 @@ def downscale(chunk):
 def to_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False):
     vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip)
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
-
-
-def clean_path(path):
-    try:
-        shutil.rmtree(path)
-    except FileNotFoundError:
-        pass
-    os.makedirs(path)
