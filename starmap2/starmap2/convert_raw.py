@@ -3,20 +3,24 @@
 import dask
 import dask.array as da
 
-from starmap2 import io
+from . import io
 
 
 def convert_round(data_dir, dataset, round_name, cv_downsamples=0):
     ims_prefix = io.sm_join(data_dir, 'raw', dataset, round_name)
-    data, resolution = read_round(ims_prefix)
+    fovs, resolution = read_round(ims_prefix)
 
-    zarr_path = io.sm_join(data_dir, 'processed', dataset, 'raw_zarr')
-    tasks_zarr = io.output_zarr(data, zarr_path)
+    tasks = []
+    for fov in fovs:
+        fov = fov.rechunk((-1, 32, 256, 256))
+        zarr_path = io.sm_join(data_dir, 'processed', dataset, 'raw_zarr')
+        tasks_zarr = io.output_zarr(fov, zarr_path)
 
-    cv_path = io.sm_join(data_dir, 'processed', dataset, 'raw_cv')
-    tasks_cv = io.output_cv(data, cv_path, resolution, cv_downsamples)
+        cv_path = io.sm_join(data_dir, 'processed', dataset, 'raw_cv')
+        tasks_cv = io.output_cv(fov, cv_path, resolution, 'image', cv_downsamples)
 
-    return {'zarr': tasks_zarr, 'cv': tasks_cv}
+        tasks.append({'zarr': tasks_zarr, 'cv': tasks_cv})
+    return tasks
 
 
 def read_round(prefix):
@@ -26,10 +30,11 @@ def read_round(prefix):
     fovs = []
     for filename in filenames:
         fov = []
-        for chn in num_channels:
+        for chn in range(num_channels):
             group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
             delayed = dask.delayed(io.read_hdf5)(filename, group, shape)
             arr = da.from_delayed(delayed, shape=shape, dtype=dtype)
             fov.append(arr)
-        fovs.append(da.stack(fov))
+        fov = da.stack(fov)
+        fovs.append(fov)
     return fovs, resolution

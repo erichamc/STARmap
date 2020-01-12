@@ -26,7 +26,7 @@ def gcs():
 def sm_open(fname, mode):
     if fname.startswith('gs://'):
         return gcs().open(fname, mode)
-    return os.open(fname, mode)
+    return open(fname, mode)
 
 
 def sm_glob(path, **kwargs):
@@ -47,11 +47,12 @@ def ims_metadata(fname):
             resolution = []
             shape = []
             metadata = h5f['DataSetInfo/Image']
-            for dim_index, dim_name in enumerate(['Z', 'Y', 'X']):
+            for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
                 ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tostring())
                 ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
                 extent = ext_max - ext_min
                 pixels = int(metadata.attrs[dim_name].tostring())
+                print((dim_name, extent, pixels))
                 shape.append(pixels)
                 resolution.append(round(1000 * extent / pixels))
 
@@ -108,49 +109,52 @@ def output_zarr(arr, path, xy_downsamples=0, **kwargs):
     return tasks
 
 
-def output_cv(arr, path, resolution, max_mip=0):
-    if arr.ndim == 4:
+def output_cv(arr, path, resolution, layer_type, max_mip=0):
+    if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
     clean_path(path)
+    if path.startswith('gs://'):
+        cv_path = path
+    else:
+        cv_path = 'file://' + path
 
     tasks = []
-    for rnd in range(arr.shape[0]):
-        arr_rnd = arr[rnd]
-        for downsample in range(max_mip + 1):
-            if downsample > 0:
-                chunksize = arr_rnd.chunksize
-                chunks = chunksize[:-2] + (chunksize[-2] // 2, chunksize[-1] // 2)
-                arr_downsample = arr_rnd.map_blocks(downscale, chunks=chunks, dtype=arr.dtype)
-                arr_downsample = arr_downsample.rechunk(chunksize)
-                task = to_cloudvolume_mip(arr_downsample.T, path, mip=downsample)
-                tasks.append(task)
-            else:
-                # Return maximum per-channel (axis=0)
-                rnd_min = arr_rnd.min(axis=(1, 2, 3))
-                rnd_max = arr_rnd.max(axis=(1, 2, 3))
+    for downsample in range(max_mip + 1):
+        if downsample > 0:
+            chunksize = arr.chunksize
+            chunks = chunksize[:-2] + (chunksize[-2] // 2, chunksize[-1] // 2)
+            arr = arr.map_blocks(downscale, chunks=chunks, dtype=arr.dtype)
+            arr = arr.rechunk(chunksize)
+            task = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False)
+            tasks.append(task)
+        else:
+            # Return maximum per-channel (axis=0)
+            rnd_min = arr.min(axis=(1, 2, 3))
+            rnd_max = arr.max(axis=(1, 2, 3))
 
-                def write_stats(path, stats_min, stats_max):
-                    stats = {'min': stats_min, 'max': stats_max}
-                    with open(os.path.join(path, 'stats'), 'w') as stats_file:
-                        json.dump(stats, stats_file, indent=4)
+            def write_stats(path, stats_min, stats_max):
+                stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
+                with sm_open(os.path.join(path, 'stats'), 'w') as stats_file:
+                    json.dump(stats, stats_file, indent=4)
 
-                stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
-                tasks.append(stats)
+            stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
+            tasks.append(stats)
 
-                task = cloudvolume.dask.to_cloudvolume(arr_rnd.T,
-                                                       path,
-                                                       np.flip(resolution),
-                                                       max_mip=max_mip,
-                                                       compute=False,
-                                                       compress=False)  # Compression screws up threading/GIL
-                tasks.append(task)
+            task = cloudvolume.dask.to_cloudvolume(arr.T,
+                                                   cv_path,
+                                                   resolution=np.flip(resolution),
+                                                   layer_type=layer_type,
+                                                   max_mip=max_mip,
+                                                   compute=False,
+                                                   compress=False)  # Compression screws up threading/GIL
+            tasks.append(task)
     return tasks
 
 
 def downscale(chunk):
     factor = (1, ) * (len(chunk.shape) - 2) + (2, 2)
-    return transform.downscale_local_mean(chunk, factor)
+    return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
 
 
 def to_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False):
