@@ -52,7 +52,6 @@ def ims_metadata(fname):
                 ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
                 extent = ext_max - ext_min
                 pixels = int(metadata.attrs[dim_name].tostring())
-                print((dim_name, extent, pixels))
                 shape.append(pixels)
                 resolution.append(round(1000 * extent / pixels))
 
@@ -124,10 +123,14 @@ def output_cv(arr, path, resolution, layer_type, max_mip=0):
         if downsample > 0:
             chunksize = arr.chunksize
             chunks = chunksize[:-2] + (chunksize[-2] // 2, chunksize[-1] // 2)
+            print(arr.dtype, arr.shape, chunksize, chunks)
             arr = arr.map_blocks(downscale, chunks=chunks, dtype=arr.dtype)
+            print(arr.dtype, arr.shape)
             arr = arr.rechunk(chunksize)
+            print(arr.dtype, arr.shape)
             task = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False)
             tasks.append(task)
+            print()
         else:
             # Return maximum per-channel (axis=0)
             rnd_min = arr.min(axis=(1, 2, 3))
