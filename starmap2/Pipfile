@@ -15,9 +15,15 @@ yapf = "*"
 
 [packages]
 cython = "*"
+cloudpickle = "*"
+cloud-volume = "*"
+cupy-cuda100 = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"
 edt = "*"
+flowdec = {extras = ["tf_gpu"], version="*"}
+fsspec = "*"
+gcsfs = "*"
 h5py = "*"
 mahotas = "*"
 numba = "*"
@@ -27,6 +33,9 @@ pyarrow = "*"
 scikit-image = "*"
 scipy = "*"
 tables = "*"
+tensorflow-gpu = "*"
+tinybrain = "*"
+trackpy = "*"
 zarr = "*"
 
 [requires]

@@ -1,0 +1,1 @@
+name = 'starmap2'
