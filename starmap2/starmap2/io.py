@@ -1,18 +1,10 @@
 """Routines for reading and writing data."""
 
 import glob
-import json
 import os
 import shutil
 
-import cloudvolume
-import cloudvolume.dask
-import dask
 import gcsfs
-import h5py
-import numpy as np
-from skimage import transform
-import zarr
 
 _GCS = None
 
@@ -42,130 +34,14 @@ def sm_join(path, *paths):
     return os.path.join(path, *paths)
 
 
-def ims_metadata(fname):
-    with sm_open(fname, 'rb') as afile:
-        with h5py.File(afile, 'r') as h5f:
-            resolution = []
-            shape = []
-            metadata = h5f['DataSetInfo/Image']
-            for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
-                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tostring())
-                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
-                extent = ext_max - ext_min
-                pixels = int(metadata.attrs[dim_name].tostring())
-                shape.append(pixels)
-                resolution.append(round(1000 * extent / pixels))
-
-            info = h5f['DataSetInfo']
-            num_channels = 0
-            while True:
-                if f'Channel {num_channels}' not in info:
-                    break
-                num_channels += 1
-
-            dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
-
-            return resolution, shape, num_channels, dtype
-
-
-def read_hdf5(fname, group, shape):
-    h5f = h5py.File(sm_open(fname, 'rb'), 'r')
-    arr = h5f.get(group)
-    return arr[:shape[0], :shape[1], :shape[2]]
-
-
-def output_zarr(arr, path, **kwargs):
-    shutil.rmtree(path, ignore_errors=True)
-    os.makedirs(path)
-    return arr.to_zarr(path, compute=False, **kwargs)
-
-
-def output_zarr_n5(arr, path, xy_downsamples=0, **kwargs):
-    if arr.ndim < 2:
-        raise ValueError('Require ndim >= 2')
-
-    shutil.rmtree(path, ignore_errors=True)
-    os.makedirs(path)
-
-    # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
-    # directories.  Untested if BigDataViewer will be able to read this format.  See:
-    # https://github.com/bigdataviewer/bigdataviewer-core/blob/master/BDV%20N5%20format.md
-    # NOTE: This is in xyzc format, even though the rest of the code is in czyx.  I learned
-    # this by looking at the attributes.json created by the Zarr N5Store library in the
-    # ``to_zarr`` call below.
-    factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(xy_downsamples + 1)]
-    attributes = {'downsamplingFactors': factors, 'dataType': arr.dtype.name}
-    with open(os.path.join(path, 'attributes.json'), 'w') as attr_file:
-        json.dump(attributes, attr_file, indent=4)
-
-    tasks = []
-    for downsample in range(xy_downsamples + 1):
-        store_path = os.path.join(path, 's%s' % downsample)
-        store = zarr.N5Store(store_path)
-        if downsample > 0:
-            arr = downscale_array(arr)
-        tasks_downsample = arr.to_zarr(store, compute=False, **kwargs)
-        tasks.append(tasks_downsample)
-    return tasks
-
-
-def output_cv(arr, path, resolution, layer_type, max_mip=0):
-    if arr.ndim != 4:
-        raise ValueError('Expecting ndim == 4, czyx')
-
-    shutil.rmtree(path, ignore_errors=True)
-    os.makedirs(path)
-
+def sm_makedirs(path, exist_ok=False):
     if path.startswith('gs://'):
-        cv_path = path
+        gcs().makedirs(path, exist_ok)
     else:
-        cv_path = 'file://' + path
-
-    tasks = []
-    for downsample in range(max_mip + 1):
-        if downsample == 0:
-
-            def write_stats(path, stats_min, stats_max):
-                stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
-                with sm_open(os.path.join(path, 'stats'), 'w') as stats_file:
-                    json.dump(stats, stats_file, indent=4)
-
-            # Return maximum per-channel (axis=0)
-            rnd_min = arr.min(axis=(1, 2, 3))
-            rnd_max = arr.max(axis=(1, 2, 3))
-            task_stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
-            tasks.append(task_stats)
-
-            task_downsample = cloudvolume.dask.to_cloudvolume(arr.T,
-                                                              cv_path,
-                                                              resolution=np.flip(resolution),
-                                                              layer_type=layer_type,
-                                                              max_mip=max_mip,
-                                                              compute=False,
-                                                              compress=False)
-        else:
-            arr = downscale_array(arr)
-            task_downsample = to_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False, compress=False)
-        tasks.append(task_downsample)
-    return tasks
+        os.makedirs(path, exist_ok)
 
 
-def downscale_array(arr):
-    chunksize = arr.chunksize
-    updated_chunks = downscale_chunks(arr.chunks)
-    return arr.map_blocks(downscale, chunks=updated_chunks, dtype=arr.dtype).rechunk(chunksize)
-
-
-def downscale_chunks(chunks):
-    half = lambda c: tuple(v // 2 for v in c)
-    return chunks[:-2] + tuple((half(chunks[-2]), half(chunks[-1])))
-
-
-def downscale(chunk):
-    factor = (1, ) * (len(chunk.shape) - 2) + (2, 2)
-    return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
-
-
-def to_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=True):
-    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
-    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
+def sm_rmtree(path, ignore_errors):
+    if path.startswith('gs://'):
+        return gcs().rm(path, recursive=True)
+    shutil.rmtree(path, ignore_errors)
