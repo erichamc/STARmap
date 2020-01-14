@@ -7,7 +7,7 @@ scheduler:
   image:
     repository: "daskdev/dask"
     tag: 2.9.0
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
     # See https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
     pullSecrets:
     #  - name: regcred
@@ -43,12 +43,14 @@ webUI:
 worker_cpu:
   name: worker-cpu
   image:
-    repository: "gcr.io/starmap-251322/starmap:v1"
-    tag: 2.9.0
-    pullPolicy: IfNotPresent
+#    repository: "daskdev/dask"
+#    tag: 2.9.0
+    repository: "gcr.io/starmap-251322/smtest"
+    tag: "v1"
+    pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 3
+  replicas: 2
   env:
   resources:
     limits:
@@ -66,13 +68,15 @@ worker_cpu:
 worker_gpu:
   name: worker-gpu
   image:
-    repository: "gcr.io/starmap-251322/starmap:v1"
-    tag: 2.9.0
-    pullPolicy: IfNotPresent
+#    repository: "daskdev/dask"
+#    tag: 2.9.0
+    repository: "gcr.io/starmap-251322/smtest"
+    tag: "v1"
+    pullPolicy: Always
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 3
+  replicas: 1
   env:
   resources:
     limits:
@@ -89,39 +93,13 @@ worker_gpu:
   affinity: {}
   port: ""
 
-worker_cpu_gpu_disk:
-  name: worker-cpu-gpu-disk
-  image:
-    repository: "gcr.io/starmap-251322/starmap:v1"
-    tag: 2.9.0
-    pullPolicy: IfNotPresent
-    # dask_worker: "dask-cuda-worker"
-    dask_worker: "dask-worker"
-    pullSecrets:
-  replicas: 3
-  env:
-  resources:
-    limits:
-      cpu: 16
-      memory: 104G
-      nvidia.com/gpu: 1
-    requests:
-      cpu: 16
-      memory: 104G
-      nvidia.com/gpu: 1
-  tolerations: []
-  nodeSelector:
-    worker: cpu_gpu_disk
-  affinity: {}
-  port: ""
-
 jupyter:
   name: jupyter
   enabled: true
   image:
     repository: "daskdev/dask-notebook"
     tag: 2.9.0
-    pullPolicy: IfNotPresent
+    pullPolicy: Always
     pullSecrets:
     #  - name: regcred
   replicas: 1

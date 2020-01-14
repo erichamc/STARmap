@@ -33,8 +33,6 @@ spec:
           args:
             - {{ .Values.worker_cpu.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
-            - --nthreads
-            - {{ .Values.worker_cpu.resources.limits.cpu | quote }}
             - --memory-limit
             - {{ .Values.worker_cpu.resources.limits.memory | quote }}
             - --no-dashboard
