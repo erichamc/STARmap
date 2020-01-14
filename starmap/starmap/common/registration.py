@@ -125,6 +125,23 @@ def equalize(data, chn_base):
     """For each round, equalize every channel's histogram to the base channel's histogram."""
     logging.info('Equalizing histograms')
 
+    result = np.empty(data.shape, dtype=data.dtype)
+    for rnd in range(data.shape[0]):
+        for chn in range(data.shape[1]):
+            logging.info(' -- rnd=%d, chn=%d', rnd, chn)
+            if chn == chn_base:
+                result[rnd, chn] = data[rnd, chn]
+            else:
+                result[rnd, chn] = exposure.match_histograms(data[rnd, chn], data[rnd, chn_base])
+
+    logging.info('Done equalizing histograms')
+    return result
+
+
+def equalize_parallel(data, chn_base, num_workers=1):
+    """For each round, equalize every channel's histogram to the base channel's histogram."""
+    logging.info('Equalizing histograms')
+
     # Parallel implementation, using dask arrays.
     def equalize_block(arr, block_id=None):
         chn = block_id[1]
@@ -142,11 +159,14 @@ def equalize(data, chn_base):
     result = data_eq_da.map_blocks(equalize_block, dtype=data.dtype)
 
     # Restrict workers so that memory does not blow up.
-    return result.compute(num_workers=4)
+    result = result.compute(num_workers=num_workers)
+    logging.info('Done equalizing histograms')
+    return result
 
 
 def chn_reg(data):
-    """Register all the rounds to round 0, calculatingeach channel independently."""
+    """Register all the rounds to round 0, calculating each channel independently."""
+    logging.info('Registering within channel')
     data_list = []
     data_shifted = np.zeros_like(data)
     data_shifted[0] = data[0]  # Register everything against round 0
@@ -175,7 +195,7 @@ def rnd_reg(data_shifted, chn_base):
         chn_base: index of channel to use as base to register all other channels against
 
     """
-    logging.info('Registering across channels')
+    logging.info('Registering with round')
     data_list = []
     data_fft_base = best_fft(data_shifted[chn_base])
     for chn in range(data_shifted.shape[0]):

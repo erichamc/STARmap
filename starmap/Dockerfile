@@ -81,7 +81,9 @@ RUN conda clean -tipsy \
     && rm -rf /opt/conda/pkgs
 
 # This should generate a thin docker layer with the up-to-date app code.
-COPY . /app/
-RUN pip install -e /app
+COPY . /starmap/
+RUN pip install -e /starmap
+
+WORKDIR /dask-worker
 
 ENTRYPOINT ["tini", "--"]

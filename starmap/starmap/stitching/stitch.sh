@@ -9,11 +9,13 @@
 set -e  # Exit script whenever any command inside the script fails.
 set -x  # Output the command being run
 
-usage() { echo "Usage: $0 [xml_file] [merge_channel] [align_params]"; exit 1; }
-[ $# == 3 ] || usage
+usage() { echo "Usage: $0 [xml_file] [merge_channel] [align_params] [output_subdir]"; exit 1; }
+[ $# == 4 ] || usage
 xml_file="${1}"
 merge_channel="${2}"
 align_params="${3}"
+output_subdir="${4}"
+
 xml_orig=$(basename "${xml_file}")
 
 # Output files for the various stages of the stitching pipeline.
@@ -28,17 +30,20 @@ exectimes="${xml%.xml}_displcompute_exectimes"
 # Metadata from an image is necessary for the final step.
 mdata_fname=$(find * -maxdepth 1 -type f -regex "${xml_orig%.xml}_F0+.ims")
 
-# Terastitcher binaries must be run from the directory containing the data.
+# Creates an updated XML file.
+script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+
+# Executables are run from the directory containing the data.
+# (Required for terastitcher since filenames in XML do not have absolute paths.)
 cd "$(dirname ${xml_file})"
 
 # Final output
-#stitched_dest_parallel="${xml%.xml}_stitched_parallel"
-#mkdir -p "${stitched_dest_parallel}"
-stitched_img="${xml%.xml}_stitched.ims"
+mkdir -p "${output_subdir}"
 
-# Creates an updated XML file.
-script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+# Generate a corrected xml file
 python3 "${script_dir}/flip_xml.py" --input "${xml_orig}" --output="${xml}"
+#cp "${xml_orig}" "${xml}"
+exit 0
 
 echo "Step 1: import a volume into TeraStitcher and prepare it for processing."
 terastitcher \
@@ -53,7 +58,7 @@ terastitcher \
 
 echo "Step 2: compute pairwise stacks displacements."
 # --algorithm can be MIPNCC or PC
-terastitcher \
+USECUDA_X_NCC=1 /usr/local/cuda-10.0/bin/nvprof terastitcher \
     --displcompute \
     --noprogressbar \
     --projin="${xml_import}" \
@@ -91,30 +96,18 @@ terastitcher \
 echo "Step 6: merges tiles at different resolutions."
 # --algorithm can be NOBLEND SINBLEND STACKMARGIN
 
-# # Parallel output of a hierarchy of tiff files representing a 4-D tiling.
-# # Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
-# # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
-# mpirun \
-#     -n $(nproc) \
-#     --allow-run-as-root \
-#     python2 /usr/local/bin/paraconverter2.2.2.py \
-#     -s="${xml_placetiles}" \
-#     -d="${stitched_dest_parallel}" \
-#     --sfmt="TIFF (unstitched, 3D)" \
-#     --dfmt="TIFF (tiled, 4D)" \
-#     --height=4096 \
-#     --width=4096 \
-#     --depth=16
-
-# # Provide the name of the output directory to downstream processing scripts.
-# echo $(realpath "${stitched_dest_parallel}")
-teraconverter \
-    --noprogressbar \
+# Parallel output of a hierarchy of tiff files representing a 4-D tiling.
+# Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
+# unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
+mpirun \
+    -n $(nproc) \
+    --allow-run-as-root \
+    python /usr/local/bin/Paraconverter2.3.3.py \
     -s="${xml_placetiles}" \
-    -d="${stitched_img}" \
+    -d="${output_subdir}" \
     --sfmt="TIFF (unstitched, 3D)" \
-    --dfmt="HDF5 (Imaris IMS)" \
-    --mdata_fname="${mdata_fname}" \
-    --clist=${merge_channel} \
-    --D0=10 \
-    --D1=15
+    --dfmt="TIFF (tiled, 4D)" \
+    --height=2048 \
+    --width=2048 \
+    --depth=256 \
+    --fixed_tiling

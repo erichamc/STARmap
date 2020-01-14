@@ -1,0 +1,28 @@
+{%- for fov in range(zzz, zzz+1) %}
+apiVersion: v1
+kind: Pod
+metadata:
+  name: starmap-gpu-{{ fov }}
+spec:
+  containers:
+  - name: starmap-container
+    image: gcr.io/starmap-251322/starmap:v1
+    command: ["/bin/sh"]
+    args: ["-c", "python3 starmap/standalone/thin_section.py --fov {{fov}} --subdir=20200106_104500 --do_deconv --gcs"]
+    volumeMounts:
+    - mountPath: "/media/ssd/"
+      name: "media-ssd"
+    resources:
+      limits:
+#         cpu: "16"
+        nvidia.com/gpu: 1
+    imagePullPolicy: Always
+  volumes:
+  - name: "media-ssd"
+    hostPath:
+      path: "/mnt/disks/ssd0"
+  nodeSelector:
+    cloud.google.com/gke-local-ssd: "true"
+  restartPolicy: Never
+
+{%- endfor %}

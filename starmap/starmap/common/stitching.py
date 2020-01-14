@@ -1,5 +1,6 @@
 """Library for running methods to stitch tiles of images."""
 import logging
+import os
 
 import dask.array as da
 import dask.diagnostics as dd
@@ -34,7 +35,9 @@ def terastitch(xml_filename, alignment_channel, voxel_size_zyx_nm, path, dset_na
       dset_name: name of cloud volume dataset
       params: parameters to pass to the stitching algorithm
     """
-    stitched_dir = ims_stitch.terastitch(xml_filename, alignment_channel, params)
+    output_subdir = 'stitched'
+    ims_stitch.terastitch(xml_filename, alignment_channel, output_subdir, params)
+    stitched_dir = os.path.join(os.path.dirname(xml_filename), output_subdir)
     tiffs = os_lib.glob(os_lib.pathjoin(stitched_dir, '*', '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher')

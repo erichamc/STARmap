@@ -1,5 +1,6 @@
 import logging
 
+import numpy as np
 import pandas as pd
 from scipy import stats
 import trackpy as tp
@@ -17,7 +18,7 @@ def extract_features(data):
     logging.info('Extracting features')
     # Extract from round 0.  Extract each channel individually to avoid overcrowding.
     # TODO: parameterize
-    df_features = tp.batch(data[0],
+    df_features = tp.batch(data[0].astype(np.uint16),
                            diameter=(3, 5, 5),
                            processes='auto',
                            minmass=None,

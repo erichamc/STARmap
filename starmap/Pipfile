@@ -42,6 +42,7 @@ tinybrain = "*"
 trackpy = "*"
 zarr = "*"
 cloudpickle = "*"
+mpi4py = "*"
 
 [requires]
 python_version = "3.6"

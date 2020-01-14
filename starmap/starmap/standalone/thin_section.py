@@ -18,54 +18,63 @@ from starmap.common import featurization
 from starmap.common import io_lib
 from starmap.common import registration
 
+# EXPERIMENT = 'ofcthinretroA5'
+# ROUNDS = [
+#     '2020-01-03_08.48.07',
+#     '2020-01-03_15.50.59',
+#     '2020-01-03_22.55.03',
+#     '2020-01-04_05.59.24',
+#     '2020-01-04_13.03.11',
+
+#     #    '2020-01-05_10.10.30',
+# ]
+
+EXPERIMENT = 'thinretroA4'
+ROUNDS = [
+    '2019-10-18_16.09.49',
+    '2019-10-19_01.16.04',
+    '2019-10-19_10.21.38',
+    '2019-10-19_20.13.20',
+    '2019-10-20_15.16.39',
+    '2019-10-21_15.24.35',
+
+    # '2019-10-22_00.30.08',
+    # # '2019-10-22_09.37.14',
+]
+
 
 def run(fov, subdir, gcs, do_convert, do_deconvolve, do_register, do_featurize):
     if gcs:
         base_dir = f'/media/ssd/data/F{fov:03d}'
-        shutil.rmtree(base_dir, ignore_errors=True)
 
-        dataset_dir = f'{base_dir}/raw/thinretroA4'
+        dataset_dir = f'{base_dir}/raw/{EXPERIMENT}'
 
-        os.makedirs(base_dir)
+        os.makedirs(base_dir, exist_ok=True)
         if do_convert:
             os.makedirs(dataset_dir)
             subprocess.run([
-                'gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/thinretroA4/*_thinretroA4_F{fov:03d}.ims',
+                'gsutil', '-m', 'cp', '-r', f'gs://starmap-dev/data/raw/{EXPERIMENT}/*_{EXPERIMENT}_F{fov:03d}.ims',
                 dataset_dir
             ],
                            check=True)
-        if do_deconvolve:
-            subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/psf', base_dir], check=True)
+        subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/psf', base_dir], check=True)
         subprocess.run(['gsutil', '-m', 'cp', '-r', 'gs://starmap-dev/data/barcodes', base_dir], check=True)
 
         psf_dir = f'{base_dir}/psf'
         barcode_file = f'{base_dir}/barcodes/picky_ofc_merged204_5base_barcodes.csv'
-        output_dir = f'gs://starmap-dev/data/{subdir}/thinretroA4/F{fov:03d}'
+        output_dir = f'gs://starmap-dev/data/{subdir}/{EXPERIMENT}/F{fov:03d}'
     else:
-        dataset_dir = '/media/ssd/data/raw/thinretroA4'
+        dataset_dir = f'/media/ssd/data/raw/{EXPERIMENT}'
         psf_dir = '/media/ssd/data/psf'
         barcode_file = '/media/ssd/data/barcodes/picky_ofc_merged204_5base_barcodes.csv'
-        output_dir = f'/media/ssd/data/{subdir}/thinretroA4/F{fov:03d}'
+        output_dir = f'/media/ssd/data/{subdir}/{EXPERIMENT}/F{fov:03d}'
 
     _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize)
 
-    if gcs:
-        shutil.rmtree(base_dir)
-
 
 def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_deconvolve, do_register, do_featurize):
-    dataset = 'thinretroA4'
-    rounds = [
-        '2019-10-18_16.09.49',
-        '2019-10-19_01.16.04',
-        '2019-10-19_10.21.38',
-        '2019-10-19_20.13.20',
-        '2019-10-20_15.16.39',
-        '2019-10-21_15.24.35',
-
-        # '2019-10-22_00.30.08',
-        # # '2019-10-22_09.37.14',
-    ]
+    dataset = f'{EXPERIMENT}'
+    rounds = ROUNDS
     chn_base = 0
     deconvolve_iters = 20
     chn_to_dibase = {
@@ -84,6 +93,13 @@ def _run(fov, dataset_dir, psf_dir, barcode_file, output_dir, do_convert, do_dec
         data_psfs = da.from_zarr(os.path.join(output_dir, 'psfs')).compute()
 
     if do_deconvolve:
+        logging.info('data_shape=%s psf_shape=%s', data_raw.shape, data_psfs.shape)
+        psf_z_extra = data_psfs.shape[1] - data_raw.shape[2]
+        if psf_z_extra > 0:
+            logging.info('Trimming extra psf pixels: %d', psf_z_extra)
+            remove_start = psf_z_extra // 2
+            data_psfs = data_psfs[:, remove_start:remove_start + data_raw.shape[2]]
+
         data_deconv = deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs)
     elif do_register:
         data_deconv = da.from_zarr(os.path.join(output_dir, 'deconv')).compute()
@@ -168,19 +184,18 @@ def deconvolve_all(output_dir, deconvolve_iters, data_raw, data_psfs):
 
     logging.info('Writing deconvolution data.')
     task_deconv = write_zarr(output_dir, 'deconv', da.from_array(data_deconv, chunks=(1, 1, -1, 512, 512)))
-    dask.compute(task_deconv, num_workers=1)
+    dask.compute(task_deconv)
     logging.info('Deconvolution complete.')
     return data_deconv
 
 
 def register(output_dir, chn_base, data_deconv):
     logging.info('Starting registration')
-    df_chn, df_rnd, data_eq, data_reg = registration.register(data_deconv, chn_base)
+    df_chn, df_rnd, _, data_reg = registration.register(data_deconv, chn_base)
     logging.info('Writing registration output')
 
-    task_eq = write_zarr(output_dir, 'eq', da.from_array(data_eq, chunks=(1, -1, -1, 512, 512)))
     task_reg = write_zarr(output_dir, 'reg', da.from_array(data_reg, chunks=(1, -1, -1, 512, 512)))
-    dask.compute(task_eq, task_reg)
+    dask.compute(task_reg)
     logging.info('-- Done writing images')
 
     write_df(output_dir, 'chn', df_chn)

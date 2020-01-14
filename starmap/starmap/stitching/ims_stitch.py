@@ -7,7 +7,7 @@ import subprocess
 STITCH_BIN = 'stitch.sh'
 
 
-def terastitch(xml_filename, dapi_channel, params=None):
+def terastitch(xml_filename, dapi_channel, output_subdir, params=None):
     """Run Terastitcher using the XML data describing the data location and row/col layout."""
     logging.info('Stitching')
     if params is None:
@@ -22,11 +22,9 @@ def terastitch(xml_filename, dapi_channel, params=None):
     }
     stitch_param_str = ' '.join(f'--{k}={v}' for k, v in stitch_param_dict.items() if v is not None)
 
-    cmd = [stitch_bin, xml_filename, str(dapi_channel), stitch_param_str]
+    cmd = [stitch_bin, xml_filename, str(dapi_channel), stitch_param_str, output_subdir]
     for output_line in execute(cmd):
         print(output_line, end="")
-    stitched_local = output_line.strip()  # Final output of successful script is filename
-    return stitched_local
 
 
 def execute(cmd):
@@ -36,6 +34,6 @@ def execute(cmd):
         yield stdout_line
     popen.stdout.close()
     return_code = popen.wait()
-    print('Return code is ' + str(return_code))
+    logging.info('Return code is %d', return_code)
     if return_code:
         raise subprocess.CalledProcessError(return_code, cmd)
