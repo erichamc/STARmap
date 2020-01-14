@@ -1,0 +1,79 @@
+# Image for cluster workers running STARmap pipeline.
+# Based partly on the notebook image in
+#  - https://github.com/dask/dask-docker
+
+FROM jupyter/base-notebook:lab-1.2.1
+
+USER root
+
+RUN apt-get update \
+  && apt-get install -yq --no-install-recommends graphviz git gcc build-essential \
+  && apt-get clean \
+  && rm -rf /var/lib/apt/lists/*
+
+USER $NB_USER
+
+RUN conda install --yes \
+    -c conda-forge \
+    cython \
+    cytoolz \
+    dask==2.9.1 \
+    dask-image==0.2.0 \
+    fsspec \
+    gcsfs \
+    h5py \
+    jinja2 \
+    lz4 \
+    nomkl \
+    numba \
+    numpy==1.17.3 \
+    pandas==0.25.2 \
+    pyarrow \
+    python-blosc \
+    scikit-image==0.16.2 \
+    scipy==1.4.1 \
+    tini==0.18.0 \
+    trackpy \
+    zarr \
+    dask-labextension==1.0.3 \
+    ipywidgets \
+    python-graphviz
+
+RUN pip install \
+    cloud-volume \
+    cupy-cuda100 \
+    edt \
+    flowdec[tf_gpu] \
+    mahotas \
+    tables \
+    tensorflow-gpu \
+    tinybrain
+
+RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@1.0.1 \
+    && conda clean -tipsy \
+    && jupyter lab clean \
+    && jlpm cache clean \
+    && npm cache clean --force \
+    && find /opt/conda/ -type f,l -name '*.a' -delete \
+    && find /opt/conda/ -type f,l -name '*.pyc' -delete \
+    && find /opt/conda/ -type f,l -name '*.js.map' -delete \
+    && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
+    && rm -rf /opt/conda/pkgs
+
+USER root
+
+# Create the /opt/app directory, and assert that Jupyter's NB_UID/NB_GID values
+# haven't changed.
+RUN mkdir /opt/app \
+    && if [ "$NB_UID" != "1000" ] || [ "$NB_GID" != "100" ]; then \
+        echo "Jupyter's NB_UID/NB_GID changed, need to update the Dockerfile"; \
+        exit 1; \
+    fi
+
+USER $NB_USER
+
+COPY . /starmap2/
+RUN pip install /starmap2
+
+ENTRYPOINT ["tini", "--"]
+CMD ["start.sh", "jupyter", "lab"]

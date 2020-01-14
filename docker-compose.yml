@@ -1,10 +1,15 @@
 version: '3.7'
 
 services:
-  starmap:
-    build: ./starmap
-    image: gcr.io/starmap-251322/starmap:v1
+  starmap2:
+    build: ./starmap2
+    image: gcr.io/starmap-251322/starmap2:v1
 #    shm_size: '60gb'  # May be necessary for cloud-volume parallel upload, which uses shared-mem.
+  notebook:
+    build:
+      context: ./starmap2
+      dockerfile: Dockerfile.notebook
+    image: gcr.io/starmap-251322/notebook:v1
   frontend:
     build:
       context: ./
