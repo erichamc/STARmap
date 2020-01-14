@@ -24,7 +24,8 @@ def sm_open(fname, mode):
 
 def sm_glob(path, **kwargs):
     if path.startswith('gs://'):
-        return gcs().glob(path, **kwargs)
+        results = gcs().glob(path, **kwargs)
+        return ['gs://' + r for r in results]
     return glob.glob(path, **kwargs)
 
 

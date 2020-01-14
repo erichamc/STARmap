@@ -39,5 +39,5 @@ def read_round(prefix):
             delayed = dask.delayed(storage.read_hdf5)(filename, group, shape)
             arr = da.from_delayed(delayed, shape=shape, dtype=dtype)
             fov_data.append(arr)
-        fov_data_dct = {fov: da.stack(fov_data)}
+        fov_data_dct[fov] = da.stack(fov_data)
     return fov_data_dct, resolution
