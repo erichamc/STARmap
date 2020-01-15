@@ -21,7 +21,7 @@ cupy-cuda100 = "*"
 dask = {extras = ["array"],version = "*"}
 dask_image = "*"
 edt = "*"
-flowdec = {extras = ["tf_gpu"], version="*"}
+flowdec = {extras = ["tf_gpu"],version = "*"}
 fsspec = "*"
 gcsfs = "*"
 h5py = "*"
@@ -30,8 +30,10 @@ numba = "*"
 numpy = "*"
 pandas = "*"
 pyarrow = "*"
+pyopencl = "*"
 scikit-image = "*"
 scipy = "*"
+silx = {extras = ["all"],version = "*"}
 tables = "*"
 tensorflow-gpu = "*"
 tinybrain = "*"

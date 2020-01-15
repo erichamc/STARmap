@@ -86,9 +86,11 @@ RUN conda install --yes \
     numpy==1.17.3 \
     pandas==0.25.2 \
     pyarrow \
+    pyopencl==2019.1.2 \
     python-blosc \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
+    silx==0.12.0 \
     tini==0.18.0 \
     trackpy \
     zarr
