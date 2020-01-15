@@ -4,7 +4,7 @@
 #  - https://github.com/dask/dask-docker (base image, based on Miniconda3)
 
 # Based on Ubuntu linux distribution, but with nvidia and cuda libraries setup.
-FROM nvidia/cuda:10.0-cudnn7-runtime-ubuntu18.04
+FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
