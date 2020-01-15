@@ -1,33 +1,49 @@
 """Library for deconvolving large image stacks."""
 
 import logging
+import multiprocessing
 import time
 
 import dask.array as da
+from flowdec import restoration as fd_restoration  # pylint: disable=import-outside-toplevel
+from flowdec import data as fd_data  # pylint: disable=import-outside-toplevel
+import tensorflow as tf  # pylint: disable=import-outside-toplevel
 
 
-def deconvolve_stack(data, psfs, iters=20):
-    data_deconv = []
-    for data_rnd in data:
-        data_deconv_rnd = []
-        for chn, psf in enumerate(psfs):
-            psf_half_shape = (psf.shape[0] // 2, psf.shape[1] // 2, psf.shape[2] // 2)
-            data_chn = data_rnd[chn].rechunk((-1, 512, 512))
-            data_deconv_chn = data_chn.map_overlap(deconvolve_chunk, depth=psf_half_shape, psf=psf, iters=iters)
-            data_deconv_rnd.append(data_deconv_chn)
-        data_deconv.append(da.stack(data_deconv_rnd))
-    return da.stack(data_deconv)
+def deconvolve_stack(data, psfs, iters):
+    data = data.rechunk((1, -1, -1, 512, 512))
+    psf_half_shape = (0, 0) + tuple(s // 2 for s in psfs.shape[1:])
+    return data.map_overlap(deconvolve_chunk_in_process, depth=psf_half_shape, psfs=psfs, iters=iters, dtype=data.dtype)
 
 
-def deconvolve_chunk(chunk, psf, iters):
-    # Wait to load flowdec here, instead of globally, since it does a bunch of work on load.
-    # It is possibly we may not need to do deconvolution.
-    from flowdec import restoration as fd_restoration  # pylint: disable=import-outside-toplevel
-    from flowdec import data as fd_data  # pylint: disable=import-outside-toplevel
-    start = time.time()
+def deconvolve_chunk_in_process(chunk, psfs, iters):
+    with multiprocessing.Pool(1) as pool:
+        return pool.apply(deconvolve_chunk, (chunk, psfs, iters))
+
+
+def deconvolve_chunk(chunk, psfs, iters):
+    logging.info('shapes %s %s', chunk.shape, psfs.shape)
+    chunk_start = time.time()
+
+    session_config = tf.compat.v1.ConfigProto()
+    session_config.gpu_options.allow_growth = True
+    session_config.gpu_options.per_process_gpu_memory_fraction = 1.0
+
+    # Only create algo instance inside a process, otherwise TF will hold memory and blow up in size.
     algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
-    acq = fd_data.Acquisition(data=chunk, kernel=psf)
-    res = algo.run(acq, niter=iters)
-    end = time.time()
-    logging.info('...done in %.1f seconds', end - start)
-    return res.data
+
+    data = []
+    for chunk_rnd in chunk:
+        data_rnd = []
+        for chn, chunk_chn in enumerate(chunk_rnd):
+            start = time.time()
+            acq = fd_data.Acquisition(data=chunk_chn, kernel=psfs[chn])
+            res = algo.run(acq, niter=iters, session_config=session_config)
+            end = time.time()
+            logging.info('...channel done in %.1f seconds', end - start)
+            data_rnd.append(res.data.astype(chunk.dtype))
+        data.append(da.stack(data_rnd))
+
+    chunk_end = time.time()
+    logging.info('...chunk done in %.1f seconds', chunk_end - chunk_start)
+    return da.stack(data)
