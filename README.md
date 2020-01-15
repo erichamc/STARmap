@@ -303,6 +303,23 @@ and development hosts to access the data from within a browser.
 gsutil cors set cors-json-file.json gs://starmap-dev
 ```
 
+
+## How to run the notebook server directly.
+
+```bash
+docker run \
+   -p 8888:8888 \
+   -p 8787:8787 \
+   -v /media/ssd/data:/media/ssd/data \
+   --device /dev/nvidia0 \
+   --device /dev/nvidiactl \
+   --device /dev/nvidia-uvm \
+   -it \
+   gcr.io/starmap-251322/starmap_notebook:v1
+
+```
+
+
 ## Other pipeline options
 
 

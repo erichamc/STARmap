@@ -5,7 +5,7 @@
 scheduler:
   name: scheduler
   image:
-    repository: "gcr.io/starmap-251322/starmap2"
+    repository: "gcr.io/starmap-251322/starmap_worker"
     tag: "v1"
     pullPolicy: Always
     # See https://kubernetes.io/docs/tasks/configure-pod-container/pull-image-private-registry/
@@ -43,7 +43,7 @@ webUI:
 worker_cpu:
   name: worker-cpu
   image:
-    repository: "gcr.io/starmap-251322/starmap2"
+    repository: "gcr.io/starmap-251322/starmap_worker"
     tag: "v1"
     pullPolicy: Always
     dask_worker: "dask-worker"
@@ -66,7 +66,7 @@ worker_cpu:
 worker_gpu:
   name: worker-gpu
   image:
-    repository: "gcr.io/starmap-251322/starmap2"
+    repository: "gcr.io/starmap-251322/starmap_worker"
     tag: "v1"
     pullPolicy: Always
     # dask_worker: "dask-cuda-worker"
@@ -93,7 +93,7 @@ jupyter:
   name: jupyter
   enabled: true
   image:
-    repository: "gcr.io/starmap-251322/notebook"
+    repository: "gcr.io/starmap-251322/starmap_notebook"
     tag: "v1"
     pullPolicy: Always
     pullSecrets:

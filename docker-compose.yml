@@ -1,14 +1,40 @@
 version: '3.7'
 
 services:
-  starmap2:
-    build: ./starmap2
-    image: gcr.io/starmap-251322/starmap2:v1
-  notebook:
-    build:
-      context: ./starmap2
-      dockerfile: Dockerfile.notebook
-    image: gcr.io/starmap-251322/notebook:v1
   viewer:
     build: ./viewer
     image: gcr.io/starmap-251322/viewer:v1
+
+  miniconda:
+    build: ./images/miniconda
+    image: gcr.io/starmap-251322/miniconda:v1
+
+  dask_worker:
+    build: ./images/dask_worker
+    image: gcr.io/starmap-251322/dask_worker:v1
+  starmap_worker:
+    build:
+      context: ./
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        BASE_CONTAINER: gcr.io/starmap-251322/dask_worker:v1
+        PKG_USER: root
+    image: gcr.io/starmap-251322/starmap_worker:v1
+
+  jupyterlab:
+    build:
+      context: ./images/jupyterlab
+      args:
+        BASE_CONTAINER: nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
+    image: gcr.io/starmap-251322/jupyterlab:v1
+  dask_notebook:
+    build: ./images/dask_notebook
+    image: gcr.io/starmap-251322/dask_notebook:v1
+  starmap_notebook:
+    build:
+      context: ./
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        BASE_CONTAINER: gcr.io/starmap-251322/dask_notebook:v1
+        PKG_USER: jovyan
+    image: gcr.io/starmap-251322/starmap_notebook:v1
