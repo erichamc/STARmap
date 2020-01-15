@@ -73,10 +73,11 @@ RUN mkdir /opt/app \
         exit 1; \
     fi
 
-USER $NB_USER
+COPY . starmap2/
+RUN fix-permissions starmap2
 
-COPY . /starmap2/
-RUN pip install /starmap2
+USER $NB_USER
+RUN pip install -e starmap2
 
 ENTRYPOINT ["tini", "--"]
 CMD ["start.sh", "jupyter", "lab"]

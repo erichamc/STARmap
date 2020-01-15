@@ -16,7 +16,7 @@ setuptools.setup(
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.6',
-    # NOTE: Should be kept in sync with Pipfile
+    # NOTE: Should be kept in sync with Pipfile and Dockerfile
     install_requires=[
         'cloud-volume',
         'cupy-cuda100',
