@@ -69,7 +69,8 @@ RUN gsutil cp \
     gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
     /usr/local/bin
 
-# Install environment
+RUN conda install --yes tini==0.18.0
+
 RUN conda install --yes \
     -c conda-forge \
     cython \
@@ -91,18 +92,17 @@ RUN conda install --yes \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
     silx==0.12.0 \
-    tini==0.18.0 \
     trackpy \
     zarr
 
 RUN pip install \
-    cloud-volume \
-    cupy-cuda100 \
+    cloud-volume==1.4.0 \
+    cupy-cuda101 \
     edt \
-    flowdec[tf_gpu] \
+    flowdec[tf_gpu]==1.1.0 \
     mahotas \
     tables \
-    tensorflow-gpu \
+    tensorflow-gpu==2.1.0 \
     tinybrain
 
 # Cleanup conada
