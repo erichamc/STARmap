@@ -11,8 +11,8 @@ gcloud beta container node-pools create worker-cpu-pool \
     --scopes=storage-full \
     --num-nodes 1 \
     --enable-autoscaling \
-    --min-nodes 1 \
-    --max-nodes 5
+    --min-nodes 0 \
+    --max-nodes 20
 
 # Create single-CPU workers with GPUs.
 gcloud beta container node-pools create worker-gpu-pool \
@@ -22,8 +22,8 @@ gcloud beta container node-pools create worker-gpu-pool \
     --accelerator type=nvidia-tesla-t4,count=2 \
     --num-nodes 1 \
     --enable-autoscaling \
-    --min-nodes 1 \
-    --max-nodes 5
+    --min-nodes 0 \
+    --max-nodes 20
 
 # This daemonset will cause the GPU drivers to be installed on every node with a GPU.
 kubectl apply \
