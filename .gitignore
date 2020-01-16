@@ -106,3 +106,6 @@ venv.bak/
 # Virtual Studio
 .vscode/
 *.code-workspace
+
+# Dask temp files
+dask-worker-space

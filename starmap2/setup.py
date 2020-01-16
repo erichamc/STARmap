@@ -21,7 +21,7 @@ setuptools.setup(
         'cloud-volume==1.4.0',
         'cupy-cuda101',
         'cython',
-        'dask[array]==2.9.1',
+        'dask[complete]==2.9.1',
         'dask_image==0.2.0',
         'edt',
         'flowdec[tf_gpu]==1.1.0',

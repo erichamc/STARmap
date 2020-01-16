@@ -37,9 +37,9 @@ def sm_join(path, *paths):
 
 def sm_makedirs(path, exist_ok=False):
     if path.startswith('gs://'):
-        gcs().makedirs(path, exist_ok)
+        gcs().makedirs(path, exist_ok=exist_ok)
     else:
-        os.makedirs(path, exist_ok)
+        os.makedirs(path, exist_ok=exist_ok)
 
 
 def sm_rmtree(path, ignore_errors):

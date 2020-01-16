@@ -8,7 +8,7 @@ from . import storage
 
 
 def read_round(data_dir, dataset, round_name):
-    pattern = io.sm_join(data_dir, 'raw', dataset, round_name + 'F*.ims')
+    pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
     filenames = sorted(io.sm_glob(pattern))
     resolution, shape, num_channels, dtype = storage.ims_metadata(filenames[0])
     fov_data_dct = {}
