@@ -88,4 +88,4 @@ ARG FINAL_DIR
 WORKDIR $FINAL_DIR
 
 COPY starmap2 starmap2/
-RUN pip install -e starmap2
+RUN pip install ./starmap2

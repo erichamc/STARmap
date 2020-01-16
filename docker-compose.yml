@@ -5,9 +5,6 @@ services:
     build: ./viewer
     image: gcr.io/starmap-251322/viewer:v1
 
-  miniconda:
-    build: ./images/miniconda
-    image: gcr.io/starmap-251322/miniconda:v1
   dask_worker:
     build: ./images/dask_worker
     image: gcr.io/starmap-251322/dask_worker:v1
@@ -21,14 +18,11 @@ services:
         FINAL_DIR: /opt/app
     image: gcr.io/starmap-251322/starmap_worker:v1
 
-  jupyterlab:
+  dask_notebook:
     build:
-      context: ./images/jupyterlab
+      context: ./images/dask_notebook
       args:
         BASE_CONTAINER: nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
-    image: gcr.io/starmap-251322/jupyterlab:v1
-  dask_notebook:
-    build: ./images/dask_notebook
     image: gcr.io/starmap-251322/dask_notebook:v1
   starmap_notebook:
     build:

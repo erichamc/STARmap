@@ -37,7 +37,7 @@ setuptools.setup(
         'pyopencl==2019.1.2',
         'scikit-image==0.16.2',
         'scipy==1.4.1',
-        'silx[all]==0.12.0',
+        'silx==0.12.0',
         'tables',
         'tensorflow-gpu==2.1.0',
         'tinybrain',
