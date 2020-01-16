@@ -12,7 +12,7 @@ gcloud beta container node-pools create worker-cpu-pool \
     --num-nodes 1 \
     --enable-autoscaling \
     --min-nodes 1 \
-    --max-nodes 5 \
+    --max-nodes 5
 
 # Create single-CPU workers with GPUs.
 gcloud beta container node-pools create worker-gpu-pool \
@@ -29,26 +29,6 @@ gcloud beta container node-pools create worker-gpu-pool \
 kubectl apply \
     -f https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/nvidia-driver-installer/cos/daemonset-preloaded.yaml
 
-# Setup tiller account, which is what helm uses for communication.
-kubectl \
-    --namespace kube-system \
-    create serviceaccount tiller
-
-kubectl create clusterrolebinding tiller \
-    --clusterrole cluster-admin \
-    --serviceaccount=kube-system:tiller
-
-helm init --service-account tiller --wait
-
-# Security harden the helm/tiller deployment.
-kubectl patch deployment tiller-deploy \
-    --namespace=kube-system \
-    --type=json \
-    --patch='[{"op": "add", "path": "/spec/template/spec/containers/0/command", "value": ["/tiller", "--listen=localhost:44134"]}]'
-
-# Start up dask clustere pods: jupyter notebook, scheduler, and several worker podse
-helm install ./chart
-
-#kubectl autoscale pod worker-cpu --min=1 --max=5 --cpu-percent=50
-#kubectl autoscale pod worker-gpu --min=1 --max=5 --cpu-percent=50
-#kubectl autoscale pod worker-cpu-gpu-disk --min=1 --max=5 --cpu-percent=50
+# Start up dask clustere pods: jupyter notebook, scheduler, and several worker pods.
+# Use the recently released helm v3, as it requires much less setup than helm v2.
+helm install happy-panda ./chart
