@@ -38,7 +38,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None):
     if fov:
         name += f'-F{fov}'
 
-    if stage in {'raw', 'stitched'}:
+    if stage in {'raw', 'stitched', 'deconv'}:
         shader = Shader.MULTI_CHANNEL
     else:
         logging.warning('Using multi-channel shader for unrecognized stage: %s', stage)

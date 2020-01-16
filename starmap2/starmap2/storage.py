@@ -8,9 +8,27 @@ import dask.array as da
 import h5py
 import numpy as np
 from skimage import transform
+import skimage.io
 import zarr
 
 from . import io
+
+FIJI_PSF_FILE_LIST = [
+    'fiji/PSF-Channel0-809nm-64px.tif',
+    'fiji/PSF-Channel1-594nm-64px.tif',
+    'fiji/PSF-Channel2-685nm-64px.tif',
+    'fiji/PSF-Channel3-521nm-64px.tif',
+]
+
+
+def read_psfs(data_dir):
+    def read_tiff(basename):
+        path = io.sm_join(data_dir, 'psf', basename)
+        with io.sm_open(path, 'rb') as tiff_file:
+            return skimage.io.imread(tiff_file, plugin='tifffile')  # Plugin needed to read 3-d data properly.
+
+    # TIFF data is returned in zyx format
+    return np.stack([read_tiff(f) for f in FIJI_PSF_FILE_LIST])
 
 
 def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
