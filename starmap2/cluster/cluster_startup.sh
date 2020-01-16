@@ -8,15 +8,17 @@ gcloud beta container node-pools delete default-pool
 gcloud beta container node-pools create worker-cpu-pool \
     --node-labels worker=cpu \
     --machine-type n1-highmem-16 \
+    --scopes=storage-full \
     --num-nodes 1 \
     --enable-autoscaling \
     --min-nodes 1 \
-    --max-nodes 5
+    --max-nodes 5 \
 
 # Create single-CPU workers with GPUs.
 gcloud beta container node-pools create worker-gpu-pool \
     --node-labels worker=gpu \
     --machine-type n1-highmem-2 \
+    --scopes=storage-full \
     --accelerator type=nvidia-tesla-t4,count=2 \
     --num-nodes 1 \
     --enable-autoscaling \
