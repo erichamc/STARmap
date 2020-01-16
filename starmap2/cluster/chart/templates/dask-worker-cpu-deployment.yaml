@@ -36,6 +36,7 @@ spec:
             - --memory-limit
             - {{ .Values.worker_cpu.resources.limits.memory | quote }}
             - --no-dashboard
+            - --no-nanny
           {{- if .Values.worker_cpu.port }}
             - --worker-port
             - {{ .Values.worker_cpu.port | quote }}

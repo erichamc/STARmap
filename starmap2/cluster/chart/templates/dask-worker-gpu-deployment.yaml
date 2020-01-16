@@ -36,6 +36,7 @@ spec:
             - --memory-limit
             - {{ .Values.worker_gpu.resources.limits.memory | quote }}
             - --no-dashboard
+            - --no-nanny
             - --resources
             - GPU=1
           {{- if .Values.worker_gpu.port }}

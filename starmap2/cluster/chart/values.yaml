@@ -58,8 +58,7 @@ worker_cpu:
       cpu: 1
       memory: 6.5G
   tolerations: []
-  nodeSelector:
-    worker: cpu
+  nodeSelector: {}
   affinity: {}
   port: ""
 

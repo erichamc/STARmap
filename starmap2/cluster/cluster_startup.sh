@@ -19,7 +19,7 @@ gcloud beta container node-pools create worker-gpu-pool \
     --node-labels worker=gpu \
     --machine-type n1-highmem-2 \
     --scopes=storage-full \
-    --accelerator type=nvidia-tesla-t4,count=2 \
+    --accelerator type=nvidia-tesla-v100,count=2 \
     --num-nodes 1 \
     --enable-autoscaling \
     --min-nodes 0 \
