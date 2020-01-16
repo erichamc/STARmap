@@ -2,6 +2,7 @@ import json
 import os
 
 import cloudvolume
+import cloudvolume.dask
 import dask
 import h5py
 import numpy as np
