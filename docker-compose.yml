@@ -8,7 +8,6 @@ services:
   miniconda:
     build: ./images/miniconda
     image: gcr.io/starmap-251322/miniconda:v1
-
   dask_worker:
     build: ./images/dask_worker
     image: gcr.io/starmap-251322/dask_worker:v1
@@ -19,6 +18,7 @@ services:
       args:
         BASE_CONTAINER: gcr.io/starmap-251322/dask_worker:v1
         PKG_USER: root
+        FINAL_DIR: /opt/app
     image: gcr.io/starmap-251322/starmap_worker:v1
 
   jupyterlab:
@@ -37,4 +37,5 @@ services:
       args:
         BASE_CONTAINER: gcr.io/starmap-251322/dask_notebook:v1
         PKG_USER: jovyan
+        FINAL_DIR: /home/jovyan
     image: gcr.io/starmap-251322/starmap_notebook:v1

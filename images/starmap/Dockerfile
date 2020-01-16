@@ -45,6 +45,7 @@ RUN gsutil cp \
     gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
     /usr/local/bin
 
+ARG PKG_USER
 USER $PKG_USER
 
 RUN conda install --yes \
@@ -64,7 +65,7 @@ RUN conda install --yes \
     trackpy \
     zarr
 
-# Cleanup conada
+# Cleanup conda
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
@@ -83,7 +84,8 @@ RUN pip install \
     tinybrain
 
 # This should generate a thin docker layer with the up-to-date app code.
-WORKDIR $HOME
+ARG FINAL_DIR
+WORKDIR $FINAL_DIR
 
 COPY starmap2 starmap2/
 RUN pip install -e starmap2
