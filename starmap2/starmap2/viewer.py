@@ -1,10 +1,12 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
+import logging
 
 from enum import Enum
 import json
 from urllib import parse
 
 from . import io
+from . import storage
 
 # Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
@@ -12,24 +14,40 @@ COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
 class Shader(Enum):
     """Defines supported shader types."""
-    DEFAULT = 0
+    NONE = 0
     COLORMAP_JET = 1
     MULTI_CHANNEL = 2
     SINGLE_CHANNEL = 3
 
 
-def get_url(viewer_ip, layer_configs):
-    payload = create_payload(layer_configs)
+def get_url(viewer_ip, layer_configs, file_remap=None):
+    payload = create_payload(layer_configs, file_remap)
     return '%s/#!%s' % (viewer_ip, payload)
 
 
-def get_layer_config(data_dir, dataset, stage, round_name, fov):
-    path = io.sm_join(data_dir, 'processed', dataset, stage, round_name, f'F{fov}')
-    name = f'{dataset}-{stage}-{round_name}-F{fov}'
-    return {'name': name, 'path': path, 'shader': Shader.MULTI_CHANNEL}
+def get_layer_config_stage(data_dir, dataset, stage, rnds):
+    return [get_layer_config(data_dir, dataset, stage, rnd) for rnd in rnds]
 
 
-def create_payload(layers):
+def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None):
+    path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
+    path = io.sm_join(path, 'cv')
+    name = f'{dataset}-{stage}'
+    if rnd:
+        name += f'-R{rnd}'
+    if fov:
+        name += f'-F{fov}'
+
+    if stage in {'raw', 'stitched'}:
+        shader = Shader.MULTI_CHANNEL
+    else:
+        logging.warning('Using multi-channel shader for unrecognized stage: %s', stage)
+        shader = Shader.MULTI_CHANNEL
+
+    return {'name': name, 'path': path, 'shader': shader}
+
+
+def create_payload(layers, file_remap=None):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
@@ -43,6 +61,8 @@ def create_payload(layers):
         with io.sm_open(f'{path}/stats', 'r') as stats_file:
             stats = json.load(stats_file)
 
+        if file_remap:
+            path = path.replace(*file_remap)
         layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': info['type']}
         dtype_name = info['data_type']
         bound_list = list(zip(stats['min'], stats['max']))  # Per channel min and max

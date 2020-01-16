@@ -1,17 +1,42 @@
 """Stitching library."""
 
 import logging
+import re
+from xml.etree import ElementTree
 
 import dask.array as da
 import numpy as np
 from silx.opencl import sift
 
 
-def stitch_matrix(array_matrix, overlap, min_match=2):
+def extract_layout(terastitcher_xml):
+    """Return the layout of the fields as a 2d numpy matrix"""
+    root = ElementTree.fromstring(terastitcher_xml)
+    dims = root.find('dimensions')
+    ncols = int(dims.attrib['stack_columns'])
+    nrows = int(dims.attrib['stack_rows'])
+    nslices = int(dims.attrib['stack_slices'])
+    assert nslices == -1
+
+    matrix = np.full((nrows, ncols), None, dtype=object)
+
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        col = int(stack.attrib['COL'])
+        row = int(stack.attrib['ROW'])
+        img = stack.attrib['IMG_REGEX']
+        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+        field = int(field_search.group('field'))
+        matrix[row, col] = field
+    return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
+
+
+def stitch_matrix(array_matrix, stitch_channel, overlap, min_match=2):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
       array_matrix: A matrix of dask arrays, each of equal size.
+      stitch_channel: Channel to use for stitching
       overlap: Integer number of pixels representing the border of each image to find
                features within.
       min_match: Minimum number of features to require in a border region.  If less features
@@ -20,10 +45,15 @@ def stitch_matrix(array_matrix, overlap, min_match=2):
     Returns:
       dask array representing fully stitched image.
     """
+    if array_matrix.shape[0] != 1:
+        raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % array_matrix.shape)
 
-    _, y_shape, x_shape = array_matrix[0, 0, 0].shape
+    if array_matrix[0, 0, 0].ndim != 4:
+        raise ValueError('Stitching is done on 4-d matrices only (channel is required)')
 
-    coefficients, const_vec = register(array_matrix, overlap, min_match)
+    _, _, y_shape, x_shape = array_matrix[0, 0, 0].shape
+
+    coefficients, const_vec = register(array_matrix, stitch_channel, overlap, min_match)
 
     results = solve(coefficients, const_vec, array_matrix.shape)
     results = np.round(results).astype(np.int)
@@ -34,7 +64,7 @@ def stitch_matrix(array_matrix, overlap, min_match=2):
     return stitch_slices(array_matrix, y_slicing, x_slicing)
 
 
-def register(array_matrix, overlap, min_match):
+def register(array_matrix, stitch_channel, overlap, min_match):
     """Measure the overlap at each border between neighboring arrays in a 3-d matrix of arrays."""
     num_depth, num_row, num_col = array_matrix.shape
 
@@ -52,8 +82,8 @@ def register(array_matrix, overlap, min_match):
                     tgt_coords = np.copy(src_coords)
                     tgt_coords[dim] += 1
 
-                    src_img = array_matrix[tuple(src_coords)]
-                    tgt_img = array_matrix[tuple(tgt_coords)]
+                    src_img = array_matrix[tuple(src_coords)][stitch_channel]
+                    tgt_img = array_matrix[tuple(tgt_coords)][stitch_channel]
 
                     src_slices = [slice(None), slice(None), slice(None)]
                     src_slices[dim] = slice(-overlap, None)
@@ -68,8 +98,8 @@ def register(array_matrix, overlap, min_match):
                     # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
                     offset, num_match = calc_shift(src_img, tgt_img)
                     if num_match < min_match:
-                        logging.warning('Warning: low # matched keypoints for coords=%s dim=%s: %s', src_coords, dim,
-                                        num_match)
+                        logging.warning('Warning: low # matched keypoints for matrix coords=%s, dim=%s: %s', src_coords,
+                                        dim, num_match)
 
                     offset[dim] = -(overlap + offset[dim])
 
@@ -165,7 +195,7 @@ def stitch_slices(array_matrix, y_slicing, x_slicing):
             arr = array_matrix[depth, row, col]
             y_slice = y_slicing[row, col]
             x_slice = x_slicing[row, col]
-            data = arr[:, y_slice, x_slice]
+            data = arr[:, :, y_slice, x_slice]
             data_row.append(data)
         data_matrix.append(data_row)
     return da.block(data_matrix)

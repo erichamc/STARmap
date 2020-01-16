@@ -7,6 +7,11 @@ from . import io
 from . import storage
 
 
+def read_xml(data_dir, dataset, round_name):
+    fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
+    return io.sm_open(fname, 'r').read()
+
+
 def read_round(data_dir, dataset, round_name):
     pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
     filenames = sorted(io.sm_glob(pattern))

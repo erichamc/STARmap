@@ -4,6 +4,7 @@ import os
 import cloudvolume
 import cloudvolume.dask
 import dask
+import dask.array as da
 import h5py
 import numpy as np
 from skimage import transform
@@ -14,11 +15,17 @@ from . import io
 
 def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     path = io.sm_join(data_dir, 'processed', dataset, stage)
-    if rnd:
+    if rnd is not None:
         path = io.sm_join(path, f'R{rnd}')
-    if fov:
+    if fov is not None:
         path = io.sm_join(path, f'F{fov}')
     return path
+
+
+def read_dataset_zarr(data_dir, dataset, stage, rnd=None, fov=None):
+    path = dataset_path(data_dir, dataset, stage, rnd, fov)
+    zarr_path = io.sm_join(path, 'zarr')
+    return da.from_zarr(zarr_path)
 
 
 def write_dataset_zarr(arr, data_dir, dataset, stage, rnd=None, fov=None):
@@ -141,7 +148,8 @@ def downscale_array(arr):
 
 
 def downscale_chunks(chunks):
-    half = lambda c: tuple(v // 2 for v in c)
+    # (v - v//2) divides by two, rounding up.  This is what skimage.transform.downscale_local_mean does.
+    half = lambda c: tuple((v - v // 2) for v in c)
     return chunks[:-2] + tuple((half(chunks[-2]), half(chunks[-1])))
 
 
