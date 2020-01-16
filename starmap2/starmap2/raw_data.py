@@ -7,28 +7,9 @@ from . import io
 from . import storage
 
 
-def convert_round(data_dir, dataset, round_name, cv_downsamples=0):
-    ims_prefix = io.sm_join(data_dir, 'raw', dataset, round_name)
-    fov_data_dct, resolution = read_round(ims_prefix)
-
-    tasks = []
-    for fov, fov_data in fov_data_dct.items():
-        fov_name = f'F{fov}'
-
-        fov_data_zarr = fov_data.rechunk((-1, -1, 256, 256))
-        zarr_path = io.sm_join(data_dir, 'processed', dataset, 'raw_zarr', round_name, fov_name)
-        tasks_zarr = storage.write_zarr(fov_data_zarr, zarr_path)
-
-        fov_data_cv = fov_data.rechunk((-1, 32, 256, 256))
-        cv_path = io.sm_join(data_dir, 'processed', dataset, 'raw_cv', round_name, fov_name)
-        tasks_cv = storage.write_cv(fov_data_cv, cv_path, resolution, 'image', cv_downsamples)
-
-        tasks.append({'zarr': tasks_zarr, 'cv': tasks_cv})
-    return tasks
-
-
-def read_round(prefix):
-    filenames = sorted(io.sm_glob(prefix + '_F*.ims'))
+def read_round(data_dir, dataset, round_name):
+    pattern = io.sm_join(data_dir, 'raw', dataset, round_name + 'F*.ims')
+    filenames = sorted(io.sm_glob(pattern))
     resolution, shape, num_channels, dtype = storage.ims_metadata(filenames[0])
     fov_data_dct = {}
     for filename in filenames:
@@ -41,3 +22,12 @@ def read_round(prefix):
             fov_data.append(arr)
         fov_data_dct[fov] = da.stack(fov_data)
     return fov_data_dct, resolution
+
+
+def write_round(fov_data_dct, resolution, data_dir, dataset, rnd, cv_downsamples):
+    tasks = []
+    for fov, fov_data in fov_data_dct.items():
+        tasks_zarr = storage.write_dataset_zarr(fov_data, data_dir, dataset, 'raw', rnd, fov)
+        tasks_cv = storage.write_dataset_cv(fov_data, resolution, data_dir, dataset, 'raw', rnd, fov, cv_downsamples)
+        tasks.append({'zarr': tasks_zarr, 'cv': tasks_cv})
+    return tasks

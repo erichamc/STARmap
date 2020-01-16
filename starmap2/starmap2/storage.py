@@ -11,6 +11,41 @@ import zarr
 from . import io
 
 
+def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
+    path = io.sm_join(data_dir, 'processed', dataset, stage)
+    if rnd:
+        path = io.sm_join(path, f'R{rnd}')
+    if fov:
+        path = io.sm_join(path, f'F{fov}')
+    return path
+
+
+def write_dataset_zarr(arr, data_dir, dataset, stage, rnd=None, fov=None):
+    if arr.ndim == 5:
+        arr = arr.rechunk((1, -1, 32, 256, 256))
+    elif arr.ndim == 4:
+        arr = arr.rechunk((-1, 32, 256, 256))
+    elif arr.ndim == 3:
+        arr = arr.rechunk((32, 256, 256))
+    else:
+        raise ValueError('Not sure how to rechunk array for zarr storage with ndim=%s' % arr.ndim)
+    path = dataset_path(data_dir, dataset, stage, rnd, fov)
+    zarr_path = io.sm_join(path, 'zarr')
+    return write_zarr(arr, zarr_path)
+
+
+def write_dataset_cv(arr, resolution, data_dir, dataset, stage, rnd, fov=None, cv_downsamples=0):
+    if arr.ndim == 4:
+        arr = arr.rechunk((-1, 32, 256, 256))
+    elif arr.ndim == 3:
+        arr = arr.rechunk((32, 256, 256))
+    else:
+        raise ValueError('Not sure how to rechunk array for cloud-volume storage with ndim=%s' % arr.ndim)
+    path = dataset_path(data_dir, dataset, stage, rnd, fov)
+    cv_path = io.sm_join(path, 'cv')
+    return write_cv(arr, cv_path, resolution, 'image', cv_downsamples)
+
+
 def read_hdf5(fname, group, shape):
     h5f = h5py.File(io.sm_open(fname, 'rb'), 'r')
     arr = h5f.get(group)
