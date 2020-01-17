@@ -18,10 +18,10 @@ setuptools.setup(
     python_requires='>=3.6',
     # NOTE: Should be kept in sync with Pipfile and Dockerfile
     install_requires=[
-        'cloud-volume==1.4.0',
+        'cloud-volume>=1.4.0',
         'cupy-cuda101',
         'cython',
-        'dask[complete]==2.9.1',
+        'dask[complete]>=2.9.1',
         'dask_image==0.2.0',
         'edt',
         'flowdec[tf_gpu]==1.1.0',

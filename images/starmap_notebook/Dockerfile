@@ -1,16 +1,9 @@
-# Copied from
+# Combined from
 # https://github.com/jupyter/docker-stacks/blob/cd158647fb94f83a6e13cb0207c2ec1516453f89/base-notebook/Dockerfile
+# https://github.com/dask/dask-docker/blob/417a7ee6ce071052651ff3ff36c59e73ce5506b4/notebook/Dockerfile
 
-# Copyright (c) Jupyter Development Team.
-# Distributed under the terms of the Modified BSD License.
-
-# Ubuntu 18.04 (bionic) from 2019-10-29
-# https://github.com/tianon/docker-brew-ubuntu-core/commit/d4313e13366d24a97bd178db4450f63e221803f1
-# ARG BASE_CONTAINER=ubuntu:bionic-20191029@sha256:6e9f67fa63b0323e9a1e587fd71c561ba48a034504fb804fd26fd8800039835d
-# FROM $BASE_CONTAINER
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
-LABEL maintainer="Jupyter Project <jupyter@googlegroups.com>"
 ARG NB_USER="jovyan"
 ARG NB_UID="1000"
 ARG NB_GID="100"
@@ -20,16 +13,55 @@ USER root
 # Install all OS dependencies for notebook server that starts but lacks all
 # features (e.g., download as all possible file formats)
 ENV DEBIAN_FRONTEND noninteractive
-RUN apt-get update \
-    && apt-get install -yq --no-install-recommends \
+RUN apt-get update --fix-missing
+RUN apt-get upgrade -y
+RUN apt-get install -yq --no-install-recommends sudo
+RUN apt-get install -yq --no-install-recommends \
     wget \
     bzip2 \
-    ca-certificates \
+    ca-certificates
+RUN apt-get install -yq --no-install-recommends \
     sudo \
     locales \
     fonts-liberation \
     run-one \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*
+    graphviz \
+    git
+RUN apt-get install -yq --no-install-recommends \
+    apt-transport-https \
+    curl \
+    cuda-10-1 \
+    emacs \
+    libcudnn7-dev=7.6.5.32-1+cuda10.1 \
+    libnvinfer6=6.0.1-1+cuda10.1 \
+    libnvinfer-dev=6.0.1-1+cuda10.1 \
+    libnvinfer-plugin6=6.0.1-1+cuda10.1 \
+    libopenmpi-dev \
+    openmpi-bin \
+    ssh \
+    unzip
+RUN apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Google Cloud SDK
+WORKDIR /google_cloud_sdk
+RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | sudo tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
+RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
+RUN apt-get update && apt-get install -y google-cloud-sdk
+RUN apt-get clean
+
+# Install terastitcher
+WORKDIR /terastitcher
+RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.tar.gz .
+RUN tar -zxvf TeraStitcher-portable-1.11.10-Linux.tar.gz
+RUN mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
+    TeraStitcher-portable-1.11.10-Linux/teraconverter \
+    TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
+    /usr/local/bin
+RUN gsutil cp \
+    gs://starmap-prod/source_code/Paraconverter2.3.3.py \
+    gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
+    /usr/local/bin
 
 RUN echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && \
     locale-gen
@@ -45,9 +77,10 @@ ENV CONDA_DIR=/opt/conda \
     LANGUAGE=en_US.UTF-8
 ENV PATH=$CONDA_DIR/bin:$PATH \
     HOME=/home/$NB_USER
+ENV PATH /usr/local/bin:$PATH
 
 # Add a script that we will use to correct permissions after running certain commands
-ADD fix-permissions /usr/local/bin/fix-permissions
+ADD images/starmap_notebook/fix-permissions /usr/local/bin/fix-permissions
 RUN chmod a+rx /usr/local/bin/fix-permissions
 
 # Enable prompt color in the skeleton .bashrc before creating the default NB_USER
@@ -121,53 +154,51 @@ RUN conda install --quiet --yes \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
-EXPOSE 8888
-
-# Configure container startup
-ENTRYPOINT ["tini", "-g", "--"]
-CMD ["start-notebook.sh"]
-
-# Add local files as late as possible to avoid cache busting
-COPY start.sh /usr/local/bin/
-COPY start-notebook.sh /usr/local/bin/
-COPY start-singleuser.sh /usr/local/bin/
-COPY jupyter_notebook_config.py /etc/jupyter/
-
-# Fix permissions on /etc/jupyter as root
-USER root
-RUN fix-permissions /etc/jupyter/
-
-# Switch back to jovyan to avoid accidental container runs as root
-USER $NB_UID
-
-# Modified from
-# https://github.com/dask/dask-docker/blob/417a7ee6ce071052651ff3ff36c59e73ce5506b4/notebook/Dockerfile
-
-# FROM jupyter/base-notebook:lab-1.2.1
-
-USER root
-
-RUN apt-get update \
-    && apt-get install -yq --no-install-recommends graphviz git \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-USER $NB_USER
-
-RUN conda install --yes \
-    -c conda-forge \
+RUN conda install --yes -c conda-forge \
     python-blosc \
     cytoolz \
-    dask==2.9.1 \
+#    dask==2.9.1 \
     lz4 \
     nomkl \
     numpy==1.17.3 \
-    pandas==0.25.2 \
+    pandas==0.25.2
+RUN conda install --yes -c conda-forge \
+    cython \
+ #   dask-image==0.2.0 \
+    fsspec \
+    gcsfs \
+    h5py \
+    jinja2 \
+    numba \
+    pyarrow \
+    pyopencl==2019.1.2 \
+#    scikit-image==0.16.2 \
+    scipy==1.4.1 \
+    silx==0.12.0 \
+    trackpy \
+    zarr
+RUN conda install --yes -c conda-forge \
     ipywidgets \
     dask-labextension==1.0.3 \
-    python-graphviz \
-    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@1.0.1 \
-    && conda clean -tipsy \
+    python-graphviz
+
+RUN pip install \
+#    cloud-volume==1.4.0 \
+    cupy-cuda101 \
+    edt \
+    flowdec[tf_gpu]==1.1.0 \
+    mahotas \
+    tables \
+    tensorflow-gpu==2.1.0 \
+    tinybrain
+
+RUN pip install -e git+https://github.com/chrisroat/dask.git@zarr_delay_metadata#egg=dask
+RUN pip install dask-image==0.2.0 scikit-image
+RUN pip install -e git+https://github.com/chrisroat/cloud-volume.git@delay_metadata#egg=cloud-volume
+
+RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@1.0.1
+
+RUN conda clean -tipsy \
     && jupyter lab clean \
     && jlpm cache clean \
     && npm cache clean --force \
@@ -177,7 +208,17 @@ RUN conda install --yes \
     && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
     && rm -rf /opt/conda/pkgs
 
+EXPOSE 8888
+
+# Add local files as late as possible to avoid cache busting
+COPY images/starmap_notebook/start.sh /usr/local/bin/
+COPY images/starmap_notebook/start-notebook.sh /usr/local/bin/
+COPY images/starmap_notebook/start-singleuser.sh /usr/local/bin/
+COPY images/starmap_notebook/jupyter_notebook_config.py /etc/jupyter/
+
+# Fix permissions on /etc/jupyter as root
 USER root
+RUN fix-permissions /etc/jupyter/
 
 # Create the /opt/app directory, and assert that Jupyter's NB_UID/NB_GID values
 # haven't changed.
@@ -189,10 +230,12 @@ RUN mkdir /opt/app \
 
 # Copy over the example as NB_USER. Unfortuantely we can't use $NB_UID/$NB_GID
 # in the `--chown` statement, so we need to hardcode these values.
-COPY --chown=1000:100 examples/ /home/$NB_USER/examples
-# COPY prepare.sh /usr/bin/prepare.sh
+COPY --chown=1000:100 images/starmap_notebook/examples/ /home/$NB_USER/examples
 
-USER $NB_USER
+USER $NB_UID
+
+COPY starmap2 /starmap2/
+RUN pip install /starmap2
 
 ENTRYPOINT ["tini", "--"]
 CMD ["start.sh", "jupyter", "lab"]

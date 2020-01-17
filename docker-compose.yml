@@ -5,33 +5,19 @@ services:
 
   # Data viewer
   viewer:
-    build: ./viewer
     image: gcr.io/starmap-251322/viewer:v1
+    build: ./viewer
 
   # Worker image consists of a GPU-based dask worker with starmap layer applied.
-  dask_worker:
-    image: gcr.io/starmap-251322/dask_worker:v1
-    build: ./images/dask_worker
   starmap_worker:
     image: gcr.io/starmap-251322/starmap_worker:v1
     build:
       context: ./
-      dockerfile: ./images/starmap/Dockerfile
-      args:
-        BASE_CONTAINER: gcr.io/starmap-251322/dask_worker:v1
-        PKG_USER: root
-        FINAL_DIR: /opt/app
+      dockerfile: ./images/starmap_worker/Dockerfile
 
   # Notebook image consists of GPU-based dask notebook with starmap layer applied.
-  dask_notebook:
-    image: gcr.io/starmap-251322/dask_notebook:v1
-    build: ./images/dask_notebook
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:v1
     build:
       context: ./
-      dockerfile: ./images/starmap/Dockerfile
-      args:
-        BASE_CONTAINER: gcr.io/starmap-251322/dask_notebook:v1
-        PKG_USER: jovyan
-        FINAL_DIR: /home/jovyan
+      dockerfile: ./images/starmap_notebook/Dockerfile
