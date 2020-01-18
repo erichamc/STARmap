@@ -40,34 +40,36 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     return path
 
 
-def read_dataset_zarr(data_dir, dataset, stage, rnd=None, fov=None):
-    path = dataset_path(data_dir, dataset, stage, rnd, fov)
-    zarr_path = io.sm_join(path, 'zarr')
-    return da.from_zarr(zarr_path)
+def read_dataset_zarr(data_dir, dataset, stage):
+    base_path = dataset_path(data_dir, dataset, stage)
+    num_rounds = len(io.sm_listdir(base_path))
+    data_list = []
+    for rnd in range(num_rounds):
+        path = dataset_path(data_dir, dataset, stage, rnd)
+        zarr_path = io.sm_join(path, 'zarr')
+        data_list.append(da.from_zarr(zarr_path))
+    return data_list
 
 
-def write_dataset_zarr(arr, data_dir, dataset, stage, rnd=None, fov=None):
-    if arr.ndim == 5:
-        arr = arr.rechunk((1, -1, 32, 256, 256))
-    elif arr.ndim == 4:
-        arr = arr.rechunk((-1, 32, 256, 256))
-    elif arr.ndim == 3:
-        arr = arr.rechunk((32, 256, 256))
-    else:
-        raise ValueError('Not sure how to rechunk array for zarr storage with ndim=%s' % arr.ndim)
-    path = dataset_path(data_dir, dataset, stage, rnd, fov)
-    zarr_path = io.sm_join(path, 'zarr')
-    return write_zarr(arr, zarr_path)
+def write_dataset_zarr(arr_list, data_dir, dataset, stage):
+    tasks = []
+    for rnd, arr in enumerate(arr_list):
+        path = dataset_path(data_dir, dataset, stage, rnd)
+        zarr_path = io.sm_join(path, 'zarr')
+        tasks.append(write_zarr(arr, zarr_path))
+    return tasks
 
 
-def write_dataset_cv(arr, resolution, data_dir, dataset, stage, rnd, fov=None, cv_downsamples=0):
-    if arr.ndim == 4:
-        arr = arr.rechunk((-1, 32, 256, 256))
-    elif arr.ndim == 3:
-        arr = arr.rechunk((32, 256, 256))
-    else:
-        raise ValueError('Not sure how to rechunk array for cloud-volume storage with ndim=%s' % arr.ndim)
-    path = dataset_path(data_dir, dataset, stage, rnd, fov)
+def write_dataset_cv(arr_list, resolution, data_dir, dataset, stage, cv_downsamples=0):
+    tasks = []
+    for rnd, arr_rnd in enumerate(arr_list):
+        tasks_rnd = write_dataset_round_cv(arr_rnd, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
+        tasks.append(tasks_rnd)
+    return tasks
+
+
+def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples=0):
+    path = dataset_path(data_dir, dataset, stage, rnd)
     cv_path = io.sm_join(path, 'cv')
     return write_cv(arr, cv_path, resolution, 'image', cv_downsamples)
 
@@ -79,6 +81,16 @@ def read_hdf5(fname, group, shape):
 
 
 def write_zarr(arr, path, **kwargs):
+    if arr.ndim == 6:
+        arr = arr.rechunk((1, 1, -1, 32, 256, 256))
+    elif arr.ndim == 5:
+        arr = arr.rechunk((1, -1, 32, 256, 256))
+    elif arr.ndim == 4:
+        arr = arr.rechunk((-1, 32, 256, 256))
+    elif arr.ndim == 3:
+        arr = arr.rechunk((32, 256, 256))
+    else:
+        raise ValueError('Not sure how to rechunk array for zarr storage with ndim=%s' % arr.ndim)
     io.sm_rmtree(path, ignore_errors=True)
     io.sm_makedirs(path)
     return arr.to_zarr(path, compute=False, **kwargs)
@@ -117,6 +129,8 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
+    arr = arr.rechunk((-1, 32, 256, 256))
+
     io.sm_rmtree(path, ignore_errors=True)
     io.sm_makedirs(path)
 
@@ -134,7 +148,7 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
                 with io.sm_open(os.path.join(path, 'stats'), 'w') as stats_file:
                     json.dump(stats, stats_file, indent=4)
 
-            # Return maximum per-channel (axis=0)
+            # Return min and max per-channel (axis=0)
             rnd_min = arr.min(axis=(1, 2, 3))
             rnd_max = arr.max(axis=(1, 2, 3))
             task_stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)

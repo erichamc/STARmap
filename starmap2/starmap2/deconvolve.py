@@ -11,13 +11,17 @@ import tensorflow as tf
 
 
 def deconvolve_stack(data, psfs, iters):
-    if data.ndim != 5:
-        raise ValueError('Deconvolution is done on full 5-d stack (rczyx).  Provided shape: %s' % data.shape)
+    return [deconvolve_round(data_rnd, psfs, iters) for data_rnd in data]
+
+
+def deconvolve_round(data, psfs, iters):
+    if data.ndim != 4:
+        raise ValueError('Deconvolution needs 4-d data (czyx).  Provided shape: %s' % data.shape)
     if psfs.ndim != 4:
         raise ValueError('Deconvolution needs 4-d PSFs (czyx).  Provided shape: %s' % psfs.shape)
-    chunks = (1, -1, -1, 1024 - psfs.shape[2], 1024 - psfs.shape[3])
+    chunks = (-1, -1, 1024 - psfs.shape[2], 1024 - psfs.shape[3])
     data = data.rechunk(chunks)
-    psf_half_shape = (0, 0) + tuple(s // 2 for s in psfs.shape[1:])
+    psf_half_shape = (0, ) + tuple(s // 2 for s in psfs.shape[1:])
     return data.map_overlap(deconvolve_chunk_in_process, depth=psf_half_shape, psfs=psfs, iters=iters, dtype=data.dtype)
 
 
@@ -37,16 +41,13 @@ def deconvolve_chunk(chunk, psfs, iters):
     algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
 
     data = []
-    for chunk_rnd in chunk:
-        data_rnd = []
-        for chn, chunk_chn in enumerate(chunk_rnd):
-            start = time.time()
-            acq = fd_data.Acquisition(data=chunk_chn, kernel=psfs[chn])
-            res = algo.run(acq, niter=iters, session_config=session_config)
-            end = time.time()
-            logging.info('...channel done in %.1f seconds', end - start)
-            data_rnd.append(res.data.astype(chunk.dtype))
-        data.append(np.stack(data_rnd))
+    for chn, chunk_chn in enumerate(chunk):
+        start = time.time()
+        acq = fd_data.Acquisition(data=chunk_chn, kernel=psfs[chn])
+        res = algo.run(acq, niter=iters, session_config=session_config)
+        end = time.time()
+        logging.info('...channel done in %.1f seconds', end - start)
+        data.append(res.data.astype(chunk.dtype))
 
     chunk_end = time.time()
     logging.info('...chunk done in %.1f seconds', chunk_end - chunk_start)

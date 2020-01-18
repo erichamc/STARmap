@@ -4,6 +4,7 @@ import logging
 import re
 from xml.etree import ElementTree
 
+import dask
 import dask.array as da
 import numpy as np
 from silx.opencl import sift
@@ -18,7 +19,7 @@ def extract_layout(terastitcher_xml):
     nslices = int(dims.attrib['stack_slices'])
     assert nslices == -1
 
-    matrix = np.full((nrows, ncols), None, dtype=object)
+    matrix = np.full((nrows, ncols), -1, dtype=np.int)
 
     stacks = root.find('STACKS')
     for stack in stacks:
@@ -31,11 +32,12 @@ def extract_layout(terastitcher_xml):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def stitch_matrix(array_matrix, stitch_channel, overlap, min_match=2):
+def stitch_matrix(data, layout, stitch_channel, overlap, min_match=2):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
-      array_matrix: A matrix of dask arrays, each of equal size.
+      data: 5d data matrix with dimensions (fov, channel, z, y, x)
+      layout: A matrix of fov ids representing the fov spatial layout.
       stitch_channel: Channel to use for stitching
       overlap: Integer number of pixels representing the border of each image to find
                features within.
@@ -45,81 +47,87 @@ def stitch_matrix(array_matrix, stitch_channel, overlap, min_match=2):
     Returns:
       dask array representing fully stitched image.
     """
-    if array_matrix.shape[0] != 1:
-        raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % array_matrix.shape)
+    if layout.shape[0] != 1:
+        raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
 
-    if array_matrix[0, 0, 0].ndim != 4:
-        raise ValueError('Stitching is done on 4-d matrices only (channel is required)')
+    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match)
 
-    _, _, y_shape, x_shape = array_matrix[0, 0, 0].shape
-
-    coefficients, const_vec = register(array_matrix, stitch_channel, overlap, min_match)
-
-    results = solve(coefficients, const_vec, array_matrix.shape)
+    results = solve(coefficients, const_vec, layout.shape)
     results = np.round(results).astype(np.int)
+
+    _, _, _, y_shape, x_shape = data.shape
 
     y_slicing = get_slices(results[1][0].T, y_shape).T
     x_slicing = get_slices(results[2][0], x_shape)
 
-    return stitch_slices(array_matrix, y_slicing, x_slicing)
+    return stitch_slices(data, layout, y_slicing, x_slicing)
 
 
-def register(array_matrix, stitch_channel, overlap, min_match):
-    """Measure the overlap at each border between neighboring arrays in a 3-d matrix of arrays."""
-    num_depth, num_row, num_col = array_matrix.shape
+def register(data, layout, overlap, min_match):
+    """Find the offsets between every pair of neighboring FOV.
 
-    coefficients = []
-    const_vec = []
+    Args:
+      data: 4d data matrix with dimensions (fov, z, y, x)
+    """
+    num_depth, num_row, num_col = layout.shape
 
+    results = []
     for depth in range(num_depth):
         for row in range(num_row):
             for col in range(num_col):
                 src_coords = (depth, row, col)
-                for dim in range(array_matrix.ndim):
-                    if src_coords[dim] == array_matrix.shape[dim] - 1:
+                for dim in range(layout.ndim):
+                    if src_coords[dim] == layout.shape[dim] - 1:
                         continue
-
+                    # Target matrix is neighbor in `layout` in direction `dim`
                     tgt_coords = np.copy(src_coords)
                     tgt_coords[dim] += 1
+                    tgt_coords = tuple(tgt_coords)
 
-                    src_img = array_matrix[tuple(src_coords)][stitch_channel]
-                    tgt_img = array_matrix[tuple(tgt_coords)][stitch_channel]
+                    src_fov = layout[src_coords]
+                    tgt_fov = layout[tgt_coords]
 
-                    src_slices = [slice(None), slice(None), slice(None)]
-                    src_slices[dim] = slice(-overlap, None)
+                    src_slices = [src_fov, slice(None), slice(None), slice(None)]
+                    src_slices[dim + 1] = slice(-overlap, None)
 
-                    tgt_slices = [slice(None), slice(None), slice(None)]
-                    tgt_slices[dim] = slice(None, overlap)
+                    tgt_slices = [tgt_fov, slice(None), slice(None), slice(None)]
+                    tgt_slices[dim + 1] = slice(None, overlap)
 
-                    src_img = src_img[tuple(src_slices)].compute()
-                    tgt_img = tgt_img[tuple(tgt_slices)].compute()
+                    data_src = data[tuple(src_slices)]
+                    data_tgt = data[tuple(tgt_slices)]
 
-                    # NOTE(roat): Found that register_translation was biased depending on amount of overlap.
-                    # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
-                    offset, num_match = calc_shift(src_img, tgt_img)
-                    if num_match < min_match:
-                        logging.warning('Warning: low # matched keypoints for matrix coords=%s, dim=%s: %s', src_coords,
-                                        dim, num_match)
+                    # Note: this is delayed, and will be computed in the `dask.compute` call below.
+                    offset = register_fov(data_src, data_tgt, dim, overlap, min_match)
+                    results.append((src_coords, tgt_coords, offset))
 
-                    offset[dim] = -(overlap + offset[dim])
+    # Note that dask.compute returns a tuple, so the comma after results is necessary.
+    results, = dask.compute(results)
 
-                    src_index = calculate_index(src_coords, array_matrix.shape)
-                    tgt_index = calculate_index(tgt_coords, array_matrix.shape)
+    coefficients = np.zeros((layout.ndim, len(results), layout.size))
+    const_vec = np.zeros((layout.ndim, len(results)))
 
-                    coef = np.zeros((array_matrix.ndim, array_matrix.size))
-                    cvec = np.zeros(array_matrix.ndim)
+    for eq_num, (src_coords, tgt_coords, offset) in enumerate(results):
+        # These are 1-d unique indices into layout matrix elements.
+        src_index = calculate_index(src_coords, layout.shape)
+        tgt_index = calculate_index(tgt_coords, layout.shape)
 
-                    for offset_dim in range(array_matrix.ndim):
-                        coef[offset_dim, src_index] = -1
-                        coef[offset_dim, tgt_index] = 1
-                        cvec[offset_dim] = offset[offset_dim]
+        for offset_dim in range(layout.ndim):
+            coefficients[offset_dim, eq_num, src_index] = -1
+            coefficients[offset_dim, eq_num, tgt_index] = 1
+            const_vec[offset_dim, eq_num] = offset[offset_dim]
 
-                    coefficients.append(coef)
-                    const_vec.append(cvec)
-
-    coefficients = np.stack(coefficients, axis=1)
-    const_vec = np.stack(const_vec, axis=1)
     return coefficients, const_vec
+
+
+@dask.delayed
+def register_fov(src_img, tgt_img, dim, overlap, min_match=2):
+    # NOTE(roat): Found that register_translation was biased depending on amount of overlap.
+    # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
+    offset, num_match = calc_shift(src_img, tgt_img)
+    if num_match < min_match:
+        logging.warning('Warning: low # matched keypoints for matrix: %s', num_match)
+    offset[dim] = -(overlap + offset[dim])
+    return offset
 
 
 def calculate_index(coords, dims):
@@ -181,21 +189,32 @@ def get_slices(coords, num_pix):
     return np.stack(slices)
 
 
-def stitch_slices(array_matrix, y_slicing, x_slicing):
+def stitch_slices(data, layout, y_slicing, x_slicing):
     """Stitches an array of matrices together given a set y/x slices.
 
     Ignores the z-dimension.
+
+    Args:
+      data: 5d data matrix with dimensions (fov, channel, z, y, x)
     """
-    _, num_row, num_col = array_matrix.shape
+    if y_slicing.shape != x_slicing.shape:
+        raise ValueError('Slicing data has inconsistent shape: y=%s, x=%s' % (y_slicing.shape, x_slicing.shape))
+
+    if y_slicing.size != data.shape[0]:
+        raise ValueError('Slicing data not consistent with data shape: #slicings: %s, #fov=%s' % y_slicing.size,
+                         data.shape[0])
+
+    num_row, num_col = y_slicing.shape
+
     depth = 0
     data_matrix = []
     for row in range(num_row):
         data_row = []
         for col in range(num_col):
-            arr = array_matrix[depth, row, col]
+            fov = layout[depth, row, col]
             y_slice = y_slicing[row, col]
             x_slice = x_slicing[row, col]
-            data = arr[:, :, y_slice, x_slice]
-            data_row.append(data)
+            data_slice = data[fov, :, :, y_slice, x_slice]
+            data_row.append(data_slice)
         data_matrix.append(data_row)
     return da.block(data_matrix)

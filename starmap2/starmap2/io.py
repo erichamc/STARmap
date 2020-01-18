@@ -46,3 +46,9 @@ def sm_rmtree(path, ignore_errors):
     if path.startswith('gs://'):
         return gcs().rm(path, recursive=True)
     shutil.rmtree(path, ignore_errors)
+
+
+def sm_listdir(path):
+    if path.startswith('gs://'):
+        return gcs().listdir(path)
+    return os.listdir(path)
