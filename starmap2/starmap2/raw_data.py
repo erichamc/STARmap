@@ -4,7 +4,6 @@ import dask
 import dask.array as da
 
 from . import io
-from . import stitch
 from . import storage
 
 
