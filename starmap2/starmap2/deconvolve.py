@@ -15,7 +15,6 @@ def deconvolve_stack(data, psfs, iters, xy_size, xy_num):
 
 
 def deconvolve_round(data, psfs, iters, xy_size, xy_num):
-    logging.info('rnd')
     if data.ndim != 4:
         raise ValueError('Deconvolution needs 4-d data (czyx).  Provided shape: %s' % data.shape)
     if psfs.ndim != 4:
@@ -23,12 +22,14 @@ def deconvolve_round(data, psfs, iters, xy_size, xy_num):
 
     chunk_y = (xy_size - psfs.shape[2]) * xy_num
     chunk_x = (xy_size - psfs.shape[3]) * xy_num
-    chunks = (-1, -1, chunk_y, chunk_x)
+    chunks = (data.shape[0], data.shape[1], chunk_y, chunk_x)
+    logging.debug('chunks %s', chunks)
 
     data = data.rechunk(chunks)
-    psf_half_shape = (0, ) + tuple(s // 2 for s in psfs.shape[1:])
+    depth = (0, 0) + tuple(s // 2 for s in psfs.shape[1:])  # No depth in channel or z directions
+    logging.debug('depth %s', depth)
     return data.map_overlap(deconvolve_chunk_in_process,
-                            depth=psf_half_shape,
+                            depth=depth,
                             dtype=data.dtype,
                             psfs=psfs,
                             iters=iters,
@@ -41,6 +42,7 @@ def deconvolve_chunk_in_process(chunk, psfs, iters, xy_size):
 
 
 def deconvolve_chunk(chunk, psfs, iters, xy_size):
+    logging.info('Starting deconvolve_chunk with shape %s', chunk.shape)
     chunk_start = time.time()
 
     session_config = tf.compat.v1.ConfigProto()
@@ -48,51 +50,43 @@ def deconvolve_chunk(chunk, psfs, iters, xy_size):
     session_config.gpu_options.per_process_gpu_memory_fraction = 1.0
 
     # Only create algo instance inside a process, otherwise TF will hold memory and blow up in size.
-    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
+    # Use pad_mode='2357' as recommended in following issue.  Find it saves time, though not memory.
+    # https://github.com/hammerlab/flowdec/issues/29
+    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='2357').initialize()
 
-    data_deconv = np.zeros_like(chunk)
+    data_deconv = np.zeros(chunk.shape, dtype=chunk.dtype)
     depth_y = psfs.shape[2] // 2
     depth_x = psfs.shape[3] // 2
     step_y = xy_size - psfs.shape[2]
     step_x = xy_size - psfs.shape[3]
 
     for chn in range(chunk.shape[0]):
-        logging.info('chn: %s', chn)
-        for y in range(depth_y, chunk.shape[2], step_y):
-            ymin_pad = depth_y
-            ymin = y - ymin_pad
+        for y in range(0, chunk.shape[2] - psfs.shape[2], step_y):
+            ymin_chunk = y
+            ymax_chunk = min(y + xy_size, chunk.shape[2])
+            ymin_deconv = ymin_chunk + depth_y
+            ymax_deconv = ymax_chunk - depth_y
+            for x in range(0, chunk.shape[3] - psfs.shape[3], step_x):
+                xmin_chunk = x
+                xmax_chunk = min(x + xy_size, chunk.shape[3])
+                xmin_deconv = xmin_chunk + depth_x
+                xmax_deconv = xmax_chunk - depth_x
 
-            ymax_pad = -depth_y
-            ymax = y + step_y - ymax_pad
-            if ymax > chunk.shape[2]:
-                ymax = y + step_y
-                ymax_pad = None
+                chunk_inner = chunk[chn, :, ymin_chunk:ymax_chunk, xmin_chunk:xmax_chunk]
 
-            for x in range(depth_x, chunk.shape[3], step_x):
-
-                xmin_pad = depth_x
-                xmin = x - xmin_pad
-
-                xmax_pad = -depth_x
-                xmax = x + step_x - xmax_pad
-                if xmax > chunk.shape[3]:
-                    xmax = x + step_x
-                    xmax_pad = None
-
-                chunk_inner = chunk[chn, :, ymin:ymax, xmin:xmax]
+                logging.debug('chunk_inner: y=%s, x=%s', (ymin_chunk, ymax_chunk), (xmin_chunk, xmax_chunk))
+                logging.debug('data_deconv: y=%s, x=%s', (ymin_deconv, ymax_deconv), (xmin_deconv, xmax_deconv))
+                logging.debug('chunk_inner shape=%s', chunk_inner.shape)
 
                 deconv_start = time.time()
                 acq = fd_data.Acquisition(data=chunk_inner, kernel=psfs[chn])
                 res = algo.run(acq, niter=iters, session_config=session_config)
                 deconv_end = time.time()
-                logging.debug('chunk_inner: y=%s, x=%s', (ymin, ymax), (xmin, xmax))
-                logging.info('data_deconv: y=%s, x=%s', (y, y + step_y), (x, x + step_x))
-                logging.debug('result     : y=%s, x=%s', (ymin_pad, ymax_pad), (xmin_pad, xmax_pad))
-                logging.debug('chunk_inner shape=%s', chunk_inner.shape)
-                logging.info('...deconv done in %.1f seconds', deconv_end - deconv_start)
 
-                data_deconv[chn, :, y:y + step_y, x:x + step_x] = res.data[:, ymin_pad:ymax_pad, xmin_pad:xmax_pad]
+                logging.info('...deconv done in %.1f seconds', deconv_end - deconv_start)
+                result = res.data[:, depth_y:-depth_y, depth_x:-depth_x]
+                data_deconv[chn, :, ymin_deconv:ymax_deconv, xmin_deconv:xmax_deconv] = result.astype(data_deconv.dtype)
 
     chunk_end = time.time()
-    logging.debug('...chunk done in %.1f seconds', chunk_end - chunk_start)
+    logging.info('chunk done in %.1f seconds', chunk_end - chunk_start)
     return data_deconv
