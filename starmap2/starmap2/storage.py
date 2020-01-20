@@ -40,9 +40,10 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     return path
 
 
-def read_dataset_zarr(data_dir, dataset, stage):
+def read_dataset_zarr(data_dir, dataset, stage, num_rounds=None):
     base_path = dataset_path(data_dir, dataset, stage)
-    num_rounds = len(io.sm_listdir(base_path))
+    if num_rounds is None:
+        num_rounds = len(io.sm_listdir(base_path))
     data_list = []
     for rnd in range(num_rounds):
         path = dataset_path(data_dir, dataset, stage, rnd)
