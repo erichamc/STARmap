@@ -11,7 +11,7 @@ import tensorflow as tf
 
 
 def deconvolve_stack(data, psfs, iters, xy_size, xy_num):
-    return [deconvolve_round(data_rnd, psfs, iters, xy_size, xy_num) for data_rnd in data]
+    return {rnd: deconvolve_round(data_rnd, psfs, iters, xy_size, xy_num) for rnd, data_rnd in data.items()}
 
 
 def deconvolve_round(data, psfs, iters, xy_size, xy_num):
@@ -61,6 +61,10 @@ def deconvolve_chunk(chunk, psfs, iters, xy_size):
     step_x = xy_size - psfs.shape[3]
 
     for chn in range(chunk.shape[0]):
+        if chn >= psfs.shape[0]:
+            data_deconv[chn] = chunk[chn]
+            continue
+
         for y in range(0, chunk.shape[2] - psfs.shape[2], step_y):
             ymin_chunk = y
             ymax_chunk = min(y + xy_size, chunk.shape[2])

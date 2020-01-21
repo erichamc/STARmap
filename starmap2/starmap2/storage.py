@@ -40,31 +40,31 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     return path
 
 
-def read_dataset_zarr(data_dir, dataset, stage, num_rounds=None):
+def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
     base_path = dataset_path(data_dir, dataset, stage)
-    if num_rounds is None:
-        num_rounds = len(io.sm_listdir(base_path))
-    data_list = []
-    for rnd in range(num_rounds):
+    if rounds is None:
+        rounds = range(len(io.sm_listdir(base_path)))
+    data_dct = {}
+    for rnd in rounds:
         path = dataset_path(data_dir, dataset, stage, rnd)
         zarr_path = io.sm_join(path, 'zarr')
-        data_list.append(da.from_zarr(zarr_path))
-    return data_list
+        data_dct[rnd] = da.from_zarr(zarr_path)
+    return data_dct
 
 
-def write_dataset_zarr(arr_list, data_dir, dataset, stage):
+def write_dataset_zarr(arr_dct, data_dir, dataset, stage):
     tasks = []
-    for rnd, arr in enumerate(arr_list):
+    for rnd, arr in arr_dct.items():
         path = dataset_path(data_dir, dataset, stage, rnd)
         zarr_path = io.sm_join(path, 'zarr')
         tasks.append(write_zarr(arr, zarr_path))
     return tasks
 
 
-def write_dataset_cv(arr_list, resolution, data_dir, dataset, stage, cv_downsamples=0):
+def write_dataset_cv(arr_dct, resolution, data_dir, dataset, stage, cv_downsamples=0):
     tasks = []
-    for rnd, arr_rnd in enumerate(arr_list):
-        tasks_rnd = write_dataset_round_cv(arr_rnd, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
+    for rnd, arr in arr_dct.items():
+        tasks_rnd = write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
         tasks.append(tasks_rnd)
     return tasks
 
@@ -115,10 +115,7 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
-    if arr.chunksize[0] != arr.shape[0]:
-        raise ValueError('Channels dimension is not fully chunked together.  Channel chunksize=%s, channel shape=%s' %
-                         (arr.chunksize[0], arr.shape[0]))
-
+    arr = arr.rechunk((-1, 32, 1024, 1024))
     io.sm_rmtree(path, ignore_errors=True)
     io.sm_makedirs(path)
 
