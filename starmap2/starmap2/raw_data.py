@@ -25,10 +25,15 @@ def read_stack(data_dir, dataset, round_names):
 def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
     pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
     filenames = sorted(io.sm_glob(pattern))
-    return da.stack([read_fov(fname, shape, num_channels, dtype) for fname in filenames])
+    return da.stack([_read_fov(fname, shape, num_channels, dtype) for fname in filenames])
 
 
-def read_fov(filename, shape, num_channels, dtype):
+def read_fov(data_dir, dataset, shape, num_channels, dtype, round_name, fov_name):
+    filename = io.sm_join(data_dir, 'raw', dataset, round_name + '_' + fov_name + '.ims')
+    return _read_fov(filename, shape, num_channels, dtype)
+
+
+def _read_fov(filename, shape, num_channels, dtype):
     return da.stack([read_channel(filename, chn, shape, dtype) for chn in range(num_channels)])
 
 

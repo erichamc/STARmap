@@ -1,23 +1,19 @@
 #/bin/bash
 
-# Start up a cluster.  By default, it creates a node pool named default-pool, which we delete.
-gcloud beta container clusters create starmap
-gcloud beta container node-pools delete default-pool
-
-# Create workers with many CPUs for doing computations.
-gcloud beta container node-pools create worker-cpu-pool \
+# Start up a cluster with some highmem workers.
+gcloud beta container clusters create starmap \
     --node-labels worker=cpu \
-    --machine-type n1-highmem-16 \
-    --scopes=storage-full \
+    --machine-type n1-highmem-8 \
+    --scopes storage-full \
     --num-nodes 1 \
     --enable-autoscaling \
     --min-nodes 0 \
     --max-nodes 20
 
-# Create single-CPU workers with GPUs.
+# Create GPU workers.
 gcloud beta container node-pools create worker-gpu-pool \
     --node-labels worker=gpu \
-    --machine-type n1-highmem-2 \
+    --machine-type n1-highmem-8 \
     --scopes=storage-full \
     --accelerator type=nvidia-tesla-v100,count=2 \
     --num-nodes 1 \

@@ -82,27 +82,12 @@ def read_hdf5(fname, group, shape):
 
 
 def write_zarr(arr, path, **kwargs):
-    if arr.ndim == 6:
-        arr = arr.rechunk((1, 1, -1, 32, 256, 256))
-    elif arr.ndim == 5:
-        arr = arr.rechunk((1, -1, 32, 256, 256))
-    elif arr.ndim == 4:
-        arr = arr.rechunk((-1, 32, 256, 256))
-    elif arr.ndim == 3:
-        arr = arr.rechunk((32, 256, 256))
-    else:
-        raise ValueError('Not sure how to rechunk array for zarr storage with ndim=%s' % arr.ndim)
-    io.sm_rmtree(path, ignore_errors=True)
-    io.sm_makedirs(path)
-    return arr.to_zarr(path, compute=False, **kwargs)
+    return arr.to_zarr(path, compute=False, overwrite=True, **kwargs)
 
 
 def write_zarr_n5(arr, path, xy_downsamples=0, **kwargs):
     if arr.ndim < 2:
         raise ValueError('Require ndim >= 2')
-
-    io.sm_rmtree(path, ignore_errors=True)
-    io.sm_makedirs(path)
 
     # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
     # directories.  Untested if BigDataViewer will be able to read this format.  See:
@@ -121,7 +106,7 @@ def write_zarr_n5(arr, path, xy_downsamples=0, **kwargs):
         store = zarr.N5Store(store_path)
         if downsample > 0:
             arr = downscale_array(arr)
-        tasks_downsample = arr.to_zarr(store, compute=False, **kwargs)
+        tasks_downsample = arr.to_zarr(store, compute=False, overwrite=True, **kwargs)
         tasks.append(tasks_downsample)
     return tasks
 
@@ -130,7 +115,9 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
-    arr = arr.rechunk((-1, 32, 256, 256))
+    if arr.chunksize[0] != arr.shape[0]:
+        raise ValueError('Channels dimension is not fully chunked together.  Channel chunksize=%s, channel shape=%s' %
+                         (arr.chunksize[0], arr.shape[0]))
 
     io.sm_rmtree(path, ignore_errors=True)
     io.sm_makedirs(path)
@@ -155,23 +142,36 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
             task_stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
             tasks.append(task_stats)
 
-            task_downsample = cloudvolume.dask.to_cloudvolume(arr.T,
-                                                              cv_path,
-                                                              resolution=np.flip(resolution),
-                                                              layer_type=layer_type,
-                                                              max_mip=max_mip,
-                                                              compute=False,
-                                                              compress=False)
+            task_toplevel = cloudvolume.dask.to_cloudvolume(arr.T,
+                                                            cv_path,
+                                                            resolution=np.flip(resolution),
+                                                            layer_type=layer_type,
+                                                            max_mip=max_mip,
+                                                            compute=False,
+                                                            compress=False)
+            tasks.append(task_toplevel)
         else:
             arr = downscale_array(arr)
-            task_downsample = write_cloudvolume_mip(arr.T, cv_path, mip=downsample, compute=False, compress=False)
-        tasks.append(task_downsample)
+            task_downsample = write_cloudvolume_mip(arr.T,
+                                                    cv_path,
+                                                    mip=downsample,
+                                                    compute=False,
+                                                    compress=False,
+                                                    depends_on=task_toplevel)
+            tasks.append(task_downsample)
     return tasks
 
 
-def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=True):
-    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
+def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None, depends_on=None):
+    vol = dask.delayed(_create_cloudvolume)(vol_path, mip, compress, depends_on)
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
+
+
+def _create_cloudvolume(vol_path, mip, compress, unused_depends_on):
+    # depends_on is not used -- it's a fake dependency so that storage of downsampled data occurs
+    # only after full resolution data is stored.  The dependency is primarily on the info file, which
+    # is needed during write of the downsampled data.
+    return cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
 
 
 def downscale_array(arr):
