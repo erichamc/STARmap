@@ -13,6 +13,8 @@ def run(data_dir,
         dataset,
         round_names_dct,
         stitch_channels_dct,
+        client,
+        use_gpu_to_register,
         stitch_overlap=60,
         stitch_min_match=2,
         deconv_rounds=None,
@@ -56,7 +58,8 @@ def run(data_dir,
     for rnd, data_rnd in data_dct.items():
         logging.info('Solving stitching for round %s', rnd)
         stitch_channel = stitch_channels_dct[rnd]
-        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match)
+        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match,
+                                                 client, use_gpu_to_register)
         data_stitched[rnd] = data_stitched_rnd.rechunk((-1, -1, 1024, 1024))
         data_shape.append(data_stitched_rnd.shape[1:])
 

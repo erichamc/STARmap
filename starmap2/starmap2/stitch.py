@@ -32,7 +32,7 @@ def extract_layout(terastitcher_xml):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def stitch_matrix(data, layout, stitch_channel, overlap, min_match=2):
+def stitch_matrix(data, layout, stitch_channel, overlap, min_match, client, use_gpu):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
@@ -50,7 +50,7 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match=2):
     if layout.shape[0] != 1:
         raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
 
-    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match)
+    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match, client, use_gpu)
 
     results = solve(coefficients, const_vec, layout.shape)
     results = np.round(results).astype(np.int)
@@ -63,7 +63,7 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match=2):
     return stitch_slices(data, layout, y_slicing, x_slicing)
 
 
-def register(data, layout, overlap, min_match):
+def register(data, layout, overlap, min_match, client, use_gpu):
     """Find the offsets between every pair of neighboring FOV.
 
     Args:
@@ -97,11 +97,12 @@ def register(data, layout, overlap, min_match):
                     data_tgt = data[tuple(tgt_slices)]
 
                     # Note: this is delayed, and will be computed in the `dask.compute` call below.
-                    offset = register_fov(data_src, data_tgt, dim, overlap, min_match)
+                    offset = register_fov(data_src, data_tgt, dim, overlap, min_match, use_gpu)
                     results.append((src_coords, tgt_coords, offset))
 
     # Note that dask.compute returns a tuple, so the comma after results is necessary.
-    results, = dask.compute(results)
+    resources = {'GPU': 1} if use_gpu else None
+    results = [r.result() for r in client.compute(results, resources=resources)]
 
     coefficients = np.zeros((layout.ndim, len(results), layout.size))
     const_vec = np.zeros((layout.ndim, len(results)))
@@ -120,10 +121,10 @@ def register(data, layout, overlap, min_match):
 
 
 @dask.delayed
-def register_fov(src_img, tgt_img, dim, overlap, min_match=2):
+def register_fov(src_img, tgt_img, dim, overlap, min_match, use_gpu):
     # NOTE(roat): Found that register_translation was biased depending on amount of overlap.
     # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
-    offset, num_match = calc_shift(src_img, tgt_img)
+    offset, num_match = calc_shift(src_img, tgt_img, use_gpu)
     if num_match < min_match:
         logging.warning('Warning: low # matched keypoints for matrix: %s', num_match)
     offset[dim] = -(overlap + offset[dim])
@@ -135,8 +136,9 @@ def calculate_index(coords, dims):
     return coords[2] + dims[2] * (coords[1] + dims[1] * coords[0])
 
 
-def calc_shift(im1, im2, devicetype='GPU'):
+def calc_shift(im1, im2, use_gpu):
     """Return the median shift of SIFT features found in two overlapping images."""
+    devicetype = 'GPU' if use_gpu else 'CPU'
     im1 = im1.sum(axis=0)
     im2 = im2.sum(axis=0)
 
