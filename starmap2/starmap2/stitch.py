@@ -1,6 +1,7 @@
 """Stitching library."""
 
 import logging
+import multiprocessing
 import re
 from xml.etree import ElementTree
 
@@ -124,7 +125,7 @@ def register(data, layout, overlap, min_match, client, use_gpu):
 def register_fov(src_img, tgt_img, dim, overlap, min_match, use_gpu):
     # NOTE(roat): Found that register_translation was biased depending on amount of overlap.
     # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
-    offset, num_match = calc_shift(src_img, tgt_img, use_gpu)
+    offset, num_match = calc_shift_in_process(src_img, tgt_img, use_gpu)
     if num_match < min_match:
         logging.warning('Warning: low # matched keypoints for matrix: %s', num_match)
     offset[dim] = -(overlap + offset[dim])
@@ -136,9 +137,20 @@ def calculate_index(coords, dims):
     return coords[2] + dims[2] * (coords[1] + dims[1] * coords[0])
 
 
+def calc_shift_in_process(im1, im2, use_gpu):
+    with multiprocessing.Pool(1) as pool:
+        try:
+            return pool.apply(calc_shift, (im1, im2, use_gpu))
+        except Exception as err:
+            # pyopencl excetions are not pickle-able, so the raw error will be about that problem.
+            # Instead, convert to string and reraise so error is meaningful.
+            raise RuntimeError(str(err))
+
+
 def calc_shift(im1, im2, use_gpu):
     """Return the median shift of SIFT features found in two overlapping images."""
     devicetype = 'GPU' if use_gpu else 'CPU'
+    logging.info(devicetype)
     im1 = im1.sum(axis=0)
     im2 = im2.sum(axis=0)
 
