@@ -23,8 +23,12 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match):
     Returns:
       dask array representing fully stitched image.
     """
+    if layout.ndim != 3:
+        raise ValueError('Layout should be 3-d, but shape is %s' % layout.shape)
     if layout.shape[0] != 1:
         raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
+    if data.ndim != 5:
+        raise ValueError('Data should be 5-d (fov, channel, z, y, x), but shape is %s' % data.shape)
 
     coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match)
 
@@ -111,7 +115,7 @@ def calculate_index(coords, dims):
     return coords[2] + dims[2] * (coords[1] + dims[1] * coords[0])
 
 
-def calc_shift(img1_full, img2_full, step=5, skip_edges=10):
+def calc_shift(img1_full, img2_full, zstep=5, ratio_limit=0.7):
     """Return the median shift of SIFT features found in two overlapping images."""
     if img1_full.shape != img2_full.shape:
         raise ValueError('Shift calculation got images with different shapes: %s vs %s' %
@@ -123,9 +127,9 @@ def calc_shift(img1_full, img2_full, step=5, skip_edges=10):
     y_diff = []
     x_diff = []
 
-    for zlower in range(skip_edges, img1_full.shape[0] - skip_edges, step):
-        img1 = img1_full[zlower:zlower + step].sum(axis=0)
-        img2 = img2_full[zlower:zlower + step].sum(axis=0)
+    for zlower in range(img1_full.shape[0], zstep):
+        img1 = img1_full[zlower:zlower + zstep].sum(axis=0)
+        img2 = img2_full[zlower:zlower + zstep].sum(axis=0)
 
         # SIFT algo likes uint8, so normalize both images similarly.
         maxi = max(np.amax(img1), np.max(img2))
@@ -141,7 +145,7 @@ def calc_shift(img1_full, img2_full, step=5, skip_edges=10):
             if len(match_pair) != 2:
                 continue
             match0, match1 = match_pair
-            if match0.distance < 0.7 * match1.distance:
+            if match0.distance < ratio_limit * match1.distance:
                 x_diff.append(kp2[match0.trainIdx].pt[0] - kp1[match0.queryIdx].pt[0])
                 y_diff.append(kp2[match0.trainIdx].pt[1] - kp1[match0.queryIdx].pt[1])
 
