@@ -93,7 +93,6 @@ RUN conda install --yes -c conda-forge \
     pyopencl==2019.1.2 \
 #    scikit-image==0.16.2 \
     scipy==1.4.1 \
-    silx==0.12.0 \
     trackpy \
     zarr
 RUN conda clean -tipsy \
@@ -109,6 +108,7 @@ RUN pip install \
     edt \
     flowdec[tf_gpu]==1.1.0 \
     mahotas \
+    opencv-contrib-python-nonfree-headless \
     tables \
     tensorflow-gpu==2.1.0 \
     tinybrain

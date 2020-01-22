@@ -1,14 +1,13 @@
 """Stitching library."""
 
 import logging
-import multiprocessing
 import re
 from xml.etree import ElementTree
 
+import cv2
 import dask
 import dask.array as da
 import numpy as np
-from silx.opencl import sift
 
 
 def extract_layout(terastitcher_xml):
@@ -33,7 +32,7 @@ def extract_layout(terastitcher_xml):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def stitch_matrix(data, layout, stitch_channel, overlap, min_match, client, use_gpu):
+def stitch_matrix(data, layout, stitch_channel, overlap, min_match):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
@@ -51,7 +50,7 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match, client, use_
     if layout.shape[0] != 1:
         raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
 
-    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match, client, use_gpu)
+    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match)
 
     results = solve(coefficients, const_vec, layout.shape)
     results = np.round(results).astype(np.int)
@@ -64,7 +63,7 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match, client, use_
     return stitch_slices(data, layout, y_slicing, x_slicing)
 
 
-def register(data, layout, overlap, min_match, client, use_gpu):
+def register(data, layout, overlap, min_match):
     """Find the offsets between every pair of neighboring FOV.
 
     Args:
@@ -98,12 +97,11 @@ def register(data, layout, overlap, min_match, client, use_gpu):
                     data_tgt = data[tuple(tgt_slices)]
 
                     # Note: this is delayed, and will be computed in the `dask.compute` call below.
-                    offset = register_fov(data_src, data_tgt, dim, overlap, min_match, use_gpu)
+                    offset = register_fov(data_src, data_tgt, dim, overlap, min_match)
                     results.append((src_coords, tgt_coords, offset))
 
     # Note that dask.compute returns a tuple, so the comma after results is necessary.
-    resources = {'GPU': 1} if use_gpu else None
-    results = [r.result() for r in client.compute(results, resources=resources)]
+    results, = dask.compute(results)
 
     coefficients = np.zeros((layout.ndim, len(results), layout.size))
     const_vec = np.zeros((layout.ndim, len(results)))
@@ -122,10 +120,10 @@ def register(data, layout, overlap, min_match, client, use_gpu):
 
 
 @dask.delayed
-def register_fov(src_img, tgt_img, dim, overlap, min_match, use_gpu):
+def register_fov(src_img, tgt_img, dim, overlap, min_match):
     # NOTE(roat): Found that register_translation was biased depending on amount of overlap.
     # offset, _, _ = feature.register_translation(src_img, tgt_img, upsample_factor=upsample_factor)
-    offset, num_match = calc_shift_in_process(src_img, tgt_img, use_gpu)
+    offset, num_match = calc_shift(src_img, tgt_img)
     if num_match < min_match:
         logging.warning('Warning: low # matched keypoints for matrix: %s', num_match)
     offset[dim] = -(overlap + offset[dim])
@@ -137,32 +135,38 @@ def calculate_index(coords, dims):
     return coords[2] + dims[2] * (coords[1] + dims[1] * coords[0])
 
 
-def calc_shift_in_process(im1, im2, use_gpu):
-    with multiprocessing.Pool(1) as pool:
-        try:
-            return pool.apply(calc_shift, (im1, im2, use_gpu))
-        except Exception as err:
-            # pyopencl excetions are not pickle-able, so the raw error will be about that problem.
-            # Instead, convert to string and reraise so error is meaningful.
-            raise RuntimeError(str(err))
-
-
-def calc_shift(im1, im2, use_gpu):
+def calc_shift(img1_full, img2_full, step=5, skip_edges=10):
     """Return the median shift of SIFT features found in two overlapping images."""
-    devicetype = 'GPU' if use_gpu else 'CPU'
-    logging.info(devicetype)
-    im1 = im1.sum(axis=0)
-    im2 = im2.sum(axis=0)
+    if img1_full.shape != img2_full.shape:
+        raise ValueError('Shift calculation got images with different shapes: %s vs %s' %
+                         (img1_full.shape, img2_full.shape))
 
-    sift_ocl = sift.SiftPlan(shape=im1.shape, dtype=im1.dtype, devicetype=devicetype)
-    keypoints1 = sift_ocl.keypoints(im1)
-    keypoints2 = sift_ocl.keypoints(im2)
+    detector = cv2.xfeatures2d.SIFT_create()
+    matcher = cv2.BFMatcher_create()
 
-    match_plan = sift.MatchPlan(devicetype=devicetype)
-    match = match_plan.match(keypoints1, keypoints2)
-    #logging.info("Number of Keypoints with for image 1 : %i, For image 2 : %i, Matching keypoints: %i" %
-    #      (keypoints1.size, keypoints1.size, match.shape[0]))
-    return [0, np.median(match[:, 1].y - match[:, 0].y), np.median(match[:, 1].x - match[:, 0].x)], match.shape[0]
+    y_diff = []
+    x_diff = []
+
+    for zlower in range(skip_edges, img1_full.shape[0] - skip_edges, step):
+        img1 = img1_full[zlower:zlower + step].sum(axis=0)
+        img2 = img2_full[zlower:zlower + step].sum(axis=0)
+
+        # SIFT algo likes uint8, so normalize both images similarly.
+        maxi = max(np.amax(img1), np.max(img2))
+        img1 = (256 * (img1 / maxi)).astype(np.uint8)
+        img2 = (256 * (img2 / maxi)).astype(np.uint8)
+
+        kp1, des1 = detector.detectAndCompute(img1, None)
+        kp2, des2 = detector.detectAndCompute(img2, None)
+        matches = matcher.knnMatch(des1, des2, k=2)
+
+        # Ratio test as per Lowe's paper
+        for match0, match1 in matches:
+            if match0.distance < 0.7 * match1.distance:
+                x_diff.append(kp2[match0.trainIdx].pt[0] - kp1[match0.queryIdx].pt[0])
+                y_diff.append(kp2[match0.trainIdx].pt[1] - kp1[match0.queryIdx].pt[1])
+
+    return [0, np.median(y_diff), np.median(x_diff)], len(y_diff)
 
 
 def solve(coefficients, const_vec, shape):
@@ -213,10 +217,6 @@ def stitch_slices(data, layout, y_slicing, x_slicing):
     """
     if y_slicing.shape != x_slicing.shape:
         raise ValueError('Slicing data has inconsistent shape: y=%s, x=%s' % (y_slicing.shape, x_slicing.shape))
-
-    if y_slicing.size != data.shape[0]:
-        raise ValueError('Slicing data not consistent with data shape: #slicings: %s, #fov=%s' % y_slicing.size,
-                         data.shape[0])
 
     num_row, num_col = y_slicing.shape
 

@@ -13,21 +13,23 @@ def run(data_dir,
         dataset,
         round_names_dct,
         stitch_channels_dct,
-        client,
-        use_gpu_to_register,
         stitch_overlap=60,
         stitch_min_match=2,
         deconv_rounds=None,
         deconv_iters=20,
         deconv_xy_size=256,
         deconv_xy_num=4,
-        viz_downsamples=2):
+        viz_downsamples=2,
+        skip_cv=False,
+        zarr_tile_size=1024):
 
     logging.info('Reading raw')
     data_dct, resolution = raw_data.read_stack(data_dir, dataset, round_names_dct)
 
     def store2(data, viz, stage):
         tasks_zarr = storage.write_dataset_zarr(data, data_dir, dataset, stage)
+        if skip_cv:
+            return tasks_zarr, None
         tasks_cv = storage.write_dataset_cv(viz, resolution, data_dir, dataset, stage, cv_downsamples=viz_downsamples)
         return tasks_zarr, tasks_cv
 
@@ -35,7 +37,7 @@ def run(data_dir,
         return store2(data, data, stage)
 
     # Chunk all channels and z-slices together, in square xy tiles.
-    data_dct = {r: d.rechunk((1, -1, -1, 1024, 1024)) for r, d in data_dct.items()}
+    data_dct = {r: d.rechunk((1, -1, -1, zarr_tile_size, zarr_tile_size)) for r, d in data_dct.items()}
 
     # Get layout from one xml file.  (All layouts for all rounds should be the same.)
     logging.info('Extracting layout')
@@ -58,9 +60,8 @@ def run(data_dir,
     for rnd, data_rnd in data_dct.items():
         logging.info('Solving stitching for round %s', rnd)
         stitch_channel = stitch_channels_dct[rnd]
-        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match,
-                                                 client, use_gpu_to_register)
-        data_stitched[rnd] = data_stitched_rnd.rechunk((-1, -1, 1024, 1024))
+        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match)
+        data_stitched[rnd] = data_stitched_rnd.rechunk((-1, -1, zarr_tile_size, zarr_tile_size))
         data_shape.append(data_stitched_rnd.shape[1:])
 
     # Crop all rounds to the same shape.
