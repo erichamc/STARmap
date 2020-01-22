@@ -14,6 +14,7 @@ def run(data_dir,
         round_names_dct,
         layout,
         stitch_channels_dct,
+        stitch_zslice=None,
         stitch_overlap=60,
         stitch_min_match=2,
         deconv_rounds=None,
@@ -55,7 +56,8 @@ def run(data_dir,
     for rnd, data_rnd in data_dct.items():
         logging.info('Solving stitching for round %s', rnd)
         stitch_channel = stitch_channels_dct[rnd]
-        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match)
+        data_stitched_rnd = stitch.stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match,
+                                                 stitch_zslice)
         data_stitched[rnd] = data_stitched_rnd.rechunk((-1, -1, zarr_tile_size, zarr_tile_size))
         data_shape.append(data_stitched_rnd.shape[1:])
 

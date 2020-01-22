@@ -8,7 +8,7 @@ import dask.array as da
 import numpy as np
 
 
-def stitch_matrix(data, layout, stitch_channel, overlap, min_match):
+def stitch_matrix(data, layout, stitch_channel, overlap, min_match, zslice=slice(None)):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
@@ -30,7 +30,8 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match):
     if data.ndim != 5:
         raise ValueError('Data should be 5-d (fov, channel, z, y, x), but shape is %s' % data.shape)
 
-    coefficients, const_vec = register(data[:, stitch_channel], layout, overlap, min_match)
+    data_to_register = data[:, stitch_channel, zslice]
+    coefficients, const_vec = register(data_to_register, layout, overlap, min_match)
 
     results = solve(coefficients, const_vec, layout.shape)
     results = np.round(results).astype(np.int)
@@ -127,7 +128,7 @@ def calc_shift(img1_full, img2_full, zstep=5, ratio_limit=0.7):
     y_diff = []
     x_diff = []
 
-    for zlower in range(img1_full.shape[0], zstep):
+    for zlower in range(0, img1_full.shape[0], zstep):
         img1 = img1_full[zlower:zlower + zstep].sum(axis=0)
         img2 = img2_full[zlower:zlower + zstep].sum(axis=0)
 
