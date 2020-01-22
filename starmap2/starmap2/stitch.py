@@ -1,35 +1,11 @@
 """Stitching library."""
 
 import logging
-import re
-from xml.etree import ElementTree
 
 import cv2
 import dask
 import dask.array as da
 import numpy as np
-
-
-def extract_layout(terastitcher_xml):
-    """Return the layout of the fields as a 2d numpy matrix"""
-    root = ElementTree.fromstring(terastitcher_xml)
-    dims = root.find('dimensions')
-    ncols = int(dims.attrib['stack_columns'])
-    nrows = int(dims.attrib['stack_rows'])
-    nslices = int(dims.attrib['stack_slices'])
-    assert nslices == -1
-
-    matrix = np.full((nrows, ncols), -1, dtype=np.int)
-
-    stacks = root.find('STACKS')
-    for stack in stacks:
-        col = int(stack.attrib['COL'])
-        row = int(stack.attrib['ROW'])
-        img = stack.attrib['IMG_REGEX']
-        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field = int(field_search.group('field'))
-        matrix[row, col] = field
-    return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
 def stitch_matrix(data, layout, stitch_channel, overlap, min_match):
@@ -161,7 +137,10 @@ def calc_shift(img1_full, img2_full, step=5, skip_edges=10):
         matches = matcher.knnMatch(des1, des2, k=2)
 
         # Ratio test as per Lowe's paper
-        for match0, match1 in matches:
+        for match_pair in matches:
+            if len(match_pair) != 2:
+                continue
+            match0, match1 = match_pair
             if match0.distance < 0.7 * match1.distance:
                 x_diff.append(kp2[match0.trainIdx].pt[0] - kp1[match0.queryIdx].pt[0])
                 y_diff.append(kp2[match0.trainIdx].pt[1] - kp1[match0.queryIdx].pt[1])

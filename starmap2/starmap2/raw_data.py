@@ -1,10 +1,40 @@
 """Convert raw IMS files to parallelizable formats."""
 
+import re
+from xml.etree import ElementTree
 import dask
 import dask.array as da
+import numpy as np
 
 from . import io
 from . import storage
+
+
+def extract_layout(data_dir, dataset, round_name):
+    """Return the layout of the fovs as a 3d numpy matrix"""
+    xml_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
+    with io.sm_open(xml_fname, 'r') as xml_file:
+        xml = xml_file.read()
+    xml = read_xml(data_dir, dataset, round_name)
+
+    root = ElementTree.fromstring(xml)
+    dims = root.find('dimensions')
+    ncols = int(dims.attrib['stack_columns'])
+    nrows = int(dims.attrib['stack_rows'])
+    nslices = int(dims.attrib['stack_slices'])
+    assert nslices == -1
+
+    matrix = np.full((nrows, ncols), -1, dtype=np.int)
+
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        col = int(stack.attrib['COL'])
+        row = int(stack.attrib['ROW'])
+        img = stack.attrib['IMG_REGEX']
+        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+        field = int(field_search.group('field'))
+        matrix[row, col] = field
+    return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
 def read_xml(data_dir, dataset, round_name):

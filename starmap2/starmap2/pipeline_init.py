@@ -12,6 +12,7 @@ from starmap2 import stitch
 def run(data_dir,
         dataset,
         round_names_dct,
+        layout,
         stitch_channels_dct,
         stitch_overlap=60,
         stitch_min_match=2,
@@ -38,12 +39,6 @@ def run(data_dir,
 
     # Chunk all channels and z-slices together, in square xy tiles.
     data_dct = {r: d.rechunk((1, -1, -1, zarr_tile_size, zarr_tile_size)) for r, d in data_dct.items()}
-
-    # Get layout from one xml file.  (All layouts for all rounds should be the same.)
-    logging.info('Extracting layout')
-    round_name = list(round_names_dct.values())[0]
-    xml = raw_data.read_xml(data_dir, dataset, round_name)
-    layout = stitch.extract_layout(xml)
 
     # Tile the xy plane with all the FOVs using the xml layout information.
     data_adjacent_dct = {}
