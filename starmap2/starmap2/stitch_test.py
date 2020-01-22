@@ -1,6 +1,5 @@
 """Tests of stitching algorithm."""
 
-import dask
 import dask.array as da
 import numpy as np
 import skimage
@@ -8,7 +7,7 @@ import skimage
 from . import stitch
 
 
-def test_brick():
+def test_camera():
     """Test stitching on test data split into two overlapping images."""
     data_overlap = 32  # Real overlap in data between the two images.
     stitch_overlap = 50  # What overlap to use in the stitching algorithm
