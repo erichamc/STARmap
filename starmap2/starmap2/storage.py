@@ -115,7 +115,7 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
         raise ValueError('Expecting ndim == 4, czyx')
 
-    arr = arr.rechunk((-1, 32, 1024, 1024))
+    arr = arr.rechunk((-1, 32, 256, 256))
     io.sm_rmtree(path, ignore_errors=True)
     io.sm_makedirs(path)
 
