@@ -1,0 +1,115 @@
+"""Registration library."""
+
+import numpy as np
+from numpy import fft  # from scipy import fft
+import pandas as pd
+from scipy import ndimage
+from skimage import feature
+
+
+def run(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
+    data = data.rechunk((-1, -1, -1, xy_chunk, xy_chunk))  # Make rounds, channels, and z into single chunks.
+    return data.map_overlap(register,
+                            depth=(0, 0, 0, xy_depth, xy_depth),
+                            dtype=data.dtype,
+                            rnd_base=rnd_base,
+                            chn_base=chn_base,
+                            upsample_factor=upsample_factor)
+
+
+def register(chunk, rnd_base, chn_base, upsample_factor):
+    """Perform full registration across rounds, and then across channels.
+
+    - Initial image preprocessing
+    - Registers subequent rounds to round 0, separately for each channel
+    - Sums within channel, and registers channels to channel `chn_base`
+
+    Args:
+        data: array of shape (rounds, channels, z, y, x)
+        chn_base: index of channel to use as base to register all other channels against
+
+    Returns:
+        Registration offsets per-channel and per-roudn, along with fully registered data
+    """
+    # TODO: equalize?
+    if chunk.ndim != 5:
+        raise ValueError('Registration works on 5-d chunks (round, channel, z, y, x), but shape given is %s' %
+                         chunk.shape)
+
+    df_chn, data_chn_shifted = chn_reg(chunk, rnd_base, upsample_factor)
+    df_rnd = rnd_reg(data_chn_shifted, chn_base)
+    return full_reg(chunk, df_chn, df_rnd)
+
+
+def chn_reg(data, rnd_base, upsample_factor):
+    """Register all the rounds to round rnd_base, calculating each channel independently."""
+    data_list = []
+    data_shifted = np.zeros_like(data)
+    data_shifted[rnd_base] = data[rnd_base]  # Register everything against round 0
+
+    # TODO: Use GPU for FFT
+    for chn in range(data.shape[1]):
+        data_fft_base = fft.fftn(data[rnd_base][chn])
+        for rnd in range(data.shape[0]):
+            if rnd == rnd_base:
+                continue
+            data_fft = fft.fftn(data[rnd][chn])
+            reg_shift, error, diffphase = feature.register_translation(data_fft_base,
+                                                                       data_fft,
+                                                                       upsample_factor=upsample_factor,
+                                                                       space='fourier')
+            data_shifted[rnd][chn] = ndimage.shift(data[rnd][chn], reg_shift)
+            data_list.append((rnd, chn, reg_shift, error, diffphase))
+    frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
+    data_shifted = data_shifted.sum(axis=0)
+    return frame.set_index(['rnd', 'chn']), data_shifted
+
+
+def rnd_reg(data_shifted, chn_base):
+    """Register all channels to `chn_base`.
+
+    Args:
+        data_shifted: array of shape (channel, z, y, x), pre-corrected for round-to-round movement.
+        chn_base: index of channel to use as base to register all other channels against
+
+    """
+    data_list = []
+    # TODO: Is it possible to do all alignment in FFT space and re-use FFT results from chn_reg?
+    data_fft_base = fft.fftn(data_shifted[chn_base])
+    for chn in range(data_shifted.shape[0]):
+        if chn != chn_base:
+            data_fft = fft.fftn(data_shifted[chn])
+            reg_shift, error, diffphase = feature.register_translation(data_fft_base,
+                                                                       data_fft,
+                                                                       upsample_factor=10,
+                                                                       space='fourier')
+            data_list.append((chn, reg_shift, error, diffphase))
+    frame = pd.DataFrame(data_list, columns=['chn', 'reg_shift', 'error', 'diffphase'])
+    return frame.set_index(['chn'])
+
+
+def full_reg(data, df_chn, df_rnd):
+    """Apply final calculated shifts to initial data array.
+
+    Args:
+    - data: array of (round, channel, z, y, x)
+    - df_chn: dataframe with index (round, channel) containing 3-d translations in `reg_shift`
+      column of shape (3,)
+    - df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
+      column of shape (3,)
+    """
+    data_full = np.zeros_like(data)
+    for chn in range(data.shape[1]):
+        shift_rnd = df_rnd.loc[chn].reg_shift if chn in df_rnd.index else None
+        for rnd in range(data.shape[0]):
+            shift_chn = df_chn.loc[rnd, chn].reg_shift if (rnd, chn) in df_chn.index else None
+            if shift_chn is not None or shift_rnd is not None:
+                shift = np.array([0., 0., 0.])
+                if shift_chn is not None:
+                    shift += shift_chn
+                if shift_rnd is not None:
+                    shift += shift_rnd
+                data_full[rnd][chn] = ndimage.shift(data[rnd][chn], shift)
+            else:
+                data_full[rnd][chn] = data[rnd][chn]
+    return data_full
