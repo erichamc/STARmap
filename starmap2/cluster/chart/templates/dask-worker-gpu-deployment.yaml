@@ -19,6 +19,8 @@ spec:
     type: RollingUpdate
   template:
     metadata:
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
       labels:
         app: {{ template "dask.name" . }}
         release: {{ .Release.Name | quote }}
@@ -40,7 +42,7 @@ spec:
             - --no-dashboard
             - --no-nanny
             - --resources
-            - GPU=1
+            - "GPU=1"
           {{- if .Values.worker_gpu.port }}
             - --worker-port
             - {{ .Values.worker_gpu.port | quote }}

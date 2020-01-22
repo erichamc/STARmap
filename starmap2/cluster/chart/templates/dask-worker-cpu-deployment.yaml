@@ -19,6 +19,8 @@ spec:
     type: RollingUpdate
   template:
     metadata:
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
       labels:
         app: {{ template "dask.name" . }}
         release: {{ .Release.Name | quote }}
@@ -39,6 +41,8 @@ spec:
             - {{ .Values.worker_cpu.resources.limits.memory | quote }}
             - --no-dashboard
             - --no-nanny
+            - --resources
+            - "CPU=1"
           {{- if .Values.worker_cpu.port }}
             - --worker-port
             - {{ .Values.worker_cpu.port | quote }}

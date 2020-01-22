@@ -48,7 +48,7 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 50
+  replicas: 5
   env:
   resources:
     limits:
@@ -71,16 +71,16 @@ worker_gpu:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 1
+  replicas: 5
   env:
   resources:
     limits:
-      cpu: 4
-      memory: 24G
+      cpu: 2
+      memory: 12G
       nvidia.com/gpu: 1
     requests:
-      cpu: 4
-      memory: 24G
+      cpu: 2
+      memory: 12G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
@@ -116,12 +116,12 @@ jupyter:
   resources:
    limits:
      cpu: 2
-     memory: 26G
-     nvidia.com/gpu: 1
+     memory: 12G
+#     nvidia.com/gpu: 1
    requests:
      cpu: 2
-     memory: 26G
-     nvidia.com/gpu: 1
+     memory: 12G
+#     nvidia.com/gpu: 1
   tolerations: []
   nodeSelector: {}
   affinity: {}
