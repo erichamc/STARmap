@@ -9,7 +9,7 @@ from trackpy.artificial import draw_spots, gen_nonoverlapping_locations
 
 from . import featurization
 
-DIRNAME = os.path.dirname(__file__)
+TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='img')
@@ -35,10 +35,13 @@ def test_extract_features(img):
     df_actual = df_actual.compute(scheduler='single-threaded')
     df_actual = df_actual.sort_values(['z', 'y', 'x'])
 
-    fname = os.path.join(DIRNAME, 'testdata', 'extract_features.csv')
-    # df_actual.to_csv(fname, float_format='%.3f')
-    df_expected = pd.read_csv(fname, index_col='feature')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)
+    fname = os.path.join(TESTDATA, 'extract_features.hdf')
+
+    # For recreating testdata
+    # df_actual.to_hdf(fname, 'extract_features')
+
+    df_expected = pd.read_hdf(fname, 'extract_features')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False)
 
 
 def test_extract_features_block(img):
@@ -46,7 +49,10 @@ def test_extract_features_block(img):
     df_actual = featurization.extract_features_block(img, rnd_base=0, offsets=[0, 0, 0, 0, 0], xy_depth=0)
     df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
 
-    fname = os.path.join(DIRNAME, 'testdata', 'extract_features_block.csv')
-    # df_actual.to_csv(fname, float_format='%.3f')
-    df_expected = pd.read_csv(fname, index_col='feature')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)
+    fname = os.path.join(TESTDATA, 'extract_features_block.hdf')
+
+    # For recreating testdata
+    # df_actual.to_hdf(fname, 'extract_features_block')
+
+    df_expected = pd.read_hdf(fname, 'extract_features_block')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False)
