@@ -20,7 +20,22 @@ def extract_features(data, rnd_base, xy_chunk=512, xy_depth=10):
         offsets = np.array(block.key[1:]) * np.array(data.chunksize)
         df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, xy_depth)
         dfs.append(df_block)
-    return dd.from_delayed(dfs)
+
+    # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
+    # information is not specified, a single computation will be done (which could be expensive) at this point
+    # to infer the metadata.
+    # This empty dataframe has the index, column, and type information we expect in the computation.
+    columns = ['z', 'y', 'x', 'mass', 'chn_detected']
+    for rnd in range(data.shape[0]):
+        for chn in range(data.shape[1]):
+            for suffix in ['signal', 'variance']:
+                columns.append(f'R{rnd}_C{chn}_{suffix}')
+    # Add dtypes are float except `chn_detected`
+    df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
+    df_meta = df_meta.astype({'chn_detected': np.int64})
+    df_meta.index.name = 'feature'
+
+    return dd.from_delayed(dfs, meta=df_meta)
 
 
 def extract_features_block(data, rnd_base, offsets, xy_depth, clipping_bound=4):
