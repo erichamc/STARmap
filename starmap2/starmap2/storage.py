@@ -69,6 +69,14 @@ def write_dataset_cv(arr_dct, resolution, data_dir, dataset, stage, cv_downsampl
     return tasks
 
 
+def write_dataset2_cv(arr, resolution, data_dir, dataset, stage, cv_downsamples=0):
+    tasks = []
+    for rnd, arr_rnd in enumerate(arr):
+        tasks_rnd = write_dataset_round_cv(arr_rnd, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
+        tasks.append(tasks_rnd)
+    return tasks
+
+
 def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples=0):
     path = dataset_path(data_dir, dataset, stage, rnd)
     cv_path = io.sm_join(path, 'cv')
