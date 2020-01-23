@@ -1,31 +1,52 @@
 """Tests for registration.py"""
+import os
 
 import dask.array as da
+import numpy as np
+import pandas as pd
+import pytest
 from trackpy.artificial import draw_spots, gen_nonoverlapping_locations
 
 from . import featurization
 
-
-def test_extract_features():
-    """Test to verify parallization works."""
-    data = []
-    for _ in range(2):  # Channels
-        shape = (100, 100, 100)
-        pos = gen_nonoverlapping_locations(shape, count=3, separation=5, margin=5)
-        img = draw_spots(shape, pos, size=1, bitdepth=16)
-        data.append(da.from_array(img))
-    data = da.stack(data)
-
-    df_actual = featurization.extract_features(data, xy_chunk=50, xy_depth=5)
-    df_actual = df_actual.compute(scheduler='single-threaded')
-    assert df_actual.shape == (6, 5)
+DIRNAME = os.path.dirname(__file__)
 
 
-def test_extract_features_block():
-    """Test to verify basic functionality."""
+@pytest.fixture(name='img')
+def img_fixture():
     shape = (50, 50, 50)
-    pos = gen_nonoverlapping_locations(shape, count=3, separation=5, margin=5)
-    img = draw_spots(shape, pos, size=1, bitdepth=16)
+    pos = gen_nonoverlapping_locations(shape, count=4, separation=5, margin=5)
 
-    df_actual = featurization.extract_features_block(img, offsets=[0, 0, 0, 0])
-    assert df_actual.shape == (3, 5)
+    img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16)
+    img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
+    img10 = draw_spots(shape, pos[np.array([0, 2])], size=4, noise_level=3, bitdepth=16)
+    img11 = draw_spots(shape, pos[np.array([1, 3])], size=5, noise_level=3, bitdepth=16)
+
+    img0 = np.stack([img00, img01])
+    img1 = np.stack([img10, img11])
+    return np.stack([img0, img1])
+
+
+def test_extract_features(img):
+    """Test to verify parallization works."""
+    img = da.from_array(img)
+    df_actual = featurization.extract_features(img, rnd_base=0, xy_chunk=25, xy_depth=5)
+    df_actual = df_actual[df_actual.mass > 50000]
+    df_actual = df_actual.compute(scheduler='single-threaded')
+    df_actual = df_actual.sort_values(['z', 'y', 'x'])
+
+    fname = os.path.join(DIRNAME, 'testdata', 'extract_features.csv')
+    # df_actual.to_csv(fname, float_format='%.3f')
+    df_expected = pd.read_csv(fname, index_col='feature')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)
+
+
+def test_extract_features_block(img):
+    """Test to verify basic functionality."""
+    df_actual = featurization.extract_features_block(img, rnd_base=0, offsets=[0, 0, 0, 0, 0], xy_depth=0)
+    df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
+
+    fname = os.path.join(DIRNAME, 'testdata', 'extract_features_block.csv')
+    # df_actual.to_csv(fname, float_format='%.3f')
+    df_expected = pd.read_csv(fname, index_col='feature')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)
