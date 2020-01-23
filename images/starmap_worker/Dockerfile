@@ -33,8 +33,6 @@ RUN apt-get install -yq --no-install-recommends \
     libnvinfer6=6.0.1-1+cuda10.1 \
     libnvinfer-dev=6.0.1-1+cuda10.1 \
     libnvinfer-plugin6=6.0.1-1+cuda10.1 \
-    libopenmpi-dev \
-    openmpi-bin \
     ssh \
     unzip
 RUN apt-get clean \
@@ -46,19 +44,6 @@ RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.
 RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
 RUN apt-get update && apt-get install -y google-cloud-sdk
 RUN apt-get clean
-
-# Install terastitcher
-WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.tar.gz .
-RUN tar -zxvf TeraStitcher-portable-1.11.10-Linux.tar.gz
-RUN mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
-    TeraStitcher-portable-1.11.10-Linux/teraconverter \
-    TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
-    /usr/local/bin
-RUN gsutil cp \
-    gs://starmap-prod/source_code/Paraconverter2.3.3.py \
-    gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
-    /usr/local/bin
 
 RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-4.7.12-Linux-x86_64.sh -O ~/miniconda.sh && \
     /bin/bash ~/miniconda.sh -b -p /opt/conda && \
