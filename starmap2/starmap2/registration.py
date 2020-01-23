@@ -44,7 +44,7 @@ def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
 def chn_reg(data, rnd_base, upsample_factor):
     """Register all the rounds to round rnd_base, calculating each channel independently."""
     data_list = []
-    data_shifted = np.zeros_like(data)
+    data_shifted = np.empty_like(data)
     data_shifted[rnd_base] = data[rnd_base]  # Register everything against round 0
 
     # TODO: Use GPU for FFT
@@ -98,7 +98,7 @@ def full_reg(data, df_chn, df_rnd):
     - df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
       column of shape (3,)
     """
-    data_full = np.zeros_like(data)
+    data_full = np.empty_like(data)
     for chn in range(data.shape[1]):
         shift_rnd = df_rnd.loc[chn].reg_shift if chn in df_rnd.index else None
         for rnd in range(data.shape[0]):
