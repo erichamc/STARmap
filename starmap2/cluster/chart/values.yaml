@@ -58,7 +58,8 @@ worker_cpu:
       cpu: 2
       memory: 12G
   tolerations: []
-  nodeSelector: {}
+  nodeSelector:
+    worker: cpu
   affinity: {}
   port: ""
 
@@ -83,8 +84,8 @@ worker_gpu:
       memory: 12G
       nvidia.com/gpu: 1
   tolerations: []
-  nodeSelector:
-    worker: gpu
+   nodeSelector:
+     worker: gpu
   affinity: {}
   port: ""
 

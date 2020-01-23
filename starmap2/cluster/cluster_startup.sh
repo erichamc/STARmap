@@ -2,18 +2,18 @@
 
 # Start up a cluster with some highmem workers.
 gcloud beta container clusters create starmap \
-    --node-labels worker=gpu \
+    --node-labels worker=cpu \
     --machine-type n1-highmem-8 \
-    --accelerator type=nvidia-tesla-p100,count=2 \
     --scopes storage-full \
     --num-nodes 3 \
     --enable-autoscaling \
     --min-nodes 0 \
     --max-nodes 20
 
-# # Create CPU workers.
-gcloud beta container node-pools create worker-cpu-pool \
-    --node-labels worker=cpu \
+# Create GPU workers.
+gcloud beta container node-pools create worker-gpu-pool \
+    --node-labels worker=gpu \
+    --accelerator type=nvidia-tesla-p100,count=2 \
     --machine-type n1-highmem-8 \
     --scopes=storage-full \
     --num-nodes 3 \
