@@ -58,8 +58,13 @@ def read_stack(data_dir, dataset, round_names_dct):
 
 def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
     pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
-    filenames = sorted(io.sm_glob(pattern))
-    return da.stack([_read_fov(fname, shape, num_channels, dtype) for fname in filenames])
+    filenames = io.sm_glob(pattern)
+    fov_dct = {}
+    for filename in filenames:
+        field_search = re.search(r'_F(?P<field>\d+)\.ims$', filename)
+        field = int(field_search.group('field'))
+        fov_dct[field] = _read_fov(filename, shape, num_channels, dtype)
+    return fov_dct
 
 
 def read_fov(data_dir, dataset, shape, num_channels, dtype, round_name, fov_name):

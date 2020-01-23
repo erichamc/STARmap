@@ -8,6 +8,30 @@ import dask.array as da
 import numpy as np
 
 
+def stitch_dataset_adjacent(data_dct, layout):
+    data_adjacent_dct = {}
+    for rnd, data_rnd in data_dct.items():
+        data_adjacent_dct[rnd] = da.block([[[data_rnd[fov] for fov in row] for row in col] for col in layout])
+    return data_adjacent_dct
+
+
+def stitch_dataset(data_dct, layout, stitch_channels_dct, stitch_overlap, stitch_min_match, stitch_zslice):
+    data_stitched = {}
+    data_shape = []
+    for rnd, data_rnd in data_dct.items():
+        logging.info('Solving stitching for round %s', rnd)
+        stitch_channel = stitch_channels_dct[rnd]
+        data_stitched_rnd = stitch_matrix(data_rnd, layout, stitch_channel, stitch_overlap, stitch_min_match,
+                                          stitch_zslice)
+        data_stitched[rnd] = data_stitched_rnd
+        data_shape.append(data_stitched_rnd.shape[1:])
+
+    # Crop all rounds to the same shape.
+    min_shape = np.min(data_shape, axis=0)
+    crop_slices = (slice(None), ) + tuple(slice(None, v) for v in min_shape)
+    return {rnd: data_rnd[crop_slices] for rnd, data_rnd in data_stitched.items()}
+
+
 def stitch_matrix(data, layout, stitch_channel, overlap, min_match, zslice=slice(None)):
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
@@ -27,16 +51,16 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match, zslice=slice
         raise ValueError('Layout should be 3-d, but shape is %s' % layout.shape)
     if layout.shape[0] != 1:
         raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
-    if data.ndim != 5:
-        raise ValueError('Data should be 5-d (fov, channel, z, y, x), but shape is %s' % data.shape)
 
-    data_to_register = data[:, stitch_channel, zslice]
+    data_to_register = {fov: d[stitch_channel, zslice] for fov, d in data.items()}
     coefficients, const_vec = register(data_to_register, layout, overlap, min_match)
 
     results = solve(coefficients, const_vec, layout.shape)
     results = np.round(results).astype(np.int)
 
-    _, _, _, y_shape, x_shape = data.shape
+    # Get the data shape from one of the FOVs
+    an_fov = list(data.keys())[0]
+    _, _, y_shape, x_shape = data[an_fov].shape
 
     y_slicing = get_slices(results[1][0].T, y_shape).T
     x_slicing = get_slices(results[2][0], x_shape)
@@ -68,14 +92,14 @@ def register(data, layout, overlap, min_match):
                     src_fov = layout[src_coords]
                     tgt_fov = layout[tgt_coords]
 
-                    src_slices = [src_fov, slice(None), slice(None), slice(None)]
-                    src_slices[dim + 1] = slice(-overlap, None)
+                    src_slices = [slice(None), slice(None), slice(None)]
+                    src_slices[dim] = slice(-overlap, None)
 
-                    tgt_slices = [tgt_fov, slice(None), slice(None), slice(None)]
-                    tgt_slices[dim + 1] = slice(None, overlap)
+                    tgt_slices = [slice(None), slice(None), slice(None)]
+                    tgt_slices[dim] = slice(None, overlap)
 
-                    data_src = data[tuple(src_slices)]
-                    data_tgt = data[tuple(tgt_slices)]
+                    data_src = data[src_fov][tuple(src_slices)]
+                    data_tgt = data[tgt_fov][tuple(tgt_slices)]
 
                     # Note: this is delayed, and will be computed in the `dask.compute` call below.
                     offset = register_fov(data_src, data_tgt, dim, overlap, min_match)
@@ -212,7 +236,7 @@ def stitch_slices(data, layout, y_slicing, x_slicing):
             fov = layout[depth, row, col]
             y_slice = y_slicing[row, col]
             x_slice = x_slicing[row, col]
-            data_slice = data[fov, :, :, y_slice, x_slice]
+            data_slice = data[fov][:, :, y_slice, x_slice]
             data_row.append(data_slice)
         data_matrix.append(data_row)
     return da.block(data_matrix)

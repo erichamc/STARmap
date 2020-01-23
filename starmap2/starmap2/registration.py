@@ -7,9 +7,9 @@ from scipy import ndimage
 from skimage import feature
 
 
-def run(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
+def register(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
     data = data.rechunk((-1, -1, -1, xy_chunk, xy_chunk))  # Make rounds, channels, and z into single chunks.
-    return data.map_overlap(register,
+    return data.map_overlap(register_chunk,
                             depth=(0, 0, 0, xy_depth, xy_depth),
                             dtype=data.dtype,
                             rnd_base=rnd_base,
@@ -17,7 +17,7 @@ def run(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
                             upsample_factor=upsample_factor)
 
 
-def register(chunk, rnd_base, chn_base, upsample_factor):
+def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
     """Perform full registration across rounds, and then across channels.
 
     - Initial image preprocessing
