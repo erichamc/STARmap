@@ -41,6 +41,7 @@ tinybrain = "*"
 trackpy = "*"
 zarr = "*"
 opencv-contrib-python-nonfree-headless = "*"
+graphviz = "*"
 
 [requires]
 python_version = "3.6"

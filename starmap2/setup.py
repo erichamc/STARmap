@@ -27,6 +27,7 @@ setuptools.setup(
         'flowdec[tf_gpu]==1.1.0',
         'fsspec',
         'gcsfs',
+        'graphviz',
         'h5py',
         'jinja2',
         'mahotas',

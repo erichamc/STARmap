@@ -73,25 +73,31 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-4.7.12-Linux-x86
 
 RUN conda install --yes -c conda-forge \
     tini==0.18.0
+
+# Basic dask install.
 RUN conda install --yes -c conda-forge \
     python-blosc \
     cytoolz \
-#    dask==2.9.1 \
+    #    dask==2.9.1 \
     lz4 \
     nomkl \
     numpy==1.17.3 \
     pandas==0.25.2
+
+
+# Starmap specific libraries.
 RUN conda install --yes -c conda-forge \
     cython \
- #   dask-image==0.2.0 \
+    #   dask-image==0.2.0 \
     fsspec \
     gcsfs \
+    graphviz \
     h5py \
     jinja2 \
     numba \
     pyarrow \
     pyopencl==2019.1.2 \
-#    scikit-image==0.16.2 \
+    #    scikit-image==0.16.2 \
     scipy==1.4.1 \
     trackpy \
     zarr
@@ -99,11 +105,11 @@ RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
     && find /opt/conda/ -type f,l -name '*.js.map' -delete \
-#    && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
+    #    && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
     && rm -rf /opt/conda/pkgs
 
 RUN pip install \
-#    cloud-volume==1.4.0 \
+    #    cloud-volume==1.4.0 \
     cupy-cuda101 \
     edt \
     flowdec[tf_gpu]==1.1.0 \

@@ -154,25 +154,29 @@ RUN conda install --quiet --yes \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
+# Basic dask install
 RUN conda install --yes -c conda-forge \
     python-blosc \
     cytoolz \
-#    dask==2.9.1 \
+    #    dask==2.9.1 \
     lz4 \
     nomkl \
     numpy==1.17.3 \
     pandas==0.25.2
+
+# Starmap specific libraries.
 RUN conda install --yes -c conda-forge \
     cython \
- #   dask-image==0.2.0 \
+    #   dask-image==0.2.0 \
     fsspec \
     gcsfs \
+    graphviz \
     h5py \
     jinja2 \
     numba \
     pyarrow \
     pyopencl==2019.1.2 \
-#    scikit-image==0.16.2 \
+    #    scikit-image==0.16.2 \
     scipy==1.4.1 \
     trackpy \
     zarr
@@ -182,7 +186,7 @@ RUN conda install --yes -c conda-forge \
     python-graphviz
 
 RUN pip install \
-#    cloud-volume==1.4.0 \
+    #    cloud-volume==1.4.0 \
     cupy-cuda101 \
     edt \
     flowdec[tf_gpu]==1.1.0 \

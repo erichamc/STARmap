@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "46a444701dfda6cca394031ff2fa89374c5dbdac03573289902d7ee26e409de2"
+            "sha256": "eb768aefbd5becb323d1c443beb95975b29e99227dd5bbc409b849887b4c91cc"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -180,11 +180,11 @@
         },
         "cloud-volume": {
             "hashes": [
-                "sha256:1a8424007b369549d9dcfbbbb779e294350473e921cb6853dc65f21c0106d645",
-                "sha256:d1ef2b23afb15be9c0156d45d468b55fa4e03f2cec543ed625022847d1d5adf5"
+                "sha256:283758f43eb9ae3ae8daa27c3e5dade2748335e9e8cfe5fc60d11a18339a2c97",
+                "sha256:64f2458f8cc646f670b2a04b6c86e7f3d5684427633f18bf67d9085596536ada"
             ],
             "index": "pypi",
-            "version": "==1.5.0"
+            "version": "==1.6.0"
         },
         "cloudpickle": {
             "hashes": [
@@ -556,6 +556,14 @@
                 "sha256:013c91704279119150e44ef770086fdbba158c1f978a6402167d47d5409e226e"
             ],
             "version": "==1.51.0"
+        },
+        "graphviz": {
+            "hashes": [
+                "sha256:241fb099e32b8e8c2acca747211c8237e40c0b89f24b1622860075d59f4c4b25",
+                "sha256:60acbeee346e8c14555821eab57dbf68a169e6c10bce40e83c1bf44f63a62a01"
+            ],
+            "index": "pypi",
+            "version": "==0.13.2"
         },
         "greenlet": {
             "hashes": [
@@ -1640,10 +1648,10 @@
         },
         "zipp": {
             "hashes": [
-                "sha256:57147f6b0403b59f33fd357f169f860e031303415aeb7d04ede4839d23905ab8",
-                "sha256:7ae5ccaca427bafa9760ac3cd8f8c244bfc259794b5b6bb9db4dda2241575d09"
+                "sha256:b338014b9bc7102ca69e0fb96ed07215a8954d2989bc5d83658494ab2ba634af",
+                "sha256:e013e7800f60ec4dde789ebf4e9f7a54236e4bbf5df2a1a4e20ce9e1d9609d67"
             ],
-            "version": "==2.0.0"
+            "version": "==2.0.1"
         }
     },
     "develop": {
@@ -1832,11 +1840,11 @@
         },
         "cloud-volume": {
             "hashes": [
-                "sha256:1a8424007b369549d9dcfbbbb779e294350473e921cb6853dc65f21c0106d645",
-                "sha256:d1ef2b23afb15be9c0156d45d468b55fa4e03f2cec543ed625022847d1d5adf5"
+                "sha256:283758f43eb9ae3ae8daa27c3e5dade2748335e9e8cfe5fc60d11a18339a2c97",
+                "sha256:64f2458f8cc646f670b2a04b6c86e7f3d5684427633f18bf67d9085596536ada"
             ],
             "index": "pypi",
-            "version": "==1.5.0"
+            "version": "==1.6.0"
         },
         "cloudpickle": {
             "hashes": [
@@ -2729,10 +2737,10 @@
         },
         "nbformat": {
             "hashes": [
-                "sha256:cca9a1acfd4e049dcd6c3628d3c84db8e48a770182fb7b87d6a62f9ceacfae39",
-                "sha256:d1407544cf0c53ee88f504b6c732aef6e0f407a0858b405fcf133e0a25bb787b"
+                "sha256:562de41fc7f4f481b79ab5d683279bf3a168858268d4387b489b7b02be0b324a",
+                "sha256:f4bbbd8089bd346488f00af4ce2efb7f8310a74b2058040d075895429924678c"
             ],
-            "version": "==5.0.3"
+            "version": "==5.0.4"
         },
         "networkx": {
             "hashes": [
@@ -3657,10 +3665,10 @@
         },
         "zipp": {
             "hashes": [
-                "sha256:57147f6b0403b59f33fd357f169f860e031303415aeb7d04ede4839d23905ab8",
-                "sha256:7ae5ccaca427bafa9760ac3cd8f8c244bfc259794b5b6bb9db4dda2241575d09"
+                "sha256:b338014b9bc7102ca69e0fb96ed07215a8954d2989bc5d83658494ab2ba634af",
+                "sha256:e013e7800f60ec4dde789ebf4e9f7a54236e4bbf5df2a1a4e20ce9e1d9609d67"
             ],
-            "version": "==2.0.0"
+            "version": "==2.0.1"
         }
     }
 }
