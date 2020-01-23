@@ -7,6 +7,11 @@ from scipy import ndimage
 from skimage import feature
 
 
+def registration_fft(arr):
+    #return cupy.fft.fftn(cupy.asarray(arr)).get()
+    return fft.fftn(arr)
+
+
 def register(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
     data = data.rechunk((-1, -1, -1, xy_chunk, xy_chunk))  # Make rounds, channels, and z into single chunks.
     return data.map_overlap(register_chunk,
@@ -49,11 +54,11 @@ def chn_reg(data, rnd_base, upsample_factor):
 
     # TODO: Use GPU for FFT
     for chn in range(data.shape[1]):
-        data_fft_base = fft.fftn(data[rnd_base][chn])
+        data_fft_base = registration_fft(data[rnd_base][chn])
         for rnd in range(data.shape[0]):
             if rnd == rnd_base:
                 continue
-            data_fft = fft.fftn(data[rnd][chn])
+            data_fft = registration_fft(data[rnd][chn])
             reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                        data_fft,
                                                                        upsample_factor=upsample_factor,
@@ -75,10 +80,10 @@ def rnd_reg(data_shifted, chn_base):
     """
     data_list = []
     # TODO: Is it possible to do all alignment in FFT space and re-use FFT results from chn_reg?
-    data_fft_base = fft.fftn(data_shifted[chn_base])
+    data_fft_base = registration_fft(data_shifted[chn_base])
     for chn in range(data_shifted.shape[0]):
         if chn != chn_base:
-            data_fft = fft.fftn(data_shifted[chn])
+            data_fft = registration_fft(data_shifted[chn])
             reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                        data_fft,
                                                                        upsample_factor=10,
