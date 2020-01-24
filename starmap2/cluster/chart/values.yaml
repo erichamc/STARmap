@@ -48,7 +48,7 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 5
+  replicas: 500
   env:
   resources:
     limits:
@@ -63,31 +63,31 @@ worker_cpu:
   affinity: {}
   port: ""
 
-worker_gpu:
-  name: worker-gpu
-  image:
-    repository: "gcr.io/starmap-251322/starmap_worker"
-    tag: "v1"
-    pullPolicy: Always
-    # dask_worker: "dask-cuda-worker"
-    dask_worker: "dask-worker"
-    pullSecrets:
-  replicas: 5
-  env:
-  resources:
-    limits:
-      cpu: 2
-      memory: 12G
-      nvidia.com/gpu: 1
-    requests:
-      cpu: 2
-      memory: 12G
-      nvidia.com/gpu: 1
-  tolerations: []
-   nodeSelector:
-     worker: gpu
-  affinity: {}
-  port: ""
+# worker_gpu:
+#   name: worker-gpu
+#   image:
+#     repository: "gcr.io/starmap-251322/starmap_worker"
+#     tag: "v1"
+#     pullPolicy: Always
+#     # dask_worker: "dask-cuda-worker"
+#     dask_worker: "dask-worker"
+#     pullSecrets:
+#   replicas: 5
+#   env:
+#   resources:
+#     limits:
+#       cpu: 2
+#       memory: 12G
+#       nvidia.com/gpu: 1
+#     requests:
+#       cpu: 2
+#       memory: 12G
+#       nvidia.com/gpu: 1
+#   tolerations: []
+#    nodeSelector:
+#      worker: gpu
+#   affinity: {}
+#   port: ""
 
 jupyter:
   name: jupyter

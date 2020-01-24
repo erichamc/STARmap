@@ -5,8 +5,8 @@ To learn more about the release, try:
   $ helm status {{ .Release.Name }}  # information about running pods and this message
   $ helm get {{ .Release.Name }}     # get full Kubernetes specification
 
-This release includes a Dask scheduler, {{ .Values.worker_cpu.replicas }} Dask CPU workers,
-{{ .Values.worker_gpu.replicas }} Dask GPU workers, and {{ .Values.jupyter.replicas }} Jupyter servers.
+This release includes a Dask scheduler, {{ .Values.worker_cpu.replicas }} Dask CPU workers
+and {{ .Values.jupyter.replicas }} Jupyter servers.
 
 The Jupyter notebook server and Dask scheduler expose external services to
 which you can connect to manage notebooks, or connect directly to the Dask

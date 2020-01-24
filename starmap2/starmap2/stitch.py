@@ -163,6 +163,8 @@ def calc_shift(img1_full, img2_full, zstep=5, ratio_limit=0.7):
 
         kp1, des1 = detector.detectAndCompute(img1, None)
         kp2, des2 = detector.detectAndCompute(img2, None)
+        if not kp1 or not kp2:
+            continue
         matches = matcher.knnMatch(des1, des2, k=2)
 
         # Ratio test as per Lowe's paper
