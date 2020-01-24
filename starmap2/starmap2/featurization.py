@@ -7,18 +7,17 @@ from scipy import stats
 import trackpy as tp
 
 
-def extract_features(data, rnd_base, xy_chunk=512, xy_depth=10):
+def extract_features(data, rnd_base, xy_depth=10, minmass=100):
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
-    data_rechunk = data.rechunk((-1, -1, -1, xy_chunk, xy_chunk))
-    data_overlapping_chunks = da.overlap.overlap(data_rechunk, depth={3: xy_depth, 4: xy_depth}, boundary={2: 0, 3: 0})
+    data_overlapping_chunks = da.overlap.overlap(data, depth={3: xy_depth, 4: xy_depth}, boundary={2: 0, 3: 0})
 
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
         offsets = np.array(block.key[1:]) * np.array(data.chunksize)
-        df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, xy_depth)
+        df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, xy_depth, minmass)
         dfs.append(df_block)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
@@ -38,7 +37,8 @@ def extract_features(data, rnd_base, xy_chunk=512, xy_depth=10):
     return dd.from_delayed(dfs, meta=df_meta)
 
 
-def extract_features_block(data, rnd_base, offsets, xy_depth, clipping_bound=4):
+def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, clipping_bound=4):
+
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
@@ -50,8 +50,8 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, clipping_bound=4):
     df_features = tp.batch(
         data[rnd_base],
         diameter=(3, 5, 5),
+        minmass=minmass,
         processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for our dask usage.
-        minmass=None,
         separation=(2, 4, 4),
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
@@ -78,7 +78,9 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, clipping_bound=4):
     columns = ['feature']  # Columns for dataframe below
     for rnd in range(data.shape[0]):
         for chn in range(data.shape[1]):
-            _, bg_low, bg_high = stats.sigmaclip(data[rnd, chn], clipping_bound, clipping_bound)
+            pixels = data[rnd, chn].ravel()
+            pixels = pixels[pixels != 0]  # Get rid of zeros near edges
+            _, bg_low, bg_high = stats.sigmaclip(pixels, clipping_bound, clipping_bound)
             bg_mean[rnd, chn] = (bg_high + bg_low) / 2
             sigma_clip = (bg_high - bg_low) / (2 * clipping_bound)
             bg_var[rnd, chn] = sigma_clip**2
@@ -103,11 +105,11 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, clipping_bound=4):
         flux_list.append(flux_list_row)
     df_flux = pd.DataFrame(flux_list, columns=columns).set_index('feature')
 
-    # Add in the zyx offsets of this chunk.
+    # Add in the zyx offsets of this chunk, as well as removing overlap depth.
     if offsets is not None:
         df_features['z'] += offsets[2]
-        df_features['y'] += offsets[3]
-        df_features['x'] += offsets[4]
+        df_features['y'] += offsets[3] - xy_depth
+        df_features['x'] += offsets[4] - xy_depth
 
     # Combine detection and flux information for final output.
     return pd.concat([df_features, df_flux], axis='columns')

@@ -16,6 +16,8 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 def img_fixture():
     shape = (50, 50, 50)
     pos = gen_nonoverlapping_locations(shape, count=4, separation=5, margin=5)
+    import logging
+    logging.info('ps is %s', pos)
 
     img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16)
     img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
@@ -24,35 +26,36 @@ def img_fixture():
 
     img0 = np.stack([img00, img01])
     img1 = np.stack([img10, img11])
-    return np.stack([img0, img1])
+    return np.stack([img0, img1]) + 100
 
 
 def test_extract_features(img):
     """Test to verify parallization works."""
-    img = da.from_array(img)
-    df_actual = featurization.extract_features(img, rnd_base=0, xy_chunk=25, xy_depth=5)
+    img = da.from_array(img, chunks=25)
+    df_actual = featurization.extract_features(img, rnd_base=0, xy_depth=5)
     df_actual = df_actual[df_actual.mass > 50000]
     df_actual = df_actual.compute(scheduler='single-threaded')
-    df_actual = df_actual.sort_values(['z', 'y', 'x'])
+    df_actual = df_actual.sort_values(['z', 'y', 'x']).reset_index(drop=True)
+    df_actual.index.name = 'feature'
 
-    fname = os.path.join(TESTDATA, 'extract_features.hdf')
+    fname = os.path.join(TESTDATA, 'extract_features.csv')
 
     # For recreating testdata
-    # df_actual.to_hdf(fname, 'extract_features')
+    df_actual.to_csv(fname, float_format='%.2f')
 
-    df_expected = pd.read_hdf(fname, 'extract_features')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False)
+    df_expected = pd.read_csv(fname, index_col='feature')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=1)
 
 
 def test_extract_features_block(img):
     """Test to verify basic functionality."""
-    df_actual = featurization.extract_features_block(img, rnd_base=0, offsets=[0, 0, 0, 0, 0], xy_depth=0)
+    df_actual = featurization.extract_features_block(img, rnd_base=0, offsets=[0, 0, 0, 0, 0], xy_depth=0, minmass=None)
     df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
 
-    fname = os.path.join(TESTDATA, 'extract_features_block.hdf')
+    fname = os.path.join(TESTDATA, 'extract_features_block.csv')
 
     # For recreating testdata
-    # df_actual.to_hdf(fname, 'extract_features_block')
+    # df_actual.to_csv(fname, float_format='%.3f')
 
-    df_expected = pd.read_hdf(fname, 'extract_features_block')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False)
+    df_expected = pd.read_csv(fname, index_col='feature')
+    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)

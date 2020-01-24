@@ -1,9 +1,10 @@
 """Registration library."""
+import logging
 
+#import cupy.fft
 import numpy as np
 from numpy import fft  # from scipy import fft
 import pandas as pd
-from scipy import ndimage
 from skimage import feature
 
 
@@ -12,8 +13,31 @@ def registration_fft(arr):
     return fft.fftn(arr)
 
 
-def register(data, xy_chunk, xy_depth, rnd_base, chn_base, upsample_factor):
-    data = data.rechunk((-1, -1, -1, xy_chunk, xy_chunk))  # Make rounds, channels, and z into single chunks.
+def myshift(img, shift):
+    shift = np.round(shift).astype(np.int)
+    result = np.roll(img, shift, axis=(0, 1, 2))
+    shift_z = shift[0]
+    if shift_z > 0:
+        result[:shift_z] = 0
+    elif shift_z < 0:
+        result[shift_z:] = 0
+
+    shift_y = shift[1]
+    if shift_y > 0:
+        result[:, :shift_y] = 0
+    elif shift_y < 0:
+        result[:, shift_y:] = 0
+
+    shift_x = shift[2]
+    if shift_x > 0:
+        result[:, :, :shift_x] = 0
+    elif shift_x < 0:
+        result[:, :, shift_x:] = 0
+
+    return result
+
+
+def register(data, xy_depth, rnd_base, chn_base, upsample_factor):
     return data.map_overlap(register_chunk,
                             depth=(0, 0, 0, xy_depth, xy_depth),
                             dtype=data.dtype,
@@ -42,7 +66,7 @@ def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
                          chunk.shape)
 
     df_chn, data_chn_shifted = chn_reg(chunk, rnd_base, upsample_factor)
-    df_rnd = rnd_reg(data_chn_shifted, chn_base)
+    df_rnd = rnd_reg(data_chn_shifted, chn_base, upsample_factor)
     return full_reg(chunk, df_chn, df_rnd)
 
 
@@ -52,7 +76,6 @@ def chn_reg(data, rnd_base, upsample_factor):
     data_shifted = np.empty_like(data)
     data_shifted[rnd_base] = data[rnd_base]  # Register everything against round 0
 
-    # TODO: Use GPU for FFT
     for chn in range(data.shape[1]):
         data_fft_base = registration_fft(data[rnd_base][chn])
         for rnd in range(data.shape[0]):
@@ -63,14 +86,15 @@ def chn_reg(data, rnd_base, upsample_factor):
                                                                        data_fft,
                                                                        upsample_factor=upsample_factor,
                                                                        space='fourier')
-            data_shifted[rnd][chn] = ndimage.shift(data[rnd][chn], reg_shift)
+            logging.info('Shift for rnd, chn is %s %s %s', rnd, chn, reg_shift)
+            data_shifted[rnd][chn] = myshift(data[rnd][chn], reg_shift)
             data_list.append((rnd, chn, reg_shift, error, diffphase))
     frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
     data_shifted = data_shifted.sum(axis=0)
     return frame.set_index(['rnd', 'chn']), data_shifted
 
 
-def rnd_reg(data_shifted, chn_base):
+def rnd_reg(data_shifted, chn_base, upsample_factor):
     """Register all channels to `chn_base`.
 
     Args:
@@ -86,7 +110,7 @@ def rnd_reg(data_shifted, chn_base):
             data_fft = registration_fft(data_shifted[chn])
             reg_shift, error, diffphase = feature.register_translation(data_fft_base,
                                                                        data_fft,
-                                                                       upsample_factor=10,
+                                                                       upsample_factor=upsample_factor,
                                                                        space='fourier')
             data_list.append((chn, reg_shift, error, diffphase))
     frame = pd.DataFrame(data_list, columns=['chn', 'reg_shift', 'error', 'diffphase'])
@@ -114,7 +138,8 @@ def full_reg(data, df_chn, df_rnd):
                     shift += shift_chn
                 if shift_rnd is not None:
                     shift += shift_rnd
-                data_full[rnd][chn] = ndimage.shift(data[rnd][chn], shift)
+                print('Shifting %s %s %s' % (rnd, chn, shift))
+                data_full[rnd][chn] = myshift(data[rnd][chn], shift)
             else:
                 data_full[rnd][chn] = data[rnd][chn]
     return data_full

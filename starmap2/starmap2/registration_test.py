@@ -8,10 +8,19 @@ from skimage import draw
 from . import registration
 
 
+def test_myshift():
+    for _ in range(20):
+        img = np.random.randint(0, 65536, size=(16, 16, 16), dtype=np.uint16)
+        shift = np.random.randint(-10, 10, size=3, dtype=np.int)
+        expected = ndimage.shift(img, shift)
+        actual = registration.myshift(img, shift)
+        np.testing.assert_array_equal(actual, expected, err_msg='Error with shift %s' % str(shift))
+
+
 def test_run():
     """Test to verify parallelization is working."""
-    data = da.zeros((2, 4, 8, 1024, 1024))
-    expected = registration.run(data, xy_chunk=256, xy_depth=20, rnd_base=0, chn_base=1, upsample_factor=2)
+    data = da.zeros((2, 4, 8, 1024, 1024), chunks=(-1, -1, -1, 256, 256))
+    expected = registration.register(data, xy_depth=20, rnd_base=0, chn_base=1, upsample_factor=2)
     assert expected.shape == data.shape
 
 
@@ -36,11 +45,17 @@ def test_register_rounds():
     # Verify registration to each of the round/channel combinations
     for rnd_base in range(data.shape[0]):
         for chn_base in range(data.shape[1]):
-            actual = registration.register(data, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=2)
+            actual = registration.register_chunk(data, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=2)
+            print(actual)
+            asdf
             assert actual.shape == data.shape
 
             # Expect all images to be aligned to base.
             expected = data[rnd_base, chn_base]
             for rnd_check in range(data.shape[0]):
                 for chn_check in range(data.shape[1]):
-                    np.testing.assert_allclose(expected, actual[rnd_check, chn_check], atol=0.1)
+                    np.testing.assert_allclose(
+                        expected,
+                        actual[rnd_check, chn_check],
+                        atol=0.1,
+                        err_msg=f'registering to {rnd_base}, {chn_base} and checking {rnd_check}, {chn_check}')

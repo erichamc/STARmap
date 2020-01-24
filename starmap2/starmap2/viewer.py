@@ -38,7 +38,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None):
     if fov:
         name += f'-F{fov}'
 
-    if stage in {'raw', 'stitched', 'deconv'}:
+    if stage in {'raw', 'stitched', 'deconv', 'registered'}:
         shader = Shader.MULTI_CHANNEL
     else:
         logging.warning('Using multi-channel shader for unrecognized stage: %s', stage)
@@ -115,7 +115,7 @@ def create_shader(bound_list, dtype_name, colors):
         span = upper - lower
         controls.extend([
             f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(default=0, min=-1, max=1, step=0.05)',
+            f'#uicontrol float brightness{chan} slider(default=-0.05, min=-1, max=1, step=0.05)',
             f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5, step=0.1)',
         ])
         calculations.extend([

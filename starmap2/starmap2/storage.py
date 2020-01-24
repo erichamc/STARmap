@@ -61,6 +61,15 @@ def write_dataset_zarr(arr_dct, data_dir, dataset, stage):
     return tasks
 
 
+def write_dataset2_zarr(arr, data_dir, dataset, stage):
+    tasks = []
+    for rnd, arr_rnd in enumerate(arr):
+        path = dataset_path(data_dir, dataset, stage, rnd)
+        zarr_path = io.sm_join(path, 'zarr')
+        tasks.append(write_zarr(arr_rnd, zarr_path))
+    return tasks
+
+
 def write_dataset_cv(arr_dct, resolution, data_dir, dataset, stage, cv_downsamples=0):
     tasks = []
     for rnd, arr in arr_dct.items():
