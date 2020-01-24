@@ -29,15 +29,18 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100):
         for chn in range(data.shape[1]):
             for suffix in ['signal', 'variance']:
                 columns.append(f'R{rnd}_C{chn}_{suffix}')
-    # Add dtypes are float except `chn_detected`
+    columns.append('chn_max')
+
+    # The dtypes are float64, except for a small number of columns
     df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
     df_meta = df_meta.astype({'chn_detected': np.int64})
+    df_meta = df_meta.astype({'chn_max': str})
     df_meta.index.name = 'feature'
 
     return dd.from_delayed(dfs, meta=df_meta)
 
 
-def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, clipping_bound=4):
+def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 3, 3), clipping_bound=4):
 
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
@@ -46,6 +49,8 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, clipping_
         raise ValueError('Feature extraction only works on uint16 images.  Data is %s' % data.dtype)
     if offsets[0] != 0 or offsets[1] != 0:
         raise ValueError('Feature extraction cannot have offsets in round or channel.  Offsets: %s' % str(offsets))
+    if len(crop) != 3:
+        raise ValueError('Crop needs to be length 3.  It is: %s' % str(crop))
 
     df_features = tp.batch(
         data[rnd_base],
@@ -86,23 +91,42 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, clipping_
             bg_var[rnd, chn] = sigma_clip**2
             columns.append('R%d_C%d_signal' % (rnd, chn))
             columns.append('R%d_C%d_variance' % (rnd, chn))
+    columns.append('chn_max')
 
     # Calculate the signal flux and background variance for each detection.
     # This creates a dataframe with signal and bg_var columns for each row x channel.
     flux_list = []
+    crop = np.array(crop).astype(np.int)
     for row in df_features.itertuples():
-        z, y, x = int(row.z), int(row.y), int(row.x)
-        # Get intensity from a 1x3x3 section
-        num_pixels = 9
-        flux_region = data[:, :, z:z + 1, y - 1:y + 2, x - 1:x + 2].sum(axis=(2, 3, 4))
-        flux_region = flux_region.astype(np.float64) - num_pixels * bg_mean
-        bg_var_region = num_pixels * bg_var
+        center = np.array([row.z, row.y, row.x]).astype(np.int)
+        start = center - crop // 2
+        end = start + crop
 
         flux_list_row = [row.Index]
+        chn_max_str = ''
         for rnd in range(data.shape[0]):
+            ratio_max = -1
+            chn_max = -1
             for chn in range(data.shape[1]):
-                flux_list_row.extend([flux_region[rnd, chn], bg_var_region[rnd, chn]])
+                feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
+                feature_pixels = feature_pixels[feature_pixels != 0]
+                num_pixels = len(feature_pixels)
+                if num_pixels > 0:
+                    feature_flux = feature_pixels.sum().astype(np.float64) - num_pixels * bg_mean[rnd, chn]
+                    feature_bg_var = num_pixels * bg_var[rnd, chn]
+                    ratio = feature_flux / feature_bg_var
+                    if ratio > ratio_max:
+                        ratio_max = ratio
+                        chn_max = chn
+                else:
+                    feature_flux = 0
+                    feature_bg_var = 0
+
+                flux_list_row.extend([feature_flux, feature_bg_var])
+            chn_max_str += str(chn_max) if chn_max >= 0 else '?'
+        flux_list_row.append(chn_max_str)
         flux_list.append(flux_list_row)
+
     df_flux = pd.DataFrame(flux_list, columns=columns).set_index('feature')
 
     # Add in the zyx offsets of this chunk, as well as removing overlap depth.
