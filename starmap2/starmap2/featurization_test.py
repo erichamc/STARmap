@@ -39,9 +39,9 @@ def test_extract_features(img):
     fname = os.path.join(TESTDATA, 'extract_features.csv')
 
     # For recreating testdata
-    # df_actual.to_csv(fname, float_format='%.2f')
+    df_actual.to_csv(fname, float_format='%.2f')
 
-    df_expected = pd.read_csv(fname, index_col='feature', dtype={'chn_max': str})
+    df_expected = pd.read_csv(fname, index_col='feature', dtype={'chn_max': str, 'chn_significant': str})
     pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=1)
 
 
@@ -53,7 +53,7 @@ def test_extract_features_block(img):
     fname = os.path.join(TESTDATA, 'extract_features_block.csv')
 
     # For recreating testdata
-    # df_actual.to_csv(fname, float_format='%.3f')
+    df_actual.to_csv(fname, float_format='%.3f')
 
-    df_expected = pd.read_csv(fname, index_col='feature', dtype={'chn_max': str})
+    df_expected = pd.read_csv(fname, index_col='feature', dtype={'chn_max': str, 'chn_significant': str})
     pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=2)
