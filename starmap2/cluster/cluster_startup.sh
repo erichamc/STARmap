@@ -28,3 +28,7 @@ kubectl apply \
 # Start up dask clustere pods: jupyter notebook, scheduler, and several worker pods.
 # Use the recently released helm v3, as it requires much less setup than helm v2.
 helm install happy-panda ./chart
+
+# How to scale a Kubernetes deployment created by Helm
+kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-cpu --replicas=300
+kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-gpu --replicas=30

@@ -48,14 +48,18 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 500
+  replicas: 10
   env:
   resources:
+    # CPU of 1.8 allows us to squeeze 4 jobs on an 8-CPU machine, given
+    # there are background jobs using a fraction of the cores.
+    # Ideally we'd just need 1 CPU (or maybe 0.9), but it does not seem
+    # there is enough memory for our jobs -- even on high-mem machines.
     limits:
-      cpu: 2
+      cpu: 1.8
       memory: 12G
     requests:
-      cpu: 2
+      cpu: 1.8
       memory: 12G
   tolerations: []
   nodeSelector:
@@ -76,11 +80,11 @@ worker_cpu:
 #   env:
 #   resources:
 #     limits:
-#       cpu: 2
+#       cpu: 1.8
 #       memory: 12G
 #       nvidia.com/gpu: 1
 #     requests:
-#       cpu: 2
+#       cpu: 1.8
 #       memory: 12G
 #       nvidia.com/gpu: 1
 #   tolerations: []
