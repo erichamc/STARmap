@@ -16,8 +16,6 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 def img_fixture():
     shape = (50, 50, 50)
     pos = gen_nonoverlapping_locations(shape, count=4, separation=5, margin=5)
-    import logging
-    logging.info('ps is %s', pos)
 
     img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16)
     img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
@@ -41,7 +39,7 @@ def test_extract_features(img):
     fname = os.path.join(TESTDATA, 'extract_features.csv')
 
     # For recreating testdata
-    df_actual.to_csv(fname, float_format='%.2f')
+    # df_actual.to_csv(fname, float_format='%.2f')
 
     df_expected = pd.read_csv(fname, index_col='feature')
     pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, check_less_precise=1)
