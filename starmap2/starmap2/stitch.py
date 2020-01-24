@@ -36,7 +36,7 @@ def stitch_matrix(data, layout, stitch_channel, overlap, min_match, zslice=slice
     """Stitches a matrix of dask arrays together into a single image. Matrix z-depth must be 1.
 
     Args:
-      data: 5d data matrix with dimensions (fov, channel, z, y, x)
+      data: dictionary of fov id to 4d data matrix with dimensions (channel, z, y, x)
       layout: A matrix of fov ids representing the fov spatial layout.
       stitch_channel: Channel to use for stitching
       overlap: Integer number of pixels representing the border of each image to find

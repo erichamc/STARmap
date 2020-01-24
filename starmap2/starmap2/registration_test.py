@@ -46,8 +46,6 @@ def test_register_rounds():
     for rnd_base in range(data.shape[0]):
         for chn_base in range(data.shape[1]):
             actual = registration.register_chunk(data, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=2)
-            print(actual)
-            asdf
             assert actual.shape == data.shape
 
             # Expect all images to be aligned to base.

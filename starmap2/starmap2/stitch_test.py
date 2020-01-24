@@ -17,7 +17,11 @@ def test_camera():
     data = skimage.data.camera()
     arr0 = da.from_array(data[:256, :256])
     arr1 = da.from_array(data[:256, 256 - data_overlap:512 - data_overlap])
-    arr = da.stack([arr0, arr1]).reshape(2, 1, 1, 256, 256)
+
+    arr = {
+        0: arr0.reshape(1, 1, 256, 256),
+        1: arr1.reshape(1, 1, 256, 256),
+    }
 
     # The images are fed in as arrays.
     layout = np.empty((1, 1, 2), dtype=object)

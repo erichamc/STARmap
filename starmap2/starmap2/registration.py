@@ -86,7 +86,6 @@ def chn_reg(data, rnd_base, upsample_factor):
                                                                        data_fft,
                                                                        upsample_factor=upsample_factor,
                                                                        space='fourier')
-            logging.info('Shift for rnd, chn is %s %s %s', rnd, chn, reg_shift)
             data_shifted[rnd][chn] = myshift(data[rnd][chn], reg_shift)
             data_list.append((rnd, chn, reg_shift, error, diffphase))
     frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
