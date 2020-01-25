@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 
 import cloudvolume
@@ -95,7 +96,12 @@ def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_do
 def read_hdf5(fname, group, shape):
     h5f = h5py.File(io.sm_open(fname, 'rb'), 'r')
     arr = h5f.get(group)
-    return arr[:shape[0], :shape[1], :shape[2]]
+    try:
+        return arr[:shape[0], :shape[1], :shape[2]]
+    except Exception as error:
+        #raise RuntimeError('Trouble reading group %s from file %s' % (group, fname)) from error
+        logging.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
+        return np.zeros(shape)
 
 
 def write_zarr(arr, path, **kwargs):
