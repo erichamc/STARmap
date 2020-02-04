@@ -1,11 +1,19 @@
 """Stitching library."""
 
 import logging
+import os
+import re
+import subprocess
 
 import cv2
 import dask
 import dask.array as da
 import numpy as np
+from skimage.io import imread
+
+from . import io
+
+RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
 def stitch_dataset_adjacent(data_dct, layout):
@@ -13,6 +21,112 @@ def stitch_dataset_adjacent(data_dct, layout):
     for rnd, data_rnd in data_dct.items():
         data_adjacent_dct[rnd] = da.block([[[data_rnd[fov] for fov in row] for row in col] for col in layout])
     return data_adjacent_dct
+
+
+def terastitcher(xml_filename, alignment_channel):
+    output_subdir = 'stitched'
+
+    dir_path = os.path.dirname(os.path.realpath(__file__))
+    stitch_bin = io.sm_join(dir_path, 'stitch.sh')
+    cmd = [stitch_bin, xml_filename, str(alignment_channel), output_subdir]
+
+    for output_line in execute(cmd):
+        print(output_line, end='')
+
+    stitched_dir = os.path.join(os.path.dirname(xml_filename), output_subdir)
+    tiffs = io.sm_glob(io.sm_join(stitched_dir, '*', '*', '*', '*', '*.tif'))
+    if not tiffs:
+        raise RuntimeError('No output found from terastitcher')
+
+    return stitched_dir
+
+
+def terastitcher_data(dirname, fixed_shape, dtype):
+    res_dirs = io.sm_listdir(dirname)
+    if len(res_dirs) != 1:
+        raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
+    match = RES_RE.search(res_dirs[0])
+    if not match:
+        raise ValueError('Could not parse resolution directory: %s' % res_dirs[0])
+
+    num_colors = len(io.sm_glob(io.sm_join(dirname, res_dirs[0], 'CH_*')))
+    full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
+
+    logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx, num_colors)
+
+    remainders = full_shape_zyx % fixed_shape
+
+    ch_arrays = []
+    curr_shape = list(fixed_shape)
+    for channel in range(num_colors):
+        ch_dir = io.sm_join(dirname, res_dirs[0], f'CH_{channel}')
+        y_dirs = [io.sm_join(ch_dir, f) for f in io.sm_listdir(ch_dir) if f != 'mdata.bin']
+        y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
+        y_arrays = []
+        for y_index, y_dir in enumerate(y_dirs):
+            is_y_last = y_index == len(y_dirs) - 1
+            curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else fixed_shape[1]
+            x_dirs = [io.sm_join(y_dir, f) for f in io.sm_listdir(y_dir)]
+            x_dirs = terastitcher_order(x_dirs)
+            x_arrays = []
+            for x_index, x_dir in enumerate(x_dirs):
+                is_x_last = (x_index == len(x_dirs) - 1)
+                curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else fixed_shape[2]
+                z_files = [io.sm_join(x_dir, f) for f in io.sm_listdir(x_dir)]
+                z_files = terastitcher_order(z_files)
+                z_arrays = []
+                for z_index, filename in enumerate(z_files):
+                    is_z_last = (z_index == len(z_files) - 1)
+                    curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
+                    filename = io.sm_join(x_dir, filename)
+                    logging.info('Reading shape=%s from filename=%s', curr_shape, filename)
+                    delayed_image = dask.delayed(imread)(filename)
+                    z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
+                x_arrays.append(da.concatenate(z_arrays, axis=0))
+            y_arrays.append(da.concatenate(x_arrays, axis=2))
+        ch_arrays.append(da.concatenate(y_arrays, axis=1))
+    return da.stack(ch_arrays)
+
+
+def terastitcher_order(dir_list):
+    """Order a directory level created by terastitcher in increasing order for stacking.
+
+    TIFF output from terastitcher creates nested y/x/z directories, with ranges of 6-digit numbers
+    to indicate what datta is in a directory.
+    """
+    try:
+        basenames = [os.path.basename(b) for b in dir_list]
+        basenames = [os.path.splitext(b)[0] for b in basenames]
+
+        def tera_str2int(val):
+            index = val.find('-')
+            if index >= 0:
+                val = val[index:]
+            return int(val)
+
+        basenames = [b.split('_') for b in basenames]
+        basenames = [[tera_str2int(p) for p in b] for b in basenames]
+
+        basenames = [(i, b) for i, b in enumerate(basenames)]
+        basenames = sorted(basenames, key=lambda x: x[1])
+
+        result = [dir_list[b[0]] for b in basenames]
+    except:
+        logging.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
+        raise
+    return result
+
+
+def execute(cmd):
+    """Runs a command and simultaneously captures and provides the command's output."""
+    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    for stdout_line in iter(popen.stdout.readline, ""):
+        yield stdout_line
+    popen.stdout.close()
+    return_code = popen.wait()
+    logging.info('Return code is %d', return_code)
+    if return_code:
+        raise subprocess.CalledProcessError(return_code, cmd)
 
 
 def stitch_dataset(data_dct, layout, stitch_channels_dct, stitch_overlap, stitch_min_match, stitch_zslice):
@@ -146,8 +260,8 @@ def calc_shift(img1_full, img2_full, zstep=5, ratio_limit=0.7):
         raise ValueError('Shift calculation got images with different shapes: %s vs %s' %
                          (img1_full.shape, img2_full.shape))
 
-    detector = cv2.xfeatures2d.SIFT_create()
-    matcher = cv2.BFMatcher_create()
+    detector = cv2.xfeatures2d.SIFT_create()  # pylint: disable=no-member
+    matcher = cv2.BFMatcher_create()  # pylint: disable=no-member
 
     y_diff = []
     x_diff = []

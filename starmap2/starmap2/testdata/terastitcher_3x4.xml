@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TeraStitcher volume_format="TiledXY|3Dseries">
+	<stacks_dir value="."/>
+	<ref_sys ref1="-2" ref2="1" ref3="3"/>
+	<voxel_dims D="1.16" H="1.21" V="-1.21"/>
+	<origin D="0.0" H="0.0" V="0.0"/>
+	<mechanical_displacements H="555.9" V="-555.9"/>
+	<dimensions stack_columns="4" stack_rows="3" stack_slices="-1"/>
+	<subimage resolution="0" timepoint="0"/>
+	<STACKS>
+		<Stack ABS_D="0" ABS_H="0" ABS_V="0" COL="0" ROW="0" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F11.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="461" ABS_V="0" COL="1" ROW="0" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F06.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="922" ABS_V="0" COL="2" ROW="0" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F05.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="1383" ABS_V="0" COL="3" ROW="0" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F00.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="0" ABS_V="461" COL="0" ROW="1" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F10.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="461" ABS_V="461" COL="1" ROW="1" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F07.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="922" ABS_V="461" COL="2" ROW="1" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F04.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="1383" ABS_V="461" COL="3" ROW="1" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F01.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="0" ABS_V="922" COL="0" ROW="2" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F09.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="461" ABS_V="922" COL="1" ROW="2" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F08.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="922" ABS_V="922" COL="2" ROW="2" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F03.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="1383" ABS_V="922" COL="3" ROW="2" DIR_NAME="." IMG_REGEX="20190716_ofc36_thinsection_F02.ims" N_BYTESxCHAN="2" N_CHANS="5" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+	</STACKS>
+</TeraStitcher>

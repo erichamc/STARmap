@@ -30,9 +30,6 @@ exectimes="${xml%.xml}_displcompute_exectimes"
 # Metadata from an image is necessary for the final step.
 mdata_fname=$(find * -maxdepth 1 -type f -regex "${xml_orig%.xml}_F0+.ims")
 
-# Creates an updated XML file.
-script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
-
 # Executables are run from the directory containing the data.
 # (Required for terastitcher since filenames in XML do not have absolute paths.)
 cd "$(dirname ${xml_file})"
@@ -41,9 +38,8 @@ cd "$(dirname ${xml_file})"
 mkdir -p "${output_subdir}"
 
 # Generate a corrected xml file
+script_dir="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
 python3 "${script_dir}/flip_xml.py" --input "${xml_orig}" --output="${xml}"
-#cp "${xml_orig}" "${xml}"
-exit 0
 
 echo "Step 1: import a volume into TeraStitcher and prepare it for processing."
 terastitcher \
@@ -58,7 +54,7 @@ terastitcher \
 
 echo "Step 2: compute pairwise stacks displacements."
 # --algorithm can be MIPNCC or PC
-USECUDA_X_NCC=1 /usr/local/cuda-10.0/bin/nvprof terastitcher \
+USECUDA_X_NCC=1 /usr/local/cuda/bin/nvprof terastitcher \
     --displcompute \
     --noprogressbar \
     --projin="${xml_import}" \
@@ -100,9 +96,9 @@ echo "Step 6: merges tiles at different resolutions."
 # Need to use a multi-file `dfmt` (NOT hdf5/IMS) when operating in parallel,
 # unless writing out with MPI-IO on a filesystem with parallel writes (i.e. Lustre).
 mpirun \
-    -n $(nproc) \
+    -n $(( `nproc` - 1 )) \
     --allow-run-as-root \
-    python /usr/local/bin/Paraconverter2.3.3.py \
+    python2 /usr/local/bin/Paraconverter2.3.3.py \
     -s="${xml_placetiles}" \
     -d="${output_subdir}" \
     --sfmt="TIFF (unstitched, 3D)" \

@@ -13,11 +13,8 @@
 # 0 5 6 11
 
 import argparse
-import itertools
 import logging
-import numpy as np
 import re
-import string
 from xml.etree import ElementTree
 
 import numpy as np
@@ -76,12 +73,13 @@ def update_fields(terastitcher_xml, mapping):
     """Remap the image field names."""
     root = ElementTree.fromstring(terastitcher_xml)
     stacks = root.find('STACKS')
+    format_len = len(str(max(mapping)))
     for stack in stacks:
         img = stack.attrib['IMG_REGEX']
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
         field = int(field_search.group('field'))
         new_field = mapping[field]
-        stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:02}.ims', f'_F{new_field:02}.ims')
+        stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
     return ElementTree.tostring(root).decode('utf-8')
 
 

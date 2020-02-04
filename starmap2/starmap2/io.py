@@ -52,3 +52,10 @@ def sm_listdir(path):
     if path.startswith('gs://'):
         return gcs().listdir(path)
     return os.listdir(path)
+
+
+def sm_dirname(path):
+    if path.startswith('gs://'):
+        sep = gcs().pathsep
+        return sep.join(path.split(sep)[:-1])
+    return os.path.dirname(path)
