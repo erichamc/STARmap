@@ -125,7 +125,7 @@ def create_shader(bound_list, dtype_name, colors):
         span = upper - lower
         controls.extend([
             f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(default=-0.05, min=-1, max=1, step=0.05)',
+            f'#uicontrol float brightness{chan} slider(default=-0.03, min=-1, max=1, step=0.01)',
             f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5, step=0.1)',
         ])
         calculations.extend([
