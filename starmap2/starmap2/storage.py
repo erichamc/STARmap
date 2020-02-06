@@ -120,7 +120,7 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     if arr.ndim != 4:
         raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
 
-    arr = arr.rechunk((-1, 32, 512, 512))
+    arr = arr.rechunk((-1, 8, 512, 512))
 
     tasks = []
 
@@ -142,16 +142,9 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     tasks.append(dask.delayed(write_attributes)(path, attributes))
 
     # Write min and max per-channel (axis=0) for display purposes
+    # Getting the non-zero minimum along an axis is a bit tricky.  This will
+    rnd_min = arr.map_blocks(min_nonzero, dtype=arr.dtype).min(axis=(1, 2, 3))
     rnd_max = arr.max(axis=(1, 2, 3))
-
-    # Fancy indexing is not supported, so we need to ravel each channel to find the minimum, excluding zeros.
-    # rnd_min = arr[arr.nonzero()].min(axis=(1,2,3))
-    rnd_min = []
-    for arr_chn in arr:
-        arr_chn_min = arr_chn.ravel()
-        arr_chn_min = arr_chn_min[arr_chn_min.nonzero()]
-        rnd_min.append(arr_chn_min.min())
-    rnd_min = da.stack(rnd_min)
     tasks.append(dask.delayed(write_stats)(path, rnd_min, rnd_max))
 
     for downsample in range(xy_downsamples + 1):
@@ -164,6 +157,13 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     return tasks
 
 
+def min_nonzero(arr):
+    dtype_max = np.iinfo(arr.dtype).max
+    arr_max = np.broadcast_to(dtype_max, (arr.shape[0], 1, 1, 1))
+    arr_modified = np.where(arr == 0, arr_max, arr)
+    return arr_modified.min(axis=(1, 2, 3), keepdims=True)
+
+
 def write_attributes(path, attributes):
     io.sm_makedirs(path, exist_ok=True)
     with io.sm_open(io.sm_join(path, 'attributes.json'), 'w') as attr_file:
@@ -171,7 +171,6 @@ def write_attributes(path, attributes):
 
 
 def write_stats(path, stats_min, stats_max):
-
     io.sm_makedirs(path, exist_ok=True)
     stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
     with io.sm_open(os.path.join(path, 'stats.json'), 'w') as stats_file:
