@@ -20,18 +20,18 @@ class Shader(Enum):
     SINGLE_CHANNEL = 3
 
 
-def get_url(viewer_ip, layer_configs, file_remap=None):
-    payload = create_payload(layer_configs, file_remap)
+def get_url(viewer_ip, layer_configs, store='cv'):
+    payload = create_payload(layer_configs, store=store)
     return '%s/#!%s' % (viewer_ip, payload)
 
 
-def get_layer_config_stage(data_dir, dataset, stage, rnds):
-    return [get_layer_config(data_dir, dataset, stage, rnd) for rnd in rnds]
+def get_layer_config_stage(data_dir, dataset, stage, rnds, store='cv'):
+    return [get_layer_config(data_dir, dataset, stage, rnd=rnd, store=store) for rnd in rnds]
 
 
-def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None):
+def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
-    path = io.sm_join(path, 'cv')
+    path = io.sm_join(path, store)
     name = f'{dataset}-{stage}'
     if rnd:
         name += f'-R{rnd}'
@@ -47,7 +47,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None):
     return {'name': name, 'path': path, 'shader': shader}
 
 
-def create_payload(layers, file_remap=None):
+def create_payload(layers, store='cv'):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
@@ -55,16 +55,26 @@ def create_payload(layers, file_remap=None):
         shader_type = layer['shader']
         shader_scale = layer.get('shader_scale', 1.0)
 
-        with io.sm_open(f'{path}/info', 'r') as info_file:
-            info = json.load(info_file)
+        if store == 'cv':
+            source = 'precomputed://' + path
+            with io.sm_open(f'{path}/info', 'r') as info_file:
+                info = json.load(info_file)
+                image_type = info['type']
+                dtype_name = info['data_type']
+        elif store == 'zarr_n5':
+            source = 'n5://' + path
+            with io.sm_open(f'{path}/attributes.json', 'r') as attributes_file:
+                attributes = json.load(attributes_file)
+                logging.warning('Assuming all zarr_n5 stores are image types for viewing')
+                image_type = 'image'
+                dtype_name = attributes['dataType']
+        else:
+            raise ValueError('Invalid data store for viewing: %s' % store)
 
-        with io.sm_open(f'{path}/stats', 'r') as stats_file:
+        with io.sm_open(f'{path}/stats.json', 'r') as stats_file:
             stats = json.load(stats_file)
 
-        if file_remap:
-            path = path.replace(*file_remap)
-        layer_config = {'name': layer['name'], 'source': 'precomputed://' + path, 'type': info['type']}
-        dtype_name = info['data_type']
+        layer_config = {'name': layer['name'], 'source': source, 'type': image_type}
         bound_list = list(zip(stats['min'], stats['max']))  # Per channel min and max
 
         if shader_type == Shader.COLORMAP_JET:

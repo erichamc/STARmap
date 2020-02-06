@@ -1,8 +1,10 @@
 """Routines for reading and writing data."""
 
 import glob
+import io
 import os
 import shutil
+from urllib import request
 
 import gcsfs
 
@@ -19,6 +21,10 @@ def gcs():
 def sm_open(fname, mode):
     if fname.startswith('gs://'):
         return gcs().open(fname, mode)
+    if fname.startswith('http://') or fname.startswith('https://'):
+        response = request.urlopen(fname)
+        return response
+        return io.StringIO(response.read())
     return open(fname, mode)
 
 

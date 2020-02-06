@@ -1,6 +1,7 @@
 import json
 import logging
 import os
+import re
 
 import cloudvolume
 import cloudvolume.dask
@@ -13,6 +14,8 @@ import skimage.io
 import zarr
 
 from . import io
+
+ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 
 FIJI_PSF_FILE_LIST = [
     'fiji/PSF-Channel0-809nm-64px.tif',
@@ -32,6 +35,17 @@ def read_psfs(data_dir):
     return np.stack([read_tiff(f) for f in FIJI_PSF_FILE_LIST])
 
 
+def read_hdf5(fname, group, shape):
+    h5f = h5py.File(io.sm_open(fname, 'rb'), 'r')
+    arr = h5f.get(group)
+    try:
+        return arr[:shape[0], :shape[1], :shape[2]]
+    except Exception as error:
+        #raise RuntimeError('Trouble reading group %s from file %s' % (group, fname)) from error
+        logging.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
+        return np.zeros(shape)
+
+
 def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     path = io.sm_join(data_dir, 'processed', dataset, stage)
     if rnd is not None:
@@ -42,9 +56,14 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
 
 
 def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
-    base_path = dataset_path(data_dir, dataset, stage)
     if rounds is None:
-        rounds = range(len(io.sm_listdir(base_path)))
+        rounds = []
+        base_path = dataset_path(data_dir, dataset, stage)
+        for round_dir in io.sm_listdir(base_path):
+            match = ROUND_DIR_RE.match(round_dir)
+            if not match:
+                raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
+            rounds.append(int(match.group('rnd')))
     data_dct = {}
     for rnd in rounds:
         path = dataset_path(data_dir, dataset, stage, rnd)
@@ -56,19 +75,107 @@ def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
 def write_dataset_zarr(arr_dct, data_dir, dataset, stage):
     tasks = []
     for rnd, arr in arr_dct.items():
-        path = dataset_path(data_dir, dataset, stage, rnd)
-        zarr_path = io.sm_join(path, 'zarr')
-        tasks.append(write_zarr(arr, zarr_path))
+        tasks.append(write_round_zarr(arr, data_dir, dataset, stage, rnd))
     return tasks
 
 
 def write_dataset2_zarr(arr, data_dir, dataset, stage):
     tasks = []
     for rnd, arr_rnd in enumerate(arr):
-        path = dataset_path(data_dir, dataset, stage, rnd)
-        zarr_path = io.sm_join(path, 'zarr')
-        tasks.append(write_zarr(arr_rnd, zarr_path))
+        tasks.append(write_round_zarr(arr_rnd, data_dir, dataset, stage, rnd))
     return tasks
+
+
+def write_round_zarr(arr, data_dir, dataset, stage, rnd):
+    path = dataset_path(data_dir, dataset, stage, rnd)
+    zarr_path = io.sm_join(path, 'zarr')
+    return write_zarr(arr, zarr_path)
+
+
+def write_zarr(arr, path, **kwargs):
+    return arr.to_zarr(path, compute=False, overwrite=True, **kwargs)
+
+
+def write_dataset_zarr_n5(arr_dct, resolution, data_dir, dataset, stage, xy_downsamples=0):
+    tasks = []
+    for rnd, arr in arr_dct.items():
+        tasks.append(write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downsamples))
+    return tasks
+
+
+def write_dataset2_zarr_n5(arr, resolution, data_dir, dataset, stage, xy_downsamples):
+    tasks = []
+    for rnd, arr_rnd in enumerate(arr):
+        tasks.append(write_round_zarr_n5(arr_rnd, resolution, data_dir, dataset, stage, rnd, xy_downsamples))
+    return tasks
+
+
+def write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downsamples=0):
+    path = dataset_path(data_dir, dataset, stage, rnd)
+    zarr_path = io.sm_join(path, 'zarr_n5')
+    return write_zarr_n5(arr, resolution, zarr_path, xy_downsamples)
+
+
+def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
+    if arr.ndim != 4:
+        raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
+
+    arr = arr.rechunk((-1, 32, 512, 512))
+
+    tasks = []
+
+    # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
+    # directories.  Untested if BigDataViewer will be able to read this format.  See:
+    # https://github.com/bigdataviewer/bigdataviewer-core/blob/master/BDV%20N5%20format.md
+    # NOTE: This is in xyzc format, even though the rest of the code is in czyx.  I learned
+    # this by looking at the attributes.json created by the Zarr N5Store library in the
+    # ``to_zarr`` call below.
+    factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(xy_downsamples + 1)]
+    resolution_xyzc = tuple(reversed(resolution)) + (1, )
+    attributes = {
+        'downsamplingFactors': factors,
+        'dataType': arr.dtype.name,
+        'axes': ['x', 'y', 'z', 'c^'],
+        "units": ['nm', 'nm', 'nm', ''],
+        'resolution': resolution_xyzc,
+    }
+    tasks.append(dask.delayed(write_attributes)(path, attributes))
+
+    # Write min and max per-channel (axis=0) for display purposes
+    rnd_max = arr.max(axis=(1, 2, 3))
+
+    # Fancy indexing is not supported, so we need to ravel each channel to find the minimum, excluding zeros.
+    # rnd_min = arr[arr.nonzero()].min(axis=(1,2,3))
+    rnd_min = []
+    for arr_chn in arr:
+        arr_chn_min = arr_chn.ravel()
+        arr_chn_min = arr_chn_min[arr_chn_min.nonzero()]
+        rnd_min.append(arr_chn_min.min())
+    rnd_min = da.stack(rnd_min)
+    tasks.append(dask.delayed(write_stats)(path, rnd_min, rnd_max))
+
+    for downsample in range(xy_downsamples + 1):
+        store_path = os.path.join(path, 's%s' % downsample)
+        store = zarr.N5Store(store_path)
+        if downsample > 0:
+            arr = downscale_array(arr)
+        tasks_downsample = arr.to_zarr(store, compute=False, overwrite=True, compression='gzip', **kwargs)
+        tasks.append(tasks_downsample)
+    return tasks
+
+
+def write_attributes(path, attributes):
+    io.sm_makedirs(path, exist_ok=True)
+    with io.sm_open(io.sm_join(path, 'attributes.json'), 'w') as attr_file:
+        json.dump(attributes, attr_file, indent=4)
+
+
+def write_stats(path, stats_min, stats_max):
+
+    io.sm_makedirs(path, exist_ok=True)
+    stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
+    with io.sm_open(os.path.join(path, 'stats.json'), 'w') as stats_file:
+        json.dump(stats, stats_file, indent=4)
 
 
 def write_dataset_cv(arr_dct, resolution, data_dir, dataset, stage, cv_downsamples=0):
@@ -93,50 +200,9 @@ def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_do
     return write_cv(arr, cv_path, resolution, 'image', cv_downsamples)
 
 
-def read_hdf5(fname, group, shape):
-    h5f = h5py.File(io.sm_open(fname, 'rb'), 'r')
-    arr = h5f.get(group)
-    try:
-        return arr[:shape[0], :shape[1], :shape[2]]
-    except Exception as error:
-        #raise RuntimeError('Trouble reading group %s from file %s' % (group, fname)) from error
-        logging.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
-        return np.zeros(shape)
-
-
-def write_zarr(arr, path, **kwargs):
-    return arr.to_zarr(path, compute=False, overwrite=True, **kwargs)
-
-
-def write_zarr_n5(arr, path, xy_downsamples=0, **kwargs):
-    if arr.ndim < 2:
-        raise ValueError('Require ndim >= 2')
-
-    # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
-    # directories.  Untested if BigDataViewer will be able to read this format.  See:
-    # https://github.com/bigdataviewer/bigdataviewer-core/blob/master/BDV%20N5%20format.md
-    # NOTE: This is in xyzc format, even though the rest of the code is in czyx.  I learned
-    # this by looking at the attributes.json created by the Zarr N5Store library in the
-    # ``to_zarr`` call below.
-    factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(xy_downsamples + 1)]
-    attributes = {'downsamplingFactors': factors, 'dataType': arr.dtype.name}
-    with open(os.path.join(path, 'attributes.json'), 'w') as attr_file:
-        json.dump(attributes, attr_file, indent=4)
-
-    tasks = []
-    for downsample in range(xy_downsamples + 1):
-        store_path = os.path.join(path, 's%s' % downsample)
-        store = zarr.N5Store(store_path)
-        if downsample > 0:
-            arr = downscale_array(arr)
-        tasks_downsample = arr.to_zarr(store, compute=False, overwrite=True, **kwargs)
-        tasks.append(tasks_downsample)
-    return tasks
-
-
 def write_cv(arr, path, resolution, layer_type, max_mip=0):
     if arr.ndim != 4:
-        raise ValueError('Expecting ndim == 4, czyx')
+        raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
 
     arr = arr.rechunk((-1, 32, 256, 256))
     io.sm_rmtree(path, ignore_errors=True)
@@ -150,12 +216,6 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
     tasks = []
     for downsample in range(max_mip + 1):
         if downsample == 0:
-
-            def write_stats(path, stats_min, stats_max):
-                stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
-                with io.sm_open(os.path.join(path, 'stats'), 'w') as stats_file:
-                    json.dump(stats, stats_file, indent=4)
-
             # Return min and max per-channel (axis=0)
             rnd_min = arr.min(axis=(1, 2, 3))
             rnd_max = arr.max(axis=(1, 2, 3))
