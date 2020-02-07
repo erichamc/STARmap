@@ -16,6 +16,7 @@ import zarr
 from . import io
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
+ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
 
 FIJI_PSF_FILE_LIST = [
     'fiji/PSF-Channel0-809nm-64px.tif',
@@ -119,10 +120,18 @@ def write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downs
 def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     if arr.ndim != 4:
         raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
+    tasks = []
+
+    # Write statisics per channel for display purposes.  Note that distributed quantile functions
+    # are only approximate.
+    # The da.percentile function doesn't allow multi-dimensional arrays or using an axis parameter,
+    # so a ravel is needed within a loop over channel.  The '.T' (transpose) at the end means
+    # the result has the same form as:
+    # quantile_20 = np.percentile(arr, range(0, 101, 5), axis=(1,2,3))
+    quantile_20 = da.stack(da.percentile(arr_rnd.ravel(), range(0, 101, 5)) for arr_rnd in arr).T
+    tasks.append(dask.delayed(write_stats)(path, quantile_20))
 
     arr = arr.rechunk((-1, 8, 512, 512))
-
-    tasks = []
 
     # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
     # directories.  Untested if BigDataViewer will be able to read this format.  See:
@@ -141,12 +150,6 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     }
     tasks.append(dask.delayed(write_attributes)(path, attributes))
 
-    # Write min and max per-channel (axis=0) for display purposes
-    # Getting the non-zero minimum along an axis is a bit tricky.  This will
-    rnd_min = arr.map_blocks(min_nonzero, dtype=arr.dtype).min(axis=(1, 2, 3))
-    rnd_max = arr.max(axis=(1, 2, 3))
-    tasks.append(dask.delayed(write_stats)(path, rnd_min, rnd_max))
-
     for downsample in range(xy_downsamples + 1):
         store_path = os.path.join(path, 's%s' % downsample)
         store = zarr.N5Store(store_path)
@@ -157,22 +160,15 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     return tasks
 
 
-def min_nonzero(arr):
-    dtype_max = np.iinfo(arr.dtype).max
-    arr_max = np.broadcast_to(dtype_max, (arr.shape[0], 1, 1, 1))
-    arr_modified = np.where(arr == 0, arr_max, arr)
-    return arr_modified.min(axis=(1, 2, 3), keepdims=True)
-
-
 def write_attributes(path, attributes):
     io.sm_makedirs(path, exist_ok=True)
     with io.sm_open(io.sm_join(path, 'attributes.json'), 'w') as attr_file:
         json.dump(attributes, attr_file, indent=4)
 
 
-def write_stats(path, stats_min, stats_max):
+def write_stats(path, quantile_20):
     io.sm_makedirs(path, exist_ok=True)
-    stats = {'min': stats_min.tolist(), 'max': stats_max.tolist()}
+    stats = {'quantile_20': quantile_20.tolist()}
     with io.sm_open(os.path.join(path, 'stats.json'), 'w') as stats_file:
         json.dump(stats, stats_file, indent=4)
 
@@ -294,3 +290,12 @@ def ims_metadata(fname):
             dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
 
             return resolution, shape, num_channels, dtype
+
+
+def stitch_metadata(bat_fname):
+    with io.sm_open(bat_fname, 'r') as bat_file:
+        for line in bat_file:
+            match = ALIGN_PARAMS_RE.search(line)
+            if match:
+                return match.group()
+    raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % bat_fname)

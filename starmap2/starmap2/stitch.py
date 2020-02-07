@@ -12,8 +12,10 @@ import numpy as np
 from skimage.io import imread
 
 from . import io
+from . import storage
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
+OUTPUT_SUBDIR = 'stitched'  # Sub-directory to do stitching within
 
 
 def stitch_dataset_adjacent(data_dct, layout):
@@ -23,43 +25,54 @@ def stitch_dataset_adjacent(data_dct, layout):
     return data_adjacent_dct
 
 
-def terastitcher(xml_filename, alignment_channel):
-    output_subdir = 'stitched'
+def terastitch(data_dir, dataset, round_dct):
+    results = {}
+    for rnd, round_name in round_dct.items():
+        results[rnd] = terastitch_round(data_dir, dataset, round_name)
+    return results
+
+
+@dask.delayed
+def terastitch_round(data_dir, dataset, round_name):
+    xml_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
+    bat_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.bat')
+    _, fixed_shape, num_channels, dtype = storage.ims_metadata(xml_fname)
+    alignment_params = storage.stitch_metadata(bat_fname)
 
     dir_path = os.path.dirname(os.path.realpath(__file__))
     stitch_bin = io.sm_join(dir_path, 'stitch.sh')
-    cmd = [stitch_bin, xml_filename, str(alignment_channel), output_subdir]
+    cmd = [stitch_bin, xml_fname, alignment_params, OUTPUT_SUBDIR]
 
     for output_line in execute(cmd):
         print(output_line, end='')
 
-    stitched_dir = os.path.join(os.path.dirname(xml_filename), output_subdir)
+    stitched_dir = os.path.join(os.path.dirname(xml_fname), OUTPUT_SUBDIR)
     tiffs = io.sm_glob(io.sm_join(stitched_dir, '*', '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher')
 
-    return stitched_dir
-
-
-def terastitcher_data(dirname, fixed_shape, dtype):
-    res_dirs = io.sm_listdir(dirname)
+    res_dirs = io.sm_listdir(stitched_dir)
     if len(res_dirs) != 1:
         raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
     match = RES_RE.search(res_dirs[0])
     if not match:
         raise ValueError('Could not parse resolution directory: %s' % res_dirs[0])
 
-    num_colors = len(io.sm_glob(io.sm_join(dirname, res_dirs[0], 'CH_*')))
+    stitched_colors = len(io.sm_glob(io.sm_join(stitched_dir, res_dirs[0], 'CH_*')))
+    if num_channels != stitched_colors:
+        raise ValueError('Got mismatch in expected colors (%s) and terastitch output (%s)' %
+                         (num_channels, stitched_colors))
     full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
 
-    logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx, num_colors)
+    logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
+                 num_channels)
 
     remainders = full_shape_zyx % fixed_shape
 
     ch_arrays = []
     curr_shape = list(fixed_shape)
-    for channel in range(num_colors):
-        ch_dir = io.sm_join(dirname, res_dirs[0], f'CH_{channel}')
+    for channel in range(num_channels):
+        ch_dir = io.sm_join(stitched_dir, res_dirs[0], f'CH_{channel}')
         y_dirs = [io.sm_join(ch_dir, f) for f in io.sm_listdir(ch_dir) if f != 'mdata.bin']
         y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
         y_arrays = []

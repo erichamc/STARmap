@@ -47,7 +47,6 @@ terastitcher \
     --noprogressbar \
     --projin="${xml}" \
     --projout="${xml_import}" \
-    --imin_channel="${merge_channel}" \
     --imin_plugin=IMS_HDF5 \
     --imout_depth=16 \
     --volin_plugin="TiledXY|3Dseries"
@@ -59,7 +58,6 @@ USECUDA_X_NCC=1 /usr/local/cuda/bin/nvprof terastitcher \
     --noprogressbar \
     --projin="${xml_import}" \
     --projout="${xml_displcompute}" \
-    --imin_channel=${merge_channel} \
     --imin_plugin=IMS_HDF5 \
     --volin_plugin="TiledXY|3Dseries" \
     --algorithm=MIPNCC \

@@ -75,7 +75,9 @@ def create_payload(layers, store='cv'):
             stats = json.load(stats_file)
 
         layer_config = {'name': layer['name'], 'source': source, 'type': image_type}
-        bound_list = list(zip(stats['min'], stats['max']))  # Per channel min and max
+
+        quantile_20 = stats['quantile_20']
+        bound_list = list(zip(quantile_20[1], quantile_20[20]))  # Per channel min and max
 
         if shader_type == Shader.COLORMAP_JET:
             layer_config['shader'] = create_colormap_jet_shader(bound_list, shader_scale)
@@ -125,8 +127,8 @@ def create_shader(bound_list, dtype_name, colors):
         span = upper - lower
         controls.extend([
             f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(default=-0.03, min=-1, max=1, step=0.01)',
-            f'#uicontrol float contrast{chan} slider(default=1.5, min=-5, max=5, step=0.1)',
+            f'#uicontrol float brightness{chan} slider(default=-0.03, min=-1.5, max=1.5, step=0.01)',
+            f'#uicontrol float contrast{chan} slider(default=1.7, min=-5, max=5, step=0.1)',
         ])
         calculations.extend([
             f'float norm{chan} = (float(getDataValue({chan}){suffix}) - {lower:.2f}) / {span:.2f};',
