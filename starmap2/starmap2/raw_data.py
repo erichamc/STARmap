@@ -4,17 +4,19 @@ import re
 from xml.etree import ElementTree
 import dask
 import dask.array as da
+import h5py
 import numpy as np
 
 from . import io
 from . import storage
 
 
+def round_prefix(data_dir, dataset, round_name):
+    return io.sm_join(data_dir, 'raw', dataset, round_name)
+
+
 def extract_layout(data_dir, dataset, round_name):
     """Return the layout of the fovs as a 3d numpy matrix"""
-    xml_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
-    with io.sm_open(xml_fname, 'r') as xml_file:
-        xml = xml_file.read()
     xml = read_xml(data_dir, dataset, round_name)
 
     root = ElementTree.fromstring(xml)
@@ -38,17 +40,16 @@ def extract_layout(data_dir, dataset, round_name):
 
 
 def read_xml(data_dir, dataset, round_name):
-    fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
+    fname = round_prefix(data_dir, dataset, round_name) + '.xml'
     return io.sm_open(fname, 'r').read()
 
 
 def read_stack(data_dir, dataset, round_names_dct):
     """Read raw IMS files, return a dct whose values are round data with dims=(fov, chn, z, y, x)."""
     # Extract image metadata from one file.
-    round_name = list(round_names_dct.values())[0]
-    pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
-    filenames = sorted(io.sm_glob(pattern))
-    resolution, shape, num_channels, dtype = storage.ims_metadata(filenames[0])
+    round_name = next(sorted(round_names_dct.values()))
+    prefix = round_prefix(data_dir, dataset, round_name)
+    resolution, shape, num_channels, dtype = ims_metadata(prefix)
     data_dct = {
         rnd: read_round(data_dir, dataset, shape, num_channels, dtype, rname)
         for rnd, rname in round_names_dct.items()
@@ -57,7 +58,7 @@ def read_stack(data_dir, dataset, round_names_dct):
 
 
 def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
-    pattern = io.sm_join(data_dir, 'raw', dataset, round_name + '_F*.ims')
+    pattern = round_prefix(data_dir, dataset, round_name) + '_F*.ims'
     filenames = io.sm_glob(pattern)
     fov_dct = {}
     for filename in filenames:
@@ -68,7 +69,7 @@ def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
 
 
 def read_fov(data_dir, dataset, shape, num_channels, dtype, round_name, fov_name):
-    filename = io.sm_join(data_dir, 'raw', dataset, round_name + '_' + fov_name + '.ims')
+    filename = round_prefix(data_dir, dataset, round_name) + '_' + fov_name + '.ims'
     return _read_fov(filename, shape, num_channels, dtype)
 
 
@@ -80,3 +81,33 @@ def read_channel(filename, chn, shape, dtype):
     group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
     delayed = dask.delayed(storage.read_hdf5)(filename, group, shape)
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
+
+
+def ims_metadata(prefix):
+    pattern = prefix + '_F0*.ims'
+    filenames = [f for f in io.sm_glob(pattern) if re.search(r'F0+\.ims$', f)]
+    if len(filenames) != 1:
+        raise RuntimeError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
+    with io.sm_open(filenames[0], 'rb') as afile:
+        with h5py.File(afile, 'r') as h5f:
+            resolution = []
+            shape = []
+            metadata = h5f['DataSetInfo/Image']
+            for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
+                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tostring())
+                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
+                extent = ext_max - ext_min
+                pixels = int(metadata.attrs[dim_name].tostring())
+                shape.append(pixels)
+                resolution.append(round(1000 * extent / pixels))
+
+            info = h5f['DataSetInfo']
+            num_channels = 0
+            while True:
+                if f'Channel {num_channels}' not in info:
+                    break
+                num_channels += 1
+
+            dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
+
+            return resolution, shape, num_channels, dtype

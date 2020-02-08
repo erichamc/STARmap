@@ -266,32 +266,6 @@ def downscale(chunk):
     return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
 
 
-def ims_metadata(fname):
-    with io.sm_open(fname, 'rb') as afile:
-        with h5py.File(afile, 'r') as h5f:
-            resolution = []
-            shape = []
-            metadata = h5f['DataSetInfo/Image']
-            for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
-                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tostring())
-                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
-                extent = ext_max - ext_min
-                pixels = int(metadata.attrs[dim_name].tostring())
-                shape.append(pixels)
-                resolution.append(round(1000 * extent / pixels))
-
-            info = h5f['DataSetInfo']
-            num_channels = 0
-            while True:
-                if f'Channel {num_channels}' not in info:
-                    break
-                num_channels += 1
-
-            dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
-
-            return resolution, shape, num_channels, dtype
-
-
 def stitch_metadata(bat_fname):
     with io.sm_open(bat_fname, 'r') as bat_file:
         for line in bat_file:

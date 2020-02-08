@@ -1,9 +1,11 @@
 """Stitching library."""
 
+import contextlib
 import logging
 import os
 import re
 import subprocess
+import tempfile
 
 import cv2
 import dask
@@ -11,8 +13,7 @@ import dask.array as da
 import numpy as np
 from skimage.io import imread
 
-from . import io
-from . import storage
+from . import io, raw_data, storage
 
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 OUTPUT_SUBDIR = 'stitched'  # Sub-directory to do stitching within
@@ -25,45 +26,76 @@ def stitch_dataset_adjacent(data_dct, layout):
     return data_adjacent_dct
 
 
-def terastitch(data_dir, dataset, round_dct):
+def terastitch(data_dir, dataset, round_dct, merge_channel=0, num_converter_threads=1, cleanup=True):
+    is_gcs = data_dir.startswith('gs://')
     results = {}
     for rnd, round_name in round_dct.items():
-        results[rnd] = terastitch_round(data_dir, dataset, round_name)
+        if is_gcs:
+            results[rnd] = terastitch_round_remote(data_dir, dataset, round_name, merge_channel, num_converter_threads,
+                                                   cleanup)
+        else:
+            results[rnd] = terastitch_round_local(data_dir, dataset, round_name, merge_channel, num_converter_threads)
     return results
 
 
 @dask.delayed
-def terastitch_round(data_dir, dataset, round_name):
-    xml_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.xml')
-    bat_fname = io.sm_join(data_dir, 'raw', dataset, round_name + '.bat')
-    _, fixed_shape, num_channels, dtype = storage.ims_metadata(xml_fname)
+def terastitch_round_remote(data_dir, dataset, round_name, merge_channel=0, num_converter_threads=1, cleanup=True):
+    round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
+    transfers = io.sm_glob(round_prefix + '*')
+
+    if cleanup:
+        context_mgr = tempfile.TemporaryDirectory(dir='.')
+    else:
+        td_ctx = tempfile.mkdtemp(dir='.')
+     context_mgr = contextlib.nullcontext(td_ctx)
+
+    stitched_dir = tempfile.mkdtemp(dir='.defpath')
+
+    with context_mgr as temp_dir:
+        cmd = ['gsutil', '-m', 'cp'] + list(transfers) + [temp_dir]
+        for output_line in execute(cmd):
+            print(output_line, end='')
+        round_prefix = io.sm_join(temp_dir, round_name)
+        return terastitch_round(round_prefix, stitched_dir, merge_channel, num_converter_threads)
+
+
+@dask.delayed
+def terastitch_round_local(data_dir, dataset, round_name, merge_channel=0, num_converter_threads=1):
+    round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
+    stitched_dir = io.sm_join(io.sm_dirname(round_prefix), 'stitched')
+    return terastitch_round(round_prefix, stitched_dir, merge_channel, num_converter_threads)
+
+
+def terastitch_round(round_prefix, stitched_dir, merge_channel=0, num_converter_threads=1):
+    resolution, shape, _, dtype = raw_data.ims_metadata(round_prefix)
+    xml_fname = round_prefix + '.xml'
+    bat_fname = round_prefix + '.bat'
     alignment_params = storage.stitch_metadata(bat_fname)
 
     dir_path = os.path.dirname(os.path.realpath(__file__))
     stitch_bin = io.sm_join(dir_path, 'stitch.sh')
-    cmd = [stitch_bin, xml_fname, alignment_params, OUTPUT_SUBDIR]
+    cmd = [stitch_bin, xml_fname, str(merge_channel), alignment_params, OUTPUT_SUBDIR, str(num_converter_threads)]
 
     for output_line in execute(cmd):
         print(output_line, end='')
 
-    stitched_dir = os.path.join(os.path.dirname(xml_fname), OUTPUT_SUBDIR)
     tiffs = io.sm_glob(io.sm_join(stitched_dir, '*', '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher')
+    return stitched_dir, resolution, shape, dtype
 
+
+@dask.delayed
+def terastitch_data(stitched_dir, fixed_shape, dtype):
     res_dirs = io.sm_listdir(stitched_dir)
     if len(res_dirs) != 1:
         raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
     match = RES_RE.search(res_dirs[0])
     if not match:
         raise ValueError('Could not parse resolution directory: %s' % res_dirs[0])
-
-    stitched_colors = len(io.sm_glob(io.sm_join(stitched_dir, res_dirs[0], 'CH_*')))
-    if num_channels != stitched_colors:
-        raise ValueError('Got mismatch in expected colors (%s) and terastitch output (%s)' %
-                         (num_channels, stitched_colors))
     full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
 
+    num_channels = len(io.sm_glob(io.sm_join(stitched_dir, res_dirs[0], 'CH_*')))
     logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
                  num_channels)
 
@@ -71,6 +103,7 @@ def terastitch_round(data_dir, dataset, round_name):
 
     ch_arrays = []
     curr_shape = list(fixed_shape)
+
     for channel in range(num_channels):
         ch_dir = io.sm_join(stitched_dir, res_dirs[0], f'CH_{channel}')
         y_dirs = [io.sm_join(ch_dir, f) for f in io.sm_listdir(ch_dir) if f != 'mdata.bin']
