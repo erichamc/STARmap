@@ -1,6 +1,6 @@
 # Modified from
 # https://github.com/ContinuumIO/docker-images/blob/8e10242c6d7804a0e991a9d9d758e25b340f4fce/miniconda3/debian/Dockerfile
-# https://github.com/dask/dask-docker/blob/417a7ee6ce071052651ff3ff36c59e73ce5506b4/base/Dockerfile
+# https://github.com/dask/dask-docker/blob/10dce0bd52a29e2cbaae8135a594f5116ca5144e/base/Dockerfile
 
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
@@ -56,8 +56,7 @@ RUN mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
     TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
     /usr/local/bin
 RUN gsutil cp \
-    gs://starmap-prod/source_code/Paraconverter2.3.3.py \
-    gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
+    gs://starmap-prod/source_code/paraconverter2_3_4.py \
     /usr/local/bin
 
 RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-4.7.12-Linux-x86_64.sh -O ~/miniconda.sh && \
@@ -74,19 +73,15 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-4.7.12-Linux-x86
 RUN conda install --yes -c conda-forge \
     tini==0.18.0
 
-# Basic dask install.
+# Basic dask and starmap install.
 RUN conda install --yes -c conda-forge \
-    python-blosc \
-    cytoolz \
+    python-blosc==1.8.3 \
+    cytoolz==0.10.1 \
     dask==2.10.1 \
-    lz4 \
-    nomkl \
+    lz4==3.0.2 \
+    nomkl==3.0 \
     numpy==1.17.3 \
-    pandas==0.25.2
-
-
-# Starmap specific libraries.
-RUN conda install --yes -c conda-forge \
+    pandas==0.25.2 \
     cloudpickle==1.2.2 \
     cython==0.29.14 \
     dask-image==0.2.0 \

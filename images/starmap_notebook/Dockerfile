@@ -1,6 +1,6 @@
 # Combined from
 # https://github.com/jupyter/docker-stacks/blob/cd158647fb94f83a6e13cb0207c2ec1516453f89/base-notebook/Dockerfile
-# https://github.com/dask/dask-docker/blob/417a7ee6ce071052651ff3ff36c59e73ce5506b4/notebook/Dockerfile
+# https://github.com/dask/dask-docker/blob/10dce0bd52a29e2cbaae8135a594f5116ca5144e/notebook/Dockerfile
 
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
@@ -59,8 +59,7 @@ RUN mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
     TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
     /usr/local/bin
 RUN gsutil cp \
-    gs://starmap-prod/source_code/Paraconverter2.3.3.py \
-    gs://starmap-prod/source_code/Parastitcher3.2.0.pyc \
+    gs://starmap-prod/source_code/paraconverter2_3_4.py \
     /usr/local/bin
 
 RUN echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && \
@@ -154,18 +153,17 @@ RUN conda install --quiet --yes \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
-# Basic dask install
 RUN conda install --yes -c conda-forge \
-    python-blosc \
-    cytoolz \
+    python-blosc==1.8.3 \
+    cytoolz==0.10.1 \
     dask==2.10.1 \
-    lz4 \
-    nomkl \
+    lz4==3.0.2 \
+    nomkl==3.0 \
     numpy==1.17.3 \
-    pandas==0.25.2
-
-# Starmap specific libraries.
-RUN conda install --yes -c conda-forge \
+    pandas==0.25.2 \
+    ipywidgets \
+    dask-labextension==1.0.3 \
+    python-graphviz \
     cloudpickle==1.2.2 \
     cython==0.29.14 \
     dask-image==0.2.0 \
@@ -181,10 +179,6 @@ RUN conda install --yes -c conda-forge \
     scipy==1.4.1 \
     trackpy==0.4.2 \
     zarr==2.4.0
-RUN conda install --yes -c conda-forge \
-    ipywidgets \
-    dask-labextension==1.0.3 \
-    python-graphviz
 
 RUN pip install \
     cloud-volume==1.6.0 \
