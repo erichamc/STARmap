@@ -10,6 +10,12 @@ import numpy as np
 from . import io
 from . import storage
 
+ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
+
+
+def dataset_prefix(data_dir, dataset):
+    return io.sm_join(data_dir, 'raw', dataset)
+
 
 def round_prefix(data_dir, dataset, round_name):
     return io.sm_join(data_dir, 'raw', dataset, round_name)
@@ -111,3 +117,13 @@ def ims_metadata(prefix):
             dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
 
             return resolution, shape, num_channels, dtype
+
+
+def stitch_metadata(prefix):
+    fname_bat = prefix + '.bat'
+    with io.sm_open(fname_bat, 'r') as bat_file:
+        for line in bat_file:
+            match = ALIGN_PARAMS_RE.search(line)
+            if match:
+                return match.group()
+    raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname_bat)

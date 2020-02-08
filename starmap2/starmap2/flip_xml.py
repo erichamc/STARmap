@@ -19,12 +19,19 @@ from xml.etree import ElementTree
 
 import numpy as np
 
+from . import io
 
-def flip_file(fin, fout):
-    with open(fin) as f:
-        data = flip(f.read())
-    with open(fout, 'w') as f:
-        f.write(data)
+
+def flip_file(fname_in, dirname_out):
+    with open(fname_in) as fin:
+        data = fin.read()
+
+    data = flip(data)
+    data = update_dir(data, dirname_out)
+
+    fname_out = io.sm_join(dirname_out, io.sm_basename(fname_in))
+    with open(fname_out, 'w') as fout:
+        fout.write(data)
 
 
 def flip(data):
@@ -83,14 +90,9 @@ def update_fields(terastitcher_xml, mapping):
     return ElementTree.tostring(root).decode('utf-8')
 
 
-if __name__ == '__main__':
-    logging.basicConfig(format='%(asctime)s.%(msecs)03d %(levelname)-7s %(filename)-20s %(message)s',
-                        datefmt='%Y-%m-%d %H:%M:%S',
-                        level=logging.INFO)
-    parser = argparse.ArgumentParser(description='Fix-up the microscope XML files')
-    group = parser.add_argument_group('Required named arguments')
-    group.add_argument('--input', type=str, help='Name of existing XML filename that needs flipping')
-    group.add_argument('--output', type=str, help='Name of output XML filename with flipped traversal')
-    args = parser.parse_args()
-
-    flip_file(args.input, args.output)
+def update_dir(terastitcher_xml, dirname):
+    """Remap the image field names."""
+    root = ElementTree.fromstring(terastitcher_xml)
+    stacks_dir = root.find('stacks_dir')
+    stacks_dir.attrib['value'] = dirname
+    return ElementTree.tostring(root).decode('utf-8')

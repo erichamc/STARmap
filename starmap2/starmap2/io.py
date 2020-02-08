@@ -61,3 +61,10 @@ def sm_dirname(path):
         sep = gcs().pathsep
         return sep.join(path.split(sep)[:-1])
     return os.path.dirname(path)
+
+
+def sm_basename(path):
+    if path.startswith('gs://'):
+        sep = gcs().pathsep
+        return path.split(sep)[-1]
+    return os.path.basename(path)

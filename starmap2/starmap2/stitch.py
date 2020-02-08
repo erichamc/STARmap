@@ -1,22 +1,12 @@
 """Stitching library."""
 
-import contextlib
 import logging
-import os
 import re
-import subprocess
-import tempfile
 
 import cv2
 import dask
 import dask.array as da
 import numpy as np
-from skimage.io import imread
-
-from . import io, raw_data, storage
-
-RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
-OUTPUT_SUBDIR = 'stitched'  # Sub-directory to do stitching within
 
 
 def stitch_dataset_adjacent(data_dct, layout):
@@ -24,155 +14,6 @@ def stitch_dataset_adjacent(data_dct, layout):
     for rnd, data_rnd in data_dct.items():
         data_adjacent_dct[rnd] = da.block([[[data_rnd[fov] for fov in row] for row in col] for col in layout])
     return data_adjacent_dct
-
-
-def terastitch(data_dir, dataset, round_dct, merge_channel=0, num_converter_threads=1, cleanup=True):
-    is_gcs = data_dir.startswith('gs://')
-    results = {}
-    for rnd, round_name in round_dct.items():
-        if is_gcs:
-            results[rnd] = terastitch_round_remote(data_dir, dataset, round_name, merge_channel, num_converter_threads,
-                                                   cleanup)
-        else:
-            results[rnd] = terastitch_round_local(data_dir, dataset, round_name, merge_channel, num_converter_threads)
-    return results
-
-
-@dask.delayed
-def terastitch_round_remote(data_dir, dataset, round_name, merge_channel=0, num_converter_threads=1, cleanup=True):
-    round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
-    transfers = io.sm_glob(round_prefix + '*')
-
-    if cleanup:
-        context_mgr = tempfile.TemporaryDirectory(dir='.')
-    else:
-        td_ctx = tempfile.mkdtemp(dir='.')
-     context_mgr = contextlib.nullcontext(td_ctx)
-
-    stitched_dir = tempfile.mkdtemp(dir='.defpath')
-
-    with context_mgr as temp_dir:
-        cmd = ['gsutil', '-m', 'cp'] + list(transfers) + [temp_dir]
-        for output_line in execute(cmd):
-            print(output_line, end='')
-        round_prefix = io.sm_join(temp_dir, round_name)
-        return terastitch_round(round_prefix, stitched_dir, merge_channel, num_converter_threads)
-
-
-@dask.delayed
-def terastitch_round_local(data_dir, dataset, round_name, merge_channel=0, num_converter_threads=1):
-    round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
-    stitched_dir = io.sm_join(io.sm_dirname(round_prefix), 'stitched')
-    return terastitch_round(round_prefix, stitched_dir, merge_channel, num_converter_threads)
-
-
-def terastitch_round(round_prefix, stitched_dir, merge_channel=0, num_converter_threads=1):
-    resolution, shape, _, dtype = raw_data.ims_metadata(round_prefix)
-    xml_fname = round_prefix + '.xml'
-    bat_fname = round_prefix + '.bat'
-    alignment_params = storage.stitch_metadata(bat_fname)
-
-    dir_path = os.path.dirname(os.path.realpath(__file__))
-    stitch_bin = io.sm_join(dir_path, 'stitch.sh')
-    cmd = [stitch_bin, xml_fname, str(merge_channel), alignment_params, OUTPUT_SUBDIR, str(num_converter_threads)]
-
-    for output_line in execute(cmd):
-        print(output_line, end='')
-
-    tiffs = io.sm_glob(io.sm_join(stitched_dir, '*', '*', '*', '*', '*.tif'))
-    if not tiffs:
-        raise RuntimeError('No output found from terastitcher')
-    return stitched_dir, resolution, shape, dtype
-
-
-@dask.delayed
-def terastitch_data(stitched_dir, fixed_shape, dtype):
-    res_dirs = io.sm_listdir(stitched_dir)
-    if len(res_dirs) != 1:
-        raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
-    match = RES_RE.search(res_dirs[0])
-    if not match:
-        raise ValueError('Could not parse resolution directory: %s' % res_dirs[0])
-    full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
-
-    num_channels = len(io.sm_glob(io.sm_join(stitched_dir, res_dirs[0], 'CH_*')))
-    logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
-                 num_channels)
-
-    remainders = full_shape_zyx % fixed_shape
-
-    ch_arrays = []
-    curr_shape = list(fixed_shape)
-
-    for channel in range(num_channels):
-        ch_dir = io.sm_join(stitched_dir, res_dirs[0], f'CH_{channel}')
-        y_dirs = [io.sm_join(ch_dir, f) for f in io.sm_listdir(ch_dir) if f != 'mdata.bin']
-        y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
-        y_arrays = []
-        for y_index, y_dir in enumerate(y_dirs):
-            is_y_last = y_index == len(y_dirs) - 1
-            curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else fixed_shape[1]
-            x_dirs = [io.sm_join(y_dir, f) for f in io.sm_listdir(y_dir)]
-            x_dirs = terastitcher_order(x_dirs)
-            x_arrays = []
-            for x_index, x_dir in enumerate(x_dirs):
-                is_x_last = (x_index == len(x_dirs) - 1)
-                curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else fixed_shape[2]
-                z_files = [io.sm_join(x_dir, f) for f in io.sm_listdir(x_dir)]
-                z_files = terastitcher_order(z_files)
-                z_arrays = []
-                for z_index, filename in enumerate(z_files):
-                    is_z_last = (z_index == len(z_files) - 1)
-                    curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
-                    filename = io.sm_join(x_dir, filename)
-                    logging.info('Reading shape=%s from filename=%s', curr_shape, filename)
-                    delayed_image = dask.delayed(imread)(filename)
-                    z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
-                x_arrays.append(da.concatenate(z_arrays, axis=0))
-            y_arrays.append(da.concatenate(x_arrays, axis=2))
-        ch_arrays.append(da.concatenate(y_arrays, axis=1))
-    return da.stack(ch_arrays)
-
-
-def terastitcher_order(dir_list):
-    """Order a directory level created by terastitcher in increasing order for stacking.
-
-    TIFF output from terastitcher creates nested y/x/z directories, with ranges of 6-digit numbers
-    to indicate what datta is in a directory.
-    """
-    try:
-        basenames = [os.path.basename(b) for b in dir_list]
-        basenames = [os.path.splitext(b)[0] for b in basenames]
-
-        def tera_str2int(val):
-            index = val.find('-')
-            if index >= 0:
-                val = val[index:]
-            return int(val)
-
-        basenames = [b.split('_') for b in basenames]
-        basenames = [[tera_str2int(p) for p in b] for b in basenames]
-
-        basenames = [(i, b) for i, b in enumerate(basenames)]
-        basenames = sorted(basenames, key=lambda x: x[1])
-
-        result = [dir_list[b[0]] for b in basenames]
-    except:
-        logging.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
-        raise
-    return result
-
-
-def execute(cmd):
-    """Runs a command and simultaneously captures and provides the command's output."""
-    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-    for stdout_line in iter(popen.stdout.readline, ""):
-        yield stdout_line
-    popen.stdout.close()
-    return_code = popen.wait()
-    logging.info('Return code is %d', return_code)
-    if return_code:
-        raise subprocess.CalledProcessError(return_code, cmd)
 
 
 def stitch_dataset(data_dct, layout, stitch_channels_dct, stitch_overlap, stitch_min_match, stitch_zslice):

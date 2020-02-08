@@ -16,7 +16,6 @@ import zarr
 from . import io
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
-ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
 
 FIJI_PSF_FILE_LIST = [
     'fiji/PSF-Channel0-809nm-64px.tif',
@@ -264,12 +263,3 @@ def downscale_chunks(chunks):
 def downscale(chunk):
     factor = (1, ) * (len(chunk.shape) - 2) + (2, 2)
     return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
-
-
-def stitch_metadata(bat_fname):
-    with io.sm_open(bat_fname, 'r') as bat_file:
-        for line in bat_file:
-            match = ALIGN_PARAMS_RE.search(line)
-            if match:
-                return match.group()
-    raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % bat_fname)
