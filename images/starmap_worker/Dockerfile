@@ -78,7 +78,7 @@ RUN conda install --yes -c conda-forge \
 RUN conda install --yes -c conda-forge \
     python-blosc \
     cytoolz \
-    #    dask==2.9.1 \
+    dask==2.10.1 \
     lz4 \
     nomkl \
     numpy==1.17.3 \
@@ -87,20 +87,21 @@ RUN conda install --yes -c conda-forge \
 
 # Starmap specific libraries.
 RUN conda install --yes -c conda-forge \
-    cython \
-    #   dask-image==0.2.0 \
-    fsspec \
-    gcsfs \
-    graphviz \
-    h5py \
-    jinja2 \
-    numba \
-    pyarrow \
+    cloudpickle==1.2.2 \
+    cython==0.29.14 \
+    dask-image==0.2.0 \
+    fsspec==0.6.2 \
+    gcsfs==0.6.0 \
+    graphviz==0.13.2 \
+    h5py==2.10.0 \
+    mpi4py==3.0.3 \
+    numba==0.48.0 \
+    pyarrow===0.16.0 \
     pyopencl==2019.1.2 \
-    #    scikit-image==0.16.2 \
+    scikit-image==0.16.2 \
     scipy==1.4.1 \
-    trackpy \
-    zarr
+    trackpy==0.4.2 \
+    zarr==2.4.0
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
@@ -109,19 +110,15 @@ RUN conda clean -tipsy \
     && rm -rf /opt/conda/pkgs
 
 RUN pip install \
-    #    cloud-volume==1.4.0 \
-    cupy-cuda101 \
-    edt \
+    cloud-volume==1.6.0 \
+    cupy-cuda101==7.1.1 \
+    edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \
-    mahotas \
-    opencv-contrib-python-nonfree-headless \
-    tables \
+    mahotas==1.4.9 \
+    opencv-contrib-python-nonfree-headless==4.1.1.1 \
+    tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
-    tinybrain
-
-RUN pip install -e git+https://github.com/chrisroat/dask.git@zarr_delay_metadata#egg=dask
-RUN pip install dask-image==0.2.0 scikit-image
-RUN pip install -e git+https://github.com/chrisroat/cloud-volume.git@delay_metadata#egg=cloud-volume
+    tinybrain==0.1.1
 
 COPY starmap2 /starmap2/
 RUN pip install /starmap2
