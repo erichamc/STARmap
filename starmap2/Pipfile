@@ -12,8 +12,8 @@ pyfakefs = "*"
 pylint = "*"
 pytest = "*"
 rope = "*"
-starmap2 = {editable = true,path = "."}
 yapf = "*"
+v = {editable = true,version = "*"}
 
 [packages]
 cloudpickle = "==1.2.2"

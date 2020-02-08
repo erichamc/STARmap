@@ -163,13 +163,12 @@ RUN conda install --yes -c conda-forge \
     pandas==0.25.2 \
     ipywidgets \
     dask-labextension==1.0.3 \
-    python-graphviz \
+    python-graphviz==0.13.2 \
     cloudpickle==1.2.2 \
     cython==0.29.14 \
     dask-image==0.2.0 \
     fsspec==0.6.2 \
     gcsfs==0.6.0 \
-    graphviz==0.13.2 \
     h5py==2.10.0 \
     mpi4py==3.0.3 \
     numba==0.48.0 \
