@@ -90,8 +90,17 @@ def update_fields(terastitcher_xml, mapping):
     return ElementTree.tostring(root).decode('utf-8')
 
 
+def update_channels(terastitcher_xml, num_channels):
+    """Update the number of channels in each stack."""
+    root = ElementTree.fromstring(terastitcher_xml)
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        stack.attrib['N_CHANS'] = str(num_channels)
+    return ElementTree.tostring(root).decode('utf-8')
+
+
 def update_dir(terastitcher_xml, dirname):
-    """Remap the image field names."""
+    """Update the base directory for the image stacks."""
     root = ElementTree.fromstring(terastitcher_xml)
     stacks_dir = root.find('stacks_dir')
     stacks_dir.attrib['value'] = dirname

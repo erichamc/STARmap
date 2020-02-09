@@ -25,28 +25,44 @@ def stitch_local(data_dir, dataset, round_dct, merge_channel='all'):
 def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel):
     dataset_prefix = raw_data.dataset_prefix(data_dir, dataset)
     round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
+    resolution, _, num_channels, _ = raw_data.ims_metadata(round_prefix)
     stitch_metadata = raw_data.stitch_metadata(round_prefix)
 
-    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
-    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
+    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve_%d' % merge_channel, rnd=rnd)
+    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff_%d' % merge_channel, rnd=rnd)
 
     xml_raw = raw_data.read_xml(data_dir, dataset, round_name)
     xml_flipped = flip_xml.flip(xml_raw)
 
     if merge_channel == 'all':
-        merge_channels_round(round_prefix, dirname_stitched_solve)
         xml_flipped = flip_xml.update_dir(xml_flipped, dirname_stitched_solve)
-        merge_channel = 0
+        # For each FOV, merge all channels into a new single-file channel.
+        merge_channels_round(round_prefix, dirname_stitched_solve)
+        solve_channel = 0
     else:
         xml_flipped = flip_xml.update_dir(xml_flipped, dataset_prefix)
+        solve_channel = merge_channel
 
-    fname_xml = io.sm_join(dirname_stitched_solve, round_name + '.xml')
-    with open(fname_xml, 'w') as fout:
-        fout.write(xml_flipped)
+    def write_xml(dirname, data):
+        io.sm_makedirs(dirname, exist_ok=True)
+        fname = io.sm_join(dirname, round_name + '.xml')
+        with io.sm_open(fname, 'w') as fout:
+            fout.write(data)
+        return fname
 
-    fname_solved = solve(fname_xml, stitch_metadata, merge_channel=merge_channel)
+    fname_xml = write_xml(dirname_stitched_solve, xml_flipped)
+    fname_xml_stitched_solve = solve(fname_xml, stitch_metadata, solve_channel)
 
-    convert(fname_solved, dirname_stitched_tiff)
+    if merge_channel == 'all':
+        xml_stitched_solve = io.sm_open(fname_xml_stitched_solve, 'r').read()
+        xml_stitched_tiff = flip_xml.update_dir(xml_stitched_solve, dataset_prefix)
+        xml_stitched_tiff = flip_xml.update_channels(xml_stitched_tiff, num_channels)
+        fname_xml_convert = write_xml(dirname_stitched_tiff, xml_stitched_tiff)
+    else:
+        fname_xml_convert = fname_xml_stitched_solve
+
+    convert(fname_xml_convert, dirname_stitched_tiff)
+    return resolution
 
 
 def merge_channels_round(round_prefix, output_dir):
