@@ -17,19 +17,19 @@ RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 OUTPUT_SUBDIR = 'stitched'  # Sub-directory to do stitching within
 
 
-def stitch_local(data_dir, dataset, round_dct, merge_channel='all'):
+def stitch_local(data_dir, dataset, round_dct, merge_channel='all', num_threads_convert=2):
     for rnd, round_name in round_dct:
-        stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel)
+        stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, num_threads_convert)
 
 
-def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel):
+def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, num_threads_convert):
     dataset_prefix = raw_data.dataset_prefix(data_dir, dataset)
     round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
     resolution, _, num_channels, _ = raw_data.ims_metadata(round_prefix)
     stitch_metadata = raw_data.stitch_metadata(round_prefix)
 
-    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve_%d' % merge_channel, rnd=rnd)
-    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff_%d' % merge_channel, rnd=rnd)
+    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve_%s' % merge_channel, rnd=rnd)
+    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff_%s' % merge_channel, rnd=rnd)
 
     xml_raw = raw_data.read_xml(data_dir, dataset, round_name)
     xml_flipped = flip_xml.flip(xml_raw)
@@ -61,7 +61,7 @@ def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel):
     else:
         fname_xml_convert = fname_xml_stitched_solve
 
-    convert(fname_xml_convert, dirname_stitched_tiff)
+    convert(fname_xml_convert, dirname_stitched_tiff, num_threads_convert)
     return resolution
 
 
