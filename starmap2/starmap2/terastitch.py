@@ -26,9 +26,11 @@ RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 def stitch(data_dir,
            dataset,
            round_dct,
-           merge_channel='all',
-           tiff_shape=(256, 2048, 2048),
-           num_threads_convert=2,
+           stitch_channels_dct,
+           tiff_shape,
+           num_threads_convert,
+           zarr_tile_size,
+           zarr_downsamples,
            debug=False):
     """Stitch fov tiles for all rounds of a dataset.
 
@@ -41,31 +43,42 @@ def stitch(data_dir,
       num_threads_convert: Number of threads terastitcher should use to convert IMS files to TIFF files during
                            final step of stitching.  This is a mostly I/O-bound operation, so this number should
                            be low when using spinning disks to avoid read-write head thrashing.
+      zarr_tile_size: c,z,y,x size for zarr chunks. typical value is (-1, 16, 256, 256), where -1 means no channel chunking
+      zarr_downsamples: How many downsampled mips to create for viewing
       debug: Debug mode does not delete data from remote workers.  Useful for remote development.
     """
+    r_keys = set(round_dct.keys())
+    sc_keys = set(stitch_channels_dct.keys())
+    if r_keys != sc_keys:
+        raise ValueError('round_dct keys (%s) and stitch_channels_dct keys (%s) are not the same' % r_keys, sc_keys)
+
     stitch_fn = stitch_round_local if io.is_local(data_dir) else stitch_round_remote
     tasks = []
     for rnd, round_name in round_dct.items():
+        merge_channel = stitch_channels_dct[rnd]
         task = dask.delayed(stitch_fn)(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape,
-                                       num_threads_convert, debug)
+                                       num_threads_convert, zarr_tile_size, zarr_downsamples, debug)
         tasks.append(task)
     return tasks
 
 
 def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape, num_threads_convert,
-                       unused_debug):
+                       zarr_tile_size, zarr_downsamples, unused_debug):
     """Stitch a round of data on machine housing the data."""
+    logging.info('Stitching dataset %s, round=%s', dataset, rnd)
     dirname_dataset = raw_data.dataset_prefix(data_dir, dataset)
-    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_%s_solve' % merge_channel, rnd=rnd)
-    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_%s_tiff' % merge_channel, rnd=rnd)
+    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
+    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
 
-    arr = stitch_round(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name, merge_channel,
-                       tiff_shape, num_threads_convert)
-    tasks = storage.write_round_zarr(arr, data_dir, dataset, 'stitched_%s' % merge_channel, rnd)
+    arr, resolution = stitch_round(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name,
+                                   merge_channel, tiff_shape, num_threads_convert)
+    tasks = storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,
+                                        zarr_downsamples)
     return dask.compute(tasks)
 
 
-def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape, num_threads_convert, debug):
+def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape, num_threads_convert,
+                        zarr_tile_size, zarr_downsamples, debug):
     """Stitch a round of data on a remote worker.
 
     Copies data to local disk and performs stitch operations locally.  Final data products are copied
@@ -84,9 +97,10 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, tiff_
 
         dirname_stitched_solve = io.join(workdir, 'stitched_solve')
         dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
-        arr = stitch_round(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name, merge_channel,
-                           tiff_shape, num_threads_convert)
-        tasks = storage.write_round_zarr(arr, data_dir, dataset, 'stitched_%s' % merge_channel, rnd)
+        arr, resolution = stitch_round(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name,
+                                       merge_channel, tiff_shape, num_threads_convert)
+        tasks = storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,
+                                            zarr_downsamples)
         return dask.compute(tasks)
 
 
@@ -150,7 +164,7 @@ def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge
     # Does not create stitched image.
     fname_xml_stitched_solve = solve(fname_xml, stitch_metadata, solve_channel)
 
-    _, _, num_channels, dtype = raw_data.ims_metadata(round_prefix)
+    resolution, _, num_channels, dtype = raw_data.ims_metadata(round_prefix)
     if merge_channel == 'all':
         xml_stitched_solve = io.fopen(fname_xml_stitched_solve, 'r').read()
         xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_dataset)
@@ -164,7 +178,7 @@ def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge
     convert(fname_xml_convert, dirname_tiff, tiff_shape, num_threads_convert)
 
     # Return a dask array based on the tiff files.
-    return terastitch_data(dirname_tiff, tiff_shape, dtype)
+    return terastitch_data(dirname_tiff, tiff_shape, dtype), resolution
 
 
 def merge_channels_round(round_prefix, output_dir):

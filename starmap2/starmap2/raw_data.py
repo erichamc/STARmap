@@ -90,10 +90,13 @@ def read_channel(filename, chn, shape, dtype):
 
 
 def ims_metadata(prefix):
+    """Returns resolution, shape, num_channels and dtype for a round."""
+    # Not sure how many 0's are in the filename.
     pattern = prefix + '_F0*.ims'
     filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
     if len(filenames) != 1:
         raise RuntimeError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
+
     with io.fopen(filenames[0], 'rb') as afile:
         with h5py.File(afile, 'r') as h5f:
             resolution = []

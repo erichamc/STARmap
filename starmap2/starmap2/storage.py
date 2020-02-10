@@ -57,19 +57,40 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
 
 def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
     if rounds is None:
-        rounds = []
-        base_path = dataset_path(data_dir, dataset, stage)
-        for round_dir in io.listdir(base_path):
-            match = ROUND_DIR_RE.match(round_dir)
-            if not match:
-                raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
-            rounds.append(int(match.group('rnd')))
+        rounds = get_zarr_rounds(data_dir, dataset, stage)
     data_dct = {}
     for rnd in rounds:
         path = dataset_path(data_dir, dataset, stage, rnd)
         zarr_path = io.join(path, 'zarr')
         data_dct[rnd] = da.from_zarr(zarr_path)
     return data_dct
+
+
+def read_dataset_zarr_n5(data_dir, dataset, stage, rounds=None):
+    if rounds is None:
+        rounds = get_zarr_rounds(data_dir, dataset, stage)
+    data_dct = {}
+    resolution = None
+    first = True
+    for rnd in rounds:
+        path = dataset_path(data_dir, dataset, stage, rnd)
+        zarr_path = io.join(path, 'zarr_n5')
+        data_dct[rnd] = da.from_zarr(zarr_path)
+        if first:
+            resolution = dask.delayed(read_zarr_n5_resolution)(zarr_path)
+            first = False
+    return data_dct, resolution
+
+
+def get_zarr_rounds(data_dir, dataset, stage):
+    rounds = []
+    base_path = dataset_path(data_dir, dataset, stage)
+    for round_dir in io.listdir(base_path):
+        match = ROUND_DIR_RE.match(round_dir)
+        if not match:
+            raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
+        rounds.append(int(match.group('rnd')))
+    return rounds
 
 
 def write_dataset_zarr(arr_dct, data_dir, dataset, stage):
@@ -96,27 +117,29 @@ def write_zarr(arr, path, **kwargs):
     return arr.to_zarr(path, compute=False, overwrite=True, **kwargs)
 
 
-def write_dataset_zarr_n5(arr_dct, resolution, data_dir, dataset, stage, xy_downsamples=0):
+def write_dataset_zarr_n5(arr_dct, resolution, data_dir, dataset, stage, zarr_tile_size, zarr_downsamples):
     tasks = []
     for rnd, arr in arr_dct.items():
-        tasks.append(write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downsamples))
+        tasks.append(
+            write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, zarr_tile_size, zarr_downsamples))
     return tasks
 
 
-def write_dataset2_zarr_n5(arr, resolution, data_dir, dataset, stage, xy_downsamples):
+def write_dataset2_zarr_n5(arr, resolution, data_dir, dataset, stage, zarr_tile_size, zarr_downsamples):
     tasks = []
     for rnd, arr_rnd in enumerate(arr):
-        tasks.append(write_round_zarr_n5(arr_rnd, resolution, data_dir, dataset, stage, rnd, xy_downsamples))
+        tasks.append(
+            write_round_zarr_n5(arr_rnd, resolution, data_dir, dataset, stage, rnd, zarr_tile_size, zarr_downsamples))
     return tasks
 
 
-def write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downsamples=0):
+def write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, zarr_tile_size, zarr_downsamples):
     path = dataset_path(data_dir, dataset, stage, rnd)
     zarr_path = io.join(path, 'zarr_n5')
-    return write_zarr_n5(arr, resolution, zarr_path, xy_downsamples)
+    return write_zarr_n5(arr, resolution, zarr_path, zarr_tile_size, zarr_downsamples)
 
 
-def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
+def write_zarr_n5(arr, resolution, path, zarr_tile_size, zarr_downsamples, **kwargs):
     if arr.ndim != 4:
         raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
     tasks = []
@@ -130,7 +153,7 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     quantile_20 = da.stack(da.percentile(arr_rnd.ravel(), range(0, 101, 5)) for arr_rnd in arr).T
     tasks.append(dask.delayed(write_stats)(path, quantile_20))
 
-    arr = arr.rechunk((-1, 8, 512, 512))
+    arr = arr.rechunk(zarr_tile_size)
 
     # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
     # directories.  Untested if BigDataViewer will be able to read this format.  See:
@@ -138,18 +161,18 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
     # NOTE: This is in xyzc format, even though the rest of the code is in czyx.  I learned
     # this by looking at the attributes.json created by the Zarr N5Store library in the
     # ``to_zarr`` call below.
-    factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(xy_downsamples + 1)]
+    factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(zarr_downsamples + 1)]
     resolution_xyzc = tuple(reversed(resolution)) + (1, )
     attributes = {
         'downsamplingFactors': factors,
         'dataType': arr.dtype.name,
         'axes': ['x', 'y', 'z', 'c^'],
-        "units": ['nm', 'nm', 'nm', ''],
+        'units': ['nm', 'nm', 'nm', ''],
         'resolution': resolution_xyzc,
     }
     tasks.append(dask.delayed(write_attributes)(path, attributes))
 
-    for downsample in range(xy_downsamples + 1):
+    for downsample in range(zarr_downsamples + 1):
         store_path = os.path.join(path, 's%s' % downsample)
         store = zarr.N5Store(store_path)
         if downsample > 0:
@@ -157,6 +180,13 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
         tasks_downsample = arr.to_zarr(store, compute=False, overwrite=True, compression='gzip', **kwargs)
         tasks.append(tasks_downsample)
     return tasks
+
+
+def read_zarr_n5_resolution(path):
+    with io.fopen(io.join(path, 'attributes.json'), 'r') as attr_file:
+        attributes = json.load(attr_file)
+    resolution_xyzc = attributes['resolution']
+    return np.flip(resolution_xyzc[:3])  # Returns as z, y, x
 
 
 def write_attributes(path, attributes):
