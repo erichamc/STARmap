@@ -29,7 +29,7 @@ def flip_file(fname_in, dirname_out):
     data = flip(data)
     data = update_dir(data, dirname_out)
 
-    fname_out = io.sm_join(dirname_out, io.sm_basename(fname_in))
+    fname_out = io.join(dirname_out, io.basename(fname_in))
     with open(fname_out, 'w') as fout:
         fout.write(data)
 

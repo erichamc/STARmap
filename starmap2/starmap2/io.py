@@ -1,5 +1,5 @@
 """Routines for reading and writing data."""
-import glob
+import glob as _glob
 import os
 import shutil
 from urllib import request
@@ -16,55 +16,63 @@ def gcs():
     return _GCS
 
 
-def sm_open(fname, mode):
-    if fname.startswith('gs://'):
+def is_local(fname):
+    return not fname.startswith('gs://')
+
+
+def is_gcs(fname):
+    return fname.startswith('gs://')
+
+
+def fopen(fname, mode):
+    if is_gcs(fname):
         return gcs().open(fname, mode)
     if fname.startswith('http://') or fname.startswith('https://'):
         return request.urlopen(fname)  # Ignoring mode!
-    return open(fname, mode)
+    return fopen(fname, mode)
 
 
-def sm_glob(path, **kwargs):
-    if path.startswith('gs://'):
+def glob(path, **kwargs):
+    if is_gcs(path):
         results = gcs().glob(path, **kwargs)
         return ['gs://' + r for r in results]
-    return glob.glob(path, **kwargs)
+    return _glob.glob(path, **kwargs)
 
 
-def sm_join(path, *paths):
-    if path.startswith('gs://'):
+def join(path, *paths):
+    if is_gcs(path):
         return gcs().pathsep.join([path] + list(paths))
     return os.path.join(path, *paths)
 
 
-def sm_makedirs(path, exist_ok=False):
-    if path.startswith('gs://'):
+def makedirs(path, exist_ok=False):
+    if is_gcs(path):
         gcs().makedirs(path, exist_ok=exist_ok)
     else:
         os.makedirs(path, exist_ok=exist_ok)
 
 
-def sm_rmtree(path, ignore_errors):
-    if path.startswith('gs://'):
+def rmtree(path, ignore_errors):
+    if is_gcs(path):
         return gcs().rm(path, recursive=True)
     shutil.rmtree(path, ignore_errors)
 
 
-def sm_listdir(path):
-    if path.startswith('gs://'):
+def listdir(path):
+    if is_gcs(path):
         return gcs().listdir(path)
     return os.listdir(path)
 
 
-def sm_dirname(path):
-    if path.startswith('gs://'):
+def dirname(path):
+    if is_gcs(path):
         sep = gcs().pathsep
         return sep.join(path.split(sep)[:-1])
     return os.path.dirname(path)
 
 
-def sm_basename(path):
-    if path.startswith('gs://'):
+def basename(path):
+    if is_gcs(path):
         sep = gcs().pathsep
         return path.split(sep)[-1]
     return os.path.basename(path)

@@ -31,7 +31,7 @@ def get_layer_config_stage(data_dir, dataset, stage, rnds, store='cv'):
 
 def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
-    path = io.sm_join(path, store)
+    path = io.join(path, store)
     name = f'{dataset}-{stage}'
     if rnd:
         name += f'-R{rnd}'
@@ -57,13 +57,13 @@ def create_payload(layers, store='cv'):
 
         if store == 'cv':
             source = 'precomputed://' + path
-            with io.sm_open(f'{path}/info', 'r') as info_file:
+            with io.fopen(f'{path}/info', 'r') as info_file:
                 info = json.load(info_file)
                 image_type = info['type']
                 dtype_name = info['data_type']
         elif store == 'zarr_n5':
             source = 'n5://' + path
-            with io.sm_open(f'{path}/attributes.json', 'r') as attributes_file:
+            with io.fopen(f'{path}/attributes.json', 'r') as attributes_file:
                 attributes = json.load(attributes_file)
                 logging.warning('Assuming all zarr_n5 stores are image types for viewing')
                 image_type = 'image'
@@ -71,7 +71,7 @@ def create_payload(layers, store='cv'):
         else:
             raise ValueError('Invalid data store for viewing: %s' % store)
 
-        with io.sm_open(f'{path}/stats.json', 'r') as stats_file:
+        with io.fopen(f'{path}/stats.json', 'r') as stats_file:
             stats = json.load(stats_file)
 
         layer_config = {'name': layer['name'], 'source': source, 'type': image_type}

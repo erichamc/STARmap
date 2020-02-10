@@ -27,8 +27,8 @@ FIJI_PSF_FILE_LIST = [
 
 def read_psfs(data_dir):
     def read_tiff(basename):
-        path = io.sm_join(data_dir, 'psf', basename)
-        with io.sm_open(path, 'rb') as tiff_file:
+        path = io.join(data_dir, 'psf', basename)
+        with io.fopen(path, 'rb') as tiff_file:
             return skimage.io.imread(tiff_file, plugin='tifffile')  # Plugin needed to read 3-d data properly.
 
     # TIFF data is returned in zyx format
@@ -36,7 +36,7 @@ def read_psfs(data_dir):
 
 
 def read_hdf5(fname, group, shape):
-    h5f = h5py.File(io.sm_open(fname, 'rb'), 'r')
+    h5f = h5py.File(io.fopen(fname, 'rb'), 'r')
     arr = h5f.get(group)
     try:
         return arr[:shape[0], :shape[1], :shape[2]]
@@ -47,11 +47,11 @@ def read_hdf5(fname, group, shape):
 
 
 def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
-    path = io.sm_join(data_dir, 'processed', dataset, stage)
+    path = io.join(data_dir, 'processed', dataset, stage)
     if rnd is not None:
-        path = io.sm_join(path, f'R{rnd}')
+        path = io.join(path, f'R{rnd}')
     if fov is not None:
-        path = io.sm_join(path, f'F{fov}')
+        path = io.join(path, f'F{fov}')
     return path
 
 
@@ -59,7 +59,7 @@ def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
     if rounds is None:
         rounds = []
         base_path = dataset_path(data_dir, dataset, stage)
-        for round_dir in io.sm_listdir(base_path):
+        for round_dir in io.listdir(base_path):
             match = ROUND_DIR_RE.match(round_dir)
             if not match:
                 raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
@@ -67,7 +67,7 @@ def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
     data_dct = {}
     for rnd in rounds:
         path = dataset_path(data_dir, dataset, stage, rnd)
-        zarr_path = io.sm_join(path, 'zarr')
+        zarr_path = io.join(path, 'zarr')
         data_dct[rnd] = da.from_zarr(zarr_path)
     return data_dct
 
@@ -88,7 +88,7 @@ def write_dataset2_zarr(arr, data_dir, dataset, stage):
 
 def write_round_zarr(arr, data_dir, dataset, stage, rnd):
     path = dataset_path(data_dir, dataset, stage, rnd)
-    zarr_path = io.sm_join(path, 'zarr')
+    zarr_path = io.join(path, 'zarr')
     return write_zarr(arr, zarr_path)
 
 
@@ -112,7 +112,7 @@ def write_dataset2_zarr_n5(arr, resolution, data_dir, dataset, stage, xy_downsam
 
 def write_round_zarr_n5(arr, resolution, data_dir, dataset, stage, rnd, xy_downsamples=0):
     path = dataset_path(data_dir, dataset, stage, rnd)
-    zarr_path = io.sm_join(path, 'zarr_n5')
+    zarr_path = io.join(path, 'zarr_n5')
     return write_zarr_n5(arr, resolution, zarr_path, xy_downsamples)
 
 
@@ -160,15 +160,15 @@ def write_zarr_n5(arr, resolution, path, xy_downsamples=0, **kwargs):
 
 
 def write_attributes(path, attributes):
-    io.sm_makedirs(path, exist_ok=True)
-    with io.sm_open(io.sm_join(path, 'attributes.json'), 'w') as attr_file:
+    io.makedirs(path, exist_ok=True)
+    with io.fopen(io.join(path, 'attributes.json'), 'w') as attr_file:
         json.dump(attributes, attr_file, indent=4)
 
 
 def write_stats(path, quantile_20):
-    io.sm_makedirs(path, exist_ok=True)
+    io.makedirs(path, exist_ok=True)
     stats = {'quantile_20': quantile_20.tolist()}
-    with io.sm_open(os.path.join(path, 'stats.json'), 'w') as stats_file:
+    with io.fopen(os.path.join(path, 'stats.json'), 'w') as stats_file:
         json.dump(stats, stats_file, indent=4)
 
 
@@ -190,7 +190,7 @@ def write_dataset2_cv(arr, resolution, data_dir, dataset, stage, cv_downsamples=
 
 def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples=0):
     path = dataset_path(data_dir, dataset, stage, rnd)
-    cv_path = io.sm_join(path, 'cv')
+    cv_path = io.join(path, 'cv')
     return write_cv(arr, cv_path, resolution, 'image', cv_downsamples)
 
 
@@ -199,13 +199,13 @@ def write_cv(arr, path, resolution, layer_type, max_mip=0):
         raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
 
     arr = arr.rechunk((-1, 32, 256, 256))
-    io.sm_rmtree(path, ignore_errors=True)
-    io.sm_makedirs(path)
+    io.rmtree(path, ignore_errors=True)
+    io.makedirs(path)
 
-    if path.startswith('gs://'):
-        cv_path = path
-    else:
+    if io.is_local(path):
         cv_path = 'file://' + path
+    else:
+        cv_path = path
 
     tasks = []
     for downsample in range(max_mip + 1):

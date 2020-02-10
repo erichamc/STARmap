@@ -14,11 +14,11 @@ ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
 
 
 def dataset_prefix(data_dir, dataset):
-    return io.sm_join(data_dir, 'raw', dataset)
+    return io.join(data_dir, 'raw', dataset)
 
 
 def round_prefix(data_dir, dataset, round_name):
-    return io.sm_join(data_dir, 'raw', dataset, round_name)
+    return io.join(data_dir, 'raw', dataset, round_name)
 
 
 def extract_layout(data_dir, dataset, round_name):
@@ -47,7 +47,7 @@ def extract_layout(data_dir, dataset, round_name):
 
 def read_xml(data_dir, dataset, round_name):
     fname = round_prefix(data_dir, dataset, round_name) + '.xml'
-    return io.sm_open(fname, 'r').read()
+    return io.fopen(fname, 'r').read()
 
 
 def read_stack(data_dir, dataset, round_names_dct):
@@ -65,7 +65,7 @@ def read_stack(data_dir, dataset, round_names_dct):
 
 def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
     pattern = round_prefix(data_dir, dataset, round_name) + '_F*.ims'
-    filenames = io.sm_glob(pattern)
+    filenames = io.glob(pattern)
     fov_dct = {}
     for filename in filenames:
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', filename)
@@ -91,10 +91,10 @@ def read_channel(filename, chn, shape, dtype):
 
 def ims_metadata(prefix):
     pattern = prefix + '_F0*.ims'
-    filenames = [f for f in io.sm_glob(pattern) if re.search(r'F0+\.ims$', f)]
+    filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
     if len(filenames) != 1:
         raise RuntimeError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
-    with io.sm_open(filenames[0], 'rb') as afile:
+    with io.fopen(filenames[0], 'rb') as afile:
         with h5py.File(afile, 'r') as h5f:
             resolution = []
             shape = []
@@ -121,7 +121,7 @@ def ims_metadata(prefix):
 
 def stitch_metadata(prefix):
     fname_bat = prefix + '.bat'
-    with io.sm_open(fname_bat, 'r') as bat_file:
+    with io.fopen(fname_bat, 'r') as bat_file:
         for line in bat_file:
             match = ALIGN_PARAMS_RE.search(line)
             if match:

@@ -23,8 +23,8 @@ from . import storage
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
-def stitch(data_dir, dataset, round_dct, local=False, merge_channel='all', num_threads_convert=2):
-    stitch_fn = stitch_round_local if local else stitch_round_remote
+def stitch(data_dir, dataset, round_dct, merge_channel='all', num_threads_convert=2):
+    stitch_fn = stitch_round_local if io.is_local(data_dir) else stitch_round_remote
     tasks = []
     for rnd, round_name in round_dct.items():
         task = dask.delayed(stitch_fn)(data_dir, dataset, rnd, round_name, merge_channel, num_threads_convert)
@@ -34,18 +34,18 @@ def stitch(data_dir, dataset, round_dct, local=False, merge_channel='all', num_t
 
 def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, num_threads_convert):
     round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
-    transfers = [f for f in io.sm_glob(round_prefix + '*') if 'Fusion' not in f]
+    transfers = [f for f in io.glob(round_prefix + '*') if 'Fusion' not in f]
 
     with dir_context(basedir='/worker', cleanup=True) as workdir:
-        dirname_raw = io.sm_join(workdir, 'raw')
+        dirname_raw = io.join(workdir, 'raw')
 
-        io.sm_makedirs(dirname_raw)
+        io.makedirs(dirname_raw)
         cmd = ['gsutil', '-m', 'cp'] + list(transfers) + [dirname_raw]
         for output_line in execute(cmd):
             print(output_line, end='')
 
-        dirname_stitched_solve = io.sm_join(workdir, 'stitched_solve')
-        dirname_stitched_tiff = io.sm_join(workdir, 'stitched_tiff')
+        dirname_stitched_solve = io.join(workdir, 'stitched_solve')
+        dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
         arr = stitch_round(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name, merge_channel,
                            num_threads_convert)
         tasks = storage.write_round_zarr(arr, data_dir, dataset, 'stitched_%s' % merge_channel, rnd)
@@ -72,8 +72,8 @@ def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, num_th
 
 def stitch_round(dirname_dataset_local, dirname_stitched_solve_local, dirname_stitched_tiff_local, round_name,
                  merge_channel, num_threads_convert):
-    round_prefix = io.sm_join(dirname_dataset_local, round_name)
-    xml_raw = io.sm_open(round_prefix + '.xml', 'r').read()
+    round_prefix = io.join(dirname_dataset_local, round_name)
+    xml_raw = io.fopen(round_prefix + '.xml', 'r').read()
     xml_flipped = flip_xml.flip(xml_raw)
 
     if merge_channel == 'all':
@@ -86,9 +86,9 @@ def stitch_round(dirname_dataset_local, dirname_stitched_solve_local, dirname_st
         solve_channel = merge_channel
 
     def write_xml(dirname, data):
-        io.sm_makedirs(dirname, exist_ok=True)
-        fname = io.sm_join(dirname, round_name + '.xml')
-        with io.sm_open(fname, 'w') as fout:
+        io.makedirs(dirname, exist_ok=True)
+        fname = io.join(dirname, round_name + '.xml')
+        with io.fopen(fname, 'w') as fout:
             fout.write(data)
         return fname
 
@@ -99,7 +99,7 @@ def stitch_round(dirname_dataset_local, dirname_stitched_solve_local, dirname_st
 
     _, fov_shape, num_channels, dtype = raw_data.ims_metadata(round_prefix)
     if merge_channel == 'all':
-        xml_stitched_solve = io.sm_open(fname_xml_stitched_solve, 'r').read()
+        xml_stitched_solve = io.fopen(fname_xml_stitched_solve, 'r').read()
         xml_stitched_tiff = flip_xml.update_dir(xml_stitched_solve, dirname_dataset_local)
         xml_stitched_tiff = flip_xml.update_channels(xml_stitched_tiff, num_channels)
         fname_xml_convert = write_xml(dirname_stitched_tiff_local, xml_stitched_tiff)
@@ -111,11 +111,11 @@ def stitch_round(dirname_dataset_local, dirname_stitched_solve_local, dirname_st
 
 
 def merge_channels_round(round_prefix, output_dir):
-    io.sm_makedirs(output_dir, exist_ok=False)
+    io.makedirs(output_dir, exist_ok=False)
     pattern = round_prefix + '_F*.ims'
-    src_files = [f for f in io.sm_glob(pattern) if 'Fusion' not in f]
+    src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
     for src_file in src_files:
-        dst_file = io.sm_join(output_dir, io.sm_basename(src_file))
+        dst_file = io.join(output_dir, io.basename(src_file))
         logging.info('Merging %s', src_file)
         with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
             merge_channels(src, dst)
@@ -143,7 +143,7 @@ def solve(fname_xml, alignment_params, merge_channel):
     logging.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nmerge_channel: %s', fname_xml, alignment_params,
                  merge_channel)
     dir_path = os.path.dirname(os.path.realpath(__file__))
-    stitch_bin = io.sm_join(dir_path, 'stitch_solve.sh')
+    stitch_bin = io.join(dir_path, 'stitch_solve.sh')
     cmd = [stitch_bin, fname_xml, alignment_params, str(merge_channel)]
     output_line = None
     for output_line in execute(cmd):
@@ -154,7 +154,7 @@ def solve(fname_xml, alignment_params, merge_channel):
 
 def convert(fname_xml, stitched_tiff_dir, num_threads=1):
     dir_path = os.path.dirname(os.path.realpath(__file__))
-    stitch_bin = io.sm_join(dir_path, 'stitch_convert.sh')
+    stitch_bin = io.join(dir_path, 'stitch_convert.sh')
     # The converter runs in parallel and uses one thread as the master thread.
     # Need to add 1 to num_threads so that the converter spawn num_threads worker
     # threads, in addition to the master thread.
@@ -163,13 +163,13 @@ def convert(fname_xml, stitched_tiff_dir, num_threads=1):
     for output_line in execute(cmd):
         print(output_line, end='')
 
-    tiffs = io.sm_glob(io.sm_join(stitched_tiff_dir, '*', '*', '*', '*', '*.tif'))
+    tiffs = io.glob(io.join(stitched_tiff_dir, '*', '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher')
 
 
 def terastitch_data(stitched_dir, fixed_shape, dtype):
-    res_dirs = [f for f in io.sm_listdir(stitched_dir) if f.startswith('RES(')]
+    res_dirs = [f for f in io.listdir(stitched_dir) if f.startswith('RES(')]
     if len(res_dirs) != 1:
         raise ValueError('Expect exactly 1 resolution directory, got: %s' % res_dirs)
     res_dir = res_dirs[0]
@@ -178,7 +178,7 @@ def terastitch_data(stitched_dir, fixed_shape, dtype):
         raise ValueError('Could not parse resolution directory: %s' % res_dir)
     full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
 
-    num_channels = len(io.sm_glob(io.sm_join(stitched_dir, res_dir, 'CH_*')))
+    num_channels = len(io.glob(io.join(stitched_dir, res_dir, 'CH_*')))
     logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
                  num_channels)
 
@@ -188,26 +188,26 @@ def terastitch_data(stitched_dir, fixed_shape, dtype):
     curr_shape = list(fixed_shape)
 
     for channel in range(num_channels):
-        ch_dir = io.sm_join(stitched_dir, res_dir, f'CH_{channel}')
-        y_dirs = [io.sm_join(ch_dir, f) for f in io.sm_listdir(ch_dir) if f != 'mdata.bin']
+        ch_dir = io.join(stitched_dir, res_dir, f'CH_{channel}')
+        y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != 'mdata.bin']
         y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
         y_arrays = []
         for y_index, y_dir in enumerate(y_dirs):
             is_y_last = y_index == len(y_dirs) - 1
             curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else fixed_shape[1]
-            x_dirs = [io.sm_join(y_dir, f) for f in io.sm_listdir(y_dir)]
+            x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
             x_dirs = terastitcher_order(x_dirs)
             x_arrays = []
             for x_index, x_dir in enumerate(x_dirs):
                 is_x_last = (x_index == len(x_dirs) - 1)
                 curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else fixed_shape[2]
-                z_files = [io.sm_join(x_dir, f) for f in io.sm_listdir(x_dir)]
+                z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):
                     is_z_last = (z_index == len(z_files) - 1)
                     curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
-                    filename = io.sm_join(x_dir, filename)
+                    filename = io.join(x_dir, filename)
                     logging.info('Reading shape=%s from filename=%s', curr_shape, filename)
                     delayed_image = dask.delayed(imread)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
