@@ -38,7 +38,8 @@ def stitch(data_dir,
       data_dir: Root directory of data storage.
       dataset: Name of dataset being stitched.
       round_dct: Dictionary of round number to the name of round.
-      merge_channel: Channel to use for tile cross-correlation.  integer, or 'all' to merge all available channels.
+      stitch_channels_dct: Map from rnd to channel to use for tile cross-correlation.  Channel is an integer,
+                           or 'all' to merge all available channels.
       tiff_shape: Shape of intermediate TIFF files created by terastitcher.
       num_threads_convert: Number of threads terastitcher should use to convert IMS files to TIFF files during
                            final step of stitching.  This is a mostly I/O-bound operation, so this number should
@@ -52,17 +53,23 @@ def stitch(data_dir,
     if r_keys != sc_keys:
         raise ValueError('round_dct keys (%s) and stitch_channels_dct keys (%s) are not the same' % r_keys, sc_keys)
 
-    stitch_fn = stitch_round_local if io.is_local(data_dir) else stitch_round_remote
     tasks = []
     for rnd, round_name in round_dct.items():
-        merge_channel = stitch_channels_dct[rnd]
-        task = dask.delayed(stitch_fn)(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape,
-                                       num_threads_convert, zarr_tile_size, zarr_downsamples, debug)
+        stitch_channel = stitch_channels_dct[rnd]
+        task = stitch_round(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
+                            zarr_tile_size, zarr_downsamples, debug)
         tasks.append(task)
     return tasks
 
 
-def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape, num_threads_convert,
+def stitch_round(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert, zarr_tile_size,
+                 zarr_downsamples, debug):
+    stitch_fn = stitch_round_local if io.is_local(data_dir) else stitch_round_remote
+    return dask.delayed(stitch_fn)(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
+                                   zarr_tile_size, zarr_downsamples, debug)
+
+
+def stitch_round_local(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
                        zarr_tile_size, zarr_downsamples, unused_debug):
     """Stitch a round of data on machine housing the data."""
     logging.info('Stitching dataset %s, round=%s', dataset, rnd)
@@ -70,14 +77,14 @@ def stitch_round_local(data_dir, dataset, rnd, round_name, merge_channel, tiff_s
     dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
     dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
 
-    arr, resolution = stitch_round(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name,
-                                   merge_channel, tiff_shape, num_threads_convert)
+    arr, resolution = stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name,
+                                    stitch_channel, tiff_shape, num_threads_convert)
     tasks = storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,
                                         zarr_downsamples)
     return dask.compute(tasks)
 
 
-def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, tiff_shape, num_threads_convert,
+def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
                         zarr_tile_size, zarr_downsamples, debug):
     """Stitch a round of data on a remote worker.
 
@@ -97,8 +104,8 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, merge_channel, tiff_
 
         dirname_stitched_solve = io.join(workdir, 'stitched_solve')
         dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
-        arr, resolution = stitch_round(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name,
-                                       merge_channel, tiff_shape, num_threads_convert)
+        arr, resolution = stitch_common(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name,
+                                        stitch_channel, tiff_shape, num_threads_convert)
         tasks = storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,
                                             zarr_downsamples)
         return dask.compute(tasks)
@@ -113,17 +120,18 @@ def dir_context(basedir, cleanup=True):
     return contextlib.nullcontext(dtemp)  # Yields the passed-in argument - no cleanup.
 
 
-def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge_channel, tiff_shape,
-                 num_threads_convert):
+# TODO: rename
+def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stitch_channel, tiff_shape,
+                  num_threads_convert):
     """Common code for running terastitcher over IMS dataset on local disk.
 
     Args:
       dirname_dataset: Input directory containing raw IMS data.
       dirname_solve: Output directroy to store XML files from terastitcher solution.  This directory will
-                     also contain merged-channel IMS files if `merge_channel` is 'all'.
+                     also contain merged-channel IMS files if `stitch_channel` is 'all'.
       dirname_tiff: Output directory for TIFF stacks of final terastitcher output.
       round_name: Prefix of IMS files for given round of data.
-      merge_channel: Channel to use for tile cross-correlation.  integer, or 'all' to merge all available channels.
+      stitch_channel: Channel to use for tile cross-correlation.  integer, or 'all' to merge all available channels.
       tiff_shape: Shape of intermediate TIFF files created by terastitcher.
       num_threads_convert: Number of threads terastitcher should use to convert IMS files to TIFF files during
                            final step of stitching.  This is a mostly I/O-bound operation, so this number should
@@ -139,7 +147,7 @@ def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge
     # terastitcher requires.
     xml_flipped = terastitcher_xml.flip(xml_raw)
 
-    if merge_channel == 'all':
+    if stitch_channel == 'all':
         # Each FOV is merged across channels, with new data present in dirname_solve
         xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
         merge_channels_round(round_prefix, dirname_solve)
@@ -147,7 +155,7 @@ def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge
     else:
         # Terastitcher will operate on original data files.
         xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
-        solve_channel = merge_channel
+        solve_channel = stitch_channel
 
     def write_xml(dirname, data):
         """Helper method to write xml for the given round in a specific directory."""
@@ -165,7 +173,7 @@ def stitch_round(dirname_dataset, dirname_solve, dirname_tiff, round_name, merge
     fname_xml_stitched_solve = solve(fname_xml, stitch_metadata, solve_channel)
 
     resolution, _, num_channels, dtype = raw_data.ims_metadata(round_prefix)
-    if merge_channel == 'all':
+    if stitch_channel == 'all':
         xml_stitched_solve = io.fopen(fname_xml_stitched_solve, 'r').read()
         xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_dataset)
         xml_stitched_tiff = terastitcher_xml.update_channels(xml_stitched_tiff, num_channels)
@@ -210,12 +218,12 @@ def merge_channels(src, dst):
     dst['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'][...] = result
 
 
-def solve(fname_xml, alignment_params, merge_channel):
-    logging.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nmerge_channel: %s', fname_xml, alignment_params,
-                 merge_channel)
+def solve(fname_xml, alignment_params, stitch_channel):
+    logging.info('Running terastitcher:\nxml: %s\nalignment_params: %s\stitch_channel: %s', fname_xml, alignment_params,
+                 stitch_channel)
     dir_path = os.path.dirname(os.path.realpath(__file__))
     stitch_bin = io.join(dir_path, 'stitch_solve.sh')
-    cmd = [stitch_bin, fname_xml, alignment_params, str(merge_channel)]
+    cmd = [stitch_bin, fname_xml, alignment_params, str(stitch_channel)]
     output_line = None
     for output_line in execute(cmd):
         print(output_line, end='')
