@@ -5,11 +5,14 @@
 set -e  # Exit script whenever any command inside the script fails.
 set -x  # Output the command being run
 
-usage() { echo "Usage: $0 [xml_file] [output_subdir] [num_threads]"; exit 1; }
-[ $# == 3 ] || usage
+usage() { echo "Usage: $0 [xml_file] [output_subdir] [num_threads] [depth] [height] [width]"; exit 1; }
+[ $# == 6 ] || usage
 xml_file="${1}"
 output_subdir="${2}"
 num_threads="${3}"
+depth="${4}"
+height="${5}"
+width="${6}"
 
 # Final output
 mkdir -p "${output_subdir}"
@@ -29,7 +32,7 @@ mpirun \
     -d="${output_subdir}" \
     --sfmt="TIFF (unstitched, 3D)" \
     --dfmt="TIFF (tiled, 4D)" \
-    --height=2048 \
-    --width=2048 \
-    --depth=256 \
+    --height=${height} \
+    --width=${width} \
+    --depth=${depth} \
     --fixed_tiling

@@ -1,40 +1,29 @@
-# The XML files output by the microscope seem to have flipped coordinates for
-# where the FOVs should be in x-y space.   This utility rewrites the files
-# after flipping the filenames to the correct order expected by terastitcher.
+# This library provides utilities for reading and manipulating the XML files output by the microscope
+# which give the layout of the FOVs in z-y-x space.
 #
-# Example layout in XML file:
-# 11 6 5 0
-# 10 7 4 1
-#  9 8 3 2
-#
-# Expected layout:
-# 2 3 8  9
-# 1 4 7 10
-# 0 5 6 11
 
-import argparse
-import logging
 import re
 from xml.etree import ElementTree
 
 import numpy as np
 
-from . import io
-
-
-def flip_file(fname_in, dirname_out):
-    with open(fname_in) as fin:
-        data = fin.read()
-
-    data = flip(data)
-    data = update_dir(data, dirname_out)
-
-    fname_out = io.join(dirname_out, io.basename(fname_in))
-    with open(fname_out, 'w') as fout:
-        fout.write(data)
-
 
 def flip(data):
+    """Alter layout from microscope-output to what terastitcher expects.
+
+    Example layout in XML file:
+    11 6 5 0
+    10 7 4 1
+     9 8 3 2
+
+    Expected layout:
+    2 3 8  9
+    1 4 7 10
+    0 5 6 11
+
+    Args:
+      data: string of xml data
+    """
     mat_in = extract_layout(data)
     mat_out = np.flip(mat_in)  # Flips all axes.
     mapping = {i: j for i, j in zip(mat_in.ravel(), mat_out.ravel())}

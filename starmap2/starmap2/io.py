@@ -29,7 +29,7 @@ def fopen(fname, mode):
         return gcs().open(fname, mode)
     if fname.startswith('http://') or fname.startswith('https://'):
         return request.urlopen(fname)  # Ignoring mode!
-    return fopen(fname, mode)
+    return open(fname, mode)
 
 
 def glob(path, **kwargs):
