@@ -11,7 +11,7 @@ def main():
     rnd = 0
     zarr_tile_size = (-1, 32, 512, 512)
     zarr_downsamples = 2
-    deconv_iters = 2
+    deconv_iters = 20
     deconv_xy_size = 256
     deconv_xy_num = 4
 
@@ -25,7 +25,7 @@ def main():
 
     deconv_task = storage.write_round_zarr_n5(data_deconv_dct, resolution, data_dir, dataset, 'deconv', rnd,
                                               zarr_tile_size, zarr_downsamples)
-    return dask.compute(deconv_task)
+    dask.compute(deconv_task)
 
 
 if __name__ == "__main__":
