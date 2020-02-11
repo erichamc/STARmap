@@ -12,10 +12,10 @@ setuptools.setup(
     packages=setuptools.find_packages(),
     classifiers=[
         'Development Status :: 1 - Planning',
-        'Programming Language :: Python :: 3.6',
+        'Programming Language :: Python :: 3.7',
         'Operating System :: OS Independent',
     ],
-    python_requires='>=3.6',
+    python_requires='>=3.7',
     # NOTE: Should be kept in sync with Pipfile and Dockerfile
     install_requires=[
         'cloudpickle==1.2.2',
