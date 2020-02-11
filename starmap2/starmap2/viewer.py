@@ -20,16 +20,16 @@ class Shader(Enum):
     SINGLE_CHANNEL = 3
 
 
-def get_url(viewer_ip, layer_configs, store='cv'):
+def get_url(viewer_ip, layer_configs, store='zarr_n5'):
     payload = create_payload(layer_configs, store=store)
     return '%s/#!%s' % (viewer_ip, payload)
 
 
-def get_layer_config_stage(data_dir, dataset, stage, rnds, store='cv'):
+def get_layer_config_stage(data_dir, dataset, stage, rnds, store='zarr_n5'):
     return [get_layer_config(data_dir, dataset, stage, rnd=rnd, store=store) for rnd in rnds]
 
 
-def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
+def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='zarr_n5'):
     path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
     path = io.join(path, store)
     name = f'{dataset}-{stage}'
@@ -47,7 +47,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     return {'name': name, 'path': path, 'shader': shader}
 
 
-def create_payload(layers, store='cv'):
+def create_payload(layers, store='zarr_n5'):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
