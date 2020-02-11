@@ -76,3 +76,15 @@ def basename(path):
         sep = gcs().pathsep
         return path.split(sep)[-1]
     return os.path.basename(path)
+
+
+def exists(path):
+    if is_gcs(path):
+        return gcs().exists(path)
+    return os.path.exists(path)
+
+
+def remove(path):
+    if is_gcs(path):
+        return gcs().rm(path)
+    return os.remove(path)

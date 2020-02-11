@@ -2,6 +2,7 @@
 # which give the layout of the FOVs in z-y-x space.
 #
 
+import logging
 import re
 from xml.etree import ElementTree
 
@@ -69,11 +70,18 @@ def update_fields(terastitcher_xml, mapping):
     """Remap the image field names."""
     root = ElementTree.fromstring(terastitcher_xml)
     stacks = root.find('STACKS')
-    format_len = len(str(max(mapping)))
+    format_len = None
     for stack in stacks:
         img = stack.attrib['IMG_REGEX']
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field = int(field_search.group('field'))
+        field_str = field_search.group('field')
+        if not format_len:
+            format_len = len(field_str)
+        elif format_len != len(field_str):
+            raise ValueError(
+                'Padded field-of-views have differing lengths (i.e. "001" vs "02"): expected length: %s, found image: %s'
+                % (format_len, img))
+        field = int(field_str)
         new_field = mapping[field]
         stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
     return ElementTree.tostring(root).decode('utf-8')

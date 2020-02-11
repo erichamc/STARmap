@@ -10,7 +10,7 @@ import numpy as np
 from . import io
 from . import storage
 
-ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
+ALIGN_PARAMS_RE = re.compile(r'--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)')
 
 
 def dataset_prefix(data_dir, dataset):
@@ -128,5 +128,5 @@ def stitch_metadata(prefix):
         for line in bat_file:
             match = ALIGN_PARAMS_RE.search(line)
             if match:
-                return match.group()
+                return {d: int(match.group(d)) for d in ('x', 'y', 'z')}
     raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname_bat)
