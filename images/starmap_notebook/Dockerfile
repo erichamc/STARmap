@@ -233,3 +233,5 @@ RUN pip install /starmap2
 
 ENTRYPOINT ["tini", "--"]
 CMD ["start.sh", "jupyter", "lab"]
+
+RUN mkdir /workdir
