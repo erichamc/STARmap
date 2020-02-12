@@ -8,9 +8,6 @@ FROM node:10 AS builder
 COPY ./neuroglancer /neuroglancer
 WORKDIR /neuroglancer
 RUN npm install
-RUN npm update
-RUN npm audit fix
-RUN npm install handlebars  # Manual fix of high severity vulnerability
 RUN npm run build-min
 
 FROM nginx:alpine
