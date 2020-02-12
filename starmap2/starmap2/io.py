@@ -60,7 +60,14 @@ def rmtree(path, ignore_errors):
 
 def listdir(path):
     if is_gcs(path):
-        return gcs().listdir(path)
+        prefix = path[5:] + '/'
+        paths = []
+        for result in gcs().listdir(path):
+            name = result['name']
+            assert name.startswith(prefix)
+            base = name[len(prefix):]
+            paths.append(base.rstrip('/'))
+        return paths
     return os.listdir(path)
 
 
