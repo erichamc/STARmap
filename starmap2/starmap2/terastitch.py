@@ -10,6 +10,7 @@ import dask
 import dask.array as da
 from distributed.worker import logger
 import h5py
+import imageio
 import numpy as np
 from skimage.io import imread
 
@@ -327,12 +328,19 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
                     curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
                     filename = io.join(x_dir, filename)
                     logger.info('Reading shape=%s from filename=%s', curr_shape, filename)
-                    delayed_image = dask.delayed(imread)(filename)
+                    delayed_image = dask.delayed(read_tiff)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
             y_arrays.append(da.concatenate(x_arrays, axis=2))
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
     return da.stack(ch_arrays)
+
+
+def read_tiff(path):
+    if io.is_gcs(path):
+        img_bytes = io.gcs().cat(path)
+        return imageio.core.asarray(imageio.volread(img_bytes, 'TIFF'))
+    return imread(path)
 
 
 def terastitcher_order(dir_list):
