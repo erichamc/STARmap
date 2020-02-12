@@ -1,7 +1,6 @@
 """Library orchestrating StarMap terastitcher usage."""
 
 import contextlib
-import logging
 import os
 import re
 import subprocess
@@ -9,6 +8,7 @@ import tempfile
 
 import dask
 import dask.array as da
+from distributed.worker import logger
 import h5py
 import numpy as np
 from skimage.io import imread
@@ -78,7 +78,7 @@ def stitch_round(data_dir,
 def stitch_round_local(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
                        unused_debug):
     """Stitch a round of data on machine housing the data."""
-    logging.info('Stitching dataset %s, round=%s', dataset, rnd)
+    logger.info('Stitching dataset %s, round=%s', dataset, rnd)
     dirname_dataset = raw_data.dataset_prefix(data_dir, dataset)
     dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
     dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
@@ -103,7 +103,7 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         io.makedirs(dirname_raw)
         cmd = ['gsutil', '-mq', 'cp'] + list(transfers) + [dirname_raw]
         for output_line in execute(cmd):
-            logging.info(output_line, end='')
+            logger.info(output_line)
 
         dirname_stitched_solve = io.join(workdir, 'stitched_solve')
         dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
@@ -115,14 +115,14 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
         cmd = ['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote]
         for output_line in execute(cmd):
-            logging.info(output_line, end='')
+            logger.info(output_line)
 
         dirname_res_dirs = io.join(dirname_stitched_tiff, 'RES*')
         dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
         io.makedirs(dirname_stitched_tiff_remote)
         cmd = ['gsutil', '-m', 'cp', '-r', dirname_res_dirs, dirname_stitched_tiff_remote]
         for output_line in execute(cmd):
-            logging.info(output_line, end='')
+            logger.info(output_line)
 
     return resolution, dtype
 
@@ -213,7 +213,7 @@ def merge_channels_round(round_prefix, output_dir):
     src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
     for src_file in src_files:
         dst_file = io.join(output_dir, io.basename(src_file))
-        logging.info('Merging %s', src_file)
+        logger.info('Merging %s', src_file)
         with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
             merge_channels(src, dst)
 
@@ -237,14 +237,14 @@ def merge_channels(src, dst):
 
 
 def solve(fname_xml, alignment_params, stitch_channel):
-    logging.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nstitch_channel: %s', fname_xml,
-                 alignment_params, stitch_channel)
+    logger.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nstitch_channel: %s', fname_xml, alignment_params,
+                stitch_channel)
     alignment_params = ' '.join('--s%s=%s' % (flag, alignment_params[axis])
                                 for flag, axis in [('H', 'x'), ('V', 'y'), ('D', 'z')])
     cmd = ['stitch_solve.sh', fname_xml, alignment_params, str(stitch_channel)]
     output_line = None
     for output_line in execute(cmd):
-        logging.info(output_line, end='')
+        logger.info(output_line)
     fname_solution = output_line.strip()
     return fname_solution
 
@@ -260,9 +260,8 @@ def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
         str(tiff_shape[1]),
         str(tiff_shape[2])
     ]
-
     for output_line in execute(cmd):
-        logging.info(output_line, end='')
+        logger.info(output_line)
 
     # Output file format is RES<resolution>/CH_<channel>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
     tiffs = io.glob(io.join(dirname_tiff, '*', '*', '*', '*', '*.tif'))
@@ -298,8 +297,8 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
     full_shape_zyx = np.array(match.group('z', 'y', 'x'), dtype=np.int)
 
     num_channels = len(io.glob(io.join(dirname_tiff, res_dir, 'CH_*')))
-    logging.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
-                 num_channels)
+    logger.info('Reading Terastitcher tiff files with full_shape_zyx=%s and num_colors=%s', full_shape_zyx,
+                num_channels)
 
     remainders = full_shape_zyx % fixed_shape
 
@@ -327,7 +326,7 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
                     is_z_last = (z_index == len(z_files) - 1)
                     curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
                     filename = io.join(x_dir, filename)
-                    logging.info('Reading shape=%s from filename=%s', curr_shape, filename)
+                    logger.info('Reading shape=%s from filename=%s', curr_shape, filename)
                     delayed_image = dask.delayed(imread)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
@@ -359,7 +358,7 @@ def terastitcher_order(dir_list):
 
         result = [dir_list[b[0]] for b in basenames]
     except:
-        logging.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
+        logger.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
         raise
     return result
 
@@ -367,10 +366,10 @@ def terastitcher_order(dir_list):
 def execute(cmd):
     """Runs a command and simultaneously captures and provides the command's output."""
     popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
-    for stdout_line in iter(popen.stdout.readline, ""):
-        yield stdout_line
+    for stdout_line in iter(popen.stdout.readline, ''):
+        yield stdout_line.rstrip('\n')
     popen.stdout.close()
     return_code = popen.wait()
-    logging.info('Return code is %d', return_code)
+    logger.info('Return code is %d', return_code)
     if return_code:
         raise subprocess.CalledProcessError(return_code, cmd)
