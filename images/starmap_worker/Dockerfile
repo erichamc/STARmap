@@ -89,7 +89,6 @@ RUN conda install --yes -c conda-forge \
     gcsfs==0.6.0 \
     python-graphviz==0.13.2 \
     h5py==2.10.0 \
-    mpi4py==3.0.3 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
     pyopencl==2019.1.2 \
@@ -110,6 +109,7 @@ RUN pip install \
     edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \
     mahotas==1.4.9 \
+    mpi4py==3.0.3 \
     opencv-contrib-python-nonfree-headless==4.1.1.1 \
     tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
