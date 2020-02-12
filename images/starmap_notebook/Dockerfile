@@ -170,7 +170,6 @@ RUN conda install --yes -c conda-forge \
     fsspec==0.6.2 \
     gcsfs==0.6.0 \
     h5py==2.10.0 \
-    mpi4py==3.0.3 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
     pyopencl==2019.1.2 \
@@ -185,6 +184,7 @@ RUN pip install \
     edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \
     mahotas==1.4.9 \
+    mpi4py==3.0.3 \
     opencv-contrib-python-nonfree-headless==4.1.1.1 \
     tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
@@ -224,7 +224,7 @@ RUN mkdir /opt/app \
 
 # Copy over the example as NB_USER. Unfortuantely we can't use $NB_UID/$NB_GID
 # in the `--chown` statement, so we need to hardcode these values.
-COPY --chown=1000:100 images/starmap_notebook/examples/ /home/$NB_USER/examples
+COPY --chown=1000:100 starmap2/examples/ /home/$NB_USER/examples
 
 USER $NB_UID
 
