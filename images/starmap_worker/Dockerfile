@@ -121,5 +121,4 @@ RUN pip install /starmap2
 ENTRYPOINT ["tini", "-g", "--"]
 CMD [ "/bin/bash" ]
 
-RUN mkdir /workdir
 WORKDIR /

@@ -24,7 +24,8 @@ scheduler:
   #    cpu: 1.8
   #    memory: 6G
   tolerations: []
-  nodeSelector: {}
+  nodeSelector:
+    worker: default
   affinity: {}
 
 webUI:
@@ -48,7 +49,7 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 10
+  replicas: 4
   env:
   resources:
     # CPU of 1.8 allows us to squeeze 4 jobs on an 8-CPU machine, given
@@ -67,31 +68,57 @@ worker_cpu:
   affinity: {}
   port: ""
 
-# worker_gpu:
-#   name: worker-gpu
-#   image:
-#     repository: "gcr.io/starmap-251322/starmap_worker"
-#     tag: "v1"
-#     pullPolicy: Always
-#     # dask_worker: "dask-cuda-worker"
-#     dask_worker: "dask-worker"
-#     pullSecrets:
-#   replicas: 5
-#   env:
-#   resources:
-#     limits:
-#       cpu: 1.8
-#       memory: 12G
-#       nvidia.com/gpu: 1
-#     requests:
-#       cpu: 1.8
-#       memory: 12G
-#       nvidia.com/gpu: 1
-#   tolerations: []
-#    nodeSelector:
-#      worker: gpu
-#   affinity: {}
-#   port: ""
+worker_gpu:
+  name: worker-gpu
+  image:
+    repository: "gcr.io/starmap-251322/starmap_worker"
+    tag: "v1"
+    pullPolicy: Always
+    # dask_worker: "dask-cuda-worker"
+    dask_worker: "dask-worker"
+    pullSecrets:
+  replicas: 2
+  env:
+  resources:
+    limits:
+      cpu: 1.8
+      memory: 12G
+      nvidia.com/gpu: 1
+    requests:
+      cpu: 1.8
+      memory: 12G
+      nvidia.com/gpu: 1
+  tolerations: []
+  nodeSelector:
+    worker: gpu
+  affinity: {}
+  port: ""
+
+worker_stitcher:
+  name: worker-stitcher
+  image:
+    repository: "gcr.io/starmap-251322/starmap_worker"
+    tag: "v1"
+    pullPolicy: Always
+    # dask_worker: "dask-cuda-worker"
+    dask_worker: "dask-worker"
+    pullSecrets:
+  replicas: 1
+  env:
+  resources:
+    limits:
+      cpu: 30
+      memory: 100G
+      nvidia.com/gpu: 1
+    requests:
+      cpu: 30
+      memory: 100G
+      nvidia.com/gpu: 1
+  tolerations: []
+  nodeSelector:
+    worker: stitcher
+  affinity: {}
+  port: ""
 
 jupyter:
   name: jupyter
@@ -128,7 +155,9 @@ jupyter:
      memory: 12G
 #     nvidia.com/gpu: 1
   tolerations: []
-  nodeSelector: {}
+  nodeSelector:
+  nodeSelector:
+    worker: default
   affinity: {}
   ingress:
     enabled: false

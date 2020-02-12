@@ -101,9 +101,9 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         dirname_raw = io.join(workdir, 'raw')
 
         io.makedirs(dirname_raw)
-        cmd = ['gsutil', '-m', 'cp'] + list(transfers) + [dirname_raw]
+        cmd = ['gsutil', '-mq', 'cp'] + list(transfers) + [dirname_raw]
         for output_line in execute(cmd):
-            print(output_line, end='')
+            logging.info(output_line, end='')
 
         dirname_stitched_solve = io.join(workdir, 'stitched_solve')
         dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
@@ -113,16 +113,16 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         dirname_stitched_solve_remote = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
         io.makedirs(dirname_stitched_solve_remote)
         glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-        cmd = ['gsutil', '-m', 'cp', glob_xml_solve, dirname_stitched_solve_remote]
+        cmd = ['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote]
         for output_line in execute(cmd):
-            print(output_line, end='')
+            logging.info(output_line, end='')
 
         dirname_res_dirs = io.join(dirname_stitched_tiff, 'RES*')
         dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
         io.makedirs(dirname_stitched_tiff_remote)
         cmd = ['gsutil', '-m', 'cp', '-r', dirname_res_dirs, dirname_stitched_tiff_remote]
         for output_line in execute(cmd):
-            print(output_line, end='')
+            logging.info(output_line, end='')
 
     return resolution, dtype
 
@@ -239,26 +239,22 @@ def merge_channels(src, dst):
 def solve(fname_xml, alignment_params, stitch_channel):
     logging.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nstitch_channel: %s', fname_xml,
                  alignment_params, stitch_channel)
-    dir_path = os.path.dirname(os.path.realpath(__file__))
-    stitch_bin = io.join(dir_path, 'stitch_solve.sh')
     alignment_params = ' '.join('--s%s=%s' % (flag, alignment_params[axis])
                                 for flag, axis in [('H', 'x'), ('V', 'y'), ('D', 'z')])
-    cmd = [stitch_bin, fname_xml, alignment_params, str(stitch_channel)]
+    cmd = ['stitch_solve.sh', fname_xml, alignment_params, str(stitch_channel)]
     output_line = None
     for output_line in execute(cmd):
-        print(output_line, end='')
+        logging.info(output_line, end='')
     fname_solution = output_line.strip()
     return fname_solution
 
 
 def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
-    dir_path = os.path.dirname(os.path.realpath(__file__))
-    stitch_bin = io.join(dir_path, 'stitch_convert.sh')
     # The converter runs in parallel and uses one thread as the master thread.
     # Need to add 1 to num_threads so that the converter spawn num_threads worker
     # threads, in addition to the master thread.
     cmd = [
-        stitch_bin, fname_xml, dirname_tiff,
+        'stitch_convert.sh', fname_xml, dirname_tiff,
         str(num_threads + 1),
         str(tiff_shape[0]),
         str(tiff_shape[1]),
@@ -266,7 +262,7 @@ def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
     ]
 
     for output_line in execute(cmd):
-        print(output_line, end='')
+        logging.info(output_line, end='')
 
     # Output file format is RES<resolution>/CH_<channel>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
     tiffs = io.glob(io.join(dirname_tiff, '*', '*', '*', '*', '*.tif'))

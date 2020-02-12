@@ -16,6 +16,10 @@ setuptools.setup(
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.7',
+    scripts=[
+        'starmap2/stitch_convert.sh',
+        'starmap2/stitch_solve.sh',
+    ],
     # NOTE: Should be kept in sync with Pipfile and Dockerfile
     install_requires=[
         'cloudpickle==1.2.2',

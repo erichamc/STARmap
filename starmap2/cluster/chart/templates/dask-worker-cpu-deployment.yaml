@@ -19,8 +19,8 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-#      annotations:
-#        rollme: {{ randAlphaNum 5 | quote }}
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
       labels:
         app: {{ template "dask.name" . }}
         release: {{ .Release.Name | quote }}
@@ -28,6 +28,9 @@ spec:
     spec:
       imagePullSecrets:
         {{- toYaml .Values.worker_cpu.image.pullSecrets | nindent 8 }}
+      volumes:
+        - name: workdir
+          emptyDir: {}
       containers:
         - name: {{ template "dask.fullname" . }}-worker-cpu
           image: "{{ .Values.worker_cpu.image.repository }}:{{ .Values.worker_cpu.image.tag }}"
@@ -53,6 +56,9 @@ spec:
             {{- toYaml .Values.worker_cpu.resources | nindent 12 }}
           env:
             {{- toYaml .Values.worker_cpu.env | nindent 12 }}
+          volumeMounts:
+            - mountPath: /workdir
+              name: workdir
     {{- with .Values.worker_cpu.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
