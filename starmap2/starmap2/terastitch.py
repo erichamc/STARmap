@@ -326,8 +326,7 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
                 for z_index, filename in enumerate(z_files):
                     is_z_last = (z_index == len(z_files) - 1)
                     curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
-                    filename = io.join(x_dir, filename)
-                    logger.info('Reading shape=%s from filename=%s', curr_shape, filename)
+                    logger.debug('Expecting shape=%s from filename=%s', curr_shape, filename)
                     delayed_image = dask.delayed(read_tiff)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
@@ -338,7 +337,10 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
 
 def read_tiff(path):
     if io.is_gcs(path):
-        img_bytes = io.gcs().cat(path)
+        try:
+            img_bytes = io.gcs().cat(path)
+        except FileNotFoundError as error:
+            raise FileNotFoundError('Could not open %s' % path) from error
         return imageio.core.asarray(imageio.volread(img_bytes, 'TIFF'))
     return imread(path)
 
