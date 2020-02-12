@@ -15,6 +15,7 @@ rope = "*"
 yapf = "*"
 v = {editable = true,version = "*"}
 starmap2 = {editable = true,path = "."}
+google-cloud-container = "0.4.0"
 
 [packages]
 cloudpickle = "==1.2.2"

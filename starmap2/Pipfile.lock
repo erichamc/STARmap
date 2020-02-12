@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "c4a59374ae37cd4b3067bb5ad1a8b8bb03a6d9ed77f84549122df538a8e5e286"
+            "sha256": "2ec0cabf259bb840e0a164d8b4b528ba692161de03528e34254a366b80696d2f"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -2217,6 +2217,14 @@
             ],
             "version": "==0.4.1"
         },
+        "google-cloud-container": {
+            "hashes": [
+                "sha256:4da874deac3310df8bd76fa20b991b1aecfc3121e2ec35e8409da31f29e7f21f",
+                "sha256:ec740f5978e74af393e9adc6e4e3767223585c2d5a3bf8967467cb65daf13c09"
+            ],
+            "index": "pypi",
+            "version": "==0.4.0"
+        },
         "google-cloud-core": {
             "hashes": [
                 "sha256:6ae5c62931e8345692241ac1939b85a10d6c38dc9e2854bdbacb7e5ac3033229",
@@ -2287,6 +2295,12 @@
             ],
             "markers": "platform_python_implementation == 'CPython'",
             "version": "==0.4.15"
+        },
+        "grpc-google-iam-v1": {
+            "hashes": [
+                "sha256:0bfb5b56f648f457021a91c0df0db4934b6e0c300bd0f2de2333383fe958aa72"
+            ],
+            "version": "==0.12.3"
         },
         "grpcio": {
             "hashes": [
