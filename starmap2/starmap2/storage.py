@@ -73,13 +73,20 @@ def read_dataset_zarr_n5(data_dir, dataset, stage, rounds=None):
     resolution = None
     first = True
     for rnd in rounds:
-        path = dataset_path(data_dir, dataset, stage, rnd)
-        zarr_path = io.join(path, 'zarr_n5')
-        data_dct[rnd] = da.from_zarr(zarr_path)
+        data_dct[rnd] = read_round_zarr_n5(data_dir, dataset, stage, rnd)
         if first:
-            resolution = dask.delayed(read_zarr_n5_resolution)(zarr_path)
+            path = dataset_path(data_dir, dataset, stage, rnd)
+            zarr_path_attr = io.join(path, 'zarr_n5')
+            resolution = dask.delayed(read_zarr_n5_resolution)(zarr_path_attr)
             first = False
     return data_dct, resolution
+
+
+def read_round_zarr_n5(data_dir, dataset, stage, rnd):
+    path = dataset_path(data_dir, dataset, stage, rnd)
+    zarr_path = io.join(path, 'zarr_n5', 's0')  # s0 is full resolution
+    store = zarr.N5Store(zarr_path)
+    return da.from_zarr(store)
 
 
 def get_zarr_rounds(data_dir, dataset, stage):
