@@ -21,8 +21,8 @@ spec:
     type: RollingUpdate
   template:
     metadata:
-#      annotations:
-#        rollme: {{ randAlphaNum 5 | quote }}
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
       labels:
         app: {{ template "dask.name" . }}
         release: {{ .Release.Name | quote }}

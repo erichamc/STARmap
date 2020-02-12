@@ -1,7 +1,7 @@
 #/bin/bash
 
 # Start up a cluster with some highmem workers.
-gcloud beta container clusters create starmap2 \
+gcloud beta container clusters create starmap \
     --node-labels worker=default \
     --machine-type n1-highmem-8 \
     --scopes storage-full \
