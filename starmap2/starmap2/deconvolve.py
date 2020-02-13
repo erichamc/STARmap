@@ -52,7 +52,8 @@ def deconvolve_chunk(chunk, psfs, iters, xy_size):
     # Only create algo instance inside a process, otherwise TF will hold memory and blow up in size.
     # Use pad_mode='2357' as recommended in following issue.  Find it saves time, though not memory.
     # https://github.com/hammerlab/flowdec/issues/29
-    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='2357').initialize()
+    # algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='2357').initialize()
+    algo = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
 
     data_deconv = np.zeros(chunk.shape, dtype=chunk.dtype)
     depth_y = psfs.shape[2] // 2
