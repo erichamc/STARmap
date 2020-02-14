@@ -20,13 +20,13 @@ class Shader(Enum):
     SINGLE_CHANNEL = 3
 
 
-def display_link(viewer_url, data_server, dataset, stage, rnds=None):
+def display_link(viewer_url, data_server, dataset, stage, rnds):
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
     url = get_url(viewer_url, data_server, dataset, stage, rnds)
     display(HTML(f'<a href="{url}" target="_blank">{stage}</a><br>'))
 
 
-def get_url(viewer_url, data_server, dataset, stage, rnds=None):
+def get_url(viewer_url, data_server, dataset, stage, rnds):
     layer_configs = get_layer_config_stage(data_server, dataset, stage, rnds)
     payload = create_payload(layer_configs)
     url = '%s/#!%s' % (viewer_url, payload)
@@ -34,6 +34,8 @@ def get_url(viewer_url, data_server, dataset, stage, rnds=None):
 
 
 def get_layer_config_stage(data_dir, dataset, stage, rnds, store='zarr_n5'):
+    if rnds is None:
+        rnds = storage.get_rounds(data_dir, dataset, stage)
     return [get_layer_config(data_dir, dataset, stage, rnd=rnd, store=store) for rnd in rnds]
 
 

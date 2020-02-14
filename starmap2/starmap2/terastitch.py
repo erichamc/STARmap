@@ -24,14 +24,14 @@ from . import storage
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
-def stitch(data_dir,
-           dataset,
-           round_dct,
-           stitch_channels_dct,
-           tiff_shape,
-           num_threads_convert,
-           debug=False,
-           force_remote=False):
+def stitch_dataset(data_dir,
+                   dataset,
+                   round_dct,
+                   stitch_channels_dct,
+                   tiff_shape,
+                   num_threads_convert,
+                   debug=False,
+                   force_remote=False):
     """Stitch fov tiles for all rounds of a dataset.
 
     Args:
@@ -52,12 +52,11 @@ def stitch(data_dir,
     if r_keys != sc_keys:
         raise ValueError('round_dct keys (%s) and stitch_channels_dct keys (%s) are not the same' % r_keys, sc_keys)
 
-    tasks = []
+    tasks = {}
     for rnd, round_name in round_dct.items():
         stitch_channel = stitch_channels_dct[rnd]
-        task = stitch_round(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert, debug,
-                            force_remote)
-        tasks.append(task)
+        tasks[rnd] = stitch_round(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
+                                  debug, force_remote)
     return tasks
 
 
@@ -86,7 +85,7 @@ def stitch_round_local(data_dir, dataset, rnd, round_name, stitch_channel, tiff_
 
     resolution, dtype = stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name,
                                       stitch_channel, tiff_shape, num_threads_convert)
-    return resolution, dtype
+    return {'resolution': resolution, 'dtype': dtype}
 
 
 def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert, debug):
@@ -125,7 +124,7 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         for output_line in execute(cmd):
             logger.info(output_line)
 
-    return resolution, dtype
+    return {'resolution': resolution, 'dtype': dtype}
 
 
 def dir_context(basedir, cleanup=True):
@@ -270,7 +269,18 @@ def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
         raise RuntimeError('No output found from terastitcher')
 
 
-def tiff_to_zarr(data_dir, dataset, rnd, tiff_shape, dtype, resolution, zarr_tile_size, zarr_downsamples):
+def convert_dataset(data_dir, dataset, tiff_shape, metadata_dct, zarr_tile_size, zarr_downsamples):
+    rnds = storage.get_rounds(data_dir, dataset, 'stitched_tiff')
+    tasks = {}
+    for rnd in rnds:
+        resolution = metadata_dct[rnd]['resolution']
+        dtype = metadata_dct[rnd]['dtype']
+        task = convert_round(data_dir, dataset, rnd, tiff_shape, resolution, dtype, zarr_tile_size, zarr_downsamples)
+        tasks[rnd] = task
+    return tasks
+
+
+def convert_round(data_dir, dataset, rnd, tiff_shape, resolution, dtype, zarr_tile_size, zarr_downsamples):
     dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
     arr = terastitch_data(dirname_tiff, tiff_shape, dtype)
     return storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,

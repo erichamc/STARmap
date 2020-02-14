@@ -57,7 +57,7 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
 
 def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
     if rounds is None:
-        rounds = get_zarr_rounds(data_dir, dataset, stage)
+        rounds = get_rounds(data_dir, dataset, stage)
     data_dct = {}
     for rnd in rounds:
         path = dataset_path(data_dir, dataset, stage, rnd)
@@ -68,18 +68,15 @@ def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
 
 def read_dataset_zarr_n5(data_dir, dataset, stage, rounds=None):
     if rounds is None:
-        rounds = get_zarr_rounds(data_dir, dataset, stage)
+        rounds = get_rounds(data_dir, dataset, stage)
     data_dct = {}
-    resolution = None
-    first = True
+    resolution_dct = {}
     for rnd in rounds:
         data_dct[rnd] = read_round_zarr_n5(data_dir, dataset, stage, rnd)
-        if first:
-            path = dataset_path(data_dir, dataset, stage, rnd)
-            zarr_path_attr = io.join(path, 'zarr_n5')
-            resolution = dask.delayed(read_zarr_n5_resolution)(zarr_path_attr)
-            first = False
-    return data_dct, resolution
+        path = dataset_path(data_dir, dataset, stage, rnd)
+        zarr_path_attr = io.join(path, 'zarr_n5')
+        resolution_dct[rnd] = dask.delayed(read_zarr_n5_resolution)(zarr_path_attr)
+    return data_dct, resolution_dct
 
 
 def read_round_zarr_n5(data_dir, dataset, stage, rnd):
@@ -89,7 +86,7 @@ def read_round_zarr_n5(data_dir, dataset, stage, rnd):
     return da.from_zarr(store)
 
 
-def get_zarr_rounds(data_dir, dataset, stage):
+def get_rounds(data_dir, dataset, stage):
     rounds = []
     base_path = dataset_path(data_dir, dataset, stage)
     for round_dir in io.listdir(base_path):
