@@ -3,8 +3,6 @@ import logging
 import os
 import re
 
-import cloudvolume
-import cloudvolume.dask
 import dask
 import dask.array as da
 import h5py
@@ -55,17 +53,6 @@ def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
     return path
 
 
-def read_dataset_zarr(data_dir, dataset, stage, rounds=None):
-    if rounds is None:
-        rounds = get_rounds(data_dir, dataset, stage)
-    data_dct = {}
-    for rnd in rounds:
-        path = dataset_path(data_dir, dataset, stage, rnd)
-        zarr_path = io.join(path, 'zarr')
-        data_dct[rnd] = da.from_zarr(zarr_path)
-    return data_dct
-
-
 def read_dataset_zarr_n5(data_dir, dataset, stage, rounds=None):
     if rounds is None:
         rounds = get_rounds(data_dir, dataset, stage)
@@ -95,30 +82,6 @@ def get_rounds(data_dir, dataset, stage):
             raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
         rounds.append(int(match.group('rnd')))
     return rounds
-
-
-def write_dataset_zarr(arr_dct, data_dir, dataset, stage):
-    tasks = []
-    for rnd, arr in arr_dct.items():
-        tasks.append(write_round_zarr(arr, data_dir, dataset, stage, rnd))
-    return tasks
-
-
-def write_dataset2_zarr(arr, data_dir, dataset, stage):
-    tasks = []
-    for rnd, arr_rnd in enumerate(arr):
-        tasks.append(write_round_zarr(arr_rnd, data_dir, dataset, stage, rnd))
-    return tasks
-
-
-def write_round_zarr(arr, data_dir, dataset, stage, rnd):
-    path = dataset_path(data_dir, dataset, stage, rnd)
-    zarr_path = io.join(path, 'zarr')
-    return write_zarr(arr, zarr_path)
-
-
-def write_zarr(arr, path, **kwargs):
-    return arr.to_zarr(path, compute=False, overwrite=True, **kwargs)
 
 
 def write_dataset_zarr_n5(arr_dct, resolution, data_dir, dataset, stage, zarr_tile_size, zarr_downsamples):
@@ -204,82 +167,6 @@ def write_stats(path, quantile_20):
     stats = {'quantile_20': quantile_20.tolist()}
     with io.fopen(os.path.join(path, 'stats.json'), 'w') as stats_file:
         json.dump(stats, stats_file, indent=4)
-
-
-def write_dataset_cv(arr_dct, resolution, data_dir, dataset, stage, cv_downsamples=0):
-    tasks = []
-    for rnd, arr in arr_dct.items():
-        tasks_rnd = write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
-        tasks.append(tasks_rnd)
-    return tasks
-
-
-def write_dataset2_cv(arr, resolution, data_dir, dataset, stage, cv_downsamples=0):
-    tasks = []
-    for rnd, arr_rnd in enumerate(arr):
-        tasks_rnd = write_dataset_round_cv(arr_rnd, resolution, data_dir, dataset, stage, rnd, cv_downsamples)
-        tasks.append(tasks_rnd)
-    return tasks
-
-
-def write_dataset_round_cv(arr, resolution, data_dir, dataset, stage, rnd, cv_downsamples=0):
-    path = dataset_path(data_dir, dataset, stage, rnd)
-    cv_path = io.join(path, 'cv')
-    return write_cv(arr, cv_path, resolution, 'image', cv_downsamples)
-
-
-def write_cv(arr, path, resolution, layer_type, max_mip=0):
-    if arr.ndim != 4:
-        raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
-
-    arr = arr.rechunk((-1, 32, 256, 256))
-    io.rmtree(path, ignore_errors=True)
-    io.makedirs(path)
-
-    if io.is_local(path):
-        cv_path = 'file://' + path
-    else:
-        cv_path = path
-
-    tasks = []
-    for downsample in range(max_mip + 1):
-        if downsample == 0:
-            # Return min and max per-channel (axis=0)
-            rnd_min = arr.min(axis=(1, 2, 3))
-            rnd_max = arr.max(axis=(1, 2, 3))
-            task_stats = dask.delayed(write_stats)(path, rnd_min, rnd_max)
-            tasks.append(task_stats)
-
-            task_toplevel = cloudvolume.dask.to_cloudvolume(arr.T,
-                                                            cv_path,
-                                                            resolution=np.flip(resolution),
-                                                            layer_type=layer_type,
-                                                            max_mip=max_mip,
-                                                            compute=False,
-                                                            compress=False)
-            tasks.append(task_toplevel)
-        else:
-            arr = downscale_array(arr)
-            task_downsample = write_cloudvolume_mip(arr.T,
-                                                    cv_path,
-                                                    mip=downsample,
-                                                    compute=False,
-                                                    compress=False,
-                                                    depends_on=task_toplevel)
-            tasks.append(task_downsample)
-    return tasks
-
-
-def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None, depends_on=None):
-    vol = dask.delayed(_create_cloudvolume)(vol_path, mip, compress, depends_on)
-    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
-
-
-def _create_cloudvolume(vol_path, mip, compress, unused_depends_on):
-    # depends_on is not used -- it's a fake dependency so that storage of downsampled data occurs
-    # only after full resolution data is stored.  The dependency is primarily on the info file, which
-    # is needed during write of the downsampled data.
-    return cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
 
 
 def downscale_array(arr):
