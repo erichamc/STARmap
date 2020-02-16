@@ -118,7 +118,8 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
             logger.info(output_line)
 
         dirname_res_dirs = io.join(dirname_stitched_tiff, 'RES*')
-        dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
+        # Need slash at end so that gsutil recognizes it as a directory and nests the RES dir within that directory.
+        dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd) + '/'
         io.makedirs(dirname_stitched_tiff_remote)
         cmd = ['gsutil', '-m', 'cp', '-r', dirname_res_dirs, dirname_stitched_tiff_remote]
         for output_line in execute(cmd):
