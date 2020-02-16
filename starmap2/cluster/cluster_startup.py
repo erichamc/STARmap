@@ -7,8 +7,6 @@ Example of how to manually scale a pod:
 $ kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-cpu --replicas=30
 """
 
-import os
-import subprocess
 import time
 
 #from google.cloud import container
@@ -117,9 +115,7 @@ def main():
     }
 
     client = container.ClusterManagerClient()
-
-    #cluster_response = client.create_cluster(project_id, zone, cluster)
-    #print(cluster_response)
+    cluster_response = client.create_cluster(project_id, zone, cluster)
 
     for i in range(60):
         if i:
@@ -130,11 +126,6 @@ def main():
             break
     else:
         raise ClusterStartupError('Timed out waiting for cluster %s in state: %s' % (cluster.name, cluster.status))
-
-    subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
-
-    chart_dir = os.path.join(os.path.dirname(__file__), 'chart')
-    subprocess.run(['helm', 'install', helm_name, chart_dir], check=True)
 
 
 if __name__ == '__main__':
