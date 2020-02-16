@@ -156,7 +156,7 @@ RUN conda install --quiet --yes \
 RUN conda install --yes -c conda-forge \
     python-blosc==1.8.3 \
     cytoolz==0.10.1 \
-    dask==2.10.1 \
+    dask==2.9.1 \
     lz4==3.0.2 \
     nomkl==3.0 \
     numpy==1.17.3 \
@@ -179,7 +179,6 @@ RUN conda install --yes -c conda-forge \
     zarr==2.4.0
 
 RUN pip install \
-    cloud-volume==1.6.0 \
     cupy-cuda101==7.1.1 \
     edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \

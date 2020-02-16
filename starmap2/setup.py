@@ -23,10 +23,9 @@ setuptools.setup(
     # NOTE: Should be kept in sync with Pipfile and Dockerfile
     install_requires=[
         'cloudpickle==1.2.2',
-        'cloud-volume==1.6.0',
         'cupy-cuda101==7.1.1',
         'cython==0.29.14',
-        'dask[complete]==2.10.1',
+        'dask[complete]==2.9.1',
         'dask_image==0.2.0',
         'edt==2.0.0',
         'flowdec[tf_gpu]==1.1.0',
