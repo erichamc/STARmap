@@ -11,5 +11,5 @@ def detect_done_file(data, context):
     print('Metageneration: {}'.format(data['metageneration']))
     print('Created: {}'.format(data['timeCreated']))
     print('Updated: {}'.format(data['updated']))
-    if name.endswith('.done'):
+    if data['name'].endswith('.done'):
         print('Detected done file.')
