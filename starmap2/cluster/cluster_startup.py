@@ -6,7 +6,8 @@ Starts Kubernetes pods for jupyter, dask workers, and dask scheduler.
 Example of how to manually scale a pod:
 $ kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-cpu --replicas=30
 """
-
+import os
+import subprocess
 import time
 
 #from google.cloud import container
@@ -93,12 +94,12 @@ def main():
                 'worker': 'stitcher',
             },
             'accelerators': [{
-                'accelerator_count': 2,
+                'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-p100',
             }],
-            'machine_type': 'n1-standard-32',
+            'machine_type': 'n1-standard-16',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'preemptible': False,
+            'preemptible': True,
             'disk_type': 'pd-ssd',
             'disk_size_gb': 2000,
         },
@@ -125,7 +126,29 @@ def main():
             print('Cluster created successfully')
             break
     else:
-        raise ClusterStartupError('Timed out waiting for cluster %s in state: %s' % (cluster.name, cluster.status))
+        raise ClusterStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
+
+    subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', cluster_name], check=True)
+
+    subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
+
+    chart_dir = os.path.join(os.path.dirname(__file__), 'chart')
+    subprocess.run(['helm', 'install', helm_name, chart_dir], check=True)
+
+    print()
+    print('=' * 80)
+    print()
+    print('Additional setup commands: ')
+    print()
+    print('To update the pods after pushing new docker images:')
+    print('helm update %s ./chart' % helm_name)
+    print()
+    print('To update the pods with a change in replicas:')
+    print('helm update %s ./chart--set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6' %
+          helm_name)
+    print()
+    print('Optional auto-scaling command template:')
+    print('kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10')
 
 
 if __name__ == '__main__':
