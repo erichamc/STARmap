@@ -165,7 +165,7 @@ def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stit
     if stitch_channel == 'all':
         # Each FOV is merged across channels, with new data present in dirname_solve
         xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
-        merge_channels_round(round_prefix, dirname_solve)
+        merge_channels_round(round_prefix, dirname_solve, num_threads_convert)
         solve_channel = 0
         mdata_bin = io.join(dirname_solve, 'mdata.bin')
     else:
@@ -208,15 +208,21 @@ def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stit
     return resolution, dtype
 
 
-def merge_channels_round(round_prefix, output_dir):
+def merge_channels_round(round_prefix, output_dir, num_threads_convert):
     io.makedirs(output_dir, exist_ok=False)
     pattern = round_prefix + '_F*.ims'
     src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
+    tasks = []
     for src_file in src_files:
         dst_file = io.join(output_dir, io.basename(src_file))
         logger.info('Merging %s', src_file)
-        with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
-            merge_channels(src, dst)
+        tasks.append(dask.delayed(convert_file)(src_file, dst_file))
+    dask.compute(tasks, scheduler='processes', num_workers=num_threads_convert)
+
+
+def convert_file(src_file, dst_file):
+    with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
+        merge_channels(src, dst)
 
 
 def merge_channels(src, dst):
