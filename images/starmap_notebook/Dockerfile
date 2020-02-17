@@ -179,7 +179,7 @@ RUN conda install --yes -c conda-forge \
     zarr==2.4.0
 
 RUN pip install \
-    cloud-volume==1.6.0 \
+    cloud-volume==1.4.0 \
     cupy-cuda101==7.1.1 \
     edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \
