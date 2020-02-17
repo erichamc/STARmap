@@ -5,6 +5,8 @@ import shutil
 from urllib import request
 
 import gcsfs
+import imageio
+from skimage.io import imread
 
 _GCS = None
 
@@ -95,3 +97,13 @@ def remove(path):
     if is_gcs(path):
         return gcs().rm(path)
     return os.remove(path)
+
+
+def read_tiff(path):
+    if is_gcs(path):
+        try:
+            img_bytes = gcs().cat(path)
+        except FileNotFoundError as error:
+            raise FileNotFoundError('Could not open %s' % path) from error
+        return imageio.core.asarray(imageio.volread(img_bytes, 'TIFF'))
+    return imread(path)

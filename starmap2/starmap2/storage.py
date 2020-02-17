@@ -10,7 +10,6 @@ import dask.array as da
 import h5py
 import numpy as np
 from skimage import transform
-import skimage.io
 import zarr
 
 from . import io
@@ -30,13 +29,7 @@ class StorageError(Exception):
 
 
 def read_psfs(data_dir):
-    def read_tiff(basename):
-        path = io.join(data_dir, 'psf', basename)
-        with io.fopen(path, 'rb') as tiff_file:
-            return skimage.io.imread(tiff_file, plugin='tifffile')  # Plugin needed to read 3-d data properly.
-
-    # TIFF data is returned in zyx format
-    return np.stack([read_tiff(f) for f in FIJI_PSF_FILE_LIST])
+    return np.stack([io.read_tiff(io.join(data_dir, 'psf', f)) for f in FIJI_PSF_FILE_LIST])
 
 
 def read_hdf5(fname, group, shape):
