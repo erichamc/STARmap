@@ -20,26 +20,26 @@ class Shader(Enum):
     SINGLE_CHANNEL = 3
 
 
-def display_link(viewer_url, data_server, dataset, stage, rnds):
+def display_link(viewer_url, data_server, dataset, stage, rnds=None):
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
     url = get_url(viewer_url, data_server, dataset, stage, rnds)
     display(HTML(f'<a href="{url}" target="_blank">{stage}</a><br>'))
 
 
-def get_url(viewer_url, data_server, dataset, stage, rnds):
+def get_url(viewer_url, data_server, dataset, stage, rnds=None):
     layer_configs = get_layer_config_stage(data_server, dataset, stage, rnds)
     payload = create_payload(layer_configs)
     url = '%s/#!%s' % (viewer_url, payload)
     return url
 
 
-def get_layer_config_stage(data_dir, dataset, stage, rnds, store='zarr_n5'):
+def get_layer_config_stage(data_dir, dataset, stage, rnds=None, store='cv'):
     if rnds is None:
         rnds = storage.get_rounds(data_dir, dataset, stage)
     return [get_layer_config(data_dir, dataset, stage, rnd=rnd, store=store) for rnd in rnds]
 
 
-def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='zarr_n5'):
+def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
     path = io.join(path, store)
     name = f'{dataset}-{stage}'
@@ -57,7 +57,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='zarr_n
     return {'name': name, 'path': path, 'shader': shader}
 
 
-def create_payload(layers, store='zarr_n5'):
+def create_payload(layers, store='cv'):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:

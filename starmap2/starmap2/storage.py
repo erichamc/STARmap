@@ -160,8 +160,8 @@ class DataReader:
         self.stage = stage
 
     def read_dataset(self, rnds=None):
-        if rounds is None:
-            rounds = get_rounds(self.data_dir, self.dataset, self.stage)
+        if rnds is None:
+            rnds = get_rounds(self.data_dir, self.dataset, self.stage)
         arr_dct = {}
         resolution_dct = {}
         for rnd in rnds:
@@ -200,8 +200,9 @@ class ZarrWriter(DataWriter):
         if downsamples != 0:
             raise StorageError('ZarrWriter does not support downsampling')
         arr.rechunk(tile_size)
-        tasks = arr.to_zarr(path, compute=False, overwrite=True)
-        tasks.append(dask.delayed(write_zarr_resolution)(path, resolution))  # TODO: Write resolution
+        tasks = []
+        tasks.append(arr.to_zarr(path, compute=False, overwrite=True))
+        tasks.append(dask.delayed(write_zarr_resolution)(path, resolution))
         return tasks
 
 
@@ -302,3 +303,12 @@ def downscale_chunks(chunks):
 def downscale(chunk):
     factor = (1, ) * (len(chunk.shape) - 2) + (2, 2)
     return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
+
+
+def convert_zarr_to_cv(data_dir, dataset, stage, tile_size_cv, downsamples):
+    reader = ZarrReader(data_dir, dataset, stage)
+    data_dct, resolution_dct = reader.read_dataset()
+    resolution_dct, = dask.compute(resolution_dct, scheduler='processes')
+    resolution = list(resolution_dct.values())[0]
+    writer_cv = CvWriter(resolution, data_dir, dataset, stage, tile_size_cv, downsamples=downsamples)
+    return writer_cv.write_dataset(data_dct)
