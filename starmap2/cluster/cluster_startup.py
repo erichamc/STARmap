@@ -144,7 +144,7 @@ def main():
     print('helm update %s ./chart' % helm_name)
     print()
     print('To update the pods with a change in replicas:')
-    print('helm update %s ./chart--set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6' %
+    print('helm upgrade %s ./chart --set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6' %
           helm_name)
     print()
     print('Optional auto-scaling command template:')

@@ -107,12 +107,12 @@ worker_stitcher:
   env:
   resources:
     limits:
-      cpu: 30
-      memory: 100G
+      cpu: 14
+      memory: 50G
       nvidia.com/gpu: 1
     requests:
-      cpu: 30
-      memory: 100G
+      cpu: 14
+      memory: 50G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
