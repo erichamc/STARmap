@@ -109,7 +109,7 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
                                           stitch_channel, tiff_shape, num_threads_convert)
 
         dirname_stitched_solve_remote = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
-        io.makedirs(dirname_stitched_solve_remote)
+        io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
         glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
         cmd = ['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote]
         for output_line in execute(cmd):
@@ -118,7 +118,7 @@ def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff
         dirname_res_dirs = io.join(dirname_stitched_tiff, 'RES*')
         # Need slash at end so that gsutil recognizes it as a directory and nests the RES dir within that directory.
         dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd) + '/'
-        io.makedirs(dirname_stitched_tiff_remote)
+        io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
         cmd = ['gsutil', '-m', 'cp', '-r', dirname_res_dirs, dirname_stitched_tiff_remote]
         for output_line in execute(cmd):
             logger.info(output_line)
@@ -163,7 +163,7 @@ def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stit
     if stitch_channel == 'all':
         # Each FOV is merged across channels, with new data present in dirname_solve
         xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
-        merge_channels_round(round_prefix, dirname_solve, num_threads_convert)
+        merge_channels_round(round_prefix, dirname_solve)
         solve_channel = 0
         mdata_bin = io.join(dirname_solve, 'mdata.bin')
     else:
@@ -206,7 +206,7 @@ def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stit
     return resolution, dtype
 
 
-def merge_channels_round(round_prefix, output_dir, num_threads_convert):
+def merge_channels_round(round_prefix, output_dir):
     io.makedirs(output_dir, exist_ok=False)
     pattern = round_prefix + '_F*.ims'
     src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
@@ -215,7 +215,7 @@ def merge_channels_round(round_prefix, output_dir, num_threads_convert):
         dst_file = io.join(output_dir, io.basename(src_file))
         logger.info('Merging %s', src_file)
         tasks.append(dask.delayed(convert_file)(src_file, dst_file))
-    dask.compute(tasks, scheduler='processes', num_workers=num_threads_convert)
+        dask.compute(tasks, scheduler='processes', num_workers=1)
 
 
 def convert_file(src_file, dst_file):
