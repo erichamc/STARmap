@@ -8,8 +8,8 @@
         "http://localhost:8888",
         "http://localhost:8889",
         "https://neuroglancer-demo.appspot.com",
-        "http://34.70.88.164",
-        "https://34.70.88.164"
+        "http://35.188.6.163/",
+        "https://35.188.6.163/"
       ],
       "responseHeader": ["Content-Type"],
       "method": ["GET", "HEAD"],
