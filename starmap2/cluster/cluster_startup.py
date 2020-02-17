@@ -141,7 +141,7 @@ def main():
     print('Additional setup commands: ')
     print()
     print('To update the pods after pushing new docker images:')
-    print('helm update %s ./chart' % helm_name)
+    print('helm upgrade %s ./chart' % helm_name)
     print()
     print('To update the pods with a change in replicas:')
     print('helm upgrade %s ./chart --set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6' %
