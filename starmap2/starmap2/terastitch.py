@@ -276,22 +276,15 @@ def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
         raise RuntimeError('No output found from terastitcher')
 
 
-def convert_dataset(data_dir, dataset, tiff_shape, metadata_dct, zarr_tile_size, zarr_downsamples):
-    rnds = storage.get_rounds(data_dir, dataset, 'stitched_tiff')
-    tasks = {}
+def tiff_dataset(data_dir, dataset, tiff_shape, metadata_dct, rnds=None):
+    if rnds is None:
+        rnds = storage.get_rounds(data_dir, dataset, 'stitched_tiff')
+    arr_dct = {}
     for rnd in rnds:
-        resolution = metadata_dct[rnd]['resolution']
         dtype = metadata_dct[rnd]['dtype']
-        task = convert_round(data_dir, dataset, rnd, tiff_shape, resolution, dtype, zarr_tile_size, zarr_downsamples)
-        tasks[rnd] = task
-    return tasks
-
-
-def convert_round(data_dir, dataset, rnd, tiff_shape, resolution, dtype, zarr_tile_size, zarr_downsamples):
-    dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
-    arr = terastitch_data(dirname_tiff, tiff_shape, dtype)
-    return storage.write_round_zarr_n5(arr, resolution, data_dir, dataset, 'stitched', rnd, zarr_tile_size,
-                                       zarr_downsamples)
+        dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
+        arr_dct[rnd] = terastitch_data(dirname_tiff, tiff_shape, dtype)
+    return arr_dct
 
 
 # TODO: Get shape and dtype directly from files, rather than passing in expected values.
