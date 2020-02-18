@@ -218,21 +218,23 @@ def merge_channels_round(round_prefix, output_dir):
 
 
 def merge_channels(src, dst):
+    # Copy over dataset metadata
     src.copy('DataSetInfo', dst)
     src.copy('DataSetTimes', dst)
 
-    dst.create_group('DataSet/ResolutionLevel 0/TimePoint 0/Channel 0')
-    src.copy('DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data',
-             dst['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0'])
+    timepoint = 'DataSet/ResolutionLevel 0/TimePoint 0'
 
+    # Copy over image metadata
+    dst.create_group(f'{timepoint}/Channel 0')
     for dim in ['X', 'Y', 'Z']:
-        name = 'ImageSize' + dim
-        data = src['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0'].attrs[name]
-        dst['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0'].attrs.create(name, data)
+        name = f'ImageSize{dim}'
+        data = src[f'{timepoint}/Channel 0'].attrs[name]
+        dst[f'{timepoint}/Channel 0'].attrs.create(name, data)
 
-    arr = [src['DataSet/ResolutionLevel 0/TimePoint 0/Channel %d/Data' % chn] for chn in range(4)]
+    arr = [src[f'{timepoint}/Channel %d/Data' % chn] for chn in range(4)]
     result = np.maximum.reduce(arr)  # pylint: disable=no-member
-    dst['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'][...] = result
+    dst.create_dataset(f'{timepoint}/Channel 0/Data', data=result, chunks=arr[0].chunks)
+    del result
 
 
 def solve(fname_xml, alignment_params, stitch_channel):
@@ -367,6 +369,7 @@ def terastitcher_order(dir_list):
 
 def execute(cmd):
     """Runs a command and simultaneously captures and provides the command's output."""
+    logger.info('Executing command %s', cmd)
     popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     for stdout_line in iter(popen.stdout.readline, ''):
         yield stdout_line.rstrip('\n')
