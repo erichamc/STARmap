@@ -210,17 +210,11 @@ def merge_channels_round(round_prefix, output_dir):
     io.makedirs(output_dir, exist_ok=False)
     pattern = round_prefix + '_F*.ims'
     src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
-    tasks = []
     for src_file in src_files:
         dst_file = io.join(output_dir, io.basename(src_file))
         logger.info('Merging %s', src_file)
-        tasks.append(dask.delayed(convert_file)(src_file, dst_file))
-        dask.compute(tasks, scheduler='processes', num_workers=1)
-
-
-def convert_file(src_file, dst_file):
-    with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
-        merge_channels(src, dst)
+        with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
+            merge_channels(src, dst)
 
 
 def merge_channels(src, dst):

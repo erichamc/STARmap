@@ -30,7 +30,7 @@ def main():
 
     node_pool_default = {
         'name': 'default-pool',
-        'initial_node_count': 2,
+        'initial_node_count': 1,
         'config': {
             'labels': {
                 'worker': 'default',
@@ -39,11 +39,6 @@ def main():
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': False,
         },
-        'autoscaling': {
-            'enabled': True,
-            'min_node_count': 0,
-            'max_node_count': 3,
-        }
     }
 
     node_pool_cpu = {
@@ -60,7 +55,7 @@ def main():
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 20,
+            'max_node_count': 50,
         },
     }
 
@@ -82,7 +77,7 @@ def main():
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 20,
+            'max_node_count': 50,
         },
     }
 
@@ -94,19 +89,14 @@ def main():
                 'worker': 'stitcher',
             },
             'accelerators': [{
-                'accelerator_count': 1,
+                'accelerator_count': 2,
                 'accelerator_type': 'nvidia-tesla-p100',
             }],
-            'machine_type': 'n1-standard-16',
+            'machine_type': 'n1-highmem-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
             'disk_type': 'pd-ssd',
             'disk_size_gb': 2000,
-        },
-        'autoscaling': {
-            'enabled': True,
-            'min_node_count': 0,
-            'max_node_count': 6,
         },
     }
 
