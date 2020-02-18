@@ -1,12 +1,24 @@
 """Startup the starmap cluster.
 
-Starts Kubernetes node pools and installs drivers.
-Starts Kubernetes pods for jupyter, dask workers, and dask scheduler.
+Starts GKE node pools and installs drivers.
 
-Example of how to manually scale a pod:
+
+Run Helm to startup Kubernetes pods for jupyter, dask workers, and dask scheduler:
+$ helm install happy-panda ./chart
+
+To update pods after pushing new docker images
+$ helm upgrade happy-panda ./chart
+
+To change replicas over the different pods:
+$ helm upgrade happy-panda ./chart --set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6
+
+
+kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10
+
+Example of how to manually scale a pod, or turn on autoscaling:
 $ kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-cpu --replicas=30
+$ kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10
 """
-import os
 import subprocess
 import time
 
@@ -17,20 +29,19 @@ NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/conta
                     'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
 
 
-class ClusterStartupError(Exception):
+class GkeStartupError(Exception):
     """Exception raised when cluster did start up."""
 
 
 def main():
-    """Startup Kubernetes cluster nodes and pods."""
+    """Startup GKE container cluster nodes, including nvidia drivers."""
     project_id = 'starmap-251322'
     zone = 'us-central1-c'
     cluster_name = 'starmap'
-    helm_name = 'happy-panda'
 
     node_pool_default = {
         'name': 'default-pool',
-        'initial_node_count': 1,
+        'initial_node_count': 2,
         'config': {
             'labels': {
                 'worker': 'default',
@@ -92,11 +103,11 @@ def main():
                 'accelerator_count': 2,
                 'accelerator_type': 'nvidia-tesla-p100',
             }],
-            'machine_type': 'n1-highmem-32',
+            'machine_type': 'n1-standard-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'preemptible': True,
+            'preemptible': False,
             'disk_type': 'pd-ssd',
-            'disk_size_gb': 2000,
+            'disk_size_gb': 4000,
         },
     }
 
@@ -116,29 +127,14 @@ def main():
             print('Cluster created successfully')
             break
     else:
-        raise ClusterStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
+        raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
     subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', cluster_name], check=True)
-
     subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
 
-    chart_dir = os.path.join(os.path.dirname(__file__), 'chart')
-    subprocess.run(['helm', 'install', helm_name, chart_dir], check=True)
-
     print()
-    print('=' * 80)
-    print()
-    print('Additional setup commands: ')
-    print()
-    print('To update the pods after pushing new docker images:')
-    print('helm upgrade %s ./chart' % helm_name)
-    print()
-    print('To update the pods with a change in replicas:')
-    print('helm upgrade %s ./chart --set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6' %
-          helm_name)
-    print()
-    print('Optional auto-scaling command template:')
-    print('kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10')
+    print('To install/upgrade K8s pods:')
+    print('$ helm install happy-panda ./chart')
 
 
 if __name__ == '__main__':

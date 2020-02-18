@@ -49,7 +49,7 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 4
+  replicas: 1
   env:
   resources:
     # CPU of 1.8 allows us to squeeze 4 jobs on an 8-CPU machine, given
@@ -77,7 +77,7 @@ worker_gpu:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 2
+  replicas: 1
   env:
   resources:
     limits:
@@ -107,12 +107,12 @@ worker_stitcher:
   env:
   resources:
     limits:
-      cpu: 14
-      memory: 50G
+      cpu: 30
+      memory: 100G
       nvidia.com/gpu: 1
     requests:
-      cpu: 14
-      memory: 50G
+      cpu: 30
+      memory: 100G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
