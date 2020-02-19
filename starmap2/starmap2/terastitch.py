@@ -210,11 +210,12 @@ def merge_channels_round(round_prefix, output_dir):
     io.makedirs(output_dir, exist_ok=False)
     pattern = round_prefix + '_F*.ims'
     src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
-    for src_file in src_files:
-        dst_file = io.join(output_dir, io.basename(src_file))
-        logger.info('Merging %s', src_file)
-        with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
-            merge_channels(src, dst)
+    for _ in range(20):
+        for src_file in src_files:
+            dst_file = io.join(output_dir, io.basename(src_file))
+            logger.info('Merging %s', src_file)
+            with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
+                merge_channels(src, dst)
 
 
 def merge_channels(src, dst):
@@ -370,7 +371,22 @@ def terastitcher_order(dir_list):
 def execute(cmd):
     """Runs a command and simultaneously captures and provides the command's output."""
     logger.info('Executing command %s', cmd)
-    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+
+    # import signal
+    # import ctypes
+    # libc = ctypes.CDLL('libc.so.6')
+
+    # def set_pdeathsig(sig=signal.SIGKILL):
+    #     def deathsig_callable():
+    #         return libc.prctl(1, sig)
+
+    #     return deathsig_callable
+
+    # popen = subprocess.Popen(cmd,
+    #                          stdout=subprocess.PIPE,
+    #                          stderr=subprocess.STDOUT,
+    #                          universal_newlines=True,
+    #                          preexec_fn=set_pdeathsig(signal.SIGTERM))
     for stdout_line in iter(popen.stdout.readline, ''):
         yield stdout_line.rstrip('\n')
     popen.stdout.close()
