@@ -387,6 +387,8 @@ def execute(cmd):
     #                          stderr=subprocess.STDOUT,
     #                          universal_newlines=True,
     #                          preexec_fn=set_pdeathsig(signal.SIGTERM))
+
+    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     for stdout_line in iter(popen.stdout.readline, ''):
         yield stdout_line.rstrip('\n')
     popen.stdout.close()
