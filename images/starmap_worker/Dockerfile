@@ -68,7 +68,6 @@ RUN conda install --yes -c conda-forge \
     tini==0.18.0 \
     python-blosc==1.8.3 \
     cytoolz==0.10.1 \
-    dask==2.9.1 \
     lz4==3.0.2 \
     nomkl==3.0 \
     numpy==1.17.3 \
@@ -85,8 +84,12 @@ RUN conda install --yes -c conda-forge \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
     trackpy==0.4.2 \
-    zarr==2.4.0 \
-    && conda clean -tipsy \
+    zarr==2.4.0
+
+RUN conda install --yes -c conda-forge \
+    dask==2.10.1
+
+RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
     && find /opt/conda/ -type f,l -name '*.js.map' -delete \
@@ -94,7 +97,6 @@ RUN conda install --yes -c conda-forge \
     && rm -rf /opt/conda/pkgs
 
 RUN pip install \
-    cloud-volume==1.4.0 \
     edt==2.0.0 \
     flowdec[tf_gpu]==1.1.0 \
     mahotas==1.4.9 \
@@ -102,6 +104,9 @@ RUN pip install \
     tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
     tinybrain==0.1.1
+
+RUN pip install \
+    cloud-volume==1.6.0
 
 COPY starmap2 /starmap2/
 RUN pip install /starmap2
