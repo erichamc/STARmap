@@ -24,7 +24,6 @@ setuptools.setup(
     install_requires=[
         'cloudpickle==1.2.2',
         'cloud-volume==1.4.0',
-        'cupy-cuda101==7.1.1',
         'cython==0.29.14',
         'dask[complete]==2.9.1',
         'dask_image==0.2.0',
