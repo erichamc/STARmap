@@ -17,12 +17,12 @@ scheduler:
   serviceType: "LoadBalancer"
   servicePort: 8786
   resources: {}
-  #  limits:
-  #    cpu: 1.8
-  #    memory: 6G
-  #  requests:
-  #    cpu: 1.8
-  #    memory: 6G
+    # limits:
+    #   cpu: 2
+    #   memory: 12G
+    # requests:
+    #   cpu: 2
+    #   memory: 12G
   tolerations: []
   nodeSelector:
     worker: default
@@ -49,19 +49,15 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 1
+  replicas: 400
   env:
   resources:
-    # CPU of 1.8 allows us to squeeze 4 jobs on an 8-CPU machine, given
-    # there are background jobs using a fraction of the cores.
-    # Ideally we'd just need 1 CPU (or maybe 0.9), but it does not seem
-    # there is enough memory for our jobs -- even on high-mem machines.
     limits:
-      cpu: 1.8
-      memory: 12G
+      cpu: 0.9
+      memory: 7.5G
     requests:
-      cpu: 1.8
-      memory: 12G
+      cpu: 0.9
+      memory: 7.5G
   tolerations: []
   nodeSelector:
     worker: cpu
@@ -77,7 +73,7 @@ worker_gpu:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 1
+  replicas: 0
   env:
   resources:
     limits:
@@ -103,7 +99,7 @@ worker_stitcher:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 1
+  replicas: 0
   env:
   resources:
     limits:
@@ -149,11 +145,11 @@ jupyter:
    limits:
      cpu: 2
      memory: 12G
-#     nvidia.com/gpu: 1
+    #  nvidia.com/gpu: 1
    requests:
      cpu: 2
      memory: 12G
-#     nvidia.com/gpu: 1
+    #  nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
   nodeSelector:

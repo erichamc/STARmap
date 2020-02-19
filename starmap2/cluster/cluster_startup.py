@@ -49,19 +49,21 @@ def main():
             'machine_type': 'n1-highmem-8',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': False,
+            'disk_size_gb': 50,
         },
     }
 
     node_pool_cpu = {
         'name': 'worker-cpu-pool',
-        'initial_node_count': 1,
+        'initial_node_count': 25,
         'config': {
             'labels': {
                 'worker': 'cpu',
             },
-            'machine_type': 'n1-highmem-8',
+            'machine_type': 'n2-highmem-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
+            'disk_size_gb': 50,
         },
         'autoscaling': {
             'enabled': True,
@@ -72,7 +74,7 @@ def main():
 
     node_pool_gpu = {
         'name': 'worker-gpu-pool',
-        'initial_node_count': 1,
+        'initial_node_count': 0,
         'config': {
             'labels': {
                 'worker': 'gpu',
@@ -84,6 +86,7 @@ def main():
             'machine_type': 'n1-highmem-8',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
+            'disk_size_gb': 50,
         },
         'autoscaling': {
             'enabled': True,
@@ -94,7 +97,7 @@ def main():
 
     node_pool_stitcher = {
         'name': 'worker-stitcher-pool',
-        'initial_node_count': 1,
+        'initial_node_count': 0,
         'config': {
             'labels': {
                 'worker': 'stitcher',
@@ -133,7 +136,7 @@ def main():
     subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
 
     print()
-    print('To install/upgrade K8s pods:')
+    print('To install K8s workloads:')
     print('$ helm install happy-panda ./chart')
 
 
