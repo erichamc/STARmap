@@ -82,7 +82,6 @@ RUN conda install --yes -c conda-forge \
     h5py==2.10.0 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
-    pyopencl==2019.1.2 \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
     trackpy==0.4.2 \
