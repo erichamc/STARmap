@@ -53,7 +53,7 @@ def read_xml(data_dir, dataset, round_name):
 def read_stack(data_dir, dataset, round_names_dct):
     """Read raw IMS files, return a dct whose values are round data with dims=(fov, chn, z, y, x)."""
     # Extract image metadata from one file.
-    round_name = next(sorted(round_names_dct.values()))
+    round_name = sorted(round_names_dct.values())[0]
     prefix = round_prefix(data_dir, dataset, round_name)
     resolution, shape, num_channels, dtype = ims_metadata(prefix)
     data_dct = {
