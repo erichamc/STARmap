@@ -1,5 +1,4 @@
 import json
-import logging
 import os
 import re
 
@@ -7,6 +6,7 @@ import cloudvolume
 import cloudvolume.dask
 import dask
 import dask.array as da
+from distributed.worker import logger
 import h5py
 import numpy as np
 from skimage import transform
@@ -39,7 +39,7 @@ def read_hdf5(fname, group, shape):
         return arr[:shape[0], :shape[1], :shape[2]]
     except Exception as error:  # pylint: disable=broad-except
         #raise StorageError('Trouble reading group %s from file %s' % (group, fname)) from error
-        logging.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
+        logger.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
         return np.zeros(shape)
 
 
