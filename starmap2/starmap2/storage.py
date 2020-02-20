@@ -6,13 +6,13 @@ import cloudvolume
 import cloudvolume.dask
 import dask
 import dask.array as da
-from distributed.worker import logger
-import h5py
 import numpy as np
 from skimage import transform
 import zarr
 
-from . import io
+from starmap2 import io
+from starmap2 import io_lib
+from starmap2 import raw_data
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 
@@ -29,18 +29,7 @@ class StorageError(Exception):
 
 
 def read_psfs(data_dir):
-    return np.stack([io.read_tiff(io.join(data_dir, 'psf', f)) for f in FIJI_PSF_FILE_LIST])
-
-
-def read_hdf5(fname, group, shape):
-    h5f = h5py.File(io.fopen(fname, 'rb'), 'r')
-    arr = h5f.get(group)
-    try:
-        return arr[:shape[0], :shape[1], :shape[2]]
-    except Exception as error:  # pylint: disable=broad-except
-        #raise StorageError('Trouble reading group %s from file %s' % (group, fname)) from error
-        logger.error('Trouble reading group %s from file %s:\n%s', group, fname, error)
-        return np.zeros(shape)
+    return np.stack([io_lib.read_tiff(io.join(data_dir, 'psf', f)) for f in FIJI_PSF_FILE_LIST])
 
 
 def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
@@ -61,6 +50,32 @@ def get_rounds(data_dir, dataset, stage):
             raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
         rounds.append(int(match.group('rnd')))
     return rounds
+
+
+def convert_to_tiff(data_dir, dataset, round_names_dct):
+    tasks = []
+    write_fn = dask.delayed(write_tiff)
+
+    data_dct, _, fov_len = raw_data.read_stack(data_dir, dataset, round_names_dct)
+    for rnd, data_rnd_dct in data_dct.items():
+        round_name = round_names_dct[rnd]
+        for fov, data_fov in data_rnd_dct.items():
+            data_fov_list = []
+            fov_name = f'F{fov:0{fov_len}}'
+            for chn, data_chn in enumerate(data_fov):
+                data_fov_list.append(data_chn)
+                chn_name = f'C{chn}'
+                tasks.append(write_fn(data_dir, dataset, round_name, fov_name, chn_name, data_chn))
+            data_max = da.max(da.stack(data_fov_list), axis=0)
+            tasks.append(write_fn(data_dir, dataset, round_name, fov_name, 'max', data_max))
+    return tasks
+
+
+def write_tiff(data_dir, dataset, round_name, fov_name, chn_name, data):
+    path = dataset_path(data_dir, dataset, 'raw_tiff')
+    basename = '%s_%s_%s.tif' % (round_name, fov_name, chn_name)
+    filename = io.join(path, basename)
+    io_lib.write_tiff(filename, data)
 
 
 class DataWriter:

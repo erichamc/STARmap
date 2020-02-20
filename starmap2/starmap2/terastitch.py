@@ -12,10 +12,11 @@ from distributed.worker import logger
 import h5py
 import numpy as np
 
-from . import terastitcher_xml
 from . import io
+from . import io_lib
 from . import raw_data
 from . import storage
+from . import terastitcher_xml
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
@@ -191,7 +192,7 @@ def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stit
     # Does not create stitched image.
     fname_xml_stitched_solve = solve(fname_xml, alignment_params, solve_channel)
 
-    resolution, _, num_channels, dtype = raw_data.ims_metadata(round_prefix)
+    resolution, _, num_channels, dtype, _ = raw_data.ims_metadata(round_prefix)
     if stitch_channel == 'all':
         xml_stitched_solve = io.fopen(fname_xml_stitched_solve, 'r').read()
         xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_dataset)
@@ -332,7 +333,7 @@ def terastitch_data(dirname_tiff, fixed_shape, dtype):
                     is_z_last = (z_index == len(z_files) - 1)
                     curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else fixed_shape[0]
                     logger.debug('Expecting shape=%s from filename=%s', curr_shape, filename)
-                    delayed_image = dask.delayed(io.read_tiff)(filename)
+                    delayed_image = dask.delayed(io_lib.read_tiff)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
             y_arrays.append(da.concatenate(x_arrays, axis=2))

@@ -8,6 +8,7 @@ import h5py
 import numpy as np
 
 from . import io
+from . import io_lib
 from . import storage
 
 ALIGN_PARAMS_RE = re.compile(r'--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)')
@@ -55,12 +56,12 @@ def read_stack(data_dir, dataset, round_names_dct):
     # Extract image metadata from one file.
     round_name = sorted(round_names_dct.values())[0]
     prefix = round_prefix(data_dir, dataset, round_name)
-    resolution, shape, num_channels, dtype = ims_metadata(prefix)
+    resolution, shape, num_channels, dtype, fov_len = ims_metadata(prefix)
     data_dct = {
         rnd: read_round(data_dir, dataset, shape, num_channels, dtype, rname)
         for rnd, rname in round_names_dct.items()
     }
-    return data_dct, resolution
+    return data_dct, resolution, fov_len
 
 
 def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
@@ -85,7 +86,7 @@ def _read_fov(filename, shape, num_channels, dtype):
 
 def read_channel(filename, chn, shape, dtype):
     group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data'
-    delayed = dask.delayed(storage.read_hdf5)(filename, group, shape)
+    delayed = dask.delayed(io_lib.read_hdf5)(filename, group, shape)
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
 
@@ -96,6 +97,9 @@ def ims_metadata(prefix):
     filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
     if len(filenames) != 1:
         raise RuntimeError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
+
+    match = re.search(r'_F(?P<fov>0+)\.ims', filenames[0])
+    fov_len = len(match.group('fov'))
 
     with io.fopen(filenames[0], 'rb') as afile:
         with h5py.File(afile, 'r') as h5f:
@@ -119,7 +123,7 @@ def ims_metadata(prefix):
 
             dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
 
-            return resolution, shape, num_channels, dtype
+            return resolution, shape, num_channels, dtype, fov_len
 
 
 def stitch_metadata(prefix):
