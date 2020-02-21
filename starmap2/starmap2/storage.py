@@ -37,7 +37,7 @@ def dataset_path(data_dir, dataset, stage, rnd=None, chn=None, fov=None):
     if rnd is not None:
         path = io.join(path, f'R{rnd}')
     if chn is not None:
-        path = io.join(path, f'CH_{chn}')
+        path = io.join(path, f'C{chn}')
     if fov is not None:
         path = io.join(path, f'F{fov}')
     return path
