@@ -31,7 +31,7 @@ mpirun \
     -s="${xml_file}" \
     -d="${output_subdir}" \
     --sfmt="TIFF (unstitched, 3D)" \
-    --dfmt="TIFF (tiled, 4D)" \
+    --dfmt="TIFF (tiled, 3D)" \
     --height=${height} \
     --width=${width} \
     --depth=${depth} \

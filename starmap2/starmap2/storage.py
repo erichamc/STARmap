@@ -32,10 +32,12 @@ def read_psfs(data_dir):
     return np.stack([io_lib.read_tiff(io.join(data_dir, 'psf', f)) for f in FIJI_PSF_FILE_LIST])
 
 
-def dataset_path(data_dir, dataset, stage, rnd=None, fov=None):
+def dataset_path(data_dir, dataset, stage, rnd=None, chn=None, fov=None):
     path = io.join(data_dir, 'processed', dataset, stage)
     if rnd is not None:
         path = io.join(path, f'R{rnd}')
+    if chn is not None:
+        path = io.join(path, f'CH_{chn}')
     if fov is not None:
         path = io.join(path, f'F{fov}')
     return path
@@ -96,7 +98,7 @@ class DataWriter:
         return [self.write_round(rnd, arr) for rnd, arr in enumerate(arr)]
 
     def write_round(self, rnd, arr):
-        path = dataset_path(self.data_dir, self.dataset, self.stage, rnd)
+        path = dataset_path(self.data_dir, self.dataset, self.stage, rnd=rnd)
         path = io.join(path, self.writer_type)
         return self.write(arr, self.resolution, path, self.tile_size, self.downsamples)
 
@@ -179,7 +181,7 @@ class DataReader:
         return arr_dct, resolution_dct
 
     def read_round(self, rnd):
-        path = dataset_path(self.data_dir, self.dataset, self.stage, rnd)
+        path = dataset_path(self.data_dir, self.dataset, self.stage, rnd=rnd)
         path = io.join(path, self.reader_type)
         return self.read(path)
 

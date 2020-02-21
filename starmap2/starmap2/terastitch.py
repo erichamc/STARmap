@@ -70,10 +70,10 @@ def stitch_round(data_dir,
     run_remote = force_remote or not io.is_local(data_dir)
     if run_remote:
         solve_fn = solve_round_remote
-        convert_fn = convert_round_remote
+        convert_fn = convert_channel_remote
     else:
         solve_fn = solve_round_local
-        convert_fn = convert_round_local
+        convert_fn = convert_channel_local
 
     chn_name = f'C{stitch_channel}' if isinstance(stitch_channel, int) else stitch_channel
     xml_raw = raw_data.read_xml(data_dir, dataset, round_name)
@@ -82,8 +82,8 @@ def stitch_round(data_dir,
 
     tasks = {}
     solve_result = None
-    #solve_result = dask.delayed(solve_fn)(data_dir, dataset, rnd, round_name, chn_name, xml_raw, alignment_params,
-    #                                      debug)
+    solve_result = dask.delayed(solve_fn)(data_dir, dataset, rnd, round_name, chn_name, xml_raw, alignment_params,
+                                          debug)
     for channel in range(num_channels):
         tasks[channel] = dask.delayed(convert_fn)(solve_result, data_dir, dataset, rnd, round_name, channel, tiff_shape,
                                                   num_threads_convert, debug)
@@ -173,31 +173,33 @@ def write_xml(dirname, basename, data):
     return fname
 
 
-def convert_round_local(unused_dep, data_dir, dataset, rnd, round_name, channel, tiff_shape, num_threads, unused_debug):
+def convert_channel_local(unused_dep, data_dir, dataset, rnd, round_name, chn, tiff_shape, num_threads, unused_debug):
     logger.info('Converting dataset %s, round=%s', dataset, rnd)
-    dirname_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
-    dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
-    convert_common(dirname_solve, round_name, channel, dirname_tiff, tiff_shape, num_threads)
-    return dirname_tiff
+    dirname_raw_tiff = storage.dataset_path(data_dir, dataset, 'raw_tiff')
+    dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
+    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd, chn=chn)
+    convert_common(dirname_raw_tiff, dirname_stitched_solve, round_name, chn, dirname_stitched_tiff, tiff_shape,
+                   num_threads)
+    return dirname_stitched_tiff
 
 
-def convert_round_remote():
+def convert_channel_remote():
     pass
 
 
-def convert_common(dirname_solve, round_name, channel, dirname_tiff, tiff_shape, num_threads):
+def convert_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stitched_tiff, tiff_shape, num_threads):
     fname_solve = io.join(dirname_solve, round_name + '_placetiles.xml')
     xml_solve = io.fopen(fname_solve, 'r').read()
 
-    xml_tiff = terastitcher_xml.update_dir(xml_solve, dirname_solve)
-    xml_tiff = terastitcher_xml.update_channel(xml_tiff, channel)
-    fname_xml = write_xml(dirname_tiff, round_name + '_placetiles', xml_tiff)
+    xml_tiff = terastitcher_xml.update_dir(xml_solve, dirname_raw_tiff)
+    xml_tiff = terastitcher_xml.update_channel(xml_tiff, chn)
+    fname_xml = write_xml(dirname_stitched_tiff, round_name + '_placetiles', xml_tiff)
 
     # The converter runs in parallel and uses one thread as the master thread.
     # Need to add 1 to num_threads so that the converter spawn num_threads worker
     # threads, in addition to the master thread.
     cmd = [
-        'stitch_convert.sh', fname_xml, dirname_tiff,
+        'stitch_convert.sh', fname_xml, dirname_stitched_tiff,
         str(num_threads + 1),
         str(tiff_shape[0]),
         str(tiff_shape[1]),
@@ -205,10 +207,10 @@ def convert_common(dirname_solve, round_name, channel, dirname_tiff, tiff_shape,
     ]
     execute(cmd)
 
-    # Output file format is RES<resolution>/CH_<channel>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
-    tiffs = io.glob(io.join(dirname_tiff, '*', '*', '*', '*', '*.tif'))
+    # Output file format is RES<resolution>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
+    tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*.tif'))
     if not tiffs:
-        raise RuntimeError('No output found from terastitcher')
+        raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
 
 def tiff_dataset(data_dir, dataset, tiff_shape, metadata_dct, rnds=None):
@@ -217,7 +219,7 @@ def tiff_dataset(data_dir, dataset, tiff_shape, metadata_dct, rnds=None):
     arr_dct = {}
     for rnd in rnds:
         dtype = metadata_dct[rnd]['dtype']
-        dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
+        dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
         arr_dct[rnd] = terastitch_data(dirname_tiff, tiff_shape, dtype)
     return arr_dct
 

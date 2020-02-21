@@ -40,7 +40,7 @@ def get_layer_config_stage(data_dir, dataset, stage, rnds=None, store='cv'):
 
 
 def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
-    path = storage.dataset_path(data_dir, dataset, stage, rnd, fov)
+    path = storage.dataset_path(data_dir, dataset, stage, rnd=rnd, fov=fov)
     path = io.join(path, store)
     name = f'{dataset}-{stage}'
     if rnd:
