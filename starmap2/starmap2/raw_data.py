@@ -9,9 +9,8 @@ import numpy as np
 
 from . import io
 from . import io_lib
-from . import storage
 
-ALIGN_PARAMS_RE = re.compile(r'--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)')
+ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
 
 
 def dataset_prefix(data_dir, dataset):
@@ -55,8 +54,7 @@ def read_stack(data_dir, dataset, round_names_dct):
     """Read raw IMS files, return a dct whose values are round data with dims=(fov, chn, z, y, x)."""
     # Extract image metadata from one file.
     round_name = sorted(round_names_dct.values())[0]
-    prefix = round_prefix(data_dir, dataset, round_name)
-    resolution, shape, num_channels, dtype, fov_len = ims_metadata(prefix)
+    resolution, shape, num_channels, dtype, fov_len = ims_metadata(data_dir, dataset, round_name)
     data_dct = {
         rnd: read_round(data_dir, dataset, shape, num_channels, dtype, rname)
         for rnd, rname in round_names_dct.items()
@@ -90,8 +88,9 @@ def read_channel(filename, chn, shape, dtype):
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
 
-def ims_metadata(prefix):
+def ims_metadata(data_dir, dataset, round_name):
     """Returns resolution, shape, num_channels and dtype for a round."""
+    prefix = round_prefix(data_dir, dataset, round_name)
     # Not sure how many 0's are in the filename.
     pattern = prefix + '_F0*.ims'
     filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
@@ -126,11 +125,11 @@ def ims_metadata(prefix):
             return resolution, shape, num_channels, dtype, fov_len
 
 
-def stitch_metadata(prefix):
-    fname_bat = prefix + '.bat'
+def stitch_metadata(data_dir, dataset, round_name):
+    fname_bat = round_prefix(data_dir, dataset, round_name) + '.bat'
     with io.fopen(fname_bat, 'r') as bat_file:
         for line in bat_file:
             match = ALIGN_PARAMS_RE.search(line)
             if match:
-                return {d: int(match.group(d)) for d in ('x', 'y', 'z')}
+                return match.group(0)
     raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname_bat)

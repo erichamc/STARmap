@@ -87,6 +87,26 @@ def update_fields(terastitcher_xml, mapping):
     return ElementTree.tostring(root).decode('utf-8')
 
 
+def update_tiff_and_channel(terastitcher_xml, chn_name):
+    """Change ims files to tif and use the desired channel name."""
+    root = ElementTree.fromstring(terastitcher_xml)
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        stack.attrib['IMG_REGEX'] = stack.attrib['IMG_REGEX'].replace('.ims', f'_{chn_name}.tif')
+    return ElementTree.tostring(root).decode('utf-8')
+
+
+def update_channel(terastitcher_xml, channel):
+    """Change channels."""
+    root = ElementTree.fromstring(terastitcher_xml)
+    stacks = root.find('STACKS')
+    for stack in stacks:
+        img = stack.attrib['IMG_REGEX']
+        new_img = re.sub(r'_(F\d+)_.*.tif$', f'_\\1_C{channel}.tif', img)
+        stack.attrib['IMG_REGEX'] = new_img
+    return ElementTree.tostring(root).decode('utf-8')
+
+
 def update_channels(terastitcher_xml, num_channels):
     """Update the number of channels in each stack."""
     root = ElementTree.fromstring(terastitcher_xml)

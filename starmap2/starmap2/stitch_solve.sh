@@ -7,11 +7,10 @@
 set -e  # Exit script whenever any command inside the script fails.
 set -x  # Output the command being run
 
-usage() { echo "Usage: $0 [xml_file] [align_params] [merge_channel]"; exit 1; }
-[ $# == 3 ] || usage
+usage() { echo "Usage: $0 [xml_file] [align_params]"; exit 1; }
+[ $# == 2 ] || usage
 xml="${1}"
 align_params="${2}"
-merge_channel="${3}"
 
 # Output files for the various stages of the stitching pipeline.
 xml_import="${xml%.xml}_import.xml"
@@ -26,8 +25,7 @@ terastitcher \
     --noprogressbar \
     --projin="${xml}" \
     --projout="${xml_import}" \
-    --imin_channel="${merge_channel}" \
-    --imin_plugin=IMS_HDF5 \
+    --imin_plugin=tiff3D \
     --imout_depth=16 \
     --volin_plugin="TiledXY|3Dseries"
 
@@ -38,8 +36,7 @@ USECUDA_X_NCC=1 terastitcher \
     --noprogressbar \
     --projin="${xml_import}" \
     --projout="${xml_displcompute}" \
-    --imin_channel="${merge_channel}" \
-    --imin_plugin=IMS_HDF5 \
+    --imin_plugin=tiff3D \
     --volin_plugin="TiledXY|3Dseries" \
     --algorithm=MIPNCC \
     ${align_params}

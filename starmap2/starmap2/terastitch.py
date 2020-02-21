@@ -9,7 +9,6 @@ import tempfile
 import dask
 import dask.array as da
 from distributed.worker import logger
-import h5py
 import numpy as np
 
 from . import io
@@ -69,62 +68,63 @@ def stitch_round(data_dir,
                  debug=False,
                  force_remote=False):
     run_remote = force_remote or not io.is_local(data_dir)
-    stitch_fn = stitch_round_remote if run_remote else stitch_round_local
-    return dask.delayed(stitch_fn)(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
-                                   debug)
+    if run_remote:
+        solve_fn = solve_round_remote
+        convert_fn = convert_round_remote
+    else:
+        solve_fn = solve_round_local
+        convert_fn = convert_round_local
+
+    chn_name = f'C{stitch_channel}' if isinstance(stitch_channel, int) else stitch_channel
+    xml_raw = raw_data.read_xml(data_dir, dataset, round_name)
+    alignment_params = raw_data.stitch_metadata(data_dir, dataset, round_name)
+    _, _, num_channels, _, _ = raw_data.ims_metadata(data_dir, dataset, round_name)
+
+    tasks = {}
+    solve_result = None
+    #solve_result = dask.delayed(solve_fn)(data_dir, dataset, rnd, round_name, chn_name, xml_raw, alignment_params,
+    #                                      debug)
+    for channel in range(num_channels):
+        tasks[channel] = dask.delayed(convert_fn)(solve_result, data_dir, dataset, rnd, round_name, channel, tiff_shape,
+                                                  num_threads_convert, debug)
+    return tasks
 
 
-def stitch_round_local(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert,
-                       unused_debug):
-    """Stitch a round of data on machine housing the data."""
-    logger.info('Stitching dataset %s, round=%s', dataset, rnd)
-    dirname_dataset = raw_data.dataset_prefix(data_dir, dataset)
+def solve_round_local(data_dir, dataset, rnd, round_name, chn_name, xml_raw, alignment_params, unused_debug):
+    """Solve a round of data on machine housing the data."""
+    logger.info('Solving dataset %s, round=%s', dataset, rnd)
+    dirname_dataset = storage.dataset_path(data_dir, dataset, 'raw_tiff')
     dirname_stitched_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
-    dirname_stitched_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
-
-    resolution, dtype = stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name,
-                                      stitch_channel, tiff_shape, num_threads_convert)
-    return {'resolution': resolution, 'dtype': dtype}
+    solve_common(dirname_dataset, dirname_stitched_solve, round_name, chn_name, xml_raw, alignment_params)
+    return dirname_stitched_solve
 
 
-def stitch_round_remote(data_dir, dataset, rnd, round_name, stitch_channel, tiff_shape, num_threads_convert, debug):
+def solve_round_remote(data_dir, dataset, rnd, round_name, chn_name, xml_raw, alignment_params, debug):
     """Stitch a round of data on a remote worker.
 
     Copies data to local disk and performs stitch operations locally.  Final data products are copied
     back to remote filesystem.
     """
-    round_prefix = raw_data.round_prefix(data_dir, dataset, round_name)
-    transfers = [f for f in io.glob(round_prefix + '*') if 'Fusion' not in f]
+    dirname_raw_tiff = storage.dataset_path(data_dir, dataset, 'raw_tiff')
+    prefix_raw_tiff = io.join(dirname_raw_tiff, round_name)
+    pattern_raw_tiff = prefix_raw_tiff + f'*C{chn_name}.tif'
+
+    transfer_list = list(io.glob(pattern_raw_tiff))
 
     with dir_context(basedir='/workdir', cleanup=not debug) as workdir:
-        dirname_raw = io.join(workdir, 'raw')
-
+        dirname_raw = io.join(workdir, 'raw_tiff')
         io.makedirs(dirname_raw)
-        cmd = ['gsutil', '-mq', 'cp'] + list(transfers) + [dirname_raw]
-        for output_line in execute(cmd):
-            logger.info(output_line)
+        execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_raw])
 
         dirname_stitched_solve = io.join(workdir, 'stitched_solve')
-        dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
-        resolution, dtype = stitch_common(dirname_raw, dirname_stitched_solve, dirname_stitched_tiff, round_name,
-                                          stitch_channel, tiff_shape, num_threads_convert)
+        solve_common(dirname_raw, dirname_stitched_solve, round_name, chn_name, xml_raw, alignment_params)
 
+        # Copy solutions out to the cloud
         dirname_stitched_solve_remote = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
         io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
         glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-        cmd = ['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote]
-        for output_line in execute(cmd):
-            logger.info(output_line)
-
-        dirname_res_dirs = io.join(dirname_stitched_tiff, 'RES*')
-        # Need slash at end so that gsutil recognizes it as a directory and nests the RES dir within that directory.
-        dirname_stitched_tiff_remote = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd) + '/'
-        io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
-        cmd = ['gsutil', '-m', 'cp', '-r', dirname_res_dirs, dirname_stitched_tiff_remote]
-        for output_line in execute(cmd):
-            logger.info(output_line)
-
-    return {'resolution': resolution, 'dtype': dtype}
+        execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
+    return dirname_stitched_solve_remote
 
 
 def dir_context(basedir, cleanup=True):
@@ -136,123 +136,63 @@ def dir_context(basedir, cleanup=True):
     return contextlib.nullcontext(dtemp)  # Yields the passed-in argument - no cleanup.
 
 
-def stitch_common(dirname_dataset, dirname_solve, dirname_tiff, round_name, stitch_channel, tiff_shape,
-                  num_threads_convert):
-    """Common code for running terastitcher over IMS dataset on local disk.
+def solve_common(dirname_dataset, dirname_solve, round_name, chn_name, xml_raw, alignment_params):
+    """Common code for terastitcher solving an IMS dataset on local disk.
 
     Args:
       dirname_dataset: Input directory containing raw IMS data.
-      dirname_solve: Output directroy to store XML files from terastitcher solution.  This directory will
-                     also contain merged-channel IMS files if `stitch_channel` is 'all'.
-      dirname_tiff: Output directory for TIFF stacks of final terastitcher output.
+      dirname_solve: Output directroy to store XML files from terastitcher solution.
       round_name: Prefix of IMS files for given round of data.
       stitch_channel: Channel to use for tile cross-correlation.  integer, or 'all' to merge all available channels.
-      tiff_shape: Shape of intermediate TIFF files created by terastitcher.
-      num_threads_convert: Number of threads terastitcher should use to convert IMS files to TIFF files during
-                           final step of stitching.  This is a mostly I/O-bound operation, so this number should
-                           be low when using spinning disks to avoid read-write head thrashing.
-
-    Returns:
-      dask.Array based on the underlying TIFF stack generated by terastitcher
     """
-    round_prefix = io.join(dirname_dataset, round_name)
-    xml_raw = io.fopen(round_prefix + '.xml', 'r').read()
-
-    # IMPORTANT: corrects XML file written by microscope, which has the FOV's flipped compared to what
-    # terastitcher requires.
-    xml_flipped = terastitcher_xml.flip(xml_raw)
-    if stitch_channel == 'all':
-        # Each FOV is merged across channels, with new data present in dirname_solve
-        xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
-        merge_channels_round(round_prefix, dirname_solve)
-        solve_channel = 0
-        mdata_bin = io.join(dirname_solve, 'mdata.bin')
-    else:
-        # Terastitcher will operate on original data files.
-        xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
-        solve_channel = stitch_channel
-        mdata_bin = io.join(dirname_dataset, 'mdata.bin')
-
+    # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
+    # different parameters.
+    mdata_bin = io.join(dirname_dataset, 'mdata.bin')
     if io.exists(mdata_bin):
         io.remove(mdata_bin)
 
-    def write_xml(dirname, data):
-        """Helper method to write xml for the given round in a specific directory."""
-        io.makedirs(dirname, exist_ok=True)
-        fname = io.join(dirname, round_name + '.xml')
-        with io.fopen(fname, 'w') as fout:
-            fout.write(data)
-        return fname
+    # Update the solver XML to use the extracted TIFF files.
+    # IMPORTANT: corrects XML file written by microscope, which has the FOV's flipped compared to what
+    # terastitcher requires.
+    xml_flipped = terastitcher_xml.flip(xml_raw)
+    xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
+    xml_flipped = terastitcher_xml.update_tiff_and_channel(xml_flipped, chn_name)
+    xml_flipped = terastitcher_xml.update_channels(xml_flipped, 1)
+    fname_xml = write_xml(dirname_solve, round_name, xml_flipped)
 
-    # Retreive FusionStitcher's guess at the stitching parameters.
-    fname_xml = write_xml(dirname_solve, xml_flipped)
-    alignment_params = raw_data.stitch_metadata(round_prefix)
-
-    # Run first 5 steps of terastitcher pipeline, to generate final solution.
-    # Does not create stitched image.
-    fname_xml_stitched_solve = solve(fname_xml, alignment_params, solve_channel)
-
-    resolution, _, num_channels, dtype, _ = raw_data.ims_metadata(round_prefix)
-    if stitch_channel == 'all':
-        xml_stitched_solve = io.fopen(fname_xml_stitched_solve, 'r').read()
-        xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_dataset)
-        xml_stitched_tiff = terastitcher_xml.update_channels(xml_stitched_tiff, num_channels)
-        fname_xml_convert = write_xml(dirname_tiff, xml_stitched_tiff)
-    else:
-        fname_xml_convert = fname_xml_stitched_solve
-
-    # Run final step of terastitcher pipeline, which uses the found solution to
-    # create final, stitched image.
-    convert(fname_xml_convert, dirname_tiff, tiff_shape, num_threads_convert)
-    return resolution, dtype
+    logger.info('Running terastitcher:\nxml: %s\nalignment_params: %s', fname_xml, alignment_params)
+    execute(['stitch_solve.sh', fname_xml, alignment_params])
 
 
-def merge_channels_round(round_prefix, output_dir):
-    io.makedirs(output_dir, exist_ok=False)
-    pattern = round_prefix + '_F*.ims'
-    src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
-    for _ in range(20):
-        for src_file in src_files:
-            dst_file = io.join(output_dir, io.basename(src_file))
-            logger.info('Merging %s', src_file)
-            with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
-                merge_channels(src, dst)
+def write_xml(dirname, basename, data):
+    """Helper method to write xml for the given round in a specific directory."""
+    io.makedirs(dirname, exist_ok=True)
+    fname = io.join(dirname, basename + '.xml')
+    with io.fopen(fname, 'w') as fout:
+        fout.write(data)
+    return fname
 
 
-def merge_channels(src, dst):
-    # Copy over dataset metadata
-    src.copy('DataSetInfo', dst)
-    src.copy('DataSetTimes', dst)
-
-    timepoint = 'DataSet/ResolutionLevel 0/TimePoint 0'
-
-    # Copy over image metadata
-    dst.create_group(f'{timepoint}/Channel 0')
-    for dim in ['X', 'Y', 'Z']:
-        name = f'ImageSize{dim}'
-        data = src[f'{timepoint}/Channel 0'].attrs[name]
-        dst[f'{timepoint}/Channel 0'].attrs.create(name, data)
-
-    arr = [src[f'{timepoint}/Channel %d/Data' % chn] for chn in range(4)]
-    result = np.maximum.reduce(arr)  # pylint: disable=no-member
-    dst.create_dataset(f'{timepoint}/Channel 0/Data', data=result, chunks=arr[0].chunks)
-    del result
+def convert_round_local(unused_dep, data_dir, dataset, rnd, round_name, channel, tiff_shape, num_threads, unused_debug):
+    logger.info('Converting dataset %s, round=%s', dataset, rnd)
+    dirname_solve = storage.dataset_path(data_dir, dataset, 'stitched_solve', rnd=rnd)
+    dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd=rnd)
+    convert_common(dirname_solve, round_name, channel, dirname_tiff, tiff_shape, num_threads)
+    return dirname_tiff
 
 
-def solve(fname_xml, alignment_params, stitch_channel):
-    logger.info('Running terastitcher:\nxml: %s\nalignment_params: %s\nstitch_channel: %s', fname_xml, alignment_params,
-                stitch_channel)
-    alignment_params = ' '.join('--s%s=%s' % (flag, alignment_params[axis])
-                                for flag, axis in [('H', 'x'), ('V', 'y'), ('D', 'z')])
-    cmd = ['stitch_solve.sh', fname_xml, alignment_params, str(stitch_channel)]
-    output_line = None
-    for output_line in execute(cmd):
-        logger.info(output_line)
-    fname_solution = output_line.strip()
-    return fname_solution
+def convert_round_remote():
+    pass
 
 
-def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
+def convert_common(dirname_solve, round_name, channel, dirname_tiff, tiff_shape, num_threads):
+    fname_solve = io.join(dirname_solve, round_name + '_placetiles.xml')
+    xml_solve = io.fopen(fname_solve, 'r').read()
+
+    xml_tiff = terastitcher_xml.update_dir(xml_solve, dirname_solve)
+    xml_tiff = terastitcher_xml.update_channel(xml_tiff, channel)
+    fname_xml = write_xml(dirname_tiff, round_name + '_placetiles', xml_tiff)
+
     # The converter runs in parallel and uses one thread as the master thread.
     # Need to add 1 to num_threads so that the converter spawn num_threads worker
     # threads, in addition to the master thread.
@@ -263,8 +203,7 @@ def convert(fname_xml, dirname_tiff, tiff_shape, num_threads):
         str(tiff_shape[1]),
         str(tiff_shape[2])
     ]
-    for output_line in execute(cmd):
-        logger.info(output_line)
+    execute(cmd)
 
     # Output file format is RES<resolution>/CH_<channel>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
     tiffs = io.glob(io.join(dirname_tiff, '*', '*', '*', '*', '*.tif'))
@@ -391,7 +330,7 @@ def execute(cmd):
 
     popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
     for stdout_line in iter(popen.stdout.readline, ''):
-        yield stdout_line.rstrip('\n')
+        logger.info(stdout_line.rstrip('\n'))
     popen.stdout.close()
     return_code = popen.wait()
     logger.info('Return code is %d', return_code)
