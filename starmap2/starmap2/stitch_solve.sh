@@ -21,6 +21,7 @@ xml_placetiles="${xml%.xml}_placetiles.xml"
 
 echo "Step 1: import a volume into TeraStitcher and prepare it for processing."
 terastitcher \
+    --mdata_bin=/dev/null \   # Important! Avoids creation of file which confuses subequent teratools calls.
     --import \
     --noprogressbar \
     --projin="${xml}" \
@@ -32,6 +33,7 @@ terastitcher \
 echo "Step 2: compute pairwise stacks displacements."
 # --algorithm can be MIPNCC or PC
 USECUDA_X_NCC=1 terastitcher \
+    --mdata_bin=/dev/null \    # Important! Avoids creation of file which confuses subequent teratools calls.
     --displcompute \
     --noprogressbar \
     --projin="${xml_import}" \
@@ -43,6 +45,7 @@ USECUDA_X_NCC=1 terastitcher \
 
 echo "Step 3: project existing displacements along Z axis for each stack by selecting the most reliable one."
 terastitcher \
+    --mdata_bin=/dev/null \    # Important! Avoids creation of file which confuses subequent teratools calls.
     --displproj \
     --noprogressbar \
     --projin="${xml_displcompute}" \
@@ -50,6 +53,7 @@ terastitcher \
 
 echo "Step 4: threshold displacements using the given reliability threshold."
 terastitcher \
+    --mdata_bin=/dev/null \    # Important! Avoids creation of file which confuses subequent teratools calls.
     --displthres \
     --noprogressbar \
     --projin="${xml_displproj}" \
@@ -59,6 +63,7 @@ terastitcher \
 echo "Step 5: places tiles in the image space using a globally optimal tiles placement algorithm."
 # --algorithm can be MST SCANV SCANH
 terastitcher \
+    --mdata_bin=/dev/null \    # Important! Avoids creation of file which confuses subequent teratools calls.
     --placetiles \
     --noprogressbar \
     --projin="${xml_displthres}" \

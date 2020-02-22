@@ -45,8 +45,16 @@ def extract_layout(data_dir, dataset, round_name):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
+def fname_xml(data_dir, dataset, round_name):
+    return round_prefix(data_dir, dataset, round_name) + '.xml'
+
+
+def fname_bat(data_dir, dataset, round_name):
+    return round_prefix(data_dir, dataset, round_name) + '.bat'
+
+
 def read_xml(data_dir, dataset, round_name):
-    fname = round_prefix(data_dir, dataset, round_name) + '.xml'
+    fname = fname_xml(data_dir, dataset, round_name)
     return io.fopen(fname, 'r').read()
 
 

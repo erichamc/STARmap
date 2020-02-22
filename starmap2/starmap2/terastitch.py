@@ -116,7 +116,10 @@ class RemoteStitcher(Stitcher):
         prefix_raw_tiff = io.join(dirname_raw_tiff, round_name)
         pattern_raw_tiff = prefix_raw_tiff + f'*{chn_name}.tif'
 
-        transfer_list = list(io.glob(pattern_raw_tiff)) + [prefix_raw_tiff + '.xml'] + [prefix_raw_tiff + '.bat']
+        fname_xml = raw_data.fname_xml(self.data_dir, self.dataset, round_name)
+        fname_bat = raw_data.fname_bat(self.data_dir, self.dataset, round_name)
+
+        transfer_list = list(io.glob(pattern_raw_tiff)) + [fname_xml, fname_bat]
 
         with dir_context(basedir='/workdir', cleanup=not self.debug) as workdir:
             # Copy raw tiff files locally.
@@ -149,8 +152,8 @@ class RemoteStitcher(Stitcher):
             dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
             # Copy XML solution files locally.
-            io.makedirs(dirname_raw_tiff)
-            execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_solve_remote, dirname_stitched_solve])
+            io.makedirs(dirname_stitched_solve)
+            execute(['gsutil', '-mq', 'cp', dirname_stitched_solve_remote + '/*', dirname_stitched_solve])
 
             # Copy raw tiff files locally.
             io.makedirs(dirname_raw_tiff)
@@ -161,7 +164,7 @@ class RemoteStitcher(Stitcher):
 
             # Copy stitched tiff directory heiarchy to remote destination.
             dirname_stitched_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
-            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
+            io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
             execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff, dirname_stitched_tiff_remote])
         return dirname_stitched_tiff_remote
 
@@ -199,6 +202,12 @@ def solve_common(dirname_dataset, dirname_solve, round_name, chn_name, xml_orig,
 
 
 def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stitched_tiff, tiff_shape, num_threads):
+    # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
+    # different parameters.
+    mdata_bin = io.join(dirname_raw_tiff, 'mdata.bin')
+    if io.exists(mdata_bin):
+        io.remove(mdata_bin)
+
     fname_solve = io.join(dirname_solve, round_name + '_placetiles.xml')
     xml_solve = io.fopen(fname_solve, 'r').read()
 
@@ -216,6 +225,7 @@ def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stit
         '--allow-run-as-root',
         'python',
         '/usr/local/bin/paraconverter2_3_4.py',
+        '--mdata_fname=/dev/null',  # Important! Avoids creation of file which confuses subequent teratools calls.
         '--sfmt=TIFF (unstitched, 3D)',
         '--dfmt=TIFF (tiled, 3D)',
         f'-s={fname_xml}',
@@ -231,6 +241,10 @@ def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stit
     tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
+
+    # Delete the mdata.bin -- it really can confuse future runs of terastitcher.
+    if io.exists(mdata_bin):
+        io.remove(mdata_bin)
 
 
 def tiff_dataset(data_dir, dataset, tiff_shape, dtype, rnds=None):
