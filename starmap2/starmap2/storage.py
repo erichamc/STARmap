@@ -49,15 +49,18 @@ def get_rounds(data_dir, dataset, stage):
     for round_dir in io.listdir(base_path):
         match = ROUND_DIR_RE.match(round_dir)
         if not match:
-            raise ValueError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
+            raise StorageError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
         rounds.append(int(match.group('rnd')))
     return rounds
 
 
-def convert_to_tiff(data_dir, dataset, round_names_dct):
-    tasks = []
-    write_fn = dask.delayed(write_tiff)
+def raw_to_tiff(data_dir, dataset, round_names_dct):
+    dirname_tiff = dataset_path(data_dir, dataset, 'raw_tiff')
+    if io.exists(dirname_tiff):
+        io.rmtree(dirname_tiff, ignore_errors=False)
+    io.makedirs(dirname_tiff)
 
+    tasks = []
     data_dct, _, fov_len = raw_data.read_stack(data_dir, dataset, round_names_dct)
     for rnd, data_rnd_dct in data_dct.items():
         round_name = round_names_dct[rnd]
@@ -67,16 +70,22 @@ def convert_to_tiff(data_dir, dataset, round_names_dct):
             for chn, data_chn in enumerate(data_fov):
                 data_fov_list.append(data_chn)
                 chn_name = f'C{chn}'
-                tasks.append(write_fn(data_dir, dataset, round_name, fov_name, chn_name, data_chn))
+                tasks.append(write_tiff(dirname_tiff, round_name, fov_name, chn_name, data_chn))
             data_max = da.max(da.stack(data_fov_list), axis=0)
-            tasks.append(write_fn(data_dir, dataset, round_name, fov_name, 'max', data_max))
+            tasks.append(write_tiff(dirname_tiff, round_name, fov_name, 'max', data_max))
+
+        fname_xml = raw_data.fname_xml(data_dir, dataset, round_name)
+        fname_bat = raw_data.fname_bat(data_dir, dataset, round_name)
+
+        tasks.append(dask.delayed(io.copy)(fname_xml, dirname_tiff))
+        tasks.append(dask.delayed(io.copy)(fname_bat, dirname_tiff))
     return tasks
 
 
-def write_tiff(data_dir, dataset, round_name, fov_name, chn_name, data):
-    path = dataset_path(data_dir, dataset, 'raw_tiff')
+@dask.delayed
+def write_tiff(dirname_tiff, round_name, fov_name, chn_name, data):
     basename = '%s_%s_%s.tif' % (round_name, fov_name, chn_name)
-    filename = io.join(path, basename)
+    filename = io.join(dirname_tiff, basename)
     io_lib.write_tiff(filename, data)
 
 
@@ -111,7 +120,7 @@ class CvWriter(DataWriter):
 
     def write(self, arr, resolution, path, tile_size, downsamples):
         if arr.ndim != 4:
-            raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
+            raise StorageError('CvWriter xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
 
         io.rmtree(path, ignore_errors=True)
@@ -244,7 +253,7 @@ class ZarrN5Writer(DataWriter):
 
     def write(self, arr, resolution, path, tile_size, downsamples):
         if arr.ndim != 4:
-            raise ValueError('Expecting 4 dimensions (czyx), got shape=%s' % arr.shape)
+            raise StorageError('ZarrN5Writer xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
 
         # Write statisics per channel for display purposes.  Note that distributed quantile functions
@@ -315,7 +324,7 @@ def downscale(chunk):
     return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
 
 
-def convert_zarr_to_cv(data_dir, dataset, stage, tile_size_cv, downsamples):
+def zarr_to_cv(data_dir, dataset, stage, tile_size_cv, downsamples):
     reader = ZarrReader(data_dir, dataset, stage)
     data_dct, resolution_dct = reader.read_dataset()
     resolution_dct, = dask.compute(resolution_dct, scheduler='processes')

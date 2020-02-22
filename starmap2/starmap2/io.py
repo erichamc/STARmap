@@ -95,3 +95,13 @@ def remove(path):
     if is_gcs(path):
         return gcs().rm(path)
     return os.remove(path)
+
+
+def copy(src, dst):
+    src_gcs = is_gcs(src)
+    dst_gcs = is_gcs(dst)
+    if src_gcs ^ dst_gcs:  # XOR
+        raise ValueError('Files must be on same filesystem: src=%s, dst=%s')
+    if src_gcs:
+        return gcs().copy(src, dst)
+    return shutil.copy2(src, dst)

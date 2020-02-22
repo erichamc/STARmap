@@ -10,7 +10,11 @@ import numpy as np
 from . import io
 from . import io_lib
 
-ALIGN_PARAMS_RE = re.compile(r'--sH=\d+ --sV=\d+ --sD=\d+')
+ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
+
+
+class RawDataError(Exception):
+    pass
 
 
 def dataset_prefix(data_dir, dataset):
@@ -103,7 +107,7 @@ def ims_metadata(data_dir, dataset, round_name):
     pattern = prefix + '_F0*.ims'
     filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
     if len(filenames) != 1:
-        raise RuntimeError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
+        raise RawDataError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
 
     match = re.search(r'_F(?P<fov>0+)\.ims', filenames[0])
     fov_len = len(match.group('fov'))
@@ -133,11 +137,10 @@ def ims_metadata(data_dir, dataset, round_name):
             return resolution, shape, num_channels, dtype, fov_len
 
 
-def stitch_metadata(data_dir, dataset, round_name):
-    fname_bat = round_prefix(data_dir, dataset, round_name) + '.bat'
-    with io.fopen(fname_bat, 'r') as bat_file:
+def stitch_params(fname):
+    with io.fopen(fname, 'r') as bat_file:
         for line in bat_file:
             match = ALIGN_PARAMS_RE.search(line)
             if match:
-                return match.group(0)
-    raise RuntimeError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname_bat)
+                return list(match.groups())
+    raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname)
