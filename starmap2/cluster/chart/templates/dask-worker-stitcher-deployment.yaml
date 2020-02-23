@@ -43,7 +43,6 @@ spec:
             - --memory-limit
             - {{ .Values.worker_stitcher.resources.limits.memory | quote }}
             - --no-dashboard
-            - --no-nanny
             - --resources
             - "STITCHER=1"
           {{- if .Values.worker_stitcher.port }}

@@ -39,11 +39,10 @@ spec:
             - {{ .Values.worker_cpu.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
             - --nthreads
-            - "1"
+            - {{ .Values.worker_cpu.resources.limits.cpu | quote }}
             - --memory-limit
             - {{ .Values.worker_cpu.resources.limits.memory | quote }}
             - --no-dashboard
-            - --no-nanny
             - --resources
             - "CPU=1"
           {{- if .Values.worker_cpu.port }}

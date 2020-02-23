@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "dask.fullname" . }}-worker-cpu-singlethread
+  labels:
+    app: {{ template "dask.name" . }}
+    heritage: {{ .Release.Service | quote }}
+    release: {{ .Release.Name | quote }}
+    chart: {{ template "dask.chart" . }}
+    component: worker-cpu-singlethread
+spec:
+  replicas: {{ .Values.worker_cpu_singlethread.replicas }}
+  selector:
+    matchLabels:
+      app: {{ template "dask.name" . }}
+      release: {{ .Release.Name | quote }}
+      component: worker-cpu-singlethread
+  strategy:
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        rollme: {{ randAlphaNum 5 | quote }}
+      labels:
+        app: {{ template "dask.name" . }}
+        release: {{ .Release.Name | quote }}
+        component: worker-cpu-singlethread
+    spec:
+      imagePullSecrets:
+        {{- toYaml .Values.worker_cpu_singlethread.image.pullSecrets | nindent 8 }}
+      volumes:
+        - name: workdir
+          emptyDir: {}
+      containers:
+        - name: {{ template "dask.fullname" . }}-worker-cpu-singlethread
+          image: "{{ .Values.worker_cpu_singlethread.image.repository }}:{{ .Values.worker_cpu_singlethread.image.tag }}"
+          imagePullPolicy: {{ .Values.worker_cpu_singlethread.image.pullPolicy }}
+          args:
+            - {{ .Values.worker_cpu_singlethread.image.dask_worker }}
+            - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
+            - --nthreads
+            - "1"
+            - --memory-limit
+            - {{ .Values.worker_cpu_singlethread.resources.limits.memory | quote }}
+            - --no-dashboard
+            - --resources
+            - "CPU_PROCESSES=1"
+          {{- if .Values.worker_cpu_singlethread.port }}
+            - --worker-port
+            - {{ .Values.worker_cpu_singlethread.port | quote }}
+          {{- end }}
+          ports:
+            - containerPort: 8789
+          resources:
+            {{- toYaml .Values.worker_cpu_singlethread.resources | nindent 12 }}
+          env:
+            {{- toYaml .Values.worker_cpu_singlethread.env | nindent 12 }}
+          volumeMounts:
+            - mountPath: /workdir
+              name: workdir
+    {{- with .Values.worker_cpu_singlethread.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with .Values.worker_cpu_singlethread.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}
+    {{- with .Values.worker_cpu_singlethread.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+    {{- end }}

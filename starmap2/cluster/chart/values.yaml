@@ -49,7 +49,30 @@ worker_cpu:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 400
+  replicas: 1
+  env:
+  resources:
+    limits:
+      cpu: 14
+      memory: 120G
+    requests:
+      cpu: 14
+      memory: 120G
+  tolerations: []
+  nodeSelector:
+    worker: cpu
+  affinity: {}
+  port: ""
+
+worker_cpu_singlethread:
+  name: worker-cpu-singlethread
+  image:
+    repository: "gcr.io/starmap-251322/starmap_worker"
+    tag: "v1"
+    pullPolicy: Always
+    dask_worker: "dask-worker"
+    pullSecrets:
+  replicas: 16
   env:
   resources:
     limits:
@@ -73,7 +96,7 @@ worker_gpu:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 0
+  replicas: 1
   env:
   resources:
     limits:
@@ -99,7 +122,7 @@ worker_stitcher:
     # dask_worker: "dask-cuda-worker"
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 0
+  replicas: 1
   env:
   resources:
     limits:

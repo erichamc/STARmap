@@ -74,7 +74,7 @@ def main():
 
     node_pool_gpu = {
         'name': 'worker-gpu-pool',
-        'initial_node_count': 0,
+        'initial_node_count': 1,
         'config': {
             'labels': {
                 'worker': 'gpu',
@@ -97,7 +97,7 @@ def main():
 
     node_pool_stitcher = {
         'name': 'worker-stitcher-pool',
-        'initial_node_count': 0,
+        'initial_node_count': 1,
         'config': {
             'labels': {
                 'worker': 'stitcher',
