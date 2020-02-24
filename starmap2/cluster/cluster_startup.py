@@ -103,14 +103,19 @@ def main():
                 'worker': 'stitcher',
             },
             'accelerators': [{
-                'accelerator_count': 2,
+                'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-p100',
             }],
-            'machine_type': 'n1-standard-32',
+            'machine_type': 'n1-standard-16',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': False,
             'disk_type': 'pd-ssd',
             'disk_size_gb': 4000,
+        },
+        'autoscaling': {
+            'enabled': True,
+            'min_node_count': 0,
+            'max_node_count': 10,
         },
     }
 
