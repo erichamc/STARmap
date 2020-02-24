@@ -1,7 +1,9 @@
 from io import BytesIO
+import logging
 
 import h5py
 import imageio
+import numpy as np
 from skimage.external import tifffile
 
 from starmap2 import io
@@ -34,4 +36,14 @@ def write_tiff(path, arr):
 def read_hdf5(fname, group, shape):
     h5f = h5py.File(io.fopen(fname, 'rb'), 'r')
     arr = h5f.get(group)
-    return arr[:shape[0], :shape[1], :shape[2]]
+    try:
+        return arr[:shape[0], :shape[1], :shape[2]]
+    except AttributeError as err:
+        if io.is_gcs(fname):
+            # GCS files cannot be seek-ed.  On occassion, the microscrope writes out a file in such a way that
+            # it needs a seek, which throws an AttributeError if reading a GCS file.  In this case, we return zeros.
+            # This seems to happen in 1 in ~2000 files.
+            logging.warning('Error accessing HDF5 group within GCS file:\nfile: %s\ngroup: %s\nerror:%s', fname, group,
+                            err)
+            return np.zeros(shape, dtype=arr.dtype)
+        raise  # Reraise for non-gcs files, as it is a different error
