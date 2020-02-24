@@ -220,7 +220,7 @@ class ZarrWriter(DataWriter):
             raise StorageError('ZarrWriter does not support downsampling')
         arr.rechunk(tile_size)
         tasks = []
-        tasks.append(arr.to_zarr(path, compute=False, overwrite=True))
+        tasks.append(to_zarr(arr, path, compute=False, overwrite=True))
         tasks.append(dask.delayed(write_zarr_resolution)(path, resolution))
         return tasks
 
@@ -289,7 +289,7 @@ class ZarrN5Writer(DataWriter):
             store = zarr.N5Store(store_path)
             if downsample > 0:
                 arr = downscale_array(arr)
-            tasks_downsample = arr.to_zarr(store, compute=False, overwrite=True, compression='gzip')
+            tasks_downsample = to_zarr(arr, store, compute=False, overwrite=True, compression='gzip')
             tasks.append(tasks_downsample)
         return tasks
 
@@ -331,3 +331,90 @@ def zarr_to_cv(data_dir, dataset, stage, tile_size_cv, downsamples):
     resolution = list(resolution_dct.values())[0]
     writer_cv = CvWriter(resolution, data_dir, dataset, stage, tile_size_cv, downsamples=downsamples)
     return writer_cv.write_dataset(data_dct)
+
+
+from dask.array import core as dacore
+
+
+def to_zarr(arr,
+            url,
+            component=None,
+            storage_options=None,
+            overwrite=False,
+            compute=True,
+            return_stored=False,
+            **kwargs):
+    """Save array to the zarr storage format
+    See https://zarr.readthedocs.io for details about the format.
+    Parameters
+    ----------
+    arr: dask.array
+        Data to store
+    url: Zarr Array or str or MutableMapping
+        Location of the data. A URL can include a protocol specifier like s3://
+        for remote data. Can also be any MutableMapping instance, which should
+        be serializable if used in multiple processes.
+    component: str or None
+        If the location is a zarr group rather than an array, this is the
+        subcomponent that should be created/over-written.
+    storage_options: dict
+        Any additional parameters for the storage backend (ignored for local
+        paths)
+    overwrite: bool
+        If given array already exists, overwrite=False will cause an error,
+        where overwrite=True will replace the existing data.  Note that this
+        check is done at computation time, not during graph creation.
+    compute, return_stored: see ``store()``
+    kwargs: passed to the ``zarr.create()`` function, e.g., compression options
+    Raises
+    ------
+    ValueError
+        If ``arr`` has unknown chunk sizes, which is not supported by Zarr.
+    See Also
+    --------
+    dask.array.Array.compute_chunk_sizes
+    """
+    if np.isnan(arr.shape).any():
+        raise ValueError("Saving a dask array with unknown chunk sizes is not "
+                         "currently supported by Zarr.%s" % dacore.unknown_chunk_message)
+
+    if isinstance(url, zarr.Array):
+        z = url
+        if isinstance(z.store, (dict, zarr.DictStore)) and "distributed" in dask.config.get("scheduler", ""):
+            raise RuntimeError("Cannot store into in memory Zarr Array using " "the Distributed Scheduler.")
+        arr = arr.rechunk(z.chunks)
+        return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
+
+    if not dacore._check_regular_chunks(arr.chunks):
+        raise ValueError("Attempt to save array to zarr with irregular "
+                         "chunking, please call `arr.rechunk(...)` first.")
+
+    storage_options = storage_options or {}
+
+    if isinstance(url, str):
+        from dask.bytes.core import get_mapper
+
+        mapper = get_mapper(url, **storage_options)
+    else:
+        # assume the object passed is already a mapper
+        mapper = url
+
+    chunks = [c[0] for c in arr.chunks]
+
+    # The zarr.create function has the side-effect of immediately
+    # creating metadata on disk.  This may not be desired,
+    # particularly if compute=False.  The caller may be creating many
+    # arrays on a slow filesystem, with the desire that any I/O be
+    # sharded across workers (not done serially on the originating
+    # machine).  Or the caller may decide later to not to do this
+    # computation, and so nothing should be written to disk.
+    z = zarr.create(
+        shape=arr.shape,
+        chunks=chunks,
+        dtype=arr.dtype,
+        store=mapper,
+        path=component,
+        overwrite=overwrite,
+        **kwargs,
+    )
+    return arr.store(z, lock=False, compute=compute, return_stored=return_stored)

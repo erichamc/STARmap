@@ -55,7 +55,7 @@ def main():
 
     node_pool_cpu = {
         'name': 'worker-cpu-pool',
-        'initial_node_count': 25,
+        'initial_node_count': 3,
         'config': {
             'labels': {
                 'worker': 'cpu',
