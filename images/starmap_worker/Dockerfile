@@ -70,8 +70,8 @@ RUN conda install --yes -c conda-forge \
     cytoolz==0.10.1 \
     lz4==3.0.2 \
     nomkl==3.0 \
-    numpy==1.17.3 \
-    pandas==0.25.2 \
+    numpy==1.18.1 \
+    pandas==1.0.1 \
     cloudpickle==1.2.2 \
     cython==0.29.14 \
     dask-image==0.2.0 \
@@ -87,7 +87,7 @@ RUN conda install --yes -c conda-forge \
     zarr==2.4.0
 
 RUN conda install --yes -c conda-forge \
-    dask==2.10.1
+    dask==2.11.0
 
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
