@@ -44,7 +44,7 @@ spec:
             - {{ .Values.worker_cpu_singlethread.resources.limits.memory | quote }}
             - --no-dashboard
             - --resources
-            - "CPU_PROCESSES=1"
+            - "CPU_THREADS=1"
           {{- if .Values.worker_cpu_singlethread.port }}
             - --worker-port
             - {{ .Values.worker_cpu_singlethread.port | quote }}
