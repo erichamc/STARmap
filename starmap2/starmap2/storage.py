@@ -138,36 +138,85 @@ class CvWriter(DataWriter):
 
         for downsample in range(downsamples + 1):
             if downsample == 0:
-                task_toplevel = cloudvolume.dask.to_cloudvolume(arr.T,
-                                                                cv_path,
-                                                                resolution=np.flip(resolution),
-                                                                layer_type='image',
-                                                                max_mip=downsamples,
-                                                                compute=False,
-                                                                compress=False)
+                task_toplevel = to_cloudvolume(arr.T,
+                                               cv_path,
+                                               resolution=np.flip(resolution),
+                                               layer_type='image',
+                                               max_mip=downsamples,
+                                               compute=False,
+                                               compress=False)
                 tasks.append(task_toplevel)
             else:
                 arr = downscale_array(arr)
-                task_downsample = write_cloudvolume_mip(arr.T,
-                                                        cv_path,
-                                                        mip=downsample,
-                                                        compute=False,
-                                                        compress=False,
-                                                        depends_on=task_toplevel)
+                task_downsample = write_cloudvolume_mip(
+                    arr.T,
+                    cv_path,
+                    mip=downsample,
+                    compute=False,
+                    compress=False,
+                )
                 tasks.append(task_downsample)
         return tasks
 
 
-def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None, depends_on=None):
-    vol = dask.delayed(_create_cloudvolume)(vol_path, mip, compress, depends_on)
+def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None):
+    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
-def _create_cloudvolume(vol_path, mip, compress, unused_depends_on):
-    # depends_on is not used -- it's a fake dependency so that storage of downsampled data occurs
-    # only after full resolution data is stored.  The dependency is primarily on the info file, which
-    # is needed during write of the downsampled data.
-    return cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
+def to_cloudvolume(arr,
+                   cloudpath,
+                   resolution=(1, 1, 1),
+                   voxel_offset=(0, 0, 0),
+                   layer_type=None,
+                   encoding='raw',
+                   max_mip=0,
+                   compute=True,
+                   return_stored=False,
+                   **kwargs):
+    if not da.core._check_regular_chunks(arr.chunks):
+        raise ValueError('Attempt to save array to cloudvolume with irregular '
+                         'chunking, please call `arr.rechunk(...)` first.')
+
+    if not layer_type:
+        if arr.dtype in (np.bool, np.uint32, np.uint64, np.uint16):
+            layer_type = 'segmentation'
+        elif np.issubdtype(arr.dtype, np.integer) or np.issubdtype(arr.dtype, np.floating):
+            layer_type = 'image'
+        else:
+            raise ValueError('Unsupported layer_type for CloudVolume: %s' % layer_type)
+
+    if arr.ndim == 3:
+        num_channels = 1
+        chunk_size = arr.chunksize
+    elif arr.ndim == 4:
+        num_channels = arr.shape[-1]
+        chunk_size = arr.chunksize[:3]
+    else:
+        raise ValueError('CloudVolume only supports 3 or 4 dimensions.  Array has %d.' % arr.ndim)
+
+    info = cloudvolume.CloudVolume.create_new_info(num_channels,
+                                                   layer_type,
+                                                   arr.dtype.name,
+                                                   encoding,
+                                                   resolution,
+                                                   voxel_offset,
+                                                   arr.shape[:3],
+                                                   chunk_size=chunk_size,
+                                                   max_mip=max_mip)
+
+    vol = _create_cloudvolume(cloudpath, info, **kwargs)
+    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
+
+
+def _create_cloudvolume(cloudpath, info, **kwargs):
+    """Create cloudvolume and commit metadata."""
+    vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
+
+    vol.commit_info()  # pylint: disable=no-member
+    vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
+    vol.commit_provenance()  # pylint: disable=no-member
+    return vol
 
 
 class DataReader:
