@@ -1,24 +1,8 @@
 """Startup the starmap cluster.
 
 Starts GKE node pools and installs drivers.
-
-
-Run Helm to startup Kubernetes pods for jupyter, dask workers, and dask scheduler:
-$ helm install happy-panda ./chart
-
-To update pods after pushing new docker images
-$ helm upgrade happy-panda ./chart
-
-To change replicas over the different pods:
-$ helm upgrade happy-panda ./chart --set worker_cpu.replicas=50,worker_gpu.replicas=20,worker_stitcher.replicas=6
-
-
-kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10
-
-Example of how to manually scale a pod, or turn on autoscaling:
-$ kubectl scale deployment.v1.apps/happy-panda-starmap-dask-worker-cpu --replicas=30
-$ kubectl autoscale deployment happy-panda-starmap-dask-worker-cpu --cpu-percent=50 --min=1 --max=10
 """
+import argparse
 import subprocess
 import time
 
@@ -33,12 +17,13 @@ class GkeStartupError(Exception):
     """Exception raised when cluster did start up."""
 
 
-def main():
+def main(cpu_nodes=2,
+         gpu_nodes=2,
+         stitcher_nodes=2,
+         project_id='starmap-251322',
+         zone='us-central1-c',
+         cluster_name='starmap'):
     """Startup GKE container cluster nodes, including nvidia drivers."""
-    project_id = 'starmap-251322'
-    zone = 'us-central1-c'
-    cluster_name = 'starmap'
-
     node_pool_default = {
         'name': 'default-pool',
         'initial_node_count': 2,
@@ -55,7 +40,7 @@ def main():
 
     node_pool_cpu = {
         'name': 'worker-cpu-pool',
-        'initial_node_count': 3,
+        'initial_node_count': cpu_nodes,
         'config': {
             'labels': {
                 'worker': 'cpu',
@@ -74,7 +59,7 @@ def main():
 
     node_pool_gpu = {
         'name': 'worker-gpu-pool',
-        'initial_node_count': 1,
+        'initial_node_count': gpu_nodes,
         'config': {
             'labels': {
                 'worker': 'gpu',
@@ -97,7 +82,7 @@ def main():
 
     node_pool_stitcher = {
         'name': 'worker-stitcher-pool',
-        'initial_node_count': 1,
+        'initial_node_count': stitcher_nodes,
         'config': {
             'labels': {
                 'worker': 'stitcher',
@@ -124,19 +109,23 @@ def main():
         'node_pools': [node_pool_default, node_pool_cpu, node_pool_gpu, node_pool_stitcher],
     }
 
+    print('Creating cluster')
     client = container.ClusterManagerClient()
     cluster_response = client.create_cluster(project_id, zone, cluster)
 
     for i in range(60):
         if i:
             time.sleep(10)
+            print('...waiting')
         cluster = client.get_cluster(project_id, zone, cluster_name)
         if cluster.status == container.enums.Cluster.Status.RUNNING:
-            print('Cluster created successfully')
+            print('...created successfully')
             break
     else:
         raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
+    print()
+    print('Installing nvidia drivers')
     subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', cluster_name], check=True)
     subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
 
@@ -146,4 +135,15 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+    parser.add_argument('--cpu_nodes', type=int, default=2, help='Number of CPU-only nodes')
+    parser.add_argument('--gpu_nodes', type=int, default=2, help='Number of GPU nodes')
+    parser.add_argument('--stitcher_nodes', type=int, default=2, help='Number of stitcher (GPU + big disk) nodes')
+    parser.add_argument('--project_id',
+                        default='starmap-251322',
+                        help='Google Cloud Project ID to run the cluster under')
+    parser.add_argument('--zone', default='us-central1-c', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--cluster_name', default='starmap', help='Name to give to new cluster')
+    args = parser.parse_args()  # pylint: disable=invalid-name
+
+    main(args.cpu_nodes, args.gpu_nodes, args.stitcher_nodes, args.project_id, args.zone, args.cluster_name)
