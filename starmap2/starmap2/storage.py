@@ -77,8 +77,12 @@ def raw_to_tiff(data_dir, dataset, round_names_dct):
         fname_xml = raw_data.fname_xml(data_dir, dataset, round_name)
         fname_bat = raw_data.fname_bat(data_dir, dataset, round_name)
 
-        tasks.append(dask.delayed(io.copy)(fname_xml, dirname_tiff))
-        tasks.append(dask.delayed(io.copy)(fname_bat, dirname_tiff))
+        def copy_file(fname):
+            fname_remote = io.join(dirname_tiff, io.basename(fname))
+            tasks.append(dask.delayed(io.copy)(fname, fname_remote))
+
+        copy_file(fname_xml)
+        copy_file(fname_bat)
     return tasks
 
 
