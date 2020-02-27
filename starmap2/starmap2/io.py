@@ -57,7 +57,8 @@ def makedirs(path, exist_ok=False):
 def rmtree(path, ignore_errors):
     if is_gcs(path):
         cmd.execute(['gsutil', '-mq', 'rm', '-r', path])
-    shutil.rmtree(path, ignore_errors)
+    else:
+        shutil.rmtree(path, ignore_errors)
 
 
 def listdir(path):
