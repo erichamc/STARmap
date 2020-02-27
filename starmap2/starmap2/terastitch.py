@@ -3,7 +3,6 @@
 import contextlib
 import os
 import re
-import subprocess
 import tempfile
 
 import dask
@@ -11,6 +10,7 @@ import dask.array as da
 from distributed.worker import logger
 import numpy as np
 
+from . import cmd
 from . import io
 from . import io_lib
 from . import raw_data
@@ -121,7 +121,7 @@ class RemoteStitcher(Stitcher):
             # Copy raw tiff files locally.
             dirname_raw = io.join(workdir, 'raw_tiff')
             io.makedirs(dirname_raw)
-            execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_raw])
+            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_raw])
 
             dirname_stitched_solve = io.join(workdir, 'stitched_solve')
             solve_common(dirname_raw, dirname_stitched_solve, round_name, chn_name)
@@ -130,7 +130,7 @@ class RemoteStitcher(Stitcher):
             dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
             io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-            execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
+            cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
         return dirname_stitched_solve_remote
 
     @dask.delayed
@@ -149,11 +149,11 @@ class RemoteStitcher(Stitcher):
 
             # Copy XML solution files locally.
             io.makedirs(dirname_stitched_solve)
-            execute(['gsutil', '-mq', 'cp', dirname_stitched_solve_remote + '/*', dirname_stitched_solve])
+            cmd.execute(['gsutil', '-mq', 'cp', dirname_stitched_solve_remote + '/*', dirname_stitched_solve])
 
             # Copy raw tiff files locally.
             io.makedirs(dirname_raw_tiff)
-            execute(['gsutil', '-mq', 'cp'] + transfer_raw_tiff_list + [dirname_raw_tiff])
+            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_raw_tiff_list + [dirname_raw_tiff])
 
             stitch_common(dirname_raw_tiff, dirname_stitched_solve, round_name, chn, dirname_stitched_tiff,
                           self.tiff_shape, self.num_threads_stitch)
@@ -165,7 +165,7 @@ class RemoteStitcher(Stitcher):
                                                                 rnd=rnd,
                                                                 chn=chn)
             io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
-            execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
+            cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
         return dirname_stitched_tiff_remote
 
 
@@ -228,8 +228,8 @@ def solve_commands(fname_xml, alignment_params, threshold=0.6):
     prev_xml = fname_xml
     for stage, args in commands:
         stage_xml = fname_xml[:-4] + f'_{stage}.xml'
-        cmd = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
-        execute(cmd, env=env)
+        cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
+        cmd.execute(cmd_list, env=env)
         prev_xml = stage_xml
 
 
@@ -254,7 +254,7 @@ def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stit
     depth, height, width = tiff_shape
 
     io.makedirs(dirname_stitched_tiff, exist_ok=True)
-    cmd = [
+    cmd.execute([
         'mpirun',
         '-n',
         str(num_threads + 1),
@@ -270,8 +270,7 @@ def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stit
         f'--height={height}',
         f'--width={width}',
         f'--depth={depth}',
-    ]
-    execute(cmd)
+    ])
 
     # Output file format is RES<resolution>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
     tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*.tif'))
@@ -403,35 +402,3 @@ def write_xml(dirname, basename, data):
     with io.fopen(fname, 'w') as fout:
         fout.write(data)
     return fname
-
-
-def execute(cmd, env=None):
-    """Runs a command and simultaneously captures and provides the command's output."""
-    logger.info('Executing command %s', cmd)
-
-    # Not sure if the following is safe in the presence of threads.
-
-    # import signal
-    # import ctypes
-    # libc = ctypes.CDLL('libc.so.6')
-
-    # def set_pdeathsig(sig=signal.SIGKILL):
-    #     def deathsig_callable():
-    #         return libc.prctl(1, sig)
-
-    #     return deathsig_callable
-
-    # popen = subprocess.Popen(cmd,
-    #                          stdout=subprocess.PIPE,
-    #                          stderr=subprocess.STDOUT,
-    #                          universal_newlines=True,
-    #                          preexec_fn=set_pdeathsig(signal.SIGTERM))
-
-    popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=env)
-    for stdout_line in iter(popen.stdout.readline, ''):
-        logger.info(stdout_line.rstrip('\n'))
-    popen.stdout.close()
-    return_code = popen.wait()
-    logger.info('Return code is %d', return_code)
-    if return_code:
-        raise subprocess.CalledProcessError(return_code, cmd)

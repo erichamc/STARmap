@@ -6,6 +6,8 @@ from urllib import request
 
 import gcsfs
 
+from . import cmd
+
 _GCS = None
 
 
@@ -54,7 +56,7 @@ def makedirs(path, exist_ok=False):
 
 def rmtree(path, ignore_errors):
     if is_gcs(path):
-        return gcs().rm(path, recursive=True)
+        cmd.execute(['gsutil', '-mq', 'rm', '-r', path])
     shutil.rmtree(path, ignore_errors)
 
 
