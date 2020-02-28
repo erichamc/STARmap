@@ -8,6 +8,7 @@ import tempfile
 
 import dask
 import dask.array as da
+import h5py
 import numpy as np
 
 from . import cmd
@@ -138,10 +139,6 @@ def stitch_common(dirname_dataset,
     """
     # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
     # different parameters.
-    mdata_bin = io.join(dirname_dataset, 'mdata.bin')
-    if io.exists(mdata_bin):
-        io.remove(mdata_bin)
-
     if io.exists(dirname_solve):
         io.rmtree(dirname_solve, ignore_errors=False)
     io.makedirs(dirname_solve)
@@ -150,22 +147,35 @@ def stitch_common(dirname_dataset,
         io.rmtree(dirname_stitched_tiff, ignore_errors=False)
     io.makedirs(dirname_stitched_tiff)
 
-    # Update the solver XML to use the extracted TIFF files.
+    mdata_bin = io.join(dirname_dataset, 'mdata.bin')
+    if io.exists(mdata_bin):
+        io.remove(mdata_bin)
+
+    fname_bat = io.join(dirname_dataset, round_name + '.bat')
+    alignment_params = raw_data.stitch_params(fname_bat)
+
     # IMPORTANT: corrects XML file written by microscope, which has the FOV's flipped compared to what
     # terastitcher requires.
     fname_xml_orig = io.join(dirname_dataset, round_name + '.xml')
     xml_orig = io.fopen(fname_xml_orig, 'r').read()
 
     xml_flipped = terastitcher_xml.flip(xml_orig)
-    xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
+    if stitch_chn == 'max':
+        # Each FOV is merged across channels, with new data present in dirname_solve
+        round_prefix = io.join(dirname_dataset, round_name)
+        num_channels = max_project_round(round_prefix, dirname_solve)
+        xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
+        solve_channel = 0
+    else:
+        # Terastitcher will operate on original data files.
+        xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
+        solve_channel = stitch_chn
+        num_channels = None
+
     fname_xml = write_xml(dirname_solve, round_name, xml_flipped)
-
-    fname_bat = io.join(dirname_dataset, round_name + '.bat')
-    alignment_params = raw_data.stitch_params(fname_bat)
-
     logger.info('Running terastitcher: %s', fname_xml)
 
-    imin_channel = f'--imin_channel={stitch_chn}'
+    imin_channel = f'--imin_channel={solve_channel}'
     base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
     commands = [
         ('import', ['--imin_plugin=IMS_HDF5', imin_channel, '--volin_plugin=TiledXY|3Dseries', '--imout_depth=16']),
@@ -176,6 +186,7 @@ def stitch_common(dirname_dataset,
         ('placetiles', []),
     ]
 
+    # Setup environment to use GPU for conversion.
     env = os.environ.copy()
     env['USECUDA_X_NCC'] = '1'
 
@@ -188,6 +199,14 @@ def stitch_common(dirname_dataset,
 
     depth, height, width = tiff_shape
 
+    if stitch_chn == 'max':
+        xml_stitched_solve = io.fopen(prev_xml, 'r').read()
+        xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_dataset)
+        xml_stitched_tiff = terastitcher_xml.update_num_channels(xml_stitched_tiff, num_channels)
+        fname_xml_convert = write_xml(dirname_stitched_tiff, round_name, xml_stitched_tiff)
+    else:
+        fname_xml_convert = prev_xml
+
     cmd.execute([
         'mpirun',
         '-n',
@@ -199,7 +218,7 @@ def stitch_common(dirname_dataset,
         '--sfmt=TIFF (unstitched, 3D)',
         '--dfmt=TIFF (tiled, 4D)',
         '--fixed_tiling',
-        f'-s={prev_xml}',
+        f'-s={fname_xml_convert}',
         f'-d={dirname_stitched_tiff}',
         f'--height={height}',
         f'--width={width}',
@@ -214,6 +233,46 @@ def stitch_common(dirname_dataset,
     tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*', '*.tif'))
     if not tiffs:
         raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
+
+
+def max_project_round(round_prefix, output_dir):
+    pattern = round_prefix + '_F*.ims'
+    src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
+    num_channels = None
+    for src_file in src_files:
+        dst_file = io.join(output_dir, io.basename(src_file))
+        logger.info('  Max project %s to %s', src_file, dst_file)
+        with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
+            num_channels = max_project(src, dst)
+    return num_channels
+
+
+def max_project(src, dst):
+    # Copy over dataset metadata
+    src.copy('DataSetInfo', dst)
+    src.copy('DataSetTimes', dst)
+
+    timepoint = 'DataSet/ResolutionLevel 0/TimePoint 0'
+
+    # Copy over image metadata
+    dst.create_group(f'{timepoint}/Channel 0')
+    for dim in ['X', 'Y', 'Z']:
+        name = f'ImageSize{dim}'
+        data = src[f'{timepoint}/Channel 0'].attrs[name]
+        dst[f'{timepoint}/Channel 0'].attrs.create(name, data)
+
+    chn = 0
+    arr_list = []
+    while True:  # Loop over channels until we get them all.
+        try:
+            arr = src[f'{timepoint}/Channel %d/Data' % chn]
+        except KeyError:
+            break
+        arr_list.append(arr)
+        chn += 1
+    result = np.maximum.reduce(arr_list)  # pylint: disable=no-member
+    dst.create_dataset(f'{timepoint}/Channel 0/Data', data=result, chunks=arr_list[0].chunks)
+    return chn
 
 
 def tiff_dataset(data_dir, dataset, tiff_shape, dtype, rnds=None):
@@ -333,6 +392,7 @@ def write_xml(dirname, basename, data):
     """Helper method to write xml for the given round in a specific directory."""
     io.makedirs(dirname, exist_ok=True)
     fname = io.join(dirname, basename + '.xml')
+    logger.info('Writing XML file %s', fname)
     with io.fopen(fname, 'w') as fout:
         fout.write(data)
     return fname
