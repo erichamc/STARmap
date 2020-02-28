@@ -17,7 +17,7 @@ class GkeStartupError(Exception):
     """Exception raised when cluster did start up."""
 
 
-def main(cpu_nodes, io_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
+def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
     """Startup GKE container cluster nodes, including nvidia drivers."""
     node_pool_default = {
         'name': 'default-pool',
@@ -38,28 +38,9 @@ def main(cpu_nodes, io_nodes, gpu_nodes, stitcher_nodes, project_id, zone, clust
         'initial_node_count': cpu_nodes,
         'config': {
             'labels': {
-                'worker': 'cpu',
+                'worker': 'standard',
             },
             'machine_type': 'n2-highmem-32',
-            'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'preemptible': True,
-            'disk_size_gb': 50,
-        },
-        'autoscaling': {
-            'enabled': True,
-            'min_node_count': 0,
-            'max_node_count': 50,
-        },
-    }
-
-    node_pool_io = {
-        'name': 'worker-io-pool',
-        'initial_node_count': io_nodes,
-        'config': {
-            'labels': {
-                'worker': 'io',
-            },
-            'machine_type': 'n2-highmem-8',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
             'disk_size_gb': 50,
@@ -76,10 +57,10 @@ def main(cpu_nodes, io_nodes, gpu_nodes, stitcher_nodes, project_id, zone, clust
         'initial_node_count': gpu_nodes,
         'config': {
             'labels': {
-                'worker': 'gpu',
+                'worker': 'standard',
             },
             'accelerators': [{
-                'accelerator_count': 2,
+                'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-p100',
             }],
             'machine_type': 'n1-highmem-8',
@@ -120,7 +101,7 @@ def main(cpu_nodes, io_nodes, gpu_nodes, stitcher_nodes, project_id, zone, clust
 
     cluster = {
         'name': cluster_name,
-        'node_pools': [node_pool_default, node_pool_cpu, node_pool_io, node_pool_gpu, node_pool_stitcher],
+        'node_pools': [node_pool_default, node_pool_cpu, node_pool_gpu, node_pool_stitcher],
     }
 
     print('Creating cluster')
@@ -151,7 +132,6 @@ def main(cpu_nodes, io_nodes, gpu_nodes, stitcher_nodes, project_id, zone, clust
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
     parser.add_argument('--cpu_nodes', type=int, default=2, help='Number of CPU-only nodes')
-    parser.add_argument('--io_nodes', type=int, default=2, help='Number of high-IO nodes')
     parser.add_argument('--gpu_nodes', type=int, default=2, help='Number of GPU nodes')
     parser.add_argument('--stitcher_nodes', type=int, default=2, help='Number of stitcher (GPU + big disk) nodes')
     parser.add_argument('--project_id',
@@ -161,5 +141,4 @@ if __name__ == '__main__':
     parser.add_argument('--cluster_name', default='starmap', help='Name to give to new cluster')
     args = parser.parse_args()  # pylint: disable=invalid-name
 
-    main(args.cpu_nodes, args.io_nodes, args.gpu_nodes, args.stitcher_nodes, args.project_id, args.zone,
-         args.cluster_name)
+    main(args.cpu_nodes, args.gpu_nodes, args.stitcher_nodes, args.project_id, args.zone, args.cluster_name)

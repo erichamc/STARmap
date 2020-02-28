@@ -53,37 +53,14 @@ worker_cpu:
   env:
   resources:
     limits:
-      cpu: 14
-      memory: 120G
+      cpu: 6
+      memory: 36G
     requests:
-      cpu: 14
-      memory: 120G
+      cpu: 6
+      memory: 36G
   tolerations: []
   nodeSelector:
-    worker: cpu
-  affinity: {}
-  port: ""
-
-worker_io:
-  name: worker-io
-  image:
-    repository: "gcr.io/starmap-251322/starmap_worker"
-    tag: "v1"
-    pullPolicy: Always
-    dask_worker: "dask-worker"
-    pullSecrets:
-  replicas: 16
-  env:
-  resources:
-    limits:
-      cpu: 0.9
-      memory: 7G
-    requests:
-      cpu: 0.9
-      memory: 7G
-  tolerations: []
-  nodeSelector:
-    worker: io
+    worker: standard
   affinity: {}
   port: ""
 
@@ -95,18 +72,18 @@ worker_cpu_singlethread:
     pullPolicy: Always
     dask_worker: "dask-worker"
     pullSecrets:
-  replicas: 16
+  replicas: 10
   env:
   resources:
     limits:
-      cpu: 0.9
-      memory: 7G
+      cpu: 1
+      memory: 6G
     requests:
-      cpu: 0.9
-      memory: 7G
+      cpu: 1
+      memory: 6G
   tolerations: []
   nodeSelector:
-    worker: cpu
+    worker: standard
   affinity: {}
   port: ""
 
@@ -123,16 +100,16 @@ worker_gpu:
   env:
   resources:
     limits:
-      cpu: 1.8
-      memory: 12G
+      cpu: 1
+      memory: 6G
       nvidia.com/gpu: 1
     requests:
-      cpu: 1.8
-      memory: 12G
+      cpu: 1
+      memory: 6G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
-    worker: gpu
+    worker: standard
   affinity: {}
   port: ""
 
@@ -150,11 +127,11 @@ worker_stitcher:
   resources:
     limits:
       cpu: 30
-      memory: 200G
+      memory: 180G
       nvidia.com/gpu: 1
     requests:
       cpu: 30
-      memory: 200G
+      memory: 180G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:

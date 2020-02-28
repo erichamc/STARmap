@@ -39,7 +39,7 @@ spec:
             - {{ .Values.worker_stitcher.image.dask_worker }}
             - {{ template "dask.fullname" . }}-scheduler:{{ .Values.scheduler.servicePort }}
             - --nthreads
-            - "1"
+            - {{ .Values.worker_stitcher.resources.limits.cpu | quote }}
             - --memory-limit
             - {{ .Values.worker_stitcher.resources.limits.memory | quote }}
             - --no-dashboard

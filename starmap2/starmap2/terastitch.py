@@ -55,10 +55,10 @@ def process_dataset(data_dir,
     else:
         stitcher = LocalStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, debug)
 
-    tasks = {}
+    tasks = []
     for rnd, round_name in round_dct.items():
         stitch_channel = stitch_channels_dct[rnd]
-        tasks[rnd] = stitcher.process_round(rnd, round_name, stitch_channel)
+        tasks.append(stitcher.process_round(rnd, round_name, stitch_channel))
     return tasks
 
 
@@ -73,10 +73,10 @@ class Stitcher:
     def process_round(self, rnd, round_name, stitch_channel):
         chn_name = f'C{stitch_channel}' if isinstance(stitch_channel, int) else stitch_channel
         solve_result = self.solve(rnd, round_name, chn_name)
-        tasks = {}
+        tasks = []
         _, _, num_channels, _, _ = raw_data.ims_metadata(self.data_dir, self.dataset, round_name)
         for chn in range(num_channels):
-            tasks[chn] = self.stitch(rnd, round_name, chn, solve_result)
+            tasks.append(self.stitch(rnd, round_name, chn, solve_result))
         return tasks
 
     @dask.delayed
@@ -138,6 +138,7 @@ class RemoteStitcher(Stitcher):
         dirname_raw_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'raw_tiff')
         prefix_raw_tiff = io.join(dirname_raw_tiff_remote, round_name)
         pattern_raw_tiff = prefix_raw_tiff + f'*C{chn}.tif'
+        logger.info('Transfer pattern is %s', pattern_raw_tiff)
         transfer_raw_tiff_list = list(io.glob(pattern_raw_tiff))
 
         dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)

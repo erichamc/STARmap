@@ -65,16 +65,17 @@ def read_xml(data_dir, dataset, round_name):
 def read_stack(data_dir, dataset, round_names_dct):
     """Read raw IMS files, return a dct whose values are round data with dims=(fov, chn, z, y, x)."""
     # Extract image metadata from one file.
-    round_name = sorted(round_names_dct.values())[0]
-    resolution, shape, num_channels, dtype, fov_len = ims_metadata(data_dir, dataset, round_name)
-    data_dct = {
-        rnd: read_round(data_dir, dataset, shape, num_channels, dtype, rname)
-        for rnd, rname in round_names_dct.items()
-    }
+    data_dct = {}
+    resolution = None
+    fov_len = None
+    for rnd, round_name in round_names_dct.items():
+        fov_dct, resolution, fov_len = read_round(data_dir, dataset, round_name)
+        data_dct[rnd] = fov_dct
     return data_dct, resolution, fov_len
 
 
-def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
+def read_round(data_dir, dataset, round_name):
+    resolution, shape, num_channels, dtype, fov_len = ims_metadata(data_dir, dataset, round_name)
     pattern = round_prefix(data_dir, dataset, round_name) + '_F*.ims'
     filenames = io.glob(pattern)
     fov_dct = {}
@@ -82,7 +83,7 @@ def read_round(data_dir, dataset, shape, num_channels, dtype, round_name):
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', filename)
         field = int(field_search.group('field'))
         fov_dct[field] = _read_fov(filename, shape, num_channels, dtype)
-    return fov_dct
+    return fov_dct, resolution, fov_len
 
 
 def read_fov(data_dir, dataset, shape, num_channels, dtype, round_name, fov_name):

@@ -43,8 +43,6 @@ spec:
             - --memory-limit
             - {{ .Values.worker_cpu.resources.limits.memory | quote }}
             - --no-dashboard
-            - --resources
-            - "CPU=1"
           {{- if .Values.worker_cpu.port }}
             - --worker-port
             - {{ .Values.worker_cpu.port | quote }}
