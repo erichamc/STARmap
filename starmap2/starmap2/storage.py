@@ -130,8 +130,8 @@ class CvWriter(DataWriter):
         io.rmtree(path, ignore_errors=True)
         io.makedirs(path)
 
-        #quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
-        #tasks.append(dask.delayed(write_stats)(path, quantile_20))
+        quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
+        tasks.append(dask.delayed(write_stats)(path, quantile_20))
 
         if io.is_local(path):
             cv_path = 'file://' + path

@@ -293,27 +293,21 @@ def tiff_round(data_dir, dataset, rnd, tiff_shape, dtype):
       dtype: Type of data stored in tiff files.
     """
     dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
-    channels = sorted(io.listdir(dirname_tiff))
-    expected = [f'C{c}' for c in range(len(channels))]
-    if channels != expected:
-        raise RuntimeError('Non-contiguous set of channels found in %s: %s' % (dirname_tiff, channels))
+    res_dir, shape_zyx = parse_res_dir(dirname_tiff)
+    res_dir = io.join(dirname_tiff, res_dir)
 
-    shape_zyx = None
-    remainders = None
+    channels = [c for c in sorted(io.listdir(res_dir)) if c != 'cmap.bin']
+    expected = [f'CH_{c}' for c in range(len(channels))]
+    if channels != expected:
+        raise RuntimeError('Unexpected set of channel directories found in %s: %s' % (res_dir, channels))
+
+    remainders = shape_zyx % tiff_shape
 
     ch_arrays = []
-    for chn in range(len(channels)):
-        ch_dir = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd, chn)
-        res_dir, shape_found = parse_res_dir(ch_dir)
-        if shape_zyx is None:
-            shape_zyx = shape_found
-            remainders = shape_zyx % tiff_shape
-        elif not (shape_found == shape_zyx).all():
-            raise ValueError('Mismatch in stitched shape for channel %s: %s != %s' % (chn, shape_found, shape_zyx))
-
+    for chn_name in channels:
+        ch_dir = io.join(res_dir, chn_name)
         curr_shape = list(tiff_shape)
-        tiff_dir = io.join(ch_dir, res_dir)
-        y_dirs = [io.join(tiff_dir, f) for f in io.listdir(tiff_dir) if f != 'mdata.bin']
+        y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != 'mdata.bin']
         y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
         y_arrays = []
         for y_index, y_dir in enumerate(y_dirs):
