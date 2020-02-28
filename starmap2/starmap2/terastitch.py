@@ -58,7 +58,7 @@ def process_dataset(data_dir,
     tasks = []
     for rnd, round_name in round_dct.items():
         stitch_channel = stitch_channels_dct[rnd]
-        tasks.append(stitcher.stitch(rnd, round_name, stitch_channel))
+        tasks.append((rnd, stitcher.stitch(rnd, round_name, stitch_channel)))
     return tasks
 
 
@@ -89,8 +89,7 @@ class LocalStitcher(Stitcher):
 class RemoteStitcher(Stitcher):
     @dask.delayed
     def stitch(self, rnd, round_name, stitch_chn):
-        dirname_dataset_remote = raw_data.round_prefix(self.data_dir, self.dataset, round_name)
-        pattern_raw_ims = io.join(dirname_dataset_remote, round_name) + '*'
+        pattern_raw_ims = raw_data.round_prefix(self.data_dir, self.dataset, round_name) + '*'
 
         transfer_list = [f for f in io.glob(pattern_raw_ims) if 'Fusion' not in f]
         if not transfer_list:
@@ -118,7 +117,7 @@ class RemoteStitcher(Stitcher):
             cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
             cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
 
-        return dirname_stitched_solve_remote
+        return dirname_stitched_tiff_remote
 
 
 def stitch_common(dirname_dataset,
