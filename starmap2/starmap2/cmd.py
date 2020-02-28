@@ -1,6 +1,5 @@
+import logging as logger
 import subprocess
-
-from distributed.worker import logger
 
 
 def execute(cmd, env=None):

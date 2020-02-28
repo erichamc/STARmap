@@ -1,13 +1,13 @@
 """Library orchestrating StarMap terastitcher usage."""
 
 import contextlib
+import logging as logger
 import os
 import re
 import tempfile
 
 import dask
 import dask.array as da
-from distributed.worker import logger
 import numpy as np
 
 from . import cmd
@@ -58,7 +58,7 @@ def process_dataset(data_dir,
     tasks = []
     for rnd, round_name in round_dct.items():
         stitch_channel = stitch_channels_dct[rnd]
-        tasks.append(stitcher.process_round(rnd, round_name, stitch_channel))
+        tasks.append(stitcher.stitch(rnd, round_name, stitch_channel))
     return tasks
 
 
@@ -70,107 +70,65 @@ class Stitcher:
         self.num_threads_stitch = num_threads_stitch
         self.debug = debug
 
-    def process_round(self, rnd, round_name, stitch_channel):
-        chn_name = f'C{stitch_channel}' if isinstance(stitch_channel, int) else stitch_channel
-        solve_result = self.solve(rnd, round_name, chn_name)
-        tasks = []
-        _, _, num_channels, _, _ = raw_data.ims_metadata(self.data_dir, self.dataset, round_name)
-        for chn in range(num_channels):
-            tasks.append(self.stitch(rnd, round_name, chn, solve_result))
-        return tasks
-
     @dask.delayed
-    def solve(self, rnd, round_name, chn_name):
-        raise NotImplementedError
-
-    @dask.delayed
-    def stitch(self, rnd, round_name, chn, solve_result):
+    def stitch(self, rnd, round_name, stitch_chn):
         raise NotImplementedError
 
 
 class LocalStitcher(Stitcher):
     @dask.delayed
-    def solve(self, rnd, round_name, chn_name):
-        dirname_dataset = storage.dataset_path(self.data_dir, self.dataset, 'raw_tiff')
+    def stitch(self, rnd, round_name, stitch_chn):
+        dirname_dataset = raw_data.dataset_prefix(self.data_dir, self.dataset)
         dirname_stitched_solve = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
-        solve_common(dirname_dataset, dirname_stitched_solve, round_name, chn_name)
-        return dirname_stitched_solve
-
-    @dask.delayed
-    def stitch(self, rnd, round_name, chn, solve_result):
-        dirname_raw_tiff = storage.dataset_path(self.data_dir, self.dataset, 'raw_tiff')
-        dirname_stitched_solve = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
-        dirname_stitched_tiff = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd, chn=chn)
-        stitch_common(dirname_raw_tiff, dirname_stitched_solve, round_name, chn, dirname_stitched_tiff, self.tiff_shape,
-                      self.num_threads_stitch)
+        dirname_stitched_tiff = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
+        stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name, stitch_chn,
+                      self.tiff_shape, self.num_threads_stitch)
         return dirname_stitched_tiff
 
 
 class RemoteStitcher(Stitcher):
     @dask.delayed
-    def solve(self, rnd, round_name, chn_name):
-        dirname_raw_tiff = storage.dataset_path(self.data_dir, self.dataset, 'raw_tiff')
-        prefix_raw_tiff = io.join(dirname_raw_tiff, round_name)
-        pattern_raw_tiff = prefix_raw_tiff + f'*{chn_name}.tif'
+    def stitch(self, rnd, round_name, stitch_chn):
+        dirname_dataset_remote = raw_data.round_prefix(self.data_dir, self.dataset, round_name)
+        pattern_raw_ims = io.join(dirname_dataset_remote, round_name) + '*'
 
-        fname_xml = io.join(dirname_raw_tiff, round_name + '.xml')
-        fname_bat = io.join(dirname_raw_tiff, round_name + '.bat')
-
-        transfer_list = list(io.glob(pattern_raw_tiff)) + [fname_xml, fname_bat]
-        with dir_context(basedir='/workdir', cleanup=not self.debug) as workdir:
-            # Copy raw tiff files locally.
-            dirname_raw = io.join(workdir, 'raw_tiff')
-            io.makedirs(dirname_raw)
-            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_raw])
-
-            dirname_stitched_solve = io.join(workdir, 'stitched_solve')
-            solve_common(dirname_raw, dirname_stitched_solve, round_name, chn_name)
-
-            # Copy XML solution files (including intermediate results)  to remote destination.
-            dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
-            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-            glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-            cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
-        return dirname_stitched_solve_remote
-
-    @dask.delayed
-    def stitch(self, rnd, round_name, chn, solve_result):
-        dirname_raw_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'raw_tiff')
-        prefix_raw_tiff = io.join(dirname_raw_tiff_remote, round_name)
-        pattern_raw_tiff = prefix_raw_tiff + f'*C{chn}.tif'
-        logger.info('Transfer pattern is %s', pattern_raw_tiff)
-        transfer_raw_tiff_list = list(io.glob(pattern_raw_tiff))
-
-        dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
+        transfer_list = [f for f in io.glob(pattern_raw_ims) if 'Fusion' not in f]
+        if not transfer_list:
+            raise RuntimeError('Files missing: %s' % pattern_raw_ims)
 
         with dir_context(basedir='/workdir', cleanup=not self.debug) as workdir:
-            dirname_raw_tiff = io.join(workdir, 'raw_tiff')
+            # Copy data files locally.
+            dirname_dataset = io.join(workdir, 'raw')
             dirname_stitched_solve = io.join(workdir, 'stitched_solve')
             dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
-            # Copy XML solution files locally.
-            io.makedirs(dirname_stitched_solve)
-            cmd.execute(['gsutil', '-mq', 'cp', dirname_stitched_solve_remote + '/*', dirname_stitched_solve])
+            io.makedirs(dirname_dataset)
+            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
 
-            # Copy raw tiff files locally.
-            io.makedirs(dirname_raw_tiff)
-            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_raw_tiff_list + [dirname_raw_tiff])
-
-            stitch_common(dirname_raw_tiff, dirname_stitched_solve, round_name, chn, dirname_stitched_tiff,
+            stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name, stitch_chn,
                           self.tiff_shape, self.num_threads_stitch)
 
-            # Copy stitched tiff directory heiarchy to remote destination.
-            dirname_stitched_tiff_remote = storage.dataset_path(self.data_dir,
-                                                                self.dataset,
-                                                                'stitched_tiff',
-                                                                rnd=rnd,
-                                                                chn=chn)
+            # Copy XML solution files (including intermediate results)  to remote destination.
+            dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
+            dirname_stitched_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
+            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
+
+            glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
+            cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
             cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
-        return dirname_stitched_tiff_remote
+
+        return dirname_stitched_solve_remote
 
 
-def solve_common(dirname_dataset, dirname_solve, round_name, chn_name):
+def stitch_common(dirname_dataset,
+                  dirname_solve,
+                  dirname_stitched_tiff,
+                  round_name,
+                  stitch_chn,
+                  tiff_shape,
+                  num_threads,
+                  threshold=0.6):
     """Common code for terastitcher solving an IMS dataset on local disk.
 
     Args:
@@ -189,6 +147,10 @@ def solve_common(dirname_dataset, dirname_solve, round_name, chn_name):
         io.rmtree(dirname_solve, ignore_errors=False)
     io.makedirs(dirname_solve)
 
+    if io.exists(dirname_stitched_tiff):
+        io.rmtree(dirname_stitched_tiff, ignore_errors=False)
+    io.makedirs(dirname_stitched_tiff)
+
     # Update the solver XML to use the extracted TIFF files.
     # IMPORTANT: corrects XML file written by microscope, which has the FOV's flipped compared to what
     # terastitcher requires.
@@ -197,27 +159,19 @@ def solve_common(dirname_dataset, dirname_solve, round_name, chn_name):
 
     xml_flipped = terastitcher_xml.flip(xml_orig)
     xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_dataset)
-    xml_flipped = terastitcher_xml.update_tiff_and_channel_name(xml_flipped, chn_name)
-    xml_flipped = terastitcher_xml.update_num_channels(xml_flipped, 1)
     fname_xml = write_xml(dirname_solve, round_name, xml_flipped)
 
     fname_bat = io.join(dirname_dataset, round_name + '.bat')
     alignment_params = raw_data.stitch_params(fname_bat)
 
-    solve_commands(fname_xml, alignment_params)
-
-    # Delete the mdata.bin -- it really can confuse future runs of terastitcher.
-    if io.exists(mdata_bin):
-        io.remove(mdata_bin)
-
-
-def solve_commands(fname_xml, alignment_params, threshold=0.6):
     logger.info('Running terastitcher: %s', fname_xml)
 
+    imin_channel = f'--imin_channel={stitch_chn}'
     base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
     commands = [
-        ('import', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries', '--imout_depth=16']),
-        ('displcompute', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries'] + alignment_params),
+        ('import', ['--imin_plugin=IMS_HDF5', imin_channel, '--volin_plugin=TiledXY|3Dseries', '--imout_depth=16']),
+        ('displcompute',
+         ['--imin_plugin=IMS_HDF5', imin_channel, '--volin_plugin=TiledXY|3Dseries'] + alignment_params),
         ('displproj', []),
         ('displthres', [f'--threshold={threshold}']),
         ('placetiles', []),
@@ -233,28 +187,8 @@ def solve_commands(fname_xml, alignment_params, threshold=0.6):
         cmd.execute(cmd_list, env=env)
         prev_xml = stage_xml
 
-
-def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stitched_tiff, tiff_shape, num_threads):
-    # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
-    # different parameters.
-    mdata_bin = io.join(dirname_raw_tiff, 'mdata.bin')
-    if io.exists(mdata_bin):
-        io.remove(mdata_bin)
-
-    if io.exists(dirname_stitched_tiff):
-        io.rmtree(dirname_stitched_tiff, ignore_errors=False)
-    io.makedirs(dirname_stitched_tiff)
-
-    fname_solve = io.join(dirname_solve, round_name + '_placetiles.xml')
-    xml_solve = io.fopen(fname_solve, 'r').read()
-
-    xml_tiff = terastitcher_xml.update_dir(xml_solve, dirname_raw_tiff)
-    xml_tiff = terastitcher_xml.update_channel(xml_tiff, chn)
-    fname_xml = write_xml(dirname_stitched_tiff, round_name + '_placetiles', xml_tiff)
-
     depth, height, width = tiff_shape
 
-    io.makedirs(dirname_stitched_tiff, exist_ok=True)
     cmd.execute([
         'mpirun',
         '-n',
@@ -264,23 +198,23 @@ def stitch_common(dirname_raw_tiff, dirname_solve, round_name, chn, dirname_stit
         '/usr/local/bin/paraconverter2_3_4.py',
         '--mdata_fname=/dev/null',
         '--sfmt=TIFF (unstitched, 3D)',
-        '--dfmt=TIFF (tiled, 3D)',
+        '--dfmt=TIFF (tiled, 4D)',
         '--fixed_tiling',
-        f'-s={fname_xml}',
+        f'-s={prev_xml}',
         f'-d={dirname_stitched_tiff}',
         f'--height={height}',
         f'--width={width}',
         f'--depth={depth}',
     ])
 
-    # Output file format is RES<resolution>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
-    tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*.tif'))
-    if not tiffs:
-        raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
-
     # Delete the mdata.bin -- it really can confuse future runs of terastitcher.
     if io.exists(mdata_bin):
         io.remove(mdata_bin)
+
+    # Output file format is RES<resolution>/CH_<c>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
+    tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*', '*.tif'))
+    if not tiffs:
+        raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
 
 def tiff_dataset(data_dir, dataset, tiff_shape, dtype, rnds=None):
