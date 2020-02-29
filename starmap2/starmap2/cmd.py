@@ -1,4 +1,4 @@
-import logging as logger
+from distributed.worker import logger
 import subprocess
 
 

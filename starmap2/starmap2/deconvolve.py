@@ -1,7 +1,7 @@
 """Library for deconvolving large image stacks."""
-import logging
 import time
 
+from distributed.worker import logger
 from flowdec import restoration as fd_restoration
 from flowdec import data as fd_data
 import numpy as np
@@ -24,7 +24,7 @@ def deconvolve_round(data, psfs, iters):
 
 
 def deconvolve_chunk(chunk, psfs, iters):
-    logging.info('Starting deconvolve_chunk with shape %s', chunk.shape)
+    logger.info('Starting deconvolve_chunk with shape %s', chunk.shape)
     chunk_start = time.time()
 
     data_deconv = np.zeros(chunk.shape, dtype=chunk.dtype)
@@ -38,11 +38,11 @@ def deconvolve_chunk(chunk, psfs, iters):
         acq = fd_data.Acquisition(data=chunk[chn], kernel=psfs[chn])
         res = ALGO.run(acq, niter=iters)
         deconv_end = time.time()
-        logging.info('...deconv done in %.1f seconds', deconv_end - deconv_start)
+        logger.info('...deconv done in %.1f seconds', deconv_end - deconv_start)
 
         data_deconv[chn] = res.data
 
     chunk_end = time.time()
-    logging.info('chunk done in %.1f seconds', chunk_end - chunk_start)
+    logger.info('chunk done in %.1f seconds', chunk_end - chunk_start)
 
     return data_deconv

@@ -1,13 +1,13 @@
 """Library orchestrating StarMap terastitcher usage."""
 
 import contextlib
-import logging as logger
 import os
 import re
 import tempfile
 
 import dask
 import dask.array as da
+from distributed.worker import logger
 import h5py
 import numpy as np
 

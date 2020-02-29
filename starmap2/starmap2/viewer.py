@@ -1,9 +1,10 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
-import logging
-
 from enum import Enum
 import json
+import logging
 from urllib import parse
+
+from distributed.worker import logger
 
 from . import io
 from . import storage
@@ -51,7 +52,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     if stage in {'raw', 'stitched', 'deconv', 'registered'}:
         shader = Shader.MULTI_CHANNEL
     else:
-        logging.warning('Using multi-channel shader for unrecognized stage: %s', stage)
+        logger.warning('Using multi-channel shader for unrecognized stage: %s', stage)
         shader = Shader.MULTI_CHANNEL
 
     return {'name': name, 'path': path, 'shader': shader}
@@ -75,7 +76,7 @@ def create_payload(layers, store='cv'):
             source = 'n5://' + path
             with io.fopen(f'{path}/attributes.json', 'r') as attributes_file:
                 attributes = json.load(attributes_file)
-                logging.warning('Assuming all zarr_n5 stores are image types for viewing')
+                logger.warning('Assuming all zarr_n5 stores are image types for viewing')
                 image_type = 'image'
                 dtype_name = attributes['dataType']
         else:
