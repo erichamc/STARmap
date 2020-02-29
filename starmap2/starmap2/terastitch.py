@@ -244,6 +244,8 @@ def max_project_round(round_prefix, output_dir):
         logger.info('  Max project %s to %s', src_file, dst_file)
         with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
             num_channels = max_project(src, dst)
+        del src
+        del dst
     return num_channels
 
 
@@ -272,6 +274,8 @@ def max_project(src, dst):
         chn += 1
     result = np.maximum.reduce(arr_list)  # pylint: disable=no-member
     dst.create_dataset(f'{timepoint}/Channel 0/Data', data=result, chunks=arr_list[0].chunks)
+    del result
+    del arr_list
     return chn
 
 
