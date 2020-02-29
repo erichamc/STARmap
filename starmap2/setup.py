@@ -29,6 +29,7 @@ setuptools.setup(
         'gcsfs==0.6.0',
         'graphviz==0.13.2',
         'h5py==2.10.0',
+        'imagecodecs==2020.2.18',
         'mahotas==1.4.9',
         'mpi4py==3.0.3',
         'numba==0.48.0',
