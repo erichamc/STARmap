@@ -113,16 +113,16 @@ class DataWriter:
     def write_round(self, rnd, arr):
         path = dataset_path(self.data_dir, self.dataset, self.stage, rnd=rnd)
         path = io.join(path, self.writer_type)
-        return self.write(arr, self.resolution, path, self.tile_size, self.downsamples)
+        return self.write(arr, path)
 
-    def write(self, arr, resolution, path, tile_size, downsamples):
+    def write(self, arr, path):
         raise NotImplementedError
 
 
 class CvWriter(DataWriter):
     writer_type = 'cv'
 
-    def write(self, arr, resolution, path, tile_size, downsamples):
+    def write(self, arr, path):
         if arr.ndim != 4:
             raise StorageError('CvWriter xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
@@ -138,15 +138,15 @@ class CvWriter(DataWriter):
         else:
             cv_path = path
 
-        arr = arr.rechunk(tile_size)
+        arr = arr.rechunk(self.tile_size)
 
-        for downsample in range(downsamples + 1):
+        for downsample in range(self.downsamples + 1):
             if downsample == 0:
                 task_toplevel = to_cloudvolume(arr.T,
                                                cv_path,
-                                               resolution=np.flip(resolution),
+                                               resolution=np.flip(self.resolution),
                                                layer_type='image',
-                                               max_mip=downsamples,
+                                               max_mip=self.downsamples,
                                                compute=False,
                                                compress=False)
                 tasks.append(task_toplevel)
@@ -268,13 +268,13 @@ def read_zarr_resolution(path):
 class ZarrWriter(DataWriter):
     writer_type = 'zarr'
 
-    def write(self, arr, resolution, path, tile_size, downsamples):
-        if downsamples != 0:
+    def write(self, arr, path):
+        if self.downsamples != 0:
             raise StorageError('ZarrWriter does not support downsampling')
-        arr.rechunk(tile_size)
+        arr.rechunk(self.tile_size)
         tasks = []
         tasks.append(to_zarr(arr, path, compute=False, overwrite=True))
-        tasks.append(dask.delayed(write_zarr_resolution)(path, resolution))
+        tasks.append(dask.delayed(write_zarr_resolution)(path, self.resolution))
         return tasks
 
 
@@ -304,7 +304,7 @@ def read_zarr_n5_resolution(path):
 class ZarrN5Writer(DataWriter):
     writer_type = 'zarr_n5'
 
-    def write(self, arr, resolution, path, tile_size, downsamples):
+    def write(self, arr, path):
         if arr.ndim != 4:
             raise StorageError('ZarrN5Writer xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
@@ -318,7 +318,7 @@ class ZarrN5Writer(DataWriter):
         quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
         tasks.append(dask.delayed(write_stats)(path, quantile_20))
 
-        arr = arr.rechunk(tile_size)
+        arr = arr.rechunk(self.tile_size)
 
         # Create top-level metadata.  Similar to BigData, but does not use setup or timepoint
         # directories.  Untested if BigDataViewer will be able to read this format.  See:
@@ -326,8 +326,8 @@ class ZarrN5Writer(DataWriter):
         # NOTE: This is in xyzc format, even though the rest of the code is in czyx.  I learned
         # this by looking at the attributes.json created by the Zarr N5Store library in the
         # ``to_zarr`` call below.
-        factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(downsamples + 1)]
-        resolution_xyzc = tuple(reversed(resolution)) + (1, )
+        factors = [(2**i, 2**i) + (1, ) * (len(arr.shape) - 2) for i in range(self.downsamples + 1)]
+        resolution_xyzc = tuple(reversed(self.resolution)) + (1, )
         attributes = {
             'downsamplingFactors': factors,
             'dataType': arr.dtype.name,
@@ -337,7 +337,7 @@ class ZarrN5Writer(DataWriter):
         }
         tasks.append(dask.delayed(write_zarr_n5_attributes)(path, attributes))
 
-        for downsample in range(downsamples + 1):
+        for downsample in range(self.downsamples + 1):
             store_path = os.path.join(path, 's%s' % downsample)
             store = zarr.N5Store(store_path)
             if downsample > 0:

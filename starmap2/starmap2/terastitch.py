@@ -27,8 +27,9 @@ def process_dataset(data_dir,
                     dataset,
                     round_dct,
                     stitch_channels_dct,
-                    tiff_shape,
-                    num_threads_stitch,
+                    tiff_shape=(256, 2048, 2048),
+                    num_threads_stitch=7,
+                    zarr_tile_size=(-1, 64, 512, 512),
                     debug=False,
                     force_remote=False):
     """Stitch fov tiles for all rounds of a dataset.
@@ -51,24 +52,30 @@ def process_dataset(data_dir,
     if r_keys != sc_keys:
         raise ValueError('round_dct keys (%s) and stitch_channels_dct keys (%s) are not the same' % r_keys, sc_keys)
 
-    if force_remote or not io.is_local(data_dir):
-        stitcher = RemoteStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, debug)
-    else:
-        stitcher = LocalStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, debug)
+    round_name = list(round_dct.values())[0]  # Assume all rounds have same resolution and dtype
+    resolution, _, _, dtype, _ = raw_data.ims_metadata(data_dir, dataset, round_name)
+    zarr_writer = storage.ZarrWriter(resolution, data_dir, dataset, 'stitched', zarr_tile_size)
 
-    tasks = []
+    if force_remote or not io.is_local(data_dir):
+        stitcher = RemoteStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug)
+    else:
+        stitcher = LocalStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug)
+
+    results = []
     for rnd, round_name in round_dct.items():
         stitch_channel = stitch_channels_dct[rnd]
-        tasks.append((rnd, stitcher.stitch(rnd, round_name, stitch_channel)))
-    return tasks
+        results.append((rnd, stitcher.stitch(rnd, round_name, stitch_channel)))
+    return results
 
 
 class Stitcher:
-    def __init__(self, data_dir, dataset, tiff_shape, num_threads_stitch, debug=False):
+    def __init__(self, data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug):
         self.data_dir = data_dir
         self.dataset = dataset
         self.tiff_shape = tiff_shape
         self.num_threads_stitch = num_threads_stitch
+        self.dtype = dtype
+        self.zarr_writer = zarr_writer
         self.debug = debug
 
     @dask.delayed
@@ -82,9 +89,8 @@ class LocalStitcher(Stitcher):
         dirname_dataset = raw_data.dataset_prefix(self.data_dir, self.dataset)
         dirname_stitched_solve = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
         dirname_stitched_tiff = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
-        stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name, stitch_chn,
-                      self.tiff_shape, self.num_threads_stitch)
-        return dirname_stitched_tiff
+        return stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, rnd, round_name,
+                             stitch_chn, self.tiff_shape, self.num_threads_stitch, self.zarr_writer, self.dtype)
 
 
 class RemoteStitcher(Stitcher):
@@ -105,38 +111,28 @@ class RemoteStitcher(Stitcher):
             io.makedirs(dirname_dataset)
             cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
 
-            stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, round_name, stitch_chn,
-                          self.tiff_shape, self.num_threads_stitch)
+            result = stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, rnd, round_name,
+                                   stitch_chn, self.tiff_shape, self.num_threads_stitch, self.zarr_writer, self.dtype)
 
             # Copy XML solution files (including intermediate results)  to remote destination.
             dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
-            dirname_stitched_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
-
             glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-
-            # Have to special case handling of gsutil copy and the creation of directories.
-            # There are no directories on GCS and so it has a slightly different behavior.
-            if io.is_local(self.data_dir):
-                io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-                io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
-
+            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
 
-            if io.is_local(self.data_dir):
-                cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
-            else:
-                cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff, dirname_stitched_tiff_remote])
-
-        return dirname_stitched_tiff_remote
+        return result
 
 
 def stitch_common(dirname_dataset,
                   dirname_solve,
                   dirname_stitched_tiff,
+                  rnd,
                   round_name,
                   stitch_chn,
                   tiff_shape,
                   num_threads,
+                  zarr_writer,
+                  dtype,
                   threshold=0.6):
     """Common code for terastitcher solving an IMS dataset on local disk.
 
@@ -243,6 +239,9 @@ def stitch_common(dirname_dataset,
     if not tiffs:
         raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
+    data_dct = tiff_round(dirname_stitched_tiff, tiff_shape, dtype)
+    return zarr_writer.write_round(rnd, data_dct).compute(scheduler='threads')
+
 
 def max_project_round(round_prefix, output_dir):
     pattern = round_prefix + '_F*.ims'
@@ -288,26 +287,18 @@ def max_project(src, dst):
     return chn
 
 
-def tiff_dataset(data_dir, dataset, tiff_shape, dtype, rnds=None):
-    if rnds is None:
-        rnds = storage.get_rounds(data_dir, dataset, 'stitched_tiff')
-    return {rnd: tiff_round(data_dir, dataset, rnd, tiff_shape, dtype) for rnd in rnds}
-
-
-# TODO: Get shape and dtype directly from files, rather than passing in expected values.
-def tiff_round(data_dir, dataset, rnd, tiff_shape, dtype):
+def tiff_round(dirname, tiff_shape, dtype):
     """Create dask.Array backed by terastitcher tiff files.
 
     The walking of the directory tree was empirically deduced by examination of data.
 
     Args:
-      dirname_tiff: Directory containing hierarchy of tiff files output by terastitcher.
+      dirname: Directory containing hierarchy of tiff files output by terastitcher.
       tiff_shape: (z,y,x) Shape of tiff files.
       dtype: Type of data stored in tiff files.
     """
-    dirname_tiff = storage.dataset_path(data_dir, dataset, 'stitched_tiff', rnd)
-    res_dir, shape_zyx = parse_res_dir(dirname_tiff)
-    res_dir = io.join(dirname_tiff, res_dir)
+    res_dir, shape_zyx = parse_res_dir(dirname)
+    res_dir = io.join(dirname, res_dir)
 
     channels = [c for c in sorted(io.listdir(res_dir)) if c != 'cmap.bin']
     expected = [f'CH_{c}' for c in range(len(channels))]
