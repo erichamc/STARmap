@@ -111,12 +111,21 @@ class RemoteStitcher(Stitcher):
             # Copy XML solution files (including intermediate results)  to remote destination.
             dirname_stitched_solve_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_solve', rnd=rnd)
             dirname_stitched_tiff_remote = storage.dataset_path(self.data_dir, self.dataset, 'stitched_tiff', rnd=rnd)
-            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-            io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
 
             glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
+
+            # Have to special case handling of gsutil copy and the creation of directories.
+            # There are no directories on GCS and so it has a slightly different behavior.
+            if io.is_local(self.data_dir):
+                io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
+                io.makedirs(dirname_stitched_tiff_remote, exist_ok=True)
+
             cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
-            cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
+
+            if io.is_local(self.data_dir):
+                cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff + '/*', dirname_stitched_tiff_remote])
+            else:
+                cmd.execute(['gsutil', '-mq', 'cp', '-r', dirname_stitched_tiff, dirname_stitched_tiff_remote])
 
         return dirname_stitched_tiff_remote
 
@@ -267,15 +276,15 @@ def max_project(src, dst):
     arr_list = []
     while True:  # Loop over channels until we get them all.
         try:
-            arr = src[f'{timepoint}/Channel %d/Data' % chn]
+            arr_h5 = src[f'{timepoint}/Channel %d/Data' % chn]
         except KeyError:
             break
+        arr = da.from_array(arr_h5, chunks=arr_h5.shape)
         arr_list.append(arr)
         chn += 1
-    result = np.maximum.reduce(arr_list)  # pylint: disable=no-member
-    dst.create_dataset(f'{timepoint}/Channel 0/Data', data=result, chunks=arr_list[0].chunks)
-    del result
-    del arr_list
+    result = da.max(da.stack(arr_list), axis=0)
+    dataset = dst.require_dataset(f'{timepoint}/Channel 0/Data', shape=result.shape, dtype=result.dtype)
+    da.store(result, dataset)
     return chn
 
 
