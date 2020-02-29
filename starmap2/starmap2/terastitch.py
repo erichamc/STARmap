@@ -284,7 +284,7 @@ def max_project(src, dst):
         chn += 1
     result = da.max(da.stack(arr_list), axis=0)
     dataset = dst.require_dataset(f'{timepoint}/Channel 0/Data', shape=result.shape, dtype=result.dtype)
-    da.store(result, dataset)
+    da.store(result, dataset, scheduler='threads')
     return chn
 
 
