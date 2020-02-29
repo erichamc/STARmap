@@ -88,7 +88,7 @@ def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
             }],
             'machine_type': 'n1-highmem-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'preemptible': False,
+            'preemptible': True,
             'disk_type': 'pd-ssd',
             'disk_size_gb': 1000,
         },
