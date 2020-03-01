@@ -4,7 +4,7 @@ from distributed.worker import logger
 import h5py
 import imageio
 import numpy as np
-from skimage.external import tifffile
+import tifffile
 
 from starmap2 import io
 

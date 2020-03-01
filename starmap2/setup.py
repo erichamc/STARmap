@@ -40,6 +40,7 @@ setuptools.setup(
         'scipy==1.4.1',
         'tables==3.6.1',
         'tensorflow-gpu==2.1.0',
+        'tifffile==2020.2.16',
         'tinybrain==0.1.1',
         'trackpy==0.4.2',
         'zarr==2.4.0',

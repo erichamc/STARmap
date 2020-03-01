@@ -104,6 +104,7 @@ RUN pip install \
     mpi4py==3.0.3 \
     tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
+    tifffile==2020.2.16 \
     tinybrain==0.1.1
 
 RUN pip install \

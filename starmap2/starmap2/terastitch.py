@@ -240,7 +240,9 @@ def stitch_common(dirname_dataset,
         raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
     data_dct = tiff_round(dirname_stitched_tiff, tiff_shape, dtype)
-    return zarr_writer.write_round(rnd, data_dct).compute(scheduler='threads')
+    tasks = zarr_writer.write_round(rnd, data_dct)
+    logger.info('Writing out stitched tiff stacks to zarr array')
+    return dask.compute(tasks, scheduler='processes', num_workers=num_threads)
 
 
 def max_project_round(round_prefix, output_dir):
