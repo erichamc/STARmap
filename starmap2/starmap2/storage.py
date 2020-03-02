@@ -271,7 +271,7 @@ class ZarrWriter(DataWriter):
     def write(self, arr, path):
         if self.downsamples != 0:
             raise StorageError('ZarrWriter does not support downsampling')
-        arr.rechunk(self.tile_size)
+        arr = arr.rechunk(self.tile_size)
         tasks = []
         tasks.append(to_zarr(arr, path, compute=False, overwrite=True))
         tasks.append(dask.delayed(write_zarr_resolution)(path, self.resolution))
