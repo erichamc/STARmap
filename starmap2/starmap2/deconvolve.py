@@ -20,6 +20,7 @@ def deconvolve_dataset(data, psfs, iters):
 
 def deconvolve_round(data, psfs, iters):
     depth = (0, 0) + tuple(s // 2 for s in psfs.shape[2:])  # No depth in channel or z directions
+    logger.info('deconvolve map_overlap depth=%s', depth)
     return data.map_overlap(deconvolve_chunk, depth=depth, dtype=data.dtype, psfs=psfs, iters=iters)
 
 
