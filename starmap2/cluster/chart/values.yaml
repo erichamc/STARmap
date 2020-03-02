@@ -101,11 +101,11 @@ worker_gpu:
   resources:
     limits:
       cpu: 1
-      memory: 20G
+      memory: 30G
       nvidia.com/gpu: 1
     requests:
       cpu: 1
-      memory: 20G
+      memory: 30G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
