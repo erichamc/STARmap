@@ -90,7 +90,7 @@ def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
             'disk_type': 'pd-ssd',
-            'disk_size_gb': 1000,
+            'disk_size_gb': 2000,
         },
         'autoscaling': {
             'enabled': True,
