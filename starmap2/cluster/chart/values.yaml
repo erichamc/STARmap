@@ -101,11 +101,11 @@ worker_gpu:
   resources:
     limits:
       cpu: 1
-      memory: 6G
+      memory: 10G
       nvidia.com/gpu: 1
     requests:
       cpu: 1
-      memory: 6G
+      memory: 10G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
@@ -127,11 +127,11 @@ worker_stitcher:
   resources:
     limits:
       cpu: 15
-      memory: 180G
+      memory: 90G
       nvidia.com/gpu: 1
     requests:
       cpu: 15
-      memory: 180G
+      memory: 90G
       nvidia.com/gpu: 1
   tolerations: []
   nodeSelector:
