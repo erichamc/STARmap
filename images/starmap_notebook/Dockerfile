@@ -13,6 +13,10 @@ USER root
 # Install all OS dependencies for notebook server that starts but lacks all
 # features (e.g., download as all possible file formats)
 ENV DEBIAN_FRONTEND noninteractive
+# Pin cuda-related libraries to 10.1 versions
+# Pin cublas libraries as mentioned in this issues, which avoids a memory error.
+#   https://github.com/tensorflow/tensorflow/issues/30602
+#   https://github.com/tensorflow/tensorflow/issues/9489#issuecomment-562394257
 RUN apt-get update --fix-missing \
     && apt-get upgrade -y \
     && apt-get install -yq --no-install-recommends \
@@ -29,6 +33,8 @@ RUN apt-get update --fix-missing \
     apt-transport-https \
     curl \
     cuda-10-1 \
+    libcublas10=10.2.1.243-1 \
+    libcublas-dev=10.2.1.243-1 \
     libcudnn7-dev=7.6.5.32-1+cuda10.1 \
     libnvinfer6=6.0.1-1+cuda10.1 \
     libnvinfer-dev=6.0.1-1+cuda10.1 \
