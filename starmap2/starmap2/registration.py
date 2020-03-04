@@ -37,7 +37,7 @@ def myshift(img, shift):
     return result
 
 
-def register(data, xy_depth, rnd_base, chn_base, upsample_factor):
+def register(data, xy_depth, rnd_base, chn_base, upsample_factor=1):
     return data.map_overlap(register_chunk,
                             depth=(0, 0, 0, xy_depth, xy_depth),
                             dtype=data.dtype,
