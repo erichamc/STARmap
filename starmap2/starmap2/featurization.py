@@ -12,7 +12,9 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
-    data_overlapping_chunks = da.overlap.overlap(data, depth={3: xy_depth, 4: xy_depth}, boundary={2: 0, 3: 0})
+    depth = {3: xy_depth, 4: xy_depth}
+    boundary = {3: 'reflect', 4: 'reflect'}
+    data_overlapping_chunks = da.overlap.overlap(data, depth=depth, boundary=boundary)
 
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
@@ -24,6 +26,7 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
     # information is not specified, a single computation will be done (which could be expensive) at this point
     # to infer the metadata.
     # This empty dataframe has the index, column, and type information we expect in the computation.
+
     columns = ['z', 'y', 'x', 'mass', 'chn_detected']
     for rnd in range(data.shape[0]):
         for chn in range(data.shape[1]):
