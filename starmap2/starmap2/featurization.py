@@ -7,10 +7,14 @@ from scipy import stats
 import trackpy as tp
 
 
-def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
+def extract_features(data_dct, rounds, rnd_base, xy_size=1024, xy_depth=10, minmass=100, crop=(1, 3, 3)):
+    data = da.stack([data_dct[rnd] for rnd in rounds])
+
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
+
+    data = data.rechunk((-1, -1, -1, xy_size, xy_size))
 
     depth = {3: xy_depth, 4: xy_depth}
     boundary = {3: 'reflect', 4: 'reflect'}
@@ -32,14 +36,10 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
         for chn in range(data.shape[1]):
             for suffix in ['signal', 'variance']:
                 columns.append(f'R{rnd}_C{chn}_{suffix}')
-    columns.append('chn_max')
-    columns.append('chn_significant')
 
     # The dtypes are float64, except for a small number of columns
     df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
     df_meta = df_meta.astype({'chn_detected': np.int64})
-    df_meta = df_meta.astype({'chn_max': str})
-    df_meta = df_meta.astype({'chn_significant': str})
     df_meta.index.name = 'feature'
 
     return dd.from_delayed(dfs, meta=df_meta)
@@ -96,8 +96,6 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
             bg_var[rnd, chn] = sigma_clip**2
             columns.append('R%d_C%d_signal' % (rnd, chn))
             columns.append('R%d_C%d_variance' % (rnd, chn))
-    columns.append('chn_max')
-    columns.append('chn_significant')
 
     # Calculate the signal flux and background variance for each detection.
     # This creates a dataframe with signal and bg_var columns for each row x channel.
@@ -109,11 +107,7 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         end = start + crop
 
         flux_list_row = [row.Index]
-        chn_max_str = ''
-        chn_significant_str = ''
         for rnd in range(data.shape[0]):
-            ratio_max = -1
-            chn_max = -1
             for chn in range(data.shape[1]):
                 feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
                 feature_pixels = feature_pixels[feature_pixels != 0]
@@ -121,23 +115,19 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
                 if num_pixels > 0:
                     feature_flux = feature_pixels.sum().astype(np.float64) - num_pixels * bg_mean[rnd, chn]
                     feature_bg_var = num_pixels * bg_var[rnd, chn]
-                    ratio = feature_flux / np.sqrt(feature_bg_var)
-                    if ratio > ratio_max:
-                        ratio_max = ratio
-                        chn_max = chn
                 else:
                     feature_flux = 0
                     feature_bg_var = 0
 
                 flux_list_row.extend([feature_flux, feature_bg_var])
-            chn_max_str += str(chn_max) if chn_max >= 0 else '?'
-            chn_significant_str += '1' if ratio_max > 1.5 else '0'
-        flux_list_row.append(chn_max_str)
-        flux_list_row.append(chn_significant_str)
-
         flux_list.append(flux_list_row)
 
-    df_flux = pd.DataFrame(flux_list, columns=columns).set_index('feature')
+    if flux_list:
+        df_flux = pd.DataFrame(flux_list, columns=columns).set_index('feature')
+    else:
+        df_flux = pd.DataFrame(columns=columns, dtype=np.float64)
+        df_flux = df_flux.astype({'feature': np.int64})
+        df_flux = df_flux.set_index('feature')
 
     # Add in the zyx offsets of this chunk, as well as removing overlap depth.
     if offsets is not None:
