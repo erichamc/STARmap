@@ -1,9 +1,12 @@
 """Registration library."""
 import logging
 
-#import cupy.fft
+# import cupy.fft
+# from scipy import fft
+from numpy import fft
+
+import dask.array as da
 import numpy as np
-from numpy import fft  # from scipy import fft
 import pandas as pd
 from skimage import feature
 
@@ -37,13 +40,27 @@ def myshift(img, shift):
     return result
 
 
-def register(data, xy_depth, rnd_base, chn_base, upsample_factor=1):
-    return data.map_overlap(register_chunk,
-                            depth=(0, 0, 0, xy_depth, xy_depth),
-                            dtype=data.dtype,
-                            rnd_base=rnd_base,
-                            chn_base=chn_base,
-                            upsample_factor=upsample_factor)
+def register(data, rounds, xy_depth, rnd_base, chn_base, upsample_factor=1):
+    # Below, the data will be stacked together, so all round information can be lost. (TODO: Use xarray)
+    # Rounds do not need to be in a specific order, so we need to lookup the round in our list.
+    rounds = list(rounds)
+    rnd_base = rounds.index(rnd_base)
+
+    # Each round is a slightly different size, depending on how well the microscrope was
+    # aligned and how each round was stitched.  First thing is to stack data across rounds,
+    # trimming to make each round the same shape.
+    shape_min = np.min([data[rnd].shape[1:] for rnd in rounds], axis=0)
+    slices = (slice(None), slice(shape_min[0]), slice(shape_min[1]), slice(shape_min[2]))
+    data_stack = da.stack([data[rnd][slices] for rnd in rounds])
+    data_reg_stack = data_stack.map_overlap(register_chunk,
+                                            depth=(0, 0, 0, xy_depth, xy_depth),
+                                            dtype=data_stack.dtype,
+                                            rnd_base=rounds.index(rnd_base),
+                                            chn_base=chn_base,
+                                            upsample_factor=upsample_factor)
+
+    # Put the data back into dictionary form, using the round numbers/ordering passed in.
+    return {rnd: data_reg_rnd for rnd, data_reg_rnd in zip(rounds, data_reg_stack)}
 
 
 def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
