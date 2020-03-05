@@ -127,7 +127,8 @@ class CvWriter(DataWriter):
             raise StorageError('CvWriter xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
 
-        io.rmtree(path, ignore_errors=True)
+        if io.exists(path):
+            io.rmtree(path, ignore_errors=True)
         io.makedirs(path)
 
         quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
