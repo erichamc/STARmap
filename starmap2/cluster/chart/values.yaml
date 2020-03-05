@@ -54,10 +54,10 @@ worker_cpu:
   resources:
     limits:
       cpu: 6
-      memory: 36G
+      memory: 48G
     requests:
       cpu: 6
-      memory: 36G
+      memory: 48G
   tolerations: []
   nodeSelector:
     worker: standard
@@ -77,10 +77,10 @@ worker_cpu_singlethread:
   resources:
     limits:
       cpu: 1
-      memory: 6G
+      memory: 8G
     requests:
       cpu: 1
-      memory: 6G
+      memory: 8G
   tolerations: []
   nodeSelector:
     worker: standard
