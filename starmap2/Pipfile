@@ -15,6 +15,8 @@ rope = "*"
 yapf = "*"
 v = {editable = true,version = "*"}
 google-cloud-container = "==0.4.0"
+lz4 = "==3.0.2"
+tornado = "==6.0.3"
 
 [packages]
 starmap2 = {editable = true,path = "."}

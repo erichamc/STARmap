@@ -175,6 +175,7 @@ RUN conda install --yes -c conda-forge \
     pyarrow===0.16.0 \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
+    tornado==6.0.3 \
     trackpy==0.4.2 \
     zarr==2.4.0
 
