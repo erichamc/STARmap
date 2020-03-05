@@ -17,12 +17,12 @@ scheduler:
   serviceType: "LoadBalancer"
   servicePort: 8786
   resources: {}
-    # limits:
-    #   cpu: 2
-    #   memory: 12G
-    # requests:
-    #   cpu: 2
-    #   memory: 12G
+    limits:
+      cpu: 2
+      memory: 12G
+    requests:
+      cpu: 2
+      memory: 12G
   tolerations: []
   nodeSelector:
     worker: default
@@ -77,10 +77,10 @@ worker_cpu_singlethread:
   resources:
     limits:
       cpu: 1
-      memory: 8G
+      memory: 16G
     requests:
       cpu: 1
-      memory: 8G
+      memory: 16G
   tolerations: []
   nodeSelector:
     worker: standard

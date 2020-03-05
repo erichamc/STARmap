@@ -40,7 +40,7 @@ def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
             'labels': {
                 'worker': 'standard',
             },
-            'machine_type': 'n2-highmem-32',
+            'machine_type': 'n2-highmem-16',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'preemptible': True,
             'disk_size_gb': 50,
