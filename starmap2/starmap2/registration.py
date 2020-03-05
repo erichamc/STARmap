@@ -40,7 +40,7 @@ def myshift(img, shift):
     return result
 
 
-def register(data, rounds, xy_depth, rnd_base, chn_base, upsample_factor=1):
+def register(data, rounds, rnd_base, chn_base, xy_depth, upsample_factor=1):
     # Below, the data will be stacked together, so all round information can be lost. (TODO: Use xarray)
     # Rounds do not need to be in a specific order, so we need to lookup the round in our list.
     rounds = list(rounds)
