@@ -42,6 +42,7 @@ setuptools.setup(
         'tensorflow-gpu==2.1.0',
         'tifffile==2020.2.16',
         'tinybrain==0.1.1',
+        'tornado==5.1.1',
         'trackpy==0.4.2',
         'zarr==2.4.0',
     ],
