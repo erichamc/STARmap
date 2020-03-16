@@ -44,6 +44,7 @@ setuptools.setup(
         'tinybrain==0.1.1',
         'tornado==5.1.1',
         'trackpy==0.4.2',
+        'xarray==0.15.0',
         'zarr==2.4.0',
     ],
 )
