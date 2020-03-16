@@ -8,6 +8,7 @@ import dask
 import dask.array as da
 import numpy as np
 from skimage import transform
+import xarray as xr
 import zarr
 
 from starmap2 import io
@@ -28,8 +29,12 @@ class StorageError(Exception):
     pass
 
 
-def read_psfs(data_dir):
-    return np.stack([io_lib.read_tiff(io.join(data_dir, 'psf', f)) for f in FIJI_PSF_FILE_LIST])
+def read_psfs(data_dir, subdir, wavelengths_nm=None):
+    fname = io.join(data_dir, 'psf', subdir, 'data.zarr')
+    psfs = xr.open_zarr(fname).psf
+    if wavelengths_nm:
+        psfs = psfs.sel(wavelength_nm=wavelengths_nm)
+    return psfs.values
 
 
 def dataset_path(data_dir, dataset, stage, rnd=None, chn=None, fov=None):
