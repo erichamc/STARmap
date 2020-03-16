@@ -11,7 +11,7 @@ import numpy as np
 # https://github.com/hammerlab/flowdec/issues/29
 
 #ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='2357').initialize()
-ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3).initialize()
+ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
 def deconvolve_dataset(data, psfs, iters):
