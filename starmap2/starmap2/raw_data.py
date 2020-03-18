@@ -104,13 +104,12 @@ def read_channel(filename, chn, shape, dtype):
 def ims_metadata(data_dir, dataset, round_name):
     """Returns resolution, shape, num_channels and dtype for a round."""
     prefix = round_prefix(data_dir, dataset, round_name)
-    # Not sure how many 0's are in the filename.
-    pattern = prefix + '_F0*.ims'
-    filenames = [f for f in io.glob(pattern) if re.search(r'F0+\.ims$', f)]
-    if len(filenames) != 1:
-        raise RawDataError('Was not able to locate first FOV from %s:\n%s' % (pattern, filenames))
+    pattern = prefix + '_F*.ims'
+    filenames = io.glob(pattern)
+    if not filenames:
+        raise RawDataError('Was not able to locate FOV from %s' % pattern)
 
-    match = re.search(r'_F(?P<fov>0+)\.ims', filenames[0])
+    match = re.search(r'_F(?P<fov>\d+)\.ims', filenames[0])
     fov_len = len(match.group('fov'))
 
     with io.fopen(filenames[0], 'rb') as afile:
