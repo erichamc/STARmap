@@ -35,7 +35,13 @@ def deconvolve_round(data, psfs, iters, tophat_selem=None):
         raise DeconvolveError('Got different # channels for psf (%d) and data (%d)' % (psfs.shape[0], data.shape[0]))
 
     # No depth in channel or z directions
-    depth = (0, 0) + tuple((psfs.shape[2] // 2, psfs.shape[3] // 2))
+    depth_y = psfs.shape[2] // 2
+    depth_x = psfs.shape[3] // 2
+    if tophat_selem is not None:
+        # Note that selem has 3-d shape: no channel dimensions
+        depth_y += tophat_selem.shape[1] // 2
+        depth_x += tophat_selem.shape[2] // 2
+    depth = (0, 0, depth_y, depth_x)
     logger.info('deconvolve map_overlap depth=%s', depth)
     return data.map_overlap(deconvolve_chunk,
                             depth=depth,
