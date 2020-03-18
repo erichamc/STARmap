@@ -36,6 +36,7 @@ setuptools.setup(
         'numpy==1.18.1',
         'pandas==1.0.1',
         'pyarrow==0.16.0',
+        'pygorpho==0.6.0',
         'scikit-image==0.16.2',
         'scipy==1.4.1',
         'tables==3.6.1',

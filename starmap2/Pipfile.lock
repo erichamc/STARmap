@@ -1211,6 +1211,20 @@
             ],
             "version": "==2.20"
         },
+        "pygorpho": {
+            "hashes": [
+                "sha256:0fe82ceefe9697e7671e561e521a376d1c206bf1c90cc4b5aac35ac413ff5bf8",
+                "sha256:17e1e1681097d87e75fce59b83f22b8b3b03baf10bba3f2af21f2571d5a8c1e9",
+                "sha256:363fe9acb2440b73ef98137199a88fc0cab36a448e23153826e92243ed69599d",
+                "sha256:5274413cc03012b0f00563d881de9d2436aa38f819cf920c24e93ac58ff7d5e4",
+                "sha256:6d165d755051292567b0e35ec9ee2e87368892e85560ff639a027eff12fc11ae",
+                "sha256:7dbafcd93aed645b1158e109209dd001db76f358ace4a842a1d968f3b8c28b5b",
+                "sha256:a72684896ea1d8237019d9f51490ddbbf9ae0b35a7a3f1bdf75caf2fd2d0a0e1",
+                "sha256:acdcfa322566d3c5c343c8b5da526c9eb51c3deb13ccc5300e84613fda38a6cd",
+                "sha256:e789dde090343cc451b9645ab154f6647e23d0904515f420c5bc6d100b9dd03a"
+            ],
+            "version": "==0.6.0"
+        },
         "pylru": {
             "hashes": [
                 "sha256:492f934bb98dc6c8b2370c02c95c65516ddc08c8f64d27f70087eb038621d297"
@@ -1334,6 +1348,13 @@
                 "sha256:921a37e2aefc64145e7b73d50c71bb4f26f46e4c9f414dc648c6245ff92cf7db"
             ],
             "version": "==0.3.3"
+        },
+        "scikit-build": {
+            "hashes": [
+                "sha256:7342017cc82dd6178e3b19377389b8a8d1f8b429d9cdb315cfb1094e34a0f526",
+                "sha256:e343cd0f012e4cc282132324223a15e6bae23c77f9c3e7f3b3b067a0db08d3b2"
+            ],
+            "version": "==0.10.0"
         },
         "scikit-image": {
             "hashes": [
