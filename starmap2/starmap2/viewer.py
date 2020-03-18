@@ -13,6 +13,10 @@ from . import storage
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
 
 
+class ViewerError(Exception):
+    """Error occurred when creating viewer information."""
+
+
 class Shader(Enum):
     """Defines supported shader types."""
     NONE = 0
@@ -21,15 +25,26 @@ class Shader(Enum):
     SINGLE_CHANNEL = 3
 
 
-def display_link(viewer_url, data_server, dataset, stage, rnds=None):
+class ControlType(Enum):
+    NONE = 0
+    MIN_MAX = 1
+    BRIGHTNESS_CONTRAST = 2
+
+
+def display_link(viewer_url, data_server, dataset, stages, rnds=None, control_type=ControlType.BRIGHTNESS_CONTRAST):
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
-    url = get_url(viewer_url, data_server, dataset, stage, rnds)
-    display(HTML(f'<a href="{url}" target="_blank">{stage}</a><br>'))
+    url = get_url(viewer_url, data_server, dataset, stages, rnds, control_type)
+    display(HTML(f'<a href="{url}" target="_blank">link</a><br>'))
 
 
-def get_url(viewer_url, data_server, dataset, stage, rnds=None):
-    layer_configs = get_layer_config_stage(data_server, dataset, stage, rnds)
-    payload = create_payload(layer_configs)
+def get_url(viewer_url, data_server, dataset, stages, rnds=None, control_type=ControlType.BRIGHTNESS_CONTRAST):
+    layer_configs = []
+    layout_list = []
+    for stage in stages:
+        config = get_layer_config_stage(data_server, dataset, stage, rnds)
+        layer_configs.extend(config)
+        layout_list.append({'layers': [c['name'] for c in config], 'type': 'viewer', 'layout': 'xy'})
+    payload = create_payload(layer_configs, layout_list, control_type)
     url = '%s/#!%s' % (viewer_url, payload)
     return url
 
@@ -58,7 +73,7 @@ def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
     return {'name': name, 'path': path, 'shader': shader}
 
 
-def create_payload(layers, store='cv'):
+def create_payload(layers, layout_list, control_type, store='cv'):
     """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
     layer_config_list = []
     for layer in layers:
@@ -85,44 +100,48 @@ def create_payload(layers, store='cv'):
         with io.fopen(f'{path}/stats.json', 'r') as stats_file:
             stats = json.load(stats_file)
 
-        layer_config = {'name': layer['name'], 'source': source, 'type': image_type}
+        layer_config = {'name': layer['name'], 'source': source, 'type': image_type, 'opacity': 1}
 
-        quantile_20 = stats['quantile_20']
-        bound_list = list(zip(quantile_20[1], quantile_20[20]))  # Per channel min and max
+        if control_type != ControlType.NONE:
+            quantiles = stats['quantiles']
+            arr_min = stats['min']
+            arr_max = stats['max']
 
-        if shader_type == Shader.COLORMAP_JET:
-            layer_config['shader'] = create_colormap_jet_shader(bound_list, shader_scale)
-        elif shader_type == Shader.MULTI_CHANNEL:
-            layer_config['shader'] = create_shader(bound_list, dtype_name, colors=COLORS)
-        elif shader_type == Shader.SINGLE_CHANNEL:
-            layer_config['shader'] = create_shader(bound_list, dtype_name, colors=['grey'])
+            if shader_type == Shader.COLORMAP_JET:
+                layer_config['shader'] = create_colormap_jet_shader(arr_min, arr_max, shader_scale)
+            elif shader_type == Shader.MULTI_CHANNEL:
+                layer_config['shader'] = create_shader(arr_min, arr_max, quantiles, dtype_name, COLORS, control_type)
+            elif shader_type == Shader.SINGLE_CHANNEL:
+                layer_config['shader'] = create_shader(arr_min, arr_max, quantiles, dtype_name, ['grey'], control_type)
 
         layer_config_list.append(layer_config)
 
-    config = {'layers': layer_config_list, 'layout': 'xy'}
+    config = {'layers': layer_config_list, 'layout': {'type': 'row', 'children': layout_list}}
     config_str = json.dumps(config, ensure_ascii=True)
     payload = parse.quote(config_str)
     return payload
 
 
-def create_colormap_jet_shader(bound_list, scale):
+def create_colormap_jet_shader(lo, hi, scale):
     """Create fragment shader code for rendering single-channel images with colorjet mapping."""
-    low = bound_list[0][0]
-    high = bound_list[0][1]
     return f"""
 void main () {{
-  float norm = (float(getDataValue().value) - {low:.2f}) / {high:.2f};
+  float norm = (float(getDataValue().value) - {lo:.2f}) / {hi:.2f};
   emitRGB(colormapJet(norm) / {scale:.2f});
 }}
 """
 
 
-def create_shader(bound_list, dtype_name, colors):
+def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
+    if len(arr_min) != len(arr_max) or len(arr_min) != len(quantiles[0]):
+        raise ViewerError('Incorrect sizes for min/max/quantiles arrays: %d/%d/%d' % (len(arr_min), len(arr_max),
+                                                                                      (len(quantiles[0]))))
+
     controls = []
     calculations = ['vec3 zeros = vec3(0., 0., 0.);']
     sums = []
@@ -132,20 +151,41 @@ def create_shader(bound_list, dtype_name, colors):
     else:  # 'uint8', 'uint16', 'uint32', or 'uint64' are in structs with a .value member.
         suffix = '.value'
 
-    # Length of the following is the shorter of bound_list and colors.
-    for chan, (bounds, color) in enumerate(zip(bound_list, colors)):
-        lower, upper = bounds
-        span = upper - lower
-        controls.extend([
-            f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol float brightness{chan} slider(default=0, min=-1.5, max=1.5, step=0.01)',
-            f'#uicontrol float contrast{chan} slider(default=1.7, min=-5, max=5, step=0.1)',
-        ])
-        calculations.extend([
-            f'float norm{chan} = (float(getDataValue({chan}){suffix}) - {lower:.2f}) / {span:.2f};',
-            f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});',
-            f'val{chan} = max(val{chan}, zeros);'
-        ])
+    # Only display as many channels as there are colors
+    num_channels = min(len(colors), len(arr_min))
+    for chan in range(num_channels):
+        color = colors[chan]
+
+        chan_min = arr_min[chan]
+        chan_max = arr_max[chan]
+        span = chan_max - chan_min
+
+        min_default = int(quantiles[3][chan])
+        max_default = int(quantiles[99][chan])
+
+        controls.append(f'#uicontrol vec3 color{chan} color(default="{color}")')
+
+        if control_type == ControlType.MIN_MAX:
+            controls.extend([
+                f'#uicontrol int minimum{chan} slider(default={min_default}, min={chan_min}, max={chan_max}, step=1)',
+                f'#uicontrol int maximum{chan} slider(default={max_default}, min={chan_min}, max={chan_max}, step=1)',
+            ])
+            calculations.extend([
+                f'float norm{chan} = float(int(getDataValue({chan}){suffix}) - minimum{chan}) / float(maximum{chan} - minimum{chan});',
+                f'vec3 val{chan} = color{chan} * norm{chan};',
+            ])
+        elif control_type == ControlType.BRIGHTNESS_CONTRAST:
+            controls.extend([
+                f'#uicontrol float brightness{chan} slider(default=0, min=-1.5, max=1.5, step=0.001)',
+                f'#uicontrol float contrast{chan} slider(default=1.7, min=-10, max=10, step=0.1)',
+            ])
+            calculations.extend([
+                f'float norm{chan} = (float(getDataValue({chan}){suffix}) - {chan_min:.2f}) / {span:.2f};',
+                f'vec3 val{chan} = color{chan} * (norm{chan} + brightness{chan}) * exp(contrast{chan});',
+            ])
+
+        # Do not let values go negative, otherwise adding to other rounds goes awry.
+        calculations.append(f'val{chan} = max(val{chan}, zeros);')
         sums.append(f'val{chan}')
     controls = '\n'.join(controls)
     calculations = '\n  '.join(calculations)

@@ -136,8 +136,7 @@ class CvWriter(DataWriter):
             io.rmtree(path, ignore_errors=True)
         io.makedirs(path)
 
-        quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
-        tasks.append(dask.delayed(write_stats)(path, quantile_20))
+        tasks.append(calc_and_write_stats(arr, path))
 
         if io.is_local(path):
             cv_path = 'file://' + path
@@ -315,14 +314,7 @@ class ZarrN5Writer(DataWriter):
             raise StorageError('ZarrN5Writer xpecting 4 dimensions (czyx), got shape=%s' % arr.shape)
         tasks = []
 
-        # Write statisics per channel for display purposes.  Note that distributed quantile functions
-        # are only approximate.
-        # The da.percentile function doesn't allow multi-dimensional arrays or using an axis parameter,
-        # so a ravel is needed within a loop over channel.  The '.T' (transpose) at the end means
-        # the result has the same form as:
-        # quantile_20 = np.percentile(arr, range(0, 101, 5), axis=(1,2,3))
-        quantile_20 = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 5)) for arr_chn in arr).T
-        tasks.append(dask.delayed(write_stats)(path, quantile_20))
+        tasks.append(calc_and_write_stats(arr, path))
 
         arr = arr.rechunk(self.tile_size)
 
@@ -359,9 +351,22 @@ def write_zarr_n5_attributes(path, attributes):
         json.dump(attributes, attr_file, indent=4)
 
 
-def write_stats(path, quantile_20):
+def calc_and_write_stats(arr, path):
+    # Write statisics per channel for display purposes.  Note that distributed quantile functions
+    # are only approximate.
+    # The da.percentile function doesn't allow multi-dimensional arrays or using an axis parameter,
+    # so a ravel is needed within a loop over channel.  The '.T' (transpose) at the end means
+    # the result has the same form as:
+    # quantile = np.percentile(arr, range(0, 101, 1), axis=(1,2,3))
+    quantiles = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 1)) for arr_chn in arr).T
+    arr_min = np.amin(arr, axis=(1, 2, 3))
+    arr_max = np.amax(arr, axis=(1, 2, 3))
+    return dask.delayed(write_stats)(path, quantiles, arr_min, arr_max)
+
+
+def write_stats(path, quantiles, chn_min, chn_max):
     io.makedirs(path, exist_ok=True)
-    stats = {'quantile_20': quantile_20.tolist()}
+    stats = {'quantiles': quantiles.tolist(), 'min': chn_min.tolist(), 'max': chn_max.tolist()}
     with io.fopen(os.path.join(path, 'stats.json'), 'w') as stats_file:
         json.dump(stats, stats_file, indent=4)
 
