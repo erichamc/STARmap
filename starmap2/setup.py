@@ -19,9 +19,10 @@ setuptools.setup(
     # NOTE: Should be kept in sync with Dockerfile
     install_requires=[
         'cloudpickle==1.2.2',
-        'cloud-volume==1.6.0',
+        'cloud-volume==1.9.0',
+        'cupy==7.2.0',
         'cython==0.29.14',
-        'dask[complete]==2.11.0',
+        'dask[complete]==2.12.0',
         'dask_image==0.2.0',
         'edt==2.0.0',
         'flowdec[tf_gpu]==1.1.0',
@@ -34,7 +35,7 @@ setuptools.setup(
         'mpi4py==3.0.3',
         'numba==0.48.0',
         'numpy==1.18.1',
-        'pandas==1.0.1',
+        'pandas==1.0.3',
         'pyarrow==0.16.0',
         'pygorpho==0.6.0',
         'scikit-image==0.16.2',

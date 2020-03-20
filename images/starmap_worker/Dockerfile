@@ -77,8 +77,9 @@ RUN conda install --yes -c conda-forge \
     lz4==3.0.2 \
     nomkl==3.0 \
     numpy==1.18.1 \
-    pandas==1.0.1 \
+    pandas==1.0.3 \
     cloudpickle==1.2.2 \
+    cupy==7.2.0 \
     cython==0.29.14 \
     dask-image==0.2.0 \
     fsspec==0.6.2 \
@@ -89,12 +90,12 @@ RUN conda install --yes -c conda-forge \
     pyarrow===0.16.0 \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
-    tornado==6.0.3 \
+    tornado==5.1.1 \
     trackpy==0.4.2 \
     zarr==2.4.0
 
 RUN conda install --yes -c conda-forge \
-    dask==2.11.0
+    dask==2.12.0
 
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
@@ -115,7 +116,7 @@ RUN pip install \
     tinybrain==0.1.1
 
 RUN pip install \
-    cloud-volume==1.6.0
+    cloud-volume==1.9.0
 
 COPY starmap2 /starmap2/
 RUN pip install /starmap2
