@@ -55,7 +55,7 @@ def register(data, rounds, rnd_base, chn_base, xy_depth, upsample_factor=1):
     data_reg_stack = data_stack.map_overlap(register_chunk,
                                             depth=(0, 0, 0, xy_depth, xy_depth),
                                             dtype=data_stack.dtype,
-                                            rnd_base=rounds.index(rnd_base),
+                                            rnd_base=rnd_base,
                                             chn_base=chn_base,
                                             upsample_factor=upsample_factor)
 
@@ -67,15 +67,17 @@ def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
     """Perform full registration across rounds, and then across channels.
 
     - Initial image preprocessing
-    - Registers subequent rounds to round 0, separately for each channel
-    - Sums within channel, and registers channels to channel `chn_base`
+    - Registers subequent rounds to round rnd_base, separately for each channel
+    - Sums within channel, and registers channels to channel chn_base
 
     Args:
-        data: array of shape (rounds, channels, z, y, x)
+        chunk: array of shape (rounds, channels, z, y, x)
+        rnd_base: index of round to use as base to register all other rounds against
         chn_base: index of channel to use as base to register all other channels against
+        upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
 
     Returns:
-        Registration offsets per-channel and per-roudn, along with fully registered data
+        Fully registered data
     """
     # TODO: equalize?
     if chunk.ndim != 5:
@@ -91,7 +93,7 @@ def chn_reg(data, rnd_base, upsample_factor):
     """Register all the rounds to round rnd_base, calculating each channel independently."""
     data_list = []
     data_shifted = np.empty_like(data)
-    data_shifted[rnd_base] = data[rnd_base]  # Register everything against round 0
+    data_shifted[rnd_base] = data[rnd_base]
 
     for chn in range(data.shape[1]):
         data_fft_base = registration_fft(data[rnd_base][chn])
