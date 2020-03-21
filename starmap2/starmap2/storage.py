@@ -56,7 +56,7 @@ def get_rounds(data_dir, dataset, stage):
         if not match:
             raise StorageError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
         rounds.append(int(match.group('rnd')))
-    return rounds
+    return sorted(rounds)
 
 
 def raw_to_tiff(data_dir, dataset, round_names_dct):
