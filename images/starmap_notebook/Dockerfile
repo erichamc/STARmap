@@ -185,6 +185,7 @@ RUN conda install --yes -c conda-forge \
 
 RUN pip install \
     edt==2.0.0 \
+    fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
     imagecodecs==2020.2.18 \
     mahotas==1.4.9 \

@@ -16,7 +16,11 @@ def test_deconvolve_chunk():
 def test_deconvolve_chunk_tophat():
     chunk = np.zeros((2, 8, 8, 8))
     psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_chunk(chunk, psf, iters=2, tophat_selem=deconvolve.ellipsoid(1, 1, 1))
+    actual = deconvolve.deconvolve_chunk(chunk,
+                                         psf,
+                                         iters=2,
+                                         tophat_selem=deconvolve.ellipsoid(1, 1, 1),
+                                         filter_sigma=1)
     np.testing.assert_array_equal(actual, chunk)
 
 
@@ -30,7 +34,11 @@ def test_deconvolve_round():
 def test_deconvolve_round_tophat():
     chunk = da.zeros((2, 8, 8, 8))
     psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_round(chunk, psf, iters=2, tophat_selem=deconvolve.ellipsoid(1, 1, 1))
+    actual = deconvolve.deconvolve_round(chunk,
+                                         psf,
+                                         iters=2,
+                                         tophat_selem=deconvolve.ellipsoid(1, 1, 1),
+                                         filter_sigma=1)
     np.testing.assert_array_equal(actual, chunk)
 
 
