@@ -197,6 +197,9 @@ RUN pip install \
 RUN pip install \
     cloud-volume==1.9.0
 
+RUN pip install \
+    git+git://github.com/mritools/cupyimg.git@7318e9d56fffa690abacca5548ef5a820e84c2ab#egg=cupyimg
+
 RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@1.0.1
 
 RUN conda clean -tipsy \

@@ -22,6 +22,7 @@ ipympl = "*"
 
 [packages]
 starmap2 = {editable = true,path = "."}
+cupyimg = {git = "git://github.com/mritools/cupyimg.git",ref = "7318e9d56fffa690abacca5548ef5a820e84c2ab"}
 
 [requires]
 python_version = "3.7"

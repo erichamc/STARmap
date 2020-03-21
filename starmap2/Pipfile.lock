@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "59d9a3d6ee00a1bb22e268934ab2e582f037991b1fb498919a2f7d088448e7fe"
+            "sha256": "52a07917525bc3afe8567528c7c23ffde02a1a1a15e64ab7da7e02674f6c0e21"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -229,6 +229,10 @@
                 "sha256:add9edf3f3fc655fa547f3a2a9e23ab670cc2971ead17cb53142dfe5266a3342"
             ],
             "version": "==7.2.0"
+        },
+        "cupyimg": {
+            "git": "git://github.com/mritools/cupyimg.git",
+            "ref": "7318e9d56fffa690abacca5548ef5a820e84c2ab"
         },
         "cycler": {
             "hashes": [

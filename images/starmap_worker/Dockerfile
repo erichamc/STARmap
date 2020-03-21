@@ -118,6 +118,9 @@ RUN pip install \
 RUN pip install \
     cloud-volume==1.9.0
 
+RUN pip install \
+    git+git://github.com/mritools/cupyimg.git@7318e9d56fffa690abacca5548ef5a820e84c2ab#egg=cupyimg
+
 COPY starmap2 /starmap2/
 RUN pip install /starmap2
 
