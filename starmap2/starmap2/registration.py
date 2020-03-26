@@ -1,14 +1,13 @@
 """Registration library."""
-import logging
-
-# import cupy.fft
-# from scipy import fft
-from numpy import fft
-
-import dask.array as da
 import numpy as np
 import pandas as pd
+# TODO: Use scipy.fft or cupy.fft?
+from numpy import fft
 from skimage import feature
+
+
+class RegistrationError(Exception):
+    """Error occurred during StarMap registration procedure."""
 
 
 def registration_fft(arr):
@@ -16,51 +15,40 @@ def registration_fft(arr):
     return fft.fftn(arr)
 
 
-def myshift(img, shift):
+def nd_shift(img, shift, cval=0):
+    # ndimage sub-pixel registration is super duper slow.
+    # return ndimage.shift(img, shift, cval=cval)
     shift = np.round(shift).astype(np.int)
     result = np.roll(img, shift, axis=(0, 1, 2))
     shift_z = shift[0]
     if shift_z > 0:
-        result[:shift_z] = 0
+        result[:shift_z] = cval
     elif shift_z < 0:
-        result[shift_z:] = 0
+        result[shift_z:] = cval
 
     shift_y = shift[1]
     if shift_y > 0:
-        result[:, :shift_y] = 0
+        result[:, :shift_y] = cval
     elif shift_y < 0:
-        result[:, shift_y:] = 0
+        result[:, shift_y:] = cval
 
     shift_x = shift[2]
     if shift_x > 0:
-        result[:, :, :shift_x] = 0
+        result[:, :, :shift_x] = cval
     elif shift_x < 0:
-        result[:, :, shift_x:] = 0
+        result[:, :, shift_x:] = cval
 
     return result
 
 
-def register(data, rounds, rnd_base, chn_base, xy_depth, upsample_factor=1):
-    # Below, the data will be stacked together, so all round information can be lost. (TODO: Use xarray)
-    # Rounds do not need to be in a specific order, so we need to lookup the round in our list.
-    rounds = list(rounds)
-    rnd_base = rounds.index(rnd_base)
-
-    # Each round is a slightly different size, depending on how well the microscrope was
-    # aligned and how each round was stitched.  First thing is to stack data across rounds,
-    # trimming to make each round the same shape.
-    shape_min = np.min([data[rnd].shape[1:] for rnd in rounds], axis=0)
-    slices = (slice(None), slice(shape_min[0]), slice(shape_min[1]), slice(shape_min[2]))
-    data_stack = da.stack([data[rnd][slices] for rnd in rounds])
-    data_reg_stack = data_stack.map_overlap(register_chunk,
-                                            depth=(0, 0, 0, xy_depth, xy_depth),
-                                            dtype=data_stack.dtype,
-                                            rnd_base=rnd_base,
-                                            chn_base=chn_base,
-                                            upsample_factor=upsample_factor)
-
-    # Put the data back into dictionary form, using the round numbers/ordering passed in.
-    return {rnd: data_reg_rnd for rnd, data_reg_rnd in zip(rounds, data_reg_stack)}
+def register(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
+    data = data.rechunk({0: -1, 1: -1})
+    return data.map_overlap(register_chunk,
+                            depth=(0, 0, 0, xy_depth, xy_depth),
+                            dtype=data.dtype,
+                            rnd_base=rnd_base,
+                            chn_base=chn_base,
+                            upsample_factor=upsample_factor)
 
 
 def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
@@ -84,7 +72,22 @@ def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
         raise ValueError('Registration works on 5-d chunks (round, channel, z, y, x), but shape given is %s' %
                          chunk.shape)
 
-    df_chn, data_chn_shifted = chn_reg(chunk, rnd_base, upsample_factor)
+    df_chn, data_chn_shifted, shift_limits = chn_reg(chunk, rnd_base, upsample_factor)
+
+    # Round limits to integers, rounding away from zero.
+    shift_limits = (np.sign(shift_limits) * np.ceil(np.abs(shift_limits))).astype(np.int)
+
+    slice_z = slice(shift_limits[0, 0], data_chn_shifted.shape[2] + shift_limits[1, 0])
+    slice_y = slice(shift_limits[0, 1], data_chn_shifted.shape[3] + shift_limits[1, 1])
+    slice_x = slice(shift_limits[0, 2], data_chn_shifted.shape[4] + shift_limits[1, 2])
+    data_chn_shifted = data_chn_shifted[:, :, slice_z, slice_y, slice_x]
+
+    num_nan = np.count_nonzero(np.isnan(data_chn_shifted))
+    if num_nan:
+        raise RegistrationError('Algorithm error: Shifted edges has failed.')
+
+    data_chn_shifted = data_chn_shifted.max(axis=0)
+
     df_rnd = rnd_reg(data_chn_shifted, chn_base, upsample_factor)
     return full_reg(chunk, df_chn, df_rnd)
 
@@ -94,6 +97,8 @@ def chn_reg(data, rnd_base, upsample_factor):
     data_list = []
     data_shifted = np.empty_like(data)
     data_shifted[rnd_base] = data[rnd_base]
+
+    shift_limits = np.zeros((2, 3))
 
     for chn in range(data.shape[1]):
         data_fft_base = registration_fft(data[rnd_base][chn])
@@ -105,11 +110,12 @@ def chn_reg(data, rnd_base, upsample_factor):
                                                                        data_fft,
                                                                        upsample_factor=upsample_factor,
                                                                        space='fourier')
-            data_shifted[rnd][chn] = myshift(data[rnd][chn], reg_shift)
+            data_shifted[rnd][chn] = nd_shift(data[rnd][chn], reg_shift, cval=np.nan)
             data_list.append((rnd, chn, reg_shift, error, diffphase))
+            shift_limits[0] = np.max([reg_shift, shift_limits[0]], axis=0)
+            shift_limits[1] = np.min([reg_shift, shift_limits[1]], axis=0)
     frame = pd.DataFrame(data_list, columns=['rnd', 'chn', 'reg_shift', 'error', 'diffphase'])
-    data_shifted = data_shifted.sum(axis=0)
-    return frame.set_index(['rnd', 'chn']), data_shifted
+    return frame.set_index(['rnd', 'chn']), data_shifted, shift_limits
 
 
 def rnd_reg(data_shifted, chn_base, upsample_factor):
@@ -139,11 +145,11 @@ def full_reg(data, df_chn, df_rnd):
     """Apply final calculated shifts to initial data array.
 
     Args:
-    - data: array of (round, channel, z, y, x)
-    - df_chn: dataframe with index (round, channel) containing 3-d translations in `reg_shift`
-      column of shape (3,)
-    - df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
-      column of shape (3,)
+        data: array of (round, channel, z, y, x)
+        df_chn: dataframe with index (round, channel) containing 3-d translations in `reg_shift`
+        column of shape (3,)
+        df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
+        column of shape (3,)
     """
     data_full = np.empty_like(data)
     for chn in range(data.shape[1]):
@@ -157,7 +163,7 @@ def full_reg(data, df_chn, df_rnd):
                 if shift_rnd is not None:
                     shift += shift_rnd
                 print('Shifting %s %s %s' % (rnd, chn, shift))
-                data_full[rnd][chn] = myshift(data[rnd][chn], shift)
+                data_full[rnd][chn] = nd_shift(data[rnd][chn], shift, cval=np.nan)
             else:
                 data_full[rnd][chn] = data[rnd][chn]
     return data_full
