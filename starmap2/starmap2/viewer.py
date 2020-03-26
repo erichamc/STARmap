@@ -138,9 +138,9 @@ def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type)
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-    if len(arr_min) != len(arr_max) or len(arr_min) != len(quantiles[0]):
-        raise ViewerError('Incorrect sizes for min/max/quantiles arrays: %d/%d/%d' % (len(arr_min), len(arr_max),
-                                                                                      (len(quantiles[0]))))
+    # if len(arr_min) != len(arr_max) or len(arr_min) != len(quantiles[0]):
+    #     raise ViewerError('Incorrect sizes for min/max/quantiles arrays: %d/%d/%d' % (len(arr_min), len(arr_max),
+    #                                                                                   (len(quantiles[0]))))
 
     controls = []
     calculations = ['vec3 zeros = vec3(0., 0., 0.);']
@@ -158,23 +158,22 @@ def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type)
 
         chan_min = arr_min[chan]
         chan_max = arr_max[chan]
-        span = chan_max - chan_min
-
-        min_default = int(quantiles[3][chan])
-        max_default = int(quantiles[99][chan])
 
         controls.append(f'#uicontrol vec3 color{chan} color(default="{color}")')
 
         if control_type == ControlType.MIN_MAX:
+            min_default = int(quantiles[3][chan])
+            max_default = int(quantiles[99][chan])
             controls.extend([
-                f'#uicontrol int minimum{chan} slider(default={min_default}, min={chan_min}, max={chan_max}, step=1)',
-                f'#uicontrol int maximum{chan} slider(default={max_default}, min={chan_min}, max={chan_max}, step=1)',
+                f'#uicontrol float minimum{chan} slider(default={min_default}, min={chan_min}, max={chan_max}, step=1)',
+                f'#uicontrol float maximum{chan} slider(default={max_default}, min={chan_min}, max={chan_max}, step=1)',
             ])
             calculations.extend([
-                f'float norm{chan} = float(int(getDataValue({chan}){suffix}) - minimum{chan}) / float(maximum{chan} - minimum{chan});',
+                f'float norm{chan} = (float(getDataValue({chan}){suffix}) - minimum{chan}) / float(maximum{chan} - minimum{chan});',
                 f'vec3 val{chan} = color{chan} * norm{chan};',
             ])
         elif control_type == ControlType.BRIGHTNESS_CONTRAST:
+            span = chan_max - chan_min
             controls.extend([
                 f'#uicontrol float brightness{chan} slider(default=0, min=-1.5, max=1.5, step=0.001)',
                 f'#uicontrol float contrast{chan} slider(default=1.7, min=-10, max=10, step=0.1)',
