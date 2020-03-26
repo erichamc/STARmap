@@ -136,6 +136,10 @@ class CvWriter(DataWriter):
             io.rmtree(path, ignore_errors=True)
         io.makedirs(path)
 
+        dtype = np.uint16
+        info = np.iinfo(dtype)
+        arr = da.clip(arr, info.min, info.max).astype(dtype)
+
         tasks.append(calc_and_write_stats(arr, path))
 
         if io.is_local(path):
@@ -359,8 +363,8 @@ def calc_and_write_stats(arr, path):
     # the result has the same form as:
     # quantile = np.percentile(arr, range(0, 101, 1), axis=(1,2,3))
     quantiles = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 1)) for arr_chn in arr).T
-    arr_min = np.amin(arr, axis=(1, 2, 3))
-    arr_max = np.amax(arr, axis=(1, 2, 3))
+    arr_min = da.nanmin(arr, axis=(1, 2, 3))
+    arr_max = da.nanmax(arr, axis=(1, 2, 3))
     return dask.delayed(write_stats)(path, quantiles, arr_min, arr_max)
 
 
