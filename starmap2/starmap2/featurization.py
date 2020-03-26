@@ -7,14 +7,12 @@ from scipy import stats
 import trackpy as tp
 
 
-def extract_features(data_dct, rounds, rnd_base, xy_size=1024, xy_depth=10, minmass=100, crop=(1, 3, 3)):
-    data = da.stack([data_dct[rnd] for rnd in rounds])
-
+def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
-    data = data.rechunk((-1, -1, -1, xy_size, xy_size))
+    data = data.rechunk({0: -1, 1: -1, 2: -1})
 
     depth = {3: xy_depth, 4: xy_depth}
     boundary = {3: 'reflect', 4: 'reflect'}
@@ -50,12 +48,14 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
-    if data.dtype != np.uint16:
-        raise ValueError('Feature extraction only works on uint16 images.  Data is %s' % data.dtype)
     if offsets[0] != 0 or offsets[1] != 0:
         raise ValueError('Feature extraction cannot have offsets in round or channel.  Offsets: %s' % str(offsets))
     if len(crop) != 3:
         raise ValueError('Crop needs to be length 3.  It is: %s' % str(crop))
+
+    # We use NaN to indicate pixels near the edges that may have been shifted in by registration.
+    # TODO: Either use masking or trimming to better deal handle bad pixels.
+    data = np.nan_to_num(data)
 
     df_features = tp.batch(
         data[rnd_base],
@@ -83,17 +83,21 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         df_features = df_features.astype({'x': np.float64, 'y': np.float64, 'z': np.float64, 'mass': np.float64})
 
     # Calculate mean and variance for each round and channel combination.
-    bg_mean = np.zeros(data.shape[:2])
-    bg_var = np.zeros(data.shape[:2])
+    bg_mean = np.zeros(data.shape[:2], dtype=np.float64)
+    bg_var = np.zeros(data.shape[:2], dtype=np.float64)
     columns = ['feature']  # Columns for dataframe below
     for rnd in range(data.shape[0]):
         for chn in range(data.shape[1]):
             pixels = data[rnd, chn].ravel()
-            pixels = pixels[pixels != 0]  # Get rid of zeros near edges
-            _, bg_low, bg_high = stats.sigmaclip(pixels, clipping_bound, clipping_bound)
-            bg_mean[rnd, chn] = (bg_high + bg_low) / 2
-            sigma_clip = (bg_high - bg_low) / (2 * clipping_bound)
-            bg_var[rnd, chn] = sigma_clip**2
+            pixels = pixels[~np.isnan(pixels)]  # Get rid of zeros near edges
+            if len(pixels) > 0:
+                _, bg_low, bg_high = stats.sigmaclip(pixels, clipping_bound, clipping_bound)
+                bg_mean[rnd, chn] = (bg_high + bg_low) / 2
+                sigma_clip = (bg_high - bg_low) / (2 * clipping_bound)
+                bg_var[rnd, chn] = sigma_clip**2
+            else:
+                bg_mean[rnd, chn] = np.nan
+                bg_var[rnd, chn] = np.nan
             columns.append('R%d_C%d_signal' % (rnd, chn))
             columns.append('R%d_C%d_variance' % (rnd, chn))
 
@@ -109,16 +113,19 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         flux_list_row = [row.Index]
         for rnd in range(data.shape[0]):
             for chn in range(data.shape[1]):
-                feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
-                feature_pixels = feature_pixels[feature_pixels != 0]
-                num_pixels = len(feature_pixels)
-                if num_pixels > 0:
-                    feature_flux = feature_pixels.sum().astype(np.float64) - num_pixels * bg_mean[rnd, chn]
-                    feature_bg_var = num_pixels * bg_var[rnd, chn]
+                if np.isnan(bg_mean[rnd, chn]) or np.isnan(bg_var[rnd, chn]):
+                    feature_flux = np.nan
+                    feature_bg_var = np.nan
                 else:
-                    feature_flux = 0
-                    feature_bg_var = 0
-
+                    feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
+                    feature_pixels = feature_pixels[feature_pixels != 0]
+                    num_pixels = len(feature_pixels)
+                    if num_pixels > 0:
+                        feature_flux = feature_pixels.sum().astype(np.float64) - num_pixels * bg_mean[rnd, chn]
+                        feature_bg_var = num_pixels * bg_var[rnd, chn]
+                    else:
+                        feature_flux = np.nan
+                        feature_bg_var = np.nan
                 flux_list_row.extend([feature_flux, feature_bg_var])
         flux_list.append(flux_list_row)
 
