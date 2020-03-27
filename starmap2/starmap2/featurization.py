@@ -14,23 +14,20 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
-    data = data.rechunk({0: -1, 1: -1, 2: -1})
-
-    depth = {3: xy_depth, 4: xy_depth}
-    boundary = {3: 'reflect', 4: 'reflect'}
-    data_overlapping_chunks = da.overlap.overlap(data, depth=depth, boundary=boundary)
+    data = data.rechunk({0: -1, 1: -1, 2: -1})  # No chunking is round, channel, or z
+    depth = (0, 0, 0, xy_depth, xy_depth)
+    data_overlapping_chunks = da.overlap.overlap(data, depth=depth, boundary='reflect')
 
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
         offsets = np.array(block.key[1:]) * np.array(data.chunksize)
-        df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, xy_depth, minmass, crop)
+        df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, depth, minmass, crop)
         dfs.append(df_block)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
     # information is not specified, a single computation will be done (which could be expensive) at this point
     # to infer the metadata.
     # This empty dataframe has the index, column, and type information we expect in the computation.
-
     columns = ['z', 'y', 'x', 'mass', 'chn_detected']
     for rnd in range(data.shape[0]):
         for chn in range(data.shape[1]):
@@ -45,8 +42,7 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
     return dd.from_delayed(dfs, meta=df_meta)
 
 
-def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 3, 3), clipping_bound=4):
-
+def extract_features_block(data, rnd_base, offsets, depth, minmass, crop=(1, 3, 3), clipping_bound=4):
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
@@ -55,9 +51,14 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
     if len(crop) != 3:
         raise ValueError('Crop needs to be length 3.  It is: %s' % str(crop))
 
+    offsets_zyx = np.asarray(offsets[2:])
+    depth_zyx = np.asarray(depth[2:])
+    shape_zyx = np.asarray(data.shape[2:])
+    crop_zyx = np.asarray(crop)
+
     # We use NaN to indicate pixels near the edges that may have been shifted in by registration.
     # TODO: Either use masking or trimming to better deal handle bad pixels.
-    data = np.nan_to_num(data)
+    #data = np.nan_to_num(data)
 
     df_features = tp.batch(
         data[rnd_base],
@@ -68,25 +69,25 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
     )
-    df_features = df_features[~df_features.mass.isnull()]
-
-    # Only take spots that are within our non-overlapping regions
-    ylim = data.shape[3] - xy_depth
-    xlim = data.shape[4] - xy_depth
-    df_features = df_features[(xy_depth < df_features.y) & (df_features.y < ylim) & (xy_depth < df_features.x) &
-                              (df_features.x < xlim)]
-
     # Set index and column names to be descriptive.
     df_features.index.name = 'feature'
     df_features = df_features.rename(columns={'frame': 'chn_detected'})
+
+    # Remove data with null mass
+    df_features = df_features[~df_features.mass.isnull()]
+
+    # Only take spots that are within our non-overlapping regions
+    df_coords = df_features[['z', 'y', 'x']]
+    keep = (df_coords >= depth_zyx) & (df_coords < (shape_zyx - depth_zyx))
+    df_features = df_features[keep.all(axis=1)]
 
     # Need to update column types in case this is an empty dataframe, which trackpy returns with `object` type columns.
     if df_features.shape[0] == 0:
         df_features = df_features.astype({'x': np.float64, 'y': np.float64, 'z': np.float64, 'mass': np.float64})
 
     # Calculate mean and variance for each round and channel combination.
-    bg_mean = np.zeros(data.shape[:2], dtype=np.float64)
-    bg_var = np.zeros(data.shape[:2], dtype=np.float64)
+    bg_mean = np.zeros(data.shape[:2])
+    bg_var = np.zeros(data.shape[:2])
     columns = ['feature']  # Columns for dataframe below
     for rnd in range(data.shape[0]):
         for chn in range(data.shape[1]):
@@ -106,11 +107,10 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
     # Calculate the signal flux and background variance for each detection.
     # This creates a dataframe with signal and bg_var columns for each row x channel.
     flux_list = []
-    crop = np.array(crop).astype(np.int)
     for row in df_features.itertuples():
-        center = np.array([row.z, row.y, row.x]).astype(np.int)
-        start = center - crop // 2
-        end = start + crop
+        center = np.asarray([row.z, row.y, row.x], dtype=np.int)
+        start = center - crop_zyx // 2
+        end = start + crop_zyx
 
         flux_list_row = [row.Index]
         for rnd in range(data.shape[0]):
@@ -120,10 +120,10 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
                     feature_bg_var = np.nan
                 else:
                     feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
-                    feature_pixels = feature_pixels[feature_pixels != 0]
+                    feature_pixels = feature_pixels[~np.isnan(feature_pixels)]
                     num_pixels = len(feature_pixels)
                     if num_pixels > 0:
-                        feature_flux = feature_pixels.sum().astype(np.float64) - num_pixels * bg_mean[rnd, chn]
+                        feature_flux = feature_pixels.sum() - num_pixels * bg_mean[rnd, chn]
                         feature_bg_var = num_pixels * bg_var[rnd, chn]
                     else:
                         feature_flux = np.nan
@@ -138,11 +138,9 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         df_flux = df_flux.astype({'feature': np.int64})
         df_flux = df_flux.set_index('feature')
 
-    # Add in the zyx offsets of this chunk, as well as removing overlap depth.
-    if offsets is not None:
-        df_features['z'] += offsets[2]
-        df_features['y'] += offsets[3] - xy_depth
-        df_features['x'] += offsets[4] - xy_depth
+    # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
+    # coordinates are used for measuring the dots.
+    df_features.loc[:, ['z', 'y', 'x']] = df_features[['z', 'y', 'x']] + offsets_zyx - depth_zyx
 
     # Combine detection and flux information for final output.
     return pd.concat([df_features, df_flux], axis='columns')

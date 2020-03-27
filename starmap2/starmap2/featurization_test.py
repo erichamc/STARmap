@@ -50,7 +50,11 @@ def test_extract_features(img):
 
 def test_extract_features_block(img):
     """Test to verify basic functionality."""
-    df_actual = featurization.extract_features_block(img, rnd_base=0, offsets=[0, 0, 0, 0, 0], xy_depth=0, minmass=None)
+    df_actual = featurization.extract_features_block(img,
+                                                     rnd_base=0,
+                                                     offsets=(0, 0, 0, 0, 0),
+                                                     depth=(0, 0, 0, 0, 0),
+                                                     minmass=None)
     df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
 
     fname = os.path.join(TESTDATA, 'extract_features_block.csv')
