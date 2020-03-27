@@ -1,0 +1,8 @@
+{
+    "python.testing.pytestArgs": [
+        "--basetemp",
+        "/media/ssd/test/tmp"
+    ],
+    "python.testing.pytestEnabled": true,
+    "python.formatting.provider": "yapf",
+}

@@ -11,6 +11,7 @@ jupyter = "*"
 pyfakefs = "*"
 pylint = "*"
 pytest = "*"
+pytest-env = "*"
 rope = "*"
 yapf = "*"
 v = {editable = true,version = "*"}

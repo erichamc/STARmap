@@ -9,7 +9,7 @@ import dask.array as da
 
 from . import terastitch
 
-DEBUG = True
+DEBUG = False
 
 TEST_STITCH_TEST_CASES = [
     (False, 0, (2, 55, 3973, 3964)),  # Single-channel stitching locally
@@ -18,6 +18,8 @@ TEST_STITCH_TEST_CASES = [
 ]
 
 
+# TODO: Remove this skip and give a custom mark that can be skipped based on command-line option instead.
+@pytest.mark.skip(reason='Very slow test')
 @pytest.mark.parametrize('force_remote,stitch_chn,expected_shape', TEST_STITCH_TEST_CASES)
 def test_stitch(tmp_path, force_remote, stitch_chn, expected_shape):
     dataset = 'degas_r1_dapi_stitchtest4x4w5pct'
@@ -37,7 +39,8 @@ def test_stitch(tmp_path, force_remote, stitch_chn, expected_shape):
                                         tiff_shape,
                                         num_threads_stitch,
                                         debug=DEBUG,
-                                        force_remote=force_remote)
+                                        force_remote=force_remote,
+                                        worker_tmp=tmp_path)
     dask.compute(result, scheduler='threads')
 
     result_dir = os.path.join(tmp_path, 'processed', dataset, 'stitched', 'R0', 'zarr')

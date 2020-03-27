@@ -31,7 +31,8 @@ def process_dataset(data_dir,
                     num_threads_stitch=7,
                     zarr_tile_size=(-1, 64, 512, 512),
                     debug=False,
-                    force_remote=False):
+                    force_remote=False,
+                    worker_tmp=None):
     """Stitch fov tiles for all rounds of a dataset.
 
     Args:
@@ -46,6 +47,8 @@ def process_dataset(data_dir,
                            be low when using spinning disks to avoid read-write head thrashing.
       debug: Debug mode does not delete data from remote workers.  Useful for remote development.
       force_remote: Force the remote pathway to run, even locally (i.e. gsutil data to/from worker tmpdir)
+      worker_tmp: If data is remote or force_remote is True, where to write data on worker.  Parameter is passed
+                  in calls to tempfile module, which interprets None as a /tmp.
     """
     r_keys = set(round_dct.keys())
     sc_keys = set(stitch_channels_dct.keys())
@@ -57,7 +60,8 @@ def process_dataset(data_dir,
     zarr_writer = storage.ZarrWriter(resolution, data_dir, dataset, 'stitched', zarr_tile_size)
 
     if force_remote or not io.is_local(data_dir):
-        stitcher = RemoteStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug)
+        stitcher = RemoteStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug,
+                                  worker_tmp)
     else:
         stitcher = LocalStitcher(data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug)
 
@@ -69,7 +73,7 @@ def process_dataset(data_dir,
 
 
 class Stitcher:
-    def __init__(self, data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug):
+    def __init__(self, data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug, worker_tmp=None):
         self.data_dir = data_dir
         self.dataset = dataset
         self.tiff_shape = tiff_shape
@@ -77,6 +81,7 @@ class Stitcher:
         self.dtype = dtype
         self.zarr_writer = zarr_writer
         self.debug = debug
+        self.worker_tmp = worker_tmp
 
     @dask.delayed
     def stitch(self, rnd, round_name, stitch_chn):
@@ -102,7 +107,7 @@ class RemoteStitcher(Stitcher):
         if not transfer_list:
             raise RuntimeError('Files missing: %s' % pattern_raw_ims)
 
-        with dir_context(basedir='/workdir', cleanup=not self.debug) as workdir:
+        with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
             # Copy data files locally.
             dirname_dataset = io.join(workdir, 'raw')
             dirname_stitched_solve = io.join(workdir, 'stitched_solve')
