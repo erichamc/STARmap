@@ -1,3 +1,5 @@
+"""Access methods to retreive and storage datasets."""
+
 import json
 import os
 import re
@@ -17,16 +19,9 @@ from starmap2 import raw_data
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 
-FIJI_PSF_FILE_LIST = [
-    'fiji/PSF-Channel0-809nm-64px.tif',
-    'fiji/PSF-Channel1-594nm-64px.tif',
-    'fiji/PSF-Channel2-685nm-64px.tif',
-    'fiji/PSF-Channel3-521nm-64px.tif',
-]
-
 
 class StorageError(Exception):
-    pass
+    """Error occurred while access dataset storage."""
 
 
 def read_psfs(data_dir, subdir, wavelengths_nm=None):
@@ -99,6 +94,8 @@ def write_tiff(dirname_tiff, round_name, fov_name, chn_name, data):
 
 
 class DataWriter:
+    """Interface for writing datasets made of rounds comprised of dask arrays."""
+
     writer_type = None
 
     def __init__(self, resolution, data_dir, dataset, stage, tile_size, downsamples=None):
@@ -125,6 +122,8 @@ class DataWriter:
 
 
 class CvWriter(DataWriter):
+    """Writes datasets as rounds stored in precomputed CloudVolume format."""
+
     writer_type = 'cv'
 
     def write(self, arr, path):
@@ -187,7 +186,7 @@ def to_cloudvolume(arr,
                    compute=True,
                    return_stored=False,
                    **kwargs):
-    if not da.core._check_regular_chunks(arr.chunks):
+    if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
         raise ValueError('Attempt to save array to cloudvolume with irregular '
                          'chunking, please call `arr.rechunk(...)` first.')
 
@@ -233,6 +232,8 @@ def _create_cloudvolume(cloudpath, info, **kwargs):
 
 
 class DataReader:
+    """Interface for reading datasets made of rounds comprised of dask arrays."""
+
     reader_type = None
 
     def __init__(self, data_dir, dataset, stage):
@@ -261,6 +262,8 @@ class DataReader:
 
 
 class ZarrReader(DataReader):
+    """Reads datasets from rounds stored in zarr format."""
+
     reader_type = 'zarr'
 
     def read(self, path):
@@ -275,6 +278,8 @@ def read_zarr_resolution(path):
 
 
 class ZarrWriter(DataWriter):
+    """Writes datasets as rounds stored in zarr format."""
+
     writer_type = 'zarr'
 
     def write(self, arr, path):
@@ -294,6 +299,8 @@ def write_zarr_resolution(path, resolution):
 
 
 class ZarrN5Reader(DataReader):
+    """Reads datasets from rounds stored in zarr N5 format."""
+
     reader_type = 'zarr_n5'
 
     def read(self, path):
@@ -311,6 +318,8 @@ def read_zarr_n5_resolution(path):
 
 
 class ZarrN5Writer(DataWriter):
+    """Writes datasets as rounds stored in zarr N5 format."""
+
     writer_type = 'zarr_n5'
 
     def write(self, arr, path):
@@ -401,7 +410,7 @@ def zarr_to_cv(data_dir, dataset, stage, tile_size_cv, downsamples):
     return writer_cv.write_dataset(data_dct)
 
 
-from dask.array import core as dacore
+from dask.array import core as dacore  # pylint: disable=wrong-import-position, wrong-import-order
 
 
 def to_zarr(arr,
@@ -447,20 +456,19 @@ def to_zarr(arr,
                          "currently supported by Zarr.%s" % dacore.unknown_chunk_message)
 
     if isinstance(url, zarr.Array):
-        z = url
-        if isinstance(z.store, (dict, zarr.DictStore)) and "distributed" in dask.config.get("scheduler", ""):
+        if isinstance(url.store, (dict, zarr.DictStore)) and "distributed" in dask.config.get("scheduler", ""):
             raise RuntimeError("Cannot store into in memory Zarr Array using " "the Distributed Scheduler.")
-        arr = arr.rechunk(z.chunks)
-        return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
+        arr = arr.rechunk(url.chunks)
+        return arr.store(url, lock=False, compute=compute, return_stored=return_stored)
 
-    if not dacore._check_regular_chunks(arr.chunks):
+    if not dacore._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
         raise ValueError("Attempt to save array to zarr with irregular "
                          "chunking, please call `arr.rechunk(...)` first.")
 
     storage_options = storage_options or {}
 
     if isinstance(url, str):
-        from dask.bytes.core import get_mapper
+        from dask.bytes.core import get_mapper  # pylint: disable=import-outside-toplevel
 
         mapper = get_mapper(url, **storage_options)
     else:
@@ -476,7 +484,7 @@ def to_zarr(arr,
     # sharded across workers (not done serially on the originating
     # machine).  Or the caller may decide later to not to do this
     # computation, and so nothing should be written to disk.
-    z = zarr.create(
+    zarr_arr = zarr.create(
         shape=arr.shape,
         chunks=chunks,
         dtype=arr.dtype,
@@ -485,4 +493,4 @@ def to_zarr(arr,
         overwrite=overwrite,
         **kwargs,
     )
-    return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
+    return arr.store(zarr_arr, lock=False, compute=compute, return_stored=return_stored)

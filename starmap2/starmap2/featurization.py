@@ -1,3 +1,5 @@
+"""Algorithm for detecting dots (features) in microscopy image stacks."""
+
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -61,7 +63,7 @@ def extract_features_block(data, rnd_base, offsets, xy_depth, minmass, crop=(1, 
         data[rnd_base],
         diameter=(3, 5, 5),
         minmass=minmass,
-        processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for our dask usage.
+        processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
         separation=(2, 4, 4),
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)

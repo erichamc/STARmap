@@ -1,4 +1,5 @@
-"""Routines for reading and writing data."""
+"""Low level filesystem calls, usable for both local and cloud filesystem."""
+
 import glob as _glob
 import os
 import shutil

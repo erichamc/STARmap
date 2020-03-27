@@ -73,6 +73,7 @@ def process_dataset(data_dir,
 
 
 class Stitcher:
+    """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
     def __init__(self, data_dir, dataset, tiff_shape, num_threads_stitch, dtype, zarr_writer, debug, worker_tmp=None):
         self.data_dir = data_dir
         self.dataset = dataset
@@ -89,6 +90,7 @@ class Stitcher:
 
 
 class LocalStitcher(Stitcher):
+    """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
     @dask.delayed
     def stitch(self, rnd, round_name, stitch_chn):
         dirname_dataset = raw_data.dataset_prefix(self.data_dir, self.dataset)
@@ -99,6 +101,7 @@ class LocalStitcher(Stitcher):
 
 
 class RemoteStitcher(Stitcher):
+    """Implementation of Stitcher to run terastitcher on a remote machine which needs to copy data from Google Cloud."""
     @dask.delayed
     def stitch(self, rnd, round_name, stitch_chn):
         pattern_raw_ims = raw_data.round_prefix(self.data_dir, self.dataset, round_name) + '*'

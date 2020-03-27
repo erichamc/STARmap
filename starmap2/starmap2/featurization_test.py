@@ -13,17 +13,20 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='img')
-def img_fixture():
+def img_fixture(random):  # pylint: disable=unused-argument
+    """Fixture to create rounds of a dataset containing barcoded dots."""
     shape = (50, 50, 50)
     pos = gen_nonoverlapping_locations(shape, count=4, separation=5, margin=5)
 
+    # Different dots appear in different rounds/channels.
+    # Name implies imgRC, where R=round and C=channel
     img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16)
     img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
     img10 = draw_spots(shape, pos[np.array([0, 2])], size=4, noise_level=3, bitdepth=16)
     img11 = draw_spots(shape, pos[np.array([1, 3])], size=5, noise_level=3, bitdepth=16)
 
-    img0 = np.stack([img00, img01])
-    img1 = np.stack([img10, img11])
+    img0 = np.stack([img00, img01])  # Round 0
+    img1 = np.stack([img10, img11])  # Round 1
     return np.stack([img0, img1]) + 100
 
 

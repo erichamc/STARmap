@@ -1,3 +1,5 @@
+"""Reading and writing data files."""
+
 from io import BytesIO
 
 from distributed.worker import logger

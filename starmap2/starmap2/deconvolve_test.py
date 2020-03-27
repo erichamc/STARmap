@@ -25,14 +25,14 @@ def test_deconvolve_chunk_tophat():
 
 
 def test_deconvolve_round():
-    chunk = da.zeros((2, 8, 8, 8))
+    chunk = da.from_array(np.zeros((2, 8, 8, 8)))
     psf = np.zeros((2, 2, 2, 2))
     actual = deconvolve.deconvolve_round(chunk, psf, iters=2)
     np.testing.assert_array_equal(actual, chunk)
 
 
 def test_deconvolve_round_tophat():
-    chunk = da.zeros((2, 8, 8, 8))
+    chunk = da.from_array(np.zeros((2, 8, 8, 8)))
     psf = np.zeros((2, 2, 2, 2))
     actual = deconvolve.deconvolve_round(chunk,
                                          psf,
@@ -43,7 +43,7 @@ def test_deconvolve_round_tophat():
 
 
 def test_deconvolve_dataset():
-    zeros = da.zeros((2, 8, 50, 50))
+    zeros = da.from_array(np.zeros((2, 8, 8, 8)))
     arr = {0: zeros, 1: zeros}
     psfs = np.zeros((2, 4, 4, 4))
     actual = deconvolve.deconvolve_dataset(arr, psfs, iters=2)

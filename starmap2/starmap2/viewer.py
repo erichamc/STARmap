@@ -1,7 +1,6 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
 from enum import Enum
 import json
-import logging
 from urllib import parse
 
 from distributed.worker import logger
@@ -18,7 +17,7 @@ class ViewerError(Exception):
 
 
 class Shader(Enum):
-    """Defines supported shader types."""
+    """Supported shader types."""
     NONE = 0
     COLORMAP_JET = 1
     MULTI_CHANNEL = 2
@@ -26,6 +25,7 @@ class Shader(Enum):
 
 
 class ControlType(Enum):
+    """Supported shader controls for color rendering."""
     NONE = 0
     MIN_MAX = 1
     BRIGHTNESS_CONTRAST = 2
@@ -122,11 +122,11 @@ def create_payload(layers, layout_list, control_type, store='cv'):
     return payload
 
 
-def create_colormap_jet_shader(lo, hi, scale):
+def create_colormap_jet_shader(low, high, scale):
     """Create fragment shader code for rendering single-channel images with colorjet mapping."""
     return f"""
 void main () {{
-  float norm = (float(getDataValue().value) - {lo:.2f}) / {hi:.2f};
+  float norm = (float(getDataValue().value) - {low:.2f}) / {high:.2f};
   emitRGB(colormapJet(norm) / {scale:.2f});
 }}
 """
@@ -169,7 +169,8 @@ def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type)
                 f'#uicontrol float maximum{chan} slider(default={max_default}, min={chan_min}, max={chan_max}, step=1)',
             ])
             calculations.extend([
-                f'float norm{chan} = (float(getDataValue({chan}){suffix}) - minimum{chan}) / float(maximum{chan} - minimum{chan});',
+                (f'float norm{chan} = (float(getDataValue({chan}){suffix}) - minimum{chan}) / '
+                 f'float(maximum{chan} - minimum{chan});'),
                 f'vec3 val{chan} = color{chan} * norm{chan};',
             ])
         elif control_type == ControlType.BRIGHTNESS_CONTRAST:

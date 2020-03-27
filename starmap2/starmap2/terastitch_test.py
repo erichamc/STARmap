@@ -21,7 +21,8 @@ TEST_STITCH_TEST_CASES = [
 # TODO: Remove this skip and give a custom mark that can be skipped based on command-line option instead.
 @pytest.mark.skip(reason='Very slow test')
 @pytest.mark.parametrize('force_remote,stitch_chn,expected_shape', TEST_STITCH_TEST_CASES)
-def test_stitch(tmp_path, force_remote, stitch_chn, expected_shape):
+def test_process_dataset(tmp_path, force_remote, stitch_chn, expected_shape):
+    """Test terastitcher processing."""
     dataset = 'degas_r1_dapi_stitchtest4x4w5pct'
     round_dct = {0: '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'}
     stitch_channels_dct = {0: stitch_chn}

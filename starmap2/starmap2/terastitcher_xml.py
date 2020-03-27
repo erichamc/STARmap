@@ -1,8 +1,4 @@
-# This library provides utilities for reading and manipulating the XML files output by the microscope
-# which give the layout of the FOVs in z-y-x space.
-#
-
-import logging
+"""Utilities for manipulating XML files output by the microscope that give the layout of the FOVs in z-y-x space."""
 import re
 from xml.etree import ElementTree
 
@@ -79,8 +75,8 @@ def update_fields(terastitcher_xml, mapping):
             format_len = len(field_str)
         elif format_len != len(field_str):
             raise ValueError(
-                'Padded field-of-views have differing lengths (i.e. "001" vs "02"): expected length: %s, found image: %s'
-                % (format_len, img))
+                'Padded FOV numbers have differing lengths (i.e. "001" vs "02"): expected length: %s, found image: %s' %
+                (format_len, img))
         field = int(field_str)
         new_field = mapping[field]
         stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')

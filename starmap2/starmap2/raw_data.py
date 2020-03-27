@@ -14,7 +14,7 @@ ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
 
 
 class RawDataError(Exception):
-    pass
+    """Error occurred accessing raw dataset."""
 
 
 def dataset_prefix(data_dir, dataset):

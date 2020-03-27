@@ -77,9 +77,9 @@ def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
     # Round limits to integers, rounding away from zero.
     shift_limits = (np.sign(shift_limits) * np.ceil(np.abs(shift_limits))).astype(np.int)
 
-    slice_z = slice(shift_limits[0, 0], data_chn_shifted.shape[2] + shift_limits[1, 0])
-    slice_y = slice(shift_limits[0, 1], data_chn_shifted.shape[3] + shift_limits[1, 1])
-    slice_x = slice(shift_limits[0, 2], data_chn_shifted.shape[4] + shift_limits[1, 2])
+    slice_z = slice(shift_limits[0, 0], data_chn_shifted.shape[2] + shift_limits[1, 0])  # pylint: disable=unsubscriptable-object
+    slice_y = slice(shift_limits[0, 1], data_chn_shifted.shape[3] + shift_limits[1, 1])  # pylint: disable=unsubscriptable-object
+    slice_x = slice(shift_limits[0, 2], data_chn_shifted.shape[4] + shift_limits[1, 2])  # pylint: disable=unsubscriptable-object
     data_chn_shifted = data_chn_shifted[:, :, slice_z, slice_y, slice_x]
 
     num_nan = np.count_nonzero(np.isnan(data_chn_shifted))

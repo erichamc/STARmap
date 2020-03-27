@@ -9,6 +9,7 @@ from . import registration
 
 
 def test_nd_shift():
+    """Test of custom image shift algorithm."""
     for _ in range(20):
         img = np.random.randint(0, 65536, size=(16, 16, 16), dtype=np.uint16)
         shift = np.random.randint(-10, 10, size=3, dtype=np.int)
