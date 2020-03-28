@@ -1,12 +1,12 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
 from enum import Enum
 import json
+import math
 from urllib import parse
 
-from distributed.worker import logger
+import neuroglancer as ng
 
-from . import io
-from . import storage
+from . import io, storage
 
 # Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
@@ -16,128 +16,76 @@ class ViewerError(Exception):
     """Error occurred when creating viewer information."""
 
 
-class Shader(Enum):
-    """Supported shader types."""
-    NONE = 0
-    COLORMAP_JET = 1
-    MULTI_CHANNEL = 2
-    SINGLE_CHANNEL = 3
-
-
 class ControlType(Enum):
     """Supported shader controls for color rendering."""
-    NONE = 0
-    MIN_MAX = 1
-    BRIGHTNESS_CONTRAST = 2
+    MIN_MAX = 0
+    BRIGHTNESS_CONTRAST = 1
 
 
-def display_link(viewer_url, data_server, dataset, stages, rnds=None, control_type=ControlType.BRIGHTNESS_CONTRAST):
+def nb_display_link(viewer_url, data_server, dataset, stage, annotations=None, control_type=ControlType.MIN_MAX):
+    """Display a link in an jupyter notebook."""
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
-    url = get_url(viewer_url, data_server, dataset, stages, rnds, control_type)
+    url = get_url(viewer_url, data_server, dataset, stage, annotations, control_type)
     display(HTML(f'<a href="{url}" target="_blank">link</a><br>'))
 
 
-def get_url(viewer_url, data_server, dataset, stages, rnds=None, control_type=ControlType.BRIGHTNESS_CONTRAST):
-    layer_configs = []
-    layout_list = []
-    for stage in stages:
-        config = get_layer_config_stage(data_server, dataset, stage, rnds)
-        layer_configs.extend(config)
-        layout_list.append({'layers': [c['name'] for c in config], 'type': 'viewer', 'layout': 'xy'})
-    payload = create_payload(layer_configs, layout_list, control_type)
-    url = '%s/#!%s' % (viewer_url, payload)
-    return url
+def get_url(viewer_url, data_server, dataset, stage, annotations=None, control_type=ControlType.MIN_MAX):
+    """Creates a neuroglancer URL for viewing a stage of a StarMap dataset."""
+    state = viewer_state(data_server, dataset, stage, annotations, control_type)
+    state_str = json.dumps(state.to_json(), ensure_ascii=True)
+    payload = parse.quote(state_str)
+    return '%s/#!%s' % (viewer_url, payload)
 
 
-def get_layer_config_stage(data_dir, dataset, stage, rnds=None, store='cv'):
-    if rnds is None:
-        rnds = storage.get_rounds(data_dir, dataset, stage)
-    return [get_layer_config(data_dir, dataset, stage, rnd=rnd, store=store) for rnd in rnds]
+def viewer_state(data_server, dataset, stage, annotations=None, control_type=ControlType.MIN_MAX):
+    """Creates a neuroglancer ViewerState object for viewing a stage of a StarMap dataset."""
+    rnds = storage.get_rounds(data_server, dataset, stage)
+    num_rnds = len(rnds)
+    num_rows = int(math.sqrt(num_rnds))
+    num_cols = math.ceil(num_rnds / num_rows)
+
+    resolution_xyz = None
+
+    state = ng.ViewerState()
+    state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
+
+    for rnd in rnds:
+        name = f'{dataset}-{stage}-R{rnd}'
+        path = storage.dataset_path(data_server, dataset, stage, rnd=rnd)
+        path = io.join(path, 'cv')
+        shader, resolution_xyz = round_details(path, control_type)
+        state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
+        row = rnd // num_cols
+        state.layout.children[row].children.append(ng.LayerGroupViewer(layers=[name, 'dots'], layout='xy'))
+
+    if annotations:
+        dimensions = ng.CoordinateSpace(names=['x', 'y', 'z'], units='nm', scales=resolution_xyz)
+        # Note that annotation coordinates are in zyx order.
+        annotation_list = [ng.PointAnnotation(id=str(idx), point=datum[::-1]) for idx, datum in enumerate(annotations)]
+        state.layers['dots'] = ng.LocalAnnotationLayer(dimensions=dimensions,
+                                                       annotations=annotation_list,
+                                                       annotation_color='#ffffff')
+
+    return state
 
 
-def get_layer_config(data_dir, dataset, stage, rnd=None, fov=None, store='cv'):
-    path = storage.dataset_path(data_dir, dataset, stage, rnd=rnd, fov=fov)
-    path = io.join(path, store)
-    name = f'{dataset}-{stage}'
-    if rnd:
-        name += f'-R{rnd}'
-    if fov:
-        name += f'-F{fov}'
-
-    if stage in {'raw', 'stitched', 'deconv', 'registered'}:
-        shader = Shader.MULTI_CHANNEL
-    else:
-        logger.warning('Using multi-channel shader for unrecognized stage: %s', stage)
-        shader = Shader.MULTI_CHANNEL
-
-    return {'name': name, 'path': path, 'shader': shader}
-
-
-def create_payload(layers, layout_list, control_type, store='cv'):
-    """Create Neuroglancer URL payload, including the shader, for viewing a set of layers."""
-    layer_config_list = []
-    for layer in layers:
-        path = layer['path']
-        shader_type = layer['shader']
-        shader_scale = layer.get('shader_scale', 1.0)
-
-        if store == 'cv':
-            source = 'precomputed://' + path
-            with io.fopen(f'{path}/info', 'r') as info_file:
-                info = json.load(info_file)
-                image_type = info['type']
-                dtype_name = info['data_type']
-        elif store == 'zarr_n5':
-            source = 'n5://' + path
-            with io.fopen(f'{path}/attributes.json', 'r') as attributes_file:
-                attributes = json.load(attributes_file)
-                logger.warning('Assuming all zarr_n5 stores are image types for viewing')
-                image_type = 'image'
-                dtype_name = attributes['dataType']
-        else:
-            raise ValueError('Invalid data store for viewing: %s' % store)
-
-        with io.fopen(f'{path}/stats.json', 'r') as stats_file:
-            stats = json.load(stats_file)
-
-        layer_config = {'name': layer['name'], 'source': source, 'type': image_type, 'opacity': 1}
-
-        if control_type != ControlType.NONE:
-            quantiles = stats['quantiles']
-            arr_min = stats['min']
-            arr_max = stats['max']
-
-            if shader_type == Shader.COLORMAP_JET:
-                layer_config['shader'] = create_colormap_jet_shader(arr_min, arr_max, shader_scale)
-            elif shader_type == Shader.MULTI_CHANNEL:
-                layer_config['shader'] = create_shader(arr_min, arr_max, quantiles, dtype_name, COLORS, control_type)
-            elif shader_type == Shader.SINGLE_CHANNEL:
-                layer_config['shader'] = create_shader(arr_min, arr_max, quantiles, dtype_name, ['grey'], control_type)
-
-        layer_config_list.append(layer_config)
-
-    config = {'layers': layer_config_list, 'layout': {'type': 'row', 'children': layout_list}}
-    config_str = json.dumps(config, ensure_ascii=True)
-    payload = parse.quote(config_str)
-    return payload
-
-
-def create_colormap_jet_shader(low, high, scale):
-    """Create fragment shader code for rendering single-channel images with colorjet mapping."""
-    return f"""
-void main () {{
-  float norm = (float(getDataValue().value) - {low:.2f}) / {high:.2f};
-  emitRGB(colormapJet(norm) / {scale:.2f});
-}}
-"""
-
-
-def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type):
+def round_details(path, control_type):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
+    with io.fopen(f'{path}/info', 'r') as info_file:
+        info = json.load(info_file)
+    dtype_name = info['data_type']
+    resolution_xyz = info['scales'][0]['resolution']
+
+    with io.fopen(f'{path}/stats.json', 'r') as stats_file:
+        stats = json.load(stats_file)
+    quantiles = stats['quantiles']
+    arr_min = stats['min']
+    arr_max = stats['max']
+
     # if len(arr_min) != len(arr_max) or len(arr_min) != len(quantiles[0]):
     #     raise ViewerError('Incorrect sizes for min/max/quantiles arrays: %d/%d/%d' % (len(arr_min), len(arr_max),
     #                                                                                   (len(quantiles[0]))))
@@ -152,9 +100,9 @@ def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type)
         suffix = '.value'
 
     # Only display as many channels as there are colors
-    num_channels = min(len(colors), len(arr_min))
+    num_channels = min(len(COLORS), len(arr_min))
     for chan in range(num_channels):
-        color = colors[chan]
+        color = COLORS[chan]
 
         chan_min = arr_min[chan]
         chan_max = arr_max[chan]
@@ -191,7 +139,7 @@ def create_shader(arr_min, arr_max, quantiles, dtype_name, colors, control_type)
     calculations = '\n  '.join(calculations)
     sums = ' + '.join(sums)
 
-    return f"""
+    shader = f"""
 {controls}
 
 void main() {{
@@ -200,3 +148,4 @@ void main() {{
   emitRGB({sums});
 }}
 """
+    return shader, resolution_xyz
