@@ -9,7 +9,27 @@ from scipy import stats
 import trackpy as tp
 
 
-def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
+# TODO: Make minmass a per-channel quantitiy.
+def extract_features(data,
+                     rnd_base,
+                     xy_depth=10,
+                     minmass=100,
+                     diameter=(3, 5, 5),
+                     separation=(2, 4, 4),
+                     crop=(1, 3, 3)):
+    """Perform dot-finding on a full StarMap dataset.
+
+    Args:
+      data: Full dataset with dimensions (round, channel, z, y, x)
+      rnd_base: The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
+      xy_depth: Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
+                chunk boundaries.
+      minmass: Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
+               set in a range to eliminate a lot of noise, but not to high to cut into signal.
+      diameter: Approximate size of the dots to detect.
+      separation: Minimum separation required between neighboring dots.
+      crop: Size of region to crop when measuring signal.  Should be odd integers.
+    """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
@@ -21,7 +41,14 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
         offsets = np.array(block.key[1:]) * np.array(data.chunksize)
-        df_block = dask.delayed(extract_features_block)(block, rnd_base, offsets, depth, minmass, crop)
+        df_block = dask.delayed(extract_features_block)(block,
+                                                        rnd_base,
+                                                        offsets,
+                                                        depth=depth,
+                                                        minmass=minmass,
+                                                        diameter=diameter,
+                                                        separation=separation,
+                                                        crop=crop)
         dfs.append(df_block)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
@@ -42,7 +69,20 @@ def extract_features(data, rnd_base, xy_depth=10, minmass=100, crop=(1, 3, 3)):
     return dd.from_delayed(dfs, meta=df_meta)
 
 
-def extract_features_block(data, rnd_base, offsets, depth, minmass, crop=(1, 3, 3), clipping_bound=4):
+def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, separation, crop, clipping_bound=4):
+    """Run dot-find algorithm on a small chunk of data.
+    Args:
+      data: Chunk of data with dimensions (round, channel, z, y, x)
+      rnd_base: The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
+      offsets: The coordinate offsets of this chunk within the full dataset.  (Not including overlap regions.)
+      depth: Overlap region between chunks used in parallel processing.  Does not return dots in overlap area.
+      minmass: Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
+               set in a range to eliminate a lot of noise, but not to high to cut into signal.
+      diameter: Approximate size of the dots to detect.
+      separation: Minimum separation required between neighboring dots.
+      crop: Size of region to crop when measuring signal.  Should be odd integers.
+      clipping_bound: Number of sigma to use for background estimate with sigma_clipping.
+    """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
@@ -58,14 +98,14 @@ def extract_features_block(data, rnd_base, offsets, depth, minmass, crop=(1, 3, 
 
     # We use NaN to indicate pixels near the edges that may have been shifted in by registration.
     # TODO: Either use masking or trimming to better deal handle bad pixels.
-    #data = np.nan_to_num(data)
+    data = np.nan_to_num(data)
 
     df_features = tp.batch(
         data[rnd_base],
-        diameter=(3, 5, 5),
+        diameter=diameter,
         minmass=minmass,
         processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
-        separation=(2, 4, 4),
+        separation=separation,
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
     )
