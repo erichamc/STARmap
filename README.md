@@ -2,6 +2,23 @@
 
 STARmap processing pipeline for at-scale data.
 
+## Viewer
+
+```bash
+docker-compose build viewer
+
+docker-compose push viewer
+
+gcloud compute instances create-with-container \
+    starmap-viewer \
+    --container-image=gcr.io/starmap-251322/viewer:v1 \
+    --machine-type=n1-standard-1 \
+    --tags=http-server,https-server \
+    --network-interface=address=35.188.6.163
+```
+
+--
+## Most things below are out-dated.  It is slowly being updated with time.
 
 ## Overview
 
