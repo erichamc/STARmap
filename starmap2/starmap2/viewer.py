@@ -56,15 +56,23 @@ def viewer_state(data_server, dataset, stage, annotations=None, control_type=Con
         shader, resolution_xyz = round_details(path, control_type)
         state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
         row = rnd // num_cols
-        state.layout.children[row].children.append(ng.LayerGroupViewer(layers=[name, 'dots'], layout='xy'))
+        layers = [name]
+        if annotations:
+            layers.extend(annotations.keys())
+        state.layout.children[row].children.append(ng.LayerGroupViewer(layers=layers, layout='xy'))
 
     if annotations:
+        # Note that annotation coordinates come in z, y, x order; but neuroglancer shows x, y, z
         dimensions = ng.CoordinateSpace(names=['x', 'y', 'z'], units='nm', scales=resolution_xyz)
-        # Note that annotation coordinates are in zyx order.
-        annotation_list = [ng.PointAnnotation(id=str(idx), point=datum[::-1]) for idx, datum in enumerate(annotations)]
-        state.layers['dots'] = ng.LocalAnnotationLayer(dimensions=dimensions,
-                                                       annotations=annotation_list,
-                                                       annotation_color='#ffffff')
+        for name, annotation_layer in annotations.items():
+            color = annotation_layer['color']
+            points = annotation_layer['points']
+            annotation_list = [
+                ng.PointAnnotation(id=label, point=point_zyx[::-1]) for label, point_zyx in points.items()
+            ]
+            state.layers[name] = ng.LocalAnnotationLayer(dimensions=dimensions,
+                                                         annotations=annotation_list,
+                                                         annotation_color=color)
 
     return state
 
