@@ -1,16 +1,14 @@
 """Routines for creating and using barcode to gene mapping."""
 import csv
 import io
-import json
 
 
-def barcode_to_gene_dict_from_schema(schema_file):
-    """Create a dict from channel barcode string (e.g. '122031') to gene name, from schema.
+def barcode_to_gene_dict_from_schema(schema):
+    """Create a dict from channel barcode string (e.g. '122031') to gene name, from schema dictionary.
 
     Args:
       schema_file: Filetype object (not filename) containing StarMap experiment schema.
     """
-    schema = json.load(schema_file)
     dibase_to_chn = schema['channel_map']['combinatorial']['colormap']
 
     # Barcodes are read out reversed, compared to schema.
