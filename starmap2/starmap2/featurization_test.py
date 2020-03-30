@@ -54,7 +54,10 @@ def test_extract_features_block(img):
                                                      rnd_base=0,
                                                      offsets=(0, 0, 0, 0, 0),
                                                      depth=(0, 0, 0, 0, 0),
-                                                     minmass=None)
+                                                     minmass=None,
+                                                     diameter=(3, 5, 5),
+                                                     separation=(2, 4, 4),
+                                                     crop=(1, 3, 3))
     df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
 
     fname = os.path.join(TESTDATA, 'extract_features_block.csv')
