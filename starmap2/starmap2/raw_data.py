@@ -1,7 +1,9 @@
 """Convert raw IMS files to parallelizable formats."""
 
+import json
 import re
 from xml.etree import ElementTree
+
 import dask
 import dask.array as da
 import h5py
@@ -47,6 +49,15 @@ def extract_layout(data_dir, dataset, round_name):
         field = int(field_search.group('field'))
         matrix[row, col] = field
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
+
+
+def read_schema(data_dir, dataset, prefix=None):
+    basename = dataset
+    if prefix:
+        basename += f'_{prefix}'
+    basename += '_schema.json'
+    fname = io.join(dataset_prefix(data_dir, dataset), basename)
+    return json.load(io.fopen(fname, 'r'))
 
 
 def fname_xml(data_dir, dataset, round_name):
