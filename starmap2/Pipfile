@@ -20,6 +20,7 @@ lz4 = "==3.0.2"
 neuroglancer = "*"
 seaborn = "*"
 ipympl = "*"
+editdistance = "*"
 
 [packages]
 starmap2 = {editable = true,path = "."}
