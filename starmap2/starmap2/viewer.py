@@ -22,6 +22,16 @@ class ControlType(Enum):
     BRIGHTNESS_CONTRAST = 1
 
 
+def layout(path, name_prefix, rounds):
+    rounds = list(rounds)
+    paths = []
+    for rnd in rounds:
+        name = f'{name_prefix}-R{rnd}'
+        path_rnd = io.join(path, 'cv', f'R{rnd}')
+        paths.append((name, path_rnd))
+    return paths
+
+
 def nb_display_link(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX):
     """Display a link in an jupyter notebook."""
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
@@ -48,8 +58,7 @@ def viewer_state(data_paths, annotations=None, control_type=ControlType.MIN_MAX)
     state = ng.ViewerState()
     state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
 
-    for idx, (name, data_path) in enumerate(data_paths):
-        path = io.join(data_path, 'cv')
+    for idx, (name, path) in enumerate(data_paths):
         shader, resolution_xyz = round_details(path, control_type)
         state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
         row = idx // num_cols
