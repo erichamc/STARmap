@@ -24,46 +24,69 @@ class StorageError(Exception):
     """Error occurred while access dataset storage."""
 
 
-def read_psfs(data_dir, subdir, wavelengths_nm=None):
-    fname = io.join(data_dir, 'psf', subdir, 'data.zarr')
-    psfs = xr.open_zarr(fname).psf
+class ProcessedDataPath:
+    def __init__(self, data_dir, dataset):
+        self.data_dir = data_dir
+        self.dataset = dataset
+
+    def stage(self, stage, key, rnd=None):
+        path = io.join(self.data_dir, 'processed', self.dataset, stage, key)
+        if rnd is not None:
+            path = io.join(path, f'R{rnd}')
+        return path
+
+    def fname_psf(self, psf_set):
+        return io.join(self.data_dir, 'psf', psf_set, 'data.zarr')
+
+
+def read_psfs(data_path, subdir, wavelengths_nm=None):
+    fname = data_path.fname_psf(subdir)
+    psfs = xr.open_zarr(fname).psf  # TODO: Write these in xarray
     if wavelengths_nm:
         psfs = psfs.sel(wavelength_nm=wavelengths_nm)
     return psfs.values
 
 
-def dataset_path(data_dir, dataset, stage, rnd=None, chn=None, fov=None):
-    path = io.join(data_dir, 'processed', dataset, stage)
-    if rnd is not None:
-        path = io.join(path, f'R{rnd}')
-    if chn is not None:
-        path = io.join(path, f'C{chn}')
-    if fov is not None:
-        path = io.join(path, f'F{fov}')
-    return path
+def read_stitch(data_path, key):
+    path = data_path.stage('stitch', key)
+    rnds = get_rounds(path)
+    data = []
+    for rnd in rnds:
+        path_rnd = io.join(path, f'R{rnd}')
+        data.append(xr.open_zarr(path_rnd))
+    return data
 
 
-def get_rounds(data_dir, dataset, stage):
+def write_stitch(data_path, key, data, chunks=(-1, 64, 256, 256)):
+    tasks = []
+    path = data_path.stage('stitch', key)
+    for rnd, xarr in enumerate(data):
+        xds = xarr.chunk(chunks).to_dataset(name='counts')
+        path_rnd = io.join(path, f'R{rnd}')
+        tasks.append(xds.to_zarr(path_rnd, compute=False))
+    return tasks
+
+
+def get_rounds(path):
     rounds = []
-    base_path = dataset_path(data_dir, dataset, stage)
-    for round_dir in io.listdir(base_path):
+    for round_dir in io.listdir(path):
         match = ROUND_DIR_RE.match(round_dir)
         if not match:
-            raise StorageError('Did not understand round directory "%s" within "%s"' % (round_dir, base_path))
+            raise StorageError('Did not understand round directory "%s" within "%s"' % (round_dir, path))
         rounds.append(int(match.group('rnd')))
     return sorted(rounds)
 
 
-def raw_to_tiff(data_dir, dataset, round_names_dct):
-    dirname_tiff = dataset_path(data_dir, dataset, 'raw_tiff')
+def raw_to_tiff(raw_data_path, processed_data_path, key='default'):
+    dirname_tiff = processed_data_path.stage('raw_tiff', key)
     if io.exists(dirname_tiff):
         io.rmtree(dirname_tiff, ignore_errors=False)
     io.makedirs(dirname_tiff)
 
     tasks = []
-    data_dct, _, fov_len = raw_data.read_stack(data_dir, dataset, round_names_dct)
+    data_dct, _, fov_len = raw_data_path.read_stack(raw_data_path)
     for rnd, data_rnd_dct in data_dct.items():
-        round_name = round_names_dct[rnd]
+        round_name = raw_data_path.round_data(rnd)
         for fov, data_fov in data_rnd_dct.items():
             data_fov_list = []
             fov_name = f'F{fov:0{fov_len}}'
@@ -74,8 +97,8 @@ def raw_to_tiff(data_dir, dataset, round_names_dct):
             data_max = da.max(da.stack(data_fov_list), axis=0)
             tasks.append(write_tiff(dirname_tiff, round_name, fov_name, 'max', data_max))
 
-        fname_xml = raw_data.fname_xml(data_dir, dataset, round_name)
-        fname_bat = raw_data.fname_bat(data_dir, dataset, round_name)
+        fname_xml = raw_data_path.fname_xml(round_name)
+        fname_bat = raw_data_path.fname_bat(round_name)
 
         def copy_file(fname):
             fname_remote = io.join(dirname_tiff, io.basename(fname))

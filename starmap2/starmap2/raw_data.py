@@ -1,6 +1,5 @@
 """Convert raw IMS files to parallelizable formats."""
 
-import json
 import re
 from xml.etree import ElementTree
 
@@ -8,6 +7,7 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
+import xarray as xr
 
 from . import io
 from . import io_lib
@@ -19,17 +19,58 @@ class RawDataError(Exception):
     """Error occurred accessing raw dataset."""
 
 
-def dataset_prefix(data_dir, dataset):
-    """The directory name for a dataset."""
-    return io.join(data_dir, 'raw', dataset)
+class RawDataPath:
+    """Object that standizes names of various raw data files."""
+    def __init__(self, data_dir, dataset, round_names):
+        """Initialize a dataset location and list of rounds."""
+        self.data_dir = data_dir
+        self.dataset = dataset
+        self.round_names = round_names
+
+    def is_local(self):
+        return io.is_local(self.data_dir)
+
+    def dataset_prefix(self):
+        """The directory name for a dataset."""
+        return io.join(self.data_dir, 'raw', self.dataset)
+
+    def fname_schema(self, schema_name=None):
+        """Filename of the dataset's file containing metadata about the rounds and encoding."""
+        basename = self.dataset
+        if schema_name:
+            basename += f'_{schema_name}'
+        basename += '_schema.json'
+        return io.join(self.dataset_prefix(), basename)
+
+    def num_rounds(self):
+        return len(self.round_names)
+
+    def round_name(self, rnd):
+        return self.round_names[rnd]
+
+    def round_prefixes(self):
+        return [self.round_prefix(round_name) for round_name in self.round_names]
+
+    def round_prefix(self, round_name):
+        return io.join(self.dataset_prefix(), round_name)
+
+    def fname_xml(self, round_name):
+        """Name of the XML metadata file for a single round of microscope output.
+
+        The XML contains information about the number of channels, resolution, and tile layout.
+        """
+        return self.round_prefix(round_name) + '.xml'
+
+    def fname_bat(self, round_name):
+        """Name of the bat file produced for a single round of microscope data.
+
+        The bat file is a Windows batch file with the FusionStitcher commands needed to stitch the
+        round of images together.
+        """
+        return self.round_prefix(round_name) + '.bat'
 
 
-def round_prefix(data_dir, dataset, round_name):
-    """The file prefix for one round of a dataset."""
-    return io.join(data_dir, 'raw', dataset, round_name)
-
-
-def extract_layout(data_dir, dataset, round_name):
+def extract_layout(raw_data_path, round_name):
     """Return the layout of the fovs as a 3d numpy matrix, read from the XML metadata.
 
     StarMap datasets are imaged in a snake-like pattern and do not have any
@@ -40,7 +81,8 @@ def extract_layout(data_dir, dataset, round_name):
       [1, 4, 7, 10],
       [2, 3, 8,  9]]]
     """
-    xml = read_xml(data_dir, dataset, round_name)
+    fname = raw_data_path.fname_xml(round_name)
+    xml = io.fopen(fname, 'r').read()
 
     root = ElementTree.fromstring(xml)
     dims = root.find('dimensions')
@@ -62,99 +104,63 @@ def extract_layout(data_dir, dataset, round_name):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def read_schema(data_dir, dataset, prefix=None):
-    """Read the dataset schema JSON file.
-
-    The schema file has information about what each round was imaging (combinatorial StarMap,
-    sequential StarMap, stains, etc.), and specifically what each channel was measuring.
-    """
-    basename = dataset
-    if prefix:
-        basename += f'_{prefix}'
-    basename += '_schema.json'
-    fname = io.join(dataset_prefix(data_dir, dataset), basename)
-    return json.load(io.fopen(fname, 'r'))
-
-
-def fname_xml(data_dir, dataset, round_name):
-    """Name of the XML metadata file for a single round of microscope output.
-
-    The XML contains information about the number of channels, resolution, and tile layout.
-    """
-    return round_prefix(data_dir, dataset, round_name) + '.xml'
-
-
-def fname_bat(data_dir, dataset, round_name):
-    """Name of the bat file produced for a single round of microscope data.
-
-    The bat file is a Windows batch file with the FusionStitcher commands needed to stitch the
-    round of images together.
-    """
-    return round_prefix(data_dir, dataset, round_name) + '.bat'
-
-
-def read_xml(data_dir, dataset, round_name):
-    """Read the XML metadata file into a string for a single round of microscope output.
-
-    The XML contains information about the number of channels, resolution, and tile layout.
-    """
-    fname = fname_xml(data_dir, dataset, round_name)
-    return io.fopen(fname, 'r').read()
-
-
-def read_stack(data_dir, dataset, round_names_dct):
+def read_stack(raw_data_path):
     """Read all IMS files for the specified rounds, returning data and metadata.
 
     Returns:
-      Dictionary from round key to a dictionary from fov to dask.Array with dims (chn, z, y, x).
-      Resolution as the z, y, x pixel size in nanometers.
+      Dictionary from round key to a dictionary from fov to xr.DataArray with dims (chn, z, y, x).
       The length of the FOV integer strings in the IMS filenames (e.g. "round_F045.ims" has length 3)
     """
     data_dct = {}
-    resolution = None
     fov_len = None
-    for rnd, round_name in round_names_dct.items():
-        fov_dct, resolution, fov_len = read_round(data_dir, dataset, round_name)
+    for rnd, round_prefix in enumerate(raw_data_path.round_prefixes()):
+        fov_dct, fov_len = read_round(round_prefix)
         data_dct[rnd] = fov_dct
-    return data_dct, resolution, fov_len
+    return data_dct, fov_len
 
 
-def read_round(data_dir, dataset, round_name):
+def read_round(round_prefix):
     """Read IMS files for a single round, returning data and metadata.
 
     Returns:
-      Data as a dictionary of fov to dask.Array with dims (chn, z, y, x).
-      Resolution as the z, y, x pixel size in nanometers.
+      Data as a dictionary of fov to xr.DataArray with dims (chn, z, y, x).
       The length of the FOV integer strings in the IMS filenames (e.g. "round_F045.ims" has length 3)
     """
-    resolution, shape, num_channels, dtype, fov_len = ims_metadata(data_dir, dataset, round_name)
-    pattern = round_prefix(data_dir, dataset, round_name) + '_F*.ims'
+    # Read the metadata once and use _read_fov, rather than using read_fov which would open metadata
+    # for each fov.
+    resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
+    pattern = round_prefix + '_F*.ims'
     filenames = io.glob(pattern)
     fov_dct = {}
     for filename in filenames:
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', filename)
         field = int(field_search.group('field'))
-        fov_dct[field] = _read_fov(filename, shape, num_channels, dtype)
-    return fov_dct, resolution, fov_len
+        fov_dct[field] = _read_fov(filename, shape, num_channels, dtype, resolution)
+    return fov_dct, fov_len
 
 
-def read_fov(data_dir, dataset, shape, num_channels, dtype, round_name, fov_name):
+def read_fov(round_prefix, fov):
     """Read a single FOV into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
-    filename = round_prefix(data_dir, dataset, round_name) + '_' + fov_name + '.ims'
-    return _read_fov(filename, shape, num_channels, dtype)
+    resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
+    fov_name = f'F{fov:0{fov_len}d}'
+    filename = round_prefix + '_' + fov_name + '.ims'
+    return _read_fov(filename, shape, num_channels, dtype, resolution)
 
 
-def _read_fov(filename, shape, num_channels, dtype):
+def _read_fov(filename, shape, num_channels, dtype, resolution):
     """Read a single IMS file into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
-    return da.stack([read_channel(filename, shape, chn, dtype) for chn in range(num_channels)])
+    arr = da.stack([read_channel(filename, shape, chn, dtype) for chn in range(num_channels)])
+    dims = ['channel', 'z', 'y', 'x']
+    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
+    return xr.DataArray(arr, coords=coords, attrs={'resolution': resolution})
 
 
 def read_channel(filename, shape, channel, dtype):
@@ -168,9 +174,8 @@ def read_channel(filename, shape, channel, dtype):
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
 
-def ims_metadata(data_dir, dataset, round_name):
+def ims_metadata(prefix):
     """Returns resolution, shape, num_channels and dtype for a round."""
-    prefix = round_prefix(data_dir, dataset, round_name)
     pattern = prefix + '_F*.ims'
     filenames = io.glob(pattern)
     if not filenames:

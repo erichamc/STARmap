@@ -6,7 +6,7 @@ from urllib import parse
 
 import neuroglancer as ng
 
-from . import io, storage
+from . import io
 
 # Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
@@ -22,47 +22,37 @@ class ControlType(Enum):
     BRIGHTNESS_CONTRAST = 1
 
 
-def nb_display_link(viewer_url,
-                    data_server,
-                    dataset,
-                    stage,
-                    rnds=None,
-                    annotations=None,
-                    control_type=ControlType.MIN_MAX):
+def nb_display_link(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX):
     """Display a link in an jupyter notebook."""
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
-    url = get_url(viewer_url, data_server, dataset, stage, rnds, annotations, control_type)
+    url = get_url(viewer_url, data_paths, annotations, control_type)
     display(HTML(f'<a href="{url}" target="_blank">link</a><br>'))
 
 
-def get_url(viewer_url, data_server, dataset, stage, rnds=None, annotations=None, control_type=ControlType.MIN_MAX):
+def get_url(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX):
     """Creates a neuroglancer URL for viewing a stage of a StarMap dataset."""
-    state = viewer_state(data_server, dataset, stage, rnds, annotations, control_type)
+    state = viewer_state(data_paths, annotations, control_type)
     state_str = json.dumps(state.to_json(), ensure_ascii=True)
     payload = parse.quote(state_str)
     return '%s/#!%s' % (viewer_url, payload)
 
 
-def viewer_state(data_server, dataset, stage, rnds=None, annotations=None, control_type=ControlType.MIN_MAX):
+def viewer_state(data_paths, annotations=None, control_type=ControlType.MIN_MAX):
     """Creates a neuroglancer ViewerState object for viewing a stage of a StarMap dataset."""
-    if not rnds:
-        rnds = storage.get_rounds(data_server, dataset, stage)
-    num_rnds = len(rnds)
-    num_rows = int(math.sqrt(num_rnds))
-    num_cols = math.ceil(num_rnds / num_rows)
+    num_paths = len(data_paths)
+    num_rows = int(math.sqrt(num_paths))
+    num_cols = math.ceil(num_paths / num_rows)
 
     resolution_xyz = None
 
     state = ng.ViewerState()
     state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
 
-    for rnd in rnds:
-        name = f'{dataset}-{stage}-R{rnd}'
-        path = storage.dataset_path(data_server, dataset, stage, rnd=rnd)
-        path = io.join(path, 'cv')
+    for idx, (name, data_path) in enumerate(data_paths):
+        path = io.join(data_path, 'cv')
         shader, resolution_xyz = round_details(path, control_type)
         state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
-        row = rnd // num_cols
+        row = idx // num_cols
         layers = [name]
         if annotations:
             layers.extend(annotations.keys())

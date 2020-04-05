@@ -1,6 +1,7 @@
 """Reading and writing data files."""
 
 from io import BytesIO
+import json
 
 from distributed.worker import logger
 import h5py
@@ -9,6 +10,11 @@ import numpy as np
 import tifffile
 
 from starmap2 import io
+
+
+def read_json(path):
+    """Read in a file containing a JSON object."""
+    return json.load(io.fopen(path, 'r'))
 
 
 def read_tiff(path):
