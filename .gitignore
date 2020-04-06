@@ -104,7 +104,7 @@ venv.bak/
 .mypy_cache/
 
 # Virtual Studio
-.code-workspace
+*.code-workspace
 
 # Dask temp files
 dask-worker-space
