@@ -1,6 +1,4 @@
 """Tests for registration.py"""
-import json
-import os
 import pytest
 
 import dask.array as da
@@ -10,10 +8,10 @@ from skimage import draw
 
 from . import registration
 
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
+NA = np.nan
 
 
-def test_nd_shift():
+def test_nd_shift(random):  # pylint: disable=unused-argument
     """Test of custom image shift algorithm."""
     for _ in range(20):
         img = np.random.randint(0, 65536, size=(16, 16, 16), dtype=np.uint16)
@@ -24,7 +22,8 @@ def test_nd_shift():
 
 
 @pytest.fixture(name='vol')
-def vol_fixture():  # pylint: disable=unused-argument
+def vol_fixture():
+    """Test volume of a single sphere centered in a 16^3 pixel volume."""
     # Base image is a sphere
     img = np.zeros((16, 16, 16))
     img[4:11, 4:11, 4:11] = draw.ellipsoid(2, 2, 2)
@@ -76,6 +75,3 @@ def test_shifts_chunk(vol):
             result = registration.shifts_chunk(vol, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=1)
             actual = result[:, :, 10:13]  # Result contains intermediate data.  Just test the final 3-d shift
             np.testing.assert_allclose(actual, expected[rnd_base][chn_base], atol=1e-7)
-
-
-NA = np.nan
