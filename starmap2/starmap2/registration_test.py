@@ -1,4 +1,7 @@
 """Tests for registration.py"""
+import json
+import os
+import pytest
 
 import dask.array as da
 import numpy as np
@@ -6,6 +9,8 @@ from scipy import ndimage
 from skimage import draw
 
 from . import registration
+
+TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 def test_nd_shift():
@@ -18,22 +23,14 @@ def test_nd_shift():
         np.testing.assert_array_equal(actual, expected, err_msg='Error with shift %s' % str(shift))
 
 
-def test_run():
-    """Test to verify parallelization is working."""
-    data = da.zeros((2, 4, 8, 1024, 1024), chunks=(-1, -1, -1, 256, 256))
-    actual = registration.register(data, rnd_base=0, chn_base=1, xy_depth=20, upsample_factor=2)
-    assert actual[0].shape == (4, 8, 1024, 1024)
-
-
-def test_register_chunk():
-    """Simple test to verify basic functionality."""
-
+@pytest.fixture(name='vol')
+def vol_fixture():  # pylint: disable=unused-argument
     # Base image is a sphere
-    img = np.zeros((10, 10, 10))
-    img[1:8, 1:8, 1:8] = draw.ellipsoid(2, 2, 2)
+    img = np.zeros((16, 16, 16))
+    img[4:11, 4:11, 4:11] = draw.ellipsoid(2, 2, 2)
 
     # Each round/channel is offset by some amount.  The variable dataRC is the data for round R and channel C.
-    data00 = img
+    data00 = img.copy()
     data01 = ndimage.shift(img, (2, 1, -1))
     data10 = ndimage.shift(img, (1, 0, 1))
     data11 = ndimage.shift(img, (0, -1, 1))
@@ -43,19 +40,42 @@ def test_register_chunk():
     data1 = np.stack([data10, data11])
     data = np.stack([data0, data1])
 
-    # Verify registration to each of the round/channel combinations
-    for rnd_base in range(data.shape[0]):
-        for chn_base in range(data.shape[1]):
-            actual = registration.register_chunk(data, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=2)
-            actual = np.nan_to_num(actual)
-            assert actual.shape == data.shape
+    return data
 
-            # Expect all images to be aligned to base.
-            expected = data[rnd_base, chn_base]
-            for rnd_check in range(data.shape[0]):
-                for chn_check in range(data.shape[1]):
-                    np.testing.assert_allclose(
-                        expected,
-                        actual[rnd_check, chn_check],
-                        atol=0.1,
-                        err_msg=f'registering to {rnd_base}, {chn_base} and checking {rnd_check}, {chn_check}')
+
+def test_register_full(vol):
+    """Test parallel registration for all base rounds and channels."""
+    arr = da.from_array(vol, chunks=(1, 1, -1, 8, 8))  # 4 x-y chunks
+    for rnd_base in range(vol.shape[0]):
+        for chn_base in range(vol.shape[1]):
+            actual = registration.register_full(arr, rnd_base=rnd_base, chn_base=chn_base, xy_depth=3)
+            actual = np.nan_to_num(actual)
+
+            # Expected all rounds/channels to be shifted to be the same as this base round and channel.
+            vol_expected = vol[rnd_base, chn_base]
+            expected = np.broadcast_to(vol_expected, vol.shape)
+
+            np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg='error: rnd:{rnd_base} chn:{chn_base}')
+
+
+def test_shifts_chunk(vol):
+    """Test single chunk registration for all base rounds and channels."""
+    expected = [
+        [
+            [[[NA, NA, NA], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: round 0, channel 0
+            [[[2, 1, -1], [NA, NA, NA]], [[1, 1, -2], [2, 2, -2]]]  # base: round 0, channel 1
+        ],
+        [
+            [[[1, 0, 1], [-1, -1, 2]], [[NA, NA, NA], [1, 1, 0]]],  # base: round 1, channel 0
+            [[[0, -1, 1], [-2, -2, 2]], [[-1, -1, 0], [NA, NA, NA]]]  # base: round 1, channel 1
+        ]
+    ]
+
+    for rnd_base in range(vol.shape[0]):
+        for chn_base in range(vol.shape[1]):
+            result = registration.shifts_chunk(vol, rnd_base=rnd_base, chn_base=chn_base, upsample_factor=1)
+            actual = result[:, :, 10:13]  # Result contains intermediate data.  Just test the final 3-d shift
+            np.testing.assert_allclose(actual, expected[rnd_base][chn_base], atol=1e-7)
+
+
+NA = np.nan

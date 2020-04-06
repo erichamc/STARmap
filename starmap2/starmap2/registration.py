@@ -43,40 +43,108 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
-def register(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
-    data = data.rechunk({0: -1, 1: -1})
-    depth = (0, 0, 0, xy_depth, xy_depth)
-    shifts = data.map_overlap(register_chunk,
-                              depth=depth,
-                              dtype=data.dtype,
-                              chunks=(data.shape[0], data.shape[1], 13),
-                              drop_axis=(3, 4),
-                              rnd_base=rnd_base,
-                              chn_base=chn_base,
-                              upsample_factor=upsample_factor)
-
-    # TODO: Smooth shifts within round-channel
-    # TODO: Increase depth if a large shift is found
-    data = data.rechunk({0: 1, 1: 1})  # zyx chunking remains the same
-    shifts = shifts[:, :, :].rechunk((1, 1, -1))
-    return utils.blockwise_overlap(apply_shift, 'rczyx', data, 'rczyx', shifts, 'rcs', depth=depth, dtype=data.dtype)
-
-
-def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
+def register_full(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
     """Perform full registration across rounds, and then across channels.
 
-    - Initial image preprocessing
-    - Registers subequent rounds to round rnd_base, separately for each channel
-    - Sums within channel, and registers channels to channel chn_base
+    Two shifts are applied:
+        - Intra-channel: Register rounds to round rnd_base
+        - Intra-round: Sums channels within round and registers channels to channel chn_base
 
     Args:
-        chunk: array of shape (rounds, channels, z, y, x)
+        data: dask.array of shape (rounds, channels, z, y, x)
+        rnd_base: index of round to use as base to register all other rounds against
+        chn_base: index of channel to use as base to register all other channels against
+        xy_depth: additional border to add to parallel chunks when applying shift.  Should be larger
+                  than an expected shift, so that empty pixels are not shifted in.
+        upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
+
+    Returns:
+        dask.array with same shape as `data`
+    """
+    shifts = shifts_full(data, rnd_base, chn_base, upsample_factor)
+    # TODO: Smooth shifts across sample
+    # TODO: If a large shift is found, increase depth during apply_shift
+    data_registered = apply_shift_full(data, shifts, xy_depth)
+    return data_registered
+
+
+def shifts_full(data, rnd_base, chn_base, upsample_factor):
+    """Calculate shifts for each (round, channel) relative to the base round and channel.
+
+    Two shifts are applied:
+        - Intra-channel: Register rounds to round rnd_base
+        - Intra-round: Sums channels within round and registers channels to channel chn_base
+
+    Args:
+        data: dask.array of shape (rounds, channels, z, y, x)
         rnd_base: index of round to use as base to register all other rounds against
         chn_base: index of channel to use as base to register all other channels against
         upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
 
     Returns:
-        Fully registered data
+        dask.array chunked the same as data, with each "chunk" containing an array of shifts with
+        shape (rounds, channels, 13), where the 13 parameters are
+          5: intra-channel shift (3d shift, error, diffphase)
+          5: intra-round shift (3d shift, error, diffphase)
+          3: final shift
+    """
+    # Rechunk data so that all rounds and channels for a region are calculated together.
+    data = data.rechunk({0: -1, 1: -1})
+    return data.map_blocks(shifts_chunk,
+                           dtype=data.dtype,
+                           chunks=(data.shape[0], data.shape[1], 13),
+                           drop_axis=(3, 4),
+                           rnd_base=rnd_base,
+                           chn_base=chn_base,
+                           upsample_factor=upsample_factor)
+
+
+def apply_shift_full(data, shifts, xy_depth):
+    """Apply shifts to each (round, channel) combination of the data.
+
+    Args:
+        data: dask.array of shape (rounds, channels, z, y, x)
+        shifts: nd.array of shifts for the chunk of shape (round, channel, 13 parameters)
+            5: intra-channel shift (3d shift, error, diffphase)
+            5: intra-round shift (3d shift, error, diffphase)
+            3: final shift
+        xy_depth: additional border to add to parallel chunks when applying shift.  Should be larger
+                  than an expected shift, so that empty pixels are not shifted in.
+
+    Returns:
+        dask.array with same shape as `data`
+    """
+    # Rechunk data and shifts so that each (round, channel) is handled independently.
+    data = data.rechunk({0: 1, 1: 1})  # zyx chunking remains the same
+    shifts = shifts[:, :, :].rechunk((1, 1, -1))
+    depth = (0, 0, 0, xy_depth, xy_depth)
+    return utils.blockwise_overlap(apply_shift_chunk,
+                                   'rczyx',
+                                   data,
+                                   'rczyx',
+                                   shifts,
+                                   'rcs',
+                                   depth=depth,
+                                   dtype=data.dtype)
+
+
+def shifts_chunk(chunk, rnd_base, chn_base, upsample_factor):
+    """Perform full registration across rounds, and then across channels.
+
+    - Intra-channel: Register rounds to round rnd_base
+    - Intra-round: Sums channels within round (each dot shows up in one round), and registers channels to channel chn_base
+
+    Args:
+        chunk: nd.array of shape (rounds, channels, z, y, x)
+        rnd_base: index of round to use as base to register all other rounds against
+        chn_base: index of channel to use as base to register all other channels against
+        upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
+
+    Returns:
+        nd.array of shifts for the chunk of shape (round, channel, 13 parameters)
+          5: intra-channel shift (3d shift, error, diffphase)
+          5: intra-round shift (3d shift, error, diffphase)
+          3: final shift
     """
     # TODO: equalize?
     if chunk.ndim != 5:
@@ -135,7 +203,6 @@ def rnd_reg(data_shifted, chn_base, upsample_factor):
     Args:
         data_shifted: array of shape (channel, z, y, x), pre-corrected for round-to-round movement.
         chn_base: index of channel to use as base to register all other channels against
-
     """
     data_list = []
     # TODO: Is it possible to do all alignment in FFT space and re-use FFT results from chn_reg?
@@ -161,11 +228,13 @@ def full_reg(data, df_chn, df_rnd):
         column of shape (3,)
         df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
         column of shape (3,)
+
+    Returns:
+        nd.array of shifts for the chunk of shape (round, channel, 13 parameters)
+          5: intra-channel shift (3d shift, error, diffphase)
+          5: intra-round shift (3d shift, error, diffphase)
+          3: final shift
     """
-    # Shift parameters:
-    #   intra-channel shift: 5 (3 shifts, error, diffphase)
-    #   intra-round shift: 5 (3 shifts, error, diffphase)
-    #   final shift: 3
     shift_shape = (data.shape[0], data.shape[1], 13)
     shifts = np.full(shift_shape, np.nan, dtype=np.float32)
 
@@ -192,7 +261,7 @@ def full_reg(data, df_chn, df_rnd):
     return shifts
 
 
-def apply_shift(data, shift):
+def apply_shift_chunk(data, shift):
     assert isinstance(data, np.ndarray)
     assert isinstance(shift, list)
     assert len(shift) == 1
