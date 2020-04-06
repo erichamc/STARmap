@@ -97,13 +97,16 @@ def round_details(path, control_type):
     with io.fopen(f'{path}/stats.json', 'r') as stats_file:
         stats = json.load(stats_file)
     quantiles = stats['quantiles']
+    min_default = list(map(int, quantiles[15]))
+    max_default = list(map(int, quantiles[99]))
     arr_min = stats['min']
     arr_max = stats['max']
 
-    # if len(arr_min) != len(arr_max) or len(arr_min) != len(quantiles[0]):
-    #     raise ViewerError('Incorrect sizes for min/max/quantiles arrays: %d/%d/%d' % (len(arr_min), len(arr_max),
-    #                                                                                   (len(quantiles[0]))))
+    shader = create_shader(dtype_name, arr_min, arr_max, min_default, max_default, control_type)
+    return shader, resolution_xyz
 
+
+def create_shader(dtype_name, arr_min, arr_max, min_default, max_default, control_type):
     controls = []
     calculations = ['vec3 zeros = vec3(0., 0., 0.);']
     sums = []
@@ -124,11 +127,9 @@ def round_details(path, control_type):
         controls.append(f'#uicontrol vec3 color{chan} color(default="{color}")')
 
         if control_type == ControlType.MIN_MAX:
-            min_default = int(quantiles[15][chan])
-            max_default = int(quantiles[99][chan])
             controls.extend([
-                f'#uicontrol float minimum{chan} slider(default={min_default}, min={chan_min}, max={chan_max}, step=1)',
-                f'#uicontrol float maximum{chan} slider(default={max_default}, min={chan_min}, max={chan_max}, step=1)',
+                f'#uicontrol float minimum{chan} slider(default={min_default[chan]}, min={chan_min}, max={chan_max}, step=1)',
+                f'#uicontrol float maximum{chan} slider(default={max_default[chan]}, min={chan_min}, max={chan_max}, step=1)',
             ])
             calculations.extend([
                 (f'float norm{chan} = (float(getDataValue({chan}){suffix}) - minimum{chan}) / '
@@ -162,4 +163,4 @@ void main() {{
   emitRGB({sums});
 }}
 """
-    return shader, resolution_xyz
+    return shader
