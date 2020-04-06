@@ -5,6 +5,8 @@ import pandas as pd
 from numpy import fft
 from skimage import feature
 
+from starmap2 import utils
+
 
 class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
@@ -43,12 +45,21 @@ def nd_shift(img, shift, cval=0):
 
 def register(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
     data = data.rechunk({0: -1, 1: -1})
-    return data.map_overlap(register_chunk,
-                            depth=(0, 0, 0, xy_depth, xy_depth),
-                            dtype=data.dtype,
-                            rnd_base=rnd_base,
-                            chn_base=chn_base,
-                            upsample_factor=upsample_factor)
+    depth = (0, 0, 0, xy_depth, xy_depth)
+    shifts = data.map_overlap(register_chunk,
+                              depth=depth,
+                              dtype=data.dtype,
+                              chunks=(data.shape[0], data.shape[1], 13),
+                              drop_axis=(3, 4),
+                              rnd_base=rnd_base,
+                              chn_base=chn_base,
+                              upsample_factor=upsample_factor)
+
+    # TODO: Smooth shifts within round-channel
+    # TODO: Increase depth if a large shift is found
+    data = data.rechunk({0: 1, 1: 1})  # zyx chunking remains the same
+    shifts = shifts[:, :, :].rechunk((1, 1, -1))
+    return utils.blockwise_overlap(apply_shift, 'rczyx', data, 'rczyx', shifts, 'rcs', depth=depth, dtype=data.dtype)
 
 
 def register_chunk(chunk, rnd_base, chn_base, upsample_factor):
@@ -142,7 +153,7 @@ def rnd_reg(data_shifted, chn_base, upsample_factor):
 
 
 def full_reg(data, df_chn, df_rnd):
-    """Apply final calculated shifts to initial data array.
+    """Calculate final shifts to initial data array.
 
     Args:
         data: array of (round, channel, z, y, x)
@@ -151,19 +162,48 @@ def full_reg(data, df_chn, df_rnd):
         df_rnd: dataframe with index (round,) containing 3-d translations in `reg_shift`
         column of shape (3,)
     """
-    data_full = np.empty_like(data)
+    # Shift parameters:
+    #   intra-channel shift: 5 (3 shifts, error, diffphase)
+    #   intra-round shift: 5 (3 shifts, error, diffphase)
+    #   final shift: 3
+    shift_shape = (data.shape[0], data.shape[1], 13)
+    shifts = np.full(shift_shape, np.nan, dtype=np.float32)
+
     for chn in range(data.shape[1]):
-        shift_rnd = df_rnd.loc[chn].reg_shift if chn in df_rnd.index else None
+        shift_rnd = df_rnd.loc[chn] if chn in df_rnd.index else None
+
         for rnd in range(data.shape[0]):
-            shift_chn = df_chn.loc[rnd, chn].reg_shift if (rnd, chn) in df_chn.index else None
+            shift_chn = df_chn.loc[rnd, chn] if (rnd, chn) in df_chn.index else None
+
             if shift_chn is not None or shift_rnd is not None:
-                shift = np.array([0., 0., 0.])
+                shift = np.zeros(3)
                 if shift_chn is not None:
-                    shift += shift_chn
+                    shift += shift_chn.reg_shift
+                    shifts[rnd, chn, 0:3] = shift_chn.reg_shift
+                    shifts[rnd, chn, 3] = shift_chn.error
+                    shifts[rnd, chn, 4] = shift_chn.diffphase
                 if shift_rnd is not None:
-                    shift += shift_rnd
+                    shift += shift_rnd.reg_shift
+                    shifts[rnd, chn, 5:8] = shift_rnd.reg_shift
+                    shifts[rnd, chn, 8] = shift_rnd.error
+                    shifts[rnd, chn, 9] = shift_rnd.diffphase
                 print('Shifting %s %s %s' % (rnd, chn, shift))
-                data_full[rnd][chn] = nd_shift(data[rnd][chn], shift, cval=np.nan)
-            else:
-                data_full[rnd][chn] = data[rnd][chn]
-    return data_full
+                shifts[rnd, chn, 10:13] = shift
+    return shifts
+
+
+def apply_shift(data, shift):
+    assert isinstance(data, np.ndarray)
+    assert isinstance(shift, list)
+    assert len(shift) == 1
+
+    shift = shift[0]
+    shift = shift.squeeze()
+    shift = shift[10:13]  # Final 3 slots are full shift
+    if np.isnan(shift).all():
+        return data
+
+    orig_shape = data.shape
+    data = data.squeeze()
+    result = nd_shift(data, shift, cval=np.nan)
+    return result.reshape(orig_shape)

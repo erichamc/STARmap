@@ -1,13 +1,14 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
 
 import cupy as cp
-import dask.array as da
 import numpy as np
 import tensorflow as tf
 import xarray as xr
 from cupyimg.scipy import ndimage as cu_ndi
 from flowdec import data as fd_data
 from flowdec import restoration as fd_restoration
+
+from starmap2 import utils
 
 
 class PreprocessError(Exception):
@@ -82,40 +83,15 @@ def preprocess_dask(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter
         depth_y += filter_sigma
         depth_x += filter_sigma
 
-    return map_overlap_deconv(func=preprocess_chunk,
-                              arr=data,
-                              psf=psf,
-                              depth=(0, 0, 0, depth_y, depth_x),
-                              boundary='reflect',
-                              dtype=data.dtype,
-                              deconv_iters=deconv_iters,
-                              tophat_selem=tophat_selem,
-                              filter_sigma=filter_sigma)
-
-
-# Adapted from dask.array.map_overlap
-def map_overlap_deconv(func, arr, psf, depth, boundary=None, trim=True, **kwargs):
-    """Variation on map_overlap that maps both the data array and the psf, with overlaps in the data array."""
-    depth2 = da.overlap.coerce_depth(arr.ndim, depth)
-    boundary2 = da.overlap.coerce_boundary(arr.ndim, boundary)
-
-    for i in range(arr.ndim):
-        if isinstance(depth2[i], tuple) and boundary2[i] != "none":
-            raise NotImplementedError("Asymmetric overlap is currently only implemented "
-                                      "for boundary='none', however boundary for dimension "
-                                      "{} is {}".format(i, boundary2[i]))
-
-    assert all(type(c) is int for cc in arr.chunks for c in cc)
-    arr_overlap = da.overlap.overlap(arr, depth=depth2, boundary=boundary2)
-    assert all(type(c) is int for cc in arr_overlap.chunks for c in cc)
-
-    arr_result = da.map_blocks(func, arr_overlap, psf, **kwargs)
-
-    assert all(type(c) is int for cc in arr_result.chunks for c in cc)
-    if trim:
-        return da.overlap.trim_internal(arr_result, depth2, boundary2)
-    else:
-        return arr_result
+    return utils.map_overlap_multi(func=preprocess_chunk,
+                                   arr=data,
+                                   aux=psf,
+                                   depth=(0, 0, 0, depth_y, depth_x),
+                                   boundary='reflect',
+                                   dtype=data.dtype,
+                                   deconv_iters=deconv_iters,
+                                   tophat_selem=tophat_selem,
+                                   filter_sigma=filter_sigma)
 
 
 def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=None):
