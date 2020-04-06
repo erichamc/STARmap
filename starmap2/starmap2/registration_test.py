@@ -23,7 +23,7 @@ def test_nd_shift(random):  # pylint: disable=unused-argument
 
 @pytest.fixture(name='vol')
 def vol_fixture():
-    """Test volume of a single sphere centered in a 16^3 pixel volume."""
+    """Test volume is a sphere in a 16^3 pixel volume, shifted slightly across 2 rounds x 2 channels."""
     # Base image is a sphere
     img = np.zeros((16, 16, 16))
     img[4:11, 4:11, 4:11] = draw.ellipsoid(2, 2, 2)
@@ -34,12 +34,8 @@ def vol_fixture():
     data10 = ndimage.shift(img, (1, 0, 1))
     data11 = ndimage.shift(img, (0, -1, 1))
 
-    # Stack into shape of (channel, round, z, y, x)
-    data0 = np.stack([data00, data01])
-    data1 = np.stack([data10, data11])
-    data = np.stack([data0, data1])
-
-    return data
+    # Stack into shape of (round, channel, z, y, x)
+    return np.stack([[data00, data01], [data10, data11]])
 
 
 def test_register_full(vol):
