@@ -73,8 +73,8 @@ def test_preprocess(orig, psf, img):
     orig = wrap_xr(orig, IMG_COORDS)
     psf = wrap_xr(psf, PSF_COORDS)
     img = wrap_xr(img, IMG_COORDS)
-    actual = preprocess.preprocess(img, psf, chunk_xy=50, deconv_iters=35)
-    xr.testing.assert_allclose(actual, orig, atol=2)
+    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35)
+    np.testing.assert_allclose(actual.values, orig.values, atol=3)
 
 
 def test_preprocess_tophat(orig, psf, img):
@@ -82,5 +82,5 @@ def test_preprocess_tophat(orig, psf, img):
     orig = wrap_xr(orig, IMG_COORDS)
     psf = wrap_xr(psf, PSF_COORDS)
     img = wrap_xr(img, IMG_COORDS)
-    actual = preprocess.preprocess(img, psf, chunk_xy=50, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=1)
+    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=1)
     xr.testing.assert_allclose(actual, orig, atol=2)

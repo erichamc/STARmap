@@ -29,7 +29,7 @@ def preprocess_slice(data, rounds, channels, psf, chunk_xy, deconv_iters, tophat
     return data_preprocess.combine_first(data_slice)
 
 
-def preprocess(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
+def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier=2, tophat_selem=None, filter_sigma=None):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Args:
@@ -37,6 +37,7 @@ def preprocess(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigm
       psfs: xarray.DataArray with dimensions: channel, z, y, x.
       chunk_xy: The size in x and y to make chunks for parallelization (size constrained by GPU memory)
       deconv_iters: Number of iterations to perform of the Richardson-Lucy deconvolution step.
+      deconv_depth_psf_multiplier: Number of PSF widths to include around a chunk's edges during deconvolution.
       tophat_selem: numpy.array 3d structuring element of the top-hat transform used in background estimation.
       filter_sigma: Size of the Gaussian fiter to run on background estimate post-top-hat transform.
 
@@ -48,21 +49,24 @@ def preprocess(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigm
     data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': chunk_xy, 'x': chunk_xy})
     psf = psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
 
-    # Depth in just y and x.
-    depth_y = psf.sizes['y'] // 2
-    depth_x = psf.sizes['x'] // 2
+    # The deconvolution is an iterative algorithm using a PSF, which means a pixel
+    # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
+    # empirically set this multiplier based on their data and PSF size.
+    depth_y = psf.sizes['y'] * deconv_depth_psf_multiplier
+    depth_x = psf.sizes['x'] * deconv_depth_psf_multiplier
 
     if tophat_selem is not None:
         # Note that selem has 3-d shape: no channel dimensions
-        depth_y += tophat_selem.shape[1] // 2
-        depth_x += tophat_selem.shape[2] // 2
+        depth_y = max(depth_y, tophat_selem.shape[1])
+        depth_x = max(depth_x, tophat_selem.shape[2])
 
     if filter_sigma is not None:
-        depth_y += filter_sigma
-        depth_x += filter_sigma
+        depth_y = max(depth_y, filter_sigma)
+        depth_x = max(depth_x, filter_sigma)
 
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
-    # for overlapping computations, so dask is used instead.
+    # for overlapping computations, so dask is used instead.  To use the dask algorithm,
+    # verify the dimensions are in the correct order.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
     assert psf.dims == ('wavelength_nm', 'z', 'y', 'x')
     result = utils.map_overlap_multi(func=preprocess_chunk,
