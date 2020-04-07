@@ -25,8 +25,13 @@ ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').in
 
 def preprocess_slice(data, rounds, channels, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
     data_slice = data.sel(round=rounds, channel=channels)
-    data_preprocess = preprocess(data_slice, psf, chunk_xy, deconv_iters, tophat_selem, filter_sigma)
-    return data_preprocess.combine_first(data_slice)
+    data_preprocess = preprocess(data_slice,
+                                 psf,
+                                 chunk_xy,
+                                 deconv_iters,
+                                 tophat_selem=tophat_selem,
+                                 filter_sigma=filter_sigma)
+    return data_preprocess.combine_first(data)
 
 
 def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier=2, tophat_selem=None, filter_sigma=None):
@@ -44,6 +49,10 @@ def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier=2,
     Returns:
       dask.array shaped like `data`
     """
+    if data.sizes['channel'] != psf.sizes['wavelength_nm']:
+        raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %
+                         (data.coords['channel'], psf.coords['wavelength_nm']))
+
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
     data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': chunk_xy, 'x': chunk_xy})
