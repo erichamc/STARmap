@@ -16,6 +16,7 @@ from . import cmd
 from . import io
 from . import io_lib
 from . import raw_data
+from . import storage
 from . import terastitcher_xml
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
@@ -28,11 +29,12 @@ def process_dataset(raw_data_info,
                     stitch_channels_dct,
                     tiff_shape=(256, 2048, 2048),
                     num_threads_stitch=7,
-                    zarr_tile_size=(-1, 64, 512, 512),
+                    chunks=None,
                     debug=False,
                     force_remote=False,
                     worker_tmp=None,
-                    key='default'):
+                    key='default',
+                    overwrite=False):
     """Stitch fov tiles for all rounds of a dataset.
 
     Args:
@@ -44,6 +46,7 @@ def process_dataset(raw_data_info,
       num_threads_stitch: Number of threads terastitcher should use to stitch IMS files to TIFF files during
                            final step of stitching.  This is a mostly I/O-bound operation, so this number should
                            be low when using spinning disks to avoid read-write head thrashing.
+      chunks: Dictionary from dimension name to chunk size.  Overrides default in storage library.
       debug: Debug mode does not delete data from remote workers.  Useful for remote development.
       force_remote: Force the remote pathway to run, even locally (i.e. gsutil data to/from worker tmpdir)
       worker_tmp: If data is remote or force_remote is True, where to write data on worker.  Parameter is passed
@@ -58,11 +61,11 @@ def process_dataset(raw_data_info,
         raise ValueError('round_dct keys (%s) and stitch_channels_dct keys (%s) are not the same' % r_keys, sc_keys)
 
     if force_remote or not raw_data_info.is_local():
-        stitcher = RemoteStitcher(raw_data_info, processed_data_info, key, tiff_shape, num_threads_stitch,
-                                  zarr_tile_size, debug, worker_tmp)
+        stitcher = RemoteStitcher(raw_data_info, processed_data_info, key, tiff_shape, num_threads_stitch, chunks,
+                                  debug, worker_tmp, overwrite)
     else:
-        stitcher = LocalStitcher(raw_data_info, processed_data_info, key, tiff_shape, num_threads_stitch,
-                                 zarr_tile_size, debug)
+        stitcher = LocalStitcher(raw_data_info, processed_data_info, key, tiff_shape, num_threads_stitch, chunks, debug,
+                                 overwrite)
 
     return stitcher.stitch_all(stitch_channels_dct)
 
@@ -75,19 +78,21 @@ class Stitcher:
                  key,
                  tiff_shape,
                  num_threads_stitch,
-                 chunksize,
+                 chunks,
                  debug,
                  threshold=0.6,
-                 worker_tmp=None):
+                 worker_tmp=None,
+                 overwrite=False):
         self.raw_data_info = raw_data_info
         self.processed_data_info = processed_data_info
         self.key = key
         self.tiff_shape = tiff_shape
         self.num_threads_stitch = num_threads_stitch
-        self.chunksize = chunksize
+        self.chunks = chunks
         self.debug = debug
         self.threshold = threshold
         self.worker_tmp = worker_tmp
+        self.overwrite = overwrite
 
     def stitch_all(self, stitch_channels_dct):
         results = {}
@@ -210,16 +215,13 @@ class Stitcher:
 
         round_prefix = io.join(dirname_dataset, round_name)
         resolution, _, _, dtype, _ = raw_data.ims_metadata(round_prefix)
-        name = f'R{rnd}'
 
         dask_arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
-        dask_arr = dask_arr.rechunk(self.chunksize)
         dims = ['channel', 'z', 'y', 'x']
         coords = [(name, range(size)) for name, size in zip(dims, dask_arr.shape)]
         xarr = xr.DataArray(dask_arr, coords=coords, attrs={'resolution': resolution})
-        path = self.processed_data_info.stage('stitch', self.key, rnd=rnd)
-
-        task = xarr.to_dataset(name).to_zarr(path, group=name, compute=False)
+        path = self.processed_data_info.stage('stitch', self.key)
+        task = storage.write_stitch_round(xarr, path, rnd, chunks=self.chunks, overwrite=self.overwrite)
         logger.info('Writing out stitched tiff stacks to zarr array')
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads_stitch)
 

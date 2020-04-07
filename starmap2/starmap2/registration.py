@@ -4,6 +4,7 @@ import pandas as pd
 # TODO: Use scipy.fft or cupy.fft?
 from numpy import fft
 from skimage import feature
+import xarray as xr
 
 from starmap2 import utils
 
@@ -43,6 +44,19 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
+def register_full_multiple(data_list, rounds, channels, rnd_base, chn_base, xy_depth, upsample_factor=1):
+    data_sliced_list = [d.sel(round=rounds, channel=channels) for d in data_list]
+
+    shifts = shifts_full(data_sliced_list[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
+
+    data_out = []
+    for data_sliced, data_all in zip(data_sliced_list, data_list):
+        data_sliced_shifted = apply_shift_full(data_sliced, shifts, xy_depth)
+        data_final = data_sliced_shifted.combine_first(data_all)
+        data_out.append(data_final)
+    return {'registered': data_out, 'shifts': shifts}
+
+
 def register_full(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
     """Perform full registration across rounds, and then across channels.
 
@@ -51,7 +65,7 @@ def register_full(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
         - Intra-round: Sums channels within round and registers channels to channel chn_base
 
     Args:
-        data: dask.array of shape (rounds, channels, z, y, x)
+        data: xarray.DataArray of shape (rounds, channels, z, y, x)
         rnd_base: index of round to use as base to register all other rounds against
         chn_base: index of channel to use as base to register all other channels against
         xy_depth: additional border to add to parallel chunks when applying shift.  Should be larger
@@ -59,7 +73,7 @@ def register_full(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
         upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
 
     Returns:
-        dask.array with same shape as `data`
+        xarray.DataArray with same shape as `data`
     """
     shifts = shifts_full(data, rnd_base, chn_base, upsample_factor)
     # TODO: Smooth shifts across sample
@@ -68,7 +82,7 @@ def register_full(data, rnd_base, chn_base, xy_depth, upsample_factor=1):
     return data_registered
 
 
-def shifts_full(data, rnd_base, chn_base, upsample_factor):
+def shifts_full(data, rnd_base, chn_base, upsample_factor=1):
     """Calculate shifts for each (round, channel) relative to the base round and channel.
 
     Two shifts are applied:
@@ -76,34 +90,38 @@ def shifts_full(data, rnd_base, chn_base, upsample_factor):
         - Intra-round: Sums channels within round and registers channels to channel chn_base
 
     Args:
-        data: dask.array of shape (rounds, channels, z, y, x)
+        data: xarray.DataArray of shape (rounds, channels, z, y, x)
         rnd_base: index of round to use as base to register all other rounds against
         chn_base: index of channel to use as base to register all other channels against
         upsample_factor: controls registration precision (i.e. upsample_factor=10 registers to 0.1 pixels)
 
     Returns:
-        dask.array chunked the same as data, with each "chunk" containing an array of shifts with
+        xarray.DataArray chunked the same as data, with each "chunk" containing an array of shifts with
         shape (rounds, channels, 13), where the 13 parameters are
           5: intra-channel shift (3d shift, error, diffphase)
           5: intra-round shift (3d shift, error, diffphase)
           3: final shift
     """
     # Rechunk data so that all rounds and channels for a region are calculated together.
-    data = data.rechunk({0: -1, 1: -1})
-    return data.map_blocks(shifts_chunk,
-                           dtype=data.dtype,
-                           chunks=(data.shape[0], data.shape[1], 13),
-                           drop_axis=(3, 4),
-                           rnd_base=rnd_base,
-                           chn_base=chn_base,
-                           upsample_factor=upsample_factor)
+    data = data.chunk({'round': -1, 'channel': -1})
+
+    # TODO: Switch from the dask map_blocks to the xarray version.
+    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    result = data.data.map_blocks(shifts_chunk,
+                                  dtype=data.dtype,
+                                  chunks=(data.shape[0], data.shape[1], 13),
+                                  drop_axis=(3, 4),
+                                  rnd_base=rnd_base,
+                                  chn_base=chn_base,
+                                  upsample_factor=upsample_factor)
+    return result
 
 
 def apply_shift_full(data, shifts, xy_depth):
     """Apply shifts to each (round, channel) combination of the data.
 
     Args:
-        data: dask.array of shape (rounds, channels, z, y, x)
+        data: xarray.DataArray of shape (rounds, channels, z, y, x)
         shifts: nd.array of shifts for the chunk of shape (round, channel, 13 parameters)
             5: intra-channel shift (3d shift, error, diffphase)
             5: intra-round shift (3d shift, error, diffphase)
@@ -112,20 +130,24 @@ def apply_shift_full(data, shifts, xy_depth):
                   than an expected shift, so that empty pixels are not shifted in.
 
     Returns:
-        dask.array with same shape as `data`
+        xarray.DataArray with same shape as `data`
     """
     # Rechunk data and shifts so that each (round, channel) is handled independently.
-    data = data.rechunk({0: 1, 1: 1})  # zyx chunking remains the same
+    data = data.chunk({'round': 1, 'channel': 1})  # zyx chunking remains the same
     shifts = shifts[:, :, :].rechunk((1, 1, -1))
     depth = (0, 0, 0, xy_depth, xy_depth)
-    return utils.blockwise_overlap(apply_shift_chunk,
-                                   'rczyx',
-                                   data,
-                                   'rczyx',
-                                   shifts,
-                                   'rcs',
-                                   depth=depth,
-                                   dtype=data.dtype)
+    # Note the use of .data to get underlying dask arrays.  There is limited xarray support
+    # for overlapping computations, so dask is used instead.
+    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    result = utils.blockwise_overlap(apply_shift_chunk,
+                                     'rczyx',
+                                     data.data,
+                                     'rczyx',
+                                     shifts,
+                                     'rcs',
+                                     depth=depth,
+                                     dtype=data.dtype)
+    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def shifts_chunk(chunk, rnd_base, chn_base, upsample_factor):

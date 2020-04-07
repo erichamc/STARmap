@@ -23,42 +23,21 @@ class PreprocessError(Exception):
 ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
-def preprocess(data, psfs, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
-    """Apply background filtering and run deconvolution on a StarMap xarray.Dataset.
-
-    Args:
-      data: xarray Dataset containing a `counts` DataArray with dimensions: round, channel, z, y, x.
-      psfs: xarray Dataset containing a `psf` DataArray with dimensions: channel, z, y, x.
-      chunk_xy: The size in x and y to make chunks for parallelization (size constrained by GPU memory)
-      deconv_iters: Number of iterations to perform of the Richardson-Lucy deconvolution step.
-      tophat_selem: 3d structuring element of the top-hat transform used in background estimation.
-      filter_sigma: Size of the Gaussian fiter to run on background estimate post-top-hat transform.
-
-    Returns:
-       xarray.DataSet like `data`
-    """
-    data_dask = data.counts.data
-    psfs_dask = psfs.psf.data
-    result = preprocess_dask(data_dask, psfs_dask, chunk_xy, deconv_iters, tophat_selem, filter_sigma)
-    data_preprocess = xr.DataArray(result,
-                                   dims=data.counts.dims,
-                                   coords=data.counts.coords,
-                                   name='counts',
-                                   attrs=data.counts.attrs)
-    data_final = data_preprocess.to_dataset()
-    data_final.attrs = data.attrs
-    return data_final
+def preprocess_slice(data, rounds, channels, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
+    data_slice = data.sel(round=rounds, channel=channels)
+    data_preprocess = preprocess(data_slice, psf, chunk_xy, deconv_iters, tophat_selem, filter_sigma)
+    return data_preprocess.combine_first(data_slice)
 
 
-def preprocess_dask(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
+def preprocess(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Args:
-      data: dask.array with dimensions: round, channel, z, y, x.
-      psfs: dask.array with dimensions: channel, z, y, x.
+      data: xarray.DataArray with dimensions: round, channel, z, y, x.
+      psfs: xarray.DataArray with dimensions: channel, z, y, x.
       chunk_xy: The size in x and y to make chunks for parallelization (size constrained by GPU memory)
       deconv_iters: Number of iterations to perform of the Richardson-Lucy deconvolution step.
-      tophat_selem: 3d structuring element of the top-hat transform used in background estimation.
+      tophat_selem: numpy.array 3d structuring element of the top-hat transform used in background estimation.
       filter_sigma: Size of the Gaussian fiter to run on background estimate post-top-hat transform.
 
     Returns:
@@ -66,13 +45,12 @@ def preprocess_dask(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter
     """
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
-    # The z-dimension is always a single-chunk.
-    data = data.rechunk((1, 1, -1, chunk_xy, chunk_xy))  # round, channel, z, y, x
-    psf = psf.rechunk((1, -1, -1, -1))  # channel, z, y, x
+    data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': chunk_xy, 'x': chunk_xy})
+    psf = psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
 
     # Depth in just y and x.
-    depth_y = psf.shape[2] // 2
-    depth_x = psf.shape[3] // 2
+    depth_y = psf.sizes['y'] // 2
+    depth_x = psf.sizes['x'] // 2
 
     if tophat_selem is not None:
         # Note that selem has 3-d shape: no channel dimensions
@@ -83,15 +61,20 @@ def preprocess_dask(data, psf, chunk_xy, deconv_iters, tophat_selem=None, filter
         depth_y += filter_sigma
         depth_x += filter_sigma
 
-    return utils.map_overlap_multi(func=preprocess_chunk,
-                                   arr=data,
-                                   aux=psf,
-                                   depth=(0, 0, 0, depth_y, depth_x),
-                                   boundary='reflect',
-                                   dtype=data.dtype,
-                                   deconv_iters=deconv_iters,
-                                   tophat_selem=tophat_selem,
-                                   filter_sigma=filter_sigma)
+    # Note the use of .data to get underlying dask arrays.  There is limited xarray support
+    # for overlapping computations, so dask is used instead.
+    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    assert psf.dims == ('wavelength_nm', 'z', 'y', 'x')
+    result = utils.map_overlap_multi(func=preprocess_chunk,
+                                     arr=data.data,
+                                     aux=psf.data,
+                                     depth=(0, 0, 0, depth_y, depth_x),
+                                     boundary='reflect',
+                                     dtype=data.dtype,
+                                     deconv_iters=deconv_iters,
+                                     tophat_selem=tophat_selem,
+                                     filter_sigma=filter_sigma)
+    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=None):
@@ -111,7 +94,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=N
     psf = psf.squeeze(axis=0)
 
     if tophat_selem is not None:
-        chunk_to_deconv, _ = signal_filter(chunk, tophat_selem, filter_sigma)
+        chunk_to_deconv = signal_filter(chunk, tophat_selem, filter_sigma)
     else:
         chunk_to_deconv = chunk
 

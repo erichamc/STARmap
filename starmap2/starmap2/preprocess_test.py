@@ -2,50 +2,45 @@
 
 import dask.array as da
 import numpy as np
+import xarray as xr
 
-from . import deconvolve
+from . import preprocess
+
+SPHERE = preprocess.ellipsoid(1, 1, 1)
 
 
-def test_deconvolve_chunk():
-    chunk = np.zeros((2, 8, 8, 8))
-    psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_chunk(chunk, psf, iters=2)
+def create_arr(shape):
+    if len(shape) == 5:
+        coords = ['round', 'channel', 'z', 'y', 'x']
+    elif len(shape) == 4:
+        coords = ['channel', 'z', 'y', 'x']
+    coords = [(c, range(s)) for c, s in zip(coords, shape)]
+    return xr.DataArray(da.from_array(np.zeros(shape)), coords=coords)
+
+
+def test_preprocess_chunk():
+    chunk = np.zeros((1, 1, 8, 8, 8))
+    psf = np.zeros((1, 2, 2, 2))
+    actual = preprocess.preprocess_chunk(chunk, psf, deconv_iters=2)
     np.testing.assert_array_equal(actual, chunk)
 
 
-def test_deconvolve_chunk_tophat():
-    chunk = np.zeros((2, 8, 8, 8))
-    psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_chunk(chunk,
-                                         psf,
-                                         iters=2,
-                                         tophat_selem=deconvolve.ellipsoid(1, 1, 1),
-                                         filter_sigma=1)
+def test_preprocess_chunk_tophat():
+    chunk = np.zeros((1, 1, 8, 8, 8))
+    psf = np.zeros((1, 2, 2, 2))
+    actual = preprocess.preprocess_chunk(chunk, psf, deconv_iters=2, tophat_selem=SPHERE, filter_sigma=1)
     np.testing.assert_array_equal(actual, chunk)
 
 
-def test_deconvolve_round():
-    chunk = da.from_array(np.zeros((2, 8, 8, 8)))
-    psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_round(chunk, psf, iters=2)
-    np.testing.assert_array_equal(actual, chunk)
+def test_preprocess():
+    data = create_arr((2, 2, 8, 8, 8))
+    psf = create_arr((2, 4, 4, 4))
+    actual = preprocess.preprocess(data, psf, chunk_xy=4, deconv_iters=2)
+    xr.testing.assert_equal(actual, data)
 
 
-def test_deconvolve_round_tophat():
-    chunk = da.from_array(np.zeros((2, 8, 8, 8)))
-    psf = np.zeros((2, 2, 2, 2))
-    actual = deconvolve.deconvolve_round(chunk,
-                                         psf,
-                                         iters=2,
-                                         tophat_selem=deconvolve.ellipsoid(1, 1, 1),
-                                         filter_sigma=1)
-    np.testing.assert_array_equal(actual, chunk)
-
-
-def test_deconvolve_dataset():
-    zeros = da.from_array(np.zeros((2, 8, 8, 8)))
-    arr = {0: zeros, 1: zeros}
-    psfs = np.zeros((2, 4, 4, 4))
-    actual = deconvolve.deconvolve_dataset(arr, psfs, iters=2)
-    np.testing.assert_array_equal(actual[0].compute(num_workers=1), zeros)
-    np.testing.assert_array_equal(actual[1].compute(num_workers=1), zeros)
+def test_preprocess_tophat():
+    data = create_arr((2, 2, 8, 8, 8))
+    psf = create_arr((2, 4, 4, 4))
+    actual = preprocess.preprocess(data, psf, chunk_xy=4, deconv_iters=2, tophat_selem=SPHERE, filter_sigma=1)
+    xr.testing.assert_equal(actual, data)

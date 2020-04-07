@@ -5,6 +5,7 @@ import dask.array as da
 import numpy as np
 from scipy import ndimage
 from skimage import draw
+import xarray as xr
 
 from . import registration
 
@@ -38,17 +39,23 @@ def vol_fixture():
     return np.stack([[data00, data01], [data10, data11]])
 
 
-def test_register_full(vol):
+@pytest.fixture(name='vol_xr')
+def vol_xr_fixture(vol):
+    coords = ['round', 'channel', 'z', 'y', 'x']
+    coords = [(c, range(s)) for c, s in zip(coords, vol.shape)]
+    return xr.DataArray(da.from_array(vol, chunks=(1, 1, -1, 4, 4)), coords=coords, name='counts')
+
+
+def test_register_full(vol_xr):
     """Test parallel registration for all base rounds and channels."""
-    arr = da.from_array(vol, chunks=(1, 1, -1, 8, 8))  # 4 x-y chunks
-    for rnd_base in range(vol.shape[0]):
-        for chn_base in range(vol.shape[1]):
-            actual = registration.register_full(arr, rnd_base=rnd_base, chn_base=chn_base, xy_depth=3)
+    for rnd_base in vol_xr.coords['round'].values:
+        for chn_base in vol_xr.coords['channel'].values:
+            actual = registration.register_full(vol_xr, rnd_base=rnd_base, chn_base=chn_base, xy_depth=3)
             actual = np.nan_to_num(actual)
 
             # Expected all rounds/channels to be shifted to be the same as this base round and channel.
-            vol_expected = vol[rnd_base, chn_base]
-            expected = np.broadcast_to(vol_expected, vol.shape)
+            vol_expected = vol_xr.data[rnd_base, chn_base]
+            expected = np.broadcast_to(vol_expected, vol_xr.data.shape)
 
             np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg='error: rnd:{rnd_base} chn:{chn_base}')
 

@@ -9,8 +9,10 @@ import cloudvolume.dask
 import dask
 import dask.array as da
 import numpy as np
+import pandas as pd
 from skimage import transform
 import xarray as xr
+import zarr
 
 from starmap2 import io
 
@@ -26,54 +28,73 @@ class ProcessedDataPath:
         self.data_dir = data_dir
         self.dataset = dataset
 
-    def stage(self, stage, key, rnd=None):
-        path = io.join(self.data_dir, 'processed', self.dataset, stage, key)
-        if rnd is not None:
-            path = io.join(path, f'R{rnd}')
-        return path
+    def stage(self, stage, key):
+        return io.join(self.data_dir, 'processed', self.dataset, stage, key)
 
-    def fname_psf(self, psf_set):
-        return io.join(self.data_dir, 'psf', psf_set, 'data.zarr')
-
-
-def read_psfs(data_path, subdir, wavelengths_nm=None):
-    fname = data_path.fname_psf(subdir)
-    psfs = xr.open_zarr(fname)
-    if wavelengths_nm:
-        psfs = psfs.sel(wavelength_nm=wavelengths_nm)
-    return psfs
+    def psf(self, psf_set):
+        return io.join(self.data_dir, 'psf', psf_set)
 
 
 def read_stitch(path):
     path = io.join(path, 'xarray')
-    rnds = get_rounds(path)
+    zstore = zarr.open(path)
+    group_names = [g[0] for g in zstore.groups()]
+    if group_names != [f'R{r}' for r in range(len(group_names))]:
+        raise ValueError('Unexpected stitch group names: %s' % group_names)
     data = []
-    for rnd in rnds:
-        path_rnd = io.join(path, f'R{rnd}')
-        data.append(xr.open_zarr(path_rnd))
-    return data
+    for name in group_names:
+        data.append(xr.open_zarr(path, group=name).counts)
+
+    # Trim all rounds to be the same size in zyx to create a uniform
+    # volume.  This is needed, as each round's final stitched volume
+    # may have a few pixels different size in each direction.
+    # All data is combined into a single data cube, which means all
+    # rounds will have the same number of channels.  If a round has
+    # fewer channels, it is filled with NaN.
+    z_min = min(len(data_rnd.z) for data_rnd in data)
+    y_min = min(len(data_rnd.y) for data_rnd in data)
+    x_min = min(len(data_rnd.x) for data_rnd in data)
+    slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+    return xr.concat([data_rnd[slices] for data_rnd in data],
+                     dim=pd.Index(range(len(data)), name='round'),
+                     fill_value=np.float32(np.nan))
 
 
-def write_stitch(data, path, chunks=(-1, 64, 256, 256), overwrite=False):
-    mode = 'w' if overwrite else None
+def write_stitch(data, path, chunks=(-1, 64, 512, 512), overwrite=False):
     tasks = []
     path = io.join(path, 'xarray')
     for rnd, xarr in enumerate(data):
-        xds = xarr.chunk(chunks).to_dataset(name='counts')
-        path_rnd = io.join(path, f'R{rnd}')
-        tasks.append(xds.to_zarr(path_rnd, mode=mode, compute=False))
+        task = write_stitch_round(xarr, path, rnd, chunks=chunks, overwrite=overwrite)
+        tasks.append(task)
     return tasks
+
+
+def write_stitch_round(data, path, rnd, chunks={'channel': -1, 'z': 64, 'y': 512, 'x': 512}, overwrite=False):
+    mode = 'w' if overwrite else None
+    xds = data.chunk(chunks).to_dataset(name='counts')
+    return xds.to_zarr(path, group=f'R{rnd}', mode=mode, compute=False)
 
 
 def read(path):
     path = io.join(path, 'xarray')
-    return xr.open_zarr(path)
+    dataset = xr.open_zarr(path)
+    return dataset.counts
 
 
-def write(data, path, chunks={'round': 1, 'channel': -1, 'z': 64, 'y': 256, 'x': 256}, overwrite=False):
+def write(data, path, chunks={'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}, overwrite=False):
     mode = 'w' if overwrite else None
     path = io.join(path, 'xarray')
-    return data.chunk(chunks).to_zarr(path, mode=mode, compute=False)
+    return data.chunk(chunks).to_dataset().to_zarr(path, mode=mode, compute=False)
+
+
+def write_raw(arr, path, overwrite=False):
+    path = io.join(path, 'zarr')
+    return arr.to_zarr(path, overwrite=overwrite, compute=False)
+
+
+def read_raw(path):
+    path = io.join(path, 'zarr')
+    return da.from_zarr(path)
 
 
 def get_rounds(path):
