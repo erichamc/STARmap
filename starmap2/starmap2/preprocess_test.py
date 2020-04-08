@@ -34,12 +34,11 @@ def fixture_psf():
 
 
 @pytest.fixture(name='orig')
-def fixture_orig(random):  # pylint: disable=unused-argument
+def fixture_orig():
     """Fixture to create multi-round, multi-channel dataset containing barcoded dots."""
     shape = (50, 50, 50)
-    # Need a large margin to avoid too much signal leaking off the edge during convolution,
-    # which diminishes the ability for deconvolution to recreate the original.
-    pos = artificial.gen_nonoverlapping_locations(shape, count=4, separation=5, margin=10)
+
+    pos = np.array([[25, 12, 12], [25, 12, 37], [25, 37, 12], [25, 37, 37]])
     # Different dots appear in different rounds/channels.
     # Name implies imgRC, where R=round and C=channel
     img00 = artificial.draw_spots(shape, pos[np.array([0, 1])], size=2)
@@ -78,20 +77,32 @@ def test_preprocess_chunk_tophat(orig, psf, img):
 
 def test_preprocess(orig, psf, img):
     """Verify the processing of a full dataset."""
-    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35)
+    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35, deconv_depth_psf_multiplier=1)
     np.testing.assert_allclose(actual, orig, atol=3)
 
 
 def test_preprocess_tophat(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove
-    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=1)
-    np.testing.assert_allclose(actual, orig, atol=2)
+    actual = preprocess.preprocess(img,
+                                   psf,
+                                   chunk_xy=25,
+                                   deconv_iters=35,
+                                   deconv_depth_psf_multiplier=1,
+                                   tophat_selem=SPHERE,
+                                   filter_sigma=1)
+    np.testing.assert_allclose(actual, orig, atol=3)
 
 
 def test_preprocess_slice(orig, psf, img):
     """Verify that processing a slice of the dataset leaves unprocessed data the same."""
-    actual = preprocess.preprocess_slice(img, rounds=[0], channels=[1], psf=psf[1:2], chunk_xy=25, deconv_iters=35)
+    actual = preprocess.preprocess_slice(img,
+                                         rounds=[0],
+                                         channels=[1],
+                                         psf=psf[1:2],
+                                         chunk_xy=25,
+                                         deconv_iters=35,
+                                         deconv_depth_psf_multiplier=1)
 
     # Merge returns a full dataset, but we just want it's single varible: `counts`.
     ds_expected = xr.merge([

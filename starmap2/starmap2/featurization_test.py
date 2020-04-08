@@ -13,10 +13,10 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='img')
-def img_fixture(random):  # pylint: disable=unused-argument
+def img_fixture():  # pylint: disable=unused-argument
     """Fixture to create rounds of a dataset containing barcoded dots."""
     shape = (50, 50, 50)
-    pos = gen_nonoverlapping_locations(shape, count=4, separation=5, margin=5)
+    pos = np.array([[5, 14, 28], [8, 24, 11], [8, 26, 29], [44, 41, 29]])
 
     # Different dots appear in different rounds/channels.
     # Name implies imgRC, where R=round and C=channel
