@@ -1,6 +1,8 @@
 """Registration library."""
+from collections.abc import Iterable
 import numpy as np
 import pandas as pd
+import xarray as xr
 # TODO: Use scipy.fft or cupy.fft?
 from numpy import fft
 from skimage import feature
@@ -47,10 +49,10 @@ def register(data, rounds, channels, rnd_base, chn_base, depth_xy, depth_z=0, up
             'registered': xarray.DataArray with same shape as `data`, and
             'shifts': array - see `calculate_shifts` for details on its contents
     """
-    if isinstance(data, list):
-        data_list = data
-    else:
+    if isinstance(data, xr.DataArray):
         data_list = [data]
+    else:
+        data_list = list(data)
 
     data_slices = [d.sel(round=rounds, channel=channels) for d in data_list]
     rnd_base_after_sel = list(rounds).index(rnd_base)

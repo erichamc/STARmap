@@ -4,8 +4,8 @@ import pytest
 import dask.array as da
 import numpy as np
 from scipy import ndimage
-from skimage import draw
 import xarray as xr
+from trackpy import artificial
 
 from . import registration
 
@@ -14,35 +14,43 @@ NA = np.nan
 
 @pytest.fixture(name='vol')
 def vol_fixture():
-    """Test volume is a sphere in a 16^3 pixel volume, shifted slightly across 2 rounds x 2 channels."""
-    # Base image is a sphere
-    img = np.zeros((16, 16, 16))
-    img[3:12, 3:12, 3:12] = draw.ellipsoid(3, 3, 3)
+    """Test volume is of set of spheres, shifted slightly in each of 2 rounds x 2 channels."""
+    shape = (50, 50, 50)
+    pos = [
+        (12, 12, 12),
+        (12, 12, 37),
+        (12, 37, 12),
+        (12, 37, 37),
+        (37, 12, 12),
+        (37, 12, 37),
+        (37, 37, 12),
+        (37, 37, 37),
+        (25, 25, 25),
+    ]
 
-    # Each round/channel is offset by some amount.  The variable dataRC is the data for round R and channel C.
-    data00 = img.copy()
-    data01 = ndimage.shift(img, (2, 1, -1))
-    data10 = ndimage.shift(img, (1, 0, 1))
-    data11 = ndimage.shift(img, (0, -1, 1))
+    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
+    data01 = ndimage.shift(data00, (2, 1, -1))
+    data10 = ndimage.shift(data00, (1, 0, 1))
+    data11 = ndimage.shift(data00, (0, -1, 1))
 
     # Stack into shape of (round, channel, z, y, x)
     data = np.stack([[data00, data01], [data10, data11]])
 
     coords = ['round', 'channel', 'z', 'y', 'x']
     coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
-    return xr.DataArray(da.from_array(data, chunks=(1, 1, 16, 16, 8)), coords=coords, name='counts')
+    return xr.DataArray(da.from_array(data, chunks=(1, 1, 50, 25, 25)), coords=coords, name='counts')
 
 
 def test_register(vol):
     """Test parallel registration for all base rounds and channels."""
-    rounds = vol.coords['round'].values
-    channels = vol.coords['channel'].values
+    rounds = list(vol.coords['round'].values)
+    channels = list(vol.coords['channel'].values)
     depth_xy = 3
     depth_z = 1
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration.register(vol, rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
+            result = registration.register([vol], rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
             actual = result['registered'].fillna(0)
 
             # Broadcasting the expected data to all rounds/channels, as we expected all rounds/channels to be
