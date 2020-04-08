@@ -108,18 +108,15 @@ def get_rounds(path):
 
 
 # Keep chunksize small-ish so browser-viewing is fast.
-def write_cloud_volume(data,
-                       path,
-                       downsamples=0,
-                       chunks=(-1, 16, 256, 256),
-                       offset=0,
-                       dtype=np.uint16,
-                       overwrite=False):
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}
+
+
+def write_cloud_volume(data, path, downsamples=0, chunks=DEFAULT_CV_CHUNKS, offset=0, dtype=np.uint16, overwrite=False):
     tasks = []
     path = io.join(path, 'cv')
     for rnd in data.coords['round'].values:
         path_rnd = io.join(path, f'R{rnd}')
-        counts = data[{'round': rnd}].counts
+        counts = data[{'round': rnd}]
         tasks.append(_write_cloud_volume_round(counts, path_rnd, downsamples, chunks, offset, dtype, overwrite))
     return tasks
 
@@ -128,14 +125,18 @@ def _write_cloud_volume_round(counts, path, downsamples, chunks, offset, dtype, 
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
+    resolution = counts.attrs['resolution']
 
     info = np.iinfo(dtype)
-    arr = da.clip(counts.data + offset, info.min, info.max).astype(dtype)
-
+    arr = (counts + offset).clip(info.min, info.max).astype(dtype)
     tasks = [calc_and_write_stats(arr, path)]
 
-    arr = arr.rechunk(chunks)
-    resolution = counts.attrs['resolution']
+    arr = arr.chunk(chunks)
+
+    # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
+    # is expressed easier in that paradigm.
+    assert arr.dims == ('channel', 'z', 'y', 'x')
+    arr = arr.data
 
     if io.is_local(path):
         cv_path = 'file://' + path
@@ -231,8 +232,8 @@ def calc_and_write_stats(arr, path):
     # The da.percentile function doesn't allow multi-dimensional arrays or using an axis parameter,
     # so a ravel is needed within a loop over channel.  The '.T' (transpose) at the end means
     # the result has the same form as:
-    # quantile = np.percentile(arr, range(0, 101, 1), axis=(1,2,3))
-    quantiles = da.stack(da.percentile(arr_chn.ravel(), range(0, 101, 1)) for arr_chn in arr).T
+    # quantiles = np.percentile(arr, range(0, 101, 1), axis=(1,2,3))
+    quantiles = da.stack(da.percentile(arr_chn.data.ravel(), range(0, 101, 1)) for arr_chn in arr).T
     arr_min = da.nanmin(arr, axis=(1, 2, 3))
     arr_max = da.nanmax(arr, axis=(1, 2, 3))
     return dask.delayed(write_stats)(path, quantiles, arr_min, arr_max)
