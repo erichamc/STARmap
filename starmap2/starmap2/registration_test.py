@@ -50,11 +50,14 @@ def test_register(vol):
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration.register([vol], rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
+            result = registration.register(vol, rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
+
+            # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
+            # these are set to 0.
             actual = result['registered'].fillna(0)
 
-            # Broadcasting the expected data to all rounds/channels, as we expected all rounds/channels to be
-            # shifted back to equality (modulo NaN's which are filled by zero above).
+            # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
+            # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
             vol_expected = vol.data[rnd_base, chn_base]
             expected = np.broadcast_to(vol_expected, vol.data.shape)
 
@@ -77,7 +80,7 @@ def test_calculate_shifts_chunk(vol):
     for rnd_base in range(vol.shape[0]):
         for chn_base in range(vol.shape[1]):
             result = registration.calculate_shifts_chunk(vol, rnd_base, chn_base, upsample_factor=1)
-            actual = result[0, 0, 0, :, :, 2, :3]
+            actual = result[:, :, 0, 0, 0, 2, :3]
             np.testing.assert_allclose(actual,
                                        expected[rnd_base][chn_base],
                                        atol=1e-7,

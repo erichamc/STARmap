@@ -107,9 +107,8 @@ def calculate_shifts(data, rnd_base, chn_base, upsample_factor=1):
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
     return data.data.map_blocks(calculate_shifts_chunk,
                                 dtype=data.dtype,
-                                chunks=(1, 1, 1, data.shape[0], data.shape[1], 3, 5),
-                                drop_axis=(0, 1),
-                                new_axis=(3, 4, 5, 6),
+                                chunks=(data.shape[0], data.shape[1], 1, 1, 1, 3, 5),
+                                new_axis=(5, 6),
                                 rnd_base=rnd_base,
                                 chn_base=chn_base,
                                 upsample_factor=upsample_factor)
@@ -263,7 +262,7 @@ def full_reg(data, df_chn, df_rnd):
                     variance = shift_rnd.error * shift_rnd.error
                 shifts[rnd, chn, 2, :3] = shift
                 shifts[rnd, chn, 2, 4] = np.sqrt(variance)
-    return shifts[None, None, None, ...]
+    return shifts[:, :, None, None, None, :, :]
 
 
 def apply_shifts(data, shifts, depth_xy, depth_z):
@@ -272,7 +271,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     Parameters
     ----------
     data: xarray.DataArray of shape (rounds, channels, z, y, x)
-    shifts: nd.array of shape (z_chunks, y_chunks, x_chunks, rounds, channels, 3, 5)
+    shifts: nd.array of shape (rounds, channels, z_chunks, y_chunks, x_chunks, 3, 5)
         Data about the shift for all (round, channel) combinations
             5 params: Intra-channel shift vector, RMS error, and diffphase
             5 params: Intra-round shift vector, RMS error, and diffphase
@@ -286,8 +285,10 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     -------
     xarray.DataArray with same shape as `data`
     """
+    # Rechunk round/channel to be single-element chunks, so that we can efficiently distribute the
+    # shift procedure.
     data = data.chunk({'round': 1, 'channel': 1})
-    shifts = shifts.rechunk({3: 1, 4: 1})
+    shifts = shifts.rechunk({0: 1, 1: 1})  # TODO: Switch to xarray so we can use names here
 
     depth = (0, 0, depth_z, depth_xy, depth_xy)
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
@@ -298,7 +299,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
                                      data.data,
                                      'rczyx',
                                      shifts,
-                                     'zyxrcmn',
+                                     'rczyxmn',
                                      depth=depth,
                                      dtype=data.dtype,
                                      align_arrays=False,
@@ -312,7 +313,7 @@ def apply_shift_chunk(data, shift):
     # and then add them back at the end.
 
     shift = shift.squeeze()
-    shift = shift[2, :3]
+    shift = shift[2, :3]  # 2 is the full shift, and the first 3 elements are the shift vector
     if np.isnan(shift).all():
         return data
 
