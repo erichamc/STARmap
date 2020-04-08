@@ -17,7 +17,7 @@ def vol_fixture():
     """Test volume is a sphere in a 16^3 pixel volume, shifted slightly across 2 rounds x 2 channels."""
     # Base image is a sphere
     img = np.zeros((16, 16, 16))
-    img[4:11, 4:11, 4:11] = draw.ellipsoid(2, 2, 2)
+    img[3:12, 3:12, 3:12] = draw.ellipsoid(3, 3, 3)
 
     # Each round/channel is offset by some amount.  The variable dataRC is the data for round R and channel C.
     data00 = img.copy()
@@ -30,7 +30,7 @@ def vol_fixture():
 
     coords = ['round', 'channel', 'z', 'y', 'x']
     coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
-    return xr.DataArray(da.from_array(data, chunks=(1, 1, 16, 16, 16)), coords=coords, name='counts')
+    return xr.DataArray(da.from_array(data, chunks=(1, 1, 16, 16, 8)), coords=coords, name='counts')
 
 
 def test_register(vol):
@@ -38,17 +38,19 @@ def test_register(vol):
     rounds = vol.coords['round'].values
     channels = vol.coords['channel'].values
     depth_xy = 3
+    depth_z = 1
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration.register(vol, rnd_base, chn_base, depth_xy, rounds, channels)
+            result = registration.register(vol, rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
             actual = result['registered'].fillna(0)
 
-            # Expected all rounds/channels to be shifted to be the same as this base round and channel.
+            # Broadcasting the expected data to all rounds/channels, as we expected all rounds/channels to be
+            # shifted back to equality (modulo NaN's which are filled by zero above).
             vol_expected = vol.data[rnd_base, chn_base]
             expected = np.broadcast_to(vol_expected, vol.data.shape)
 
-            np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg='error: rnd:{rnd_base} chn:{chn_base}')
+            np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
 
 
 def test_calculate_shifts_chunk(vol):
@@ -67,8 +69,11 @@ def test_calculate_shifts_chunk(vol):
     for rnd_base in range(vol.shape[0]):
         for chn_base in range(vol.shape[1]):
             result = registration.calculate_shifts_chunk(vol, rnd_base, chn_base, upsample_factor=1)
-            actual = result[:, :, 10:13]  # Result contains intermediate data.  Just test the final 3-d shift
-            np.testing.assert_allclose(actual, expected[rnd_base][chn_base], atol=1e-7)
+            actual = result[0, 0, 0, :, :, 2, :3]
+            np.testing.assert_allclose(actual,
+                                       expected[rnd_base][chn_base],
+                                       atol=1e-7,
+                                       err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
 
 
 def test_nd_shift(random):  # pylint: disable=unused-argument

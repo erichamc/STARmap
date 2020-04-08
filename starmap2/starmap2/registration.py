@@ -16,7 +16,7 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def register(data, rnd_base, chn_base, depth_xy, rounds, channels, upsample_factor=1):
+def register(data, rounds, channels, rnd_base, chn_base, depth_xy, depth_z=0, upsample_factor=1):
     """Apply dot-based registration to multiple datasets.  Shifts are determined from first item in dataset.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -25,16 +25,18 @@ def register(data, rnd_base, chn_base, depth_xy, rounds, channels, upsample_fact
     ----------
     data : xarray.DataArray or list of xarray.DataArray of shape (rounds, channels, z, y, x)
         Data arrays to be registered using dots.  Shifts are calculated using first element of list.
+    rounds : iterable of int
+        Rounds to use for detection of dots
+    channels : iterable of int, optional
+        Channels to use for detection of dots
     rnd_base : int
         Round to register all other rounds against
     chn_base :
         Channel to register all other channels against
     depth_xy : int
         Number of pixels each parallel block should share with its neighbors when applying shifts.
-    rounds : iterable of int
-        Rounds to use for detection of dots
-    channels : iterable of int, optional
-        Channels to use for detection of dots
+    depth_z : int
+        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
 
@@ -45,15 +47,23 @@ def register(data, rnd_base, chn_base, depth_xy, rounds, channels, upsample_fact
             'registered': xarray.DataArray with same shape as `data`, and
             'shifts': array - see `calculate_shifts` for details on its contents
     """
-    if isinstance(data, xr.DataArray):
-        data_list = [data]
-    else:
+    if isinstance(data, list):
         data_list = data
+    else:
+        data_list = [data]
+
     data_slices = [d.sel(round=rounds, channel=channels) for d in data_list]
-    shifts = calculate_shifts(data_slices[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
+    rnd_base_after_sel = list(rounds).index(rnd_base)
+    chn_base_after_sel = list(channels).index(chn_base)
+
+    shifts = calculate_shifts(data_slices[0],
+                              rnd_base=rnd_base_after_sel,
+                              chn_base=chn_base_after_sel,
+                              upsample_factor=upsample_factor)
+
     data_registered = []
     for data_slice, data_orig in zip(data_slices, data_list):
-        shifted = apply_shift(data_slice, shifts, depth_xy)
+        shifted = apply_shifts(data_slice, shifts, depth_xy, depth_z)
         data_final = shifted.combine_first(data_orig)  # Wrap back in the data tha was not part of the registration.
         data_registered.append(data_final)
 
@@ -90,17 +100,17 @@ def calculate_shifts(data, rnd_base, chn_base, upsample_factor=1):
     # Rechunk data so that all rounds and channels for a region are calculated together.
     data = data.chunk({'round': -1, 'channel': -1})
 
-    # TODO: Switch from the dask map_blocks to the xarray version.
+    # TODO: Figure out how to drop'.data' and use xarray version.  Be careful of using chn_base/rnd_base after selection
+    #       removes some rounds/channels.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
-    result = data.data.map_blocks(calculate_shifts_chunk,
-                                  dtype=data.dtype,
-                                  chunks=(data.shape[0], data.shape[1], 13),
-                                  drop_axis=(3, 4),
-                                  rnd_base=rnd_base,
-                                  chn_base=chn_base,
-                                  upsample_factor=upsample_factor)
-    print('Done here')
-    return result
+    return data.data.map_blocks(calculate_shifts_chunk,
+                                dtype=data.dtype,
+                                chunks=(1, 1, 1, data.shape[0], data.shape[1], 3, 5),
+                                drop_axis=(0, 1),
+                                new_axis=(3, 4, 5, 6),
+                                rnd_base=rnd_base,
+                                chn_base=chn_base,
+                                upsample_factor=upsample_factor)
 
 
 def calculate_shifts_chunk(chunk, rnd_base, chn_base, upsample_factor):
@@ -127,7 +137,6 @@ def calculate_shifts_chunk(chunk, rnd_base, chn_base, upsample_factor):
     data_chn_shifted = data_chn_shifted.max(axis=0)
 
     df_rnd = interchannel_registration(data_chn_shifted, chn_base, upsample_factor)
-    print('One time')
     return full_reg(chunk, df_chn, df_rnd)
 
 
@@ -220,13 +229,13 @@ def full_reg(data, df_chn, df_rnd):
 
     Returns
     -------
-    shift_info : array of shape (nrounds, nchannels, 13)
+    shift_info : array of shape (nrounds, nchannels, 3, 5)
         Data about the shift for all (round, channel) combinations
             5 params: Intra-channel shift vector, RMS error, and diffphase
             5 params: Intra-round shift vector, RMS error, and diffphase
-            3 params: Total shift vector
+            5 params: Total shift vector, RMS error, and NaN
     """
-    shift_shape = (data.shape[0], data.shape[1], 13)
+    shift_shape = (data.shape[0], data.shape[1], 3, 5)
     shifts = np.full(shift_shape, np.nan, dtype=np.float32)
 
     for chn in range(data.shape[1]):
@@ -237,41 +246,48 @@ def full_reg(data, df_chn, df_rnd):
 
             if shift_chn is not None or shift_rnd is not None:
                 shift = np.zeros(3)
+                variance = 0
                 if shift_chn is not None:
                     shift += shift_chn.reg_shift
-                    shifts[rnd, chn, 0:3] = shift_chn.reg_shift
-                    shifts[rnd, chn, 3] = shift_chn.error
-                    shifts[rnd, chn, 4] = shift_chn.diffphase
+                    shifts[rnd, chn, 0, :3] = shift_chn.reg_shift
+                    shifts[rnd, chn, 0, 3] = shift_chn.error
+                    shifts[rnd, chn, 0, 4] = shift_chn.diffphase
+                    variance = shift_chn.error * shift_chn.error
                 if shift_rnd is not None:
                     shift += shift_rnd.reg_shift
-                    shifts[rnd, chn, 5:8] = shift_rnd.reg_shift
-                    shifts[rnd, chn, 8] = shift_rnd.error
-                    shifts[rnd, chn, 9] = shift_rnd.diffphase
-                print('Shifting %s %s %s' % (rnd, chn, shift))
-                shifts[rnd, chn, 10:13] = shift
-    print('Done with reg')
-    return shifts
+                    shifts[rnd, chn, 1, :3] = shift_rnd.reg_shift
+                    shifts[rnd, chn, 1, 3] = shift_rnd.error
+                    shifts[rnd, chn, 1, 4] = shift_rnd.diffphase
+                    variance = shift_rnd.error * shift_rnd.error
+                shifts[rnd, chn, 2, :3] = shift
+                shifts[rnd, chn, 2, 4] = np.sqrt(variance)
+    return shifts[None, None, None, ...]
 
 
-def apply_shift(data, shifts, depth_xy):
+def apply_shifts(data, shifts, depth_xy, depth_z):
     """Apply shifts to each (round, channel) combination of the data.
 
-    Args:
-        data: xarray.DataArray of shape (rounds, channels, z, y, x)
-        shifts: nd.array of shifts for the chunk of shape (round, channel, 13 parameters)
-            5: intra-channel shift (3d shift, error, diffphase)
-            5: intra-round shift (3d shift, error, diffphase)
-            3: final shift
-        depth_xy: additional border to add to parallel chunks when applying shift.  Should be larger
-                  than an expected shift, so that empty pixels are not shifted in.
+    Parameters
+    ----------
+    data: xarray.DataArray of shape (rounds, channels, z, y, x)
+    shifts: nd.array of shape (z_chunks, y_chunks, x_chunks, rounds, channels, 3, 5)
+        Data about the shift for all (round, channel) combinations
+            5 params: Intra-channel shift vector, RMS error, and diffphase
+            5 params: Intra-round shift vector, RMS error, and diffphase
+            5 params: Total shift vector, RMS error, and NaN
+    depth_xy : int
+        Number of pixels each parallel chunk should share with its xy neighbors when applying shifts.
+    depth_z : int
+        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
 
-    Returns:
-        xarray.DataArray with same shape as `data`
+    Returns
+    -------
+    xarray.DataArray with same shape as `data`
     """
-    # Rechunk data and shifts so that each (round, channel) is handled independently.
-    data = data.chunk({'round': 1, 'channel': 1})  # zyx chunking remains the same
-    shifts = shifts[:, :, 10:13].rechunk((1, 1, -1))  # shift vector is components 10-13
-    depth = (0, 0, 0, depth_xy, depth_xy)
+    data = data.chunk({'round': 1, 'channel': 1})
+    shifts = shifts.rechunk({3: 1, 4: 1})
+
+    depth = (0, 0, depth_z, depth_xy, depth_xy)
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
@@ -280,29 +296,27 @@ def apply_shift(data, shifts, depth_xy):
                                      data.data,
                                      'rczyx',
                                      shifts,
-                                     'rcs',
+                                     'zyxrcmn',
                                      depth=depth,
-                                     dtype=data.dtype)
+                                     dtype=data.dtype,
+                                     align_arrays=False,
+                                     concatenate=True)
     return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def apply_shift_chunk(data, shift):
     """Apply zyx shift to data, for use within blockwise context."""
-    # Verify the inputs are what we expect, as this is tricky code to get right.
-    # For our chunking and blockwise usage, the shift is given here as a list of length 1.
-    assert isinstance(data, np.ndarray)
-    assert isinstance(shift, list)
-    assert len(shift) == 1
-    shift = shift[0]
+    # Arrays are passed in with round and channel dimensions with length 1.  We remove those dimensions
+    # and then add them back at the end.
 
+    shift = shift.squeeze()
+    shift = shift[2, :3]
     if np.isnan(shift).all():
         return data
 
-    # Arrays are passed in with round and channel dimensions with length 1.  We remove those dimensions
-    # and then add them back at the end.
     orig_shape = data.shape
-    shift = shift.squeeze()
     data = data.squeeze()
+
     result = nd_shift(data, shift, cval=np.nan)
     return result.reshape(orig_shape)
 
