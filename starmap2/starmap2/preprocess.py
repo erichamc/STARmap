@@ -23,18 +23,27 @@ class PreprocessError(Exception):
 ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
-def preprocess_slice(data, rounds, channels, psf, chunk_xy, deconv_iters, tophat_selem=None, filter_sigma=None):
+def preprocess_slice(data,
+                     psf,
+                     chunk_xy,
+                     deconv_iters,
+                     deconv_depth_psf_multiplier,
+                     rounds,
+                     channels,
+                     tophat_selem=None,
+                     filter_sigma=None):
     data_slice = data.sel(round=rounds, channel=channels)
     data_preprocess = preprocess(data_slice,
                                  psf,
                                  chunk_xy,
                                  deconv_iters,
+                                 deconv_depth_psf_multiplier,
                                  tophat_selem=tophat_selem,
                                  filter_sigma=filter_sigma)
     return data_preprocess.combine_first(data)
 
 
-def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier=2, tophat_selem=None, filter_sigma=None):
+def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier, tophat_selem=None, filter_sigma=None):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Args:
@@ -61,8 +70,8 @@ def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier=2,
     # The deconvolution is an iterative algorithm using a PSF, which means a pixel
     # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
     # empirically set this multiplier based on their data and PSF size.
-    depth_y = psf.sizes['y'] * deconv_depth_psf_multiplier
-    depth_x = psf.sizes['x'] * deconv_depth_psf_multiplier
+    depth_y = int(psf.sizes['y'] * deconv_depth_psf_multiplier)
+    depth_x = int(psf.sizes['x'] * deconv_depth_psf_multiplier)
 
     if tophat_selem is not None:
         # Note that selem has 3-d shape: no channel dimensions
