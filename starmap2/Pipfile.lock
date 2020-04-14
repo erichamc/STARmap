@@ -222,6 +222,13 @@
             ],
             "version": "==2.9"
         },
+        "csaps": {
+            "hashes": [
+                "sha256:4b435602baf29c0c84b8f775e94e44a01a80cd91ab61c12b617d8912e25ce105",
+                "sha256:977644db0aa1a10b9e99c7159ea7f70b064310b8fc4bfd8fc6d293b0bfc3c385"
+            ],
+            "version": "==0.11.0"
+        },
         "cupy": {
             "hashes": [
                 "sha256:add9edf3f3fc655fa547f3a2a9e23ab670cc2971ead17cb53142dfe5266a3342"
@@ -1841,10 +1848,10 @@
         },
         "ipykernel": {
             "hashes": [
-                "sha256:37c65d2e2da3326e5cf114405df6d47d997b8a3eba99e2cc4b75833bf71a5e18",
-                "sha256:39746b5f7d847a23fae4eac893e63e3d9cc5f8c3a4797fcd3bfa8d1a296ec6ed"
+                "sha256:003c9c1ab6ff87d11f531fee2b9ca59affab19676fc6b2c21da329aef6e73499",
+                "sha256:2937373c356fa5b634edb175c5ea0e4b25de8008f7c194f2d49cfbd1f9c970a8"
             ],
-            "version": "==5.2.0"
+            "version": "==5.2.1"
         },
         "ipympl": {
             "hashes": [

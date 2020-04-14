@@ -105,6 +105,7 @@ RUN conda clean -tipsy \
     && rm -rf /opt/conda/pkgs
 
 RUN pip install \
+    csaps==0.11.0 \
     edt==2.0.0 \
     fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
@@ -120,7 +121,7 @@ RUN pip install \
     cloud-volume==1.9.0
 
 RUN pip install \
-    git+git://github.com/mritools/cupyimg.git@7318e9d56fffa690abacca5548ef5a820e84c2ab#egg=cupyimg
+    git+git://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
 
 COPY starmap2 /starmap2/
 RUN pip install /starmap2

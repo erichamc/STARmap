@@ -20,6 +20,7 @@ setuptools.setup(
     install_requires=[
         'cloudpickle==1.2.2',
         'cloud-volume==1.9.0',
+        'csaps==0.11.0',
         'cupy==7.2.0',
         'cython==0.29.14',
         'dask[complete]==2.12.0',
