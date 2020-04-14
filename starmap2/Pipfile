@@ -24,7 +24,7 @@ editdistance = "*"
 
 [packages]
 starmap2 = {editable = true,path = "."}
-cupyimg = {git = "git://github.com/mritools/cupyimg.git",ref = "7318e9d56fffa690abacca5548ef5a820e84c2ab"}
+cupyimg = {git = "git://github.com/deisseroth-lab/cupyimg.git",ref = "8a6bf19a132d8eb92587cadbf47784f732d1a469"}
 
 [requires]
 python_version = "3.7"
