@@ -1,4 +1,7 @@
 """Tests for registration.py"""
+import json
+import os
+
 import pytest
 
 import dask.array as da
@@ -9,7 +12,7 @@ from trackpy import artificial
 
 from . import registration
 
-NA = np.nan
+TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='vol')
@@ -68,12 +71,12 @@ def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
     expected = [
         [
-            [[[NA, NA, NA], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: round 0, channel 0
-            [[[2, 1, -1], [NA, NA, NA]], [[1, 1, -2], [2, 2, -2]]]  # base: round 0, channel 1
+            [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: round 0, channel 0
+            [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]]  # base: round 0, channel 1
         ],
         [
-            [[[1, 0, 1], [-1, -1, 2]], [[NA, NA, NA], [1, 1, 0]]],  # base: round 1, channel 0
-            [[[0, -1, 1], [-2, -2, 2]], [[-1, -1, 0], [NA, NA, NA]]]  # base: round 1, channel 1
+            [[[1, 0, 1], [-1, -1, 2]], [[0, 0, 0], [1, 1, 0]]],  # base: round 1, channel 0
+            [[[0, -1, 1], [-2, -2, 2]], [[-1, -1, 0], [0, 0, 0]]]  # base: round 1, channel 1
         ]
     ]
 
@@ -85,6 +88,22 @@ def test_calculate_shifts_chunk(vol):
                                        expected[rnd_base][chn_base],
                                        atol=1e-7,
                                        err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
+
+
+def test_smooth_shifts():
+    """Verify that spatial smooth of shifts works on a real shaped dataset."""
+    # A file of random shifts with shape (round, channel, z_chunk, y_chunk, x_chunk, kind, shift) = (2, 3, 1, 4, 4, 3, 5)
+    shifts_in = load_data_array('smooth_shifts_in.json')
+    shifts_smooth = registration.smooth_shifts(shifts_in, smooth=0.2)
+    shifts_smooth = shifts_smooth.compute(scheduler='single-threaded')
+    shifts_expected = load_data_array('smooth_shifts_expected.json')
+    xr.testing.assert_equal(shifts_smooth, shifts_expected)
+
+
+def load_data_array(fname):
+    fname = os.path.join(TESTDATA, fname)
+    dct = json.load(open(fname))
+    return xr.DataArray.from_dict(dct)
 
 
 def test_nd_shift(random):  # pylint: disable=unused-argument

@@ -96,7 +96,7 @@ def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier, t
                                      deconv_iters=deconv_iters,
                                      tophat_selem=tophat_selem,
                                      filter_sigma=filter_sigma)
-    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+    return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=None):
