@@ -6,8 +6,7 @@ import argparse
 import subprocess
 import time
 
-#from google.cloud import container
-from google.cloud import container_v1beta1 as container
+from google.cloud import container
 
 NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
                     'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
@@ -17,7 +16,7 @@ class GkeStartupError(Exception):
     """Exception raised when cluster did start up."""
 
 
-def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
+def main(service_account_cred_file, cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
     """Startup GKE container cluster nodes, including nvidia drivers."""
     node_pool_default = {
         'name': 'default-pool',
@@ -105,14 +104,16 @@ def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
     }
 
     print('Creating cluster')
-    client = container.ClusterManagerClient()
-    cluster_response = client.create_cluster(project_id, zone, cluster)
+    client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
+    # parent=f'/projects/{project_id}/locations/{zone}'
+    cluster_response = client.create_cluster(cluster, project_id=project_id, zone=zone)
 
     for i in range(60):
         if i:
             time.sleep(10)
             print('...waiting')
-        cluster = client.get_cluster(project_id, zone, cluster_name)
+        # name=f'/projects/{project_id}/locations/{zone}/clusters/{cluster_name}'
+        cluster = client.get_cluster(project_id=project_id, zone=zone, cluster_id=cluster_name)
         if cluster.status == container.enums.Cluster.Status.RUNNING:
             print('...created successfully')
             break
@@ -131,14 +132,22 @@ def main(cpu_nodes, gpu_nodes, stitcher_nodes, project_id, zone, cluster_name):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+
+    parser.add_argument('--service_account_cred_file',
+                        type=str,
+                        help='Path to json file containing service account credentials.')
+
     parser.add_argument('--cpu_nodes', type=int, default=2, help='Number of CPU-only nodes')
     parser.add_argument('--gpu_nodes', type=int, default=2, help='Number of GPU nodes')
     parser.add_argument('--stitcher_nodes', type=int, default=2, help='Number of stitcher (GPU + big disk) nodes')
+
     parser.add_argument('--project_id',
                         default='starmap-251322',
                         help='Google Cloud Project ID to run the cluster under')
     parser.add_argument('--zone', default='us-central1-c', help='Google Cloud Zone to run the cluster within')
     parser.add_argument('--cluster_name', default='starmap', help='Name to give to new cluster')
+
     args = parser.parse_args()  # pylint: disable=invalid-name
 
-    main(args.cpu_nodes, args.gpu_nodes, args.stitcher_nodes, args.project_id, args.zone, args.cluster_name)
+    main(args.service_account_cred_file, args.cpu_nodes, args.gpu_nodes, args.stitcher_nodes, args.project_id,
+         args.zone, args.cluster_name)

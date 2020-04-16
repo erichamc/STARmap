@@ -9,6 +9,7 @@ This release includes:
 - 1 Dask scheduler
 - {{ .Values.jupyter.replicas }} Jupyter servers
 - {{ .Values.worker_cpu.replicas }} CPU workers
+- {{ .Values.worker_cpu_singlethread.replicas }} single-threaded CPU workers
 - {{ .Values.worker_gpu.replicas }} GPU workers
 - {{ .Values.worker_stitcher.replicas }} Stitcher workers
 
