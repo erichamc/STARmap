@@ -157,22 +157,22 @@ RUN conda install --quiet --yes \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
-RUN conda install --yes -c conda-forge \
-    python-blosc==1.8.3 \
+RUN conda install --yes \
+    python-blosc==1.9.1 \
     cytoolz==0.10.1 \
     lz4==3.0.2 \
-    nomkl==3.0 \
+    nomkl \
     numpy==1.18.1 \
     pandas==1.0.3 \
-    ipywidgets \
+    ipywidgets==7.5.1 \
     dask-labextension==1.0.3 \
     python-graphviz==0.13.2 \
-    cloudpickle==1.2.2 \
-    cupy==7.2.0 \
-    cython==0.29.14 \
+    cloudpickle==1.3.0 \
+    cupy==7.3.0 \
+    cython==0.29.16 \
     dask-image==0.2.0 \
-    fsspec==0.6.2 \
-    gcsfs==0.6.0 \
+    fsspec==0.7.3 \
+    gcsfs==0.6.1 \
     h5py==2.10.0 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
@@ -180,14 +180,16 @@ RUN conda install --yes -c conda-forge \
     scipy==1.4.1 \
     tornado==5.1.1 \
     trackpy==0.4.2 \
+    xarray=0.15.0 \
     zarr==2.4.0
 
-RUN conda install --yes -c conda-forge \
-    dask==2.14.0
+RUN conda install --yes \
+    dask==2.14.0 \
+    dask-kubernetes==0.10.1
 
 RUN pip install \
     csaps==0.11.0 \
-    edt==2.0.0 \
+    edt==2.0.1 \
     fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
     imagecodecs==2020.2.18 \
@@ -199,12 +201,12 @@ RUN pip install \
     tinybrain==0.1.1
 
 RUN pip install \
-    cloud-volume==1.9.0
+    cloud-volume==1.9.1
 
 RUN pip install \
     git+git://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
 
-RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@1.0.1
+RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.1
 
 RUN conda clean -tipsy \
     && jupyter lab clean \
