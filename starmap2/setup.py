@@ -23,7 +23,7 @@ setuptools.setup(
         'csaps==0.11.0',
         'cupy==7.2.0',
         'cython==0.29.14',
-        'dask[complete]==2.12.0',
+        'dask[complete]==2.14.0',
         'dask_image==0.2.0',
         'edt==2.0.0',
         'fast_upfirdn==0.2',

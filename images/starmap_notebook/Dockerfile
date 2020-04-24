@@ -1,6 +1,6 @@
 # Combined from
 # https://github.com/jupyter/docker-stacks/blob/cd158647fb94f83a6e13cb0207c2ec1516453f89/base-notebook/Dockerfile
-# https://github.com/dask/dask-docker/blob/10dce0bd52a29e2cbaae8135a594f5116ca5144e/notebook/Dockerfile
+# https://github.com/dask/dask-docker/blob/e6730135d23b4649ca9aba47b985e612d930f008/notebook/Dockerfile
 
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
@@ -181,7 +181,7 @@ RUN conda install --yes -c conda-forge \
     zarr==2.4.0
 
 RUN conda install --yes -c conda-forge \
-    dask==2.12.0
+    dask==2.14.0
 
 RUN pip install \
     csaps==0.11.0 \

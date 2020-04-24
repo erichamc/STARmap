@@ -1,6 +1,6 @@
 # Modified from
 # https://github.com/ContinuumIO/docker-images/blob/8e10242c6d7804a0e991a9d9d758e25b340f4fce/miniconda3/debian/Dockerfile
-# https://github.com/dask/dask-docker/blob/10dce0bd52a29e2cbaae8135a594f5116ca5144e/base/Dockerfile
+# https://github.com/dask/dask-docker/blob/e6730135d23b4649ca9aba47b985e612d930f008/base/Dockerfile
 
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
 
@@ -95,7 +95,7 @@ RUN conda install --yes -c conda-forge \
     zarr==2.4.0
 
 RUN conda install --yes -c conda-forge \
-    dask==2.12.0
+    dask==2.14.0
 
 RUN conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
