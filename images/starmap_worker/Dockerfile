@@ -1,5 +1,5 @@
 # Modified from
-# https://github.com/ContinuumIO/docker-images/blob/8e10242c6d7804a0e991a9d9d758e25b340f4fce/miniconda3/debian/Dockerfile
+# https://github.com/ContinuumIO/docker-images/blob/5541d565c2682d883475ce6f875114a0ed6714af/miniconda3/debian/Dockerfile
 # https://github.com/dask/dask-docker/blob/e6730135d23b4649ca9aba47b985e612d930f008/base/Dockerfile
 
 FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
@@ -59,7 +59,7 @@ RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.
     gs://starmap-prod/source_code/paraconverter2_3_4.py \
     /usr/local/bin
 
-RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-4.7.12-Linux-x86_64.sh -O ~/miniconda.sh && \
+RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda.sh && \
     /bin/bash ~/miniconda.sh -b -p /opt/conda && \
     rm ~/miniconda.sh && \
     /opt/conda/bin/conda clean -tipsy && \
