@@ -1,0 +1,24 @@
+hub:
+  extraConfig:
+    jupyterlab: |
+      c.Spawner.default_url = "/lab"
+
+singleuser:
+  memory:
+    limit: 32G
+    guarantee: 1G
+  cpu:
+    limit: 4
+    guarantee: 1
+  image:
+    name: gcr.io/starmap-251322/starmap_notebook
+    tag: v1
+    pullPolicy: Never
+
+proxy:
+  secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"
+
+ingress:
+  enabled: true
+  hosts:
+    - jhub.local

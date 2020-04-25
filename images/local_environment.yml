@@ -1,0 +1,14 @@
+name: starmap-minikube
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - _libgcc_mutex=0.1=conda_forge
+  - _openmp_mutex=4.5=0_gnu
+  - kubernetes=1.16.3=ha4a5029_0
+  - kubernetes-helm=3.1.2=h9fb6d1a_0
+  - libgcc-ng=9.2.0=h24d8f2e_2
+  - libgomp=9.2.0=h24d8f2e_2
+  - minikube=1.9.2=h375a9b1_0
+prefix: /home/croat/miniconda3/envs/starmap-minikube
+
