@@ -16,7 +16,7 @@ scheduler:
   # serviceType: "NodePort"
   serviceType: "LoadBalancer"
   servicePort: 8786
-  resources: {}
+  resources:
     limits:
       cpu: 2
       memory: 12G
