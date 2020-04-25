@@ -195,6 +195,7 @@ RUN pip install \
     imagecodecs==2020.2.18 \
     mahotas==1.4.9 \
     mpi4py==3.0.3 \
+    nbgitpuller==0.8.0 \
     tables==3.6.1 \
     tensorflow-gpu==2.1.0 \
     tifffile==2020.2.16 \
