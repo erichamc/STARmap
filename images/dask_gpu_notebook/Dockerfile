@@ -1,9 +1,18 @@
-# Combined from
-# https://github.com/jupyter/docker-stacks/blob/d458afffaf230eca7ceb355c04c8a05f7d2ab8e0/base-notebook/Dockerfile
-# https://github.com/dask/dask-docker/blob/e6730135d23b4649ca9aba47b985e612d930f008/notebook/Dockerfile
+########################################################################################################################
+# From https://github.com/jupyter/docker-stacks/blob/29f53f8b992797efffbeb23faaee3a9c7edb2a3b/base-notebook/Dockerfile #
+########################################################################################################################
 
-FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
+# Copyright (c) Jupyter Development Team.
+# Distributed under the terms of the Modified BSD License.
 
+# Ubuntu 18.04 (bionic)
+# https://hub.docker.com/_/ubuntu/?tab=tags&name=bionic
+# OS/ARCH: linux/amd64
+ARG ROOT_CONTAINER=nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
+ARG BASE_CONTAINER=$ROOT_CONTAINER
+FROM $BASE_CONTAINER AS jupyter_nb
+
+LABEL maintainer="Jupyter Project <jupyter@googlegroups.com>"
 ARG NB_USER="jovyan"
 ARG NB_UID="1000"
 ARG NB_GID="100"
@@ -13,14 +22,8 @@ USER root
 # Install all OS dependencies for notebook server that starts but lacks all
 # features (e.g., download as all possible file formats)
 ENV DEBIAN_FRONTEND noninteractive
-# Pin cuda-related libraries to 10.1 versions
-# Pin cublas libraries as mentioned in this issues, which avoids a memory error.
-#   https://github.com/tensorflow/tensorflow/issues/30602
-#   https://github.com/tensorflow/tensorflow/issues/9489#issuecomment-562394257
-RUN apt-get update --fix-missing \
-    && apt-get upgrade -y \
+RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
-    sudo \
     wget \
     bzip2 \
     ca-certificates \
@@ -28,41 +31,7 @@ RUN apt-get update --fix-missing \
     locales \
     fonts-liberation \
     run-one \
-    graphviz \
-    git \
-    apt-transport-https \
-    curl \
-    cuda-10-1 \
-    libcublas10=10.2.1.243-1 \
-    libcublas-dev=10.2.1.243-1 \
-    libcudnn7-dev=7.6.5.32-1+cuda10.1 \
-    libnvinfer6=6.0.1-1+cuda10.1 \
-    libnvinfer-dev=6.0.1-1+cuda10.1 \
-    libnvinfer-plugin6=6.0.1-1+cuda10.1 \
-    libopenmpi-dev \
-    openmpi-bin \
-    ssh \
-    unzip \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Google Cloud SDK
-WORKDIR /google_cloud_sdk
-RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | sudo tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
-RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | sudo apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
-RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
-
-# Install terastitcher
-WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.tar.gz . \
-    && tar -zxvf TeraStitcher-portable-1.11.10-Linux.tar.gz \
-    && mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
-    TeraStitcher-portable-1.11.10-Linux/teraconverter \
-    TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
-    /usr/local/bin \
-    && gsutil cp \
-    gs://starmap-prod/source_code/paraconverter2_3_4.py \
-    /usr/local/bin
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && \
     locale-gen
@@ -78,10 +47,9 @@ ENV CONDA_DIR=/opt/conda \
     LANGUAGE=en_US.UTF-8
 ENV PATH=$CONDA_DIR/bin:$PATH \
     HOME=/home/$NB_USER
-ENV PATH /usr/local/bin:$PATH
 
 # Copy a script that we will use to correct permissions after running certain commands
-COPY images/starmap_notebook/fix-permissions /usr/local/bin/fix-permissions
+COPY fix-permissions /usr/local/bin/fix-permissions
 RUN chmod a+rx /usr/local/bin/fix-permissions
 
 # Enable prompt color in the skeleton .bashrc before creating the default NB_USER
@@ -148,7 +116,7 @@ RUN conda install --quiet --yes 'tini=0.18.0' && \
 RUN conda install --quiet --yes \
     'notebook=6.0.3' \
     'jupyterhub=1.1.0' \
-    'jupyterlab=2.0.1' && \
+    'jupyterlab=2.1.1' && \
     conda clean --all -f -y && \
     npm cache clean --force && \
     jupyter notebook --generate-config && \
@@ -157,59 +125,52 @@ RUN conda install --quiet --yes \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
+EXPOSE 8888
+
+# Configure container startup
+ENTRYPOINT ["tini", "-g", "--"]
+CMD ["start-notebook.sh"]
+
+# Copy local files as late as possible to avoid cache busting
+COPY start.sh start-notebook.sh start-singleuser.sh /usr/local/bin/
+COPY jupyter_notebook_config.py /etc/jupyter/
+
+# Fix permissions on /etc/jupyter as root
+USER root
+RUN fix-permissions /etc/jupyter/
+
+# Switch back to jovyan to avoid accidental container runs as root
+USER $NB_UID
+
+##############################################################################################################
+# From https://github.com/dask/dask-docker/blob/e6730135d23b4649ca9aba47b985e612d930f008/notebook/Dockerfile #
+##############################################################################################################
+
+FROM jupyter_nb AS dask_nb
+
+USER root
+
+RUN apt-get update \
+    && apt-get install -yq --no-install-recommends graphviz git \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+USER $NB_USER
+
 RUN conda install --yes \
-    python-blosc==1.9.1 \
-    cytoolz==0.10.1 \
-    lz4==3.0.2 \
+    -c conda-forge \
+    python-blosc \
+    cytoolz \
+    dask==2.14.0 \
+    lz4 \
     nomkl \
     numpy==1.18.1 \
     pandas==1.0.3 \
-    ipywidgets==7.5.1 \
+    ipywidgets \
     dask-labextension==1.0.3 \
-    python-graphviz==0.13.2 \
-    cloudpickle==1.3.0 \
-    cupy==7.3.0 \
-    cython==0.29.16 \
-    dask-image==0.2.0 \
-    fsspec==0.7.3 \
-    gcsfs==0.6.1 \
-    h5py==2.10.0 \
-    numba==0.48.0 \
-    pyarrow===0.16.0 \
-    scikit-image==0.16.2 \
-    scipy==1.4.1 \
-    tornado==5.1.1 \
-    trackpy==0.4.2 \
-    xarray=0.15.0 \
-    zarr==2.4.0
-
-RUN conda install --yes \
-    dask==2.14.0 \
-    dask-kubernetes==0.10.1
-
-RUN pip install \
-    csaps==0.11.0 \
-    edt==2.0.1 \
-    fast_upfirdn==0.2 \
-    flowdec[tf_gpu]==1.1.0 \
-    imagecodecs==2020.2.18 \
-    mahotas==1.4.9 \
-    mpi4py==3.0.3 \
-    nbgitpuller==0.8.0 \
-    tables==3.6.1 \
-    tensorflow-gpu==2.1.0 \
-    tifffile==2020.2.16 \
-    tinybrain==0.1.1
-
-RUN pip install \
-    cloud-volume==1.9.1
-
-RUN pip install \
-    git+git://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
-
-RUN jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.1
-
-RUN conda clean -tipsy \
+    python-graphviz \
+    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.1 \
+    && conda clean -tipsy \
     && jupyter lab clean \
     && jlpm cache clean \
     && npm cache clean --force \
@@ -219,15 +180,7 @@ RUN conda clean -tipsy \
     && find /opt/conda/lib/python*/site-packages/bokeh/server/static -type f,l -name '*.js' -not -name '*.min.js' -delete \
     && rm -rf /opt/conda/pkgs
 
-EXPOSE 8888
-
-# Copy local files as late as possible to avoid cache busting
-COPY images/starmap_notebook/start.sh images/starmap_notebook/start-notebook.sh images/starmap_notebook/start-singleuser.sh /usr/local/bin/
-COPY images/starmap_notebook/jupyter_notebook_config.py /etc/jupyter/
-
-# Fix permissions on /etc/jupyter as root
 USER root
-RUN fix-permissions /etc/jupyter/
 
 # Create the /opt/app directory, and assert that Jupyter's NB_UID/NB_GID values
 # haven't changed.
@@ -239,12 +192,10 @@ RUN mkdir /opt/app \
 
 # Copy over the example as NB_USER. Unfortuantely we can't use $NB_UID/$NB_GID
 # in the `--chown` statement, so we need to hardcode these values.
-COPY --chown=1000:100 starmap2/examples/ /home/$NB_USER/examples
+COPY --chown=1000:100 examples/ /home/$NB_USER/examples
+COPY prepare.sh /usr/bin/prepare.sh
 
-USER $NB_UID
+USER $NB_USER
 
-COPY starmap2 /starmap2/
-RUN pip install /starmap2
-
-ENTRYPOINT ["tini", "--"]
+ENTRYPOINT ["tini", "--", "/usr/bin/prepare.sh"]
 CMD ["start.sh", "jupyter", "lab"]

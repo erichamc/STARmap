@@ -4,20 +4,59 @@ version: '3.7'
 services:
 
   # Data viewer
+
   viewer:
     image: gcr.io/starmap-251322/viewer:v1
     build: ./viewer
 
-  # Worker image consists of a GPU-based dask worker with starmap layer applied.
+
+  # The dask_gpu prefix means cuda libraries and dask are installed.
+
+  dask_gpu_worker:
+    image: gcr.io/starmap-251322/dask_gpu_worker:v1
+    build: ./images/dask_gpu_worker
+
+  dask_gpu_notebook:
+    image: gcr.io/starmap-251322/dask_gpu_notebook:v1
+    build: ./images/dask_gpu_notebook
+
+
+  # The _dev suffix means starmap deps are installed, but not the starmap package.
+  # These are mean to be used by mounting the source code into the container.
+
+  starmap_worker_dev:
+    image: gcr.io/starmap-251322/starmap_worker_dev:v1
+    build:
+      dockerfile: ./images/starmap/Dockerfile
+      target: starmap_dev
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v1
+      context: ./
+
+  starmap_notebook_dev:
+    image: gcr.io/starmap-251322/starmap_notebook_dev:v1
+    build:
+      dockerfile: ./images/starmap/Dockerfile
+      target: starmap_dev
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v1
+      context: ./
+
+
+  # These are the production images.
+
   starmap_worker:
     image: gcr.io/starmap-251322/starmap_worker:v1
     build:
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v1
       context: ./
-      dockerfile: ./images/starmap_worker/Dockerfile
 
-  # Notebook image consists of GPU-based dask notebook with starmap layer applied.
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:v1
     build:
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v1
       context: ./
-      dockerfile: ./images/starmap_notebook/Dockerfile

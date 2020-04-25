@@ -1,0 +1,6 @@
+gateway:
+  backend:
+    image:
+      name: gcr.io/starmap-251322/starmap_worker
+      tag: v1
+      pullPolicy: Never
