@@ -1,10 +1,13 @@
 # TODO: Move secrets out of this file.
-# NOTE: ingress.hosts and auth.callbackUrl must be used in a line of /etc/hosts with the minikube ip.
 
 hub:
   extraConfig:
     jupyterlab: |
       c.Spawner.default_url = "/lab"
+  services:
+    dask-gateway:
+      # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
+      apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
 
 singleuser:
   memory:
@@ -14,9 +17,8 @@ singleuser:
     limit: 4
     guarantee: 1
   image:
-    name: gcr.io/starmap-251322/starmap_notebook
+    name: localhost:32000/starmap_notebook
     tag: v1
-    pullPolicy: Never
   storage:
     extraVolumes:
     - name: data
@@ -25,18 +27,11 @@ singleuser:
     extraVolumeMounts:
     - mountPath: /media
       name: data
+  # To launch on jhub with microk8s, see:
+  # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1189#issuecomment-472601915
+  # https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/security.html#audit-cloud-metadata-server-access
+  cloudMetadata:
+    enabled: true
 
 proxy:
   secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"
-
-ingress:
-  enabled: true
-  hosts:
-    - starmap.info
-
-auth:
-  type: google
-  google:
-    clientId: "580111596307-bm5svj6o1jqd0rfb54jn7i7cv5ghea9e.apps.googleusercontent.com"
-    clientSecret: "mprlv8kNvMYCWqLZ-U4Zr5Eg"
-    callbackUrl: "http://starmap.info/hub/oauth_callback"

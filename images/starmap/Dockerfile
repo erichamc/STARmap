@@ -41,6 +41,8 @@ RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.
     /usr/local/bin
 ENV PATH /usr/local/bin:$PATH
 
+WORKDIR ${HOMEDIR}
+
 # Installing starmap dependencies can be automatically done below as part of "pip install /starmap2".
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,

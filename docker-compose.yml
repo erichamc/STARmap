@@ -1,3 +1,23 @@
+# Docker compose file for creating starmap images.
+#
+# To build for local microk8s development:
+# REPO=localhost:32000
+#
+# To build for Google Cloud:
+# REPO=gcr.io/starmap-251322
+#
+# If the underlying images, dask, or jupyter change, then update the versions
+# and rebuild the dask_gpu* images.
+# REPO=XXX docker-compose build dask_gpu_worker dask_gpu_notebook
+#
+# After starmap updates, update the following for local development.  The
+# dependencies are included, but no starmap code is loaded -- it is expected
+# to be mounted externally.
+# REPO=XXX docker-compose build starmap_worker_dev starmap_notebook_dev
+#
+# After a starmap update for production.
+# REPO=XXX docker-compose build starmap_worker starmap_notebook
+
 version: '3.7'
 
 
@@ -6,18 +26,18 @@ services:
   # Data viewer
 
   viewer:
-    image: gcr.io/starmap-251322/viewer:v1
+    image: ${REPO}/viewer:v1
     build: ./viewer
 
 
   # The dask_gpu prefix means cuda libraries and dask are installed.
 
   dask_gpu_worker:
-    image: gcr.io/starmap-251322/dask_gpu_worker:v1
+    image: ${REPO}/dask_gpu_worker:v1
     build: ./images/dask_gpu_worker
 
   dask_gpu_notebook:
-    image: gcr.io/starmap-251322/dask_gpu_notebook:v1
+    image: ${REPO}/dask_gpu_notebook:v1
     build: ./images/dask_gpu_notebook
 
 
@@ -25,38 +45,38 @@ services:
   # These are mean to be used by mounting the source code into the container.
 
   starmap_worker_dev:
-    image: gcr.io/starmap-251322/starmap_worker_dev:v1
+    image: ${REPO}/starmap_worker_dev:v1
     build:
       dockerfile: ./images/starmap/Dockerfile
       target: starmap_dev
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v1
+        - BASE_CONTAINER=${REPO}/dask_gpu_worker:v1
       context: ./
 
   starmap_notebook_dev:
-    image: gcr.io/starmap-251322/starmap_notebook_dev:v1
+    image: ${REPO}/starmap_notebook_dev:v1
     build:
       dockerfile: ./images/starmap/Dockerfile
       target: starmap_dev
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v1
+        - BASE_CONTAINER=${REPO}/dask_gpu_notebook:v1
       context: ./
 
 
   # These are the production images.
 
   starmap_worker:
-    image: gcr.io/starmap-251322/starmap_worker:v1
+    image: ${REPO}/starmap_worker:v1
     build:
       dockerfile: ./images/starmap/Dockerfile
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v1
+        - BASE_CONTAINER=${REPO}/dask_gpu_worker:v1
       context: ./
 
   starmap_notebook:
-    image: gcr.io/starmap-251322/starmap_notebook:v1
+    image: ${REPO}/starmap_notebook:v1
     build:
       dockerfile: ./images/starmap/Dockerfile
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v1
+        - BASE_CONTAINER=${REPO}/dask_gpu_notebook:v1
       context: ./
