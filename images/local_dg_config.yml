@@ -1,10 +1,68 @@
 gateway:
+
+  # These addresses need to be set for correct jhub<-->dask-gateway communication. See:
+  # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
+  address: http://traefik-dask-gateway/services/dask-gateway
+  public-address: https://jupyter.example.com/services/dask-gateway
+
+  # auth:
+  #   type: jupyterhub
+  #   jupyterhub:
+  #     # A JupyterHub api token for dask-gateway to use. See
+  #     # https://gateway.dask.org/install-kube.html#authenticating-with-jupyterhub.
+  #     # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
+  #     apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
+  #     apiUrl: http://hub.jupyterhub:8081/hub/api
+
   backend:
     image:
       name: localhost:32000/starmap_worker
       tag: v1
-  auth:
-    type: jupyterhub
-    jupyterhub:
-      # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
-      apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
+      pullPolicy: Always
+
+
+  # extraConfig: |
+  #   from dask_gateway_server.options import Options, Integer, Float, String
+
+  #   def option_handler(options):
+  #       return {
+  #           "worker_cores": options.worker_cores,
+  #           "worker_memory": "%fG" % options.worker_memory,
+  #           "image": options.image,
+  #       }
+
+  #   c.Backend.cluster_options = Options(
+  #       Integer("worker_cores", 2, min=1, max=4, label="Worker Cores"),
+  #       Float("worker_memory", 4, min=1, max=8, label="Worker Memory (GiB)"),
+  #       String("image", default="daskgateway/dask-gateway:latest", label="Image"),
+  #       handler=option_handler,
+  #   )
+
+
+  # extraConfig: |
+  #
+
+  #   profiles = {
+  #       "cpu-multithread": {"worker_cores": 4, "worker_memory": "16 G"},
+  #       "cpu-singlethread": {"worker_cores": 1, "worker_memory": "4 G"},
+  #       "gpu": {"worker_cores": 1, "worker_memory": "8 G"},
+  #       "stitcher": {"worker_cores": 8, "worker_memory": "32 G"},
+  #   }
+
+  #   c.Backend.cluster_options = Options(
+  #       Select(
+  #           "profile",
+  #           ["cpu-multithread", "cpu-singlethread", "gpu", "stitcher"],
+  #           default="cpu-multithread",
+  #           label="Cluster Profile",
+  #       )
+  #       handler=lambda options: profiles[options.profile],
+  #   )
+# Questions:
+#  Is worker_cores equivalent to --nthreads
+#  Why are the worker and scheduler using the same image
+#  It's OK my worker images are different than dask-gateway:latest?
+#  How to give resources
+# to each worker? CPU_THREAD, STITCHER, GPU
+#  How to give --no-nanny?
+#  Need to give a nodeSelector: default, stitcher, standard

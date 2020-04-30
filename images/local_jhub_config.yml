@@ -6,8 +6,13 @@ hub:
       c.Spawner.default_url = "/lab"
   services:
     dask-gateway:
-      # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
-      apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
+      # url will make jupyterhub configure its own proxy to route
+      # "/services/dask-gateway" to this destination.
+      # See:
+      # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
+      url: http://traefik-dask-gateway.starmap
+      # # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
+      # apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
 
 singleuser:
   memory:
@@ -19,6 +24,7 @@ singleuser:
   image:
     name: localhost:32000/starmap_notebook
     tag: v1
+    pullPolicy: Always
   storage:
     extraVolumes:
     - name: data

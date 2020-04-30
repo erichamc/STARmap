@@ -157,19 +157,23 @@ RUN apt-get update \
 
 USER $NB_USER
 
+# Need to pin dask and distributed to 2.14.0 because of an issue in later version of distributed
+# where dask dashboards give 404.  See:
+# https://github.com/dask/dask-gateway/issues/261
 RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
     dask==2.14.0 \
+    distributed==2.14.0 \
     lz4 \
     nomkl \
     numpy==1.18.1 \
     pandas==1.0.3 \
     ipywidgets \
-    dask-labextension==1.0.3 \
+    dask-labextension==2.0.2 \
     python-graphviz \
-    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.1 \
+    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.2 \
     && conda clean -tipsy \
     && jupyter lab clean \
     && jlpm cache clean \

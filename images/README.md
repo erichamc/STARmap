@@ -1,10 +1,162 @@
-# Images
+# Cluster Setup
+
+## Images
+
+### Overview of Images
+
+There are two images built for the system: a worker and a notebook.
+
+- worker: Includes the starmap library and its dependencies, including dask installation.
+  The worker is deployed by the DaskGateway as worker containers in a dask cluster.
+- notebook: Includes a similar setup as the worker, plus a Jupyter installation and Dask
+  Notebook extensions.  The notebook is deployed by JupyterHub for each user.
 
 The images are built in multuple layers, with each layer adapted from an open
 source project with small modifications.
 
-base: ubuntu w/ nvidia, cuda, cudnn
+- NVIDIA.  The base for all images is derived from Ubuntu images, including nvidia libaries,
+  CUDA, and CUDNN.
+- Miniconda:  Package manager.  It is installed slightly differently between worker and notebook,
+  because the installation is done via Dockerfiles derived from Miniconda itself (worker) and
+  Jupyter (notebook).  I do not know why Jupyter rolls its own.
+- JupyterLab/Hub: notebook server, including separate servers and persistent disks for each user.
+- Dask/Dask Notebook: Full dask installation, plus notebook extensions for notebook image
+- Starmap: Full starmap libaries, plus dependencies.  Of note are non-package-based dependencies
+  like Google Cloud Command Line utilities and Terastitcher.  Several python packages with C/C++ or
+  GPU library dependencies are custom built.
 
-starmap worker: miniconda, dask base, and starmap libraries
+### Creation of Images
 
-starmap notebook: minconda, jupyterlab+hub, dask notebook, and starmap libraries
+There are two base images, containing GPU, Dask and Jupyter, which should be created first.  These
+will only change when new features in those packages are released.  The worker and notebook images
+contain the starmap code.
+
+### Development / Local
+
+Development images contain just dependencies, and do not contain the starmap code itself.  The
+starmap code is to be mounted externally, so it can be updated during development.
+
+The `localhost` repository is run inside microk8s, which allows testing on a local kubernetes cluster.
+
+```bash
+# From top-level STARmap directory.
+REPO=localhost:32000 docker-compose build dask_gpu_worker dask_gpu_notebook
+REPO=localhost:32000 docker-compose build starmap_worker starmap_notebook
+```
+
+### Production / Cloud
+
+Production images contain all the necessary starmap code to run the pipelines as part of a Dask cluster.
+
+The `gcr.io` cluster is Google Container Registry, which allows easy use by Google VMs.
+
+```bash
+# From top-level STARmap directory.
+REPO=gcr.io/starmap-251322 docker-compose build dask_gpu_worker dask_gpu_notebook
+REPO=gcr.io/starmap-251322 docker-compose build starmap_worker starmap_notebook
+```
+
+## Cloud Cluster
+
+TODO
+
+## Local Cluster
+
+### Setup microkubernetes (microk8s)
+
+[https://microk8s.io/](https://microk8s.io/)
+
+Install a specific stable version on the classic confinement.  Classic confinement is not a strict
+sna[] confinement, as a Kubernetes node has access to the system (by design).
+
+```bash
+sudo snap install microk8s --classic --channel=1.18/stable
+sudo microk8s status --wait-ready
+```
+
+For ease of use, add your username to the group, and make the `~/.kube` directory editable by your username.
+You will need to logout and log back in for the group change to take effect.
+
+```bash
+sudo usermod -a -G microk8s $USER
+sudo chown -f -R $USER ~/.kube
+```
+
+Enable add-ons that will be needed:
+
+- dashboard: Automatically setup the Kubernetes dashboard, a nice graphical way to monitoring the cluster.
+- dns: Name resolution services for the cluster.  Needed (i.e. automatically installed) by other add-ons.
+- gpu: Enables NVIDIA support -- only necessary if your computer has a GPU and you want to run workloads on the GPU.
+- helm3: Installs the Helm 3 package manager for configuring the cluster.
+- metallb: Deploys the Metal LoadBalancer, which is useful for any services (Does not work on MacOS).  The
+  typical IP range shown below is typical.
+  Gets rid of the "pending" external-ips on LoadBalancer services.
+- registry: Deploys a local container registry on the cluster. See the [built-in registry docs](https://microk8s.io/docs/registry-built-in) for more information.
+- storage: Allocates storage from the host for the cluster to use.
+
+```bash
+microk8s enable dashboard dns gpu helm3 registry storage metallb:10.64.140.43-10.64.140.49
+```
+
+The registry is not secure, so `/etc/docker/daemon.json` needs to be updated to include:
+
+```text
+{
+  "insecure-registries" : ["localhost:32000"]
+}
+```
+
+Your single-node Kubernetes cluster should be good to go.  On Linux, use the following commands to
+get the login token for the dashboard.  The token will be the very long string in the `Data`
+section after the word `token:`.
+
+```bash
+token=$(microk8s kubectl -n kube-system get secret | grep default-token | cut -d " " -f1)
+microk8s kubectl -n kube-system describe secret $token
+```
+
+To view the dashboard, setup port-forwarding of the dashboard with the following command.
+
+```bash
+microk8s kubectl port-forward -n kube-system service/kubernetes-dashboard 10443:443
+```
+
+The dashboard will be at [https://127.0.0.1:10443](https://127.0.0.1:10443), with
+the token for login given above.
+
+## Deploy JupyterHub and DaskGateway
+
+Cluster deployments are managed using Helm, which is a slick system used by both Jupyter and Dask.
+First images, need to be pushed to the container repository.  Then, helm charts have to be deployed.
+Each helm chart has a small bit of custom configuration we add with the yml files given to the
+ `--values` flags.
+
+### Cloud
+
+TODO
+
+```bash
+docker push gcr.io/starmap-251322/starmap_worker
+docker push gcr.io/starmap-251322/starmap_notebook
+```
+
+### Local
+
+```bash
+docker push localhost:32000/starmap_worker
+docker push localhost:32000/starmap_notebook
+```
+
+Adding the helm repositories only has to be done once.
+
+```bash
+microk8s helm3 repo add jupyterhub https://jupyterhub.github.io/helm-chart/
+microk8s helm3 repo add dask-gateway https://dask.org/dask-gateway-helm-repo/
+microk8s helm3 repo update
+```
+
+```bash
+microk8s kubectl create namespace starmap
+microk8s helm3 upgrade --install jhub jupyterhub/jupyterhub --namespace starmap --version 0.9.0 --values local_jhub_config.yml
+microk8s helm3 upgrade --install dask-gateway dask-gateway/dask-gateway --namespace starmap --version 0.7.1 --values local_dg_config.yml
+```
