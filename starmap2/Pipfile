@@ -6,25 +6,23 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
+editdistance = "*"
+google-cloud-container = "*"
+ipympl = "*"
 jupyterlab = "*"
 jupyter = "*"
+lz4 = "*"
+neuroglancer = "*"
 pyfakefs = "*"
 pylint = "*"
 pytest = "*"
 pytest-env = "*"
 rope = "*"
-yapf = "*"
-v = {editable = true,version = "*"}
-google-cloud-container = "==0.5.0"
-lz4 = "==3.0.2"
-neuroglancer = "*"
 seaborn = "*"
-ipympl = "*"
-editdistance = "*"
+yapf = "*"
 
 [packages]
 starmap2 = {editable = true,path = "."}
-cupyimg = {git = "git://github.com/deisseroth-lab/cupyimg.git",ref = "8a6bf19a132d8eb92587cadbf47784f732d1a469"}
 
 [requires]
 python_version = "3.7"
