@@ -23,40 +23,28 @@ class PreprocessError(Exception):
 ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
-def preprocess_slice(data,
-                     psf,
-                     chunk_xy,
-                     deconv_iters,
-                     deconv_depth_psf_multiplier,
-                     rounds,
-                     channels,
-                     tophat_selem=None,
-                     filter_sigma=None):
-    data_slice = data.sel(round=rounds, channel=channels)
-    data_preprocess = preprocess(data_slice,
-                                 psf,
-                                 chunk_xy,
-                                 deconv_iters,
-                                 deconv_depth_psf_multiplier,
-                                 tophat_selem=tophat_selem,
-                                 filter_sigma=filter_sigma)
-    return data_preprocess.combine_first(data)
-
-
 def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier, tophat_selem=None, filter_sigma=None):
     """Apply background filtering and run deconvolution on a dask.array.
 
-    Args:
-      data: xarray.DataArray with dimensions: round, channel, z, y, x.
-      psfs: xarray.DataArray with dimensions: channel, z, y, x.
-      chunk_xy: The size in x and y to make chunks for parallelization (size constrained by GPU memory)
-      deconv_iters: Number of iterations to perform of the Richardson-Lucy deconvolution step.
-      deconv_depth_psf_multiplier: Number of PSF widths to include around a chunk's edges during deconvolution.
-      tophat_selem: numpy.array 3d structuring element of the top-hat transform used in background estimation.
-      filter_sigma: Size of the Gaussian fiter to run on background estimate post-top-hat transform.
+    Parameters
+    ----------
+      data : xarray.DataArray with dimensions: `round`, `channel`, z, y, x.
+        Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `psfs`.
+      psfs : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
+        Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
+      chunk_xy : int
+        Size in x and y to make chunks for parallelization (size constrained by GPU memory)
+      deconv_iters : int
+        Number of iterations to perform of the Richardson-Lucy deconvolution step.
+      deconv_depth_psf_multiplier : int
+        Number of PSF widths to include around a chunk's edges during deconvolution.
+      tophat_selem : 3d numpy.array
+        Structuring element of the top-hat transform used in background estimation.
+      filter_sigma : int
+        Size of the Gaussian fiter to run on background estimate post-top-hat transform.
 
-    Returns:
-      dask.array shaped like `data`
+    -------
+      data_preprocessed: xarray.DataArray shaped like `data`
     """
     if data.sizes['channel'] != psf.sizes['wavelength_nm']:
         raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %

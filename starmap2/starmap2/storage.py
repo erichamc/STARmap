@@ -1,4 +1,13 @@
-"""Access methods to retreive and storage datasets."""
+"""Methods to retreive and store processed datasets.
+
+This module does not interface with the raw datasets.  See the `raw_data` module.
+
+Processed data is stored as single xarray.Datasets in zarr format, except for the initial stitched data.
+Initial stitched data is written round-by-round into zarr Storage, with an independent xarray.Dataset
+per round using zarr group names 'R{round}'.
+
+For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, with finer chunking.
+"""
 
 import json
 import os
@@ -17,6 +26,10 @@ import zarr
 from starmap2 import io
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
+DATA_NAME = 'counts'
+DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}
+DEFAULT_STITCH_CHUNKS = {'channel': -1, 'z': 64, 'y': 512, 'x': 512}  # No round chunking
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
@@ -35,7 +48,7 @@ class ProcessedDataPath:
         return io.join(self.data_dir, 'psf', psf_set)
 
 
-def read_stitch(path):
+def read_stitch(path, round_groups):
     path = io.join(path, 'xarray')
     zstore = zarr.open(path)
     group_names = [g[0] for g in zstore.groups()]
@@ -43,24 +56,28 @@ def read_stitch(path):
         raise ValueError('Unexpected stitch group names: %s' % group_names)
     data = []
     for name in group_names:
-        data.append(xr.open_zarr(path, group=name).counts)
+        data.append(xr.open_zarr(path, group=name)[DATA_NAME])
 
     # Trim all rounds to be the same size in zyx to create a uniform
     # volume.  This is needed, as each round's final stitched volume
     # may have a few pixels different size in each direction.
-    # All data is combined into a single data cube, which means all
-    # rounds will have the same number of channels.  If a round has
-    # fewer channels, it is filled with NaN.
     z_min = min(len(data_rnd.z) for data_rnd in data)
     y_min = min(len(data_rnd.y) for data_rnd in data)
     x_min = min(len(data_rnd.x) for data_rnd in data)
     slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-    return xr.concat([data_rnd[slices] for data_rnd in data],
-                     dim=pd.Index(range(len(data)), name='round'),
-                     fill_value=np.float32(np.nan))
+
+    data_trimmed = [data_rnd[slices] for data_rnd in data]
+    data_dct = {}
+    for group_name, round_list in round_groups.items():
+        data_group = [data_trimmed[rnd] for rnd in round_list]
+        round_dim = pd.Index(round_list, name='round')
+        data_group = xr.concat(data_group, dim=round_dim)
+        data_group.attrs['path'] = path
+        data_dct[group_name] = data_group
+    return data_dct
 
 
-def write_stitch(data, path, chunks=(-1, 64, 512, 512), overwrite=False):
+def write_stitch(data, path, chunks=None, overwrite=False):
     tasks = []
     path = io.join(path, 'xarray')
     for rnd, xarr in enumerate(data):
@@ -69,49 +86,55 @@ def write_stitch(data, path, chunks=(-1, 64, 512, 512), overwrite=False):
     return tasks
 
 
-def write_stitch_round(data, path, rnd, chunks={'channel': -1, 'z': 64, 'y': 512, 'x': 512}, overwrite=False):
+def write_stitch_round(data, path, rnd, chunks=None, overwrite=False):
+    if chunks is None:
+        chunks = DEFAULT_STITCH_CHUNKS
     mode = 'w' if overwrite else None
-    xds = data.chunk(chunks).to_dataset(name='counts')
-    return xds.to_zarr(path, group=f'R{rnd}', mode=mode, compute=False)
+    dataset = data.chunk(chunks).to_dataset(name=DATA_NAME)
+    return dataset.to_zarr(path, group=f'R{rnd}', mode=mode, compute=False)
+
+
+def read_psfs(path):
+    path = io.join(path, 'xarray')
+    return xr.open_zarr(path)[DATA_NAME]
 
 
 def read(path):
     path = io.join(path, 'xarray')
-    dataset = xr.open_zarr(path)
-    return dataset.counts
+    data = {}
+    zstore = zarr.open(path)
+    for name, _ in zstore.groups():
+        dataset = xr.open_zarr(path, group=name)
+        data[name] = dataset[DATA_NAME]
+    return data
 
 
-def write(data, path, chunks={'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}, overwrite=False):
+def write(data_dct, path, chunks=None, overwrite=False):
+    if chunks is None:
+        chunks = DEFAULT_CHUNKS
     mode = 'w' if overwrite else None
     path = io.join(path, 'xarray')
-    return data.chunk(chunks).to_dataset().to_zarr(path, mode=mode, compute=False)
+
+    def write_internal(name, arr):
+        return arr.chunk(chunks).to_dataset(name=DATA_NAME).to_zarr(path, mode=mode, group=name, compute=False)
+
+    return {name: write_internal(name, dataset) for name, dataset in data_dct.items()}
 
 
 def write_raw(arr, path, overwrite=False):
+    mode = 'w' if overwrite else None
     path = io.join(path, 'zarr')
-    return arr.to_zarr(path, overwrite=overwrite, compute=False)
+    return arr.to_dataset(name=DATA_NAME).to_zarr(path, mode=mode, compute=False)
 
 
 def read_raw(path):
     path = io.join(path, 'zarr')
-    return da.from_zarr(path)
+    return da.from_zarr(path)[DATA_NAME]
 
 
-def get_rounds(path):
-    rounds = []
-    for round_dir in io.listdir(path):
-        match = ROUND_DIR_RE.match(round_dir)
-        if not match:
-            raise StorageError('Did not understand round directory "%s" within "%s"' % (round_dir, path))
-        rounds.append(int(match.group('rnd')))
-    return sorted(rounds)
-
-
-# Keep chunksize small-ish so browser-viewing is fast.
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}
-
-
-def write_cloud_volume(data, path, downsamples=0, chunks=DEFAULT_CV_CHUNKS, offset=0, dtype=np.uint16, overwrite=False):
+def write_cloud_volume(data, path, downsamples=0, chunks=None, offset=0, dtype=np.uint16, overwrite=False):
+    if chunks is None:
+        chunks = DEFAULT_CV_CHUNKS
     tasks = []
     path = io.join(path, 'cv')
     for rnd in data.coords['round'].values:

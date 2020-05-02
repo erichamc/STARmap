@@ -1,5 +1,6 @@
 """Registration library."""
 import csaps
+import dask.array as da
 import numpy as np
 # TODO: Use scipy.fft or cupy.fft?
 from numpy import fft
@@ -15,7 +16,90 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def register(data, rounds, channels, rnd_base, chn_base, depth_xy, shift_smooth=None, depth_z=0, upsample_factor=1):
+def register_dapi(base, data, channel, depth_xy, shift_smooth=None, depth_z=0, upsample_factor=1):
+    shifts = calculate_shifts_dapi(base, data.sel(channel=channel), upsample_factor)
+
+    if shift_smooth:
+        raise NotImplementedError('Have not implement shift smoothing in DAPI registration')
+    else:
+        shifts_smoothed = shifts
+
+    data_registered = apply_shifts_dapi(data, shifts_smoothed, depth_xy, depth_z)
+    return {'registered': data_registered, 'shifts_orig': shifts, 'shifts_smooth': shifts_smoothed}
+
+
+def calculate_shifts_dapi(base, data, upsample_factor=1):
+    # Need to drop into dask here, since xarray.map_blocks does not support changing chunks or axes.
+    assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % base.dims
+    assert data.dims == ('z', 'y', 'x'), 'Data dimensions are %s' % data.dims
+    assert base.chunks == data.chunks
+    shifts = da.map_blocks(calculate_shifts_dapi_chunk,
+                           base.data,
+                           data.data,
+                           dtype=np.float32,
+                           chunks=(1, 1, 1, 5),
+                           new_axis=3,
+                           upsample_factor=upsample_factor)
+    dims = ['z_chunk', 'y_chunk', 'x_chunk', 'shift']
+    coords = [(dim, range(shape)) for dim, shape in zip(dims, shifts.shape)]
+    return xr.DataArray(shifts, coords=coords, name='shifts')
+
+
+def calculate_shifts_dapi_chunk(chunk_base, chunk, upsample_factor=1):
+    shift, error, diffphase = feature.register_translation(chunk_base, chunk, upsample_factor=upsample_factor)
+    shift_info = np.zeros(5, dtype=np.float32)
+    shift_info[:3] = shift
+    shift_info[3] = error
+    shift_info[4] = diffphase
+    return shift_info[None, None, None]
+
+
+def apply_shifts_dapi(data, shifts, depth_xy, depth_z):
+    data = data.chunk({'channel': 1})
+    shifts = shifts.chunk({'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
+
+    depth = (0, depth_z, depth_xy, depth_xy)
+    # Note the use of .data to get underlying dask arrays.  There is limited xarray support
+    # for overlapping computations, so dask is used instead.
+    assert data.dims == ('channel', 'z', 'y', 'x')
+
+    # Notes about parameters used here:
+    #  align_arrays: False because `data` and `shifts` have different sizes (data has zyx data, while shifts has the
+    #                shift vectors) but are chunked the same.  If this is True, it is assumed both arrays have the
+    #                same shape.
+    #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
+    #               case, all lists are size 1 (no repeats), so we can just squeeze out the extra dimensions.
+    result = utils.blockwise_overlap(apply_shift_dapi_chunk,
+                                     'czyx',
+                                     data.data,
+                                     'czyx',
+                                     shifts.data,
+                                     'zyxm',
+                                     depth=depth,
+                                     dtype=data.dtype,
+                                     align_arrays=False,
+                                     concatenate=True)
+    return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+
+
+def apply_shift_dapi_chunk(data, shift):
+    """Apply zyx shift to data, for use within blockwise context."""
+    # Arrays are passed in with round and channel dimensions with length 1.  We remove those dimensions
+    # and then add them back at the end.
+
+    shift = shift.squeeze()
+    shift = shift[:3]  # The first 3 elements are the shift vector
+    if np.isnan(shift).all():
+        return data
+
+    orig_shape = data.shape
+    data = data.squeeze()
+
+    result = nd_shift(data, shift, cval=np.nan)
+    return result.reshape(orig_shape)
+
+
+def register_dots(data, rnd_base, chn_base, depth_xy, shift_smooth=None, depth_z=0, upsample_factor=1):
     """Apply dot-based registration to multiple datasets.  Shifts are determined from first item in dataset.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -24,10 +108,6 @@ def register(data, rounds, channels, rnd_base, chn_base, depth_xy, shift_smooth=
     ----------
     data : xarray.DataArray or list of xarray.DataArray of shape (rounds, channels, z, y, x)
         Data arrays to be registered using dots.  Shifts are calculated using first element of list.
-    rounds : iterable of int
-        Rounds to use for detection of dots
-    channels : iterable of int, optional
-        Channels to use for detection of dots
     rnd_base : int
         Round to register all other rounds against
     chn_base :
@@ -49,33 +129,25 @@ def register(data, rounds, channels, rnd_base, chn_base, depth_xy, shift_smooth=
             'shifts': array - see `calculate_shifts` for details on its contents
     """
     if isinstance(data, xr.DataArray):
-        data_list = [data]
+        data = [data]
     else:
-        data_list = list(data)
+        data = list(data)
 
-    data_slices = [d.sel(round=rounds, channel=channels) for d in data_list]
-    rnd_base_after_sel = list(rounds).index(rnd_base)
-    chn_base_after_sel = list(channels).index(chn_base)
-
-    shifts = calculate_shifts(data_slices[0],
-                              rnd_base=rnd_base_after_sel,
-                              chn_base=chn_base_after_sel,
-                              upsample_factor=upsample_factor)
+    shifts = calculate_shifts(data[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
 
     if shift_smooth:
-        shifts_smooth = smooth_shifts(shifts, shift_smooth)
+        shifts_smoothed = smooth_shifts(shifts, shift_smooth)
     else:
-        shifts_smooth = shifts
+        shifts_smoothed = shifts
 
     data_registered = []
-    for data_slice, data_orig in zip(data_slices, data_list):
-        shifted = apply_shifts(data_slice, shifts_smooth, depth_xy, depth_z)
-        data_final = shifted.combine_first(data_orig)  # Wrap back in the data tha was not part of the registration.
-        data_registered.append(data_final)
+    for arr in data:
+        shifted = apply_shifts(arr, shifts_smoothed, depth_xy, depth_z)
+        data_registered.append(shifted)
 
     if len(data_registered) == 1:
         data_registered = data_registered[0]
-    return {'registered': data_registered, 'shifts_orig': shifts, 'shifts_smooth': shifts_smooth}
+    return {'registered': data_registered, 'shifts_orig': shifts, 'shifts_smooth': shifts_smoothed}
 
 
 def calculate_shifts(data, rnd_base, chn_base, upsample_factor=1):

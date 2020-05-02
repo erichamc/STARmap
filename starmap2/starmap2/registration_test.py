@@ -15,9 +15,8 @@ from . import registration
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
-@pytest.fixture(name='vol')
-def vol_fixture():
-    """Test volume is of set of spheres, shifted slightly in each of 2 rounds x 2 channels."""
+@pytest.fixture(name='raw_img')
+def raw_img_fixture():
     shape = (50, 50, 50)
     pos = [
         (12, 12, 12),
@@ -30,8 +29,21 @@ def vol_fixture():
         (37, 37, 37),
         (25, 25, 25),
     ]
+    return artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
 
-    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
+
+@pytest.fixture(name='base')
+def base_fixture(raw_img):
+    data = raw_img
+    coords = ['z', 'y', 'x']
+    coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
+    return xr.DataArray(da.from_array(data, chunks=(50, 25, 25)), coords=coords, name='counts')
+
+
+@pytest.fixture(name='vol')
+def vol_fixture(raw_img):
+    """Test volume is of set of spheres, shifted slightly in each of 2 rounds x 2 channels."""
+    data00 = raw_img
     data01 = ndimage.shift(data00, (2, 1, -1))
     data10 = ndimage.shift(data00, (1, 0, 1))
     data11 = ndimage.shift(data00, (0, -1, 1))
@@ -44,7 +56,22 @@ def vol_fixture():
     return xr.DataArray(da.from_array(data, chunks=(1, 1, 50, 25, 25)), coords=coords, name='counts')
 
 
-def test_register(vol):
+def test_register_dapi(base, vol):
+    vol = vol.sel(round=0)  # We only work with single rounds of data
+    channel = 1
+    depth_xy = 3
+    depth_z = 1
+    result = registration.register_dapi(base, vol, channel, depth_xy, depth_z=depth_z)
+    actual = result['registered'].fillna(0)
+
+    # Expected that all 4 channels are shifted by the amount that lines channel 1 with the
+    # base image (base image is equal to channel 0, so this is negative the data01 shift in
+    # vol_fixture)
+    expected = ndimage.shift(vol, (0, -2, -1, 1))
+    np.testing.assert_allclose(actual, expected, atol=1e-7)
+
+
+def test_register_dots(vol):
     """Test parallel registration for all base rounds and channels."""
     rounds = list(vol.coords['round'].values)
     channels = list(vol.coords['channel'].values)
@@ -53,7 +80,7 @@ def test_register(vol):
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration.register(vol, rounds, channels, rnd_base, chn_base, depth_xy, depth_z)
+            result = registration.register_dots(vol, rnd_base, chn_base, depth_xy, depth_z=depth_z)
 
             # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
             # these are set to 0.
