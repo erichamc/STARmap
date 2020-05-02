@@ -1,4 +1,8 @@
-"""Details about starmap module."""
+"""Details and dependencies of the starmap module.
+
+Versions are pinned equal to or higher than versions used in development.
+Earlier versions of these packages can be used.
+"""
 
 import setuptools
 
@@ -17,14 +21,14 @@ setuptools.setup(
     ],
     python_requires='>=3.7',
 
-    # Any changes need to be kept in sync with Dockerfile.
     install_requires=[
         'cloudpickle>=1.3',
         'cloud-volume>=1.9,<1.10',
         'csaps>=0.11',
         'cupy>=7.3',
         'cython>=0.29',
-        'dask[complete]>=2.14',
+        'dask[complete]>=2.15',
+        'distributed>=2.15.2'
         'dask_image>=0.2',
         'edt>=2',
         'fast_upfirdn>=0.2',
