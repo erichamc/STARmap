@@ -92,25 +92,3 @@ def test_preprocess_tophat(orig, psf, img):
                                    tophat_selem=SPHERE,
                                    filter_sigma=1)
     np.testing.assert_allclose(actual, orig, atol=3)
-
-
-def test_preprocess_slice(orig, psf, img):
-    """Verify that processing a slice of the dataset leaves unprocessed data the same."""
-    actual = preprocess.preprocess_slice(img,
-                                         rounds=[0],
-                                         channels=[1],
-                                         psf=psf[1:2],
-                                         chunk_xy=25,
-                                         deconv_iters=35,
-                                         deconv_depth_psf_multiplier=1)
-
-    # Merge returns a full dataset, but we just want it's single varible: `counts`.
-    ds_expected = xr.merge([
-        img.sel(round=[0], channel=[0]),
-        orig.sel(round=[0], channel=[1]),
-        img.sel(round=[1], channel=[0]),
-        img.sel(round=[1], channel=[1])
-    ])
-    expected = ds_expected.counts
-
-    np.testing.assert_allclose(actual, expected, atol=3)
