@@ -20,7 +20,6 @@ setuptools.setup(
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.7',
-
     install_requires=[
         'cloudpickle>=1.3',
         'cloud-volume>=1.9,<1.10',
@@ -28,7 +27,7 @@ setuptools.setup(
         'cupy>=7.3',
         'cython>=0.29',
         'dask[complete]>=2.15',
-        'distributed>=2.15.2'
+        'distributed>=2.15.2',
         'dask_image>=0.2',
         'edt>=2',
         'fast_upfirdn>=0.2',
