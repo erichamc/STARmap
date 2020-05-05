@@ -9,6 +9,8 @@ from skimage import feature
 from skimage import segmentation
 
 
+# TODO: Add overalap regions to handle chunk boundaries properly.
+# TODO: Move to using xarray.
 def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity):
     """Find and label maxima, and then run watershed to segment data within a detection mask.
 
