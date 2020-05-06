@@ -27,26 +27,47 @@ def fixture_thin(db_session):
     return pipeline_thin.PipelineThin(db_session)
 
 
-def test_environment(thin, db_session):
-    thin.set_environment('testdata/pipeline_thin/data', 'testdata/pipeline_thin/data')
-    assert db_session.query(models.Environment).count() == 2
+def test_pipeline(thin, db_session):
+    sess = db_session
 
+    # Verify environment
+    processed_data_dir = 'testdata/pipeline_thin/data'
+    thin.set_env('processed_data_dir', processed_data_dir)
 
-def test_acquisition(thin, db_session):
+    assert sess.query(models.Environment).count() == 1
+
+    # Verify acquisition
     name = '20200214ofcthinretro'
     path = os.path.join(TESTDATA, 'pipeline_thin/raw/20200214ofcthinretro')
+    thin.create_acquisition(name, path)
 
-    thin.add_acquisition(name, path)
+    assert sess.query(models.Acquisition).count() == 1
+    assert sess.query(models.AcquisitionRound).count() == 8
+    assert sess.query(models.AcquisitionChannel).count() == 34
 
-    assert db_session.query(models.Acquisition).count() == 1
-    assert db_session.query(models.AcquisitionRound).count() == 8
-    assert db_session.query(models.AcquisitionChannel).count() == 34
+    # Verify acquisition round
+    thin.create_acquisition_round_prefix(name, 3, 'test_prefix')
 
-    thin.add_acquisition_round_prefix(name, 3, 'test_prefix')
-
-    assert db_session.query(models.AcquisitionRound).count() == 8
-
-    query = db_session.query(models.AcquisitionRound).filter_by(round_=3)
+    query = sess.query(models.AcquisitionRound).filter_by(rnd=3)
     query = query.filter(models.AcquisitionRound.acquisition.has(name=name))
     acq_round = query.one()
+
     assert acq_round.prefix == 'test_prefix'
+
+    # Verify stitch
+    thin.create_stitch(name, {'algorithm': 'single_fov', 'fov': 100})
+
+    stitch = sess.query(models.Stitch).one()
+    assert stitch.path == os.path.join(processed_data_dir, 'stitch', '1')
+
+    # Verify stitch round
+    thin.create_stitch_round(stitch, rnd=0)
+
+    # Verify preprocess
+    preprocess = thin.create_preprocess(stitch, {'psf': 'fiji'})
+
+    # Verify preprocess round
+    thin.create_preprocess_round(preprocess, rnd=1)
+
+    # Verify register
+    thin.create_register(preprocess, {'round_base': 0, 'channel_base': 1, 'depth_xy': 32})
