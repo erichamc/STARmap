@@ -21,10 +21,9 @@ class RawDataError(Exception):
 
 class RawDataPath:
     """Object that standizes names of various raw data files."""
-    def __init__(self, data_dir, dataset, round_names):
+    def __init__(self, data_dir, round_names):
         """Initialize a dataset location and list of rounds."""
         self.data_dir = data_dir
-        self.dataset = dataset
         self.round_names = round_names
 
     def is_local(self):
@@ -32,15 +31,15 @@ class RawDataPath:
 
     def dataset_prefix(self):
         """The directory name for a dataset."""
-        return io.join(self.data_dir, 'raw', self.dataset)
+        return self.data_dir
 
     def fname_schema(self, schema_name=None):
         """Filename of the dataset's file containing metadata about the rounds and encoding."""
-        basename = self.dataset
+        basename = io.basename(self.data_dir)
         if schema_name:
             basename += f'_{schema_name}'
         basename += '_schema.json'
-        return io.join(self.dataset_prefix(), basename)
+        return io.join(self.data_dir, basename)
 
     def num_rounds(self):
         return len(self.round_names)
@@ -52,7 +51,7 @@ class RawDataPath:
         return [self.round_prefix(round_name) for round_name in self.round_names]
 
     def round_prefix(self, round_name):
-        return io.join(self.dataset_prefix(), round_name)
+        return io.join(self.data_dir, round_name)
 
     def fname_xml(self, round_name):
         """Name of the XML metadata file for a single round of microscope output.

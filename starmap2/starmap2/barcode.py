@@ -3,6 +3,45 @@ import csv
 import io
 
 
+class BarcodeError(Exception):
+    pass
+
+
+def normalize_schema(raw_schema, wavelengths_nm=[775, 617, 665, 617]):
+    return {
+        'meta': raw_schema['meta'],
+        'rounds': encoding_from_schema(raw_schema, wavelengths_nm),
+        'barcode_map': barcode_to_gene_dict_from_schema(raw_schema),
+    }
+
+
+def encoding_from_schema(raw_schema, wavelengths_nm):
+    round_list = []
+
+    num_rounds = len(raw_schema['rounds'])
+    for rnd in range(num_rounds):
+        round_info = raw_schema['rounds'][str(rnd)]
+
+        schema_round = {'type': round_info['type'], 'channels': []}
+
+        for channel, channel_info in enumerate(round_info['encoding']):
+            channel_type = channel_info['type']
+            schema_channel = {'type': channel_type}
+
+            if channel_type == 'barcode':
+                schema_channel['wavelength_nm'] = wavelengths_nm[channel]
+            elif channel_type == 'gene':
+                schema_channel['encoding'] = channel_info['gene_name']
+            elif channel_type == 'stain':
+                schema_channel['encoding'] = channel_info['dye']
+            else:
+                raise BarcodeError('Unknown channel type: %s' % channel_type)
+
+            schema_round['channels'].append(schema_channel)
+        round_list.append(schema_round)
+    return round_list
+
+
 def barcode_to_gene_dict_from_schema(schema):
     """Create a dict from channel barcode string (e.g. '122031') to gene name, from schema dictionary.
 
