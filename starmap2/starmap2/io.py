@@ -5,8 +5,6 @@ import os
 import shutil
 from urllib import request
 
-import gcsfs
-
 from . import cmd
 
 _GCS = None
@@ -15,6 +13,7 @@ _GCS = None
 def gcs():
     global _GCS  # pylint: disable=global-statement
     if not _GCS:
+        import gcsfs  # pylint: disable=import-outside-toplevel
         _GCS = gcsfs.GCSFileSystem()
     return _GCS
 
@@ -44,7 +43,7 @@ def glob(path, **kwargs):
 
 def join(path, *paths):
     if is_gcs(path):
-        return gcs().pathsep.join([path] + list(paths))
+        return gcs().sep.join([path] + list(paths))
     return os.path.join(path, *paths)
 
 
@@ -77,15 +76,15 @@ def listdir(path):
 
 def dirname(path):
     if is_gcs(path):
-        sep = gcs().pathsep
-        return sep.join(path.split(sep)[:-1])
+        separator = gcs().sep
+        return separator.join(path.split(separator)[:-1])
     return os.path.dirname(path)
 
 
 def basename(path):
     if is_gcs(path):
-        sep = gcs().pathsep
-        return path.split(sep)[-1]
+        separator = gcs().sep
+        return path.split(separator)[-1]
     return os.path.basename(path)
 
 
