@@ -1,35 +1,85 @@
 """Database schema for thin pipline metadata."""
-import datetime
+import os
 
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String
-from sqlalchemy.ext.declarative import declared_attr, declarative_base
-from sqlalchemy.orm import relationship
-from sqlalchemy_utils import JSONType
 import stringcase
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, create_engine, func
+from sqlalchemy.ext.declarative import declarative_base, declared_attr
+from sqlalchemy.orm import relationship, scoped_session, sessionmaker
+from sqlalchemy_utils import JSONType, create_database, database_exists, drop_database
+
+from starmap2 import io
+
+DATA_PATH = os.environ['STARMAP_PROCESSED_DATA_PATH']
 
 
-class TableMixin:
-    """Common attributes and columns for all tables in schema."""
+def create_db(db_url, drop=False):
+    if drop and database_exists(db_url):
+        drop_database(db_url)
+    create_database(db_url)
+    db_engine = create_engine(db_url)
+    Base.metadata.create_all(db_engine)
+    return session_from_engine(db_engine)
+
+
+def session_from_url(db_url):
+    engine = create_engine(db_url)
+    return session_from_engine(engine)
+
+
+def session_from_engine(engine):
+    maker = scoped_session(sessionmaker(bind=engine))
+    return maker()
+
+
+class CommonBaseTable:
+    """Common attributes, columns, and methods for all tables in schema."""
     @declared_attr
     def __tablename__(cls):  # pylint: disable=no-self-argument
         return stringcase.snakecase(cls.__name__)  # pylint: disable=no-member
 
-    id = Column(Integer, primary_key=True)
-    timestamp = Column(DateTime, default=datetime.datetime.utcnow)
+    @classmethod
+    def create(cls, sess, **kwargs):
+        obj = cls(**kwargs)
+        sess.add(obj)
+        sess.commit()
+        return obj
+
+    id_ = Column('id', Integer, primary_key=True, autoincrement=True)
+    created_at = Column(DateTime, default=func.now())
+    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
 
-Base = declarative_base(cls=TableMixin)
+Base = declarative_base(cls=CommonBaseTable)
+
+
+class ProcessedMixin:
+    _path_prefix = Column(String(2048), default=DATA_PATH)
+
+    @property
+    def path(self):
+        if self.id_ is None:
+            raise ValueError('Cannot get path of uncommitted metadata object')
+        return io.join(self._path_prefix, self.__tablename__, f'{self.id_:05d}')
+
+
+class ParamsMixin:
+    @property
+    def params(self):
+        return {
+            col.name: getattr(self, col.name)
+            for col in self.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')
+        }
 
 
 class Environment(Base):
     """Key-value parameters specific to the workflow environment."""
     parameter = Column(String(32), unique=True)
-    value = Column(String(256))
+    value = Column(String(256), nullable=False)
 
 
 class Acquisition(Base):
     name = Column(String(256), unique=True)
-    path = Column(String(4096))
+    path = Column(String(2048), nullable=False)
     barcode_map = Column(JSONType)
 
     rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', backref='acquisition')
@@ -37,23 +87,23 @@ class Acquisition(Base):
 
 class AcquisitionRound(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'))
-    rnd = Column('round', Integer)
-    type_ = Column('type', String(64))
+    rnd = Column('round', Integer, nullable=False)
     prefix = Column(String(256))
+    type_ = Column('type', String(64), nullable=False)
 
     channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
 
 
 class AcquisitionChannel(Base):
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'))
-    channel = Column(Integer)
+    channel = Column(Integer, nullable=False)
     type_ = Column('type', String(64))
     wavelength_nm = Column(Integer)
     encoding = Column(String(256))
 
 
-class StitchParams(Base):
-    algorithm = Column(String(32))
+class StitchParams(Base, ParamsMixin):
+    algorithm = Column(String(32), nullable=False)
     fov = Column(Integer)
     layout = Column(JSONType)
     stitch_channels_dct = Column(JSONType)
@@ -67,19 +117,18 @@ class StitchParams(Base):
 class Stitch(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'))
     params_id = Column(Integer, ForeignKey('stitch_params.id'))
-    path = Column(String(4096))
 
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
     acquisition = relationship('Acquisition', backref='stitches')
     params = relationship('StitchParams', backref='stitches')
 
 
-class StitchRound(Base):
+class StitchRound(Base, ProcessedMixin):
     stitch_id = Column(Integer, ForeignKey('stitch.id'))
     rnd = Column('round', Integer)
 
 
-class PreprocessParams(Base):
+class PreprocessParams(Base, ParamsMixin):
     """Parameters for preprocessing stage."""
     psf = Column(String(128))
     tophat_selem = Column(JSONType)
@@ -91,28 +140,26 @@ class PreprocessParams(Base):
 class Preprocess(Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'))
     params_id = Column(Integer, ForeignKey('preprocess_params.id'))
-    path = Column(String(4096))
 
     rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', backref='preprocess')
     stitch = relationship('Stitch', backref='preprocesses')
     params = relationship('PreprocessParams', backref='preprocesses')
 
 
-class PreprocessRound(Base):
+class PreprocessRound(Base, ProcessedMixin):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'))
     rnd = Column('round', Integer)
 
 
-class RegisterParams(Base):
+class RegisterParams(Base, ParamsMixin):
     round_base = Column(Integer, nullable=False)
     channel_base = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
 
 
-class Register(Base):
+class Register(Base, ProcessedMixin):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
-    path = Column(String(4096))
 
     preprocess = relationship('Preprocess', backref='registers')
     params = relationship('RegisterParams', backref='registers')
