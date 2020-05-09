@@ -63,12 +63,25 @@ class ProcessedMixin:
 
 
 class ParamsMixin:
+    @classmethod
+    def get_or_create(cls, sess, **kwargs):
+        query = sess.query(cls)
+        for col in cls._param_cols():
+            value = kwargs.get(col.name)
+            if value is None:
+                query = query.filter(col.is_(value))
+            else:
+                query = query.filter(col == value)
+        obj = query.one_or_none()
+        return obj or cls.create(sess, **kwargs)
+
+    @classmethod
+    def _param_cols(cls):
+        return [col for col in cls.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')]
+
     @property
     def params(self):
-        return {
-            col.name: getattr(self, col.name)
-            for col in self.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')
-        }
+        return {col.name: getattr(self, col.name) for col in self._param_cols()}
 
 
 class Environment(Base):
