@@ -105,14 +105,21 @@ class Stitcher:
     def stitch(self, rnd, stitch_chn):
         raise NotImplementedError
 
-    def stitch_common(self, data_prefix, dirname_solve, dirname_stitched_tiff, rnd, stitch_chn):
+    def stitch_common(self, data_prefix, dirname_solve, dirname_stitched_tiff, rnd, stitch_channel):
         """Common code for terastitcher solving an IMS dataset on local disk.
 
-        Args:
-        dirname_dataset: Input directory containing raw IMS data.
-        dirname_solve: Output directroy to store XML files from terastitcher solution.
-        round_name: Prefix of IMS files for given round of data.
-        stitch_channel: Channel to use for tile cross-correlation.  integer, or 'all' to merge all available channels.
+        Parameters
+        ----------
+        data_prefix : str
+            Full path prefix to raw IMS data for one round.
+        dirname_solve : str
+            Output directroy to store XML files from terastitcher solution.
+        dirname_stitched_tiff : str
+            Output directroy to store the TIFF files.
+        rnd :
+            Round number
+        stitch_channel : int or 'all'
+            Channel to use for tile cross-correlation, or 'all' to merge all available channels.
         """
         # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
         # different parameters.
@@ -140,7 +147,7 @@ class Stitcher:
         xml_orig = io.fopen(fname_xml_orig, 'r').read()
 
         xml_flipped = terastitcher_xml.flip(xml_orig)
-        if stitch_chn == 'max':
+        if stitch_channel == 'max':
             # Each FOV is merged across channels, with new data present in dirname_solve
             num_channels = max_project_round(data_prefix, dirname_solve)
             xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
@@ -148,7 +155,7 @@ class Stitcher:
         else:
             # Terastitcher will operate on original data files.
             xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_data)
-            solve_channel = stitch_chn
+            solve_channel = stitch_channel
             num_channels = None
 
         fname_xml = write_xml(dirname_solve, round_name, xml_flipped)
@@ -178,7 +185,7 @@ class Stitcher:
 
         depth, height, width = self.tiff_shape
 
-        if stitch_chn == 'max':
+        if stitch_channel == 'max':
             xml_stitched_solve = io.fopen(prev_xml, 'r').read()
             xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_data)
             xml_stitched_tiff = terastitcher_xml.update_num_channels(xml_stitched_tiff, num_channels)
@@ -225,10 +232,9 @@ class LocalStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
     @dask.delayed
     def stitch(self, rnd, stitch_chn):
-        dirname_dataset = self.raw_data_prefix
         dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve', str(rnd))
         dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff', str(rnd))
-        return self.stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
+        return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
 
 
 class RemoteStitcher(Stitcher):
@@ -236,6 +242,7 @@ class RemoteStitcher(Stitcher):
     @dask.delayed
     def stitch(self, rnd, stitch_chn):
         pattern_raw_ims = self.raw_data_prefix + '*'
+        round_prefix = io.basename(self.raw_data_prefix)
 
         transfer_list = [f for f in io.glob(pattern_raw_ims) if 'Fusion' not in f]
         if not transfer_list:
@@ -243,13 +250,15 @@ class RemoteStitcher(Stitcher):
 
         with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
             # Copy data files locally.
-            dirname_dataset = io.join(workdir, 'raw')
+            dirname_dataset = io.join(workdir, 'data')
             dirname_stitched_solve = io.join(workdir, 'stitched_solve')
             dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
             io.makedirs(dirname_dataset)
             cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
-            result = self.stitch_common(dirname_dataset, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
+
+            data_prefix = io.join(dirname_dataset, round_prefix)
+            result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
 
             # Copy XML solution files (including intermediate results)  to remote destination.
             dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve', str(rnd))

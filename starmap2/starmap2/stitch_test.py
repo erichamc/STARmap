@@ -50,13 +50,13 @@ def test_adjacent(tmp_path):
 
 TERASTITCH_TEST_CASES = [
     (False, 0, (2, 55, 3973, 3964)),  # Single-channel stitching locally
-    #  (True, 0, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copy inputs in and outputs out)
-    #  (False, 'max', (2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
+    (True, 0, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copy inputs in and outputs out)
+    (False, 'max', (2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
 ]
 
 
 # TODO: Remove this skip and give a custom mark that can be skipped based on command-line option instead.
-#@pytest.mark.skip(reason='Very slow test')
+@pytest.mark.skip(reason='Very slow test')
 @pytest.mark.parametrize('force_remote,stitch_chn,expected_shape', TERASTITCH_TEST_CASES)
 def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
     """Test terastitcher processing."""
