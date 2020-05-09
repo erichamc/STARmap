@@ -26,7 +26,7 @@ import zarr
 from starmap2 import io
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
-DATA_NAME = 'counts'
+DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
 DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}
 DEFAULT_STITCH_CHUNKS = {'channel': -1, 'z': 64, 'y': 512, 'x': 512}  # No round chunking
 DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
@@ -77,21 +77,15 @@ def read_stitch(path, round_groups):
     return data_dct
 
 
-def write_stitch(data, path, chunks=None, overwrite=False):
-    tasks = []
-    path = io.join(path, 'xarray')
-    for rnd, xarr in enumerate(data):
-        task = write_stitch_round(xarr, path, rnd, chunks=chunks, overwrite=overwrite)
-        tasks.append(task)
-    return tasks
-
-
-def write_stitch_round(data, path, rnd, chunks=None, overwrite=False):
-    if chunks is None:
-        chunks = DEFAULT_STITCH_CHUNKS
+def write_stitch_round(dask_arr, rnd, resolution, path, overwrite=False):
+    dims = ['channel', 'z', 'y', 'x']
+    coords = [(name, range(size)) for name, size in zip(dims, dask_arr.shape)]
+    xarr = xr.DataArray(dask_arr, coords=coords, attrs={'resolution': resolution})
+    xarr = xarr.chunk(DEFAULT_STITCH_CHUNKS)
+    path = io.join(path, 'stitch')
     mode = 'w' if overwrite else None
-    dataset = data.chunk(chunks).to_dataset(name=DATA_NAME)
-    return dataset.to_zarr(path, group=f'R{rnd}', mode=mode, compute=False)
+    dataset = xarr.to_dataset(name=DATA_NAME)
+    return dataset.to_zarr(path, group=str(rnd), mode=mode, compute=False)
 
 
 def read_psfs(path):
@@ -100,7 +94,6 @@ def read_psfs(path):
 
 
 def read(path):
-    path = io.join(path, 'xarray')
     data = {}
     zstore = zarr.open(path)
     for name, _ in zstore.groups():
@@ -113,7 +106,6 @@ def write(data_dct, path, chunks=None, overwrite=False):
     if chunks is None:
         chunks = DEFAULT_CHUNKS
     mode = 'w' if overwrite else None
-    path = io.join(path, 'xarray')
 
     def write_internal(name, arr):
         return arr.chunk(chunks).to_dataset(name=DATA_NAME).to_zarr(path, mode=mode, group=name, compute=False)
