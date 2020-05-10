@@ -1,10 +1,14 @@
 """Metadata interface for thin section pipeline."""
 import json
+import logging
 
 from starmap2 import barcode
 from starmap2 import io
+from starmap2 import pipeline_db
 from starmap2.pipeline_thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 from starmap2 import raw_data
+
+logger = logging.getLogger(__name__)
 
 
 class PipelineError(Exception):
@@ -12,22 +16,15 @@ class PipelineError(Exception):
 
 
 class PipelineThin:
-    def __init__(self, db_session):
-        self.sess = db_session
+    def __init__(self, create_db=False, drop_db=False):
+        if create_db:
+            pipeline_db.create_db(Base.metadata, drop=drop_db)
+        self.sess = pipeline_db.create_session()
 
-    def set_env(self, parameter, value):
-        env = Environment(parameter=parameter, value=value)
-        self.sess.add(env)
-        self.sess.commit()
+    def acquisition_get(self, id_):
+        return self.sess.query(Acquisition).get(id_)
 
-    def get_env(self, parameter):
-        env = self.sess.query(Environment).filter_by(parameter=parameter).one()
-        return env.value
-
-    def get_acquisition(self, name):
-        return self.sess.query(Acquisition).filter_by(name=name).one()
-
-    def create_acquisition(self, name, dirname):
+    def acquisition_create(self, name, dirname):
         raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
         fname_schema = raw_data_path.fname_schema()
         raw_schema = json.load(io.fopen(fname_schema, 'r'))
@@ -47,32 +44,44 @@ class PipelineThin:
             acq.rounds.append(acq_round)
         self.sess.add(acq)
         self.sess.commit()
+        logger.info('Created acquisition "%s" with id=%i', name, acq.id_)
         return acq
 
-    def add_acquisition_round_prefix(self, acquisition, rnd, prefix):
+    def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
         acq_round = acquisition.get_round(rnd)
         assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
         acq_round.prefix = prefix
         self.sess.add(acq_round)
         self.sess.commit()
+        logger.info('Created acquisition round "%s", %i with id=%i', acquisition.name, rnd, acq_round.id_)
         return acq_round
 
-    def create_stitch(self, acquisition, params):
-        return Stitch.create(self.sess, acquisition=acquisition, params=StitchParams.get_or_create(**params))
+    def stitch_get(self, id_):
+        return self.sess.query(Stitch).get(id_)
 
-    def create_stitch_round(self, stitch, rnd):
+    def stitch_create(self, acquisition, params):
+        return Stitch.create(self.sess, acquisition=acquisition, params=StitchParams.get_or_create(self.sess, **params))
+
+    def stitch_round_create(self, stitch, rnd):
         return StitchRound.create(self.sess, stitch=stitch, rnd=rnd)
 
-    def create_preprocess(self, stitch, params):
-        return Preprocess.create(self.sess, stitch=stitch, params=Preprocess.get_or_create(**params))
+    def preprocess_get(self, id_):
+        return self.sess.query(Preprocess).get(id_)
 
-    def create_preprocess_round(self, preprocess, rnd):
+    def preprocess_create(self, stitch, params):
+        return Preprocess.create(self.sess, stitch=stitch, params=PreprocessParams.get_or_create(self.sess, **params))
+
+    def preprocess_round_create(self, preprocess, rnd):
         return PreprocessRound.create(self.sess, preprocess=preprocess, rnd=rnd)
 
-    def create_register(self, preprocess, params):
+    def register_get(self, id_):
+        return self.sess.query(Register).get(id_)
+
+    def register_create(self, preprocess, params):
         a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
         p_rounds = [r.rnd for r in preprocess.rounds]
         if a_rounds != p_rounds:
             raise PipelineError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
                                 (a_rounds, p_rounds))
-        return Register.create(preprocess=preprocess, params=RegisterParams.get_or_create(**params))
+        params = RegisterParams.get_or_create(self.sess, **params)
+        return Register.create(self.sess, preprocess=preprocess, params=params)

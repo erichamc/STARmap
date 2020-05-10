@@ -2,33 +2,18 @@
 import os
 
 import stringcase
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, create_engine, func
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, func, UniqueConstraint
 from sqlalchemy.ext.declarative import declarative_base, declared_attr
-from sqlalchemy.orm import relationship, scoped_session, sessionmaker
-from sqlalchemy_utils import JSONType, create_database, database_exists, drop_database
+from sqlalchemy.orm import relationship
+from sqlalchemy_utils import JSONType
 
 from starmap2 import io
 
 DATA_PATH = os.environ['STARMAP_PROCESSED_DATA_PATH']
 
 
-def create_db(db_url, drop=False):
-    if drop and database_exists(db_url):
-        drop_database(db_url)
-    create_database(db_url)
-    db_engine = create_engine(db_url)
-    Base.metadata.create_all(db_engine)
-    return session_from_engine(db_engine)
-
-
-def session_from_url(db_url):
-    engine = create_engine(db_url)
-    return session_from_engine(engine)
-
-
-def session_from_engine(engine):
-    maker = scoped_session(sessionmaker(bind=engine))
-    return maker()
+class NotFoundError(Exception):
+    pass
 
 
 class CommonBaseTable:
@@ -84,12 +69,6 @@ class ParamsMixin:
         return {col.name: getattr(self, col.name) for col in self._param_cols()}
 
 
-class Environment(Base):
-    """Key-value parameters specific to the workflow environment."""
-    parameter = Column(String(32), unique=True)
-    value = Column(String(256), nullable=False)
-
-
 class Acquisition(Base):
     name = Column(String(256), unique=True)
     path = Column(String(2048), nullable=False)
@@ -97,22 +76,32 @@ class Acquisition(Base):
 
     rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', backref='acquisition')
 
+    def get_round(self, rnd):
+        for acq_round in self.rounds:  # Probably can do this as a query
+            if acq_round.rnd == rnd:
+                return acq_round
+        raise NotFoundError(f'Did not find round in acquisition "{name}": {rnd}')
+
 
 class AcquisitionRound(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'))
+    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
     prefix = Column(String(256))
     type_ = Column('type', String(64), nullable=False)
 
     channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
 
+    __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
+
 
 class AcquisitionChannel(Base):
-    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'))
+    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     channel = Column(Integer, nullable=False)
     type_ = Column('type', String(64))
     wavelength_nm = Column(Integer)
     encoding = Column(String(256))
+
+    __table_args__ = (UniqueConstraint('acquisition_round_id', 'channel'), )
 
 
 class StitchParams(Base, ParamsMixin):
@@ -128,17 +117,21 @@ class StitchParams(Base, ParamsMixin):
 
 
 class Stitch(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'))
-    params_id = Column(Integer, ForeignKey('stitch_params.id'))
+    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
 
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
     acquisition = relationship('Acquisition', backref='stitches')
     params = relationship('StitchParams', backref='stitches')
 
+    __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
+
 
 class StitchRound(Base, ProcessedMixin):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'))
-    rnd = Column('round', Integer)
+    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
+    rnd = Column('round', Integer, nullable=False)
+
+    __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
 
 
 class PreprocessParams(Base, ParamsMixin):
@@ -151,23 +144,29 @@ class PreprocessParams(Base, ParamsMixin):
 
 
 class Preprocess(Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'))
-    params_id = Column(Integer, ForeignKey('preprocess_params.id'))
+    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('preprocess_params.id'), nullable=False)
 
     rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', backref='preprocess')
     stitch = relationship('Stitch', backref='preprocesses')
     params = relationship('PreprocessParams', backref='preprocesses')
 
+    __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+
 
 class PreprocessRound(Base, ProcessedMixin):
-    preprocess_id = Column(Integer, ForeignKey('preprocess.id'))
-    rnd = Column('round', Integer)
+    preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
+    rnd = Column('round', Integer, nullable=False)
+
+    __table_args__ = (UniqueConstraint('preprocess_id', 'round'), )
 
 
 class RegisterParams(Base, ParamsMixin):
     round_base = Column(Integer, nullable=False)
     channel_base = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
+
+    __table_args__ = (UniqueConstraint('round_base', 'channel_base', 'depth_xy'), )
 
 
 class Register(Base, ProcessedMixin):
@@ -176,3 +175,5 @@ class Register(Base, ProcessedMixin):
 
     preprocess = relationship('Preprocess', backref='registers')
     params = relationship('RegisterParams', backref='registers')
+
+    __table_args__ = (UniqueConstraint('preprocess_id', 'params_id'), )
