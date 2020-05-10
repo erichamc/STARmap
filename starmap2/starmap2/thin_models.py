@@ -80,7 +80,7 @@ class Acquisition(Base):
         for acq_round in self.rounds:  # Probably can do this as a query
             if acq_round.rnd == rnd:
                 return acq_round
-        raise NotFoundError(f'Did not find round in acquisition "{name}": {rnd}')
+        raise NotFoundError(f'Did not find round in acquisition "{self.name}": {rnd}')
 
 
 class AcquisitionRound(Base):
@@ -177,3 +177,30 @@ class Register(Base, ProcessedMixin):
     params = relationship('RegisterParams', backref='registers')
 
     __table_args__ = (UniqueConstraint('preprocess_id', 'params_id'), )
+
+
+class NormalizeParams(Base, ParamsMixin):
+    channel_base = Column(Integer, unique=True)
+
+
+class Normalize(Base, ProcessedMixin):
+    register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('normalize_params.id'), nullable=False)
+
+    register = relationship('Register', backref='normalizes')
+    params = relationship('NormalizeParams', backref='normalizes')
+
+    __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
+
+
+class FeaturizeParams(Base, ParamsMixin):
+    round_base = Column(Integer, nullable=False)
+    crop_shape = Column(JSONType, nullable=False)
+
+
+class Featurize(Base, ProcessedMixin):
+    normalize_id = Column(Integer, ForeignKey('normalize.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('featurize_params.id'), nullable=False)
+
+    normalize = relationship('Normalize', backref='featurizes')
+    params = relationship('FeaturizeParams', backref='featurizes')

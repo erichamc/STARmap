@@ -5,21 +5,26 @@ import logging
 from starmap2 import barcode
 from starmap2 import io
 from starmap2 import pipeline_db
-from starmap2.pipeline_thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
+from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 from starmap2 import raw_data
 
 logger = logging.getLogger(__name__)
 
 
-class PipelineError(Exception):
+class ThinMetadataError(Exception):
     pass
 
 
-class PipelineThin:
-    def __init__(self, create_db=False, drop_db=False):
+class ThinMetadata:
+    def __init__(self, sess):
+        self.sess = sess
+
+    @classmethod
+    def from_env(cls, create_db=False, drop_db=False):
         if create_db:
             pipeline_db.create_db(Base.metadata, drop=drop_db)
-        self.sess = pipeline_db.create_session()
+        sess = pipeline_db.create_session()
+        return ThinMetadata(sess)
 
     def acquisition_get(self, id_):
         return self.sess.query(Acquisition).get(id_)
@@ -81,7 +86,20 @@ class PipelineThin:
         a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
         p_rounds = [r.rnd for r in preprocess.rounds]
         if a_rounds != p_rounds:
-            raise PipelineError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
-                                (a_rounds, p_rounds))
+            raise ThinMetadataError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
+                                    (a_rounds, p_rounds))
         params = RegisterParams.get_or_create(self.sess, **params)
         return Register.create(self.sess, preprocess=preprocess, params=params)
+
+    def normalize_get(self, id_):
+        return self.sess.query(Normalize).get(id_)
+
+    def normalize_create(self, register, params):
+        return Normalize.create(self.sess, register=register, params=NormalizeParams.get_or_create(self.sess, **params))
+
+    def featurize_get(self, id_):
+        return self.sess.query(Featurize).get(id_)
+
+    def featurize_create(self, normalize, params):
+        params = FeaturizeParams.get_or_create(self.sess, **params)
+        return Featurize.create(self.sess, normalize=normalize, params=params)
