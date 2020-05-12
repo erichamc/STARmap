@@ -228,7 +228,6 @@ class Stitcher:
         arr.attrs['round'] = rnd
         task = storage.write_stitch_round(arr, self.processed_dir, self.overwrite)
         logger.info('Writing out stitched tiff stacks to zarr array')
-        # TODO: Can the scheduler be 'threads'?
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
 
 

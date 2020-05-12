@@ -11,7 +11,7 @@ import xarray as xr
 from . import storage
 from . import stitch_lib
 
-DEBUG = True
+DEBUG = False
 
 
 def test_single_fov(tmp_path):
