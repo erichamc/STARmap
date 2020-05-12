@@ -38,7 +38,7 @@ Base = declarative_base(cls=CommonBaseTable)
 
 
 class ProcessedMixin:
-    _path_prefix = Column(String(2048), default=DATA_PATH)
+    _path_prefix = Column(String(2048), default=lambda ctx: io.join(DATA_PATH, ctx.connection.engine.url.database))
 
     @property
     def path(self):
@@ -49,7 +49,7 @@ class ProcessedMixin:
 
 class ParamsMixin:
     @classmethod
-    def get_or_create(cls, sess, **kwargs):
+    def _query(cls, sess, **kwargs):
         query = sess.query(cls)
         for col in cls._param_cols():
             value = kwargs.get(col.name)
@@ -57,7 +57,15 @@ class ParamsMixin:
                 query = query.filter(col.is_(value))
             else:
                 query = query.filter(col == value)
-        obj = query.one_or_none()
+        return query
+
+    @classmethod
+    def get(cls, sess, **kwargs):
+        return cls._query(sess, **kwargs).one()
+
+    @classmethod
+    def get_or_create(cls, sess, **kwargs):
+        obj = cls._query(sess, **kwargs).one_or_none()
         return obj or cls.create(sess, **kwargs)
 
     @classmethod
@@ -66,7 +74,12 @@ class ParamsMixin:
 
     @property
     def params(self):
-        return {col.name: getattr(self, col.name) for col in self._param_cols()}
+        dct = {}
+        for col in self._param_cols():
+            val = getattr(self, col.name)
+            if val is not None:
+                dct[col.name] = val
+        return dct
 
 
 class Acquisition(Base):
@@ -129,7 +142,10 @@ class Stitch(Base):
 
 class StitchRound(Base, ProcessedMixin):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
+    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
+
+    acquisition_round = relationship('AcquisitionRound')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
 

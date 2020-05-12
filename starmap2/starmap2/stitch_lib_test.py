@@ -9,7 +9,7 @@ import numpy as np
 import xarray as xr
 
 from . import storage
-from . import stitch
+from . import stitch_lib
 
 DEBUG = True
 
@@ -22,10 +22,10 @@ def test_single_fov(tmp_path):
     raw_prefix = testdata / round_name
     processed_dir = tmp_path / 'processed'
 
-    task = stitch.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='single_fov', fov=1)
+    task = stitch_lib.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='single_fov', fov=1)
     dask.compute(task, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'), group='0')[storage.DATA_NAME]
+    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
     assert actual.shape == (2, 55, 2048, 2048)
 
 
@@ -41,10 +41,10 @@ def test_adjacent(tmp_path):
         [0, 7],
         [1, 6],
     ]])
-    task = stitch.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='adjacent', layout=layout)
+    task = stitch_lib.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='adjacent', layout=layout)
     dask.compute(task, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'), group='0')[storage.DATA_NAME]
+    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
     assert actual.shape == (2, 55, 4096, 4096)
 
 
@@ -70,15 +70,15 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
     raw_prefix = dirname_raw / round_name
     processed_dir = tmp_path / 'processed'
 
-    result = stitch.stitch_round(str(raw_prefix),
-                                 rnd=0,
-                                 processed_dir=str(processed_dir),
-                                 algorithm='terastitch',
-                                 stitch_channel=stitch_chn,
-                                 debug=DEBUG,
-                                 force_remote=force_remote,
-                                 worker_tmp=str(tmp_path))
+    result = stitch_lib.stitch_round(str(raw_prefix),
+                                     rnd=0,
+                                     processed_dir=str(processed_dir),
+                                     algorithm='terastitch',
+                                     stitch_channels_dct={'0': stitch_chn},
+                                     debug=DEBUG,
+                                     force_remote=force_remote,
+                                     worker_tmp=str(tmp_path))
     dask.compute(result, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'), group='0')[storage.DATA_NAME]
+    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
     assert actual.shape == expected_shape

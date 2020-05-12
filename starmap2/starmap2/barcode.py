@@ -8,11 +8,18 @@ class BarcodeError(Exception):
 
 
 def normalize_schema(raw_schema, wavelengths_nm=[775, 617, 665, 617]):
-    return {
-        'meta': raw_schema['meta'],
-        'rounds': encoding_from_schema(raw_schema, wavelengths_nm),
-        'barcode_map': barcode_to_gene_dict_from_schema(raw_schema),
-    }
+    rounds = encoding_from_schema(raw_schema, wavelengths_nm)
+
+    has_combinatorial = False
+    for rnd in rounds:
+        if rnd['type'] == 'combinatorial':
+            has_combinatorial = True
+            break
+
+    schema = {'meta': raw_schema.get('meta'), 'rounds': rounds}
+    if has_combinatorial:
+        schema['barcode_map'] = barcode_to_gene_dict_from_schema(raw_schema)
+    return schema
 
 
 def encoding_from_schema(raw_schema, wavelengths_nm):
@@ -48,6 +55,9 @@ def barcode_to_gene_dict_from_schema(schema):
     Args:
       schema_file: Filetype object (not filename) containing StarMap experiment schema.
     """
+    if 'channel_map' not in schema or 'barcodes' not in schema:
+        raise BarcodeError('Schema is missing combinatorial lookup tables')
+
     dibase_to_chn = schema['channel_map']['combinatorial']['colormap']
 
     # Barcodes are read out reversed, compared to schema.

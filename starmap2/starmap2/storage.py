@@ -48,11 +48,15 @@ class ProcessedDataPath:
         return io.join(self.data_dir, 'psf', psf_set)
 
 
+def read_stitch_round(path):
+    path = io.join(path, 'stitch')
+    return xr.open_zarr(path)[DATA_NAME]
+
+
 def read_stitch(path, round_groups):
-    path = io.join(path, 'xarray')
     zstore = zarr.open(path)
     group_names = [g[0] for g in zstore.groups()]
-    if group_names != [f'R{r}' for r in range(len(group_names))]:
+    if group_names != [f'{r}' for r in range(len(group_names))]:
         raise ValueError('Unexpected stitch group names: %s' % group_names)
     data = []
     for name in group_names:
@@ -77,15 +81,12 @@ def read_stitch(path, round_groups):
     return data_dct
 
 
-def write_stitch_round(dask_arr, rnd, resolution, path, overwrite=False):
-    dims = ['channel', 'z', 'y', 'x']
-    coords = [(name, range(size)) for name, size in zip(dims, dask_arr.shape)]
-    xarr = xr.DataArray(dask_arr, coords=coords, attrs={'resolution': resolution})
-    xarr = xarr.chunk(DEFAULT_STITCH_CHUNKS)
+def write_stitch_round(arr, path, overwrite=False):
     path = io.join(path, 'stitch')
+    arr = arr.chunk(DEFAULT_STITCH_CHUNKS)
     mode = 'w' if overwrite else None
-    dataset = xarr.to_dataset(name=DATA_NAME)
-    return dataset.to_zarr(path, group=str(rnd), mode=mode, compute=False)
+    dataset = arr.to_dataset(name=DATA_NAME)
+    return dataset.to_zarr(path, mode=mode, compute=False)
 
 
 def read_psfs(path):

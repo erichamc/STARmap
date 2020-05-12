@@ -103,22 +103,7 @@ def extract_layout(raw_data_path, round_name):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def read_stack(raw_data_path):
-    """Read all IMS files for the specified rounds, returning data and metadata.
-
-    Returns:
-      Dictionary from round key to a dictionary from fov to xr.DataArray with dims (chn, z, y, x).
-      The length of the FOV integer strings in the IMS filenames (e.g. "round_F045.ims" has length 3)
-    """
-    data_dct = {}
-    fov_len = None
-    for rnd, round_prefix in enumerate(raw_data_path.round_prefixes()):
-        fov_dct, fov_len = read_round(round_prefix)
-        data_dct[rnd] = fov_dct
-    return data_dct, fov_len
-
-
-def read_round(round_prefix):
+def read_round_adjacent(round_prefix, rnd, layout):
     """Read IMS files for a single round, returning data and metadata.
 
     Returns:
@@ -128,17 +113,18 @@ def read_round(round_prefix):
     # Read the metadata once and use _read_fov, rather than using read_fov which would open metadata
     # for each fov.
     resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
-    pattern = round_prefix + '_F*.ims'
-    filenames = io.glob(pattern)
-    fov_dct = {}
-    for filename in filenames:
-        field_search = re.search(r'_F(?P<field>\d+)\.ims$', filename)
-        field = int(field_search.group('field'))
-        fov_dct[field] = _read_fov(filename, shape, num_channels, dtype, resolution)
-    return fov_dct, fov_len
+
+    def read_one(fov):
+        filename = round_prefix + f'_F{fov:0{fov_len}}.ims'
+        return _read_fov(filename, shape, num_channels, dtype, rnd, resolution)
+
+    arr = da.block([[[read_one(fov) for fov in row] for row in col] for col in layout])
+    dims = ['channel', 'z', 'y', 'x']
+    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
+    return xr.DataArray(arr, coords=coords, attrs={'round': rnd, 'resolution': resolution})
 
 
-def read_fov(round_prefix, fov):
+def read_fov(round_prefix, rnd, fov):
     """Read a single FOV into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
@@ -147,10 +133,10 @@ def read_fov(round_prefix, fov):
     resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
     fov_name = f'F{fov:0{fov_len}d}'
     filename = round_prefix + '_' + fov_name + '.ims'
-    return _read_fov(filename, shape, num_channels, dtype, resolution)
+    return _read_fov(filename, shape, num_channels, dtype, rnd, resolution)
 
 
-def _read_fov(filename, shape, num_channels, dtype, resolution):
+def _read_fov(filename, shape, num_channels, dtype, rnd, resolution):
     """Read a single IMS file into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
@@ -159,7 +145,7 @@ def _read_fov(filename, shape, num_channels, dtype, resolution):
     arr = da.stack([read_channel(filename, shape, chn, dtype) for chn in range(num_channels)])
     dims = ['channel', 'z', 'y', 'x']
     coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
-    return xr.DataArray(arr, coords=coords, attrs={'resolution': resolution})
+    return xr.DataArray(arr, coords=coords, attrs={'round': rnd, 'resolution': resolution})
 
 
 def read_channel(filename, shape, channel, dtype):

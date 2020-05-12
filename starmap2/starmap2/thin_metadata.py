@@ -24,10 +24,14 @@ class ThinMetadata:
         if create_db:
             pipeline_db.create_db(Base.metadata, drop=drop_db)
         sess = pipeline_db.create_session()
-        return ThinMetadata(sess)
+        return cls(sess)
 
-    def acquisition_get(self, id_):
-        return self.sess.query(Acquisition).get(id_)
+    def acquisition_get(self, name):
+        return self.sess.query(Acquisition).filter_by(name=name).one()
+
+    def acquisition_list(self):
+        acq_list = self.sess.query(Acquisition).all()
+        return [to_dict(acq, skip_fields=['barcode_map']) for acq in acq_list]
 
     def acquisition_create(self, name, dirname):
         raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
@@ -35,7 +39,7 @@ class ThinMetadata:
         raw_schema = json.load(io.fopen(fname_schema, 'r'))
         schema = barcode.normalize_schema(raw_schema)
 
-        acq = Acquisition(name=name, path=dirname, barcode_map=schema['barcode_map'])
+        acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
 
         for rnd, round_info in enumerate(schema['rounds']):
             acq_round = AcquisitionRound(rnd=rnd, type_=round_info['type'])
@@ -55,20 +59,32 @@ class ThinMetadata:
     def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
         acq_round = acquisition.get_round(rnd)
         assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
-        acq_round.prefix = prefix
+        acq_round.prefix = io.join(acquisition.path, prefix)
         self.sess.add(acq_round)
         self.sess.commit()
         logger.info('Created acquisition round "%s", %i with id=%i', acquisition.name, rnd, acq_round.id_)
         return acq_round
 
-    def stitch_get(self, id_):
-        return self.sess.query(Stitch).get(id_)
+    def stitch_get(self, acq, params):
+        stitch_params = StitchParams.get(self.sess, **params)
+        query = self.sess.query(Stitch).filter_by(acquisition_id=acq.id_, params_id=stitch_params.id_)
+        return query.one()
 
-    def stitch_create(self, acquisition, params):
-        return Stitch.create(self.sess, acquisition=acquisition, params=StitchParams.get_or_create(self.sess, **params))
+    def stitch_get_or_create(self, acquisition, params):
+        stitch_params = StitchParams.get_or_create(self.sess, **params)
+        stitch = self.sess.query(Stitch).filter_by(acquisition=acquisition, params=stitch_params).one_or_none()
+        if stitch:
+            return stitch
+        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
-    def stitch_round_create(self, stitch, rnd):
-        return StitchRound.create(self.sess, stitch=stitch, rnd=rnd)
+    def stitch_round_get_or_create(self, stitch, rnd):
+        for stitch_round in stitch.rounds:
+            if stitch_round.rnd == rnd:
+                return stitch_round
+        for acq_round in stitch.acquisition.rounds:
+            if acq_round.rnd == rnd:
+                return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
+        raise ThinMetadataError('Cannot create stitch_round until acquisition_round has been created')
 
     def preprocess_get(self, id_):
         return self.sess.query(Preprocess).get(id_)
@@ -103,3 +119,9 @@ class ThinMetadata:
     def featurize_create(self, normalize, params):
         params = FeaturizeParams.get_or_create(self.sess, **params)
         return Featurize.create(self.sess, normalize=normalize, params=params)
+
+
+def to_dict(obj, skip_fields):
+    skip_fields = set(skip_fields)
+    skip_fields.add('_sa_instance_state')
+    return {field: obj.__dict__[field] for field in obj.__dict__ if field not in skip_fields}

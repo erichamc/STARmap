@@ -10,6 +10,7 @@ import dask.array as da
 from distributed.worker import logger
 import h5py
 import numpy as np
+import xarray as xr
 
 from . import cmd
 from . import io
@@ -222,9 +223,12 @@ class Stitcher:
 
         resolution, _, _, dtype, _ = raw_data.ims_metadata(data_prefix)
 
-        dask_arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
-        task = storage.write_stitch_round(dask_arr, rnd, resolution, self.processed_dir, self.overwrite)
+        arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
+        arr.attrs['resolution'] = resolution
+        arr.attrs['round'] = rnd
+        task = storage.write_stitch_round(arr, self.processed_dir, self.overwrite)
         logger.info('Writing out stitched tiff stacks to zarr array')
+        # TODO: Can the scheduler be 'threads'?
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
 
 
@@ -232,8 +236,8 @@ class LocalStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
     @dask.delayed
     def stitch(self, rnd, stitch_chn):
-        dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve', str(rnd))
-        dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff', str(rnd))
+        dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve')
+        dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff')
         return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
 
 
@@ -261,7 +265,7 @@ class RemoteStitcher(Stitcher):
             result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
 
             # Copy XML solution files (including intermediate results)  to remote destination.
-            dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve', str(rnd))
+            dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
             glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
             io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
@@ -314,14 +318,21 @@ def max_project(src, dst):
 
 
 def tiff_round(dirname, tiff_shape, dtype):
-    """Create dask.Array backed by terastitcher tiff files.
+    """Create xarray.DataArray backed by terastitcher tiff files.
 
     The walking of the directory tree was empirically deduced by examination of data.
 
-    Args:
-      dirname: Directory containing hierarchy of tiff files output by terastitcher.
-      tiff_shape: (z,y,x) Shape of tiff files.
-      dtype: Type of data stored in tiff files.
+    Parameters
+    ----------
+    dirname : str
+        Directory containing hierarchy of tiff files output by terastitcher.
+    tiff_shape : tuple of length 3
+        The shape of tiff files.
+    dtype : numpy dtype
+        Type of data stored in tiff files.
+    Returns
+    -------
+    data : xarray.DataArray with dims: 'channel', 'z', 'y', 'x'
     """
     res_dir, shape_zyx = parse_res_dir(dirname)
     res_dir = io.join(dirname, res_dir)
@@ -361,7 +372,11 @@ def tiff_round(dirname, tiff_shape, dtype):
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
             y_arrays.append(da.concatenate(x_arrays, axis=2))
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
-    return da.stack(ch_arrays)
+
+    arr = da.stack(ch_arrays)
+    dims = ['channel', 'z', 'y', 'x']
+    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
+    return xr.DataArray(arr, coords=coords)
 
 
 def parse_res_dir(dirname):
