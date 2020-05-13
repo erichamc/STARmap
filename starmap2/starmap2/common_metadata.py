@@ -4,27 +4,24 @@ import logging
 
 from starmap2 import barcode
 from starmap2 import io
-from starmap2 import pipeline_db
-from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 from starmap2 import raw_data
+from starmap2.common_models import Acquisition
+from starmap2.common_models import AcquisitionChannel
+from starmap2.common_models import AcquisitionRound
+from starmap2.common_models import Stitch
+from starmap2.common_models import StitchParams
+from starmap2.common_models import StitchRound
 
 logger = logging.getLogger(__name__)
 
 
-class ThinMetadataError(Exception):
+class CommonMetadataError(Exception):
     pass
 
 
-class ThinMetadata:
+class CommonMetadata:
     def __init__(self, sess):
         self.sess = sess
-
-    @classmethod
-    def from_env(cls, create_db=False, drop_db=False):
-        if create_db:
-            pipeline_db.create_db(Base.metadata, drop=drop_db)
-        sess = pipeline_db.create_session()
-        return cls(sess)
 
     def acquisition_get(self, name):
         return self.sess.query(Acquisition).filter_by(name=name).one()
@@ -77,48 +74,21 @@ class ThinMetadata:
             return stitch
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
+    def stitch_create(self, acquisition, params):
+        stitch_params = StitchParams.get_or_create(self.sess, **params)
+        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
+
     def stitch_round_get_or_create(self, stitch, rnd):
         for stitch_round in stitch.rounds:
             if stitch_round.rnd == rnd:
                 return stitch_round
+        return self.stitch_round_create(stitch, rnd)
+
+    def stitch_round_create(self, stitch, rnd):
         for acq_round in stitch.acquisition.rounds:
             if acq_round.rnd == rnd:
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
-        raise ThinMetadataError('Cannot create stitch_round until acquisition_round has been created')
-
-    def preprocess_get(self, id_):
-        return self.sess.query(Preprocess).get(id_)
-
-    def preprocess_create(self, stitch, params):
-        return Preprocess.create(self.sess, stitch=stitch, params=PreprocessParams.get_or_create(self.sess, **params))
-
-    def preprocess_round_create(self, preprocess, rnd):
-        return PreprocessRound.create(self.sess, preprocess=preprocess, rnd=rnd)
-
-    def register_get(self, id_):
-        return self.sess.query(Register).get(id_)
-
-    def register_create(self, preprocess, params):
-        a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
-        p_rounds = [r.rnd for r in preprocess.rounds]
-        if a_rounds != p_rounds:
-            raise ThinMetadataError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
-                                    (a_rounds, p_rounds))
-        params = RegisterParams.get_or_create(self.sess, **params)
-        return Register.create(self.sess, preprocess=preprocess, params=params)
-
-    def normalize_get(self, id_):
-        return self.sess.query(Normalize).get(id_)
-
-    def normalize_create(self, register, params):
-        return Normalize.create(self.sess, register=register, params=NormalizeParams.get_or_create(self.sess, **params))
-
-    def featurize_get(self, id_):
-        return self.sess.query(Featurize).get(id_)
-
-    def featurize_create(self, normalize, params):
-        params = FeaturizeParams.get_or_create(self.sess, **params)
-        return Featurize.create(self.sess, normalize=normalize, params=params)
+        raise CommonMetadataError('Cannot create stitch_round until acquisition_round has been created')
 
 
 def to_dict(obj, skip_fields):

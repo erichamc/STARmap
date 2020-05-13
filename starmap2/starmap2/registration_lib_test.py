@@ -9,7 +9,7 @@ from scipy import ndimage
 import xarray as xr
 from trackpy import artificial
 
-from . import registration
+from . import registration_lib
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
@@ -60,7 +60,7 @@ def test_register(base, vol):
     channel = 1
     depth_xy = 3
     depth_z = 1
-    result = registration.register(base, vol, channel, depth_xy, depth_z)
+    result = registration_lib.register(base, vol, channel, depth_xy, depth_z)
     actual = result['registered'].fillna(0)
 
     # Expected that all 4 channels are shifted by the amount that lines channel 1 with the

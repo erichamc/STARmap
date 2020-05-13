@@ -8,7 +8,7 @@ from skimage import feature
 from starmap2 import registration_utils, utils
 
 
-def register(base, data, channel, depth_xy, depth_z, shift_smooth=None, upsample_factor=1):
+def register(base, data, channel, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
     """Shift full 4-d dataset uniformly across channels, based on registration of single single to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.

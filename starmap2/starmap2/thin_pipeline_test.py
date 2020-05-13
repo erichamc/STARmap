@@ -3,7 +3,7 @@
 import os
 import pytest
 from sqlalchemy_utils import database_exists, create_database, drop_database
-from starmap2 import thin_metadata
+from starmap2 import thin_pipeline
 from starmap2 import thin_models
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
@@ -24,7 +24,7 @@ def fixture_test_db(db_engine):
 @pytest.fixture(name='mdata')
 def fixture_mdata(db_session):
     """Provides a metadata helper for each test case."""
-    return thin_metadata.ThinMetadata(db_session)
+    return thin_pipeline.ThinPipeline(db_session)
 
 
 def test_pipeline(mdata):
