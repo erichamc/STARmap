@@ -98,15 +98,16 @@ def read(path):
     return data
 
 
-def write(data_dct, path, chunks=None, overwrite=False):
-    if chunks is None:
-        chunks = DEFAULT_CHUNKS
+def write(data, path, overwrite=False):
     mode = 'w' if overwrite else None
-
-    def write_internal(name, arr):
-        return arr.chunk(chunks).to_dataset(name=DATA_NAME).to_zarr(path, mode=mode, group=name, compute=False)
-
-    return {name: write_internal(name, dataset) for name, dataset in data_dct.items()}
+    tasks = {}
+    for group_name, group in data.items():
+        print(group_name)
+        for item_name, item in group.items():
+            zarr_group = f'{group_name}/{item_name}'
+            dset = item.to_dataset(name=DATA_NAME)
+            tasks[zarr_group] = dset.to_zarr(path, mode=mode, group=zarr_group, compute=False)
+    return tasks
 
 
 def write_raw(arr, path, overwrite=False):

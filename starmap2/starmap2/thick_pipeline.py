@@ -52,17 +52,12 @@ class ThickPipeline(common_metadata.CommonMetadata):
         upsample_factor = register.params.upsample_factor
         depth_xy = register.params.depth_xy
 
-        base = data_stitch[round_base].sel(round=round_base, channel=channels[round_base])
-        print(base)
+        base = data_stitch[round_base].sel(channel=channels[round_base]).squeeze('round')
 
         result = {}
         for rnd, data in data_stitch.items():
             if rnd == round_base:
-                result[rnd] = data
+                result[rnd] = {'registered': data}
             else:
-                result[rnd] = registration_lib.register(base,
-                                                        data,
-                                                        channels[rnd],
-                                                        depth_xy,
-                                                        upsample_factor=upsample_factor)
-        storage.write(result, register.path, overwrite=overwrite)
+                result[rnd] = registration_lib.register(base, data, channels, depth_xy, upsample_factor=upsample_factor)
+        return storage.write(result, register.path, overwrite=overwrite)

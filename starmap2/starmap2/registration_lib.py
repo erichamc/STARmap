@@ -8,8 +8,8 @@ from skimage import feature
 from starmap2 import registration_utils, utils
 
 
-def register(base, data, channel, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
-    """Shift full 4-d dataset uniformly across channels, based on registration of single single to base image.
+def register(base, data, round_channel_map, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
+    """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
 
@@ -17,10 +17,10 @@ def register(base, data, channel, depth_xy, depth_z=0, shift_smooth=None, upsamp
     ----------
     base : xarray.DataArray of shape (z, y, x)
         Base image against which to register channel `channel` of `data`
-    data : xarray.DataArray of shape (channels, z, y, x)
+    data : xarray.DataArray of shape (round, channels, z, y, x)
         Data array to be registered.  All channels are shifted uniformly.
-    channel :
-        Channel within `data` to use for registration.
+    round_channel_map : Dictonary of int to int
+        Map from round number to the channel to use for registration of that round.
     depth_xy : int
         Number of pixels each parallel block should share with its neighbors when applying shifts.
     depth_z : int
@@ -38,17 +38,34 @@ def register(base, data, channel, depth_xy, depth_z=0, shift_smooth=None, upsamp
             'shifts_orig': array - see `calculate_shifts` for details on its contents
             'shifts_smooth': array - shifts after smoothing spatially across dataset
     """
-    shifts_orig = calculate_shifts(base, data.sel(channel=channel), upsample_factor)
-    if shift_smooth:
-        raise NotImplementedError('Have not implement shift smoothing in registration')
-    else:
-        shifts_smoothed = shifts_orig
+    data_registered_list = []
+    shifts_orig_list = []
+    shifts_smooth_list = []
 
-    # Select the 3-d vector of shifts, dropping the error and diffphase.
-    shifts = shifts_smoothed.sel(shift=[0, 1, 2])
+    for rnd in data.coords['round'].values:
+        data_rnd = data.sel(round=rnd)
+        channel = round_channel_map[rnd]
 
-    data_registered = apply_shifts(data, shifts, depth_xy, depth_z)
-    return {'registered': data_registered, 'shifts_orig': shifts_orig, 'shifts_smooth': shifts_smoothed}
+        shifts_orig = calculate_shifts(base, data_rnd.sel(channel=channel), upsample_factor)
+        if shift_smooth:
+            raise NotImplementedError('Have not implement shift smoothing in registration')
+        else:
+            shifts_smoothed = shifts_orig
+
+        # Select the 3-d vector of shifts, dropping the error and diffphase.
+        shifts = shifts_smoothed.sel(shift=[0, 1, 2])
+
+        data_registered = apply_shifts(data_rnd, shifts, depth_xy, depth_z)
+
+        shifts_orig_list.append(shifts_orig)
+        shifts_smooth_list.append(shifts_smoothed)
+        data_registered_list.append(data_registered)
+
+    return {
+        'registered': xr.concat(data_registered_list, dim='round'),
+        'shifts_orig': xr.concat(shifts_orig_list, dim='round'),
+        'shifts_smooth': xr.concat(shifts_smooth_list, dim='round'),
+    }
 
 
 def calculate_shifts(base, data, upsample_factor=1):

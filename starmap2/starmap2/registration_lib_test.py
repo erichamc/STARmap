@@ -56,14 +56,15 @@ def vol_fixture(raw_img):
 
 
 def test_register(base, vol):
-    vol = vol.sel(round=0)  # We only work with single rounds of data
-    channel = 1
+    channels = {0: 1, 1: 0}
     depth_xy = 3
     depth_z = 1
-    result = registration_lib.register(base, vol, channel, depth_xy, depth_z)
+    result = registration_lib.register(base, vol, channels, depth_xy, depth_z)
     actual = result['registered'].fillna(0)
 
-    # Expected that all 4 channels are shifted by the amount that lines channel 1 with the
-    # base image.
-    expected = ndimage.shift(vol, (0, -3, 1, 1))
+    # Expected that all 4 channels are shifted by the amount that aligns the shift in the base image
+    # to the channel used to align each round.
+    # (-3,  1,  1) = (-1,  2,  0) - ( 2,  1, -1)
+    # (-2,  2, -1) = (-1,  2,  0) - ( 0, -1,  1)
+    expected = np.stack([ndimage.shift(vol[0], (0, -3, 1, 1)), ndimage.shift(vol[1], (0, -2, 2, -1))])
     np.testing.assert_allclose(actual, expected, atol=1e-7)
