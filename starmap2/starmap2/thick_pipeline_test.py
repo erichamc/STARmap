@@ -37,4 +37,4 @@ def test_pipeline(mdata):
     for rnd in range(len(acq.rounds)):
         mdata.stitch_round_create(stitch, rnd)
 
-    mdata.register_create(stitch, params={'round_base': 0, 'upsample_factor': 1, 'depth_xy': 512})
+    mdata.register_get_or_create(stitch, params={'round_base': 0, 'upsample_factor': 1, 'depth_xy': 512})
