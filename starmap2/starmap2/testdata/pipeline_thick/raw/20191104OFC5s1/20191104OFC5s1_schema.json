@@ -1,0 +1,60 @@
+{
+    "channel_map": {
+        "sequential": {
+ 	    "1": "C",
+            "2": "G",
+            "3": "T",
+            "4": "A"
+	}
+    },
+    "rounds": {
+        "0": {
+            "encoding": [
+		{
+                    "channel": 0,
+                    "dye": "DAPI",
+                    "type": "stain"
+                },
+		{
+                    "channel": 1,
+                    "dye": "RFP",
+                    "type": "stain"
+		}
+	    ],
+	    "type": "stain"
+        },
+        "1": {
+	    "encoding": [
+		{
+                    "channel": 0,
+                    "dye": "DAPI",
+                    "type": "stain"
+		},
+		{
+                    "base": "A",
+                    "gene_name": "Gad1",
+                    "type": "gene"
+		},
+		{
+                    "base": "C",
+                    "gene_name": "Slc17a7",
+                    "type": "gene"
+		},
+		{
+                    "base": "G",
+                    "gene_name": "Sst",
+                    "type": "gene"
+		},
+		{
+                    "base": "T",
+                    "gene_name": "Vip",
+                    "type": "gene"
+		}
+            ],
+	    "type": "sequential"
+	}
+    },
+    "meta": {
+	"method": "picky_ofc_merged36_acry_barcodes"
+    }
+}

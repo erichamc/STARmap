@@ -16,7 +16,7 @@ except KeyError:
     raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
 
 
-class NotFoundError(Exception):
+class ModelError(Exception):
     pass
 
 
@@ -33,6 +33,10 @@ class Base:
         sess.add(obj)
         sess.commit()
         return obj
+
+    @classmethod
+    def get_by_id(cls, sess, id_):
+        return sess.query(cls).get(id_)
 
     id_ = Column('id', Integer, primary_key=True, autoincrement=True)
     created_at = Column(DateTime, default=func.now())
@@ -95,7 +99,21 @@ class Acquisition(Base):
         for acq_round in self.rounds:  # Probably can do this as a query
             if acq_round.rnd == rnd:
                 return acq_round
-        raise NotFoundError(f'Did not find round in acquisition "{self.name}": {rnd}')
+        raise ModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
+
+    def channel_map(self, type_, encoding, require_all=False):
+        def get_channel(acq_round):
+            channel = None
+            for acq_channel in acq_round.channels:
+                if acq_channel.type_ == type_ and acq_channel.encoding == encoding:
+                    if channel is not None:
+                        raise ModelError('Found duplicate (%s, %s) in round: %s' % (type_, encoding, acq_round.round))
+                    channel = acq_channel.channel
+            if channel is None and require_all:
+                raise ModelError('Did not find (%s, %s) in round: %s' % (type_, encoding, acq_round.rnd))
+            return channel
+
+        return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
 
 
 class AcquisitionRound(Base):

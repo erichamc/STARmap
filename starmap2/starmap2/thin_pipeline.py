@@ -3,7 +3,6 @@ import logging
 
 from starmap2 import common_metadata
 from starmap2 import pipeline_db
-from starmap2 import stitch_lib
 from starmap2.thin_models import Metadata
 from starmap2.thin_models import Preprocess
 from starmap2.thin_models import PreprocessParams
@@ -24,10 +23,10 @@ class ThinPipelineError(Exception):
 
 class ThinPipeline(common_metadata.CommonMetadata):
     @classmethod
-    def from_env(cls, create_db=False, drop_db=False):
+    def from_env(cls, db_name, create_db=False, drop_db=False):
         if create_db:
-            pipeline_db.create_db(Metadata, drop=drop_db)
-        sess = pipeline_db.create_session()
+            pipeline_db.create_db(Metadata, db_name, drop=drop_db)
+        sess = pipeline_db.create_session(db_name)
         return cls(sess)
 
     def preprocess_get(self, id_):
@@ -63,13 +62,6 @@ class ThinPipeline(common_metadata.CommonMetadata):
     def featurize_create(self, normalize, params):
         params = FeaturizeParams.get_or_create(self.sess, **params)
         return Featurize.create(self.sess, normalize=normalize, params=params)
-
-    def stitch_round_run(self, stitch_round, overwrite=False):
-        rnd_prefix = stitch_round.acquisition_round.prefix
-        rnd = stitch_round.rnd
-        processed_dir = stitch_round.path
-        params = stitch_round.stitch.params.params
-        return stitch_lib.stitch_round(rnd_prefix, rnd, processed_dir, overwrite=overwrite, **params)
 
     # def preprocess_round_run(self, preprocess, rnd):
     #     preprocess_round = self.mdata.preprocess_round_create(preprocess, rnd)

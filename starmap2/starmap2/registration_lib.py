@@ -69,8 +69,8 @@ def calculate_shifts(base, data, upsample_factor=1):
     """
     # Need dask since xarray.map_blocks does not support changing chunks or axes.
     # Verify dimension ordering before dropping out of xarray into dask.
-    assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % base.dims
-    assert data.dims == ('z', 'y', 'x'), 'Data dimensions are %s' % data.dims
+    assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % str(base.dims)
+    assert data.dims == ('z', 'y', 'x'), 'Data dimensions are %s' % str(data.dims)
     assert base.chunks == data.chunks
     shifts = da.map_blocks(calculate_shifts_chunk,
                            base.data,

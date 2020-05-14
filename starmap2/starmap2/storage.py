@@ -53,30 +53,25 @@ def read_stitch_round(path):
     return xr.open_zarr(path)[DATA_NAME]
 
 
-def read_stitch(path, round_groups):
-    zstore = zarr.open(path)
-    group_names = [g[0] for g in zstore.groups()]
-    if group_names != [f'{r}' for r in range(len(group_names))]:
-        raise ValueError('Unexpected stitch group names: %s' % group_names)
-    data = []
-    for name in group_names:
-        data.append(xr.open_zarr(path, group=name)[DATA_NAME])
+def read_stitch(paths):
+    data = {}
+    for group_name, group_paths in paths.items():
+        data[group_name] = [read_stitch_round(p) for p in group_paths]
 
     # Trim all rounds to be the same size in zyx to create a uniform
     # volume.  This is needed, as each round's final stitched volume
     # may have a few pixels different size in each direction.
-    z_min = min(len(data_rnd.z) for data_rnd in data)
-    y_min = min(len(data_rnd.y) for data_rnd in data)
-    x_min = min(len(data_rnd.x) for data_rnd in data)
+    z_min = min(len(data_rnd.z) for data_grp in data.values() for data_rnd in data_grp)
+    y_min = min(len(data_rnd.y) for data_grp in data.values() for data_rnd in data_grp)
+    x_min = min(len(data_rnd.x) for data_grp in data.values() for data_rnd in data_grp)
     slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
-    data_trimmed = [data_rnd[slices] for data_rnd in data]
     data_dct = {}
-    for group_name, round_list in round_groups.items():
-        data_group = [data_trimmed[rnd] for rnd in round_list]
+    for group_name, data_group in data.items():
+        data_group = [d[slices] for d in data_group]
+        round_list = [d.attrs['round'] for d in data_group]
         round_dim = pd.Index(round_list, name='round')
         data_group = xr.concat(data_group, dim=round_dim)
-        data_group.attrs['path'] = path
         data_dct[group_name] = data_group
     return data_dct
 

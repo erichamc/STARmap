@@ -5,6 +5,7 @@ import logging
 from starmap2 import barcode
 from starmap2 import io
 from starmap2 import raw_data
+from starmap2 import stitch_lib
 from starmap2.common_models import Acquisition
 from starmap2.common_models import AcquisitionChannel
 from starmap2.common_models import AcquisitionRound
@@ -89,6 +90,13 @@ class CommonMetadata:
             if acq_round.rnd == rnd:
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise CommonMetadataError('Cannot create stitch_round until acquisition_round has been created')
+
+    def stitch_round_run(self, stitch_round, overwrite=False):
+        rnd_prefix = stitch_round.acquisition_round.prefix
+        rnd = stitch_round.rnd
+        processed_dir = stitch_round.path
+        params = stitch_round.stitch.params.params
+        return stitch_lib.stitch_round(rnd_prefix, rnd, processed_dir, overwrite=overwrite, **params)
 
 
 def to_dict(obj, skip_fields):

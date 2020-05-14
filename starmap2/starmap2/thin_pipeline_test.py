@@ -15,7 +15,7 @@ def fixture_test_db(db_engine):
     assert not database_exists(db_engine.url), 'Test database already exists.'
     try:
         create_database(db_engine.url)
-        thin_models.Base.metadata.create_all(db_engine)
+        thin_models.Metadata.create_all(db_engine)
         yield
     finally:
         drop_database(db_engine.url)
