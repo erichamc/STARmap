@@ -45,14 +45,14 @@ def test_pipeline(mdata):
     for rnd, prefix in enumerate(prefixes):
         mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
+    stitch = mdata.stitch_create(acq, algorithm='single_fov', fov=100)
     for rnd in range(len(acq.rounds)):
         mdata.stitch_round_create(stitch, rnd)
 
-    preprocess = mdata.preprocess_create(stitch, params={'psf': 'fiji'})
+    preprocess = mdata.preprocess_create(stitch, psf='fiji')
     for rnd, prefix in enumerate(prefixes):
         mdata.preprocess_round_create(preprocess, rnd)
 
-    register = mdata.register_create(preprocess, params={'round_base': 0, 'channel_base': 0, 'depth_xy': 512})
-    normalize = mdata.normalize_create(register, params={'channel_base': 0})
-    mdata.featurize_create(normalize, params={'round_base': 0, 'crop_shape': (3, 5, 5)})
+    register = mdata.register_create(preprocess, round_base=0, channel_base=0, depth_xy=512)
+    normalize = mdata.normalize_create(register, channel_base=0)
+    mdata.featurize_create(normalize, round_base=0, crop_shape=(3, 5, 5))

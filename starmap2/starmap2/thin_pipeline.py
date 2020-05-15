@@ -55,19 +55,19 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
         self.sess.commit()
         return acq_round
 
-    def stitch_get(self, acq, params):
+    def stitch_get(self, acq, **params):
         stitch_params = StitchParams.get(self.sess, **params)
         query = self.sess.query(Stitch).filter_by(acquisition_id=acq.id_, params_id=stitch_params.id_)
         return query.one()
 
-    def stitch_get_or_create(self, acquisition, params):
+    def stitch_get_or_create(self, acquisition, **params):
         stitch_params = StitchParams.get_or_create(self.sess, **params)
         stitch = self.sess.query(Stitch).filter_by(acquisition=acquisition, params=stitch_params).one_or_none()
         if stitch:
             return stitch
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
-    def stitch_create(self, acquisition, params):
+    def stitch_create(self, acquisition, **params):
         stitch_params = StitchParams.get_or_create(self.sess, **params)
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
@@ -83,13 +83,13 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise ThinPipelineError('Cannot create stitch_round until acquisition_round has been created')
 
-    def preprocess_create(self, stitch, params):
+    def preprocess_create(self, stitch, **params):
         return Preprocess.create(self.sess, stitch=stitch, params=PreprocessParams.get_or_create(self.sess, **params))
 
     def preprocess_round_create(self, preprocess, rnd):
         return PreprocessRound.create(self.sess, preprocess=preprocess, rnd=rnd)
 
-    def register_create(self, preprocess, params):
+    def register_create(self, preprocess, **params):
         a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
         p_rounds = [r.rnd for r in preprocess.rounds]
         if a_rounds != p_rounds:
@@ -98,10 +98,10 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
         params = RegisterParams.get_or_create(self.sess, **params)
         return Register.create(self.sess, preprocess=preprocess, params=params)
 
-    def normalize_create(self, register, params):
+    def normalize_create(self, register, **params):
         return Normalize.create(self.sess, register=register, params=NormalizeParams.get_or_create(self.sess, **params))
 
-    def featurize_create(self, normalize, params):
+    def featurize_create(self, normalize, **params):
         params = FeaturizeParams.get_or_create(self.sess, **params)
         return Featurize.create(self.sess, normalize=normalize, params=params)
 

@@ -36,8 +36,17 @@ def test_pipeline(mdata):
     for rnd, prefix in enumerate(prefixes):
         mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
+    stitch = mdata.stitch_create(acq, algorithm='single_fov', fov=100)
     for rnd in range(len(acq.rounds)):
         mdata.stitch_round_create(stitch, rnd)
 
-    mdata.register_get_or_create(stitch, params={'round_base': 0, 'upsample_factor': 1, 'depth_xy': 512})
+    register = mdata.register_get_or_create(stitch, round_base=0, upsample_factor=1, depth_xy=512)
+
+    detect = mdata.detect_get_or_create(register,
+                                        filter_size=1,
+                                        gaussian_sigma=None,
+                                        clip_sigma=(4, 4),
+                                        hysteresis_sigma=(1, 3),
+                                        fill_volume=216)
+
+    segment = mdata.segment_get_or_create(detect, maxima_method='region_max', maxima_footprint=7, connectivity=5)

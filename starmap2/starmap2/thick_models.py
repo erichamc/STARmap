@@ -193,20 +193,36 @@ class DepthType(TypeDecorator):
         return value
 
 
-class DetectParams(Base, ParamsMixin):
+class NucleiDetectParams(Base, ParamsMixin):
     filter_size = Column(ScalarOrListFloatX100(3))
     gaussian_sigma = Column(ScalarOrListFloatX100(3))
-    clip_sigma = Column(ScalarOrListFloatX100(2), nullable=False)
-    hysteresis_sigma = Column(ScalarOrListFloatX100(2), nullable=False)
+    clip_sigma = Column(ScalarOrListFloatX100(2))
+    hysteresis_sigma = Column(ScalarOrListFloatX100(2))
     fill_volume = Column(Integer)
     depth = Column(DepthType)
 
 
-class Detect(Base, ProcessedMixin):
+class NucleiDetect(Base, ProcessedMixin):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('detect_params.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('nuclei_detect_params.id'), nullable=False)
 
     register = relationship('Register', backref='detects')
-    params = relationship('DetectParams', backref='detects')
+    params = relationship('NucleiDetectParams', backref='detects')
 
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
+
+
+class NucleiSegmentParams(Base, ParamsMixin):
+    maxima_method = Column(String(64))
+    maxima_footprint = Column(JSONType)
+    connectivity = Column(JSONType)
+
+
+class NucleiSegment(Base, ProcessedMixin):
+    detect_id = Column(Integer, ForeignKey('nuclei_detect.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('nuclei_segment_params.id'), nullable=False)
+
+    detect = relationship('NucleiDetect', backref='segments')
+    params = relationship('NucleiSegmentParams', backref='segments')
+
+    __table_args__ = (UniqueConstraint('detect_id', 'params_id'), )

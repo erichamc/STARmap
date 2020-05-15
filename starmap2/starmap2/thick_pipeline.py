@@ -6,6 +6,7 @@ from starmap2 import detection
 from starmap2 import io
 from starmap2 import raw_data
 from starmap2 import registration_lib
+from starmap2 import segmentation
 from starmap2 import stitch_lib
 from starmap2 import storage
 
@@ -64,15 +65,15 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
         query = self.sess.query(Stitch).filter_by(acquisition_id=acq.id_, params_id=stitch_params.id_)
         return query.one()
 
-    def stitch_get_or_create(self, acquisition, params):
-        stitch_params = StitchParams.get_or_create(self.sess, **params)
+    def stitch_get_or_create(self, acquisition, **kwargs):
+        stitch_params = StitchParams.get_or_create(self.sess, **kwargs)
         stitch = self.sess.query(Stitch).filter_by(acquisition=acquisition, params=stitch_params).one_or_none()
         if stitch:
             return stitch
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
-    def stitch_create(self, acquisition, params):
-        stitch_params = StitchParams.get_or_create(self.sess, **params)
+    def stitch_create(self, acquisition, **kwargs):
+        stitch_params = StitchParams.get_or_create(self.sess, **kwargs)
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
     def stitch_round_get_or_create(self, stitch, rnd):
@@ -87,8 +88,8 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise ThickPipelineError('Cannot create stitch_round until acquisition_round has been created')
 
-    def register_get_or_create(self, stitch, params):
-        register_params = RegisterParams.get_or_create(self.sess, **params)
+    def register_get_or_create(self, stitch, **kwargs):
+        register_params = RegisterParams.get_or_create(self.sess, **kwargs)
         register = self.sess.query(Register).filter_by(stitch=stitch, params=register_params).one_or_none()
         if register:
             return register
@@ -99,12 +100,19 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
                                      (a_rounds, s_rounds))
         return Register.create(self.sess, stitch=stitch, params=register_params)
 
-    def detect_get_or_create(self, register, params):
-        detect_params = DetectParams.get_or_create(self.sess, **params)
-        detect = self.sess.query(Detect).filter_by(register=register, params=detect_params).one_or_none()
+    def detect_get_or_create(self, register, **kwargs):
+        detect_params = NucleiDetectParams.get_or_create(self.sess, **kwargs)
+        detect = self.sess.query(NucleiDetect).filter_by(register=register, params=detect_params).one_or_none()
         if detect:
             return detect
-        return Detect.create(self.sess, register=register, params=detect_params)
+        return NucleiDetect.create(self.sess, register=register, params=detect_params)
+
+    def segment_get_or_create(self, detect, **kwargs):
+        segment_params = NucleiSegmentParams.get_or_create(self.sess, **kwargs)
+        segment = self.sess.query(NucleiSegment).filter_by(detect=detect, params=segment_params).one_or_none()
+        if segment:
+            return segment
+        return NucleiSegment.create(self.sess, detect=detect, params=segment_params)
 
 
 def stitch_round_run(stitch_round, overwrite=False):
@@ -140,10 +148,10 @@ def register_run(register, overwrite=False):
 
 
 def detect_run(detect, overwrite=True):
+    # Read the original DAPI data from the corresponding registered data.
     round_detect = 0
     channel_map = detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
     channel_dapi = channel_map[round_detect]
-
     data_register = storage.read(detect.register.path)
     data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
 
@@ -152,3 +160,21 @@ def detect_run(detect, overwrite=True):
                                    params.hysteresis_sigma, params.fill_volume, params.depth)
 
     return storage.write({'detected': data_detect}, detect.path, overwrite=overwrite)
+
+
+def segment_run(segment, overwrite=True):
+    # Read the original DAPI data from the corresponding registered data.
+    round_detect = 0
+    channel_map = segment.detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
+    channel_dapi = channel_map[round_detect]
+    data_register = storage.read(segment.detect.register.path)
+    data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
+
+    # Read the detection mask
+    data_detect = storage.read(segment.detect.path)['detected']
+
+    params = segment.params
+    data_segment = segmentation.segment(data_dapi, data_detect, params.maxima_method, params.maxima_footprint,
+                                        params.watershed_connectivity)
+
+    return storage.write({'segmented': data_segment}, segment.path, overwrite=overwrite)
