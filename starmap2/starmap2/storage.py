@@ -102,7 +102,6 @@ def write(data, path, overwrite=False):
     mode = 'w' if overwrite else None
     tasks = {}
     for group_name, group in data.items():
-        print(group_name)
         for item_name, item in group.items():
             zarr_group = f'{group_name}/{item_name}'
             dset = item.to_dataset(name=DATA_NAME)

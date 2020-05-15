@@ -2,13 +2,8 @@
 import json
 import logging
 
-from starmap2 import barcode
-from starmap2 import io
-from starmap2 import pipeline_db
-from starmap2 import raw_data
-from starmap2 import stitch_lib
-
-from starmap2.pipeline_utils import CommonMetadata, to_dict
+from starmap2 import barcode, io, raw_data, stitch_lib
+from starmap2 import pipeline_utils
 from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 logger = logging.getLogger(__name__)
@@ -18,20 +13,17 @@ class ThinPipelineError(Exception):
     pass
 
 
-class ThinMetadata(CommonMetadata):
-    @classmethod
-    def from_env(cls, db_name='pipeline_thin', create_db=False, drop_db=False):
-        if create_db:
-            pipeline_db.create_db(Metadata, db_name, drop=drop_db)
-        session_maker = pipeline_db.create_session_maker(db_name)
-        return cls(session_maker)
+def recreate_db(db_name, instance_url=None):
+    return pipeline_utils.recreate_db(Metadata, db_name, instance_url)
 
+
+class ThinMetadata(pipeline_utils.CommonMetadata):
     def acquisition_get(self, name):
         return self.sess.query(Acquisition).filter_by(name=name).one()
 
     def acquisition_list(self):
         acq_list = self.sess.query(Acquisition).all()
-        return [to_dict(acq, skip_fields=['barcode_map']) for acq in acq_list]
+        return [pipeline_utils.to_dict(acq, skip_fields=['barcode_map']) for acq in acq_list]
 
     def acquisition_create(self, name, dirname):
         raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
@@ -52,6 +44,7 @@ class ThinMetadata(CommonMetadata):
                 acq_round.channels.append(acq_channel)
             acq.rounds.append(acq_round)
         self.sess.add(acq)
+        self.sess.commit()
         return acq
 
     def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
@@ -59,6 +52,7 @@ class ThinMetadata(CommonMetadata):
         assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
         acq_round.prefix = io.join(acquisition.path, prefix)
         self.sess.add(acq_round)
+        self.sess.commit()
         return acq_round
 
     def stitch_get(self, acq, params):

@@ -1,6 +1,4 @@
 """Database schema for thin pipline."""
-import os
-
 import stringcase
 
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func, UniqueConstraint
@@ -8,16 +6,10 @@ from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
-from starmap2 import io
-
-DATA_PATH_VAR = 'STARMAP_PROCESSED_DATA_PATH'
-try:
-    DATA_PATH = os.environ[DATA_PATH_VAR]
-except KeyError:
-    raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
+from starmap2.mixins import ParamsMixin, ProcessedMixin
 
 
-class ModelError(Exception):
+class ThinModelError(Exception):
     pass
 
 
@@ -32,6 +24,7 @@ class Base:
     def create(cls, sess, **kwargs):
         obj = cls(**kwargs)
         sess.add(obj)
+        sess.commit()
         return obj
 
     @classmethod
@@ -46,51 +39,6 @@ class Base:
 Metadata = Base.metadata  # pylint: disable=no-member
 
 
-class ProcessedMixin:
-    _path_prefix = Column(String(2048), default=lambda ctx: io.join(DATA_PATH, ctx.connection.engine.url.database))
-
-    @property
-    def path(self):
-        if self.id_ is None:
-            raise ValueError('Cannot get path of uncommitted metadata object')
-        return io.join(self._path_prefix, self.__tablename__, f'{self.id_:05d}')
-
-
-class ParamsMixin:
-    @classmethod
-    def _query(cls, sess, **kwargs):
-        query = sess.query(cls)
-        for col in cls._param_cols():
-            value = kwargs.get(col.name)
-            if value is None:
-                query = query.filter(col.is_(value))
-            else:
-                query = query.filter(col == value)
-        return query
-
-    @classmethod
-    def get(cls, sess, **kwargs):
-        return cls._query(sess, **kwargs).one()
-
-    @classmethod
-    def get_or_create(cls, sess, **kwargs):
-        obj = cls._query(sess, **kwargs).one_or_none()
-        return obj or cls.create(sess, **kwargs)
-
-    @classmethod
-    def _param_cols(cls):
-        return [col for col in cls.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')]
-
-    @property
-    def params(self):
-        dct = {}
-        for col in self._param_cols():
-            val = getattr(self, col.name)
-            if val is not None:
-                dct[col.name] = val
-        return dct
-
-
 class Acquisition(Base):
     name = Column(String(256), unique=True)
     path = Column(String(2048), nullable=False)
@@ -102,7 +50,7 @@ class Acquisition(Base):
         for acq_round in self.rounds:  # Probably can do this as a query
             if acq_round.rnd == rnd:
                 return acq_round
-        raise ModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
+        raise ThinModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
 
     def channel_map(self, type_, encoding, require_all=False):
         def get_channel(acq_round):
@@ -110,10 +58,11 @@ class Acquisition(Base):
             for acq_channel in acq_round.channels:
                 if acq_channel.type_ == type_ and acq_channel.encoding == encoding:
                     if channel is not None:
-                        raise ModelError('Found duplicate (%s, %s) in round: %s' % (type_, encoding, acq_round.round))
+                        raise ThinModelError('Found duplicate (%s, %s) in round: %s' %
+                                             (type_, encoding, acq_round.round))
                     channel = acq_channel.channel
             if channel is None and require_all:
-                raise ModelError('Did not find (%s, %s) in round: %s' % (type_, encoding, acq_round.rnd))
+                raise ThinModelError('Did not find (%s, %s) in round: %s' % (type_, encoding, acq_round.rnd))
             return channel
 
         return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
