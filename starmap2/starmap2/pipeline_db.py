@@ -21,8 +21,7 @@ def create_db(metadata, db_name, db_url=DB_URL, drop=False):
     return
 
 
-def create_session(db_name, db_url=DB_URL):
+def create_session_maker(db_name, db_url=DB_URL):
     full_db_url = f'{db_url}/{db_name}'
     engine = create_engine(full_db_url)
-    maker = scoped_session(sessionmaker(bind=engine))
-    return maker()
+    return scoped_session(sessionmaker(bind=engine))

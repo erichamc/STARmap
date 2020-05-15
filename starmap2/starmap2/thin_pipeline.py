@@ -8,6 +8,7 @@ from starmap2 import pipeline_db
 from starmap2 import raw_data
 from starmap2 import stitch_lib
 
+from starmap2.pipeline_utils import CommonMetadata, to_dict
 from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 logger = logging.getLogger(__name__)
@@ -17,22 +18,13 @@ class ThinPipelineError(Exception):
     pass
 
 
-def to_dict(obj, skip_fields):
-    skip_fields = set(skip_fields)
-    skip_fields.add('_sa_instance_state')
-    return {field: obj.__dict__[field] for field in obj.__dict__ if field not in skip_fields}
-
-
-class ThinPipeline:
-    def __init__(self, sess):
-        self.sess = sess
-
+class ThinMetadata(CommonMetadata):
     @classmethod
-    def from_env(cls, db_name, create_db=False, drop_db=False):
+    def from_env(cls, db_name='pipeline_thin', create_db=False, drop_db=False):
         if create_db:
             pipeline_db.create_db(Metadata, db_name, drop=drop_db)
-        sess = pipeline_db.create_session(db_name)
-        return cls(sess)
+        session_maker = pipeline_db.create_session_maker(db_name)
+        return cls(session_maker)
 
     def acquisition_get(self, name):
         return self.sess.query(Acquisition).filter_by(name=name).one()
@@ -60,8 +52,6 @@ class ThinPipeline:
                 acq_round.channels.append(acq_channel)
             acq.rounds.append(acq_round)
         self.sess.add(acq)
-        self.sess.commit()
-        logger.info('Created acquisition "%s" with id=%i', name, acq.id_)
         return acq
 
     def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
@@ -69,8 +59,6 @@ class ThinPipeline:
         assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
         acq_round.prefix = io.join(acquisition.path, prefix)
         self.sess.add(acq_round)
-        self.sess.commit()
-        logger.info('Created acquisition round "%s", %i with id=%i', acquisition.name, rnd, acq_round.id_)
         return acq_round
 
     def stitch_get(self, acq, params):
@@ -101,24 +89,11 @@ class ThinPipeline:
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise ThinPipelineError('Cannot create stitch_round until acquisition_round has been created')
 
-    def stitch_round_run(self, stitch_round, overwrite=False):
-        rnd_prefix = stitch_round.acquisition_round.prefix
-        rnd = stitch_round.rnd
-        processed_dir = stitch_round.path
-        params = stitch_round.stitch.params.params
-        return stitch_lib.stitch_round(rnd_prefix, rnd, processed_dir, overwrite=overwrite, **params)
-
-    def preprocess_get(self, id_):
-        return self.sess.query(Preprocess).get(id_)
-
     def preprocess_create(self, stitch, params):
         return Preprocess.create(self.sess, stitch=stitch, params=PreprocessParams.get_or_create(self.sess, **params))
 
     def preprocess_round_create(self, preprocess, rnd):
         return PreprocessRound.create(self.sess, preprocess=preprocess, rnd=rnd)
-
-    def register_get(self, id_):
-        return self.sess.query(Register).get(id_)
 
     def register_create(self, preprocess, params):
         a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
@@ -129,18 +104,20 @@ class ThinPipeline:
         params = RegisterParams.get_or_create(self.sess, **params)
         return Register.create(self.sess, preprocess=preprocess, params=params)
 
-    def normalize_get(self, id_):
-        return self.sess.query(Normalize).get(id_)
-
     def normalize_create(self, register, params):
         return Normalize.create(self.sess, register=register, params=NormalizeParams.get_or_create(self.sess, **params))
-
-    def featurize_get(self, id_):
-        return self.sess.query(Featurize).get(id_)
 
     def featurize_create(self, normalize, params):
         params = FeaturizeParams.get_or_create(self.sess, **params)
         return Featurize.create(self.sess, normalize=normalize, params=params)
+
+
+def stitch_round_run(stitch_round, overwrite=False):
+    rnd_prefix = stitch_round.acquisition_round.prefix
+    rnd = stitch_round.rnd
+    processed_dir = stitch_round.path
+    params = stitch_round.stitch.params.params
+    return stitch_lib.stitch_round(rnd_prefix, rnd, processed_dir, overwrite=overwrite, **params)
 
     # def preprocess_round_run(self, preprocess, rnd):
     #     preprocess_round = self.mdata.preprocess_round_create(preprocess, rnd)

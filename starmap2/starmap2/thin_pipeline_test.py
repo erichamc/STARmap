@@ -22,9 +22,9 @@ def fixture_test_db(db_engine):
 
 
 @pytest.fixture(name='mdata')
-def fixture_mdata(db_session):
+def fixture_mdata(db_session_factory):
     """Provides a metadata helper for each test case."""
-    return thin_pipeline.ThinPipeline(db_session)
+    return thin_pipeline.ThinMetadata(db_session_factory)
 
 
 def test_pipeline(mdata):
@@ -38,18 +38,20 @@ def test_pipeline(mdata):
         '2020-02-16_12.07.04_20200214ofcthinretro',
         '2020-02-16_19.01.42_20200214ofcthinretro',
     ]
-    acq = mdata.acquisition_create('20200214ofcthinretro', '/media/ssd/data/raw/20200214ofcthinretro')
-    for rnd, prefix in enumerate(prefixes):
-        mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
-    for rnd in range(len(acq.rounds)):
-        mdata.stitch_round_create(stitch, rnd)
+    with mdata:
+        acq = mdata.acquisition_create('20200214ofcthinretro', '/media/ssd/data/raw/20200214ofcthinretro')
+        for rnd, prefix in enumerate(prefixes):
+            mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    preprocess = mdata.preprocess_create(stitch, params={'psf': 'fiji'})
-    for rnd, prefix in enumerate(prefixes):
-        mdata.preprocess_round_create(preprocess, rnd)
+        stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
+        for rnd in range(len(acq.rounds)):
+            mdata.stitch_round_create(stitch, rnd)
 
-    register = mdata.register_create(preprocess, params={'round_base': 0, 'channel_base': 0, 'depth_xy': 512})
-    normalize = mdata.normalize_create(register, params={'channel_base': 0})
-    mdata.featurize_create(normalize, params={'round_base': 0, 'crop_shape': (3, 5, 5)})
+        preprocess = mdata.preprocess_create(stitch, params={'psf': 'fiji'})
+        for rnd, prefix in enumerate(prefixes):
+            mdata.preprocess_round_create(preprocess, rnd)
+
+        register = mdata.register_create(preprocess, params={'round_base': 0, 'channel_base': 0, 'depth_xy': 512})
+        normalize = mdata.normalize_create(register, params={'channel_base': 0})
+        mdata.featurize_create(normalize, params={'round_base': 0, 'crop_shape': (3, 5, 5)})

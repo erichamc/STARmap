@@ -22,19 +22,21 @@ def fixture_test_db(db_engine):
 
 
 @pytest.fixture(name='mdata')
-def fixture_mdata(db_session):
+def fixture_mdata(db_session_factory):
     """Provides a metadata helper for each test case."""
-    return thick_pipeline.ThickPipeline(db_session)
+    return thick_pipeline.ThickMetadata(db_session_factory)
 
 
 def test_pipeline(mdata):
     prefixes = ['round_0', 'round_1']
-    acq = mdata.acquisition_create('20191104OFC5s1', os.path.join(TESTDATA, 'pipeline_thick/raw/20191104OFC5s1'))
-    for rnd, prefix in enumerate(prefixes):
-        mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
-    for rnd in range(len(acq.rounds)):
-        mdata.stitch_round_create(stitch, rnd)
+    with mdata:
+        acq = mdata.acquisition_create('20191104OFC5s1', os.path.join(TESTDATA, 'pipeline_thick/raw/20191104OFC5s1'))
+        for rnd, prefix in enumerate(prefixes):
+            mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
-    mdata.register_get_or_create(stitch, params={'round_base': 0, 'upsample_factor': 1, 'depth_xy': 512})
+        stitch = mdata.stitch_create(acq, params={'algorithm': 'single_fov', 'fov': 100})
+        for rnd in range(len(acq.rounds)):
+            mdata.stitch_round_create(stitch, rnd)
+
+        mdata.register_get_or_create(stitch, params={'round_base': 0, 'upsample_factor': 1, 'depth_xy': 512})

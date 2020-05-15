@@ -32,7 +32,6 @@ class Base:
     def create(cls, sess, **kwargs):
         obj = cls(**kwargs)
         sess.add(obj)
-        sess.commit()
         return obj
 
     @classmethod

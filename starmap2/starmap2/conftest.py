@@ -39,14 +39,3 @@ def fixture_db_engine(db_url):
 def fixture_db_session_factory(db_engine):
     """Returns a SQLAlchemy scoped session factory"""
     return scoped_session(sessionmaker(bind=db_engine))
-
-
-@pytest.fixture(name='db_session', scope='module')
-def fixture_db_session(db_session_factory):
-    """Yields a SQLAlchemy connection which is rollbacked after the test"""
-    session = db_session_factory()
-
-    yield session
-
-    session.rollback()
-    session.close()
