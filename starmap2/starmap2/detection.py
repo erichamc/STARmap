@@ -58,8 +58,9 @@ def detect_chunk(chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigm
     _, clip_lo, clip_hi = stats.sigmaclip(data, *clip_sigma)
     bg_mean = (clip_lo + clip_hi) / 2
     bg_sigma = (clip_hi - clip_lo) / sum(clip_sigma)
-    hysteresis = list(map(lambda h: bg_mean + h * bg_sigma, hysteresis_sigma))
-    data = filters.apply_hysteresis_threshold(data, *hysteresis)
+    hysteresis_lo = bg_mean + hysteresis_sigma[0] * bg_sigma
+    hysteresis_hi = bg_mean + hysteresis_sigma[1] * bg_sigma
+    data = filters.apply_hysteresis_threshold(data, hysteresis_lo, hysteresis_hi)
 
     if fill_volume is not None:
         morphology.remove_small_holes(data, fill_volume, in_place=True)
