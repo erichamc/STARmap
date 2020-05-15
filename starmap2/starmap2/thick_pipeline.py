@@ -100,19 +100,28 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
                                      (a_rounds, s_rounds))
         return Register.create(self.sess, stitch=stitch, params=register_params)
 
-    def detect_get_or_create(self, register, **kwargs):
+    def nuclei_detect_get_or_create(self, register, **kwargs):
         detect_params = NucleiDetectParams.get_or_create(self.sess, **kwargs)
         detect = self.sess.query(NucleiDetect).filter_by(register=register, params=detect_params).one_or_none()
         if detect:
             return detect
         return NucleiDetect.create(self.sess, register=register, params=detect_params)
 
-    def segment_get_or_create(self, detect, **kwargs):
+    def nuclei_segment_get_or_create(self, nuclei_detect, **kwargs):
         segment_params = NucleiSegmentParams.get_or_create(self.sess, **kwargs)
-        segment = self.sess.query(NucleiSegment).filter_by(detect=detect, params=segment_params).one_or_none()
+        segment = self.sess.query(NucleiSegment).filter_by(nuclei_detect=nuclei_detect,
+                                                           params=segment_params).one_or_none()
         if segment:
             return segment
-        return NucleiSegment.create(self.sess, detect=detect, params=segment_params)
+        return NucleiSegment.create(self.sess, nuclei_detect=nuclei_detect, params=segment_params)
+
+    def cell_body_segment_get_or_create(self, nuclei_segment, **kwargs):
+        segment_params = CellBodySegmentParams.get_or_create(self.sess, **kwargs)
+        segment = self.sess.query(CellBodySegment).filter_by(nuclei_segment=nuclei_segment,
+                                                             params=segment_params).one_or_none()
+        if segment:
+            return segment
+        return CellBodySegment.create(self.sess, nuclei_segment=nuclei_segment, params=segment_params)
 
 
 def stitch_round_run(stitch_round, overwrite=False):
@@ -147,34 +156,41 @@ def register_run(register, overwrite=False):
     return storage.write(result, register.path, overwrite=overwrite)
 
 
-def detect_run(detect, overwrite=True):
+def nuclei_detect_run(nuclei_detect, overwrite=True):
     # Read the original DAPI data from the corresponding registered data.
     round_detect = 0
-    channel_map = detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
+    channel_map = nuclei_detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
     channel_dapi = channel_map[round_detect]
-    data_register = storage.read(detect.register.path)
+    data_register = storage.read(nuclei_detect.register.path)
     data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
 
-    params = detect.params
+    params = nuclei_detect.params
     data_detect = detection.detect(data_dapi, params.filter_size, params.gaussian_sigma, params.clip_sigma,
                                    params.hysteresis_sigma, params.fill_volume, params.depth)
 
-    return storage.write({'detected': data_detect}, detect.path, overwrite=overwrite)
+    return storage.write({'detected': data_detect}, nuclei_detect.path, overwrite=overwrite)
 
 
-def segment_run(segment, overwrite=True):
+def nuclei_segment_run(nuclei_segment, overwrite=True):
     # Read the original DAPI data from the corresponding registered data.
     round_detect = 0
-    channel_map = segment.detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
+    channel_map = nuclei_segment.nuclei_detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
     channel_dapi = channel_map[round_detect]
-    data_register = storage.read(segment.detect.register.path)
+    data_register = storage.read(nuclei_segment.nuclei_detect.register.path)
     data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
 
-    # Read the detection mask
-    data_detect = storage.read(segment.detect.path)['detected']
+    # Read the nuclei detection mask
+    data_detect = storage.read(nuclei_segment.detect.path)['detected']
 
-    params = segment.params
+    params = nuclei_segment.params
     data_segment = segmentation.segment(data_dapi, data_detect, params.maxima_method, params.maxima_footprint,
                                         params.watershed_connectivity)
 
-    return storage.write({'segmented': data_segment}, segment.path, overwrite=overwrite)
+    return storage.write({'segmented': data_segment}, nuclei_segment.path, overwrite=overwrite)
+
+
+def cell_body_segment_run(cell_body_segment, overwrite=True):
+    data_nuclei_segment = storage.read(cell_body_segment.nuclei.path)['segmented']
+    params = cell_body_segment.params
+    data_cell_body_segment = segmentation.constant_dilation(data_nuclei_segment, params.footprint, params.iterations)
+    return storage.write({'segmented': data_cell_body_segment}, cell_body_segment.path, overwrite=overwrite)

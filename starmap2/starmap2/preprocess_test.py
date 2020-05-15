@@ -7,9 +7,10 @@ from scipy import ndimage
 import xarray as xr
 from trackpy import artificial
 
-from . import preprocess
+from starmap2 import preprocess
+from starmap2 import utils
 
-SPHERE = preprocess.ellipsoid(10, 10, 10)
+SPHERE = utils.ellipsoid(10, 10, 10)
 IMG_COORDS = ('round', 'channel', 'z', 'y', 'x')
 PSF_COORDS = ('wavelength_nm', 'z', 'y', 'x')
 

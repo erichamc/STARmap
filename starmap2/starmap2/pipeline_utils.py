@@ -1,8 +1,12 @@
+import collections
 from contextlib import contextmanager
 import os
 
+import numpy as np
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy.types import TypeDecorator
+from sqlalchemy_utils import JSONType, ScalarListType
 from sqlalchemy_utils import create_database, database_exists, drop_database
 
 
@@ -35,8 +39,11 @@ def session_scope(db_engine):
         session.close()
 
 
-def to_dict(obj, skip_fields):
-    skip_fields = set(skip_fields)
+def to_dict(obj, skip_fields=None):
+    if skip_fields is None:
+        skip_fields = set()
+    else:
+        skip_fields = set(skip_fields)
     skip_fields.add('_sa_instance_state')
     return {field: obj.__dict__[field] for field in obj.__dict__ if field not in skip_fields}
 
@@ -52,3 +59,69 @@ class CommonMetadata:
         db_engine = create_engine(db_url)
         with session_scope(db_engine) as db_session:
             yield cls(db_session)
+
+
+class ScalarOrListFloatX100(TypeDecorator):
+    """SqlAlchemy column type which stores a float or a fixed size list of floats to 0.01 precision."""
+    impl = ScalarListType(int)
+
+    def __init__(self, size, *args, **kwargs):
+        super(ScalarOrListFloatX100, self).__init__(*args, **kwargs)
+        self.size = size
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            if isinstance(value, collections.Sequence):
+                if len(value) != self.size:
+                    raise ValueError('Expected sequence of size %d, got sequence: %s' % (self.size, value))
+                value = [int(v * 100) for v in value]
+            else:
+                value = [int(value * 100)]
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            if len(value) == 1:
+                value = value[0] / 100
+            else:
+                value = [v / 100 for v in value]
+        return value
+
+
+class DepthType(TypeDecorator):
+    """SqlAlchemy column type which stores scalar or dict from x, y, and/or z to scalarr."""
+    impl = ScalarListType(int)
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            if isinstance(value, dict):
+                for dim in value:
+                    if dim not in ('z', 'y', 'x'):
+                        raise ValueError('Bad depth dim: %s' % dim)
+                value = [value.get(dim, 0) for dim in ('z', 'y', 'x')]
+            else:
+                value = [value]
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            if len(value) == 1:
+                value = value[0]
+            else:
+                value = {dim: dim_val for dim, dim_val in zip(('z', 'y', 'x'), value) if dim_val != 0}
+        return value
+
+
+class NumpyArrayType(TypeDecorator):
+    """SqlAlchemy column type which stores numpy array as JSON."""
+    impl = JSONType
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            value = value.tolist()
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            return np.array(value)
+        return value

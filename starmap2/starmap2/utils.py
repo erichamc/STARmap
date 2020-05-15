@@ -1,4 +1,5 @@
 import dask.array as da
+import numpy as np
 
 
 # Adapted from dask.array.map_overlap
@@ -49,3 +50,13 @@ def blockwise_overlap(func, out_ind, arr, arr_ind, aux, aux_ind, depth, boundary
         return da.overlap.trim_internal(arr_result, depth2, boundary2)
     else:
         return arr_result
+
+
+def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
+    """Return a ellipsoid for use as a structuring element in morphology and filtering algorithms."""
+    num_z = (2 * radius_z + 1) * 1j
+    num_y = (2 * radius_y + 1) * 1j
+    num_x = (2 * radius_x + 1) * 1j
+    grid_z, grid_y, grid_x = np.mgrid[-radius_z:radius_z:num_z, -radius_y:radius_y:num_y, -radius_x:radius_x:num_x]
+    distance_sq = (grid_z / radius_z)**2 + (grid_y / radius_y)**2 + (grid_x / radius_x)**2
+    return np.array(distance_sq <= 1, dtype=dtype)

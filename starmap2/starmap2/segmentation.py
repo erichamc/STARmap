@@ -1,9 +1,10 @@
 """Segments detected regions in an image."""
 
 import dask.array as da
-from dask_image import ndmeasure
 import mahotas
 import numpy as np
+from dask_image import ndmeasure
+from dask_image import ndfilters
 from scipy import ndimage
 from skimage import feature
 from skimage import segmentation
@@ -28,7 +29,6 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity)
     watershed_connectivity : scalar or boolean array swith same dims as `data`
         Structuring element to define neighors during watershed.
     """
-
     if maxima_method not in ('region_max', 'local_max'):
         raise ValueError('Unknown maxima_method for segmentation: %s' % maxima_method)
 
@@ -67,3 +67,43 @@ def watershed_chunk(surface_chunk, markers_chunk, mask_chunk, connectivity):
                                       mask=mask_chunk[oslice])
         segments[oslice] = shed
     return segments
+
+
+def constant_dilation(labels, footprint, iterations=1):
+    """Dilate a labelled nuclei image to determined the cell body.
+
+    Parameters
+    ----------
+    labels : n-d integer array
+        Labelled regions of detected nuclei
+    footprint : boolean-like of same dimension as `labels`
+        Small patch denoting region to dilated a pixel during each round of dilation.
+    iterations : int
+        Number of rounds of dilation to apply to labels
+
+    Returns
+    -------
+    labels: array like `labels`
+        Cell-bodies labelled as areas around nuclei regions.
+    """
+    labels = da.asarray(labels)
+
+    # Determine the nuclei mask from the original data.
+    labels_mask = labels != 0
+
+    dtype_max = np.iinfo(labels.dtype).max
+    for _ in range(iterations):
+        # Use maximum filter on labels to create a dilated image in which the maximum label "wins" in contested regions.
+        labels_max = ndfilters.maximum_filter(labels, footprint=footprint)
+
+        # Create a corresponding image where the minimum label "wins" in contested regions.
+        labels_min = da.where(labels == 0, dtype_max, labels)  # Make all unlabelled (label=0) regions the maximum
+        labels_min = ndfilters.minimum_filter(labels_min, footprint=footprint)
+
+        # Find regions where max & min agree.  This are where the regions between labels are correct.
+        # If there is disagreement, go with the value from the original chunk OR the maximum label value wins.
+        labels_fall_back = da.where(labels == 0, labels_max, labels)
+        labels = da.where(labels_max == labels_min, labels_max, labels_fall_back)
+
+    # Zero out the regions of the original labels (nuclei), leaving only the cell body.
+    return da.where(labels_mask, 0, labels)
