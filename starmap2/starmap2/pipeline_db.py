@@ -13,7 +13,6 @@ except KeyError:
 
 def create_db(metadata, db_name, db_url=DB_URL, drop=False):
     full_db_url = f'{db_url}/{db_name}'
-    print('url', full_db_url)
     if drop and database_exists(full_db_url):
         drop_database(full_db_url)
     create_database(full_db_url)
