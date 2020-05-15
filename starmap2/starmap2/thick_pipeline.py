@@ -3,6 +3,7 @@ import json
 import logging
 
 from starmap2 import barcode
+from starmap2 import detection
 from starmap2 import io
 from starmap2 import pipeline_db
 from starmap2 import raw_data
@@ -10,15 +11,7 @@ from starmap2 import registration_lib
 from starmap2 import stitch_lib
 from starmap2 import storage
 
-from starmap2.thick_models import Acquisition
-from starmap2.thick_models import AcquisitionChannel
-from starmap2.thick_models import AcquisitionRound
-from starmap2.thick_models import Metadata
-from starmap2.thick_models import Register
-from starmap2.thick_models import RegisterParams
-from starmap2.thick_models import Stitch
-from starmap2.thick_models import StitchParams
-from starmap2.thick_models import StitchRound
+from starmap2.thick_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 logger = logging.getLogger(__name__)
 
@@ -118,9 +111,6 @@ class ThickPipeline:
         params = stitch_round.stitch.params.params
         return stitch_lib.stitch_round(rnd_prefix, rnd, processed_dir, overwrite=overwrite, **params)
 
-    def register_get(self, id_):
-        return self.sess.query(Register).get(id_)
-
     def register_get_or_create(self, stitch, params):
         register_params = RegisterParams.get_or_create(self.sess, **params)
         register = self.sess.query(Register).filter_by(stitch=stitch, params=register_params).one_or_none()
@@ -155,3 +145,24 @@ class ThickPipeline:
             else:
                 result[rnd] = registration_lib.register(base, data, channels, depth_xy, upsample_factor=upsample_factor)
         return storage.write(result, register.path, overwrite=overwrite)
+
+    def detect_get_or_create(self, register, params):
+        detect_params = DetectParams.get_or_create(self.sess, **params)
+        detect = self.sess.query(Detect).filter_by(register=register, params=detect_params).one_or_none()
+        if detect:
+            return detect
+        return Detect.create(self.sess, register=register, params=detect_params)
+
+    def detect_run(self, detect, overwrite=True):
+        round_detect = 0
+        channel_map = detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
+        channel_dapi = channel_map[round_detect]
+
+        data_register = storage.read(detect.register.path)
+        data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
+
+        params = detect.params
+        data_detect = detection.detect(data_dapi, params.filter_size, params.gaussian_sigma, params.clip_sigma,
+                                       params.hysteresis_sigma, params.fill_volume, params.depth)
+
+        return storage.write({'detected': data_detect}, detect.path, overwrite=overwrite)

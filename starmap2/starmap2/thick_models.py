@@ -1,13 +1,14 @@
 """Database schema for thick pipline."""
 
+import collections
 import os
 
 import stringcase
-
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
 from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import relationship
-from sqlalchemy_utils import JSONType
+from sqlalchemy.types import TypeDecorator
+from sqlalchemy_utils import JSONType, ScalarListType
 
 from starmap2 import io
 
@@ -191,3 +192,73 @@ class Register(Base, ProcessedMixin):
     params = relationship('RegisterParams', backref='registers')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+
+
+class ScalarOrListFloatX100(TypeDecorator):
+    """SqlAlchemy column type which stores a float or a fixed size list of floats to 0.01 precision."""
+    impl = ScalarListType(int)
+
+    def __init__(self, size, *args, **kwargs):
+        super(ScalarOrListFloatX100, self).__init__(*args, **kwargs)
+        self.size = size
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            if isinstance(value, collections.Sequence):
+                if len(value) != self.size:
+                    raise ValueError('Expected sequence of size %d, got sequence: %s' % (self.size, value))
+                value = [int(v * 100) for v in value]
+            else:
+                value = [int(value * 100)]
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            if len(value) == 1:
+                value = value[0] / 100
+            else:
+                value = [v / 100 for v in value]
+        return value
+
+
+class DepthType(TypeDecorator):
+    """SqlAlchemy column type which stores scalar or dict from x, y, and/or z to scalarr."""
+    impl = ScalarListType(int)
+
+    def process_bind_param(self, value, dialect):
+        if value is not None:
+            if isinstance(value, dict):
+                for dim in value:
+                    if dim not in ('z', 'y', 'x'):
+                        raise ValueError('Bad depth dim: %s' % dim)
+                value = [value.get(dim, 0) for dim in ('z', 'y', 'x')]
+            else:
+                value = [value]
+        return value
+
+    def process_result_value(self, value, dialect):
+        if value is not None:
+            if len(value) == 1:
+                value = value[0]
+            else:
+                value = {dim: dim_val for dim, dim_val in zip(('z', 'y', 'x'), value) if dim_val != 0}
+        return value
+
+
+class DetectParams(Base, ParamsMixin):
+    filter_size = Column(ScalarOrListFloatX100(3))
+    gaussian_sigma = Column(ScalarOrListFloatX100(3))
+    clip_sigma = Column(ScalarOrListFloatX100(2), nullable=False)
+    hysteresis_sigma = Column(ScalarOrListFloatX100(2), nullable=False)
+    fill_volume = Column(Integer)
+    depth = Column(DepthType)
+
+
+class Detect(Base, ProcessedMixin):
+    register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('detect_params.id'), nullable=False)
+
+    register = relationship('Register', backref='detects')
+    params = relationship('DetectParams', backref='detects')
+
+    __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
