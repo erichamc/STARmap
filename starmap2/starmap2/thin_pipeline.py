@@ -8,22 +8,7 @@ from starmap2 import pipeline_db
 from starmap2 import raw_data
 from starmap2 import stitch_lib
 
-from starmap2.thin_models import Acquisition
-from starmap2.thin_models import AcquisitionChannel
-from starmap2.thin_models import AcquisitionRound
-from starmap2.thin_models import Featurize
-from starmap2.thin_models import FeaturizeParams
-from starmap2.thin_models import Metadata
-from starmap2.thin_models import Normalize
-from starmap2.thin_models import NormalizeParams
-from starmap2.thin_models import Preprocess
-from starmap2.thin_models import PreprocessParams
-from starmap2.thin_models import PreprocessRound
-from starmap2.thin_models import Register
-from starmap2.thin_models import RegisterParams
-from starmap2.thin_models import Stitch
-from starmap2.thin_models import StitchParams
-from starmap2.thin_models import StitchRound
+from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 logger = logging.getLogger(__name__)
 
