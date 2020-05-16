@@ -1,9 +1,12 @@
 """End-to-end tests of thick section pipeline components."""
 import dask.array as da
+import dask.dataframe as dd
 import numpy as np
+import pandas as pd
 from trackpy import artificial
 import xarray as xr
 
+from starmap2 import analysis
 from starmap2 import detection
 from starmap2 import registration_lib
 from starmap2 import segmentation
@@ -53,12 +56,12 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
 
     data_dapi = data[round_base].sel(channel=dapi_channels[round_base]).squeeze('round')
     result = {}
-    for rnd, data in data.items():
+    for rnd, arr in data.items():
         if rnd == round_base:
-            result[rnd] = {'registered': data}
+            result[rnd] = {'registered': arr}
         else:
             result[rnd] = registration_lib.register(data_dapi,
-                                                    data,
+                                                    arr,
                                                     dapi_channels,
                                                     depth_xy,
                                                     upsample_factor=upsample_factor)
@@ -66,8 +69,22 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
     data_detect = detection.detect(data_dapi, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume,
                                    depth)
 
-    data_nuclei = segmentation.segment(data_dapi, data_detect, maxima_method, nuclei_footprint, connectivity)
+    # TODO: Remove need for data_dapi.data
+    mask_nucleus = segmentation.segment(data_dapi.data, data_detect, maxima_method, nuclei_footprint, connectivity)
 
-    data_cell_body = segmentation.constant_dilation(data_nuclei, cell_body_footprint, iterations)
+    mask_cell_body = segmentation.constant_dilation(mask_nucleus, cell_body_footprint, iterations)
 
-    assert data_cell_body.shape == (50, 50, 50)
+    results = analysis.analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base)
+
+    data_nucleus = {'count': [1413], 'sum': [334063.], 'com_0': [25.], 'com_1': [25.], 'com_2': [25.]}
+    expected_df_nucleus = pd.DataFrame(data_nucleus, index=pd.Index([1], name='label'))
+
+    data_cell_body = {'count': [1683], 'sum': [0.]}
+    expected_df_cell_body = pd.DataFrame(data_cell_body, index=pd.Index([1], name='label'))
+
+    data_strain = {'round': [0, 1], 'channel': [1, 1], 'sum': [148080., 148080.]}
+    expected_df_stain = pd.DataFrame(data_strain, index=pd.Index([1, 1], name='label'))
+
+    pd.testing.assert_frame_equal(results['nucleus'].compute(), expected_df_nucleus, check_like=True)
+    pd.testing.assert_frame_equal(results['cell_body'].compute(), expected_df_cell_body, check_like=True)
+    pd.testing.assert_frame_equal(results['stain'].compute(), expected_df_stain, check_like=True)

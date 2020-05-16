@@ -9,6 +9,29 @@ import pandas as pd
 from scipy.ndimage import measurements
 
 
+def analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base=0):
+    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
+
+    df_nucleus = stats(data_dapi, mask_nucleus, desired_stats=['count', 'sum', 'com'])
+    df_cell_body = stats(data_dapi, mask_cell_body, desired_stats=['count', 'sum'])
+
+    # TODO: This loop can likely be done via map_blocks.
+    df_stain = []
+    for rnd, arr in data.items():
+        for channel in arr.channel.values:
+            # Skip dapi channels
+            if dapi_channels[rnd] == channel:
+                continue
+            data_chn = data[rnd].sel(round=rnd, channel=channel)
+            df_chn = stats(data_chn, mask_cell_body, desired_stats=['sum'])
+            df_chn['round'] = rnd
+            df_chn['channel'] = channel
+            df_stain.append(df_chn)
+    df_stain = dd.concat(df_stain)
+
+    return {'nucleus': df_nucleus, 'cell_body': df_cell_body, 'stain': df_stain}
+
+
 def stats(image, labels, desired_stats=None):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
