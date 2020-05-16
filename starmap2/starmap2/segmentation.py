@@ -6,7 +6,6 @@ import numpy as np
 from dask_image import ndmeasure
 from dask_image import ndfilters
 from scipy import ndimage
-from skimage import feature
 from skimage import segmentation
 
 
@@ -34,9 +33,19 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity)
 
     # Note that this is not one giant map_blocks. The label operation cannot be done fully independently
     # on each chunk - it has to be pulled out in the middle in order to coordinate labels across the entire image
-    maxima = da.map_blocks(find_maxima_chunk, data, mask, method=maxima_method, footprint=maxima_footprint)
+    maxima = da.map_blocks(find_maxima_chunk,
+                           data,
+                           mask,
+                           method=maxima_method,
+                           footprint=maxima_footprint,
+                           dtype=np.bool)
     labelled_maxima, _ = ndmeasure.label(maxima, structure=np.ones([3] * len(data.shape)))
-    segments = da.map_blocks(watershed_chunk, -data, labelled_maxima, mask, connectivity=watershed_connectivity)
+    segments = da.map_blocks(watershed_chunk,
+                             -data,
+                             labelled_maxima,
+                             mask,
+                             connectivity=watershed_connectivity,
+                             dtype=labelled_maxima.dtype)
     return segments * mask
 
 
@@ -47,7 +56,10 @@ def find_maxima_chunk(chunk, mask, method, footprint):
         maxima = mahotas.regmax(chunk, Bc=footprint)
         maxima = np.where(mask, maxima, 0)
     elif method == 'local_max':
-        maxima = feature.peak_local_max(chunk, indices=False, footprint=footprint, labels=mask)
+        raise NotImplementedError('Local max finding not implemented properly')
+        # maxima = feature.peak_local_max(chunk, indices=False, footprint=footprint, labels=mask)
+    else:
+        raise ValueError('Unknown maxima finding method: %s' % method)
     return maxima
 
 

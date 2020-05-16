@@ -31,7 +31,7 @@ def detect(arr, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_
         Depth of neighboring chunks used when doing thresholding and hole-filling.
     """
     required_dims = ('z', 'y', 'x')
-    assert arr.dims == required_dims
+    assert arr.dims == required_dims, 'Array dims are %s' % (arr.dims, )
 
     result = arr.data.map_overlap(detect_chunk,
                                   depth=depth,
