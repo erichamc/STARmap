@@ -9,7 +9,7 @@ import pandas as pd
 from scipy.ndimage import measurements
 
 
-def stats(image, labels):
+def stats(image, labels, desired_stats=None):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
     Parameters
@@ -18,6 +18,8 @@ def stats(image, labels):
         Data from which to extract statistics about sums and centers of mass
     labels : n-d array of integers with same shape as `image`
         Statistics are calculated for a set of pixels with the same non-zero label
+    desired_stats : sequence of strings:
+        Statistics to calculate.  One or more of: 'count', 'sum', 'com'
 
     Returns
     -------
@@ -26,13 +28,18 @@ def stats(image, labels):
         Index is `label`
         Columns are `count`, `sum` and `com_<n>` for n in range(image.ndim)
     """
-    image_chunks = da.asarray(image).to_delayed().ravel()
-    labels_chunks = da.asarray(labels).to_delayed().ravel()
+    image = da.asarray(image)
+    labels = da.asarray(labels)
+    if desired_stats is None:
+        desired_stats = ['count', 'sum', 'com']
+
+    image_chunks = image.to_delayed().ravel()
+    labels_chunks = labels.to_delayed().ravel()
 
     results = []
     for image_chunk, labels_chunk in zip(image_chunks, labels_chunks):
         offsets = np.array(image_chunk.key[1:]) * np.array(image.chunksize)
-        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, offsets)
+        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets)
         results.append(result)
 
     dask_df = dd.from_delayed(results).groupby('label').sum()
@@ -46,23 +53,29 @@ def stats(image, labels):
     return dask_df
 
 
-def stats_chunk(image_chunk, labels_chunk, offsets):
+def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets):
     index = np.unique(labels_chunk)
     if index[0] == 0:
         index = index[1:]
 
-    count, total = measurements._stats(image_chunk, labels_chunk, index)
-    com = measurements.center_of_mass(image_chunk, labels_chunk, index)
-    if com:
-        com = np.asarray(com)
-    else:
-        com = np.zeros((0, image_chunk.ndim))
-    com += offsets
-    com = com.T * total
+    data = {'label': index}
 
-    data = {'label': index, 'count': count, 'sum': total}
+    if 'count' in desired_stats or 'sum' in desired_stats:
+        count, total = measurements._stats(image_chunk, labels_chunk, index)
+        if 'count' in desired_stats:
+            data['count'] = count
+        if 'sum' in desired_stats:
+            data['sum'] = total
 
-    for dim in range(image_chunk.ndim):
-        data[f'com_{dim}'] = com[dim]
+    if 'com' in desired_stats:
+        com = measurements.center_of_mass(image_chunk, labels_chunk, index)
+        if com:
+            com = np.asarray(com)
+        else:
+            com = np.zeros((0, image_chunk.ndim))
+        com += offsets
+        com = com.T * total
+        for dim in range(image_chunk.ndim):
+            data[f'com_{dim}'] = com[dim]
 
     return pd.DataFrame(data)
