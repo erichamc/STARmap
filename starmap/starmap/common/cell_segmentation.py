@@ -3,7 +3,6 @@
 import logging
 
 import dask.array as da
-import dask.diagnostics as dd
 
 import numpy as np
 import pandas as pd
