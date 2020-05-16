@@ -7,7 +7,16 @@ import pandas as pd
 from starmap2 import analysis
 
 
-def test_stats():
+def test_stats_empty():
+    image = da.arange(10, dtype=np.float, chunks=5)
+    labels = da.zeros(10, dtype=np.int16, chunks=5)
+    actual = analysis.stats(image, labels).compute()
+    expected = pd.DataFrame(columns=['count', 'sum', 'com_0'], dtype=np.float, index=pd.Index([], name='label'))
+    expected = expected.astype({'count': np.int64})
+    pd.testing.assert_frame_equal(actual, expected, check_like=True)
+
+
+def test_stats_1d():
     image = da.arange(10, dtype=np.float, chunks=5)
 
     # Chunking on labels is such that label=2 is present in multiple chunks

@@ -24,7 +24,7 @@ def stats(image, labels):
     dataframe : dask dataframe
         Each row consists of the statistics for one label.
         Index is `label`
-        Columns are `count`, `sum` and `com_n` for n in range(image.ndim)
+        Columns are `count`, `sum` and `com_<n>` for n in range(image.ndim)
     """
     image_chunks = da.asarray(image).to_delayed().ravel()
     labels_chunks = da.asarray(labels).to_delayed().ravel()
@@ -38,11 +38,11 @@ def stats(image, labels):
     dask_df = dd.from_delayed(results).groupby('label').sum()
 
     # Need to normalize to get actual center-of-mass columns.  The center-of-mass columns
-    # returned be `stats_chunk` are weighted so that they can be combined across chunks
+    # returned by `stats_chunk` are weighted so that they can be combined across chunks
     # if a label appears in multiple chunks.
-    com_cols = [col for col in dask_df.columns if col.startswith('com_')]
-    for com_col in com_cols:
-        dask_df[com_col] /= dask_df['sum']
+    for col in dask_df.columns:
+        if col.startswith('com_'):
+            dask_df[col] /= dask_df['sum']
     return dask_df
 
 
