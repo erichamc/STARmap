@@ -10,7 +10,8 @@ from scipy.ndimage import measurements
 
 
 def analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base=0):
-    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
+    # TODO: Avoid need to lookup `registered` throughout
+    data_dapi = data[round_base]['registered'].sel(round=round_base, channel=dapi_channels[round_base])
 
     df_nucleus = stats(data_dapi, mask_nucleus, desired_stats=['count', 'sum', 'com'])
     df_cell_body = stats(data_dapi, mask_cell_body, desired_stats=['count', 'sum'])
@@ -18,11 +19,12 @@ def analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base=0):
     # TODO: This loop can likely be done via map_blocks.
     df_stain = []
     for rnd, arr in data.items():
+        arr = arr['registered']
         for channel in arr.channel.values:
             # Skip dapi channels
             if dapi_channels[rnd] == channel:
                 continue
-            data_chn = data[rnd].sel(round=rnd, channel=channel)
+            data_chn = arr.sel(round=rnd, channel=channel)
             df_chn = stats(data_chn, mask_cell_body, desired_stats=['sum'])
             df_chn['round'] = rnd
             df_chn['channel'] = channel

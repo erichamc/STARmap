@@ -8,6 +8,17 @@ from skimage import feature
 from starmap2 import registration_utils, utils
 
 
+def register_all(data, round_base, dapi_channels, depth_xy, upsample_factor=1):
+    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
+    data_reg = {}
+    for rnd, arr in data.items():
+        if rnd == round_base:
+            data_reg[rnd] = {'registered': arr}
+        else:
+            data_reg[rnd] = register(data_dapi, arr, dapi_channels, depth_xy, upsample_factor=upsample_factor)
+    return data_reg
+
+
 def register(base, data, round_channel_map, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 

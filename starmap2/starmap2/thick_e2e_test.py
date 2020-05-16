@@ -54,27 +54,17 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
     cell_body_footprint = np.ones((4, 4, 4))
     iterations = 1
 
-    data_dapi = data[round_base].sel(channel=dapi_channels[round_base]).squeeze('round')
-    result = {}
-    for rnd, arr in data.items():
-        if rnd == round_base:
-            result[rnd] = {'registered': arr}
-        else:
-            result[rnd] = registration_lib.register(data_dapi,
-                                                    arr,
-                                                    dapi_channels,
-                                                    depth_xy,
-                                                    upsample_factor=upsample_factor)
+    # TODO: Avoid calculating data_api everywhere (here, analysis.analyze and registration_lib.register_all)
+    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
 
     data_detect = detection.detect(data_dapi, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume,
                                    depth)
-
     # TODO: Remove need for data_dapi.data
     mask_nucleus = segmentation.segment(data_dapi.data, data_detect, maxima_method, nuclei_footprint, connectivity)
-
     mask_cell_body = segmentation.constant_dilation(mask_nucleus, cell_body_footprint, iterations)
 
-    results = analysis.analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base)
+    data_reg = registration_lib.register_all(data, round_base, dapi_channels, depth_xy, upsample_factor)
+    results = analysis.analyze(data_reg, mask_nucleus, mask_cell_body, dapi_channels, round_base)
 
     data_nucleus = {'count': [1413], 'sum': [334063.], 'com_0': [25.], 'com_1': [25.], 'com_2': [25.]}
     expected_df_nucleus = pd.DataFrame(data_nucleus, index=pd.Index([1], name='label'))
