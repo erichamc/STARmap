@@ -17,6 +17,7 @@ import cloudvolume
 import cloudvolume.dask
 import dask
 import dask.array as da
+import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 from skimage import transform
@@ -74,6 +75,43 @@ def read_stitch(paths):
         data_group = xr.concat(data_group, dim=round_dim)
         data_dct[group_name] = data_group
     return data_dct
+
+
+def write2(objs, path, overwrite=False):
+    names = [obj.name for obj in objs]
+    if len(names) != len(set(names)):
+        raise StorageError('Trying to store objects with duplicate names: %s' % names)
+
+    if overwrite:
+        io.rmtree(path, ignore_errors=False)
+
+    tasks = []
+    for obj in objs:
+        obj_path = io.join(path, obj.name)
+        if isinstance(obj, xr.DataArray):
+            task = obj.reset_index('volume').to_dataset().to_zarr(obj_path, compute=False)
+        elif isinstance(obj, dd.DataFrame):
+            task = obj.to_parquet(obj_path, compute=False)
+        else:
+            raise StorageError('Writing not supported for type: %s' % type(obj))
+        tasks.append(task)
+    return tasks
+
+
+def read2(path, names=None):
+    if names is None:
+        names = io.listdir(path)
+    objs = []
+    for name in names:
+        obj_path = io.join(path, name)
+        try:
+            obj = xr.open_zarr(obj_path)
+            obj = obj[name]
+            obj = obj.reset_index({'volume': ('round', 'channel')})
+        except ValueError:
+            obj = dd.read_parquet(obj_path)
+        objs.append(obj)
+    return objs
 
 
 def write_stitch_round(arr, path, overwrite=False):
