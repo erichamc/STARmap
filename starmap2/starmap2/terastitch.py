@@ -239,17 +239,17 @@ class Stitcher:
 class LocalStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
     @dask.delayed
-    def stitch(self, rnd, stitch_chn):
+    def stitch(self, rnd, encoding, stitch_chn):
         dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve')
         dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff')
-        return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, endcoding,
+        return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
                                   stitch_chn)
 
 
 class RemoteStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a remote machine which needs to copy data from Google Cloud."""
     @dask.delayed
-    def stitch(self, rnd, stitch_chn):
+    def stitch(self, rnd, encoding, stitch_chn):
         pattern_raw_ims = self.raw_data_prefix + '*'
         round_prefix = io.basename(self.raw_data_prefix)
 

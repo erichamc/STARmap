@@ -70,7 +70,7 @@ def write_array(obj, path, overwrite=False):
     obj_path = io.join(path, obj.name)
     if overwrite:
         io.rmtree(obj_path, ignore_errors=True)
-    mode = 'w' if overwrite else ''
+    mode = 'w' if overwrite else None
     return obj.reset_index('volume').to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
 

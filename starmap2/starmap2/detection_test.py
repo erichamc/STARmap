@@ -26,10 +26,10 @@ def detection_arr(with_hole):
 
 
 DETECT_TESTDATA = [
-    (False, 0, 154),
-    (True, 0, 147),
-    (False, 8, 154),
-    (True, 8, 154),
+    (False, 0, 155),
+    (True, 0, 148),
+    (False, 8, 155),
+    (True, 8, 155),
 ]
 
 
@@ -43,5 +43,5 @@ def test_detect(with_hole, fill_volume, expected_nonzero):
                               clip_sigma=(2, 2),
                               hysteresis_sigma=(2, 4),
                               fill_volume=fill_volume,
-                              depth_xy=8)
+                              depth=8)
     assert np.count_nonzero(result) == expected_nonzero

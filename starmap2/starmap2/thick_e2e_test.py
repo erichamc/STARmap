@@ -24,20 +24,17 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
 
     def make_arr(d_list, rnd):
         data = da.from_array(np.stack(d_list))
-        coords = ['channel', 'z', 'y', 'x']
-        coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
-        arr = xr.DataArray(data, coords=coords)
-        return arr.expand_dims({'round': [rnd]})
+        dims = ['channel', 'z', 'y', 'x']
+        arr = xr.DataArray(data, dims=dims, coords={'encoding': ('channel', ['DAPI', 'other'])})
+        arr = arr.expand_dims({'round': [rnd]})
+        return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
 
-    data = {
-        0: make_arr([data00, data01], 0),
-        1: make_arr([data10, data11], 1),
-    }
+    data = xr.concat([make_arr([data00, data01], 0), make_arr([data10, data11], 1)], dim='volume')
 
     round_base = 0
+    stain_base = 'DAPI'
     dapi_channels = {0: 0, 1: 0}
     depth_xy = 0
-    upsample_factor = 1
 
     filter_size = 1
     gaussian_sigma = None
@@ -53,8 +50,7 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
     cell_body_footprint = np.ones((4, 4, 4))
     iterations = 1
 
-    # TODO: Avoid calculating data_api everywhere (here, analysis.analyze and registration_lib.register_all)
-    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
+    data_dapi = data.sel(round=round_base, channel=dapi_channels[round_base])
 
     data_detect = detection.detect(data_dapi, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume,
                                    depth)
@@ -62,18 +58,24 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
     mask_nucleus = segmentation.segment(data_dapi.data, data_detect, maxima_method, nuclei_footprint, connectivity)
     mask_cell_body = segmentation.constant_dilation(mask_nucleus, cell_body_footprint, iterations)
 
-    data_reg = registration_lib.register_all(data, round_base, dapi_channels, depth_xy, upsample_factor)
-    results = analysis.analyze(data_reg, mask_nucleus, mask_cell_body, dapi_channels, round_base)
+    data_reg, _, _ = registration_lib.register(data, round_base, stain_base, depth_xy)
+    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = analysis.analyze(data_reg, mask_nucleus,
+                                                                                  mask_cell_body)
 
-    data_nucleus = {'count': [1413], 'sum': [334063.], 'com_0': [25.], 'com_1': [25.], 'com_2': [25.]}
-    expected_df_nucleus = pd.DataFrame(data_nucleus, index=pd.Index([1], name='label'))
+    check_df(df_nucleus, [1, 1, 1, 1], {
+        'round': [0, 0, 1, 1],
+        'channel': [0, 1, 0, 1],
+        'sum': [334063.0, 1363129.0, 334063.0, 1363129.0],
+    })
+    check_df(df_cell_body, [1, 1, 1, 1], {
+        'round': [0, 0, 1, 1],
+        'channel': [0, 1, 0, 1],
+        'sum': [0.0, 148080.0, 0.0, 148080.0],
+    })
+    check_df(df_nucleus_loc, [1], {'count': [1413], 'sum': [1413.], 'com_0': [25.], 'com_1': [25.], 'com_2': [25.]})
+    check_df(df_cell_body_loc, [1], {'count': [1683]})
 
-    data_cell_body = {'count': [1683], 'sum': [0.]}
-    expected_df_cell_body = pd.DataFrame(data_cell_body, index=pd.Index([1], name='label'))
 
-    data_strain = {'round': [0, 1], 'channel': [1, 1], 'sum': [148080., 148080.]}
-    expected_df_stain = pd.DataFrame(data_strain, index=pd.Index([1, 1], name='label'))
-
-    pd.testing.assert_frame_equal(results['nucleus'].compute(), expected_df_nucleus, check_like=True)
-    pd.testing.assert_frame_equal(results['cell_body'].compute(), expected_df_cell_body, check_like=True)
-    pd.testing.assert_frame_equal(results['stain'].compute(), expected_df_stain, check_like=True)
+def check_df(df_actual, index, data):
+    df_expected = pd.DataFrame(data, index=pd.Index(index, name='label'))
+    pd.testing.assert_frame_equal(df_actual.compute(), df_expected, check_like=True)

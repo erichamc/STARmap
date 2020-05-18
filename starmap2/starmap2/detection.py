@@ -1,5 +1,6 @@
 """Module used for detecting connected regions of high intensity."""
 
+import dask.array as da
 import numpy as np
 from scipy import ndimage
 from scipy import stats
@@ -10,13 +11,13 @@ import xarray as xr
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.
-def detect(data, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume, depth_xy):
+def detect(data, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume, depth):
     """Applies preprocessing filters, threshold-based detection, and post-process hole-filling.
 
     Parameters
     ----------
-    data : xarray.DataArray of shape (round, channels, z, y, x)
-        Data array to be registered.  All channels are shifted uniformly.
+    data : xarray.DataArray
+        Data in which to detect blobs
     filter_size : scalar or sequence of size `data.ndim`
         Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
     gaussian_sigma : scalar or sequence of size `data.ndim`
@@ -27,22 +28,24 @@ def detect(data, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill
         The (lower, upper) bounds, in terms of #sigma, used to apply a hysteresis thresholding.
     fill_volume : integer
         The maximum volume, in pixels, of a contiguous hold that will be filled in post-processing.
-    depth_xy : integer
+    depth : integer or scalar tuple of size `data.ndim`
         Depth of neighboring xy chunks used when doing thresholding and hole-filling.
     """
-    required_dims = ('z', 'y', 'x')
-    assert data.dims == required_dims, 'Array dims are %s' % (data.dims, )
-
-    result = data.data.map_overlap(detect_chunk,
-                                   depth=(0, depth_xy, depth_xy),
-                                   dtype=np.bool,
-                                   boundary='reflect',
-                                   filter_size=filter_size,
-                                   gaussian_sigma=gaussian_sigma,
-                                   clip_sigma=clip_sigma,
-                                   hysteresis_sigma=hysteresis_sigma,
-                                   fill_volume=fill_volume)
-    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+    arr = da.asarray(data)
+    result = arr.map_overlap(detect_chunk,
+                             depth=depth,
+                             dtype=np.bool,
+                             boundary='reflect',
+                             filter_size=filter_size,
+                             gaussian_sigma=gaussian_sigma,
+                             clip_sigma=clip_sigma,
+                             hysteresis_sigma=hysteresis_sigma,
+                             fill_volume=fill_volume)
+    if isinstance(data, xr.DataArray):
+        return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+    if isinstance(data, np.ndarray):
+        return result.compute()
+    return result
 
 
 def detect_chunk(chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume):

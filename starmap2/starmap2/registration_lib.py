@@ -151,7 +151,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     depth = (0, depth_z, depth_xy, depth_xy)
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.
-    assert data.dims == ('channel', 'z', 'y', 'x')
+    assert data.dims == ('channel', 'z', 'y', 'x'), 'Data dimensions are %s' % (data.dims, )
 
     # Notes about parameters used here:
     #  align_arrays: False because `data` and `shifts` have different sizes (data has zyx data, while shifts has the

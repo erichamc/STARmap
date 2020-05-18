@@ -43,21 +43,23 @@ def test_pipeline(mdata):
     for rnd in range(len(acq.rounds)):
         mdata.stitch_round_create(stitch, rnd)
 
-    register = mdata.register_get_or_create(stitch, round_base=0, upsample_factor=1, depth_xy=512)
+    register = mdata.register_get_or_create(stitch, round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
 
-    nuclei_detect = mdata.nuclei_detect_get_or_create(register,
-                                                      filter_size=1,
-                                                      gaussian_sigma=None,
-                                                      clip_sigma=(4, 4),
-                                                      hysteresis_sigma=(1, 3),
-                                                      fill_volume=216)
+    nucleus_detect = mdata.nucleus_detect_get_or_create(register,
+                                                        round_base=0,
+                                                        stain_base=0,
+                                                        filter_size=1,
+                                                        gaussian_sigma=None,
+                                                        clip_sigma=(4, 4),
+                                                        hysteresis_sigma=(1, 3),
+                                                        fill_volume=216)
 
-    nuclei_segment = mdata.nuclei_segment_get_or_create(nuclei_detect,
-                                                        maxima_method='region_max',
-                                                        maxima_footprint=7,
-                                                        connectivity=5)
+    nucleus_segment = mdata.nucleus_segment_get_or_create(nucleus_detect,
+                                                          maxima_method='region_max',
+                                                          maxima_footprint=7,
+                                                          watershed_connectivity=5)
 
-    cell_body_segment = mdata.cell_body_segment_get_or_create(nuclei_segment,
+    cell_body_segment = mdata.cell_body_segment_get_or_create(nucleus_segment,
                                                               footprint=ndimage.generate_binary_structure(3, 1),
                                                               iterations=2)
     dfs_analysis = mdata.analyze_get_or_create(cell_body_segment)

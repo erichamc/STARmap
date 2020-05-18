@@ -145,7 +145,7 @@ def _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution):
 
 
 def create_xarray(arr, rnd, encoding, resolution):
-    assert len(encoding) == arr.shape[0]
+    assert len(encoding) == arr.shape[0], 'Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[0])
     dims = ['channel', 'z', 'y', 'x']
     coords = {name: range(size) for name, size in zip(dims, arr.shape)}
     coords['encoding'] = ('channel', encoding)

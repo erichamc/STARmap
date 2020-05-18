@@ -16,6 +16,7 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 @pytest.fixture(name='raw_img')
 def raw_img_fixture():
+    """Produce a small 3d volume with a blob in each octant and at the center."""
     shape = (50, 50, 50)
     pos = [
         (12, 12, 12),
@@ -31,40 +32,46 @@ def raw_img_fixture():
     return artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
 
 
-@pytest.fixture(name='base')
-def base_fixture(raw_img):
-    data = ndimage.shift(raw_img, (-1, 2, 0))
-    coords = ['z', 'y', 'x']
-    coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
-    return xr.DataArray(da.from_array(data, chunks=(50, 25, 25)), coords=coords, name='counts')
-
-
 @pytest.fixture(name='vol')
 def vol_fixture(raw_img):
     """Test volume is of set of spheres, shifted slightly in each of 2 rounds x 2 channels."""
     data00 = raw_img
     data01 = ndimage.shift(data00, (2, 1, -1))
+    data0 = np.stack([data00, data01])
+    data0 = create_xarray(data0, 0, ['stain0', 'stain1'])
+
     data10 = ndimage.shift(data00, (1, 0, 1))
     data11 = ndimage.shift(data00, (0, -1, 1))
+    data12 = ndimage.shift(data00, (1, 2, 1))
+    data1 = np.stack([data10, data11, data12])
+    data1 = create_xarray(data1, 1, ['stain2', 'stain0', 'stain3'])
 
-    # Stack into shape of (round, channel, z, y, x)
-    data = np.stack([[data00, data01], [data10, data11]])
-
-    coords = ['round', 'channel', 'z', 'y', 'x']
-    coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
-    return xr.DataArray(da.from_array(data, chunks=(1, 1, 50, 25, 25)), coords=coords, name='counts')
+    return xr.concat([data0, data1], dim='volume').chunk(-1)
 
 
-def test_register(base, vol):
-    channels = {0: 1, 1: 0}
+def test_register(vol):
+    round_base = 0
+    stain_base = 'stain0'
     depth_xy = 3
     depth_z = 1
-    result = registration_lib.register(base, vol, channels, depth_xy, depth_z)
-    actual = result['registered'].fillna(0)
+    result, _, _ = registration_lib.register(vol, round_base, stain_base, depth_xy, depth_z)
+    actual = result.fillna(0)
 
-    # Expected that all 4 channels are shifted by the amount that aligns the shift in the base image
-    # to the channel used to align each round.
-    # (-3,  1,  1) = (-1,  2,  0) - ( 2,  1, -1)
-    # (-2,  2, -1) = (-1,  2,  0) - ( 0, -1,  1)
-    expected = np.stack([ndimage.shift(vol[0], (0, -3, 1, 1)), ndimage.shift(vol[1], (0, -2, 2, -1))])
-    np.testing.assert_allclose(actual, expected, atol=1e-7)
+    data0 = vol.sel(round=0)
+    data0 = expand_round(data0, 0)
+
+    data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
+    data1 = expand_round(data1, 1)
+
+    expected = xr.concat([data0, data1], dim='volume')
+    xr.testing.assert_allclose(actual, expected, atol=1e-7)
+
+
+def create_xarray(arr, rnd, stains):
+    data = xr.DataArray(arr, dims=['channel', 'z', 'y', 'x'], coords={'encoding': ('channel', stains)})
+    return expand_round(data, rnd)
+
+
+def expand_round(data, rnd):
+    data = data.expand_dims(round=[rnd])
+    return data.stack(volume=('round', 'channel')).transpose('volume', ...)

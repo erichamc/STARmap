@@ -21,10 +21,11 @@ def test_single_fov(tmp_path):
     raw_prefix = str(testdata / round_name)
     processed_dir = str(tmp_path / 'processed')
 
-    task = stitch_lib.stitch_round(raw_prefix, 1, processed_dir, algorithm='single_fov', fov=1)
+    stains = ['stain%i' % s for s in range(2)]
+    task = stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='single_fov', fov=1)
     dask.compute(task, scheduler='threads')
 
-    actual = storage.read(processed_dir)
+    actual = storage.read_array(processed_dir)
     assert actual.shape == (2, 55, 2048, 2048)
     check_metadata(actual)
 
@@ -41,10 +42,11 @@ def test_adjacent(tmp_path):
         [0, 7],
         [1, 6],
     ]])
-    task = stitch_lib.stitch_round(raw_prefix, 1, processed_dir, algorithm='adjacent', layout=layout)
+    stains = ['stain%i' % s for s in range(2)]
+    task = stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='adjacent', layout=layout)
     dask.compute(task, scheduler='threads')
 
-    actual = storage.read(processed_dir)
+    actual = storage.read_array(processed_dir)
     assert actual.shape == (2, 55, 4096, 4096)
     check_metadata(actual)
 
@@ -71,8 +73,10 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
     raw_prefix = dirname_raw / round_name
     processed_dir = str(tmp_path / 'processed')
 
+    stains = ['stain%i' % s for s in range(2)]
     result = stitch_lib.stitch_round(str(raw_prefix),
                                      rnd=1,
+                                     encoding=stains,
                                      processed_dir=processed_dir,
                                      algorithm='terastitch',
                                      stitch_channels_dct={'1': stitch_chn},
@@ -81,7 +85,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
                                      worker_tmp=str(tmp_path))
     dask.compute(result, scheduler='threads')
 
-    actual = storage.read(processed_dir)
+    actual = storage.read_array(processed_dir)
     assert actual.shape == expected_shape
     check_metadata(actual)
 

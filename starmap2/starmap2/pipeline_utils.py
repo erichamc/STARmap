@@ -88,27 +88,27 @@ class ScalarOrListFloatX100(TypeDecorator):
         return value
 
 
-class DepthType(TypeDecorator):
-    """SqlAlchemy column type which stores an integer or dict from x, y, and/or z to integer."""
+class ScalarOrListInt(TypeDecorator):
+    """SqlAlchemy column type which stores a float or a fixed size list of floats to 0.01 precision."""
     impl = ScalarListType(int)
+
+    def __init__(self, size, *args, **kwargs):
+        super(ScalarOrListInt, self).__init__(*args, **kwargs)
+        self.size = size
 
     def process_bind_param(self, value, dialect):
         if value is not None:
-            if isinstance(value, dict):
-                for dim in value:
-                    if dim not in ('z', 'y', 'x'):
-                        raise ValueError('Bad depth dim: %s' % dim)
-                value = [value.get(dim, 0) for dim in ('z', 'y', 'x')]
+            if isinstance(value, collections.Sequence):
+                if len(value) != self.size:
+                    raise ValueError('Expected sequence of size %d, got sequence: %s' % (self.size, value))
             else:
-                value = [value]
+                value = [int(value)]
         return value
 
     def process_result_value(self, value, dialect):
         if value is not None:
             if len(value) == 1:
                 value = value[0]
-            else:
-                value = {dim: dim_val for dim, dim_val in zip(('z', 'y', 'x'), value) if dim_val != 0}
         return value
 
 

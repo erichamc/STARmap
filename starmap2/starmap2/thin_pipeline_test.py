@@ -11,7 +11,7 @@ from starmap2 import thin_pipeline
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
-@pytest.fixture(scope='module', autouse=True)
+@pytest.fixture(autouse=True)
 def fixture_test_db(db_engine):
     """Creates a test database for each test case."""
     assert not database_exists(db_engine.url), 'Test database already exists.'

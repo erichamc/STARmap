@@ -21,10 +21,10 @@ def analyze(data, mask_nucleus, mask_cell_body):
 
         df_nuc['round'] = rnd
         df_nuc['channel'] = channel
-        #df_nuc['stain'] = stain
+        #df_nuc['encoding'] = stain
         df_cb['round'] = rnd
         df_cb['channel'] = channel
-        #df_cb['stain'] = stain
+        #df_cb['encoding'] = stain
 
         df_nucleus.append(df_nuc)
         df_cell_body.append(df_cb)
@@ -34,7 +34,7 @@ def analyze(data, mask_nucleus, mask_cell_body):
 
     ones = da.ones_like(mask_nucleus, dtype=np.int)
     df_nucleus_loc = stats(ones, mask_nucleus, desired_stats=['count', 'com'])
-    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count', 'com'])
+    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count'])
 
     df_nucleus.name = 'signal_nucleus'
     df_cell_body.name = 'signal_cell_body'
@@ -98,12 +98,11 @@ def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets):
 
     data = {'label': index}
 
-    if 'count' in desired_stats or 'sum' in desired_stats:
-        count, total = measurements._stats(image_chunk, labels_chunk, index)
-        if 'count' in desired_stats:
-            data['count'] = count
-        if 'sum' in desired_stats:
-            data['sum'] = total
+    count, total = measurements._stats(image_chunk, labels_chunk, index)
+    if 'count' in desired_stats:
+        data['count'] = count
+    if 'sum' in desired_stats or 'com' in desired_stats:
+        data['sum'] = total
 
     if 'com' in desired_stats:
         com = measurements.center_of_mass(image_chunk, labels_chunk, index)
