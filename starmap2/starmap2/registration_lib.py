@@ -8,30 +8,19 @@ from skimage import feature
 from starmap2 import registration_utils, utils
 
 
-def register_all(data, round_base, dapi_channels, depth_xy, upsample_factor=1):
-    data_dapi = data[round_base].sel(round=round_base, channel=dapi_channels[round_base])
-    data_reg = {}
-    for rnd, arr in data.items():
-        if rnd == round_base:
-            data_reg[rnd] = {'registered': arr}
-        else:
-            data_reg[rnd] = register(data_dapi, arr, dapi_channels, depth_xy, upsample_factor=upsample_factor)
-    return data_reg
-
-
-def register(base, data, round_channel_map, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
+def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
 
     Parameters
     ----------
-    base : xarray.DataArray of shape (z, y, x)
-        Base image against which to register channel `channel` of `data`
     data : xarray.DataArray of shape (round, channels, z, y, x)
         Data array to be registered.  All channels are shifted uniformly.
-    round_channel_map : Dictonary of int to int
-        Map from round number to the channel to use for registration of that round.
+    round_base : int
+        Round to register other data against.
+    stain_base : str
+        Name of the stain to use for registering rounds
     depth_xy : int
         Number of pixels each parallel block should share with its neighbors when applying shifts.
     depth_z : int
@@ -43,21 +32,36 @@ def register(base, data, round_channel_map, depth_xy, depth_z=0, shift_smooth=No
 
     Returns
     -------
-    registration_info : dict
-        Dictionary with string keys:
-            'registered': xarray.DataArray with same shape as `data`
-            'shifts_orig': array - see `calculate_shifts` for details on its contents
-            'shifts_smooth': array - shifts after smoothing spatially across dataset
+    registration_info : tuple of size 3
+        data_reg : xarray.DataArray with same shape as `data`
+        shifts_orig: array - see `calculate_shifts` for details on its contents
+        shifts_smooth: array - shifts_orig after smoothing spatially across dataset
     """
     data_registered_list = []
     shifts_orig_list = []
     shifts_smooth_list = []
 
-    for rnd in data.coords['round'].values:
-        data_rnd = data.sel(round=rnd)
-        channel = round_channel_map[rnd]
+    # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
+    # https://github.com/pydata/xarray/issues/2028
+    data_base = data.sel(round=round_base)
+    data_base = data_base.where(data_base.coords['encoding'] == stain_base, drop=True)
+    data_base = data_base.squeeze('channel')
+    # data_base = data.sel(round=round_base, encoding=stain_base)
 
-        shifts_orig = calculate_shifts(base, data_rnd.sel(channel=channel), upsample_factor)
+    # Is there a way to directly get the unique values of round?
+    for rnd in np.unique(data.coords['round'].values):
+        data_rnd = data.sel(round=rnd)
+
+        if rnd == round_base:
+            data_registered_list.append(data_rnd.expand_dims(round=[rnd]))
+            continue
+
+        # See same issue above
+        data_rnd_base = data_rnd.where(data_rnd.coords['encoding'] == stain_base, drop=True)
+        data_rnd_base = data_rnd_base.squeeze('channel')
+        # data_rnd_base = data_rnd.sel(stain=stain_base)
+
+        shifts_orig = calculate_shifts(data_base, data_rnd_base, upsample_factor)
         if shift_smooth:
             raise NotImplementedError('Have not implement shift smoothing in registration')
         else:
@@ -65,18 +69,21 @@ def register(base, data, round_channel_map, depth_xy, depth_z=0, shift_smooth=No
 
         # Select the 3-d vector of shifts, dropping the error and diffphase.
         shifts = shifts_smoothed.sel(shift=[0, 1, 2])
-
         data_registered = apply_shifts(data_rnd, shifts, depth_xy, depth_z)
 
-        shifts_orig_list.append(shifts_orig)
-        shifts_smooth_list.append(shifts_smoothed)
-        data_registered_list.append(data_registered)
+        shifts_orig_list.append(shifts_orig.expand_dims(round=[rnd]))
+        shifts_smooth_list.append(shifts_smoothed.expand_dims(round=[rnd]))
+        data_registered_list.append(data_registered.expand_dims(round=[rnd]))
 
-    return {
-        'registered': xr.concat(data_registered_list, dim='round'),
-        'shifts_orig': xr.concat(shifts_orig_list, dim='round'),
-        'shifts_smooth': xr.concat(shifts_smooth_list, dim='round'),
-    }
+    def finagle(objs):
+        objs = [o.stack(volume=('round', 'channel')).transpose('volume', ...) for o in objs]
+        return xr.concat(objs, dim='volume')
+
+    data_reg = finagle(data_registered_list)
+    shift_orig = xr.concat(shifts_orig_list, dim='round')
+    shift_smooth = xr.concat(shifts_smooth_list, dim='round')
+
+    return data_reg, shift_orig, shift_smooth
 
 
 def calculate_shifts(base, data, upsample_factor=1):

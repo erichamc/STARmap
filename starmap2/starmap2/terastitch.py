@@ -10,7 +10,6 @@ import dask.array as da
 from distributed.worker import logger
 import h5py
 import numpy as np
-import xarray as xr
 
 from . import cmd
 from . import io
@@ -22,17 +21,17 @@ from . import terastitcher_xml
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
-CHUNKS = {'channel': -1, 'z': 64, 'y': 512, 'x': 512}
 
 
 def stitch_round(raw_data_prefix,
                  rnd,
+                 encoding,
                  processed_dir,
                  stitch_channel,
+                 chunks,
                  threshold=0.6,
                  tiff_shape=(256, 2048, 2048),
                  num_threads=7,
-                 chunks=CHUNKS,
                  debug=False,
                  force_remote=False,
                  worker_tmp=None,
@@ -45,11 +44,15 @@ def stitch_round(raw_data_prefix,
         Prefix (including absolute directory) for a round of data from the microscope.
     rnd : int
         Round number to associate with this prefix
-    stitch_channel : int or 'all'
-        Channel to use for stitching, or 'all' to merge all available channels.
+    encoding : list of str
+        The encoding of each channel (e.g. names of nucleotides, dyes, stains)
     processed_dir: str
         Top-level directory to store processed data files.
-    quality_threshold : float between 0 and 1
+    stitch_channel : int or 'all'
+        Channel to use for stitching, or 'all' to merge all available channels.
+    chunks : dct from string to int
+        Chunking to use for each dimension while writing final zarr output
+    threshold : float between 0 and 1
         Terastitcher threshold level on the quality of the overlap calculations.  Multiple calculations are done
         per boundary, and those with threshold lower than this level are not used.
     tiff_shape : tuple of size 3
@@ -58,8 +61,6 @@ def stitch_round(raw_data_prefix,
         Number of threads terastitcher should use to stitch IMS files to TIFF files during
         final step of stitching.  This is a mostly I/O-bound operation, so this number should
         be low when using spinning disks to avoid read-write head thrashing.
-    chunks : dct from string to int
-        Chunking to use for each dimension while writing final zarr output
     debug : bool
         When true, do not delete data from remote workers.  Useful for remote development.
     force_remote : bool
@@ -85,7 +86,7 @@ def stitch_round(raw_data_prefix,
         stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
                                  worker_tmp, overwrite)
 
-    return stitcher.stitch(rnd, stitch_channel)
+    return stitcher.stitch(rnd, encoding, stitch_channel)
 
 
 class Stitcher:
@@ -103,10 +104,10 @@ class Stitcher:
         self.overwrite = overwrite
 
     @dask.delayed
-    def stitch(self, rnd, stitch_chn):
+    def stitch(self, rnd, encoding, stitch_chn):
         raise NotImplementedError
 
-    def stitch_common(self, data_prefix, dirname_solve, dirname_stitched_tiff, rnd, stitch_channel):
+    def stitch_common(self, data_prefix, dirname_solve, dirname_stitched_tiff, rnd, encoding, stitch_channel):
         """Common code for terastitcher solving an IMS dataset on local disk.
 
         Parameters
@@ -117,8 +118,10 @@ class Stitcher:
             Output directroy to store XML files from terastitcher solution.
         dirname_stitched_tiff : str
             Output directroy to store the TIFF files.
-        rnd :
+        rnd : int
             Round number
+        encoding : list of str
+            The encoding of each channel (e.g. names of nucleotides, dyes, stains)
         stitch_channel : int or 'all'
             Channel to use for tile cross-correlation, or 'all' to merge all available channels.
         """
@@ -224,9 +227,11 @@ class Stitcher:
         resolution, _, _, dtype, _ = raw_data.ims_metadata(data_prefix)
 
         arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
-        arr.attrs['resolution'] = resolution
-        arr.attrs['round'] = rnd
-        task = storage.write_stitch_round(arr, self.processed_dir, self.overwrite)
+        arr = raw_data.create_xarray(arr, rnd, encoding, resolution)
+        arr.attrs['stage'] = 'stitch'
+        arr = arr.chunk(self.chunks)
+        task = storage.write_array(arr, self.processed_dir, self.overwrite)
+
         logger.info('Writing out stitched tiff stacks to zarr array')
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
 
@@ -237,7 +242,8 @@ class LocalStitcher(Stitcher):
     def stitch(self, rnd, stitch_chn):
         dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve')
         dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff')
-        return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
+        return self.stitch_common(self.raw_data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, endcoding,
+                                  stitch_chn)
 
 
 class RemoteStitcher(Stitcher):
@@ -261,7 +267,8 @@ class RemoteStitcher(Stitcher):
             cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
 
             data_prefix = io.join(dirname_dataset, round_prefix)
-            result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, stitch_chn)
+            result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
+                                        stitch_chn)
 
             # Copy XML solution files (including intermediate results)  to remote destination.
             dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
@@ -329,6 +336,7 @@ def tiff_round(dirname, tiff_shape, dtype):
         The shape of tiff files.
     dtype : numpy dtype
         Type of data stored in tiff files.
+
     Returns
     -------
     data : xarray.DataArray with dims: 'channel', 'z', 'y', 'x'
@@ -372,10 +380,7 @@ def tiff_round(dirname, tiff_shape, dtype):
             y_arrays.append(da.concatenate(x_arrays, axis=2))
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
 
-    arr = da.stack(ch_arrays)
-    dims = ['channel', 'z', 'y', 'x']
-    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
-    return xr.DataArray(arr, coords=coords)
+    return da.stack(ch_arrays)
 
 
 def parse_res_dir(dirname):

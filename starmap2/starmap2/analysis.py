@@ -9,29 +9,39 @@ import pandas as pd
 from scipy.ndimage import measurements
 
 
-def analyze(data, mask_nucleus, mask_cell_body, dapi_channels, round_base=0):
-    # TODO: Avoid need to lookup `registered` throughout
-    data_dapi = data[round_base]['registered'].sel(round=round_base, channel=dapi_channels[round_base])
-
-    df_nucleus = stats(data_dapi, mask_nucleus, desired_stats=['count', 'sum', 'com'])
-    df_cell_body = stats(data_dapi, mask_cell_body, desired_stats=['count', 'sum'])
-
+def analyze(data, mask_nucleus, mask_cell_body):
     # TODO: This loop can likely be done via map_blocks.
-    df_stain = []
-    for rnd, arr in data.items():
-        arr = arr['registered']
-        for channel in arr.channel.values:
-            # Skip dapi channels
-            if dapi_channels[rnd] == channel:
-                continue
-            data_chn = arr.sel(round=rnd, channel=channel)
-            df_chn = stats(data_chn, mask_cell_body, desired_stats=['sum'])
-            df_chn['round'] = rnd
-            df_chn['channel'] = channel
-            df_stain.append(df_chn)
-    df_stain = dd.concat(df_stain)
+    df_nucleus = []
+    df_cell_body = []
 
-    return {'nucleus': df_nucleus, 'cell_body': df_cell_body, 'stain': df_stain}
+    for rnd, channel in data.volume.values:
+        data_volume = data.sel(round=rnd, channel=channel)
+        df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'])
+        df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'])
+
+        df_nuc['round'] = rnd
+        df_nuc['channel'] = channel
+        #df_nuc['stain'] = stain
+        df_cb['round'] = rnd
+        df_cb['channel'] = channel
+        #df_cb['stain'] = stain
+
+        df_nucleus.append(df_nuc)
+        df_cell_body.append(df_cb)
+
+    df_nucleus = dd.concat(df_nucleus)
+    df_cell_body = dd.concat(df_cell_body)
+
+    ones = da.ones_like(mask_nucleus, dtype=np.int)
+    df_nucleus_loc = stats(ones, mask_nucleus, desired_stats=['count', 'com'])
+    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count', 'com'])
+
+    df_nucleus.name = 'signal_nucleus'
+    df_cell_body.name = 'signal_cell_body'
+    df_nucleus_loc.name = 'stas_nucleus'
+    df_cell_body_loc.name = 'stats_cell_body'
+
+    return df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc
 
 
 def stats(image, labels, desired_stats=None):
@@ -55,6 +65,9 @@ def stats(image, labels, desired_stats=None):
     """
     image = da.asarray(image)
     labels = da.asarray(labels)
+    assert image.chunksize == labels.chunksize
+    assert image.shape == labels.shape
+
     if desired_stats is None:
         desired_stats = ['count', 'sum', 'com']
 

@@ -6,7 +6,6 @@ import pytest
 
 import dask
 import numpy as np
-import xarray as xr
 
 from . import storage
 from . import stitch_lib
@@ -19,14 +18,15 @@ def test_single_fov(tmp_path):
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 
     testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = testdata / round_name
-    processed_dir = tmp_path / 'processed'
+    raw_prefix = str(testdata / round_name)
+    processed_dir = str(tmp_path / 'processed')
 
-    task = stitch_lib.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='single_fov', fov=1)
+    task = stitch_lib.stitch_round(raw_prefix, 1, processed_dir, algorithm='single_fov', fov=1)
     dask.compute(task, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
+    actual = storage.read(processed_dir)
     assert actual.shape == (2, 55, 2048, 2048)
+    check_metadata(actual)
 
 
 def test_adjacent(tmp_path):
@@ -34,18 +34,19 @@ def test_adjacent(tmp_path):
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 
     testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = testdata / round_name
-    processed_dir = tmp_path / 'processed'
+    raw_prefix = str(testdata / round_name)
+    processed_dir = str(tmp_path / 'processed')
 
     layout = np.array([[
         [0, 7],
         [1, 6],
     ]])
-    task = stitch_lib.stitch_round(str(raw_prefix), 0, str(processed_dir), algorithm='adjacent', layout=layout)
+    task = stitch_lib.stitch_round(raw_prefix, 1, processed_dir, algorithm='adjacent', layout=layout)
     dask.compute(task, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
+    actual = storage.read(processed_dir)
     assert actual.shape == (2, 55, 4096, 4096)
+    check_metadata(actual)
 
 
 TERASTITCH_TEST_CASES = [
@@ -55,8 +56,8 @@ TERASTITCH_TEST_CASES = [
 ]
 
 
-# TODO: Remove this skip and give a custom mark that can be skipped based on command-line option instead.
-@pytest.mark.skip(reason='Very slow test')
+@pytest.mark.gpu
+@pytest.mark.slow
 @pytest.mark.parametrize('force_remote,stitch_chn,expected_shape', TERASTITCH_TEST_CASES)
 def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
     """Test terastitcher processing."""
@@ -68,17 +69,26 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
     dirname_raw = tmp_path / 'raw_data'
     shutil.copytree(testdata, dirname_raw)
     raw_prefix = dirname_raw / round_name
-    processed_dir = tmp_path / 'processed'
+    processed_dir = str(tmp_path / 'processed')
 
     result = stitch_lib.stitch_round(str(raw_prefix),
-                                     rnd=0,
-                                     processed_dir=str(processed_dir),
+                                     rnd=1,
+                                     processed_dir=processed_dir,
                                      algorithm='terastitch',
-                                     stitch_channels_dct={'0': stitch_chn},
+                                     stitch_channels_dct={'1': stitch_chn},
                                      debug=DEBUG,
                                      force_remote=force_remote,
                                      worker_tmp=str(tmp_path))
     dask.compute(result, scheduler='threads')
 
-    actual = xr.open_zarr(str(processed_dir / 'stitch'))[storage.DATA_NAME]
+    actual = storage.read(processed_dir)
     assert actual.shape == expected_shape
+    check_metadata(actual)
+
+
+def check_metadata(actual):
+    assert actual.name == 'image'
+    assert actual.dims == ('volume', 'z', 'y', 'x')
+    assert actual.attrs == {'stage': 'stitch', 'resolution': [1964, 301, 301]}
+    np.testing.assert_equal(actual.coords['round'].values, [1, 1])
+    np.testing.assert_equal(actual.coords['channel'].values, [0, 1])

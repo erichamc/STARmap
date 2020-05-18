@@ -10,39 +10,39 @@ import xarray as xr
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.
-def detect(arr, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume, depth):
+def detect(data, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume, depth_xy):
     """Applies preprocessing filters, threshold-based detection, and post-process hole-filling.
 
     Parameters
     ----------
-    arr : xarray.DataArray with dims (z, y, x)
-        Data to be processed for contiguous regions
+    data : xarray.DataArray of shape (round, channels, z, y, x)
+        Data array to be registered.  All channels are shifted uniformly.
     filter_size : scalar or sequence of size `data.ndim`
         Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
     gaussian_sigma : scalar or sequence of size `data.ndim`
         Gaussian filter sigma used for pre-processing.  If scalar, the same value is applied in all dimensions.
-    clip_sigma : tuple of size 2
+    clip_sigma : scalar tuple of size 2
         The (lower, upper) bounds, in terms of #sigma, of clipping used to determine local mean.
-    hysteresis_sigma : tuple of size 2
+    hysteresis_sigma : scalr tuple of size 2
         The (lower, upper) bounds, in terms of #sigma, used to apply a hysteresis thresholding.
-    fill_volume : scalar
+    fill_volume : integer
         The maximum volume, in pixels, of a contiguous hold that will be filled in post-processing.
-    depth : scalar or dictionary with keys in `arr.coords`
-        Depth of neighboring chunks used when doing thresholding and hole-filling.
+    depth_xy : integer
+        Depth of neighboring xy chunks used when doing thresholding and hole-filling.
     """
     required_dims = ('z', 'y', 'x')
-    assert arr.dims == required_dims, 'Array dims are %s' % (arr.dims, )
+    assert data.dims == required_dims, 'Array dims are %s' % (data.dims, )
 
-    result = arr.data.map_overlap(detect_chunk,
-                                  depth=depth,
-                                  dtype=arr.dtype,
-                                  boundary='reflect',
-                                  filter_size=filter_size,
-                                  gaussian_sigma=gaussian_sigma,
-                                  clip_sigma=clip_sigma,
-                                  hysteresis_sigma=hysteresis_sigma,
-                                  fill_volume=fill_volume)
-    return xr.DataArray(result, coords=arr.coords, name=arr.name, attrs=arr.attrs)
+    result = data.data.map_overlap(detect_chunk,
+                                   depth=(0, depth_xy, depth_xy),
+                                   dtype=np.bool,
+                                   boundary='reflect',
+                                   filter_size=filter_size,
+                                   gaussian_sigma=gaussian_sigma,
+                                   clip_sigma=clip_sigma,
+                                   hysteresis_sigma=hysteresis_sigma,
+                                   fill_volume=fill_volume)
+    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def detect_chunk(chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume):
@@ -63,6 +63,6 @@ def detect_chunk(chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigm
     data = filters.apply_hysteresis_threshold(data, hysteresis_lo, hysteresis_hi)
 
     if fill_volume is not None:
-        morphology.remove_small_holes(data, fill_volume, in_place=True)
+        data = morphology.remove_small_holes(data, fill_volume, in_place=True)
 
     return data

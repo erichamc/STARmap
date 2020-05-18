@@ -29,6 +29,7 @@ def fixture_mdata(db_session):
     return thin_pipeline.ThinMetadata(db_session)
 
 
+@pytest.mark.db
 def test_pipeline(mdata):
     prefixes = [
         '2020-02-14_20.33.39_20200214ofcthinretro',

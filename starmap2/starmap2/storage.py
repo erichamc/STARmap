@@ -19,17 +19,14 @@ import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
-import pandas as pd
 from skimage import transform
 import xarray as xr
-import zarr
 
 from starmap2 import io
 
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
 DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}
-DEFAULT_STITCH_CHUNKS = {'channel': -1, 'z': 64, 'y': 512, 'x': 512}  # No round chunking
 DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
 
@@ -49,102 +46,61 @@ class ProcessedDataPath:
         return io.join(self.data_dir, 'psf', psf_set)
 
 
-def read_stitch_round(path):
-    path = io.join(path, 'stitch')
-    return xr.open_zarr(path)[DATA_NAME]
-
-
-def read_stitch(paths):
-    data = {}
-    for group_name, group_paths in paths.items():
-        data[group_name] = [read_stitch_round(p) for p in group_paths]
+def read_stitch(paths, name='image'):
+    data = [read_array(p, name) for p in paths]
 
     # Trim all rounds to be the same size in zyx to create a uniform
     # volume.  This is needed, as each round's final stitched volume
     # may have a few pixels different size in each direction.
-    z_min = min(len(data_rnd.z) for data_grp in data.values() for data_rnd in data_grp)
-    y_min = min(len(data_rnd.y) for data_grp in data.values() for data_rnd in data_grp)
-    x_min = min(len(data_rnd.x) for data_grp in data.values() for data_rnd in data_grp)
+    z_min = min(len(data_rnd.z) for data_rnd in data)
+    y_min = min(len(data_rnd.y) for data_rnd in data)
+    x_min = min(len(data_rnd.x) for data_rnd in data)
     slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
-    data_dct = {}
-    for group_name, data_group in data.items():
-        data_group = [d[slices] for d in data_group]
-        round_list = [d.attrs['round'] for d in data_group]
-        round_dim = pd.Index(round_list, name='round')
-        data_group = xr.concat(data_group, dim=round_dim)
-        data_dct[group_name] = data_group
-    return data_dct
+    data = [d[slices] for d in data]
+    return xr.concat(data, dim='volume')
 
 
-def write2(objs, path, overwrite=False):
-    names = [obj.name for obj in objs]
-    if len(names) != len(set(names)):
-        raise StorageError('Trying to store objects with duplicate names: %s' % names)
-
-    if overwrite:
-        io.rmtree(path, ignore_errors=False)
-
-    tasks = []
+def write_array_all(objs, path, overwrite=False):
     for obj in objs:
-        obj_path = io.join(path, obj.name)
-        if isinstance(obj, xr.DataArray):
-            task = obj.reset_index('volume').to_dataset().to_zarr(obj_path, compute=False)
-        elif isinstance(obj, dd.DataFrame):
-            task = obj.to_parquet(obj_path, compute=False)
-        else:
-            raise StorageError('Writing not supported for type: %s' % type(obj))
-        tasks.append(task)
-    return tasks
+        write_array(obj, path, overwrite=overwrite)
 
 
-def read2(path, names=None):
-    if names is None:
-        names = io.listdir(path)
-    objs = []
-    for name in names:
-        obj_path = io.join(path, name)
-        try:
-            obj = xr.open_zarr(obj_path)
-            obj = obj[name]
-            obj = obj.reset_index({'volume': ('round', 'channel')})
-        except ValueError:
-            obj = dd.read_parquet(obj_path)
-        objs.append(obj)
-    return objs
+def write_array(obj, path, overwrite=False):
+    obj_path = io.join(path, obj.name)
+    if overwrite:
+        io.rmtree(obj_path, ignore_errors=True)
+    mode = 'w' if overwrite else ''
+    return obj.reset_index('volume').to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
 
-def write_stitch_round(arr, path, overwrite=False):
-    path = io.join(path, 'stitch')
-    arr = arr.chunk(DEFAULT_STITCH_CHUNKS)
-    mode = 'w' if overwrite else None
-    dataset = arr.to_dataset(name=DATA_NAME)
-    return dataset.to_zarr(path, mode=mode, compute=False)
+def write_df_all(objs, path, overwrite=False):
+    for obj in objs:
+        write_df(obj, path, overwrite=overwrite)
+
+
+def write_df(obj, path, overwrite=False):
+    obj_path = io.join(path, obj.name)
+    if overwrite:
+        io.rmtree(obj_path, ignore_errors=True)
+    return obj.to_parquet(obj_path, compute=False)
+
+
+def read_array(path, name='image'):
+    obj_path = io.join(path, name)
+    obj = xr.open_zarr(obj_path)
+    obj = obj[name]
+    return obj.set_index({'volume': ('round', 'channel')})
+
+
+def read_df(path, name='image'):
+    obj_path = io.join(path, name)
+    return dd.read_parquet(obj_path)
 
 
 def read_psfs(path):
     path = io.join(path, 'xarray')
     return xr.open_zarr(path)[DATA_NAME]
-
-
-def read(path):
-    data = {}
-    zstore = zarr.open(path)
-    for name, _ in zstore.groups():
-        dataset = xr.open_zarr(path, group=name)
-        data[name] = dataset[DATA_NAME]
-    return data
-
-
-def write(data, path, overwrite=False):
-    mode = 'w' if overwrite else None
-    tasks = {}
-    for group_name, group in data.items():
-        for item_name, item in group.items():
-            zarr_group = f'{group_name}/{item_name}'
-            dset = item.to_dataset(name=DATA_NAME)
-            tasks[zarr_group] = dset.to_zarr(path, mode=mode, group=zarr_group, compute=False)
-    return tasks
 
 
 def write_raw(arr, path, overwrite=False):

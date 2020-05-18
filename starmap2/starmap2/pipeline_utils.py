@@ -89,7 +89,7 @@ class ScalarOrListFloatX100(TypeDecorator):
 
 
 class DepthType(TypeDecorator):
-    """SqlAlchemy column type which stores scalar or dict from x, y, and/or z to scalarr."""
+    """SqlAlchemy column type which stores an integer or dict from x, y, and/or z to integer."""
     impl = ScalarListType(int)
 
     def process_bind_param(self, value, dialect):

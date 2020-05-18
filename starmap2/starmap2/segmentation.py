@@ -3,10 +3,10 @@
 import dask.array as da
 import mahotas
 import numpy as np
-from dask_image import ndmeasure
-from dask_image import ndfilters
+import xarray as xr
+from dask_image import ndfilters, ndmeasure
 from scipy import ndimage
-from skimage import segmentation
+from skimage import feature, segmentation
 
 
 # TODO: Add overalap regions to handle chunk boundaries properly.
@@ -25,28 +25,36 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity)
         into account.  See `mahotas.regmax`.
     footprint : scalar or boolean array with same dims as `data`
         Structuring element to define a local region during maxima finding.
-    watershed_connectivity : scalar or boolean array swith same dims as `data`
+    watershed_connectivity : scalar or boolean array with same dims as `data`
         Structuring element to define neighors during watershed.
     """
     if maxima_method not in ('region_max', 'local_max'):
         raise ValueError('Unknown maxima_method for segmentation: %s' % maxima_method)
 
+    data_arr = da.asarray(data)
+    mask_arr = da.asarray(mask)
+
     # Note that this is not one giant map_blocks. The label operation cannot be done fully independently
     # on each chunk - it has to be pulled out in the middle in order to coordinate labels across the entire image
     maxima = da.map_blocks(find_maxima_chunk,
-                           data,
-                           mask,
+                           data_arr,
+                           mask_arr,
                            method=maxima_method,
                            footprint=maxima_footprint,
                            dtype=np.bool)
     labelled_maxima, _ = ndmeasure.label(maxima, structure=np.ones([3] * len(data.shape)))
     segments = da.map_blocks(watershed_chunk,
-                             -data,
+                             -data_arr,
                              labelled_maxima,
                              mask,
                              connectivity=watershed_connectivity,
                              dtype=labelled_maxima.dtype)
-    return segments * mask
+    segments *= mask
+    if isinstance(data, xr.DataArray):
+        return xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+    if isinstance(data, np.ndarray):
+        return segments.compute()
+    return segments
 
 
 def find_maxima_chunk(chunk, mask, method, footprint):
@@ -56,8 +64,7 @@ def find_maxima_chunk(chunk, mask, method, footprint):
         maxima = mahotas.regmax(chunk, Bc=footprint)
         maxima = np.where(mask, maxima, 0)
     elif method == 'local_max':
-        raise NotImplementedError('Local max finding not implemented properly')
-        # maxima = feature.peak_local_max(chunk, indices=False, footprint=footprint, labels=mask)
+        maxima = feature.peak_local_max(chunk, indices=False, footprint=footprint, labels=mask)
     else:
         raise ValueError('Unknown maxima finding method: %s' % method)
     return maxima
@@ -81,12 +88,12 @@ def watershed_chunk(surface_chunk, markers_chunk, mask_chunk, connectivity):
     return segments
 
 
-def constant_dilation(labels, footprint, iterations=1):
+def constant_dilation(nucleus_labels, footprint, iterations=1):
     """Dilate a labelled nuclei image to determined the cell body.
 
     Parameters
     ----------
-    labels : n-d integer array
+    nucleus_labels : n-d integer array
         Labelled regions of detected nuclei
     footprint : boolean-like of same dimension as `labels`
         Small patch denoting region to dilated a pixel during each round of dilation.
@@ -95,10 +102,10 @@ def constant_dilation(labels, footprint, iterations=1):
 
     Returns
     -------
-    labels: array like `labels`
+    cell_body_labels: array like `nucleus_labels`
         Cell-bodies labelled as areas around nuclei regions.
     """
-    labels = da.asarray(labels)
+    labels = da.asarray(nucleus_labels)
 
     # Determine the nuclei mask from the original data.
     labels_mask = labels != 0
@@ -118,4 +125,14 @@ def constant_dilation(labels, footprint, iterations=1):
         labels = da.where(labels_max == labels_min, labels_max, labels_fall_back)
 
     # Zero out the regions of the original labels (nuclei), leaving only the cell body.
-    return da.where(labels_mask, 0, labels)
+    segments = da.where(labels_mask, 0, labels)
+
+    if isinstance(nucleus_labels, xr.DataArray):
+        return xr.DataArray(segments,
+                            dims=nucleus_labels.dims,
+                            coords=nucleus_labels.coords,
+                            name=nucleus_labels.name,
+                            attrs=nucleus_labels.attrs)
+    elif isinstance(nucleus_labels, np.ndarray):
+        return segments.compute()
+    return segments

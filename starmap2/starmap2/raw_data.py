@@ -103,7 +103,7 @@ def extract_layout(raw_data_path, round_name):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def read_round_adjacent(round_prefix, rnd, layout):
+def read_round_adjacent(round_prefix, rnd, encoding, layout):
     """Read IMS files for a single round, returning data and metadata.
 
     Returns:
@@ -116,15 +116,13 @@ def read_round_adjacent(round_prefix, rnd, layout):
 
     def read_one(fov):
         filename = round_prefix + f'_F{fov:0{fov_len}}.ims'
-        return _read_fov(filename, shape, num_channels, dtype, rnd, resolution)
+        return _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution)
 
     arr = da.block([[[read_one(fov) for fov in row] for row in col] for col in layout])
-    dims = ['channel', 'z', 'y', 'x']
-    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
-    return xr.DataArray(arr, coords=coords, attrs={'round': rnd, 'resolution': resolution})
+    return create_xarray(arr, rnd, encoding, resolution)
 
 
-def read_fov(round_prefix, rnd, fov):
+def read_fov(round_prefix, rnd, encoding, fov):
     """Read a single FOV into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
@@ -133,19 +131,27 @@ def read_fov(round_prefix, rnd, fov):
     resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
     fov_name = f'F{fov:0{fov_len}d}'
     filename = round_prefix + '_' + fov_name + '.ims'
-    return _read_fov(filename, shape, num_channels, dtype, rnd, resolution)
+    return _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution)
 
 
-def _read_fov(filename, shape, num_channels, dtype, rnd, resolution):
+def _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution):
     """Read a single IMS file into a dask.Array with dims (chn, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
     arr = da.stack([read_channel(filename, shape, chn, dtype) for chn in range(num_channels)])
+    return create_xarray(arr, rnd, encoding, resolution)
+
+
+def create_xarray(arr, rnd, encoding, resolution):
+    assert len(encoding) == arr.shape[0]
     dims = ['channel', 'z', 'y', 'x']
-    coords = [(name, range(size)) for name, size in zip(dims, arr.shape)]
-    return xr.DataArray(arr, coords=coords, attrs={'round': rnd, 'resolution': resolution})
+    coords = {name: range(size) for name, size in zip(dims, arr.shape)}
+    coords['encoding'] = ('channel', encoding)
+    arr = xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution, 'stage': 'raw'}, name='image')
+    arr = arr.expand_dims({'round': [rnd]})
+    return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
 
 
 def read_channel(filename, shape, channel, dtype):

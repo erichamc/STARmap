@@ -11,8 +11,15 @@ except KeyError:
     raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
 
 
+def default_path_prefix(ctx):
+    # If testing with sqlite at an absoluted, need to strip the leading slash. Otherwise,
+    # the path join will drop the DATA_PATH.
+    database = ctx.connection.engine.url.database.lstrip('/')
+    return io.join(DATA_PATH, database)
+
+
 class ProcessedMixin:
-    _path_prefix = Column(String(2048), default=lambda ctx: io.join(DATA_PATH, ctx.connection.engine.url.database))
+    _path_prefix = Column(String(2048), default=default_path_prefix)
 
     @property
     def path(self):
@@ -46,11 +53,8 @@ class ParamsMixin:
     def _param_cols(cls):
         return [col for col in cls.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')]
 
-    @property
-    def params(self):
+    def as_dict(self):
         dct = {}
         for col in self._param_cols():
-            val = getattr(self, col.name)
-            if val is not None:
-                dct[col.name] = val
+            dct[col.name] = getattr(self, col.name)
         return dct

@@ -59,6 +59,7 @@ def fixture_img(orig, psf):
     return wrap_xr(img, IMG_COORDS)
 
 
+@pytest.mark.gpu
 def test_preprocess_chunk(orig, psf, img):
     """Verify the processing of one single chunk of the dataset."""
     img = img[0:1, 0:1]
@@ -67,6 +68,7 @@ def test_preprocess_chunk(orig, psf, img):
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
+@pytest.mark.gpu
 def test_preprocess_chunk_tophat(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove
@@ -76,12 +78,14 @@ def test_preprocess_chunk_tophat(orig, psf, img):
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
+@pytest.mark.gpu
 def test_preprocess(orig, psf, img):
     """Verify the processing of a full dataset."""
     actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35, deconv_depth_psf_multiplier=1)
     np.testing.assert_allclose(actual, orig, atol=3)
 
 
+@pytest.mark.gpu
 def test_preprocess_tophat(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove

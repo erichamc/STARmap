@@ -6,7 +6,7 @@ from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
-from starmap2.pipeline_utils import ScalarOrListFloatX100, DepthType, NumpyArrayType
+from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType
 from starmap2.mixins import ParamsMixin, ProcessedMixin
 
 
@@ -124,6 +124,7 @@ class StitchRound(Base, ProcessedMixin):
 
 class RegisterParams(Base, ParamsMixin):
     round_base = Column(Integer, nullable=False)
+    stain_base = Column(String(256), nullable=False)
     upsample_factor = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
 
@@ -140,39 +141,42 @@ class Register(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
 
-class NucleiDetectParams(Base, ParamsMixin):
+class NucleusDetectParams(Base, ParamsMixin):
+    # TODO: Remove round_base and stain_base to a separate "extraction" stage.
+    round_base = Column(Integer, nullable=False)
+    stain_base = Column(String(256), nullable=False)
     filter_size = Column(ScalarOrListFloatX100(3))
     gaussian_sigma = Column(ScalarOrListFloatX100(3))
     clip_sigma = Column(ScalarOrListFloatX100(2))
     hysteresis_sigma = Column(ScalarOrListFloatX100(2))
     fill_volume = Column(Integer)
-    depth = Column(DepthType)
+    depth_xy = Column(Integer)
 
 
-class NucleiDetect(Base, ProcessedMixin):
+class NucleusDetect(Base, ProcessedMixin):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('nuclei_detect_params.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('nucleus_detect_params.id'), nullable=False)
 
-    register = relationship('Register', backref='nuclei_detects')
-    params = relationship('NucleiDetectParams', backref='nuclei_detects')
+    register = relationship('Register', backref='nucleus_detects')
+    params = relationship('NucleusDetectParams', backref='nucleus_detects')
 
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
 
 
-class NucleiSegmentParams(Base, ParamsMixin):
-    maxima_method = Column(String(64))
-    maxima_footprint = Column(JSONType)
-    connectivity = Column(JSONType)
+class NucleusSegmentParams(Base, ParamsMixin):
+    maxima_method = Column(String(256), nullable=False)
+    maxima_footprint = Column(JSONType, nullable=False)
+    watershed_connectivity = Column(JSONType, nullable=False)
 
 
-class NucleiSegment(Base, ProcessedMixin):
-    nuclei_detect_id = Column(Integer, ForeignKey('nuclei_detect.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('nuclei_segment_params.id'), nullable=False)
+class NucleusSegment(Base, ProcessedMixin):
+    nucleus_detect_id = Column(Integer, ForeignKey('nucleus_detect.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('nucleus_segment_params.id'), nullable=False)
 
-    nuclei_detect = relationship('NucleiDetect', backref='nuclei_segments')
-    params = relationship('NucleiSegmentParams', backref='nuclei_segments')
+    nucleus_detect = relationship('NucleusDetect', backref='nucleus_segments')
+    params = relationship('NucleusSegmentParams', backref='nucleus_segments')
 
-    __table_args__ = (UniqueConstraint('nuclei_detect_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('nucleus_detect_id', 'params_id'), )
 
 
 class CellBodySegmentParams(Base, ParamsMixin):
@@ -181,10 +185,24 @@ class CellBodySegmentParams(Base, ParamsMixin):
 
 
 class CellBodySegment(Base, ProcessedMixin):
-    nuclei_segment_id = Column(Integer, ForeignKey('nuclei_segment.id'), nullable=False)
+    nucleus_segment_id = Column(Integer, ForeignKey('nucleus_segment.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('cell_body_segment_params.id'), nullable=False)
 
-    nuclei_segment = relationship('NucleiSegment', backref='cell_body_segments')
+    nucleus_segment = relationship('NucleusSegment', backref='cell_body_segments')
     params = relationship('CellBodySegmentParams', backref='cell_body_segments')
 
-    __table_args__ = (UniqueConstraint('nuclei_segment_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('nucleus_segment_id', 'params_id'), )
+
+
+class AnalyzeParams(Base, ParamsMixin):
+    pass
+
+
+class Analyze(Base, ProcessedMixin):
+    cell_body_segment_id = Column(Integer, ForeignKey('cell_body_segment.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('analyze_params.id'), nullable=False)
+
+    cell_body_segment = relationship('CellBodySegment', backref='analyses')
+    params = relationship('AnalyzeParams', backref='analyses')
+
+    __table_args__ = (UniqueConstraint('cell_body_segment_id', 'params_id'), )
