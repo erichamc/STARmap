@@ -32,35 +32,32 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
     data = xr.concat([make_arr([data00, data01], 0), make_arr([data10, data11], 1)], dim='volume')
 
     round_base = 0
-    stain_base = 'DAPI'
-    dapi_channels = {0: 0, 1: 0}
-    depth_xy = 0
+    dapi_channel = 0
 
-    filter_size = 1
-    gaussian_sigma = None
-    clip_sigma = (4, 4)
-    hysteresis_sigma = (1, 4)
-    fill_volume = 6 * 6 * 6
-    depth = (2, 5, 5)
+    register_params = dict(round_base=round_base, stain_base='DAPI', depth_xy=0)
 
-    maxima_method = 'region_max'
-    nuclei_footprint = np.ones((4, 4, 4))
-    connectivity = 4
+    detect_params = dict(filter_size=1,
+                         gaussian_sigma=None,
+                         clip_sigma=(4, 4),
+                         hysteresis_sigma=(1, 4),
+                         fill_volume=6 * 6 * 6,
+                         depth=(2, 5, 5))
 
-    cell_body_footprint = np.ones((4, 4, 4))
-    iterations = 1
+    nucleus_segment_params = dict(maxima_method='region_max',
+                                  maxima_footprint=np.ones((4, 4, 4)),
+                                  watershed_connectivity=4)
 
-    data_dapi = data.sel(round=round_base, channel=dapi_channels[round_base])
+    cell_body_segment_params = dict(footprint=np.ones((4, 4, 4)), iterations=1)
 
-    data_detect = detection.detect(data_dapi, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume,
-                                   depth)
-    # TODO: Remove need for data_dapi.data
-    mask_nucleus = segmentation.segment(data_dapi.data, data_detect, maxima_method, nuclei_footprint, connectivity)
-    mask_cell_body = segmentation.constant_dilation(mask_nucleus, cell_body_footprint, iterations)
+    data_dapi = data.sel(round=round_base, channel=dapi_channel)
 
-    data_reg, _, _ = registration_lib.register(data, round_base, stain_base, depth_xy)
-    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = analysis.analyze(data_reg, mask_nucleus,
-                                                                                  mask_cell_body)
+    data_detect = detection.detect(data_dapi, **detect_params)
+    mask_nucleus = segmentation.segment(data_dapi, data_detect, **nucleus_segment_params)
+    mask_cell_body = segmentation.constant_dilation(mask_nucleus, **cell_body_segment_params)
+    data_reg, _, _ = registration_lib.register(data, **register_params)
+    results = analysis.analyze(data_reg, mask_nucleus, mask_cell_body)
+
+    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = results
 
     check_df(df_nucleus, [1, 1, 1, 1], {
         'round': [0, 0, 1, 1],

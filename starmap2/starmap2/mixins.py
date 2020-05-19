@@ -56,5 +56,7 @@ class ParamsMixin:
     def as_dict(self):
         dct = {}
         for col in self._param_cols():
-            dct[col.name] = getattr(self, col.name)
+            value = getattr(self, col.name)
+            if value is not None:
+                dct[col.name] = getattr(self, col.name)
         return dct

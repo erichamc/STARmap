@@ -11,25 +11,25 @@ import xarray as xr
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.
-def detect(data, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume, depth):
+def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian_sigma=None, fill_volume=None):
     """Applies preprocessing filters, threshold-based detection, and post-process hole-filling.
 
     Parameters
     ----------
     data : xarray.DataArray
         Data in which to detect blobs
-    filter_size : scalar or sequence of size `data.ndim`
-        Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
-    gaussian_sigma : scalar or sequence of size `data.ndim`
-        Gaussian filter sigma used for pre-processing.  If scalar, the same value is applied in all dimensions.
     clip_sigma : scalar tuple of size 2
         The (lower, upper) bounds, in terms of #sigma, of clipping used to determine local mean.
     hysteresis_sigma : scalr tuple of size 2
         The (lower, upper) bounds, in terms of #sigma, used to apply a hysteresis thresholding.
-    fill_volume : integer
-        The maximum volume, in pixels, of a contiguous hold that will be filled in post-processing.
     depth : integer or scalar tuple of size `data.ndim`
         Depth of neighboring xy chunks used when doing thresholding and hole-filling.
+    filter_size : scalar or sequence of size `data.ndim`
+        Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
+    gaussian_sigma : scalar or sequence of size `data.ndim`
+        Gaussian filter sigma used for pre-processing.  If scalar, the same value is applied in all dimensions.
+    fill_volume : integer
+        The maximum volume, in pixels, of a contiguous hold that will be filled in post-processing.
     """
     arr = da.asarray(data)
     result = arr.map_overlap(detect_chunk,

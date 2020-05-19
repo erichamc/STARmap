@@ -80,7 +80,22 @@ def stats(image, labels, desired_stats=None):
         result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets)
         results.append(result)
 
-    dask_df = dd.from_delayed(results).groupby('label').sum()
+    # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
+    # information is not specified, a single computation will be done (which could be expensive) at this point
+    # to infer the metadata.
+    columns = ['label']
+    int_types = ['label']
+    if 'count' in desired_stats:
+        columns.append('count')
+        int_types.append('count')
+    if 'sum' in desired_stats:
+        columns.append('sum')
+    if 'com' in desired_stats:
+        columns.append('sum')
+        columns.extend(['com_%d' % d for d in range(image.ndim)])
+    df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
+    df_meta = df_meta.astype({t: np.int64 for t in int_types})
+    dask_df = dd.from_delayed(results, meta=df_meta).groupby('label').sum()
 
     # Need to normalize to get actual center-of-mass columns.  The center-of-mass columns
     # returned by `stats_chunk` are weighted so that they can be combined across chunks

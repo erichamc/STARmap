@@ -158,6 +158,7 @@ def process_stitch_to_analyze(analyze, overwrite=False):
     tasks = []
 
     data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
+    tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
 
     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
     # https://github.com/pydata/xarray/issues/2028
@@ -172,8 +173,13 @@ def process_stitch_to_analyze(analyze, overwrite=False):
     del npars['round_base']
     del npars['stain_base']
     data_nuc_detect = detection.detect(data_dapi, **npars)
+    tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
+
     data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
+    tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
+
     data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
+    tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
 
     dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
     tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))

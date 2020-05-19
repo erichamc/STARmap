@@ -6,7 +6,7 @@ from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
-from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrListInt
+from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrTupleInt
 from starmap2.mixins import ParamsMixin, ProcessedMixin
 
 
@@ -150,7 +150,7 @@ class NucleusDetectParams(Base, ParamsMixin):
     clip_sigma = Column(ScalarOrListFloatX100(2))
     hysteresis_sigma = Column(ScalarOrListFloatX100(2))
     fill_volume = Column(Integer)
-    depth = Column(ScalarOrListInt(3))
+    depth = Column(ScalarOrTupleInt(3))
 
 
 class NucleusDetect(Base, ProcessedMixin):

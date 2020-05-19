@@ -66,7 +66,7 @@ class ScalarOrListFloatX100(TypeDecorator):
     impl = ScalarListType(int)
 
     def __init__(self, size, *args, **kwargs):
-        super(ScalarOrListFloatX100, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.size = size
 
     def process_bind_param(self, value, dialect):
@@ -88,12 +88,12 @@ class ScalarOrListFloatX100(TypeDecorator):
         return value
 
 
-class ScalarOrListInt(TypeDecorator):
+class ScalarOrTupleInt(TypeDecorator):
     """SqlAlchemy column type which stores a float or a fixed size list of floats to 0.01 precision."""
     impl = ScalarListType(int)
 
     def __init__(self, size, *args, **kwargs):
-        super(ScalarOrListInt, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
         self.size = size
 
     def process_bind_param(self, value, dialect):
@@ -109,6 +109,8 @@ class ScalarOrListInt(TypeDecorator):
         if value is not None:
             if len(value) == 1:
                 value = value[0]
+            else:
+                value = tuple(value)
         return value
 
 
