@@ -71,7 +71,7 @@ def write_array(obj, path, overwrite=False):
     if overwrite:
         io.rmtree(obj_path, ignore_errors=True)
     mode = 'w' if overwrite else None
-    if 'volume' in obj.coords:
+    if 'volume' in obj.dims:
         obj = obj.reset_index('volume')
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
@@ -92,7 +92,7 @@ def read_array(path, name='image'):
     obj_path = io.join(path, name)
     obj = xr.open_zarr(obj_path)
     obj = obj[name]
-    if 'round' in obj.dims and 'channel' in obj.dims:
+    if 'volume' in obj.dims:
         obj = obj.set_index({'volume': ('round', 'channel')})
     return obj
 
