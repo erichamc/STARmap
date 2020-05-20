@@ -4,14 +4,14 @@ import dask.array as da
 import mahotas
 import numpy as np
 import xarray as xr
-from dask_image import ndfilters, ndmeasure
+from dask_image import ndfilters
 from scipy import ndimage
 from skimage import feature, segmentation
 
+from starmap2 import utils
 
-# TODO: Add overalap regions to handle chunk boundaries properly.
-# TODO: Move to using xarray.
-def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity):
+
+def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity, depth=0):
     """Find and label maxima, and then run watershed to segment data within a detection mask.
 
     Parameters
@@ -27,29 +27,27 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity)
         Structuring element to define a local region during maxima finding.
     watershed_connectivity : scalar or boolean array with same dims as `data`
         Structuring element to define neighors during watershed.
+    depth : int or sequence of ints with size `data.ndim`
+        Number of pixels each parallel block should share with its neighbors when applying shifts.
     """
     if maxima_method not in ('region_max', 'local_max'):
         raise ValueError('Unknown maxima_method for segmentation: %s' % maxima_method)
 
     data_arr = da.asarray(data)
     mask_arr = da.asarray(mask)
+    assert data_arr.shape == mask_arr.shape
+    assert data_arr.chunks == mask_arr.chunks
 
-    # Note that this is not one giant map_blocks. The label operation cannot be done fully independently
-    # on each chunk - it has to be pulled out in the middle in order to coordinate labels across the entire image
-    maxima = da.map_blocks(find_maxima_chunk,
-                           data_arr,
-                           mask_arr,
-                           method=maxima_method,
-                           footprint=maxima_footprint,
-                           dtype=np.bool)
-    labelled_maxima, _ = ndmeasure.label(maxima, structure=np.ones([3] * len(data.shape)))
-    segments = da.map_blocks(watershed_chunk,
-                             -data_arr,
-                             labelled_maxima,
-                             mask,
-                             connectivity=watershed_connectivity,
-                             dtype=labelled_maxima.dtype)
-    segments *= mask
+    segments = utils.map_overlap_multi2(segment_chunk,
+                                        data_arr,
+                                        mask_arr,
+                                        depth,
+                                        boundary='reflect',
+                                        maxima_method=maxima_method,
+                                        maxima_footprint=maxima_footprint,
+                                        watershed_connectivity=watershed_connectivity,
+                                        dtype=np.int)
+
     if isinstance(data, xr.DataArray):
         return xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
     if isinstance(data, np.ndarray):
@@ -57,34 +55,29 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity)
     return segments
 
 
-def find_maxima_chunk(chunk, mask, method, footprint):
-    """Find local maxima for determining markers (seeds) for segmentation algorithm."""
-    if method == 'region_max':
+def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connectivity):
+    """Run watershed algorithm within mask after finding local maxima."""
+    if maxima_method == 'region_max':
         # Mahotas is slow since it is not fully local, and it is calculating outside of the mask.
-        maxima = mahotas.regmax(chunk, Bc=footprint)
+        maxima = mahotas.regmax(chunk, Bc=maxima_footprint)
         maxima = np.where(mask, maxima, 0)
-    elif method == 'local_max':
-        maxima = feature.peak_local_max(chunk, indices=False, footprint=footprint, labels=mask)
+    elif maxima_method == 'local_max':
+        maxima = feature.peak_local_max(chunk, indices=False, footprint=maxima_footprint, labels=mask)
     else:
-        raise ValueError('Unknown maxima finding method: %s' % method)
-    return maxima
+        raise ValueError('Unknown maxima finding method: %s' % maxima_method)
 
+    # TODO: Make this structure a parameter
+    labelled_maxima, _ = ndimage.label(maxima, structure=np.ones([3] * len(chunk.shape)))
 
-def watershed_chunk(surface_chunk, markers_chunk, mask_chunk, connectivity):
-    """Run watershed algorithm in parallel on each object found in a chunk.
-
-    Normal watershed algorithms run a single calculation over entire image.  This sparse
-    watershed is adapted to run over images with few connected, compact regions, instead running
-    a small calculation over each connected regions.
-    """
-    object_slices = ndimage.find_objects(mask_chunk)
-    segments = np.zeros_like(markers_chunk)
+    segments = np.zeros_like(labelled_maxima)
+    object_slices = ndimage.find_objects(mask)
     for oslice in object_slices:
-        shed = segmentation.watershed(surface_chunk[oslice],
-                                      markers=markers_chunk[oslice],
-                                      connectivity=connectivity,
-                                      mask=mask_chunk[oslice])
+        shed = segmentation.watershed(-chunk[oslice],
+                                      markers=labelled_maxima[oslice],
+                                      connectivity=watershed_connectivity,
+                                      mask=mask[oslice])
         segments[oslice] = shed
+    # segments *= mask
     return segments
 
 
