@@ -26,21 +26,36 @@ singleuser:
     tag: v1
     pullPolicy: Always
   extraEnv:
-    - name: DB_HOST
+    - name: STARMAP_DB_HOST
       valueFrom:
         secretKeyRef:
           name: STARMAP_PROD_DB
           key: db_host
-    - name: DB_USER
+    - name: STARMAP_DB_USER
       valueFrom:
         secretKeyRef:
           name: STARMAP_PROD_DB
           key: db_user
-    - name: DB_PASS
+    - name: STARMAP_DB_PASS
       valueFrom:
         secretKeyRef:
           name: STARMAP_PROD_DB
           key: db_pass
+    - name: STARMAP_PROCESSED_DATA_PATH
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_CLOUD_CONFIG
+          key: processed_data_path
+    - name: STARMAP_VIEWER_DATA_PATH
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_CLOUD_CONFIG
+          key: viewer_data_path
+    - name: STARMAP_VIEWER
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_CLOUD_CONFIG
+          key: viewer
 
 proxy:
   secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"

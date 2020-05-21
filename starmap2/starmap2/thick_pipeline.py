@@ -1,4 +1,5 @@
 """Metadata interface for thin section pipeline."""
+import os
 import json
 
 from starmap2 import analysis
@@ -159,23 +160,22 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
             return analyze
         return Analyze.create(self.sess, cell_body_segment=cell_body_segment, params=analyze_params)
 
-    def fov_viz_links(self, acq_name, viewer_url, path_sub=None):
-        query = self.sess.query(StitchParams, Stitch)
-        query = query.join(Stitch).join(Acquisition)
+    def fov_viz_links(self, acq_name, viewer_url=None, path_sub=None):
+        if viewer_url is None:
+            viewer_url = os.environ['STARMAP_VIEWER']
+        query = self.sess.query(Stitch).join(Acquisition)
         query = query.filter(Acquisition.name == acq_name)
-        query = query.filter(StitchParams.fov.isnot(None))
-        query = query.order_by(StitchParams.fov)
-        for stitch_params, stitch in query.all():
+        for stitch in query.all():
             for stitch_viz in stitch.vizes:
                 paths = []
                 for stitch_round_viz in stitch_viz.rounds:
-                    name = '%s-fov%s-rnd%s-dwnsmp%s' % (acq_name, stitch_params.fov, stitch_round_viz.rnd,
-                                                        stitch_viz.params.downsamples)
+                    name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_round_viz.rnd, stitch_viz.params.downsamples)
                     path = io.join(stitch_round_viz.path, str(stitch_round_viz.rnd))
                     for patt, repl in path_sub.items():
                         path = path.replace(patt, repl)
                     paths.append((name, path))
-                viewer.nb_display_link(viewer_url, paths, text=name)
+                text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
+                viewer.nb_display_link(viewer_url, paths, text=text)
 
 
 def process_stitch_round(stitch_round, overwrite=False):

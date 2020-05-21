@@ -10,7 +10,6 @@ For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, w
 """
 
 import json
-import logging
 import os
 import re
 
@@ -67,7 +66,7 @@ def write_array(obj, path, overwrite=False):
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            obj.coords[name] = obj.coords[name].compute(scheduler='threads')
+            obj.coords[name] = obj.coords[name].compute(scheduler='single-threaded')
 
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
@@ -95,7 +94,7 @@ def read_array(path, name='image'):
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            obj.coords[name] = obj.coords[name].compute(scheduler='threads')
+            obj.coords[name] = obj.coords[name].compute(scheduler='single-threaded')
 
     return obj
 

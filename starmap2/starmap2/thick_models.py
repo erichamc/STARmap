@@ -1,7 +1,6 @@
 """Database schema for thick pipline."""
 # pylint: disable=missing-class-docstring
 # pylint: disable=missing-function-docstring
-import logging
 
 import stringcase
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
@@ -9,6 +8,7 @@ from sqlalchemy.ext.declarative import as_declarative, declared_attr
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
+from starmap2 import pipeline_utils
 from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrTupleInt
 from starmap2.mixins import ParamsMixin, ProcessedMixin
 
@@ -39,6 +39,9 @@ class Base:
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
+    def as_dict(self):
+        return pipeline_utils.to_dict(self)
+
 
 Metadata = Base.metadata  # pylint: disable=no-member
 
@@ -49,6 +52,7 @@ class Acquisition(Base):
     barcode_map = Column(JSONType)
 
     rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', backref='acquisition')
+    stitches = relationship('Stitch')
 
     def get_round(self, rnd):
         for acq_round in self.rounds:  # Probably can do this as a query
@@ -70,6 +74,12 @@ class Acquisition(Base):
 
         return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
 
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self, skip_fields=['barcode_map'])
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        dct['stitches'] = [r.as_dict() for r in self.stitches]
+        return dct
+
 
 class AcquisitionRound(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
@@ -80,6 +90,11 @@ class AcquisitionRound(Base):
     channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
+
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self)
+        dct['channels'] = [c.as_dict() for c in self.channels]
+        return dct
 
 
 class AcquisitionChannel(Base):
@@ -95,7 +110,6 @@ class AcquisitionChannel(Base):
 class StitchParams(Base, ParamsMixin):
     algorithm = Column(String(32), nullable=False)
     fov = Column(Integer)
-    layout = Column(JSONType)
     stitch_channels_dct = Column(JSONType)
     tiff_shape = Column(JSONType)
     num_threads = Column(Integer)
@@ -109,10 +123,18 @@ class Stitch(Base):
     params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
 
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
-    acquisition = relationship('Acquisition', backref='stitches')
+    acquisition = relationship('Acquisition')
     params = relationship('StitchParams')
+    vizes = relationship('StitchViz')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
+
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self)
+        dct['params'] = self.params.as_dict()
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        dct['vizes'] = [v.as_dict() for v in self.vizes]
+        return dct
 
 
 class StitchRound(Base, ProcessedMixin):
@@ -133,11 +155,17 @@ class StitchViz(Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('stitch_viz_params.id'), nullable=False)
 
-    stitch = relationship('Stitch', backref='vizes')
+    stitch = relationship('Stitch')
     params = relationship('StitchVizParams')
     rounds = relationship('StitchRoundViz', order_by='StitchRoundViz.rnd')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self)
+        dct['params'] = self.params.as_dict()
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        return dct
 
 
 class StitchRoundViz(Base, ProcessedMixin):

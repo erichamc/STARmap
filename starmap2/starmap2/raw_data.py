@@ -33,13 +33,15 @@ class RawDataPath:
         """The directory name for a dataset."""
         return self.data_dir
 
-    def fname_schema(self, schema_name=None):
+    def fname_schema(self):
         """Filename of the dataset's file containing metadata about the rounds and encoding."""
         basename = io.basename(self.data_dir)
-        if schema_name:
-            basename += f'_{schema_name}'
-        basename += '_schema.json'
-        return io.join(self.data_dir, basename)
+        fname_pattern = f'{basename}_*_config.json'
+        pattern = io.join(self.data_dir, fname_pattern)
+        files = io.glob(pattern)
+        if len(files) != 1:
+            raise RawDataError('Could not locate config json with pattern %s' % pattern)
+        return files[0]
 
     def num_rounds(self):
         return len(self.round_names)
@@ -69,7 +71,7 @@ class RawDataPath:
         return self.round_prefix(round_name) + '.bat'
 
 
-def extract_layout(raw_data_path, round_name):
+def extract_layout(terastitcher_xml):
     """Return the layout of the fovs as a 3d numpy matrix, read from the XML metadata.
 
     StarMap datasets are imaged in a snake-like pattern and do not have any
@@ -80,8 +82,7 @@ def extract_layout(raw_data_path, round_name):
       [1, 4, 7, 10],
       [2, 3, 8,  9]]]
     """
-    fname = raw_data_path.fname_xml(round_name)
-    xml = io.fopen(fname, 'r').read()
+    xml = io.fopen(terastitcher_xml, 'r').read()
 
     root = ElementTree.fromstring(xml)
     dims = root.find('dimensions')
@@ -103,7 +104,7 @@ def extract_layout(raw_data_path, round_name):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def read_round_adjacent(round_prefix, rnd, encoding, layout):
+def read_round_adjacent(round_prefix, rnd, encoding, layout=None):
     """Read IMS files for a single round, returning data and metadata.
 
     Returns:
@@ -113,6 +114,9 @@ def read_round_adjacent(round_prefix, rnd, encoding, layout):
     # Read the metadata once and use _read_fov, rather than using read_fov which would open metadata
     # for each fov.
     resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
+
+    if layout is None:
+        layout = extract_layout(round_prefix + '.xml')
 
     def read_one(fov):
         filename = round_prefix + f'_F{fov:0{fov_len}}.ims'
