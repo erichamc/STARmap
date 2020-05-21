@@ -108,3 +108,6 @@ venv.bak/
 
 # Dask temp files
 dask-worker-space
+
+# Mac hidden files
+.DS_Store
