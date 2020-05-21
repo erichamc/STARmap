@@ -57,7 +57,7 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
 
     def stitch_get(self, acq, **params):
         stitch_params = StitchParams.get(self.sess, **params)
-        query = self.sess.query(Stitch).filter_by(acquisition_id=acq.id_, params_id=stitch_params.id_)
+        query = self.sess.query(Stitch).filter_by(acquisition=acq, params=stitch_params)
         return query.one()
 
     def stitch_get_or_create(self, acquisition, **params):

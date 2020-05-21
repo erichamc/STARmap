@@ -1,4 +1,4 @@
-"""Tests for pipeline_thin.py"""
+"""Tests for thick_pipeline_test.py"""
 
 import os
 
@@ -38,8 +38,14 @@ def test_pipeline(mdata):
         mdata.acquisition_round_add_prefix(acq, rnd, prefix)
 
     stitch = mdata.stitch_create(acq, algorithm='single_fov', fov=100)
-    for rnd in range(len(acq.rounds)):
-        mdata.stitch_round_create(stitch, rnd)
+    for rnd in range(len(prefixes)):
+        stitch_round = mdata.stitch_round_create(stitch, rnd)
+        assert stitch_round.rnd == rnd
+
+    stitch_viz = mdata.stitch_viz_create(stitch, downsamples=1)
+    for rnd in range(len(prefixes)):
+        stitch_round_viz = mdata.stitch_round_viz_create(stitch_viz, rnd)
+        assert stitch_round_viz.rnd == rnd
 
     register = mdata.register_get_or_create(stitch, round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
 

@@ -149,7 +149,7 @@ def create_xarray(arr, rnd, encoding, resolution):
     dims = ['channel', 'z', 'y', 'x']
     coords = {name: range(size) for name, size in zip(dims, arr.shape)}
     coords['encoding'] = ('channel', encoding)
-    arr = xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution, 'stage': 'raw'}, name='image')
+    arr = xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution}, name='image')
     arr = arr.expand_dims({'round': [rnd]})
     return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
 

@@ -1,4 +1,7 @@
 """Database schema for thick pipline."""
+# pylint: disable=missing-class-docstring
+# pylint: disable=missing-function-docstring
+import logging
 
 import stringcase
 from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
@@ -32,7 +35,7 @@ class Base:
     def get_by_id(cls, sess, id_):
         return sess.query(cls).get(id_)
 
-    id_ = Column('id', Integer, primary_key=True, autoincrement=True)
+    id = Column(Integer, primary_key=True, autoincrement=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
@@ -107,7 +110,7 @@ class Stitch(Base):
 
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
     acquisition = relationship('Acquisition', backref='stitches')
-    params = relationship('StitchParams', backref='stitches')
+    params = relationship('StitchParams')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
 
@@ -120,6 +123,32 @@ class StitchRound(Base, ProcessedMixin):
     acquisition_round = relationship('AcquisitionRound')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
+
+
+class StitchVizParams(Base, ParamsMixin):
+    downsamples = Column(Integer, unique=True)
+
+
+class StitchViz(Base):
+    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
+    params_id = Column(Integer, ForeignKey('stitch_viz_params.id'), nullable=False)
+
+    stitch = relationship('Stitch', backref='vizes')
+    params = relationship('StitchVizParams')
+    rounds = relationship('StitchRoundViz', order_by='StitchRoundViz.rnd')
+
+    __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+
+
+class StitchRoundViz(Base, ProcessedMixin):
+    stitch_viz_id = Column(Integer, ForeignKey('stitch_viz.id'), nullable=False)
+    stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
+    rnd = Column('round', Integer, nullable=False)
+
+    stitch_viz = relationship('StitchViz')
+    stitch_round = relationship('StitchRound')
+
+    __table_args__ = (UniqueConstraint('stitch_round_id', 'round'), )
 
 
 class RegisterParams(Base, ParamsMixin):

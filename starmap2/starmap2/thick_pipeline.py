@@ -10,6 +10,7 @@ from starmap2 import registration_lib
 from starmap2 import segmentation
 from starmap2 import stitch_lib
 from starmap2 import storage
+from starmap2 import viewer
 
 from starmap2 import pipeline_utils
 from starmap2.thick_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
@@ -61,9 +62,12 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
         self.sess.commit()
         return acq_round
 
+    def stitch_get_by_id(self, id_):
+        return Stitch.get_by_id(self.sess, id_)
+
     def stitch_get(self, acq, params):
         stitch_params = StitchParams.get(self.sess, **params)
-        query = self.sess.query(Stitch).filter_by(acquisition_id=acq.id_, params_id=stitch_params.id_)
+        query = self.sess.query(Stitch).filter_by(acquisition=acq, params=stitch_params)
         return query.one()
 
     def stitch_get_or_create(self, acquisition, **kwargs):
@@ -88,6 +92,29 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
             if acq_round.rnd == rnd:
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise ThickPipelineError('Cannot create stitch_round until acquisition_round has been created')
+
+    def stitch_viz_get_or_create(self, stitch, **kwargs):
+        stitch_viz_params = StitchVizParams.get_or_create(self.sess, **kwargs)
+        stitch_viz = self.sess.query(StitchViz).filter_by(stitch=stitch, params=stitch_viz_params).one_or_none()
+        if stitch_viz:
+            return stitch_viz
+        return StitchViz.create(self.sess, stitch=stitch, params=stitch_viz_params)
+
+    def stitch_viz_create(self, stitch, **kwargs):
+        viz_params = StitchVizParams.get_or_create(self.sess, **kwargs)
+        return StitchViz.create(self.sess, stitch=stitch, params=viz_params)
+
+    def stitch_round_viz_get_or_create(self, stitch_viz, rnd):
+        for stitch_viz_round in stitch_viz.rounds:
+            if stitch_viz_round.rnd == rnd:
+                return stitch_viz_round
+        return self.stitch_round_viz_create(stitch_viz, rnd)
+
+    def stitch_round_viz_create(self, stitch_viz, rnd):
+        for stitch_round in stitch_viz.stitch.rounds:
+            if stitch_round.rnd == rnd:
+                return StitchRoundViz.create(self.sess, stitch_viz=stitch_viz, stitch_round=stitch_round, rnd=rnd)
+        raise ThickPipelineError('Cannot create stitch_round_viz until stitch_round has been created')
 
     def register_get_or_create(self, stitch, **kwargs):
         register_params = RegisterParams.get_or_create(self.sess, **kwargs)
@@ -132,8 +159,26 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
             return analyze
         return Analyze.create(self.sess, cell_body_segment=cell_body_segment, params=analyze_params)
 
+    def fov_viz_links(self, acq_name, viewer_url, path_sub=None):
+        query = self.sess.query(StitchParams, Stitch)
+        query = query.join(Stitch).join(Acquisition)
+        query = query.filter(Acquisition.name == acq_name)
+        query = query.filter(StitchParams.fov.isnot(None))
+        query = query.order_by(StitchParams.fov)
+        for stitch_params, stitch in query.all():
+            for stitch_viz in stitch.vizes:
+                paths = []
+                for stitch_round_viz in stitch_viz.rounds:
+                    name = '%s-fov%s-rnd%s-dwnsmp%s' % (acq_name, stitch_params.fov, stitch_round_viz.rnd,
+                                                        stitch_viz.params.downsamples)
+                    path = io.join(stitch_round_viz.path, str(stitch_round_viz.rnd))
+                    for patt, repl in path_sub.items():
+                        path = path.replace(patt, repl)
+                    paths.append((name, path))
+                viewer.nb_display_link(viewer_url, paths, text=name)
 
-def stitch_round_run(stitch_round, overwrite=False):
+
+def process_stitch_round(stitch_round, overwrite=False):
     acq_round = stitch_round.acquisition_round
     rnd_prefix = acq_round.prefix
     encoding = [aqc_chn.encoding for aqc_chn in acq_round.channels]
@@ -143,6 +188,12 @@ def stitch_round_run(stitch_round, overwrite=False):
     params = stitch_round.stitch.params.as_dict()
 
     return stitch_lib.stitch_round(rnd_prefix, rnd, encoding, processed_dir, overwrite=overwrite, **params)
+
+
+def process_stitch_round_viz(stitch_round_viz, overwrite=False):
+    data = storage.read_array(stitch_round_viz.stitch_round.path)
+    params = stitch_round_viz.stitch_viz.params
+    return storage.write_cloud_volume(data, stitch_round_viz.path, overwrite=overwrite, **params.as_dict())
 
 
 def process_analyze(analyze, overwrite=False):

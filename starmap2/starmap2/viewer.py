@@ -32,11 +32,11 @@ def layout(path, name_prefix, rounds):
     return paths
 
 
-def nb_display_link(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX):
+def nb_display_link(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX, text='link'):
     """Display a link in an jupyter notebook."""
     from IPython.core.display import display, HTML  # pylint: disable=import-outside-toplevel
     url = get_url(viewer_url, data_paths, annotations, control_type)
-    display(HTML(f'<a href="{url}" target="_blank">link</a><br>'))
+    display(HTML(f'<a href="{url}" target="_blank">{text}</a><br>'))
 
 
 def get_url(viewer_url, data_paths, annotations=None, control_type=ControlType.MIN_MAX):

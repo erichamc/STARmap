@@ -30,8 +30,6 @@ DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
 DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}
 DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
-logger = logging.getLogger(__name__)
-
 
 class StorageError(Exception):
     """Error occurred while access dataset storage."""
@@ -63,15 +61,13 @@ def write_array(obj, path, overwrite=False):
     mode = 'w' if overwrite else None
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
     if 'volume' in obj.dims:
-        logger.warning('Removing `volume` multi-index during write of %s', obj_path)
         obj = obj.reset_index('volume')
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            logger.warning('Running dask compute for coordinate `%s` during write of %s', name, obj_path)
-            obj.coords[name] = obj.coords[name].compute()
+            obj.coords[name] = obj.coords[name].compute(scheduler='threads')
 
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
@@ -93,15 +89,13 @@ def read_array(path, name='image'):
     obj = obj[name]
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
     if 'volume' in obj.dims:
-        logger.warning('Adding `volume` metaindex during read of %s', obj_path)
         obj = obj.set_index({'volume': ('round', 'channel')})
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            logger.warning('Running dask compute for coordinate `%s` during read of %s', name, obj_path)
-            obj.coords[name] = obj.coords[name].compute()
+            obj.coords[name] = obj.coords[name].compute(scheduler='threads')
 
     return obj
 
@@ -120,10 +114,9 @@ def write_cloud_volume(data, path, downsamples=0, chunks=None, offset=0, dtype=n
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
     tasks = []
-    path = io.join(path, 'cv')
     for rnd in data.coords['round'].values:
-        path_rnd = io.join(path, f'R{rnd}')
-        counts = data[{'round': rnd}]
+        path_rnd = io.join(path, f'{rnd}')
+        counts = data.sel(round=rnd)
         tasks.append(_write_cloud_volume_round(counts, path_rnd, downsamples, chunks, offset, dtype, overwrite))
     return tasks
 
