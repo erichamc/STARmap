@@ -37,18 +37,6 @@ class StorageError(Exception):
     """Error occurred while access dataset storage."""
 
 
-class ProcessedDataPath:
-    def __init__(self, data_dir, dataset):
-        self.data_dir = data_dir
-        self.dataset = dataset
-
-    def stage(self, stage, key):
-        return io.join(self.data_dir, 'processed', self.dataset, stage, key)
-
-    def psf(self, psf_set):
-        return io.join(self.data_dir, 'psf', psf_set)
-
-
 def read_stitch(paths, name='image'):
     data = [read_array(p, name) for p in paths]
 
@@ -126,17 +114,6 @@ def read_df(path, name='image'):
 def read_psfs(path):
     path = io.join(path, 'xarray')
     return xr.open_zarr(path)[DATA_NAME]
-
-
-def write_raw(arr, path, overwrite=False):
-    mode = 'w' if overwrite else None
-    path = io.join(path, 'zarr')
-    return arr.to_dataset(name=DATA_NAME).to_zarr(path, mode=mode, compute=False)
-
-
-def read_raw(path):
-    path = io.join(path, 'zarr')
-    return da.from_zarr(path)[DATA_NAME]
 
 
 def write_cloud_volume(data, path, downsamples=0, chunks=None, offset=0, dtype=np.uint16, overwrite=False):
