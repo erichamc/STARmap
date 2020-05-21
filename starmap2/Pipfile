@@ -22,7 +22,7 @@ seaborn = "*"
 yapf = "*"
 
 [packages]
-starmap2 = {extras = ["mysql"], editable = true,path = "."}
+starmap2 = {extras = ["mysql", "gpu"], editable = true,path = "."}
 
 [requires]
 python_version = "3.7"

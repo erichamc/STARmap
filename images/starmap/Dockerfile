@@ -143,4 +143,4 @@ FROM starmap_dev AS starmap
 USER $USER_INSTALL
 
 COPY starmap2 /starmap2/
-RUN pip install /starmap2
+RUN pip install /starmap2[mysql,gpu]
