@@ -10,6 +10,7 @@ For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, w
 """
 
 import json
+import logging
 import os
 import re
 
@@ -28,6 +29,8 @@ ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
 DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 64, 'y': 512, 'x': 512}
 DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
+
+logger = logging.getLogger(__name__)
 
 
 class StorageError(Exception):
@@ -62,8 +65,7 @@ def read_stitch(paths, name='image'):
 
 
 def write_array_all(objs, path, overwrite=False):
-    for obj in objs:
-        write_array(obj, path, overwrite=overwrite)
+    return [write_array(obj, path, overwrite=overwrite) for obj in objs]
 
 
 def write_array(obj, path, overwrite=False):
@@ -71,14 +73,23 @@ def write_array(obj, path, overwrite=False):
     if overwrite:
         io.rmtree(obj_path, ignore_errors=True)
     mode = 'w' if overwrite else None
+    # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
     if 'volume' in obj.dims:
+        logger.warning('Removing `volume` multi-index during write of %s', obj_path)
         obj = obj.reset_index('volume')
+    # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
+    # https://github.com/pydata/xarray/issues/4084
+    for name, coord in obj.coords.items():
+        if isinstance(coord.data, da.Array):
+            # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
+            logger.warning('Running dask compute for coordinate `%s` during write of %s', name, obj_path)
+            obj.coords[name] = obj.coords[name].compute()
+
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
 
 def write_df_all(objs, path, overwrite=False):
-    for obj in objs:
-        write_df(obj, path, overwrite=overwrite)
+    return [write_df(obj, path, overwrite=overwrite) for obj in objs]
 
 
 def write_df(obj, path, overwrite=False):
@@ -92,8 +103,18 @@ def read_array(path, name='image'):
     obj_path = io.join(path, name)
     obj = xr.open_zarr(obj_path)
     obj = obj[name]
+    # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
     if 'volume' in obj.dims:
+        logger.warning('Adding `volume` metaindex during read of %s', obj_path)
         obj = obj.set_index({'volume': ('round', 'channel')})
+    # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
+    # https://github.com/pydata/xarray/issues/4084
+    for name, coord in obj.coords.items():
+        if isinstance(coord.data, da.Array):
+            # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
+            logger.warning('Running dask compute for coordinate `%s` during read of %s', name, obj_path)
+            obj.coords[name] = obj.coords[name].compute()
+
     return obj
 
 

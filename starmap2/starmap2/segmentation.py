@@ -49,9 +49,18 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
                                         dtype=np.int)
 
     if isinstance(data, xr.DataArray):
-        return xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+        segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+        if 'processing' not in segments.attrs:
+            segments.attrs['processing'] = []
+        segments.attrs['processing'].append({
+            'name': 'segment',
+            'maxima_method': maxima_method,
+            'maxima_footprint': np.array(maxima_footprint).tolist(),
+            'watershed_connectivity': np.array(watershed_connectivity).tolist(),
+            'depth': depth
+        })
     if isinstance(data, np.ndarray):
-        return segments.compute()
+        segments = segments.compute()
     return segments
 
 
@@ -77,7 +86,7 @@ def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connec
                                       connectivity=watershed_connectivity,
                                       mask=mask[oslice])
         segments[oslice] = shed
-    # segments *= mask
+    segments *= mask  # TODO: This may not be necessary.
     return segments
 
 
@@ -121,11 +130,18 @@ def constant_dilation(nucleus_labels, footprint, iterations=1):
     segments = da.where(labels_mask, 0, labels)
 
     if isinstance(nucleus_labels, xr.DataArray):
-        return xr.DataArray(segments,
-                            dims=nucleus_labels.dims,
-                            coords=nucleus_labels.coords,
-                            name=nucleus_labels.name,
-                            attrs=nucleus_labels.attrs)
+        segments = xr.DataArray(segments,
+                                dims=nucleus_labels.dims,
+                                coords=nucleus_labels.coords,
+                                name=nucleus_labels.name,
+                                attrs=nucleus_labels.attrs)
+        if 'processing' not in segments.attrs:
+            segments.attrs['processing'] = []
+        segments.attrs['processing'].append({
+            'name': 'constant_dilation',
+            'footprint': np.array(footprint).tolist(),
+            'iterations': iterations
+        })
     elif isinstance(nucleus_labels, np.ndarray):
-        return segments.compute()
+        segments = segments.compute()
     return segments

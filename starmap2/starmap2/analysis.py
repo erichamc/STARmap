@@ -38,7 +38,7 @@ def analyze(data, mask_nucleus, mask_cell_body):
 
     df_nucleus.name = 'signal_nucleus'
     df_cell_body.name = 'signal_cell_body'
-    df_nucleus_loc.name = 'stas_nucleus'
+    df_nucleus_loc.name = 'stats_nucleus'
     df_cell_body_loc.name = 'stats_cell_body'
 
     return df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc
@@ -91,7 +91,8 @@ def stats(image, labels, desired_stats=None):
     if 'sum' in desired_stats:
         columns.append('sum')
     if 'com' in desired_stats:
-        columns.append('sum')
+        if 'sum' not in columns:
+            columns.append('sum')
         columns.extend(['com_%d' % d for d in range(image.ndim)])
     df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
     df_meta = df_meta.astype({t: np.int64 for t in int_types})

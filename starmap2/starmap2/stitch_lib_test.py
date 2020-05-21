@@ -93,6 +93,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
 def check_metadata(actual):
     assert actual.name == 'image'
     assert actual.dims == ('volume', 'z', 'y', 'x')
-    assert actual.attrs == {'stage': 'stitch', 'resolution': [1964, 301, 301]}
+    assert actual.attrs['resolution'] == [1964, 301, 301]
+    assert actual.attrs['processing'][0]['name'] == 'stitch'
     np.testing.assert_equal(actual.coords['round'].values, [1, 1])
     np.testing.assert_equal(actual.coords['channel'].values, [0, 1])

@@ -79,11 +79,25 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=Non
         objs = [o.stack(volume=('round', 'channel')).transpose('volume', ...) for o in objs]
         return xr.concat(objs, dim='volume')
 
-    data_reg = finagle(data_registered_list)
-    shift_orig = xr.concat(shifts_orig_list, dim='round')
-    shift_smooth = xr.concat(shifts_smooth_list, dim='round')
+    data_reg_arr = finagle(data_registered_list)
+    shift_orig_arr = xr.concat(shifts_orig_list, dim='round')
+    shift_smooth_arr = xr.concat(shifts_smooth_list, dim='round')
 
-    return data_reg, shift_orig, shift_smooth
+    results = data_reg_arr, shift_orig_arr, shift_smooth_arr
+
+    for result in results:
+        if 'processing' not in result:
+            result.attrs['processing'] = []
+        result.attrs['processing'].append({
+            'name': 'register',
+            'round_base': round_base,
+            'stain_base': stain_base,
+            'depth_xy': depth_xy,
+            'depth_z': depth_z,
+            'shift_smooth': shift_smooth,
+            'upsample_factor': upsample_factor
+        })
+    return results
 
 
 def calculate_shifts(base, data, upsample_factor=1):

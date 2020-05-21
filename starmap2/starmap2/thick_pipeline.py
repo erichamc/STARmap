@@ -145,6 +145,22 @@ def stitch_round_run(stitch_round, overwrite=False):
     return stitch_lib.stitch_round(rnd_prefix, rnd, encoding, processed_dir, overwrite=overwrite, **params)
 
 
+def process_analyze(analyze, overwrite=False):
+    cell_body_segment = analyze.cell_body_segment
+    nucleus_segment = cell_body_segment.nucleus_segment
+    nucleus_detect = nucleus_segment.nucleus_detect
+    register = nucleus_detect.register
+
+    data_reg = storage.read_array(register.path)
+    data_nuc_seg = storage.read_array(nucleus_segment.path)
+    data_cell_body_seg = storage.read_array(cell_body_segment.path)
+
+    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
+    tasks = storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite)
+
+    return dfs_analysis, tasks
+
+
 def process_stitch_to_analyze(analyze, overwrite=False):
     cell_body_segment = analyze.cell_body_segment
     nucleus_segment = cell_body_segment.nucleus_segment

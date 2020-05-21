@@ -42,9 +42,20 @@ def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian
                              hysteresis_sigma=hysteresis_sigma,
                              fill_volume=fill_volume)
     if isinstance(data, xr.DataArray):
-        return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+        result = xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+        if 'processing' not in result.attrs:
+            result.attrs['processing'] = []
+        result.attrs['processing'].append({
+            'name': 'detect',
+            'clip_sigma': clip_sigma,
+            'hysteresis_sigma': hysteresis_sigma,
+            'depth': depth,
+            'filter_size': filter_size,
+            'gaussian_sigma': gaussian_sigma,
+            'fill_volume': fill_volume
+        })
     if isinstance(data, np.ndarray):
-        return result.compute()
+        result = result.compute()
     return result
 
 

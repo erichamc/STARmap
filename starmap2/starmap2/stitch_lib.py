@@ -29,7 +29,7 @@ def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
 def stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, fov, overwrite=False):
     arr = raw_data.read_fov(rnd_prefix, rnd, encoding, fov)
     arr = arr.chunk(CHUNKS)
-    arr.attrs['stage'] = 'stitch'
+    arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'single_fov', 'fov': fov}]
     return storage.write_array(arr, processed_dir, overwrite)
 
 
@@ -37,5 +37,5 @@ def stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, layout, over
     """Create dataset by abutting image tiles directly next to each other (no stitching)."""
     arr = raw_data.read_round_adjacent(rnd_prefix, rnd, encoding, layout)
     arr = arr.chunk(CHUNKS)
-    arr.attrs['stage'] = 'stitch'
+    arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'adjacent', 'layout': layout.tolist()}]
     return storage.write_array(arr, processed_dir, overwrite)

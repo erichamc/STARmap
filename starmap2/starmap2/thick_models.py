@@ -145,7 +145,7 @@ class NucleusDetectParams(Base, ParamsMixin):
     # TODO: Remove round_base and stain_base to a separate "extraction" stage.
     round_base = Column(Integer, nullable=False)
     stain_base = Column(String(256), nullable=False)
-    filter_size = Column(ScalarOrListFloatX100(3))
+    filter_size = Column(ScalarOrTupleInt(3))
     gaussian_sigma = Column(ScalarOrListFloatX100(3))
     clip_sigma = Column(ScalarOrListFloatX100(2))
     hysteresis_sigma = Column(ScalarOrListFloatX100(2))

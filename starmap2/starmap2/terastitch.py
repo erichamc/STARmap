@@ -228,7 +228,12 @@ class Stitcher:
 
         arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
         arr = raw_data.create_xarray(arr, rnd, encoding, resolution)
-        arr.attrs['stage'] = 'stitch'
+        arr.attrs['processing'] = [{
+            'name': 'stitch',
+            'algorithm': 'terastitch',
+            'stitch_channel': stitch_channel,
+            'threshold': self.threshold
+        }]
         arr = arr.chunk(self.chunks)
         task = storage.write_array(arr, self.processed_dir, self.overwrite)
 
