@@ -1,5 +1,17 @@
 # Cluster Setup
 
+## Cloud MySQL
+
+1. Create Google MySQL instance
+    - MySQL 5.7
+    - us-central-1c (same region as data)
+    - Whitelist ip addresses for public connection: Home/Farallon
+1. Add MySQL user
+    - Use command-line (creating from cloud console gives root priveleges)
+    - user 'starmap-prod' can create any database starting with 'prod'
+    - `CREATE USER 'starmap-prod'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
+    - ``GRANT ALL PRIVILEGES ON `prod\_%`.* TO 'starmap-prod'@'%';``
+
 ## Images
 
 ### Overview of Images
@@ -58,7 +70,14 @@ REPO=gcr.io/starmap-251322 docker-compose build starmap_worker starmap_notebook
 
 ## Cloud Cluster
 
-TODO
+```bash
+kubectl create secret generic STARMAP_PROD_DB \
+    --from-literal=db_host='<IP-ADDRESS>'
+kubectl create secret generic STARMAP_PROD_DB \
+    --from-literal=db_user='starmap-prod'
+kubectl create secret generic STARMAP_PROD_DB \
+    --from-literal=db_pass='<SECRET-PASSWORD>'
+```
 
 ## Local Cluster
 

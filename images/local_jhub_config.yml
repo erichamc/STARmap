@@ -27,17 +27,33 @@ singleuser:
     pullPolicy: Always
   storage:
     extraVolumes:
-    - name: data
-      hostPath:
-        path: /media
+      - name: data
+        hostPath:
+          path: /media
     extraVolumeMounts:
-    - mountPath: /media
-      name: data
+      - mountPath: /media
+        name: data
   # To launch on jhub with microk8s, see:
   # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1189#issuecomment-472601915
   # https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/security.html#audit-cloud-metadata-server-access
   cloudMetadata:
     enabled: true
+  extraEnv:
+    - name: DB_HOST
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_host
+    - name: DB_USER
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_user
+    - name: DB_PASS
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_pass
 
 proxy:
   secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"

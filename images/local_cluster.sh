@@ -5,6 +5,19 @@
 
 set -e
 
+if [ -z "$DB_HOST" ]; then
+      echo "\$DB_HOST is empty"
+      exit 1
+fi
+if [ -z "$DB_USER" ]; then
+      echo "\$DB_USER is empty"
+      exit 1
+fi
+if [ -z "$DB_PASS" ]; then
+      echo "\$DB_PASS is empty"
+      exit 1
+fi
+
 echo "Installing cluster"
 sudo snap install microk8s --classic --channel=1.18/stable
 sudo chown -f -R $USER ~/.kube
@@ -22,6 +35,13 @@ microk8s enable \
     metallb:10.64.140.43-10.64.140.49
 
 sleep 60
+
+echo
+echo "Adding secrets to the cluster"
+echo
+microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_host=$DB_HOST
+microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_user=$DB_USER
+microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_pass=$DB_PASS
 
 echo
 echo "Pushing worker (image 1 of 2)"

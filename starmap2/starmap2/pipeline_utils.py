@@ -12,8 +12,12 @@ from sqlalchemy_utils import create_database, database_exists, drop_database
 
 def _db_url(db_name, instance_url=None):
     if instance_url is None:
-        instance_url = os.environ['STARMAP_DB_URL']
-    return f'{instance_url}/{db_name}'
+        db_host = os.environ['DB_HOST']
+        db_user = os.environ['DB_USER']
+        db_pass = os.environ['DB_PASS']
+        db_port = os.enviorn.get('DB_PORT', 3306)
+        instance_url = f'{db_user}:{db_pass}@{db_host}'
+    return f'mysql+pymysql://{instance_url}/{db_name}'
 
 
 def recreate_db(metadata, db_name, instance_url=None):

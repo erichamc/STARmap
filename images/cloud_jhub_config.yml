@@ -1,0 +1,46 @@
+# TODO: Move secrets out of this file.
+
+hub:
+  extraConfig:
+    jupyterlab: |
+      c.Spawner.default_url = "/lab"
+  services:
+    dask-gateway:
+      # url will make jupyterhub configure its own proxy to route
+      # "/services/dask-gateway" to this destination.
+      # See:
+      # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
+      url: http://traefik-dask-gateway.starmap
+      # # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
+      # apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
+
+singleuser:
+  memory:
+    limit: 128G
+    guarantee: 16G
+  cpu:
+    limit: 32
+    guarantee: 4
+  image:
+    name: gcr.io/starmap-251322/starmap_notebook
+    tag: v1
+    pullPolicy: Always
+  extraEnv:
+    - name: DB_HOST
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_host
+    - name: DB_USER
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_user
+    - name: DB_PASS
+      valueFrom:
+        secretKeyRef:
+          name: STARMAP_PROD_DB
+          key: db_pass
+
+proxy:
+  secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"
