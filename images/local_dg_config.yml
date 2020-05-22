@@ -17,7 +17,7 @@ gateway:
   backend:
     image:
       name: localhost:32000/starmap_worker
-      tag: v1
+      tag: v0.0.1
       pullPolicy: Always
 
 

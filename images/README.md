@@ -55,21 +55,11 @@ The `localhost` repository is run inside microk8s, which allows testing on a loc
 
 ```bash
 # From top-level STARmap directory.
-REPO=localhost:32000 docker-compose build dask_gpu_worker dask_gpu_notebook
-REPO=localhost:32000 docker-compose build starmap_worker starmap_notebook
+docker tag gcr.io/starmap-251322/starmap_worker:vX.Y.Z localhost:32000/starmap_worker:vX.Y.Z
+docker tag gcr.io/starmap-251322/starmap_notebook:vX.Y.Z localhost:32000/starmap_notebook:vX.Y.Z
 ```
 
 ### Production / Cloud
-
-Production images contain all the necessary starmap code to run the pipelines as part of a Dask cluster.
-
-The `gcr.io` cluster is Google Container Registry, which allows easy use by Google VMs.
-
-```bash
-# From top-level STARmap directory.
-REPO=gcr.io/starmap-251322 docker-compose build dask_gpu_worker dask_gpu_notebook
-REPO=gcr.io/starmap-251322 docker-compose build starmap_worker starmap_notebook
-```
 
 ## Cloud Cluster
 

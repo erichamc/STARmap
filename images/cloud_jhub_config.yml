@@ -46,7 +46,7 @@ singleuser:
     guarantee: 2
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v1
+    tag: v0.0.1
     pullPolicy: Always
   extraEnv:
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data

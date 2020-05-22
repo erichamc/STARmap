@@ -23,7 +23,7 @@ singleuser:
     guarantee: 1
   image:
     name: localhost:32000/starmap_notebook
-    tag: v1
+    tag: v0.0.1
     pullPolicy: Always
   storage:
     extraVolumes:
