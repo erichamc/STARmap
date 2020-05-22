@@ -124,8 +124,12 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     mpi4py==3.0.3 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
+    pymysql==0.9.3 \
     scikit-image==0.16.2 \
     scipy==1.4.1 \
+    sqlalchemy==1.3.7 \
+    sqlalchemy-utils==0.36.5 \
+    stringcase==1.2.0 \
     tables==3.6.1 \
     tifffile==2020.2.16 \
     tornado==5.1.1 \
