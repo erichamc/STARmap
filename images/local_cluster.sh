@@ -5,14 +5,6 @@
 
 set -e
 
-if [ -z "$DB_HOST" ]; then
-      echo "\$DB_HOST is empty"
-      exit 1
-fi
-if [ -z "$DB_USER" ]; then
-      echo "\$DB_USER is empty"
-      exit 1
-fi
 if [ -z "$DB_PASS" ]; then
       echo "\$DB_PASS is empty"
       exit 1
@@ -26,22 +18,15 @@ microk8s status --wait-ready
 echo
 echo "Enabling microk8s add-ons"
 microk8s enable \
-    dashboard \
-    dns \
-    gpu \
-    helm3 \
-    registry \
-    storage \
-    metallb:10.64.140.43-10.64.140.49
+      dashboard \
+      dns \
+      gpu \
+      helm3 \
+      registry \
+      storage \
+      metallb:10.64.140.43-10.64.140.49
 
 sleep 60
-
-echo
-echo "Adding secrets to the cluster"
-echo
-microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_host=$DB_HOST
-microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_user=$DB_USER
-microk8s kubectl create secret generic STARMAP_PROD_DB --from-literal=db_pass=$DB_PASS
 
 echo
 echo "Pushing worker (image 1 of 2)"
@@ -54,11 +39,18 @@ docker push localhost:32000/starmap_notebook
 echo
 echo "Installing JupyterHub/Lab"
 microk8s kubectl create namespace jupyterhub
-microk8s helm3 upgrade --namespace jupyterhub --install jupyterhub jupyterhub/jupyterhub  --version 0.9.0 --values local_jhub_config.yml
+microk8s helm3 upgrade \
+      --namespace jupyterhub \
+      --install jupyterhub jupyterhub/jupyterhub  \
+      --version 0.9.0 \
+      --values local_jhub_config.yml \
+      --set-string proxy.secretToken=$(openssl rand -hex 32) \
+      --set-string "singleuser.extraEnv.STARMAP_DB_PASS=${DB_PASS}"
+
 echo
-echo "Installing Dask Gateway"
-microk8s kubectl create namespace dask-gateway
-microk8s helm3 upgrade --namespace dask-gateway --install dask-gateway dask-gateway/dask-gateway --version 0.7.1 --values local_dg_config.yml
+echo "Not installing Dask Gateway"
+#microk8s kubectl create namespace dask-gateway
+#microk8s helm3 upgrade --namespace dask-gateway --install dask-gateway dask-gateway/dask-gateway --version 0.7.1 --values local_dg_config.yml
 
 token=$(microk8s kubectl -n kube-system get secret | grep default-token | cut -d " " -f1)
 microk8s kubectl -n kube-system describe secret $token

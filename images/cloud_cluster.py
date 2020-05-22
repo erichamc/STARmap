@@ -1,0 +1,102 @@
+"""Startup the starmap cluster.
+
+Starts GKE node pools and installs drivers.
+"""
+import argparse
+import subprocess
+import time
+
+from google.cloud import container
+
+NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
+                    'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
+
+
+class GkeStartupError(Exception):
+    """Exception raised when cluster did start up."""
+
+
+def main(service_account_cred_file, user_nodes, project_id, zone, cluster_name):
+    """Startup GKE container cluster nodes, including nvidia drivers."""
+    node_pool_default = {
+        'name': 'default-pool',
+        'initial_node_count': 1,
+        'config': {
+            'machine_type': 'n1-highmem-4',
+            'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
+            'disk_size_gb': 50,
+        },
+    }
+
+    node_pool_user = {
+        'name': 'user-pool',
+        'initial_node_count': user_nodes,
+        'config': {
+            'machine_type': 'n1-highmem-32',
+            'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
+            'disk_size_gb': 50,
+            'labels': {
+                'hub.jupyter.org/node-purpose': 'user',
+            },
+            'taints': [{
+                'key': 'hub.jupyter.org/dedicated',
+                'value': 'user',
+                'effect': 'NO_SCHEDULE'
+            }],
+        },
+        'autoscaling': {
+            'enabled': True,
+            'min_node_count': 0,
+            'max_node_count': 10,
+        },
+    }
+
+    cluster = {
+        'name': cluster_name,
+        'node_pools': [node_pool_default, node_pool_user],
+    }
+
+    print('Creating cluster')
+    client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
+    # parent=f'/projects/{project_id}/locations/{zone}'
+    client.create_cluster(cluster, project_id=project_id, zone=zone)
+
+    for i in range(60):
+        if i:
+            time.sleep(10)
+            print('...waiting')
+        # name=f'/projects/{project_id}/locations/{zone}/clusters/{cluster_name}'
+        cluster = client.get_cluster(project_id=project_id, zone=zone, cluster_id=cluster_name)
+        if cluster.status == container.enums.Cluster.Status.RUNNING:
+            print('...created successfully')
+            break
+    else:
+        raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
+
+    print()
+    print('Installing nvidia drivers')
+    subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', cluster_name], check=True)
+    subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
+
+    print()
+    print('Cluster created')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+
+    parser.add_argument('--service_account_cred_file',
+                        type=str,
+                        help='Path to json file containing service account credentials.')
+
+    parser.add_argument('--user_nodes', type=int, default=1, help='Number of user nodes')
+
+    parser.add_argument('--project_id',
+                        default='starmap-251322',
+                        help='Google Cloud Project ID to run the cluster under')
+    parser.add_argument('--zone', default='us-central1-c', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--cluster_name', default='starmap', help='Name to give to new cluster')
+
+    args = parser.parse_args()  # pylint: disable=invalid-name
+
+    main(args.service_account_cred_file, args.user_nodes, args.project_id, args.zone, args.cluster_name)

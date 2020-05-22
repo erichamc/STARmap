@@ -11,6 +11,9 @@
     - user 'starmap-prod' can create any database starting with 'prod'
     - `CREATE USER 'starmap-prod'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
     - ``GRANT ALL PRIVILEGES ON `prod\_%`.* TO 'starmap-prod'@'%';``
+    - user 'starmap-dev' can create any database starting with 'dev'
+    - `CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
+    - ``GRANT ALL PRIVILEGES ON `dev\_%`.* TO 'starmap-dev'@'%';``
 
 ## Images
 
@@ -70,14 +73,49 @@ REPO=gcr.io/starmap-251322 docker-compose build starmap_worker starmap_notebook
 
 ## Cloud Cluster
 
+Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles, then do:
+
 ```bash
-kubectl create secret generic STARMAP_PROD_DB \
-    --from-literal=db_host='<IP-ADDRESS>'
-kubectl create secret generic STARMAP_PROD_DB \
-    --from-literal=db_user='starmap-prod'
-kubectl create secret generic STARMAP_PROD_DB \
-    --from-literal=db_pass='<SECRET-PASSWORD>'
+python cloud_cluster.py --service_account_cred_file=...
 ```
+
+Ignore the secret creation: it does not work to have secrets as env vars in jhub [(yet)](https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103)
+
+```bash
+##$ cat starmap_prod_db.txt
+##db_host=aaa.bbb.ccc.ddd
+##db_user=starmap-prod
+##db_pass=sekrit
+##kubectl create secret generic starmap-prod-db --from-env-file=starmap_prod_db.txt
+```
+
+```bash
+##$ cat starmap_cloud_config.txt
+##processed_data_path=gs://starmap-processing/data
+##viewer=http://35.188.6.163
+##kubectl create secret generic starmap-cloud-config --from-env-file=starmap_cloud_config.txt
+```
+
+Make sure to use helm version 3.
+
+```bash
+helm repo add jupyterhub https://jupyterhub.github.io/helm-chart/
+helm repo add dask-gateway https://dask.org/dask-gateway-helm-repo/
+helm repo update
+```
+
+```bash
+kubectl create namespace jupyterhub
+helm upgrade \
+    --namespace jupyterhub \
+    --install jupyterhub jupyterhub/jupyterhub  \
+    --version 0.9.0 \
+    --values cloud_jhub_config.yml \
+    --set-string proxy.secretToken=$(openssl rand -hex 32) \
+    --set-string auth.dummy.password=<hubpwd> \
+    --set-string "singleuser.extraEnv.STARMAP_DB_PASS=<dbpass>"
+```
+
 
 ## Local Cluster
 

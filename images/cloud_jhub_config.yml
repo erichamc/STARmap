@@ -12,50 +12,47 @@ hub:
       # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
       url: http://traefik-dask-gateway.starmap
       # # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
-      # apiToken: "be9445cb784009cdcf0e0b96421646a33df7ce6b30a5eb7142ba7b537c2e4e28"
+      # apiToken: "<token>"
+
+scheduling:
+  userScheduler:
+    enabled: true
+  podPriority:
+    enabled: true
+  userPlaceholder:
+    enabled: true
+    replicase: 1
+  userPods:
+    nodeAffinity:
+      matchNodePurpose: require
+
+cull:
+  enabled: true
+  timeout: 3600
+  every: 300
+
+auth:
+  type: dummy
+  whitelist:
+    users:
+      - croat
+      - richman
+      - deissero
 
 singleuser:
   memory:
-    limit: 128G
+    limit: 200G
     guarantee: 16G
   cpu:
-    limit: 32
-    guarantee: 4
+    limit: 28
+    guarantee: 2
   image:
     name: gcr.io/starmap-251322/starmap_notebook
     tag: v1
     pullPolicy: Always
   extraEnv:
-    - name: STARMAP_DB_HOST
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_PROD_DB
-          key: db_host
-    - name: STARMAP_DB_USER
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_PROD_DB
-          key: db_user
-    - name: STARMAP_DB_PASS
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_PROD_DB
-          key: db_pass
-    - name: STARMAP_PROCESSED_DATA_PATH
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_CLOUD_CONFIG
-          key: processed_data_path
-    - name: STARMAP_VIEWER_DATA_PATH
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_CLOUD_CONFIG
-          key: viewer_data_path
-    - name: STARMAP_VIEWER
-      valueFrom:
-        secretKeyRef:
-          name: STARMAP_CLOUD_CONFIG
-          key: viewer
-
-proxy:
-  secretToken: "9bf4933d711f6a811ec79d22576d0b0d3c6c2fb01b6ce9bb82f284f24ba1a861"
+    STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
+    STARMAP_VIEWER: http://35.188.6.163
+    STARMAP_DB_HOST: 35.192.164.89
+    STARMAP_DB_USER: starmap-prod
+    STARMAP_DB_PASS: sekrit
