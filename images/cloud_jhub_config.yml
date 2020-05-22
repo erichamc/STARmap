@@ -26,11 +26,6 @@ scheduling:
     nodeAffinity:
       matchNodePurpose: require
 
-cull:
-  enabled: true
-  timeout: 3600
-  every: 300
-
 auth:
   type: dummy
   whitelist:
@@ -38,6 +33,9 @@ auth:
       - croat
       - richman
       - deissero
+  admin:
+    users:
+      - croat
 
 singleuser:
   memory:
@@ -56,3 +54,14 @@ singleuser:
     STARMAP_DB_HOST: 35.192.164.89
     STARMAP_DB_USER: starmap-prod
     STARMAP_DB_PASS: sekrit
+  profileList:
+    - display_name: "cpu"
+      description: "Standard server with CPUs"
+      default: true
+    - display_name: "gpu - experimental"
+      description: "Server with GPU attached"
+      kubespawner_override:
+        extra_resource_guarantees:
+          nvidia.com/gpu: 1
+        extra_resource_limits:
+          nvidia.com/gpu: 1

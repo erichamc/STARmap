@@ -122,10 +122,11 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     imagecodecs==2020.2.18 \
     mahotas==1.4.9 \
     mpi4py==3.0.3 \
+    neuroglancer==2.6 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
     pymysql==0.9.3 \
-    scikit-image==0.16.2 \
+    scikit-image==0.17.2 \
     scipy==1.4.1 \
     sqlalchemy==1.3.7 \
     sqlalchemy-utils==0.36.5 \

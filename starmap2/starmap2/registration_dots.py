@@ -5,7 +5,7 @@ import numpy as np
 import xarray as xr
 # TODO: Use scipy.fft or cupy.fft?
 from numpy import fft
-from skimage import feature
+from skimage import registration
 
 from starmap2 import utils
 from starmap2 import registration_utils
@@ -166,7 +166,7 @@ def intrachannel_registration(data, rnd_base, upsample_factor):
 
     Returns
     -------
-    registration: xr.Dataset
+    registered: xr.Dataset
         Contains the shifts, error, and phase difference calculated for each round/channel in input data
     data_shifted: array with same shape as `data`
         Data after shifting for intrachannel offsets
@@ -181,7 +181,7 @@ def intrachannel_registration(data, rnd_base, upsample_factor):
         'diffphase': (('round', 'channel'), np.zeros((num_rounds, num_channels)))
     }
     coords = {'round': range(num_rounds), 'channel': range(num_channels), 'dim': range(num_dims)}
-    registration = xr.Dataset(data_vars=data_vars, coords=coords)
+    registered = xr.Dataset(data_vars=data_vars, coords=coords)
 
     data_shifted = np.empty_like(data)
 
@@ -193,17 +193,17 @@ def intrachannel_registration(data, rnd_base, upsample_factor):
                 data_shifted[rnd][chn] = data[rnd][chn]
             else:
                 data_fft = fft.fftn(data[rnd][chn])
-                reg_shift, error, diffphase = feature.register_translation(data_fft_base,
-                                                                           data_fft,
-                                                                           upsample_factor=upsample_factor,
-                                                                           space='fourier')
+                reg_shift, error, diffphase = registration.phase_cross_correlation(data_fft_base,
+                                                                                   data_fft,
+                                                                                   upsample_factor=upsample_factor,
+                                                                                   space='fourier')
                 data_shifted[rnd][chn] = registration_utils.nd_shift(data[rnd][chn], reg_shift, cval=np.nan)
             loc = {'round': rnd, 'channel': chn}
-            registration['shift'].loc[loc] = reg_shift  # pylint: disable=unsupported-assignment-operation
-            registration['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
-            registration['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
+            registered['shift'].loc[loc] = reg_shift  # pylint: disable=unsupported-assignment-operation
+            registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
+            registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
 
-    return registration, data_shifted
+    return registered, data_shifted
 
 
 def interchannel_registration(data_shifted, chn_base, upsample_factor):
@@ -220,7 +220,7 @@ def interchannel_registration(data_shifted, chn_base, upsample_factor):
 
     Returns
     -------
-    registration: xr.Dataset
+    registered: xr.Dataset
         Contains the shifts, error, and phase difference calculated for each channel in input data
     """
     data_shifted = data_shifted.max(axis=0)
@@ -234,7 +234,7 @@ def interchannel_registration(data_shifted, chn_base, upsample_factor):
         'diffphase': (('channel'), np.zeros((num_channels)))
     }
     coords = {'channel': range(num_channels), 'dim': range(num_dims)}
-    registration = xr.Dataset(data_vars=data_vars, coords=coords)
+    registered = xr.Dataset(data_vars=data_vars, coords=coords)
 
     # TODO: Is it possible to do all alignment in FFT space and re-use FFT results from chn_reg?
     data_fft_base = fft.fftn(data_shifted[chn_base])
@@ -243,15 +243,15 @@ def interchannel_registration(data_shifted, chn_base, upsample_factor):
             reg_shift, error, diffphase = np.zeros(3), np.nan, np.nan
         else:
             data_fft = fft.fftn(data_shifted[chn])
-            reg_shift, error, diffphase = feature.register_translation(data_fft_base,
-                                                                       data_fft,
-                                                                       upsample_factor=upsample_factor,
-                                                                       space='fourier')
+            reg_shift, error, diffphase = registration.phase_cross_correlation(data_fft_base,
+                                                                               data_fft,
+                                                                               upsample_factor=upsample_factor,
+                                                                               space='fourier')
             loc = {'channel': chn}
-            registration['shift'].loc[loc] = reg_shift  # pylint: disable=unsupported-assignment-operation
-            registration['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
-            registration['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
-    return registration
+            registered['shift'].loc[loc] = reg_shift  # pylint: disable=unsupported-assignment-operation
+            registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
+            registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
+    return registered
 
 
 def full_reg(ds_intra, ds_inter):

@@ -3,7 +3,7 @@
 import dask.array as da
 import numpy as np
 import xarray as xr
-from skimage import feature
+from skimage import registration
 
 from starmap2 import registration_utils, utils
 
@@ -136,7 +136,7 @@ def calculate_shifts(base, data, upsample_factor=1):
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
-    shift, error, diffphase = feature.register_translation(chunk_base, chunk, upsample_factor=upsample_factor)
+    shift, error, diffphase = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor)
     result = np.concatenate((shift, [error], [diffphase]))
     # Add  the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
     return np.expand_dims(result, (0, 1, 2))  # shape = (1, 1, 1, 5)

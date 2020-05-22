@@ -12,7 +12,7 @@ def normalize_schema(raw_schema, wavelengths_nm=[775, 617, 665, 617]):
 
     has_combinatorial = False
     for rnd in rounds:
-        if rnd['type'] == 'combinatorial':
+        if rnd['kind'] == 'combinatorial':
             has_combinatorial = True
             break
 
@@ -29,20 +29,20 @@ def encoding_from_schema(raw_schema, wavelengths_nm):
     for rnd in range(num_rounds):
         round_info = raw_schema['rounds'][str(rnd)]
 
-        schema_round = {'type': round_info['type'], 'channels': []}
+        schema_round = {'kind': round_info['type'], 'channels': []}
 
         for channel, channel_info in enumerate(round_info['encoding']):
-            channel_type = channel_info['type']
-            schema_channel = {'type': channel_type}
+            channel_kind = channel_info['type']
+            schema_channel = {'kind': channel_kind}
 
-            if channel_type == 'barcode':
+            if channel_kind == 'barcode':
                 schema_channel['wavelength_nm'] = wavelengths_nm[channel]
-            elif channel_type == 'gene':
+            elif channel_kind == 'gene':
                 schema_channel['encoding'] = channel_info['gene_name']
-            elif channel_type == 'stain':
+            elif channel_kind == 'stain':
                 schema_channel['encoding'] = channel_info['dye']
             else:
-                raise BarcodeError('Unknown channel type: %s' % channel_type)
+                raise BarcodeError('Unknown channel kind: %s' % channel_kind)
 
             schema_round['channels'].append(schema_channel)
         round_list.append(schema_round)

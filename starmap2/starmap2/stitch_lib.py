@@ -40,6 +40,6 @@ def stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, layout=None,
     arr.attrs['processing'] = [{
         'name': 'stitch',
         'algorithm': 'adjacent',
-        'layout': layout.tolist() if layout else None
+        'layout': layout.tolist() if layout is not None else None
     }]
     return storage.write_array(arr, processed_dir, overwrite)

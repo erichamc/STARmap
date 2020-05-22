@@ -34,11 +34,11 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
         acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
 
         for rnd, round_info in enumerate(schema['rounds']):
-            acq_round = AcquisitionRound(rnd=rnd, type_=round_info['type'])
+            acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
 
             for channel, channel_info in enumerate(round_info['channels']):
                 acq_channel = AcquisitionChannel(channel=channel,
-                                                 type_=channel_info['type'],
+                                                 kind=channel_info['kind'],
                                                  wavelength_nm=channel_info.get('wavelength_nm'),
                                                  encoding=channel_info.get('encoding'))
                 acq_round.channels.append(acq_channel)
@@ -56,7 +56,7 @@ class ThinMetadata(pipeline_utils.CommonMetadata):
         return acq_round
 
     def stitch_get(self, acq, **params):
-        stitch_params = StitchParams.get(self.sess, **params)
+        stitch_params = StitchParams.get_by_args(self.sess, **params)
         query = self.sess.query(Stitch).filter_by(acquisition=acq, params=stitch_params)
         return query.one()
 

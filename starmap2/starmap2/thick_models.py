@@ -2,15 +2,14 @@
 # pylint: disable=missing-class-docstring
 # pylint: disable=missing-function-docstring
 
-import stringcase
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, UniqueConstraint, func
-from sqlalchemy.ext.declarative import as_declarative, declared_attr
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
 from starmap2 import pipeline_utils
 from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrTupleInt
-from starmap2.mixins import ParamsMixin, ProcessedMixin
+from starmap2.mixins import BaseMixin, ParamsMixin, ProcessedMixin
 
 
 class ModelError(Exception):
@@ -18,29 +17,8 @@ class ModelError(Exception):
 
 
 @as_declarative()
-class Base:
+class Base(BaseMixin):
     """Common attributes, columns, and methods for all tables in schema."""
-    @declared_attr
-    def __tablename__(cls):  # pylint: disable=no-self-argument
-        return stringcase.snakecase(cls.__name__)  # pylint: disable=no-member
-
-    @classmethod
-    def create(cls, sess, **kwargs):
-        obj = cls(**kwargs)
-        sess.add(obj)
-        sess.commit()
-        return obj
-
-    @classmethod
-    def get_by_id(cls, sess, id_):
-        return sess.query(cls).get(id_)
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
-    created_at = Column(DateTime, default=func.now())
-    updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
-
-    def as_dict(self):
-        return pipeline_utils.to_dict(self)
 
 
 Metadata = Base.metadata  # pylint: disable=no-member
@@ -60,16 +38,16 @@ class Acquisition(Base):
                 return acq_round
         raise ModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
 
-    def channel_map(self, type_, encoding, require_all=False):
+    def channel_map(self, kind, encoding, require_all=False):
         def get_channel(acq_round):
             channel = None
             for acq_channel in acq_round.channels:
-                if acq_channel.type_ == type_ and acq_channel.encoding == encoding:
+                if acq_channel.kind == kind and acq_channel.encoding == encoding:
                     if channel is not None:
-                        raise ModelError('Found duplicate (%s, %s) in round: %s' % (type_, encoding, acq_round.round))
+                        raise ModelError('Found duplicate (%s, %s) in round: %s' % (kind, encoding, acq_round.round))
                     channel = acq_channel.channel
             if channel is None and require_all:
-                raise ModelError('Did not find (%s, %s) in round: %s' % (type_, encoding, acq_round.rnd))
+                raise ModelError('Did not find (%s, %s) in round: %s' % (kind, encoding, acq_round.rnd))
             return channel
 
         return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
@@ -85,7 +63,7 @@ class AcquisitionRound(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
     prefix = Column(String(256))
-    type_ = Column('type', String(64), nullable=False)
+    kind = Column(String(64), nullable=False)
 
     channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
 
@@ -100,7 +78,7 @@ class AcquisitionRound(Base):
 class AcquisitionChannel(Base):
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     channel = Column(Integer, nullable=False)
-    type_ = Column('type', String(64))
+    kind = Column(String(64))
     wavelength_nm = Column(Integer)
     encoding = Column(String(256))
 
