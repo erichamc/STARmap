@@ -1,0 +1,28 @@
+# StarMap worker and notebook images.  These are build by adding the StarMap
+# package and its dependencies on top of the docker-compose.dask_gpu.yml
+# services.
+#
+# How to use:
+# COMMIT=$(git rev-parse --short HEAD) DASK_GPU_V=vA.B.C docker-compose -f docker-compose.starmap.yml build starmap_worker starmap_notebook
+#
+# How to tag (substitute for MNOPQ and X.Y.Z):
+# docker tag gcr.io/starmap-251322/starmap_worker:MNOPQ gcr.io/starmap-251322/starmap_worker:vX.Y.Z
+# docker tag gcr.io/starmap-251322/starmap_notebook:MNOPQ gcr.io/starmap-251322/starmap_notebook:vX.Y.Z
+
+version: '3.7'
+services:
+  starmap_worker:
+    image: ${REPO:-gcr.io/starmap-251322}/starmap_worker:${COMMIT}
+    build:
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        - BASE_CONTAINER=${REPO:-gcr.io/starmap-251322}/dask_gpu_worker:v0.0.1
+      context: ./
+
+  starmap_notebook:
+    image: ${REPO:-gcr.io/starmap-251322}/starmap_notebook:${COMMIT}
+    build:
+      dockerfile: ./images/starmap/Dockerfile
+      args:
+        - BASE_CONTAINER=${REPO:-gcr.io/starmap-251322}/dask_gpu_notebook:v0.0.1
+      context: ./
