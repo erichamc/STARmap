@@ -85,6 +85,7 @@ RUN pip wheel \
     fast_upfirdn==0.2 \
     mahotas==1.4.9 \
     mpi4py==3.0.3 \
+    neuroglancer==2.6 \
     numcodecs==0.6.4 \
     git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
 
