@@ -3,7 +3,7 @@
 # services.
 #
 # How to use:
-# COMMIT=$(git rev-parse --short HEAD) DASK_GPU_V=vA.B.C docker-compose -f docker-compose.starmap.yml build starmap_worker starmap_notebook
+# COMMIT=$(git rev-parse --short HEAD) docker-compose -f docker-compose.starmap.yml build starmap_worker starmap_notebook
 #
 # How to tag (substitute for MNOPQ and X.Y.Z):
 # docker tag gcr.io/starmap-251322/starmap_worker:MNOPQ gcr.io/starmap-251322/starmap_worker:vX.Y.Z
