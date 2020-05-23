@@ -48,7 +48,16 @@ singleuser:
     name: gcr.io/starmap-251322/starmap_notebook
     tag: v0.0.1
     pullPolicy: Always
+  storage:
+    extraVolumes:
+      - name: google-cloud-key
+        secret:
+          secretName: starmap-prod-key
+    extraVolumeMounts:
+      - name: google-cloud-key
+        mountPath: /var/secrets/google
   extraEnv:
+    GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
     STARMAP_VIEWER: http://35.188.6.163
     STARMAP_DB_HOST: 10.122.144.3
