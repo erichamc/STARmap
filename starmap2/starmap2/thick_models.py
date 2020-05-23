@@ -29,8 +29,8 @@ class Acquisition(Base):
     path = Column(String(2048), nullable=False)
     barcode_map = Column(JSONType)
 
-    rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', backref='acquisition')
-    stitches = relationship('Stitch')
+    rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', cascade='all,delete,delete-orphan')
+    stitches = relationship('Stitch', cascade='all,delete,delete-orphan')
 
     def get_round(self, rnd):
         for acq_round in self.rounds:  # Probably can do this as a query
@@ -65,7 +65,9 @@ class AcquisitionRound(Base):
     prefix = Column(String(256))
     kind = Column(String(64), nullable=False)
 
-    channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
+    channels = relationship('AcquisitionChannel',
+                            order_by='AcquisitionChannel.channel',
+                            cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
 
@@ -100,10 +102,11 @@ class Stitch(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
 
-    rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
     acquisition = relationship('Acquisition')
+    rounds = relationship('StitchRound', order_by='StitchRound.rnd', cascade='all,delete,delete-orphan')
     params = relationship('StitchParams')
-    vizes = relationship('StitchViz')
+    vizes = relationship('StitchViz', cascade='all,delete,delete-orphan')
+    registers = relationship('Register', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
 
@@ -120,6 +123,7 @@ class StitchRound(ProcessedMixin, Base):
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
+    stitch = relationship('Stitch')
     acquisition_round = relationship('AcquisitionRound')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
@@ -135,7 +139,7 @@ class StitchViz(Base):
 
     stitch = relationship('Stitch')
     params = relationship('StitchVizParams')
-    rounds = relationship('StitchRoundViz', order_by='StitchRoundViz.rnd')
+    rounds = relationship('StitchVizRound', order_by='StitchVizRound.rnd', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
@@ -146,7 +150,7 @@ class StitchViz(Base):
         return dct
 
 
-class StitchRoundViz(ProcessedMixin, Base):
+class StitchVizRound(ProcessedMixin, Base):
     stitch_viz_id = Column(Integer, ForeignKey('stitch_viz.id'), nullable=False)
     stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
@@ -170,8 +174,9 @@ class Register(ProcessedMixin, Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
 
-    stitch = relationship('Stitch', backref='registers')
-    params = relationship('RegisterParams', backref='registers')
+    stitch = relationship('Stitch')
+    params = relationship('RegisterParams')
+    nucleus_detects = relationship('NucleusDetect', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
@@ -192,8 +197,9 @@ class NucleusDetect(ProcessedMixin, Base):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('nucleus_detect_params.id'), nullable=False)
 
-    register = relationship('Register', backref='nucleus_detects')
-    params = relationship('NucleusDetectParams', backref='nucleus_detects')
+    register = relationship('Register')
+    params = relationship('NucleusDetectParams')
+    nucleus_segments = relationship('NucleusSegment', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
 
@@ -208,8 +214,9 @@ class NucleusSegment(ProcessedMixin, Base):
     nucleus_detect_id = Column(Integer, ForeignKey('nucleus_detect.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('nucleus_segment_params.id'), nullable=False)
 
-    nucleus_detect = relationship('NucleusDetect', backref='nucleus_segments')
-    params = relationship('NucleusSegmentParams', backref='nucleus_segments')
+    nucleus_detect = relationship('NucleusDetect')
+    params = relationship('NucleusSegmentParams')
+    cell_body_segments = relationship('CellBodySegment', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('nucleus_detect_id', 'params_id'), )
 
@@ -223,8 +230,9 @@ class CellBodySegment(ProcessedMixin, Base):
     nucleus_segment_id = Column(Integer, ForeignKey('nucleus_segment.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('cell_body_segment_params.id'), nullable=False)
 
-    nucleus_segment = relationship('NucleusSegment', backref='cell_body_segments')
-    params = relationship('CellBodySegmentParams', backref='cell_body_segments')
+    nucleus_segment = relationship('NucleusSegment')
+    params = relationship('CellBodySegmentParams')
+    analyses = relationship('Analyze', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('nucleus_segment_id', 'params_id'), )
 
@@ -237,7 +245,7 @@ class Analyze(ProcessedMixin, Base):
     cell_body_segment_id = Column(Integer, ForeignKey('cell_body_segment.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('analyze_params.id'), nullable=False)
 
-    cell_body_segment = relationship('CellBodySegment', backref='analyses')
-    params = relationship('AnalyzeParams', backref='analyses')
+    cell_body_segment = relationship('CellBodySegment')
+    params = relationship('AnalyzeParams')
 
     __table_args__ = (UniqueConstraint('cell_body_segment_id', 'params_id'), )

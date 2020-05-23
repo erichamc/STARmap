@@ -26,12 +26,8 @@ def recreate_db(db_name, instance_url=None):
 
 
 class ThickMetadata(pipeline_utils.CommonMetadata):
-    def acquisition_get(self, name):
-        return self.sess.query(Acquisition).filter_by(name=name).one()
-
-    def acquisition_list(self):
-        acq_list = self.sess.query(Acquisition).all()
-        return [pipeline_utils.to_dict(acq, skip_fields=['barcode_map']) for acq in acq_list]
+    def acquisition_get(self, id_):
+        return self.sess.query(Acquisition).get(id_)
 
     def acquisition_create(self, name, dirname):
         raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
@@ -63,30 +59,12 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
         self.sess.commit()
         return acq_round
 
-    def stitch_get_by_id(self, id_):
+    def stitch_get(self, id_):
         return Stitch.get_by_id(self.sess, id_)
-
-    def stitch_get(self, acq, params):
-        stitch_params = StitchParams.get_by_args(self.sess, **params)
-        query = self.sess.query(Stitch).filter_by(acquisition=acq, params=stitch_params)
-        return query.one()
-
-    def stitch_get_or_create(self, acquisition, **kwargs):
-        stitch_params = StitchParams.get_or_create(self.sess, **kwargs)
-        stitch = self.sess.query(Stitch).filter_by(acquisition=acquisition, params=stitch_params).one_or_none()
-        if stitch:
-            return stitch
-        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
 
     def stitch_create(self, acquisition, **kwargs):
         stitch_params = StitchParams.get_or_create(self.sess, **kwargs)
         return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
-
-    def stitch_round_get_or_create(self, stitch, rnd):
-        for stitch_round in stitch.rounds:
-            if stitch_round.rnd == rnd:
-                return stitch_round
-        return self.stitch_round_create(stitch, rnd)
 
     def stitch_round_create(self, stitch, rnd):
         for acq_round in stitch.acquisition.rounds:
@@ -94,34 +72,26 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
                 return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
         raise ThickPipelineError('Cannot create stitch_round until acquisition_round has been created')
 
-    def stitch_viz_get_or_create(self, stitch, **kwargs):
-        stitch_viz_params = StitchVizParams.get_or_create(self.sess, **kwargs)
-        stitch_viz = self.sess.query(StitchViz).filter_by(stitch=stitch, params=stitch_viz_params).one_or_none()
-        if stitch_viz:
-            return stitch_viz
-        return StitchViz.create(self.sess, stitch=stitch, params=stitch_viz_params)
+    def stitch_viz_get(self, id_):
+        return StitchViz.get_by_id(self.sess, id_)
 
     def stitch_viz_create(self, stitch, **kwargs):
         viz_params = StitchVizParams.get_or_create(self.sess, **kwargs)
         return StitchViz.create(self.sess, stitch=stitch, params=viz_params)
 
-    def stitch_round_viz_get_or_create(self, stitch_viz, rnd):
-        for stitch_viz_round in stitch_viz.rounds:
-            if stitch_viz_round.rnd == rnd:
-                return stitch_viz_round
-        return self.stitch_round_viz_create(stitch_viz, rnd)
+    def stitch_viz_delete(self, stitch_viz_id):
+        stitch_viz = self.sess.query(StitchViz).get(stitch_viz_id)
+        self.sess.delete(stitch_viz)
+        self.sess.commit()
 
-    def stitch_round_viz_create(self, stitch_viz, rnd):
+    def stitch_viz_round_create(self, stitch_viz, rnd):
         for stitch_round in stitch_viz.stitch.rounds:
             if stitch_round.rnd == rnd:
-                return StitchRoundViz.create(self.sess, stitch_viz=stitch_viz, stitch_round=stitch_round, rnd=rnd)
-        raise ThickPipelineError('Cannot create stitch_round_viz until stitch_round has been created')
+                return StitchVizRound.create(self.sess, stitch_viz=stitch_viz, stitch_round=stitch_round, rnd=rnd)
+        raise ThickPipelineError('Cannot create stitch_viz_round until stitch_round has been created')
 
-    def register_get_or_create(self, stitch, **kwargs):
+    def register_create(self, stitch, **kwargs):
         register_params = RegisterParams.get_or_create(self.sess, **kwargs)
-        register = self.sess.query(Register).filter_by(stitch=stitch, params=register_params).one_or_none()
-        if register:
-            return register
         a_rounds = [r.rnd for r in stitch.acquisition.rounds]
         s_rounds = [r.rnd for r in stitch.rounds]
         if a_rounds != s_rounds:
@@ -129,53 +99,85 @@ class ThickMetadata(pipeline_utils.CommonMetadata):
                                      (a_rounds, s_rounds))
         return Register.create(self.sess, stitch=stitch, params=register_params)
 
-    def nucleus_detect_get_or_create(self, register, **kwargs):
+    def nucleus_detect_create(self, register, **kwargs):
         detect_params = NucleusDetectParams.get_or_create(self.sess, **kwargs)
-        detect = self.sess.query(NucleusDetect).filter_by(register=register, params=detect_params).one_or_none()
-        if detect:
-            return detect
         return NucleusDetect.create(self.sess, register=register, params=detect_params)
 
-    def nucleus_segment_get_or_create(self, nucleus_detect, **kwargs):
+    def nucleus_segment_create(self, nucleus_detect, **kwargs):
         segment_params = NucleusSegmentParams.get_or_create(self.sess, **kwargs)
-        segment = self.sess.query(NucleusSegment).filter_by(nucleus_detect=nucleus_detect,
-                                                            params=segment_params).one_or_none()
-        if segment:
-            return segment
         return NucleusSegment.create(self.sess, nucleus_detect=nucleus_detect, params=segment_params)
 
-    def cell_body_segment_get_or_create(self, nucleus_segment, **kwargs):
+    def cell_body_segment_create(self, nucleus_segment, **kwargs):
         segment_params = CellBodySegmentParams.get_or_create(self.sess, **kwargs)
-        segment = self.sess.query(CellBodySegment).filter_by(nucleus_segment=nucleus_segment,
-                                                             params=segment_params).one_or_none()
-        if segment:
-            return segment
         return CellBodySegment.create(self.sess, nucleus_segment=nucleus_segment, params=segment_params)
 
-    def analyze_get_or_create(self, cell_body_segment, **kwargs):
+    def analyze_create(self, cell_body_segment, **kwargs):
         analyze_params = AnalyzeParams.get_or_create(self.sess, **kwargs)
-        analyze = self.sess.query(Analyze).filter_by(cell_body_segment=cell_body_segment,
-                                                     params=analyze_params).one_or_none()
-        if analyze:
-            return analyze
         return Analyze.create(self.sess, cell_body_segment=cell_body_segment, params=analyze_params)
 
-    def fov_viz_links(self, acq_name, viewer_url=None, path_sub=None):
+    def stitch_viz_link(self, stitch_viz_id, viewer_url=None, path_sub=None, nb_display=False):
         if viewer_url is None:
             viewer_url = os.environ['STARMAP_VIEWER']
-        query = self.sess.query(Stitch).join(Acquisition)
-        query = query.filter(Acquisition.name == acq_name)
-        for stitch in query.all():
-            for stitch_viz in stitch.vizes:
-                paths = []
-                for stitch_round_viz in stitch_viz.rounds:
-                    name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_round_viz.rnd, stitch_viz.params.downsamples)
-                    path = io.join(stitch_round_viz.path, str(stitch_round_viz.rnd))
-                    for patt, repl in path_sub.items():
-                        path = path.replace(patt, repl)
-                    paths.append((name, path))
-                text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
-                viewer.nb_display_link(viewer_url, paths, text=text)
+        stitch_viz = self.stitch_viz_get(stitch_viz_id)
+        acq_name = stitch_viz.stitch.acquisition.name
+        paths = []
+        for stitch_viz_round in stitch_viz.rounds:
+            name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.params.downsamples)
+            path = io.join(stitch_viz_round.path, str(stitch_viz_round.rnd))
+            for patt, repl in path_sub.items():
+                path = path.replace(patt, repl)
+            paths.append((name, path))
+        if nb_display:
+            text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
+            viewer.nb_display_link(viewer_url, paths, text=text)
+        else:
+            viewer.get_url(viewer_url, paths)
+
+
+class ThickPipeline:
+    def __init__(self, db_name):
+        self.db_name = db_name
+
+    def recreate_db(self):
+        recreate_db(self.db_name)
+
+    def acquisition_create(self, name, path):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            acq = mdata.acquisition_create(name, path)
+            return acq.id
+
+    def stitch_create(self, acq_id, **kwargs):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            acq = mdata.acquisition_get(acq_id)
+            stitch = mdata.stitch_create(acq, **kwargs)
+            return stitch.id
+
+    def stitch_round_process(self, stitch_id, rnd, prefix, overwrite=False):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            stitch = mdata.stitch_get(stitch_id)
+            mdata.acquisition_round_add_prefix(stitch.acquisition, rnd, prefix)
+            stitch_round = mdata.stitch_round_create(stitch, rnd)
+            return process_stitch_round(stitch_round, overwrite=overwrite)
+
+    def stitch_viz_create(self, stitch_id, **kwargs):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            stitch = mdata.stitch_get(stitch_id)
+            stitch_viz = mdata.stitch_viz_create(stitch, **kwargs)
+            return stitch_viz.id
+
+    def stitch_viz_delete(self, stitch_viz_id):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            mdata.stitch_viz_delete(stitch_viz_id)
+
+    def stitch_viz_round_process(self, stitch_viz_id, rnd, overwrite=False):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            stitch_viz = mdata.stitch_viz_get(stitch_viz_id)
+            stitch_viz_round = mdata.stitch_viz_round_create(stitch_viz, rnd)
+            return process_stitch_viz_round(stitch_viz_round, overwrite=overwrite)
+
+    def stitch_viz_link(self, stitch_viz_id, viewer_url=None, path_sub=None, nb_display=False):
+        with ThickMetadata.scope(self.db_name) as mdata:
+            mdata.stitch_viz_link(stitch_viz_id, viewer_url, path_sub, nb_display)
 
 
 def process_stitch_round(stitch_round, overwrite=False):
@@ -190,69 +192,67 @@ def process_stitch_round(stitch_round, overwrite=False):
     return stitch_lib.stitch_round(rnd_prefix, rnd, encoding, processed_dir, overwrite=overwrite, **params)
 
 
-def process_stitch_round_viz(stitch_round_viz, overwrite=False):
-    data = storage.read_array(stitch_round_viz.stitch_round.path)
-    params = stitch_round_viz.stitch_viz.params
-    return storage.write_cloud_volume(data, stitch_round_viz.path, overwrite=overwrite, **params.as_dict())
+def process_stitch_viz_round(stitch_viz_round, overwrite=False):
+    data = storage.read_array(stitch_viz_round.stitch_round.path)
+    params = stitch_viz_round.stitch_viz.params
+    return storage.write_cloud_volume(data, stitch_viz_round.path, overwrite=overwrite, **params.as_dict())
 
 
-def process_analyze(analyze, overwrite=False):
-    cell_body_segment = analyze.cell_body_segment
-    nucleus_segment = cell_body_segment.nucleus_segment
-    nucleus_detect = nucleus_segment.nucleus_detect
-    register = nucleus_detect.register
+# def process_analyze(analyze, overwrite=False):
+#     cell_body_segment = analyze.cell_body_segment
+#     nucleus_segment = cell_body_segment.nucleus_segment
+#     nucleus_detect = nucleus_segment.nucleus_detect
+#     register = nucleus_detect.register
 
-    data_reg = storage.read_array(register.path)
-    data_nuc_seg = storage.read_array(nucleus_segment.path)
-    data_cell_body_seg = storage.read_array(cell_body_segment.path)
+#     data_reg = storage.read_array(register.path)
+#     data_nuc_seg = storage.read_array(nucleus_segment.path)
+#     data_cell_body_seg = storage.read_array(cell_body_segment.path)
 
-    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
-    tasks = storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite)
+#     dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
+#     tasks = storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite)
 
-    return dfs_analysis, tasks
+#     return dfs_analysis, tasks
 
+# def process_stitch_to_analyze(analyze, overwrite=False):
+#     cell_body_segment = analyze.cell_body_segment
+#     nucleus_segment = cell_body_segment.nucleus_segment
+#     nucleus_detect = nucleus_segment.nucleus_detect
+#     register = nucleus_detect.register
+#     stitch = register.stitch
 
-def process_stitch_to_analyze(analyze, overwrite=False):
-    cell_body_segment = analyze.cell_body_segment
-    nucleus_segment = cell_body_segment.nucleus_segment
-    nucleus_detect = nucleus_segment.nucleus_detect
-    register = nucleus_detect.register
-    stitch = register.stitch
+#     paths = [stitch_round.path for stitch_round in stitch.rounds]
+#     data_stitch = storage.read_stitch(paths)
 
-    paths = [stitch_round.path for stitch_round in stitch.rounds]
-    data_stitch = storage.read_stitch(paths)
+#     tasks = []
 
-    tasks = []
+#     data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
+#     tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
 
-    data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
-    tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
+#     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
+#     # https://github.com/pydata/xarray/issues/2028
+#     # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
+#     # TODO: Move dapi extraction and backround subtraction to another stage.
+#     data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
+#     data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
+#     data_dapi = data_dapi.squeeze('channel')
 
-    # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
-    # https://github.com/pydata/xarray/issues/2028
-    # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
-    # TODO: Move dapi extraction and backround subtraction to another stage.
-    data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
-    data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
-    data_dapi = data_dapi.squeeze('channel')
+#     # Delete parameters used for data_dapi determination.
+#     npars = nucleus_detect.params.as_dict()
+#     del npars['round_base']
+#     del npars['stain_base']
+#     data_nuc_detect = detection.detect(data_dapi, **npars)
+#     tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
 
-    # Delete parameters used for data_dapi determination.
-    npars = nucleus_detect.params.as_dict()
-    del npars['round_base']
-    del npars['stain_base']
-    data_nuc_detect = detection.detect(data_dapi, **npars)
-    tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
+#     data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
+#     tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
 
-    data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
-    tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
+#     data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
+#     tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
 
-    data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
-    tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
+#     dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
+#     tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
 
-    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
-    tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
-
-    return dfs_analysis, tasks
-
+#     return dfs_analysis, tasks
 
 # def nucleus_detect_run(nucleus_detect, overwrite=True):
 #     # Read the original DAPI data from the corresponding registered data.

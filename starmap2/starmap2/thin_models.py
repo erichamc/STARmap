@@ -1,11 +1,10 @@
 """Database schema for thin pipline."""
-import stringcase
-
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, func, UniqueConstraint
-from sqlalchemy.ext.declarative import as_declarative, declared_attr
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
+from starmap2 import pipeline_utils
 from starmap2.mixins import BaseMixin, ParamsMixin, ProcessedMixin
 
 
@@ -26,7 +25,8 @@ class Acquisition(Base):
     path = Column(String(2048), nullable=False)
     barcode_map = Column(JSONType)
 
-    rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', backref='acquisition')
+    rounds = relationship('AcquisitionRound', order_by='AcquisitionRound.rnd', cascade='all,delete,delete-orphan')
+    stitches = relationship('Stitch', cascade='all,delete,delete-orphan')
 
     def get_round(self, rnd):
         for acq_round in self.rounds:  # Probably can do this as a query
@@ -49,6 +49,12 @@ class Acquisition(Base):
 
         return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
 
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self, skip_fields=['barcode_map'])
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        dct['stitches'] = [r.as_dict() for r in self.stitches]
+        return dct
+
 
 class AcquisitionRound(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
@@ -56,7 +62,9 @@ class AcquisitionRound(Base):
     prefix = Column(String(256))
     kind = Column(String(64), nullable=False)
 
-    channels = relationship('AcquisitionChannel', order_by='AcquisitionChannel.channel', backref='acquisition_round')
+    channels = relationship('AcquisitionChannel',
+                            order_by='AcquisitionChannel.channel',
+                            cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
 
@@ -87,11 +95,19 @@ class Stitch(Base):
     acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
 
-    rounds = relationship('StitchRound', order_by='StitchRound.rnd', backref='stitch')
-    acquisition = relationship('Acquisition', backref='stitches')
-    params = relationship('StitchParams', backref='stitches')
+    acquisition = relationship('Acquisition')
+    rounds = relationship('StitchRound', order_by='StitchRound.rnd', cascade='all,delete,delete-orphan')
+    params = relationship('StitchParams')
+    preprocesses = relationship('Preprocess')
 
     __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
+
+    def as_dict(self):
+        dct = pipeline_utils.to_dict(self)
+        dct['params'] = self.params.as_dict()
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        # dct['vizes'] = [v.as_dict() for v in self.vizes]
+        return dct
 
 
 class StitchRound(ProcessedMixin, Base):
@@ -99,6 +115,7 @@ class StitchRound(ProcessedMixin, Base):
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
+    stitch = relationship('Stitch')
     acquisition_round = relationship('AcquisitionRound')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
@@ -117,9 +134,10 @@ class Preprocess(Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('preprocess_params.id'), nullable=False)
 
-    rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', backref='preprocess')
-    stitch = relationship('Stitch', backref='preprocesses')
-    params = relationship('PreprocessParams', backref='preprocesses')
+    rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', cascade='all,delete,delete-orphan')
+    stitch = relationship('Stitch')
+    params = relationship('PreprocessParams')
+    registers = relationship('Register', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
@@ -127,6 +145,8 @@ class Preprocess(Base):
 class PreprocessRound(ProcessedMixin, Base):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
+
+    preprocess = relationship('Preprocess')
 
     __table_args__ = (UniqueConstraint('preprocess_id', 'round'), )
 
@@ -143,8 +163,9 @@ class Register(ProcessedMixin, Base):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
 
-    preprocess = relationship('Preprocess', backref='registers')
-    params = relationship('RegisterParams', backref='registers')
+    preprocess = relationship('Preprocess')
+    params = relationship('RegisterParams')
+    normalizes = relationship('Normalize', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('preprocess_id', 'params_id'), )
 
@@ -157,8 +178,9 @@ class Normalize(ProcessedMixin, Base):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('normalize_params.id'), nullable=False)
 
-    register = relationship('Register', backref='normalizes')
-    params = relationship('NormalizeParams', backref='normalizes')
+    register = relationship('Register')
+    params = relationship('NormalizeParams')
+    featurizes = relationship('Featurize', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
 
@@ -167,10 +189,15 @@ class FeaturizeParams(ParamsMixin, Base):
     round_base = Column(Integer, nullable=False)
     crop_shape = Column(JSONType, nullable=False)
 
+    # Cannot make this constraint, as crop_shape is BLOB/TEXT with no key length.
+    #__table_args__ = (UniqueConstraint('round_base', 'crop_shape'), )
+
 
 class Featurize(ProcessedMixin, Base):
     normalize_id = Column(Integer, ForeignKey('normalize.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('featurize_params.id'), nullable=False)
 
-    normalize = relationship('Normalize', backref='featurizes')
-    params = relationship('FeaturizeParams', backref='featurizes')
+    normalize = relationship('Normalize')
+    params = relationship('FeaturizeParams')
+
+    __table_args__ = (UniqueConstraint('normalize_id', 'params_id'), )
