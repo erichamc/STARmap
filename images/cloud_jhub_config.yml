@@ -51,7 +51,7 @@ singleuser:
   extraEnv:
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
     STARMAP_VIEWER: http://35.188.6.163
-    STARMAP_DB_HOST: 35.192.164.89
+    STARMAP_DB_HOST: 10.122.144.3
     STARMAP_DB_USER: starmap-prod
     STARMAP_DB_PASS: sekrit
   profileList:
