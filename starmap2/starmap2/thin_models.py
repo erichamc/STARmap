@@ -71,7 +71,7 @@ class AcquisitionChannel(Base):
     __table_args__ = (UniqueConstraint('acquisition_round_id', 'channel'), )
 
 
-class StitchParams(Base, ParamsMixin):
+class StitchParams(ParamsMixin, Base):
     algorithm = Column(String(32), nullable=False)
     fov = Column(Integer)
     layout = Column(JSONType)
@@ -94,7 +94,7 @@ class Stitch(Base):
     __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
 
 
-class StitchRound(Base, ProcessedMixin):
+class StitchRound(ProcessedMixin, Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
@@ -104,7 +104,7 @@ class StitchRound(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
 
 
-class PreprocessParams(Base, ParamsMixin):
+class PreprocessParams(ParamsMixin, Base):
     """Parameters for preprocessing stage."""
     psf = Column(String(128))
     tophat_selem = Column(JSONType)
@@ -124,14 +124,14 @@ class Preprocess(Base):
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
 
-class PreprocessRound(Base, ProcessedMixin):
+class PreprocessRound(ProcessedMixin, Base):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
     __table_args__ = (UniqueConstraint('preprocess_id', 'round'), )
 
 
-class RegisterParams(Base, ParamsMixin):
+class RegisterParams(ParamsMixin, Base):
     round_base = Column(Integer, nullable=False)
     channel_base = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
@@ -139,7 +139,7 @@ class RegisterParams(Base, ParamsMixin):
     __table_args__ = (UniqueConstraint('round_base', 'channel_base', 'depth_xy'), )
 
 
-class Register(Base, ProcessedMixin):
+class Register(ProcessedMixin, Base):
     preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
 
@@ -149,11 +149,11 @@ class Register(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('preprocess_id', 'params_id'), )
 
 
-class NormalizeParams(Base, ParamsMixin):
+class NormalizeParams(ParamsMixin, Base):
     channel_base = Column(Integer, unique=True)
 
 
-class Normalize(Base, ProcessedMixin):
+class Normalize(ProcessedMixin, Base):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('normalize_params.id'), nullable=False)
 
@@ -163,12 +163,12 @@ class Normalize(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
 
 
-class FeaturizeParams(Base, ParamsMixin):
+class FeaturizeParams(ParamsMixin, Base):
     round_base = Column(Integer, nullable=False)
     crop_shape = Column(JSONType, nullable=False)
 
 
-class Featurize(Base, ProcessedMixin):
+class Featurize(ProcessedMixin, Base):
     normalize_id = Column(Integer, ForeignKey('normalize.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('featurize_params.id'), nullable=False)
 

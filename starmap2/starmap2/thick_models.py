@@ -85,7 +85,7 @@ class AcquisitionChannel(Base):
     __table_args__ = (UniqueConstraint('acquisition_round_id', 'channel'), )
 
 
-class StitchParams(Base, ParamsMixin):
+class StitchParams(ParamsMixin, Base):
     algorithm = Column(String(32), nullable=False)
     fov = Column(Integer)
     stitch_channels_dct = Column(JSONType)
@@ -115,7 +115,7 @@ class Stitch(Base):
         return dct
 
 
-class StitchRound(Base, ProcessedMixin):
+class StitchRound(ProcessedMixin, Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
@@ -125,7 +125,7 @@ class StitchRound(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
 
 
-class StitchVizParams(Base, ParamsMixin):
+class StitchVizParams(ParamsMixin, Base):
     downsamples = Column(Integer, unique=True)
 
 
@@ -146,7 +146,7 @@ class StitchViz(Base):
         return dct
 
 
-class StitchRoundViz(Base, ProcessedMixin):
+class StitchRoundViz(ProcessedMixin, Base):
     stitch_viz_id = Column(Integer, ForeignKey('stitch_viz.id'), nullable=False)
     stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
@@ -157,7 +157,7 @@ class StitchRoundViz(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('stitch_round_id', 'round'), )
 
 
-class RegisterParams(Base, ParamsMixin):
+class RegisterParams(ParamsMixin, Base):
     round_base = Column(Integer, nullable=False)
     stain_base = Column(String(256), nullable=False)
     upsample_factor = Column(Integer, nullable=False)
@@ -166,7 +166,7 @@ class RegisterParams(Base, ParamsMixin):
     __table_args__ = (UniqueConstraint('round_base', 'upsample_factor', 'depth_xy'), )
 
 
-class Register(Base, ProcessedMixin):
+class Register(ProcessedMixin, Base):
     stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
 
@@ -176,7 +176,7 @@ class Register(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
 
 
-class NucleusDetectParams(Base, ParamsMixin):
+class NucleusDetectParams(ParamsMixin, Base):
     # TODO: Remove round_base and stain_base to a separate "extraction" stage.
     round_base = Column(Integer, nullable=False)
     stain_base = Column(String(256), nullable=False)
@@ -188,7 +188,7 @@ class NucleusDetectParams(Base, ParamsMixin):
     depth = Column(ScalarOrTupleInt(3))
 
 
-class NucleusDetect(Base, ProcessedMixin):
+class NucleusDetect(ProcessedMixin, Base):
     register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('nucleus_detect_params.id'), nullable=False)
 
@@ -198,13 +198,13 @@ class NucleusDetect(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
 
 
-class NucleusSegmentParams(Base, ParamsMixin):
+class NucleusSegmentParams(ParamsMixin, Base):
     maxima_method = Column(String(256), nullable=False)
     maxima_footprint = Column(JSONType, nullable=False)
     watershed_connectivity = Column(JSONType, nullable=False)
 
 
-class NucleusSegment(Base, ProcessedMixin):
+class NucleusSegment(ProcessedMixin, Base):
     nucleus_detect_id = Column(Integer, ForeignKey('nucleus_detect.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('nucleus_segment_params.id'), nullable=False)
 
@@ -214,12 +214,12 @@ class NucleusSegment(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('nucleus_detect_id', 'params_id'), )
 
 
-class CellBodySegmentParams(Base, ParamsMixin):
+class CellBodySegmentParams(ParamsMixin, Base):
     footprint = Column(NumpyArrayType)
     iterations = Column(Integer)
 
 
-class CellBodySegment(Base, ProcessedMixin):
+class CellBodySegment(ProcessedMixin, Base):
     nucleus_segment_id = Column(Integer, ForeignKey('nucleus_segment.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('cell_body_segment_params.id'), nullable=False)
 
@@ -229,11 +229,11 @@ class CellBodySegment(Base, ProcessedMixin):
     __table_args__ = (UniqueConstraint('nucleus_segment_id', 'params_id'), )
 
 
-class AnalyzeParams(Base, ParamsMixin):
+class AnalyzeParams(ParamsMixin, Base):
     pass
 
 
-class Analyze(Base, ProcessedMixin):
+class Analyze(ProcessedMixin, Base):
     cell_body_segment_id = Column(Integer, ForeignKey('cell_body_segment.id'), nullable=False)
     params_id = Column(Integer, ForeignKey('analyze_params.id'), nullable=False)
 
