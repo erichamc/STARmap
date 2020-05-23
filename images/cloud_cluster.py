@@ -54,6 +54,10 @@ def main(service_account_cred_file, user_nodes, project_id, zone, cluster_name):
     cluster = {
         'name': cluster_name,
         'node_pools': [node_pool_default, node_pool_user],
+        'ip_allocation_policy': {
+            'use_ip_aliases': True,
+            'create_subnetwork': True,
+        },
     }
 
     print('Creating cluster')
