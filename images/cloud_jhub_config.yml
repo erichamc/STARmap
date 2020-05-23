@@ -39,14 +39,14 @@ auth:
 
 singleuser:
   memory:
-    limit: 200G
-    guarantee: 16G
+    limit: 192G
+    guarantee: 32G
   cpu:
     limit: 28
-    guarantee: 2
+    guarantee: 4
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v0.0.1
+    tag: v0.0.3
     pullPolicy: Always
   storage:
     extraVolumes:
