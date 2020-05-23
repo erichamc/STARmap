@@ -1,8 +1,8 @@
 #!/bin/bash
 
-REPO=${REPO:-gcr.io/starmap-251322}
-COMMIT=$(git rev-parse --short HEAD)
-VERSION_DASK_GPU=$(<version_dask_gpu.txt)
+export REPO=${REPO:-gcr.io/starmap-251322}
+export COMMIT=$(git rev-parse --short HEAD)
+export VERSION_DASK_GPU=$(<version_dask_gpu.txt)
 
 echo "Creating dask_gpu containers at commit=${COMMIT}"
 

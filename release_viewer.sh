@@ -1,8 +1,8 @@
 #!/bin/bash
 
-REPO=${REPO:-gcr.io/starmap-251322}
-COMMIT=$(git rev-parse --short HEAD)
-VERSION_VIEWER=$(<version_viewer.txt)
+export REPO=${REPO:-gcr.io/starmap-251322}
+export COMMIT=$(git rev-parse --short HEAD)
+export VERSION_VIEWER=$(<version_viewer.txt)
 
 echo "Creating viewer container at commit=${COMMIT}"
 
