@@ -65,3 +65,7 @@ singleuser:
           nvidia.com/gpu: 1
         extra_resource_limits:
           nvidia.com/gpu: 1
+
+proxy:
+  service:
+    loadBalancerIP: 35.224.124.93
