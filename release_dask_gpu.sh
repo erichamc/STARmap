@@ -1,5 +1,8 @@
 #!/bin/bash
 
+set -e
+set -x
+
 export REPO=${REPO:-gcr.io/starmap-251322}
 export COMMIT=$(git rev-parse --short HEAD)
 export VERSION_DASK_GPU=$(<version_dask_gpu.txt)
