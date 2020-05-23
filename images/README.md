@@ -14,6 +14,9 @@
     - user 'starmap-dev' can create any database starting with 'dev'
     - `CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
     - ``GRANT ALL PRIVILEGES ON `dev\_%`.* TO 'starmap-dev'@'%';``
+1. Add the allowed IP addresses that can connect (home IP, work IP)
+1. Setup with a private IP and add it to the cloud_jub_config.yaml as the appropriate
+   env var in singleuser.extraEnv
 
 ## Images
 
@@ -63,11 +66,20 @@ docker tag gcr.io/starmap-251322/starmap_notebook:vX.Y.Z localhost:32000/starmap
 
 ## Cloud Cluster
 
-Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles, then do:
+Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles, to start cluster.
+Note that this is not the account the cluster runs under.
 
 ```bash
 python cloud_cluster.py --service_account_cred_file=...
 ```
+
+Need to store a secret on the cluster with the starmap-{prod,dev} service account credentials.
+
+```bash
+kubectl create secret generic --namespace=jupyterhub pubsub-key --from-file=key.json=PATH-TO-KEY-FILE.json
+```
+
+Setup a static IP, and add it to the cloud_jhub_config.yaml in proxy.service.loadBalancerIP
 
 Ignore the secret creation: it does not work to have secrets as env vars in jhub [(yet)](https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103)
 
