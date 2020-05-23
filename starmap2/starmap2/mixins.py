@@ -56,12 +56,6 @@ class ProcessedMixin:
 
 
 class ParamsMixin:
-    name = Column(String(64), unique=True)
-
-    @classmethod
-    def get_by_name(cls, sess, name):
-        return sess.query(cls).filter_by(name=name).one()
-
     @classmethod
     def _query(cls, sess, **kwargs):
         query = sess.query(cls)
