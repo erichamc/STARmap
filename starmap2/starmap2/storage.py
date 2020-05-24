@@ -55,8 +55,6 @@ def write_array_all(objs, path, overwrite=False):
 
 def write_array(obj, path, overwrite=False):
     obj_path = io.join(path, obj.name)
-    if overwrite:
-        io.rmtree(obj_path, ignore_errors=True)
     mode = 'w' if overwrite else None
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
     if 'volume' in obj.dims:
@@ -67,6 +65,9 @@ def write_array(obj, path, overwrite=False):
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
             obj.coords[name] = obj.coords[name].compute(scheduler='single-threaded')
+
+    if io.is_gcs(obj_path):
+        obj_path = io.gcs().get_mapper(obj_path)
 
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
@@ -84,6 +85,8 @@ def write_df(obj, path, overwrite=False):
 
 def read_array(path, name='image'):
     obj_path = io.join(path, name)
+    if io.is_gcs(obj_path):
+        obj_path = io.gcs().get_mapper(obj_path)
     obj = xr.open_zarr(obj_path)
     obj = obj[name]
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
@@ -106,6 +109,8 @@ def read_df(path, name='image'):
 
 def read_psfs(path):
     path = io.join(path, 'xarray')
+    if io.is_gcs(path):
+        path = io.gcs().get_mapper(path)
     return xr.open_zarr(path)[DATA_NAME]
 
 
