@@ -32,7 +32,7 @@ def main(service_account_cred_file, user_nodes, project_id, zone, cluster_name):
         'name': 'user-pool',
         'initial_node_count': user_nodes,
         'config': {
-            'machine_type': 'n1-highmem-32',
+            'machine_type': 'n1-highmem-64',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
             'labels': {
