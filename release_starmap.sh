@@ -17,6 +17,10 @@ echo "Tagging starmap containers with ${VERSION_STARMAP}"
 docker tag ${REPO}/starmap_worker:${COMMIT} ${REPO}/starmap_worker:${VERSION_STARMAP}
 docker tag ${REPO}/starmap_notebook:${COMMIT} ${REPO}/starmap_notebook:${VERSION_STARMAP}
 
-echo "To push the images:"
-echo "docker push ${REPO}/starmap_worker:${VERSION_STARMAP}"
-echo "docker push ${REPO}/starmap_notebook:${VERSION_STARMAP}"
+echo "Pusing worker"
+
+docker push ${REPO}/starmap_worker:${VERSION_STARMAP}
+
+echo "Pushing notebook"
+
+docker push ${REPO}/starmap_notebook:${VERSION_STARMAP}
