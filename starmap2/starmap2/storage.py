@@ -114,27 +114,23 @@ def read_psfs(path):
     return xr.open_zarr(path)[DATA_NAME]
 
 
-def write_cloud_volume(data, path, downsamples=0, chunks=None, offset=0, dtype=np.uint16, overwrite=False):
+def write_cloud_volume(data, path, downsamples=0, chunks=None, overwrite=False):
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
     tasks = []
     for rnd in data.coords['round'].values:
         path_rnd = io.join(path, f'{rnd}')
         counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round(counts, path_rnd, downsamples, chunks, offset, dtype, overwrite))
+        tasks.append(_write_cloud_volume_round(counts, path_rnd, downsamples, chunks, overwrite))
     return tasks
 
 
-def _write_cloud_volume_round(counts, path, downsamples, chunks, offset, dtype, overwrite):
+def _write_cloud_volume_round(arr, path, downsamples, chunks, overwrite):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
-    resolution = counts.attrs['resolution']
-
-    info = np.iinfo(dtype)
-    arr = (counts + offset).clip(info.min, info.max).astype(dtype)
+    resolution = arr.attrs['resolution']
     tasks = [calc_and_write_stats(arr, path)]
-
     arr = arr.chunk(chunks)
 
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
