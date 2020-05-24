@@ -152,13 +152,13 @@ class StitchViz(Base):
 
 class StitchVizRound(ProcessedMixin, Base):
     stitch_viz_id = Column(Integer, ForeignKey('stitch_viz.id'), nullable=False)
-    stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
+    stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
 
     stitch_viz = relationship('StitchViz')
     stitch_round = relationship('StitchRound')
 
-    __table_args__ = (UniqueConstraint('stitch_round_id', 'round'), )
+    __table_args__ = (UniqueConstraint('stitch_viz_id', 'round'), )
 
 
 class RegisterParams(ParamsMixin, Base):
