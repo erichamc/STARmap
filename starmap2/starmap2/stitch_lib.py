@@ -4,7 +4,7 @@ from starmap2 import raw_data
 from starmap2 import storage
 from starmap2 import terastitch
 
-CHUNKS = {'volume': 1, 'z': 64, 'y': 512, 'x': 512}
+CHUNKS = {'volume': 1, 'z': 128, 'y': 512, 'x': 512}
 
 
 def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
