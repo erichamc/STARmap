@@ -73,10 +73,16 @@ Note that this is not the account the cluster runs under.
 python cloud_cluster.py --service_account_cred_file=...
 ```
 
+Create the namespace for jupyterhub workloads
+
+```bash
+kubectl create namespace jupyterhub
+```
+
 Need to store a secret on the cluster with the starmap-{prod,dev} service account credentials.
 
 ```bash
-kubectl create secret generic --namespace=jupyterhub pubsub-key --from-file=key.json=PATH-TO-KEY-FILE.json
+kubectl create secret --namespace=jupyterhub generic starmap-prod-key --from-file=key.json=PATH-TO-KEY-FILE.json
 ```
 
 Setup a static IP, and add it to the cloud_jhub_config.yaml in proxy.service.loadBalancerIP
@@ -107,7 +113,6 @@ helm repo update
 ```
 
 ```bash
-kubectl create namespace jupyterhub
 helm upgrade \
     --namespace jupyterhub \
     --install jupyterhub jupyterhub/jupyterhub  \
