@@ -49,6 +49,7 @@ singleuser:
     tag: v0.0.3
     pullPolicy: Always
   storage:
+    capacity: 60Gi
     extraVolumes:
       - name: google-cloud-key
         secret:
