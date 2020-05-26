@@ -1,4 +1,38 @@
-# Cluster Setup
+# Setup
+
+## IP Addresses
+
+IP Addresses need to be created for several services.  To reserve
+addresses or view the currently reserved addresses, go to the [External IP addresses]
+(https://console.cloud.google.com/networking/addresses/) page.
+
+
+## CORS
+
+It is important that the `viewer` address match what is in the [CORS
+file](viewer/cors-json-file.json).
+
+Currently, neuroglancer only can view data stored in publicly readable objects.  Whenever
+new data is created in neuroglancer format (a "precomputed" cloud volume), the following
+should be run over the data, so that it can be viewed.  We will work to remove this
+restriction by making neuroglancer authentication-aware for precomputed volumes.
+
+```bash
+# Eventually this goes away with the read-only bucket gs://starmap-share
+gsutil -mq acl set -r public-read gs://starmap-processing/data/*/*viz*
+```
+
+Additionally, due to browser security concerns when doing data fetches, we need to disable
+[CORS](http://performantcode.com/web/do-you-really-know-cors) checking.  Essentially,
+browsers have to be careful when fetching data from `www.some-other-site.com` if you
+are visiting `www.what-i-want-to-view.com`.  With this command, we allow our server
+and development hosts to access the data from within a browser.
+
+```bash
+# Eventually this gets applied only to gs://starmap-share
+gsutil cors set cors-json-file.json gs://starmap-processing
+```
+
 
 ## Cloud MySQL
 
