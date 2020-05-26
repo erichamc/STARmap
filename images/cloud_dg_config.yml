@@ -1,37 +1,24 @@
-# WIP: The extraConfig stuff is not working well.
-
 gateway:
   backend:
     image:
       name: gcr.io/starmap-251322/starmap_worker
       tag: v0.0.3
-#   extraConfig: |
-#     from dask_gateway_server.options import Options, Select
+  extraConfig: |
+    from dask_gateway_server.options import Options, Integer, Float
 
-#     standard_pod = {
-#         "nodeSelector": [{"worker": "standard"}]
-#     }
-#     default_pod = {
-#         "nodeSelector": [{"worker": "default"}]
-#     }
-#     stitcher_pod = {
-#         "nodeSelector": [{"worker": "stitcher"}]
-#     }
-#     c.Backend.scheduler_extra_pod_config = default_pod
+    def options_handler(options):
+      return {
+          "worker_cores": options.worker_cores,
+          "worker_memory": int(options.worker_memory * 2 ** 30),
+          "worker_extra_pod_config": {
+            "resources": [ "limits": {"nvidia.com/gpu": options.num_gpus},
+                           "requests": {"nvidia.com/gpu": options.num_gpus} ]
+        }
+      }
 
-#     profiles = {
-#         "cpu-multithread": {"worker_cores": 6, "worker_memory": "48 G", worker_extra_pod_config=standard_pod},
-#         "cpu-singlethread": {"worker_cores": 1, "worker_memory": "16 G", worker_extra_pod_config=standard_pod},
-#         "gpu": {"worker_cores": 1, "worker_memory": "30 G", worker_extra_pod_config=standard_pod},
-#         "stitcher": {"worker_cores": 15, "worker_memory": "90 G", worker_extra_pod_config=stitcher_pod},
-#     }
-
-#     c.Backend.cluster_options = Options(
-#         Select(
-#             "profile",
-#             ["cpu-multithread", "cpu-singlethread", "gpu", "stitcher"],
-#             default="cpu-multithread",
-#             label="Cluster Profile",
-#         )
-#         handler=lambda options: profiles[options.profile],
-#     )
+    c.Backend.cluster_options = Options(
+      Integer("worker_cores", default=2, min=1, max=8, label="Worker Cores"),
+      Integer("worker_memory", default=4, min=1, max=8, label="Worker Memory (GiB)"),
+      Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs"),
+      handler=options_handler,
+    )
