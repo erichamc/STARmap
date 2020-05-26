@@ -26,18 +26,7 @@ class BaseMixin:
     def __tablename__(cls):  # pylint: disable=no-self-argument
         return stringcase.snakecase(cls.__name__)  # pylint: disable=no-member
 
-    @classmethod
-    def create(cls, sess, **kwargs):
-        obj = cls(**kwargs)
-        sess.add(obj)
-        sess.commit()
-        return obj
-
-    @classmethod
-    def get_by_id(cls, sess, id_):
-        return sess.query(cls).get(id_)
-
-    id = Column(Integer, primary_key=True, autoincrement=True)
+    key = Column(Integer, primary_key=True, autoincrement=True)
     created_at = Column(DateTime, default=func.now())
     updated_at = Column(DateTime, default=func.now(), onupdate=func.now())
 
@@ -56,29 +45,11 @@ class ProcessedMixin:
 
 
 class ParamsMixin:
-    @classmethod
-    def _query(cls, sess, **kwargs):
-        query = sess.query(cls)
-        for col in cls._param_cols():
-            value = kwargs.get(col.name)
-            if value is None:
-                query = query.filter(col.is_(value))
-            else:
-                query = query.filter(col == value)
-        return query
-
-    @classmethod
-    def get_by_args(cls, sess, **kwargs):
-        return cls._query(sess, **kwargs).one()
-
-    @classmethod
-    def get_or_create(cls, sess, **kwargs):
-        obj = cls._query(sess, **kwargs).one_or_none()
-        return obj or cls.create(sess, **kwargs)
+    name = Column(String(256), unique=True)
 
     @classmethod
     def _param_cols(cls):
-        return [col for col in cls.__table__.columns if col.name not in ('id', 'created_at', 'updated_at')]
+        return [col for col in cls.__table__.columns if col.name not in ('key', 'name', 'created_at', 'updated_at')]
 
     def as_dict(self):
         dct = {}

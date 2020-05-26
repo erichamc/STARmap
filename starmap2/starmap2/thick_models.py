@@ -2,7 +2,7 @@
 # pylint: disable=missing-class-docstring
 # pylint: disable=missing-function-docstring
 
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
@@ -60,7 +60,7 @@ class Acquisition(Base):
 
 
 class AcquisitionRound(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
     prefix = Column(String(256))
     kind = Column(String(64), nullable=False)
@@ -69,38 +69,36 @@ class AcquisitionRound(Base):
                             order_by='AcquisitionChannel.channel',
                             cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
+    __table_args__ = (UniqueConstraint('parent_key', 'round'), UniqueConstraint('parent_key', 'prefix'))
 
     def as_dict(self):
-        dct = pipeline_utils.to_dict(self)
+        dct = super().as_dict()
         dct['channels'] = [c.as_dict() for c in self.channels]
         return dct
 
 
 class AcquisitionChannel(Base):
-    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition_round.key'), nullable=False)
     channel = Column(Integer, nullable=False)
     kind = Column(String(64))
     wavelength_nm = Column(Integer)
     encoding = Column(String(256))
 
-    __table_args__ = (UniqueConstraint('acquisition_round_id', 'channel'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'channel'), )
 
 
 class StitchParams(ParamsMixin, Base):
     algorithm = Column(String(32), nullable=False)
-    fov = Column(Integer)
-    stitch_channels_dct = Column(JSONType)
-    tiff_shape = Column(JSONType)
-    num_threads = Column(Integer)
-    force_remote = Column(Boolean)
-    worker_tmp = Column(String(1024))
-    debug = Column(Boolean)
+    fov = Column(Integer)  # algorithm='single_fov'
+    layout = Column(JSONType)  # algorithm='adjacent'
+    stitch_channels_dct = Column(JSONType)  # algorithm='terastitcher'
+    tiff_shape = Column(JSONType, default=(128, 256, 256))  # algorithm='terastitcher'
+    num_threads = Column(Integer, default=7)  # algorithm='terastitcher'
 
 
 class Stitch(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('stitch_params.key'), nullable=False)
 
     acquisition = relationship('Acquisition')
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', cascade='all,delete,delete-orphan')
@@ -108,10 +106,16 @@ class Stitch(Base):
     vizes = relationship('StitchViz', cascade='all,delete,delete-orphan')
     registers = relationship('Register', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
+
+    def create_round(self, rnd):
+        for acq_round in self.acquisition.rounds:
+            if acq_round.rnd == rnd:
+                return StitchRound(stitch=self, acquisition_round=acq_round, rnd=rnd)
+        raise ModelError('Cannot create stitch_round until acquisition_round has been created')
 
     def as_dict(self):
-        dct = pipeline_utils.to_dict(self)
+        dct = super().as_dict()
         dct['params'] = self.params.as_dict()
         dct['rounds'] = [r.as_dict() for r in self.rounds]
         dct['vizes'] = [v.as_dict() for v in self.vizes]
@@ -119,14 +123,14 @@ class Stitch(Base):
 
 
 class StitchRound(ProcessedMixin, Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
-    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    acquisition_round_key = Column(Integer, ForeignKey('acquisition_round.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
     stitch = relationship('Stitch')
     acquisition_round = relationship('AcquisitionRound')
 
-    __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'round'), )
 
 
 class StitchVizParams(ParamsMixin, Base):
@@ -134,31 +138,40 @@ class StitchVizParams(ParamsMixin, Base):
 
 
 class StitchViz(Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('stitch_viz_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('stitch_viz_params.key'), nullable=False)
 
     stitch = relationship('Stitch')
     params = relationship('StitchVizParams')
     rounds = relationship('StitchVizRound', order_by='StitchVizRound.rnd', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
+
+    def create_round(self, rnd):
+        for stitch_round in self.stitch.rounds:
+            if stitch_round.rnd == rnd:
+                return StitchVizRound(stitch_viz=self, stitch_round=stitch_round, rnd=rnd)
+        raise ModelError('Cannot create stitch_viz_round until stitch_round has been created')
 
     def as_dict(self):
-        dct = pipeline_utils.to_dict(self)
+        dct = super().as_dict()
         dct['params'] = self.params.as_dict()
         dct['rounds'] = [r.as_dict() for r in self.rounds]
         return dct
 
 
 class StitchVizRound(ProcessedMixin, Base):
-    stitch_viz_id = Column(Integer, ForeignKey('stitch_viz.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch_viz.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
-    stitch_round_id = Column(Integer, ForeignKey('stitch_round.id'), nullable=False)
+    stitch_round_key = Column(Integer, ForeignKey('stitch_round.key'), nullable=False)
 
     stitch_viz = relationship('StitchViz')
     stitch_round = relationship('StitchRound')
 
-    __table_args__ = (UniqueConstraint('stitch_viz_id', 'round'), )
+    __table_args__ = (
+        UniqueConstraint('parent_key', 'round'),
+        UniqueConstraint('parent_key', 'stitch_round_key'),
+    )
 
 
 class RegisterParams(ParamsMixin, Base):
@@ -167,18 +180,18 @@ class RegisterParams(ParamsMixin, Base):
     upsample_factor = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
 
-    __table_args__ = (UniqueConstraint('round_base', 'upsample_factor', 'depth_xy'), )
+    __table_args__ = (UniqueConstraint('round_base', 'stain_base', 'upsample_factor', 'depth_xy'), )
 
 
 class Register(ProcessedMixin, Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('register_params.key'), nullable=False)
 
     stitch = relationship('Stitch')
     params = relationship('RegisterParams')
     nucleus_detects = relationship('NucleusDetect', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class NucleusDetectParams(ParamsMixin, Base):
@@ -194,14 +207,14 @@ class NucleusDetectParams(ParamsMixin, Base):
 
 
 class NucleusDetect(ProcessedMixin, Base):
-    register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('nucleus_detect_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('register.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('nucleus_detect_params.key'), nullable=False)
 
     register = relationship('Register')
     params = relationship('NucleusDetectParams')
     nucleus_segments = relationship('NucleusSegment', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class NucleusSegmentParams(ParamsMixin, Base):
@@ -211,14 +224,14 @@ class NucleusSegmentParams(ParamsMixin, Base):
 
 
 class NucleusSegment(ProcessedMixin, Base):
-    nucleus_detect_id = Column(Integer, ForeignKey('nucleus_detect.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('nucleus_segment_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('nucleus_detect.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('nucleus_segment_params.key'), nullable=False)
 
     nucleus_detect = relationship('NucleusDetect')
     params = relationship('NucleusSegmentParams')
     cell_body_segments = relationship('CellBodySegment', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('nucleus_detect_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class CellBodySegmentParams(ParamsMixin, Base):
@@ -227,14 +240,14 @@ class CellBodySegmentParams(ParamsMixin, Base):
 
 
 class CellBodySegment(ProcessedMixin, Base):
-    nucleus_segment_id = Column(Integer, ForeignKey('nucleus_segment.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('cell_body_segment_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('nucleus_segment.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('cell_body_segment_params.key'), nullable=False)
 
     nucleus_segment = relationship('NucleusSegment')
     params = relationship('CellBodySegmentParams')
     analyses = relationship('Analyze', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('nucleus_segment_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class AnalyzeParams(ParamsMixin, Base):
@@ -242,10 +255,10 @@ class AnalyzeParams(ParamsMixin, Base):
 
 
 class Analyze(ProcessedMixin, Base):
-    cell_body_segment_id = Column(Integer, ForeignKey('cell_body_segment.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('analyze_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('cell_body_segment.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('analyze_params.key'), nullable=False)
 
     cell_body_segment = relationship('CellBodySegment')
     params = relationship('AnalyzeParams')
 
-    __table_args__ = (UniqueConstraint('cell_body_segment_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )

@@ -1,9 +1,10 @@
 """Metadata interface for thin section pipeline."""
+import functools
 import json
 import logging
 
 from starmap2 import barcode, io, raw_data, stitch_lib
-from starmap2 import pipeline_utils
+from starmap2 import pipeline_utils as putils
 from starmap2.thin_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 logger = logging.getLogger(__name__)
@@ -14,96 +15,102 @@ class ThinPipelineError(Exception):
 
 
 def recreate_db(db_name, instance_url=None):
-    return pipeline_utils.recreate_db(Metadata, db_name, instance_url)
+    return putils.recreate_db(Metadata, db_name, instance_url)
 
 
-class ThinMetadata(pipeline_utils.CommonMetadata):
-    def acquisition_get(self, name):
-        return self.sess.query(Acquisition).filter_by(name=name).one()
+def acquisition_create(name, dirname):
+    raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
+    fname_schema = raw_data_path.fname_schema()
+    raw_schema = json.load(io.fopen(fname_schema, 'r'))
+    schema = barcode.normalize_schema(raw_schema)
 
-    def acquisition_list(self):
-        acq_list = self.sess.query(Acquisition).all()
-        return [pipeline_utils.to_dict(acq, skip_fields=['barcode_map']) for acq in acq_list]
+    acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
 
-    def acquisition_create(self, name, dirname):
-        raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
-        fname_schema = raw_data_path.fname_schema()
-        raw_schema = json.load(io.fopen(fname_schema, 'r'))
-        schema = barcode.normalize_schema(raw_schema)
+    for rnd, round_info in enumerate(schema['rounds']):
+        acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
 
-        acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
+        for channel, channel_info in enumerate(round_info['channels']):
+            acq_channel = AcquisitionChannel(channel=channel,
+                                             kind=channel_info['kind'],
+                                             wavelength_nm=channel_info.get('wavelength_nm'),
+                                             encoding=channel_info.get('encoding'))
+            acq_round.channels.append(acq_channel)
+        acq.rounds.append(acq_round)
+    return acq
 
-        for rnd, round_info in enumerate(schema['rounds']):
-            acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
 
-            for channel, channel_info in enumerate(round_info['channels']):
-                acq_channel = AcquisitionChannel(channel=channel,
-                                                 kind=channel_info['kind'],
-                                                 wavelength_nm=channel_info.get('wavelength_nm'),
-                                                 encoding=channel_info.get('encoding'))
-                acq_round.channels.append(acq_channel)
-            acq.rounds.append(acq_round)
-        self.sess.add(acq)
-        self.sess.commit()
-        return acq
+class ThinPipeline:
+    def __init__(self, db_name=None, db_engine=None):
+        if db_name is None and db_engine is None:
+            raise ThinPipelineError('Must specify one of db_name and db_engine')
+        if db_name is not None and db_engine is not None:
+            raise ThinPipelineError('Cannot specify both db_name and db_engine')
 
-    def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
-        acq_round = acquisition.get_round(rnd)
-        assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
-        acq_round.prefix = io.join(acquisition.path, prefix)
-        self.sess.add(acq_round)
-        self.sess.commit()
-        return acq_round
+        if db_engine:
+            self.db_engine = db_engine
+        else:
+            db_url = putils._db_url(db_name)
+            self.db_engine = putils.create_engine(db_url)
 
-    def stitch_get(self, acq, **params):
-        stitch_params = StitchParams.get_by_args(self.sess, **params)
-        query = self.sess.query(Stitch).filter_by(acquisition=acq, params=stitch_params)
-        return query.one()
+    def acquisition_create(self, name, path):
+        with putils.session_scope(self.db_engine) as sess:
+            acq = acquisition_create(name, path)
+            sess.add(acq)
+            sess.commit()
+            return acq.key
 
-    def stitch_get_or_create(self, acquisition, **params):
-        stitch_params = StitchParams.get_or_create(self.sess, **params)
-        stitch = self.sess.query(Stitch).filter_by(acquisition=acquisition, params=stitch_params).one_or_none()
-        if stitch:
-            return stitch
-        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
+    def acquisition_round_prefix_add(self, acquisition_key, rnd, prefix):
+        with putils.session_scope(self.db_engine) as sess:
+            acquisition = sess.query(Acquisition).get(acquisition_key)
+            acq_round = acquisition.get_round(rnd)
+            if acq_round.prefix is not None:
+                raise ThinPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
+            acq_round.prefix = io.join(acquisition.path, prefix)
 
-    def stitch_create(self, acquisition, **params):
-        stitch_params = StitchParams.get_or_create(self.sess, **params)
-        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
+    def stitch_round_create(self, stitch_key, rnd):
+        with putils.session_scope(self.db_engine) as sess:
+            stitch = sess.query(Stitch).get(stitch_key)
+            stitch_round = stitch.create_round(rnd)
+            sess.add(stitch_round)
+            sess.commit()
+            return stitch_round.key
 
-    def stitch_round_get_or_create(self, stitch, rnd):
-        for stitch_round in stitch.rounds:
-            if stitch_round.rnd == rnd:
-                return stitch_round
-        return self.stitch_round_create(stitch, rnd)
+    def preprocess_round_create(self, preprocess_key, rnd):
+        with putils.session_scope(self.db_engine) as sess:
+            preprocess = sess.query(Preprocess).get(preprocess_key)
+            preprocess_round = preprocess.create_round(rnd)
+            sess.add(preprocess_round)
+            sess.commit()
+            return preprocess_round.key
 
-    def stitch_round_create(self, stitch, rnd):
-        for acq_round in stitch.acquisition.rounds:
-            if acq_round.rnd == rnd:
-                return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
-        raise ThinPipelineError('Cannot create stitch_round until acquisition_round has been created')
+    # def register_create(self, preprocess, **params):
+    #     a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
+    #     p_rounds = [r.rnd for r in preprocess.rounds]
+    #     if a_rounds != p_rounds:
+    #         raise ThinPipelineError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
+    #                                 (a_rounds, p_rounds))
+    #     params = RegisterParams.get_or_create(self.sess, **params)
+    #     return Register.create(self.sess, preprocess=preprocess, params=params)
 
-    def preprocess_create(self, stitch, **params):
-        return Preprocess.create(self.sess, stitch=stitch, params=PreprocessParams.get_or_create(self.sess, **params))
 
-    def preprocess_round_create(self, preprocess, rnd):
-        return PreprocessRound.create(self.sess, preprocess=preprocess, rnd=rnd)
+def add_methods():
+    classes = [(Stitch, StitchParams), (Preprocess, PreprocessParams), (Register, RegisterParams),
+               (Normalize, NormalizeParams), (Featurize, FeaturizeParams)]
+    for clz, clz_params in classes:
+        tname = clz.__tablename__
+        setattr(ThinPipeline, '%s_create' % tname, functools.partialmethod(putils._create_processed, clz, clz_params))
+        setattr(ThinPipeline, '%s_get' % tname, functools.partialmethod(putils._get_processed, clz))
+        setattr(ThinPipeline, '%s_list' % tname, functools.partialmethod(putils._list, clz))
+        setattr(ThinPipeline, '%s_delete' % tname, functools.partialmethod(putils._delete_processed, clz))
 
-    def register_create(self, preprocess, **params):
-        a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
-        p_rounds = [r.rnd for r in preprocess.rounds]
-        if a_rounds != p_rounds:
-            raise ThinPipelineError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
-                                    (a_rounds, p_rounds))
-        params = RegisterParams.get_or_create(self.sess, **params)
-        return Register.create(self.sess, preprocess=preprocess, params=params)
+        tname_params = clz_params.__tablename__
+        setattr(ThinPipeline, '%s_create' % tname_params, functools.partialmethod(putils._create_params, clz_params))
+        setattr(ThinPipeline, '%s_get' % tname_params, functools.partialmethod(putils._get_params, clz_params))
+        setattr(ThinPipeline, '%s_list' % tname_params, functools.partialmethod(putils._list, clz_params))
+        setattr(ThinPipeline, '%s_delete' % tname_params, functools.partialmethod(putils._delete_params, clz_params))
 
-    def normalize_create(self, register, **params):
-        return Normalize.create(self.sess, register=register, params=NormalizeParams.get_or_create(self.sess, **params))
 
-    def featurize_create(self, normalize, **params):
-        params = FeaturizeParams.get_or_create(self.sess, **params)
-        return Featurize.create(self.sess, normalize=normalize, params=params)
+add_methods()
 
 
 def stitch_round_run(stitch_round, overwrite=False):

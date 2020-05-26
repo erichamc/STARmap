@@ -23,47 +23,50 @@ def fixture_test_db(db_engine):
         drop_database(db_engine.url)
 
 
-@pytest.fixture(name='mdata')
-def fixture_mdata(db_session):
+@pytest.fixture(name='pline')
+def fixture_pline(db_engine):
     """Provides a metadata helper for each test case."""
-    return thick_pipeline.ThickMetadata(db_session)
+    return thick_pipeline.ThickPipeline(db_engine=db_engine)
 
 
 @pytest.mark.db
-def test_pipeline(mdata):
+def test_metadata(pline):
     prefixes = ['round_0', 'round_1']
 
-    acq = mdata.acquisition_create('20191104OFC5s1', os.path.join(TESTDATA, 'pipeline_thick/raw/20191104OFC5s1'))
+    pline.stitch_params_create('fov_100', algorithm='single_fov', fov=100)
+    pline.stitch_viz_params_create('downsamples=1', downsamples=1)
+    pline.register_params_create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
+    pline.nucleus_detect_params_create('detect_baseline',
+                                       round_base=0,
+                                       stain_base=0,
+                                       filter_size=1,
+                                       gaussian_sigma=None,
+                                       clip_sigma=(4, 4),
+                                       hysteresis_sigma=(1, 3),
+                                       fill_volume=216)
+    pline.nucleus_segment_params_create('nuc_seg_baseline',
+                                        maxima_method='region_max',
+                                        maxima_footprint=7,
+                                        watershed_connectivity=5)
+    pline.cell_body_segment_params_create('cb_seg_baseline',
+                                          footprint=ndimage.generate_binary_structure(3, 1),
+                                          iterations=2)
+    pline.analyze_params_create('none')
+
+    acq_key = pline.acquisition_create('20191104OFC5s1', os.path.join(TESTDATA, 'pipeline_thick/raw/20191104OFC5s1'))
     for rnd, prefix in enumerate(prefixes):
-        mdata.acquisition_round_add_prefix(acq, rnd, prefix)
+        pline.acquisition_round_prefix_add(acq_key, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, algorithm='single_fov', fov=100)
+    stitch_key = pline.stitch_create(acq_key, 'fov_100')
     for rnd in range(len(prefixes)):
-        stitch_round = mdata.stitch_round_create(stitch, rnd)
-        assert stitch_round.rnd == rnd
+        unused_stitch_round_key = pline.stitch_round_create(stitch_key, rnd)
 
-    stitch_viz = mdata.stitch_viz_create(stitch, downsamples=1)
+    stitch_viz_key = pline.stitch_viz_create(stitch_key, 'downsamples=1')
     for rnd in range(len(prefixes)):
-        stitch_viz_round = mdata.stitch_viz_round_create(stitch_viz, rnd)
-        assert stitch_viz_round.rnd == rnd
+        unused_stitch_viz_round_key = pline.stitch_viz_round_create(stitch_viz_key, rnd)
 
-    register = mdata.register_create(stitch, round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
-
-    nucleus_detect = mdata.nucleus_detect_create(register,
-                                                 round_base=0,
-                                                 stain_base=0,
-                                                 filter_size=1,
-                                                 gaussian_sigma=None,
-                                                 clip_sigma=(4, 4),
-                                                 hysteresis_sigma=(1, 3),
-                                                 fill_volume=216)
-
-    nucleus_segment = mdata.nucleus_segment_create(nucleus_detect,
-                                                   maxima_method='region_max',
-                                                   maxima_footprint=7,
-                                                   watershed_connectivity=5)
-
-    cell_body_segment = mdata.cell_body_segment_create(nucleus_segment,
-                                                       footprint=ndimage.generate_binary_structure(3, 1),
-                                                       iterations=2)
-    dfs_analysis = mdata.analyze_create(cell_body_segment)
+    register_key = pline.register_create(stitch_key, 'r0-DAPI-up1')
+    nucleus_detect_key = pline.nucleus_detect_create(register_key, 'detect_baseline')
+    nucleus_segment_key = pline.nucleus_segment_create(nucleus_detect_key, 'nuc_seg_baseline')
+    cell_body_segment_key = pline.cell_body_segment_create(nucleus_segment_key, 'cb_seg_baseline')
+    unused_analyze_key = pline.analyze_create(cell_body_segment_key, 'none')

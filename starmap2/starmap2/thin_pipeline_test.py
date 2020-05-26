@@ -23,14 +23,14 @@ def fixture_test_db(db_engine):
         drop_database(db_engine.url)
 
 
-@pytest.fixture(name='mdata')
-def fixture_mdata(db_session):
+@pytest.fixture(name='pline')
+def fixture_mdata(db_engine):
     """Provides a metadata helper for each test case."""
-    return thin_pipeline.ThinMetadata(db_session)
+    return thin_pipeline.ThinPipeline(db_engine=db_engine)
 
 
 @pytest.mark.db
-def test_pipeline(mdata):
+def test_pipeline(pline):
     prefixes = [
         '2020-02-14_20.33.39_20200214ofcthinretro',
         '2020-02-15_03.09.43_20200214ofcthinretro',
@@ -42,18 +42,25 @@ def test_pipeline(mdata):
         '2020-02-16_19.01.42_20200214ofcthinretro',
     ]
 
-    acq = mdata.acquisition_create('20200214ofcthinretro', '/media/ssd/data/raw/20200214ofcthinretro')
+    pline.stitch_params_create('fov_100', algorithm='single_fov', fov=100)
+    pline.preprocess_params_create('fiji', psf='fiji')
+    pline.register_params_create('baseline', round_base=0, channel_base=0, depth_xy=512)
+    pline.normalize_params_create('chn0', channel_base=0)
+    pline.featurize_params_create('rnd0_3-5-5', round_base=0, crop_shape=(3, 5, 5))
+
+    acq_key = pline.acquisition_create('20200214ofcthinretro',
+                                       os.path.join(TESTDATA, 'pipeline_thin/raw/20200214ofcthinretro'))
     for rnd, prefix in enumerate(prefixes):
-        mdata.acquisition_round_add_prefix(acq, rnd, prefix)
+        pline.acquisition_round_prefix_add(acq_key, rnd, prefix)
 
-    stitch = mdata.stitch_create(acq, algorithm='single_fov', fov=100)
-    for rnd in range(len(acq.rounds)):
-        mdata.stitch_round_create(stitch, rnd)
+    stitch_key = pline.stitch_create(acq_key, 'fov_100')
+    for rnd in range(len(prefixes)):
+        unused_stitch_round_key = pline.stitch_round_create(stitch_key, rnd)
 
-    preprocess = mdata.preprocess_create(stitch, psf='fiji')
-    for rnd, prefix in enumerate(prefixes):
-        mdata.preprocess_round_create(preprocess, rnd)
+    preprocess_key = pline.preprocess_create(stitch_key, 'fiji')
+    for rnd in range(len(prefixes)):
+        pline.preprocess_round_create(preprocess_key, rnd)
 
-    register = mdata.register_create(preprocess, round_base=0, channel_base=0, depth_xy=512)
-    normalize = mdata.normalize_create(register, channel_base=0)
-    mdata.featurize_create(normalize, round_base=0, crop_shape=(3, 5, 5))
+    register_key = pline.register_create(preprocess_key, 'baseline')
+    normalize_key = pline.normalize_create(register_key, 'chn0')
+    unused_featurize_key = pline.featurize_create(normalize_key, 'rnd0_3-5-5')

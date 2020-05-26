@@ -5,9 +5,14 @@ import os
 import numpy as np
 from sqlalchemy import create_engine
 from sqlalchemy.orm import scoped_session, sessionmaker
+from sqlalchemy.orm.exc import NoResultFound
 from sqlalchemy.types import TypeDecorator
 from sqlalchemy_utils import JSONType, ScalarListType
 from sqlalchemy_utils import create_database, database_exists, drop_database
+
+
+class PipelineError(Exception):
+    pass
 
 
 def _db_url(db_name, instance_url=None):
@@ -27,6 +32,53 @@ def recreate_db(metadata, db_name, instance_url=None):
     create_database(db_url)
     db_engine = create_engine(db_url)
     metadata.create_all(db_engine)
+
+
+def _list(self, clz):
+    with session_scope(self.db_engine) as sess:
+        return sess.query(clz).all()
+
+
+def _get_params(self, clz, name):
+    with session_scope(self.db_engine) as sess:
+        return sess.query(clz).filter_by(name=name).one()
+
+
+def _create_params(self, clz, name, **kwargs):
+    with session_scope(self.db_engine) as sess:
+        obj = clz(name=name, **kwargs)
+        sess.add(obj)
+        sess.commit()
+        return obj.key
+
+
+def _delete_params(self, clz, name):
+    with session_scope(self.db_engine) as sess:
+        obj = sess.query(clz).filter_by(name=name).one()
+        sess.delete(obj)
+
+
+def _get_processed(self, clz, key):
+    with session_scope(self.db_engine) as sess:
+        return sess.query(clz).get(key)
+
+
+def _create_processed(self, clz, clz_params, parent_key, name):
+    with session_scope(self.db_engine) as sess:
+        try:
+            params = sess.query(clz_params).filter_by(name=name).one()
+        except NoResultFound:
+            raise PipelineError('Could not find %s with name %s' % (clz_params.__tablename__, name))
+        obj = clz(parent_key=parent_key, params=params)
+        sess.add(obj)
+        sess.commit()
+        return obj.key
+
+
+def _delete_processed(self, clz, key):
+    with session_scope(self.db_engine) as sess:
+        obj = sess.query(clz).get(key).one()
+        sess.delete(obj)
 
 
 @contextmanager

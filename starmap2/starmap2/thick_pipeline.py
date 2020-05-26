@@ -1,19 +1,10 @@
 """Metadata interface for thin section pipeline."""
-import os
+import functools
 import json
+import os
 
-from starmap2 import analysis
-from starmap2 import barcode
-from starmap2 import detection
-from starmap2 import io
-from starmap2 import raw_data
-from starmap2 import registration_lib
-from starmap2 import segmentation
-from starmap2 import stitch_lib
-from starmap2 import storage
-from starmap2 import viewer
-
-from starmap2 import pipeline_utils
+from starmap2 import pipeline_utils as putils
+from starmap2 import analysis, barcode, detection, io, raw_data, registration_lib, segmentation, stitch_lib, storage, viewer
 from starmap2.thick_models import *  # pylint: disable=wildcard-import, unused-wildcard-import
 
 
@@ -22,162 +13,133 @@ class ThickPipelineError(Exception):
 
 
 def recreate_db(db_name, instance_url=None):
-    return pipeline_utils.recreate_db(Metadata, db_name, instance_url)
+    return putils.recreate_db(Metadata, db_name, instance_url)
 
 
-class ThickMetadata(pipeline_utils.CommonMetadata):
-    def acquisition_get(self, id_):
-        return self.sess.query(Acquisition).get(id_)
+def acquisition_create(name, dirname):
+    raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
+    fname_schema = raw_data_path.fname_schema()
+    raw_schema = json.load(io.fopen(fname_schema, 'r'))
+    schema = barcode.normalize_schema(raw_schema)
 
-    def acquisition_create(self, name, dirname):
-        raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
-        fname_schema = raw_data_path.fname_schema()
-        raw_schema = json.load(io.fopen(fname_schema, 'r'))
-        schema = barcode.normalize_schema(raw_schema)
+    acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
 
-        acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
+    for rnd, round_info in enumerate(schema['rounds']):
+        acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
 
-        for rnd, round_info in enumerate(schema['rounds']):
-            acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
-
-            for channel, channel_info in enumerate(round_info['channels']):
-                acq_channel = AcquisitionChannel(channel=channel,
-                                                 kind=channel_info['kind'],
-                                                 wavelength_nm=channel_info.get('wavelength_nm'),
-                                                 encoding=channel_info.get('encoding'))
-                acq_round.channels.append(acq_channel)
-            acq.rounds.append(acq_round)
-        self.sess.add(acq)
-        self.sess.commit()
-        return acq
-
-    def acquisition_round_add_prefix(self, acquisition, rnd, prefix):
-        acq_round = acquisition.get_round(rnd)
-        assert acq_round.prefix is None, 'Cannot overwrite existing prefix'
-        acq_round.prefix = io.join(acquisition.path, prefix)
-        self.sess.add(acq_round)
-        self.sess.commit()
-        return acq_round
-
-    def stitch_get(self, id_):
-        return Stitch.get_by_id(self.sess, id_)
-
-    def stitch_create(self, acquisition, **kwargs):
-        stitch_params = StitchParams.get_or_create(self.sess, **kwargs)
-        return Stitch.create(self.sess, acquisition=acquisition, params=stitch_params)
-
-    def stitch_round_create(self, stitch, rnd):
-        for acq_round in stitch.acquisition.rounds:
-            if acq_round.rnd == rnd:
-                return StitchRound.create(self.sess, stitch=stitch, acquisition_round=acq_round, rnd=rnd)
-        raise ThickPipelineError('Cannot create stitch_round until acquisition_round has been created')
-
-    def stitch_viz_get(self, id_):
-        return StitchViz.get_by_id(self.sess, id_)
-
-    def stitch_viz_create(self, stitch, **kwargs):
-        viz_params = StitchVizParams.get_or_create(self.sess, **kwargs)
-        return StitchViz.create(self.sess, stitch=stitch, params=viz_params)
-
-    def stitch_viz_delete(self, stitch_viz_id):
-        stitch_viz = self.sess.query(StitchViz).get(stitch_viz_id)
-        self.sess.delete(stitch_viz)
-        self.sess.commit()
-
-    def stitch_viz_round_create(self, stitch_viz, rnd):
-        for stitch_round in stitch_viz.stitch.rounds:
-            if stitch_round.rnd == rnd:
-                return StitchVizRound.create(self.sess, stitch_viz=stitch_viz, stitch_round=stitch_round, rnd=rnd)
-        raise ThickPipelineError('Cannot create stitch_viz_round until stitch_round has been created')
-
-    def register_create(self, stitch, **kwargs):
-        register_params = RegisterParams.get_or_create(self.sess, **kwargs)
-        a_rounds = [r.rnd for r in stitch.acquisition.rounds]
-        s_rounds = [r.rnd for r in stitch.rounds]
-        if a_rounds != s_rounds:
-            raise ThickPipelineError('Cannot register until all rounds are stitched:\naquired:   %s\nstitched: %s' %
-                                     (a_rounds, s_rounds))
-        return Register.create(self.sess, stitch=stitch, params=register_params)
-
-    def nucleus_detect_create(self, register, **kwargs):
-        detect_params = NucleusDetectParams.get_or_create(self.sess, **kwargs)
-        return NucleusDetect.create(self.sess, register=register, params=detect_params)
-
-    def nucleus_segment_create(self, nucleus_detect, **kwargs):
-        segment_params = NucleusSegmentParams.get_or_create(self.sess, **kwargs)
-        return NucleusSegment.create(self.sess, nucleus_detect=nucleus_detect, params=segment_params)
-
-    def cell_body_segment_create(self, nucleus_segment, **kwargs):
-        segment_params = CellBodySegmentParams.get_or_create(self.sess, **kwargs)
-        return CellBodySegment.create(self.sess, nucleus_segment=nucleus_segment, params=segment_params)
-
-    def analyze_create(self, cell_body_segment, **kwargs):
-        analyze_params = AnalyzeParams.get_or_create(self.sess, **kwargs)
-        return Analyze.create(self.sess, cell_body_segment=cell_body_segment, params=analyze_params)
-
-    def stitch_viz_link(self, stitch_viz_id, viewer_url=None, path_sub=None, nb_display=False):
-        if viewer_url is None:
-            viewer_url = os.environ['STARMAP_VIEWER']
-        stitch_viz = self.stitch_viz_get(stitch_viz_id)
-        acq_name = stitch_viz.stitch.acquisition.name
-        paths = []
-        for stitch_viz_round in stitch_viz.rounds:
-            name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.params.downsamples)
-            path = io.join(stitch_viz_round.path, str(stitch_viz_round.rnd))
-            for patt, repl in path_sub.items():
-                path = path.replace(patt, repl)
-            paths.append((name, path))
-        if nb_display:
-            text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
-            viewer.nb_display_link(viewer_url, paths, text=text)
-        else:
-            viewer.get_url(viewer_url, paths)
+        for channel, channel_info in enumerate(round_info['channels']):
+            acq_channel = AcquisitionChannel(channel=channel,
+                                             kind=channel_info['kind'],
+                                             wavelength_nm=channel_info.get('wavelength_nm'),
+                                             encoding=channel_info.get('encoding'))
+            acq_round.channels.append(acq_channel)
+        acq.rounds.append(acq_round)
+    return acq
 
 
 class ThickPipeline:
-    def __init__(self, db_name):
-        self.db_name = db_name
+    def __init__(self, db_name=None, db_engine=None):
+        if db_name is None and db_engine is None:
+            raise ThickPipelineError('Must specify one of db_name and db_engine')
+        if db_name is not None and db_engine is not None:
+            raise ThickPipelineError('Cannot specify both db_name and db_engine')
 
-    def recreate_db(self):
-        recreate_db(self.db_name)
+        if db_engine:
+            self.db_engine = db_engine
+        else:
+            db_url = putils._db_url(db_name)
+            self.db_engine = putils.create_engine(db_url)
 
     def acquisition_create(self, name, path):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            acq = mdata.acquisition_create(name, path)
-            return acq.id
+        with putils.session_scope(self.db_engine) as sess:
+            acq = acquisition_create(name, path)
+            sess.add(acq)
+            sess.commit()
+            return acq.key
 
-    def stitch_create(self, acq_id, **kwargs):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            acq = mdata.acquisition_get(acq_id)
-            stitch = mdata.stitch_create(acq, **kwargs)
-            return stitch.id
+    def acquisition_round_prefix_add(self, acquisition_key, rnd, prefix):
+        with putils.session_scope(self.db_engine) as sess:
+            acquisition = sess.query(Acquisition).get(acquisition_key)
+            acq_round = acquisition.get_round(rnd)
+            if acq_round.prefix is not None:
+                raise ThickPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
+            acq_round.prefix = io.join(acquisition.path, prefix)
 
-    def stitch_round_process(self, stitch_id, rnd, prefix, overwrite=False):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            stitch = mdata.stitch_get(stitch_id)
-            mdata.acquisition_round_add_prefix(stitch.acquisition, rnd, prefix)
-            stitch_round = mdata.stitch_round_create(stitch, rnd)
+    def stitch_round_create(self, stitch_key, rnd):
+        with putils.session_scope(self.db_engine) as sess:
+            stitch = sess.query(Stitch).get(stitch_key)
+            stitch_round = stitch.create_round(rnd)
+            sess.add(stitch_round)
+            sess.commit()
+            return stitch_round.key
+
+    def stitch_round_process(self, stitch_round_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            stitch_round = sess.query(StitchRound).get(stitch_round_key)
             return process_stitch_round(stitch_round, overwrite=overwrite)
 
-    def stitch_viz_create(self, stitch_id, **kwargs):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            stitch = mdata.stitch_get(stitch_id)
-            stitch_viz = mdata.stitch_viz_create(stitch, **kwargs)
-            return stitch_viz.id
+    def stitch_viz_round_create(self, stitch_viz_key, rnd):
+        with putils.session_scope(self.db_engine) as sess:
+            stitch_viz = sess.query(StitchViz).get(stitch_viz_key)
+            stitch_viz_round = stitch_viz.create_round(rnd)
+            sess.add(stitch_viz_round)
+            sess.commit()
+            return stitch_viz_round.key
 
-    def stitch_viz_delete(self, stitch_viz_id):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            mdata.stitch_viz_delete(stitch_viz_id)
-
-    def stitch_viz_round_process(self, stitch_viz_id, rnd, overwrite=False):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            stitch_viz = mdata.stitch_viz_get(stitch_viz_id)
-            stitch_viz_round = mdata.stitch_viz_round_create(stitch_viz, rnd)
+    def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            stitch_viz_round = sess.query(StitchVizRound).get(stitch_viz_round_key)
             return process_stitch_viz_round(stitch_viz_round, overwrite=overwrite)
 
-    def stitch_viz_link(self, stitch_viz_id, viewer_url=None, path_sub=None, nb_display=False):
-        with ThickMetadata.scope(self.db_name) as mdata:
-            mdata.stitch_viz_link(stitch_viz_id, viewer_url, path_sub, nb_display)
+    # def register_create(self, stitch, **kwargs):
+    #     register_params = RegisterParams.get_or_create(self.sess, **kwargs)
+    #     a_rounds = [r.rnd for r in stitch.acquisition.rounds]
+    #     s_rounds = [r.rnd for r in stitch.rounds]
+    #     if a_rounds != s_rounds:
+    #         raise ThickPipelineError('Cannot register until all rounds are stitched:\naquired:   %s\nstitched: %s' %
+    #                                  (a_rounds, s_rounds))
+    #     return Register.create(self.sess, stitch=stitch, params=register_params)
+
+    def stitch_viz_link(self, stitch_viz_key, viewer_url=None, path_sub=None, nb_display=False):
+        if viewer_url is None:
+            viewer_url = os.environ['STARMAP_VIEWER']
+        with putils.session_scope(self.db_engine) as sess:
+            stitch_viz = sess.query(StitchViz).get(stitch_viz_key)
+            acq_name = stitch_viz.stitch.acquisition.name
+            paths = []
+            for stitch_viz_round in stitch_viz.rounds:
+                name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.params.downsamples)
+                path = io.join(stitch_viz_round.path, str(stitch_viz_round.rnd))
+                if path_sub:
+                    for patt, repl in path_sub.items():
+                        path = path.replace(patt, repl)
+                paths.append((name, path))
+            if nb_display:
+                text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
+                viewer.nb_display_link(viewer_url, paths, text=text)
+            else:
+                viewer.get_url(viewer_url, paths)
+
+
+def add_methods():
+    classes = [(Stitch, StitchParams), (StitchViz, StitchVizParams), (Register, RegisterParams),
+               (NucleusDetect, NucleusDetectParams), (NucleusSegment, NucleusSegmentParams),
+               (CellBodySegment, CellBodySegmentParams), (Analyze, AnalyzeParams)]
+    for clz, clz_params in classes:
+        tname = clz.__tablename__
+        setattr(ThickPipeline, '%s_create' % tname, functools.partialmethod(putils._create_processed, clz, clz_params))
+        setattr(ThickPipeline, '%s_get' % tname, functools.partialmethod(putils._get_processed, clz))
+        setattr(ThickPipeline, '%s_list' % tname, functools.partialmethod(putils._list, clz))
+        setattr(ThickPipeline, '%s_delete' % tname, functools.partialmethod(putils._delete_processed, clz))
+
+        tname_params = clz_params.__tablename__
+        setattr(ThickPipeline, '%s_create' % tname_params, functools.partialmethod(putils._create_params, clz_params))
+        setattr(ThickPipeline, '%s_get' % tname_params, functools.partialmethod(putils._get_params, clz_params))
+        setattr(ThickPipeline, '%s_list' % tname_params, functools.partialmethod(putils._list, clz_params))
+        setattr(ThickPipeline, '%s_delete' % tname_params, functools.partialmethod(putils._delete_params, clz_params))
+
+
+add_methods()
 
 
 def process_stitch_round(stitch_round, overwrite=False):

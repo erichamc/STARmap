@@ -1,5 +1,5 @@
 """Database schema for thin pipline."""
-from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
@@ -57,7 +57,7 @@ class Acquisition(Base):
 
 
 class AcquisitionRound(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
     prefix = Column(String(256))
     kind = Column(String(64), nullable=False)
@@ -66,17 +66,22 @@ class AcquisitionRound(Base):
                             order_by='AcquisitionChannel.channel',
                             cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('acquisition_id', 'round'), UniqueConstraint('acquisition_id', 'prefix'))
+    __table_args__ = (UniqueConstraint('parent_key', 'round'), UniqueConstraint('parent_key', 'prefix'))
+
+    def as_dict(self):
+        dct = super().as_dict()
+        dct['channels'] = [c.as_dict() for c in self.channels]
+        return dct
 
 
 class AcquisitionChannel(Base):
-    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition_round.key'), nullable=False)
     channel = Column(Integer, nullable=False)
     kind = Column(String(64))
     wavelength_nm = Column(Integer)
     encoding = Column(String(256))
 
-    __table_args__ = (UniqueConstraint('acquisition_round_id', 'channel'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'channel'), )
 
 
 class StitchParams(ParamsMixin, Base):
@@ -86,39 +91,44 @@ class StitchParams(ParamsMixin, Base):
     stitch_channels_dct = Column(JSONType)
     tiff_shape = Column(JSONType)
     num_threads = Column(Integer)
-    force_remote = Column(Boolean)
-    worker_tmp = Column(String(1024))
-    debug = Column(Boolean)
 
 
 class Stitch(Base):
-    acquisition_id = Column(Integer, ForeignKey('acquisition.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('stitch_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('acquisition.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('stitch_params.key'), nullable=False)
 
     acquisition = relationship('Acquisition')
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', cascade='all,delete,delete-orphan')
     params = relationship('StitchParams')
     preprocesses = relationship('Preprocess')
 
-    __table_args__ = (UniqueConstraint('acquisition_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
+
+    def create_round(self, rnd):
+        for acq_round in self.acquisition.rounds:
+            if acq_round.rnd == rnd:
+                return StitchRound(stitch=self, acquisition_round=acq_round, rnd=rnd)
+        raise ThinModelError('Cannot create stitch_round until acquisition_round has been created')
 
     def as_dict(self):
-        dct = pipeline_utils.to_dict(self)
+        dct = super().as_dict()
         dct['params'] = self.params.as_dict()
         dct['rounds'] = [r.as_dict() for r in self.rounds]
-        # dct['vizes'] = [v.as_dict() for v in self.vizes]
         return dct
 
 
 class StitchRound(ProcessedMixin, Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
-    acquisition_round_id = Column(Integer, ForeignKey('acquisition_round.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    acquisition_round_key = Column(Integer, ForeignKey('acquisition_round.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
     stitch = relationship('Stitch')
     acquisition_round = relationship('AcquisitionRound')
 
-    __table_args__ = (UniqueConstraint('stitch_id', 'round'), )
+    __table_args__ = (
+        UniqueConstraint('parent_key', 'round'),
+        UniqueConstraint('parent_key', 'acquisition_round_key'),
+    )
 
 
 class PreprocessParams(ParamsMixin, Base):
@@ -131,24 +141,41 @@ class PreprocessParams(ParamsMixin, Base):
 
 
 class Preprocess(Base):
-    stitch_id = Column(Integer, ForeignKey('stitch.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('preprocess_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('preprocess_params.key'), nullable=False)
 
     rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', cascade='all,delete,delete-orphan')
     stitch = relationship('Stitch')
     params = relationship('PreprocessParams')
     registers = relationship('Register', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('stitch_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
+
+    def create_round(self, rnd):
+        for stitch_round in self.stitch.rounds:
+            if stitch_round.rnd == rnd:
+                return PreprocessRound(preprocess=self, stitch_round=stitch_round, rnd=rnd)
+        raise ThinModelError('Cannot create preprocess_round until stitch_round has been created')
+
+    def as_dict(self):
+        dct = super().as_dict()
+        dct['rounds'] = [r.as_dict() for r in self.rounds]
+        dct['params'] = self.params.as_dict()
+        return dct
 
 
 class PreprocessRound(ProcessedMixin, Base):
-    preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
+    stitch_round_key = Column(Integer, ForeignKey('stitch_round.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
 
     preprocess = relationship('Preprocess')
+    stitch_round = relationship('StitchRound')
 
-    __table_args__ = (UniqueConstraint('preprocess_id', 'round'), )
+    __table_args__ = (
+        UniqueConstraint('parent_key', 'round'),
+        UniqueConstraint('parent_key', 'stitch_round_key'),
+    )
 
 
 class RegisterParams(ParamsMixin, Base):
@@ -160,14 +187,14 @@ class RegisterParams(ParamsMixin, Base):
 
 
 class Register(ProcessedMixin, Base):
-    preprocess_id = Column(Integer, ForeignKey('preprocess.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('register_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('register_params.key'), nullable=False)
 
     preprocess = relationship('Preprocess')
     params = relationship('RegisterParams')
     normalizes = relationship('Normalize', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('preprocess_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class NormalizeParams(ParamsMixin, Base):
@@ -175,14 +202,14 @@ class NormalizeParams(ParamsMixin, Base):
 
 
 class Normalize(ProcessedMixin, Base):
-    register_id = Column(Integer, ForeignKey('register.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('normalize_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('register.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('normalize_params.key'), nullable=False)
 
     register = relationship('Register')
     params = relationship('NormalizeParams')
     featurizes = relationship('Featurize', cascade='all,delete,delete-orphan')
 
-    __table_args__ = (UniqueConstraint('register_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
 class FeaturizeParams(ParamsMixin, Base):
@@ -194,10 +221,10 @@ class FeaturizeParams(ParamsMixin, Base):
 
 
 class Featurize(ProcessedMixin, Base):
-    normalize_id = Column(Integer, ForeignKey('normalize.id'), nullable=False)
-    params_id = Column(Integer, ForeignKey('featurize_params.id'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('normalize.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('featurize_params.key'), nullable=False)
 
     normalize = relationship('Normalize')
     params = relationship('FeaturizeParams')
 
-    __table_args__ = (UniqueConstraint('normalize_id', 'params_id'), )
+    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
