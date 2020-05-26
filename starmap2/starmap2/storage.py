@@ -27,7 +27,7 @@ from starmap2 import io
 ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
 DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 128, 'y': 512, 'x': 512}
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 32, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
