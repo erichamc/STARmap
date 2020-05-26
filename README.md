@@ -17,7 +17,6 @@ gcloud compute instances create-with-container \
     --network-interface=address=35.188.6.163
 ```
 
---
 ## Most things below are out-dated.  It is slowly being updated with time.
 
 ## Overview
@@ -120,13 +119,7 @@ any of the following.
 
 ## One-time Configuration
 
-### IP Addresses
-IP Addresses need to be created for the `frontend` and `viewer` services.  To reserve
-addresses or view the currently reserved addresses, go to the [External IP addresses]
-(https://console.cloud.google.com/networking/addresses/) page.
 
-It is important that the `viewer` address match what is in the [CORS
-file](viewer/cors-json-file.json).
 
 ### Database
 
@@ -297,7 +290,6 @@ TODO: Show how to verify that the pipeline is running:
 - frontend
 - viewing logs
 - checking the database
-
 
 ## Data Viewer Caveats
 
