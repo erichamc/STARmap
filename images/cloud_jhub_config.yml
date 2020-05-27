@@ -1,5 +1,10 @@
 # TODO: Move secrets out of this file.
 
+proxy:
+  secretToken: <sekrit>
+  service:
+    loadBalancerIP: 35.224.124.93
+
 hub:
   extraConfig:
     jupyterlab: |
@@ -10,9 +15,9 @@ hub:
       # "/services/dask-gateway" to this destination.
       # See:
       # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
-      url: http://traefik-dask-gateway.starmap
-      # # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
-      # apiToken: "<token>"
+      url: http://traefik-dask-gateway.dask-gateway
+      # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
+      apiToken: <sekrit>
 
 scheduling:
   userScheduler:
@@ -28,6 +33,8 @@ scheduling:
 
 auth:
   type: dummy
+  dummy:
+    password: <sekrit>
   whitelist:
     users:
       - croat
@@ -64,7 +71,7 @@ singleuser:
     STARMAP_VIEWER: http://35.188.6.163
     STARMAP_DB_HOST: 10.122.144.3
     STARMAP_DB_USER: starmap-prod
-    STARMAP_DB_PASS: sekrit_replace_me
+    STARMAP_DB_PASS: <sekrit>
   profileList:
     - display_name: "Small"
       description: "4 CPUs"
@@ -73,21 +80,17 @@ singleuser:
       description: "30 CPUs"
       kubespawner_override:
         memory_limit: 200G
-        memory_guarantee: 64G
+        memory_guarantee: 32G
         cpu_limit: 30
-        cpu_guarantee: 8
+        cpu_guarantee: 4
     - display_name: "Large with GPU (experimental)"
-      description: "30 CPUs pluse 1 GPU"
+      description: "30 CPUs, 2 GPUs"
       memory_limit: 200G
-      memory_guarantee: 64G
+      memory_guarantee: 32G
       cpu_limit: 30
-      cpu_guarantee: 8
+      cpu_guarantee: 4
       kubespawner_override:
         extra_resource_guarantees:
-          nvidia.com/gpu: 1
+          nvidia.com/gpu: 2
         extra_resource_limits:
-          nvidia.com/gpu: 1
-
-proxy:
-  service:
-    loadBalancerIP: 35.224.124.93
+          nvidia.com/gpu: 2

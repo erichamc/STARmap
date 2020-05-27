@@ -6,7 +6,6 @@ IP Addresses need to be created for several services.  To reserve
 addresses or view the currently reserved addresses, go to the [External IP addresses]
 (https://console.cloud.google.com/networking/addresses/) page.
 
-
 ## CORS
 
 It is important that the `viewer` address match what is in the [CORS
@@ -111,6 +110,7 @@ Create the namespace for jupyterhub workloads
 
 ```bash
 kubectl create namespace jupyterhub
+kubectl create namespace dask-gateway
 ```
 
 Need to store a secret on the cluster with the starmap-{prod,dev} service account credentials.
@@ -157,6 +157,13 @@ helm upgrade \
     --set-string "singleuser.extraEnv.STARMAP_DB_PASS=<dbpass>"
 ```
 
+```bash
+helm upgrade \
+  --namespace dask-gateway \
+  --install dask-gateway dask-gateway/dask-gateway \
+  --version 0.7.1 \
+  --values cloud_dg_config.yml
+```
 
 ## Local Cluster
 

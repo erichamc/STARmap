@@ -43,24 +43,20 @@ def create_user_pool(name, machine_type, count=0, accelerators=0):
     return spec
 
 
-def create_worker_pool(count):
-    return {
-        'name': 'worker-pool',
+def create_worker_pool(name, count, accelerators=False):
+    spec = {
+        'name': name,
         'initial_node_count': count,
         'config': {
-            'accelerators': [{
-                'accelerator_count': 1,
-                'accelerator_type': 'nvidia-tesla-p100',
-            }],
-            'machine_type': 'n1-highmem-16',
+            'machine_type': 'n1-highmem-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
             'preemptible': True,
-            'taints': [{
-                'key': 'k8s.dask.org/dedicated',
-                'value': 'worker',
-                'effect': 'NO_SCHEDULE'
-            }],
+            # 'taints': [{
+            #     'key': 'k8s.dask.org/dedicated',
+            #     'value': 'worker',
+            #     'effect': 'NO_SCHEDULE'
+            # }],
         },
         'autoscaling': {
             'enabled': True,
@@ -68,6 +64,12 @@ def create_worker_pool(count):
             'max_node_count': 100,
         },
     }
+    if accelerators:
+        spec['config']['accelerators'] = [{
+            'accelerator_count': 2,
+            'accelerator_type': 'nvidia-tesla-p100',
+        }]
+    return spec
 
 
 class GkeStartupError(Exception):
@@ -85,16 +87,22 @@ def main(service_account_cred_file, nodes_small, nodes_large, nodes_large_gpu, n
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
         },
+        'autoscaling': {
+            'enabled': True,
+            'min_node_count': 0,
+            'max_node_count': 5,
+        },
     }
 
-    user_pool_small = create_user_pool('user-pool-small', 'n1-highmem-4', nodes_small)
-    user_pool_large = create_user_pool('user-pool-large', 'n1-highmem-32', nodes_large)
-    user_pool_large_gpu = create_user_pool('user-pool-large-gpu', 'n1-highmem-32', nodes_large_gpu, accelerators=1)
-    worker_pool = create_worker_pool(nodes_worker)
+    user_pool_small = create_user_pool('jhub-user-pool-small', 'n1-highmem-4', nodes_small)
+    user_pool_large = create_user_pool('jhub-user-pool-large', 'n1-highmem-32', nodes_large)
+    user_pool_large_gpu = create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', nodes_large_gpu, accelerators=2)
+    worker = create_worker_pool('dask-worker-pool', nodes_worker)
+    worker_gpu = create_worker_pool('dask-worker-pool-gpu', nodes_worker, accelerators=True)
 
     cluster = {
         'name': cluster_name,
-        'node_pools': [manager_pool, user_pool_small, user_pool_large, user_pool_large_gpu, worker_pool],
+        'node_pools': [manager_pool, user_pool_small, user_pool_large, user_pool_large_gpu, worker, worker_gpu],
         # The following creates a "VPC-native" cluster, which can talk directly to cloud sql.
         'ip_allocation_policy': {
             'use_ip_aliases': True,
