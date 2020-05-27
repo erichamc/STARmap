@@ -17,7 +17,7 @@ hub:
       # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
       url: http://traefik-dask-gateway.dask-gateway
       # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
-      apiToken: <sekrit>
+      # apiToken: <sekrit>
 
 scheduling:
   userScheduler:

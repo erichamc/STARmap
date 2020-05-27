@@ -1,21 +1,19 @@
 gateway:
-  proxyToken: <sekrit>
-
   # These addresses need to be set for correct jhub<-->dask-gateway communication. See:
   # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
   address: http://traefik-dask-gateway.dask-gateway/services/dask-gateway
   public-address: https://jupyter.example.com/services/dask-gateway
 
-  auth:
-    type: jupyterhub
-    jupyterhub:
-      # A JupyterHub api token for dask-gateway to use. See
-      # https://gateway.dask.org/install-kube.html#authenticating-with-jupyterhub.
-      # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
-      apiToken: <sekrit>
-      apiUrl: http://hub.jupyterhub:8081/hub/api
+  # auth:
+  #   type: jupyterhub
+  #   jupyterhub:
+  #     # A JupyterHub api token for dask-gateway to use. See
+  #     # https://gateway.dask.org/install-kube.html#authenticating-with-jupyterhub.
+  #     # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
+  #     apiToken: <sekrit>
+  #     apiUrl: http://hub.jupyterhub:8081/hub/api
 
-  prefix: /services/dask-gateway
+  # prefix: /services/dask-gateway
 
   backend:
     image:
