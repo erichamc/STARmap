@@ -18,25 +18,49 @@ def recreate_db(db_name, instance_url=None):
     return putils.recreate_db(Metadata, db_name, instance_url)
 
 
-def acquisition_create(name, dirname):
-    raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
-    fname_schema = raw_data_path.fname_schema()
-    raw_schema = json.load(io.fopen(fname_schema, 'r'))
-    schema = barcode.normalize_schema(raw_schema)
+class AcquisitionApi:
+    def __init__(self, db_engine):
+        self.db_engine = db_engine
 
-    acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
+    def get(self, key):
+        with putils.session_scope(self.db_engine) as sess:
+            return sess.query(Acquisition).get(key)
 
-    for rnd, round_info in enumerate(schema['rounds']):
-        acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
+    def create(self, name, dirname):
+        with putils.session_scope(self.db_engine) as sess:
+            raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
+            fname_schema = raw_data_path.fname_schema()
+            raw_schema = json.load(io.fopen(fname_schema, 'r'))
+            schema = barcode.normalize_schema(raw_schema)
 
-        for channel, channel_info in enumerate(round_info['channels']):
-            acq_channel = AcquisitionChannel(channel=channel,
-                                             kind=channel_info['kind'],
-                                             wavelength_nm=channel_info.get('wavelength_nm'),
-                                             encoding=channel_info.get('encoding'))
-            acq_round.channels.append(acq_channel)
-        acq.rounds.append(acq_round)
-    return acq
+            acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
+
+            for rnd, round_info in enumerate(schema['rounds']):
+                acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
+
+                for channel, channel_info in enumerate(round_info['channels']):
+                    acq_channel = AcquisitionChannel(channel=channel,
+                                                     kind=channel_info['kind'],
+                                                     wavelength_nm=channel_info.get('wavelength_nm'),
+                                                     encoding=channel_info.get('encoding'))
+                    acq_round.channels.append(acq_channel)
+                acq.rounds.append(acq_round)
+            sess.add(acq)
+            sess.commit()
+            return acq.key
+
+    def delete(self, key):
+        with putils.session_scope(self.db_engine) as sess:
+            obj = sess.query(Acquisition).get(key).one()
+            sess.delete(obj)
+
+    def round_prefix_add(self, key, rnd, prefix):
+        with putils.session_scope(self.db_engine) as sess:
+            acquisition = sess.query(Acquisition).get(key)
+            acq_round = acquisition.get_round(rnd)
+            if acq_round.prefix is not None:
+                raise ThinPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
+            acq_round.prefix = io.join(acquisition.path, prefix)
 
 
 class ThinPipeline:
@@ -52,36 +76,22 @@ class ThinPipeline:
             db_url = putils._db_url(db_name)
             self.db_engine = putils.create_engine(db_url)
 
-    def acquisition_create(self, name, path):
-        with putils.session_scope(self.db_engine) as sess:
-            acq = acquisition_create(name, path)
-            sess.add(acq)
-            sess.commit()
-            return acq.key
+        self.acquisition = AcquisitionApi(self.db_engine)
 
-    def acquisition_round_prefix_add(self, acquisition_key, rnd, prefix):
-        with putils.session_scope(self.db_engine) as sess:
-            acquisition = sess.query(Acquisition).get(acquisition_key)
-            acq_round = acquisition.get_round(rnd)
-            if acq_round.prefix is not None:
-                raise ThinPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
-            acq_round.prefix = io.join(acquisition.path, prefix)
+        self.stitch_params = putils.ParamsApi(self.db_engine, StitchParams)
+        self.stitch = putils.ProcessedRoundApi(self.db_engine, Stitch, StitchParams)
 
-    def stitch_round_create(self, stitch_key, rnd):
-        with putils.session_scope(self.db_engine) as sess:
-            stitch = sess.query(Stitch).get(stitch_key)
-            stitch_round = stitch.create_round(rnd)
-            sess.add(stitch_round)
-            sess.commit()
-            return stitch_round.key
+        self.preprocess_params = putils.ParamsApi(self.db_engine, PreprocessParams)
+        self.preprocess = putils.ProcessedRoundApi(self.db_engine, Preprocess, PreprocessParams)
 
-    def preprocess_round_create(self, preprocess_key, rnd):
-        with putils.session_scope(self.db_engine) as sess:
-            preprocess = sess.query(Preprocess).get(preprocess_key)
-            preprocess_round = preprocess.create_round(rnd)
-            sess.add(preprocess_round)
-            sess.commit()
-            return preprocess_round.key
+        self.register_params = putils.ParamsApi(self.db_engine, RegisterParams)
+        self.register = putils.ProcessedApi(self.db_engine, Register, RegisterParams)
+
+        self.normalize_params = putils.ParamsApi(self.db_engine, NormalizeParams)
+        self.normalize = putils.ProcessedApi(self.db_engine, Normalize, NormalizeParams)
+
+        self.featurize_params = putils.ParamsApi(self.db_engine, FeaturizeParams)
+        self.featurize = putils.ProcessedApi(self.db_engine, Featurize, FeaturizeParams)
 
     # def register_create(self, preprocess, **params):
     #     a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
@@ -91,26 +101,6 @@ class ThinPipeline:
     #                                 (a_rounds, p_rounds))
     #     params = RegisterParams.get_or_create(self.sess, **params)
     #     return Register.create(self.sess, preprocess=preprocess, params=params)
-
-
-def add_methods():
-    classes = [(Stitch, StitchParams), (Preprocess, PreprocessParams), (Register, RegisterParams),
-               (Normalize, NormalizeParams), (Featurize, FeaturizeParams)]
-    for clz, clz_params in classes:
-        tname = clz.__tablename__
-        setattr(ThinPipeline, '%s_create' % tname, functools.partialmethod(putils._create_processed, clz, clz_params))
-        setattr(ThinPipeline, '%s_get' % tname, functools.partialmethod(putils._get_processed, clz))
-        setattr(ThinPipeline, '%s_list' % tname, functools.partialmethod(putils._list, clz))
-        setattr(ThinPipeline, '%s_delete' % tname, functools.partialmethod(putils._delete_processed, clz))
-
-        tname_params = clz_params.__tablename__
-        setattr(ThinPipeline, '%s_create' % tname_params, functools.partialmethod(putils._create_params, clz_params))
-        setattr(ThinPipeline, '%s_get' % tname_params, functools.partialmethod(putils._get_params, clz_params))
-        setattr(ThinPipeline, '%s_list' % tname_params, functools.partialmethod(putils._list, clz_params))
-        setattr(ThinPipeline, '%s_delete' % tname_params, functools.partialmethod(putils._delete_params, clz_params))
-
-
-add_methods()
 
 
 def stitch_round_run(stitch_round, overwrite=False):

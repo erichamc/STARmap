@@ -16,25 +16,40 @@ def recreate_db(db_name, instance_url=None):
     return putils.recreate_db(Metadata, db_name, instance_url)
 
 
-def acquisition_create(name, dirname):
-    raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
-    fname_schema = raw_data_path.fname_schema()
-    raw_schema = json.load(io.fopen(fname_schema, 'r'))
-    schema = barcode.normalize_schema(raw_schema)
+class AcquisitionApi(putils.ProcessedApi):
+    def __init__(self, db_engine):
+        super().__init__(db_engine, Acquisition, None)
 
-    acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
+    def create(self, name, dirname):
+        with putils.session_scope(self.db_engine) as sess:
+            raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
+            fname_schema = raw_data_path.fname_schema()
+            raw_schema = json.load(io.fopen(fname_schema, 'r'))
+            schema = barcode.normalize_schema(raw_schema)
 
-    for rnd, round_info in enumerate(schema['rounds']):
-        acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
+            acq = Acquisition(name=name, path=dirname, barcode_map=schema.get('barcode_map'))
 
-        for channel, channel_info in enumerate(round_info['channels']):
-            acq_channel = AcquisitionChannel(channel=channel,
-                                             kind=channel_info['kind'],
-                                             wavelength_nm=channel_info.get('wavelength_nm'),
-                                             encoding=channel_info.get('encoding'))
-            acq_round.channels.append(acq_channel)
-        acq.rounds.append(acq_round)
-    return acq
+            for rnd, round_info in enumerate(schema['rounds']):
+                acq_round = AcquisitionRound(rnd=rnd, kind=round_info['kind'])
+
+                for channel, channel_info in enumerate(round_info['channels']):
+                    acq_channel = AcquisitionChannel(channel=channel,
+                                                     kind=channel_info['kind'],
+                                                     wavelength_nm=channel_info.get('wavelength_nm'),
+                                                     encoding=channel_info.get('encoding'))
+                    acq_round.channels.append(acq_channel)
+                acq.rounds.append(acq_round)
+            sess.add(acq)
+            sess.commit()
+            return acq.key
+
+    def round_prefix_add(self, key, rnd, prefix):
+        with putils.session_scope(self.db_engine) as sess:
+            acquisition = sess.query(Acquisition).get(key)
+            acq_round = acquisition.get_round(rnd)
+            if acq_round.prefix is not None:
+                raise ThickPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
+            acq_round.prefix = io.join(acquisition.path, prefix)
 
 
 class ThickPipeline:
@@ -50,41 +65,33 @@ class ThickPipeline:
             db_url = putils._db_url(db_name)
             self.db_engine = putils.create_engine(db_url)
 
-    def acquisition_create(self, name, path):
-        with putils.session_scope(self.db_engine) as sess:
-            acq = acquisition_create(name, path)
-            sess.add(acq)
-            sess.commit()
-            return acq.key
+        self.acquisition = AcquisitionApi(self.db_engine)
 
-    def acquisition_round_prefix_add(self, acquisition_key, rnd, prefix):
-        with putils.session_scope(self.db_engine) as sess:
-            acquisition = sess.query(Acquisition).get(acquisition_key)
-            acq_round = acquisition.get_round(rnd)
-            if acq_round.prefix is not None:
-                raise ThickPipelineError('Cannot overwrite existing prefix: %s' % acq_round.prefix)
-            acq_round.prefix = io.join(acquisition.path, prefix)
+        self.stitch_params = putils.ParamsApi(self.db_engine, StitchParams)
+        self.stitch = putils.ProcessedRoundApi(self.db_engine, Stitch, StitchParams)
 
-    def stitch_round_create(self, stitch_key, rnd):
-        with putils.session_scope(self.db_engine) as sess:
-            stitch = sess.query(Stitch).get(stitch_key)
-            stitch_round = stitch.create_round(rnd)
-            sess.add(stitch_round)
-            sess.commit()
-            return stitch_round.key
+        self.stitch_viz_params = putils.ParamsApi(self.db_engine, StitchVizParams)
+        self.stitch_viz = putils.ProcessedRoundApi(self.db_engine, StitchViz, StitchVizParams)
+
+        self.register_params = putils.ParamsApi(self.db_engine, RegisterParams)
+        self.register = putils.ProcessedApi(self.db_engine, Register, RegisterParams)
+
+        self.nucleus_detect_params = putils.ParamsApi(self.db_engine, NucleusDetectParams)
+        self.nucleus_detect = putils.ProcessedApi(self.db_engine, NucleusDetect, NucleusDetectParams)
+
+        self.nucleus_segment_params = putils.ParamsApi(self.db_engine, NucleusSegmentParams)
+        self.nucleus_segment = putils.ProcessedApi(self.db_engine, NucleusSegment, NucleusSegmentParams)
+
+        self.cell_body_segment_params = putils.ParamsApi(self.db_engine, CellBodySegmentParams)
+        self.cell_body_segment = putils.ProcessedApi(self.db_engine, CellBodySegment, CellBodySegmentParams)
+
+        self.analyze_params = putils.ParamsApi(self.db_engine, AnalyzeParams)
+        self.analyze = putils.ProcessedApi(self.db_engine, Analyze, AnalyzeParams)
 
     def stitch_round_process(self, stitch_round_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
             stitch_round = sess.query(StitchRound).get(stitch_round_key)
             return process_stitch_round(stitch_round, overwrite=overwrite)
-
-    def stitch_viz_round_create(self, stitch_viz_key, rnd):
-        with putils.session_scope(self.db_engine) as sess:
-            stitch_viz = sess.query(StitchViz).get(stitch_viz_key)
-            stitch_viz_round = stitch_viz.create_round(rnd)
-            sess.add(stitch_viz_round)
-            sess.commit()
-            return stitch_viz_round.key
 
     def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
@@ -121,27 +128,6 @@ class ThickPipeline:
                 viewer.get_url(viewer_url, paths)
 
 
-def add_methods():
-    classes = [(Stitch, StitchParams), (StitchViz, StitchVizParams), (Register, RegisterParams),
-               (NucleusDetect, NucleusDetectParams), (NucleusSegment, NucleusSegmentParams),
-               (CellBodySegment, CellBodySegmentParams), (Analyze, AnalyzeParams)]
-    for clz, clz_params in classes:
-        tname = clz.__tablename__
-        setattr(ThickPipeline, '%s_create' % tname, functools.partialmethod(putils._create_processed, clz, clz_params))
-        setattr(ThickPipeline, '%s_get' % tname, functools.partialmethod(putils._get_processed, clz))
-        setattr(ThickPipeline, '%s_list' % tname, functools.partialmethod(putils._list, clz))
-        setattr(ThickPipeline, '%s_delete' % tname, functools.partialmethod(putils._delete_processed, clz))
-
-        tname_params = clz_params.__tablename__
-        setattr(ThickPipeline, '%s_create' % tname_params, functools.partialmethod(putils._create_params, clz_params))
-        setattr(ThickPipeline, '%s_get' % tname_params, functools.partialmethod(putils._get_params, clz_params))
-        setattr(ThickPipeline, '%s_list' % tname_params, functools.partialmethod(putils._list, clz_params))
-        setattr(ThickPipeline, '%s_delete' % tname_params, functools.partialmethod(putils._delete_params, clz_params))
-
-
-add_methods()
-
-
 def process_stitch_round(stitch_round, overwrite=False):
     acq_round = stitch_round.acquisition_round
     rnd_prefix = acq_round.prefix
@@ -156,8 +142,8 @@ def process_stitch_round(stitch_round, overwrite=False):
 
 def process_stitch_viz_round(stitch_viz_round, overwrite=False):
     data = storage.read_array(stitch_viz_round.stitch_round.path)
-    params = stitch_viz_round.stitch_viz.params
-    return storage.write_cloud_volume(data, stitch_viz_round.path, overwrite=overwrite, **params.as_dict())
+    params = stitch_viz_round.stitch_viz.params.as_dict()
+    return storage.write_cloud_volume(data, stitch_viz_round.path, layer_type='image', overwrite=overwrite, **params)
 
 
 # def process_analyze(analyze, overwrite=False):

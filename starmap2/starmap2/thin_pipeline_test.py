@@ -42,25 +42,25 @@ def test_pipeline(pline):
         '2020-02-16_19.01.42_20200214ofcthinretro',
     ]
 
-    pline.stitch_params_create('fov_100', algorithm='single_fov', fov=100)
-    pline.preprocess_params_create('fiji', psf='fiji')
-    pline.register_params_create('baseline', round_base=0, channel_base=0, depth_xy=512)
-    pline.normalize_params_create('chn0', channel_base=0)
-    pline.featurize_params_create('rnd0_3-5-5', round_base=0, crop_shape=(3, 5, 5))
+    pline.stitch_params.create('fov_100', algorithm='single_fov', fov=100)
+    pline.preprocess_params.create('fiji', psf='fiji')
+    pline.register_params.create('baseline', round_base=0, channel_base=0, depth_xy=512)
+    pline.normalize_params.create('chn0', channel_base=0)
+    pline.featurize_params.create('rnd0_3-5-5', round_base=0, crop_shape=(3, 5, 5))
 
-    acq_key = pline.acquisition_create('20200214ofcthinretro',
+    acq_key = pline.acquisition.create('20200214ofcthinretro',
                                        os.path.join(TESTDATA, 'pipeline_thin/raw/20200214ofcthinretro'))
     for rnd, prefix in enumerate(prefixes):
-        pline.acquisition_round_prefix_add(acq_key, rnd, prefix)
+        pline.acquisition.round_prefix_add(acq_key, rnd, prefix)
 
-    stitch_key = pline.stitch_create(acq_key, 'fov_100')
+    stitch_key = pline.stitch.create(acq_key, 'fov_100')
     for rnd in range(len(prefixes)):
-        unused_stitch_round_key = pline.stitch_round_create(stitch_key, rnd)
+        unused_stitch_round_key = pline.stitch.round_create(stitch_key, rnd)
 
-    preprocess_key = pline.preprocess_create(stitch_key, 'fiji')
+    preprocess_key = pline.preprocess.create(stitch_key, 'fiji')
     for rnd in range(len(prefixes)):
-        pline.preprocess_round_create(preprocess_key, rnd)
+        pline.preprocess.round_create(preprocess_key, rnd)
 
-    register_key = pline.register_create(preprocess_key, 'baseline')
-    normalize_key = pline.normalize_create(register_key, 'chn0')
-    unused_featurize_key = pline.featurize_create(normalize_key, 'rnd0_3-5-5')
+    register_key = pline.register.create(preprocess_key, 'baseline')
+    normalize_key = pline.normalize.create(register_key, 'chn0')
+    unused_featurize_key = pline.featurize.create(normalize_key, 'rnd0_3-5-5')

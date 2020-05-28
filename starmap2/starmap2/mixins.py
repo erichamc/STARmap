@@ -39,9 +39,9 @@ class ProcessedMixin:
 
     @property
     def path(self):
-        if self.id is None:
+        if self.key is None:
             raise ValueError('Cannot get path of uncommitted metadata object')
-        return io.join(self._path_prefix, self.__tablename__, f'{self.id:05d}')
+        return io.join(self._path_prefix, self.__tablename__, f'{self.key:06d}')
 
 
 class ParamsMixin:

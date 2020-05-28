@@ -64,7 +64,7 @@ def write_array(obj, path, overwrite=False):
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            obj.coords[name] = obj.coords[name].compute(scheduler='single-threaded')
+            obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
 
     if io.is_gcs(obj_path):
         obj_path = io.gcs().get_mapper(obj_path)
@@ -97,7 +97,7 @@ def read_array(path, name='image'):
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            obj.coords[name] = obj.coords[name].compute(scheduler='single-threaded')
+            obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
 
     return obj
 
@@ -114,23 +114,34 @@ def read_psfs(path):
     return xr.open_zarr(path)[DATA_NAME]
 
 
-def write_cloud_volume(data, path, downsamples=0, chunks=None, overwrite=False):
+def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overwrite=False):
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
     tasks = []
-    for rnd in data.coords['round'].values:
+    for rnd in np.unique(data.coords['round']):
         path_rnd = io.join(path, f'{rnd}')
         counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round(counts, path_rnd, downsamples, chunks, overwrite))
+        tasks.append(_write_cloud_volume_round(counts, path_rnd, layer_type, downsamples, chunks, overwrite))
     return tasks
 
 
-def _write_cloud_volume_round(arr, path, downsamples, chunks, overwrite):
+def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwrite):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
     resolution = arr.attrs['resolution']
-    tasks = [calc_and_write_stats(arr, path)]
+
+    tasks = []
+
+    if layer_type == 'image':
+        if arr.dtype not in [np.uint16, np.int16]:
+            raise ValueError('Not implemented for dtype %s' % arr.dtype)
+        bins = list(range(65536 + 1))  # +1 for upper edge of bin
+        hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
+        task_hist = hist.to_zarr(io.join(path, 'hist.zarr'), compute=False)
+        task_bins = da.asarray(bins).to_zarr(io.join(path, 'bins.zarr'), compute=False)
+        tasks.extend([task_hist, task_bins])
+
     arr = arr.chunk(chunks)
 
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
@@ -148,7 +159,7 @@ def _write_cloud_volume_round(arr, path, downsamples, chunks, overwrite):
             task_toplevel = to_cloudvolume(arr.T,
                                            cv_path,
                                            resolution=np.flip(resolution),
-                                           layer_type='image',
+                                           layer_type=layer_type,
                                            max_mip=downsamples,
                                            compute=False,
                                            compress=False)
@@ -224,26 +235,6 @@ def _create_cloudvolume(cloudpath, info, **kwargs):
     vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
     return vol
-
-
-def calc_and_write_stats(arr, path):
-    # Write statisics per channel for display purposes.  Note that distributed quantile functions
-    # are only approximate.
-    # The da.percentile function doesn't allow multi-dimensional arrays or using an axis parameter,
-    # so a ravel is needed within a loop over channel.  The '.T' (transpose) at the end means
-    # the result has the same form as:
-    # quantiles = np.percentile(arr, range(0, 101, 1), axis=(1,2,3))
-    quantiles = da.stack(da.percentile(arr_chn.data.ravel(), range(0, 101, 1)) for arr_chn in arr).T
-    arr_min = da.nanmin(arr, axis=(1, 2, 3))
-    arr_max = da.nanmax(arr, axis=(1, 2, 3))
-    return dask.delayed(write_stats)(path, quantiles, arr_min, arr_max)
-
-
-def write_stats(path, quantiles, chn_min, chn_max):
-    io.makedirs(path, exist_ok=True)
-    stats = {'quantiles': quantiles.tolist(), 'min': chn_min.tolist(), 'max': chn_max.tolist()}
-    with io.fopen(os.path.join(path, 'stats.json'), 'w') as stats_file:
-        json.dump(stats, stats_file, indent=4)
 
 
 def downscale_array(arr):

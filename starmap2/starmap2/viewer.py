@@ -1,9 +1,12 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
+
 from enum import Enum
 import json
 import math
 from urllib import parse
 
+import dask.array as da
+import numpy as np
 import neuroglancer as ng
 
 from . import io
@@ -94,13 +97,24 @@ def round_details(path, control_type):
     dtype_name = info['data_type']
     resolution_xyz = info['scales'][0]['resolution']
 
-    with io.fopen(f'{path}/stats.json', 'r') as stats_file:
-        stats = json.load(stats_file)
-    quantiles = stats['quantiles']
-    min_default = list(map(int, quantiles[15]))
-    max_default = list(map(int, quantiles[99]))
-    arr_min = stats['min']
-    arr_max = stats['max']
+    hist = da.from_zarr(io.join(path, 'hist.zarr')).compute(scheduler='synchronous')
+    bins = da.from_zarr(io.join(path, 'bins.zarr')).compute(scheduler='synchronous')
+
+    cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
+    bin_15 = np.apply_along_axis(lambda x: np.searchsorted(x, 0.15), axis=0, arr=cumsum)
+    bin_99 = np.apply_along_axis(lambda x: np.searchsorted(x, 0.99, side='right'), axis=0, arr=cumsum)
+    min_default = bins[bin_15]
+    max_default = bins[bin_99]
+
+    def extremes(d):
+        """Return index of first and last non-zero entries in 1-d array."""
+        nonzero = np.nonzero(d)
+        nonzero = nonzero[0]
+        return nonzero[np.array((0, -1))]
+
+    extremes = np.apply_along_axis(extremes, axis=1, arr=hist)
+    arr_min = extremes[:, 0]
+    arr_max = extremes[:, 1]
 
     shader = create_shader(dtype_name, arr_min, arr_max, min_default, max_default, control_type)
     return shader, resolution_xyz

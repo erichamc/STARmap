@@ -34,51 +34,68 @@ def recreate_db(metadata, db_name, instance_url=None):
     metadata.create_all(db_engine)
 
 
-def _list(self, clz):
-    with session_scope(self.db_engine) as sess:
-        return sess.query(clz).all()
+class BaseApi:
+    def __init__(self, db_engine, clz):
+        self.clz = clz
+        self.db_engine = db_engine
+
+    def dump(self):
+        with session_scope(self.db_engine) as sess:
+            return [obj.as_dict() for obj in sess.query(self.clz).all()]
 
 
-def _get_params(self, clz, name):
-    with session_scope(self.db_engine) as sess:
-        return sess.query(clz).filter_by(name=name).one()
+class ParamsApi(BaseApi):
+    def get(self, name):
+        with session_scope(self.db_engine) as sess:
+            return sess.query(self.clz).filter_by(name=name).one()
+
+    def create(self, name, **kwargs):
+        with session_scope(self.db_engine) as sess:
+            obj = self.clz(name=name, **kwargs)
+            sess.add(obj)
+            sess.commit()
+            return obj.key
+
+    def delete(self, name):
+        with session_scope(self.db_engine) as sess:
+            obj = sess.query(self.clz).filter_by(name=name).one()
+            sess.delete(obj)
 
 
-def _create_params(self, clz, name, **kwargs):
-    with session_scope(self.db_engine) as sess:
-        obj = clz(name=name, **kwargs)
-        sess.add(obj)
-        sess.commit()
-        return obj.key
+class ProcessedApi(BaseApi):
+    def __init__(self, db_engine, clz, clz_params):
+        super().__init__(db_engine, clz)
+        self.clz_params = clz_params
+
+    def get(self, key):
+        with session_scope(self.db_engine) as sess:
+            return sess.query(self.clz).get(key)
+
+    def create(self, parent_key, name):
+        with session_scope(self.db_engine) as sess:
+            try:
+                params = sess.query(self.clz_params).filter_by(name=name).one()
+            except NoResultFound:
+                raise PipelineError('Could not find %s with name %s' % (self.clz_params.__tablename__, name))
+            obj = self.clz(parent_key=parent_key, params=params)
+            sess.add(obj)
+            sess.commit()
+            return obj.key
+
+    def delete(self, key):
+        with session_scope(self.db_engine) as sess:
+            obj = sess.query(self.clz).get(key)
+            sess.delete(obj)
 
 
-def _delete_params(self, clz, name):
-    with session_scope(self.db_engine) as sess:
-        obj = sess.query(clz).filter_by(name=name).one()
-        sess.delete(obj)
-
-
-def _get_processed(self, clz, key):
-    with session_scope(self.db_engine) as sess:
-        return sess.query(clz).get(key)
-
-
-def _create_processed(self, clz, clz_params, parent_key, name):
-    with session_scope(self.db_engine) as sess:
-        try:
-            params = sess.query(clz_params).filter_by(name=name).one()
-        except NoResultFound:
-            raise PipelineError('Could not find %s with name %s' % (clz_params.__tablename__, name))
-        obj = clz(parent_key=parent_key, params=params)
-        sess.add(obj)
-        sess.commit()
-        return obj.key
-
-
-def _delete_processed(self, clz, key):
-    with session_scope(self.db_engine) as sess:
-        obj = sess.query(clz).get(key).one()
-        sess.delete(obj)
+class ProcessedRoundApi(ProcessedApi):
+    def round_create(self, key, rnd):
+        with session_scope(self.db_engine) as sess:
+            obj = sess.query(self.clz).get(key)
+            obj_round = obj.create_round(rnd)
+            sess.add(obj_round)
+            sess.commit()
+            return obj_round.key
 
 
 @contextmanager
