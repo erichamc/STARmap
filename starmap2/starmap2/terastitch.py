@@ -178,7 +178,7 @@ class Stitcher:
 
         # Setup environment to use GPU for conversion.
         env = os.environ.copy()
-        env['USECUDA_X_NCC'] = '1'
+        #env['USECUDA_X_NCC'] = '1'
 
         prev_xml = fname_xml
         for stage, args in commands:
