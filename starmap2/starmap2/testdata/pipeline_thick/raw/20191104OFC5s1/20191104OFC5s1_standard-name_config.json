@@ -1,60 +1,32 @@
 {
     "channel_map": {
         "sequential": {
- 	    "1": "C",
-            "2": "G",
-            "3": "T",
-            "4": "A"
-	}
+            "C": 1,
+            "G": 2,
+            "T": 3,
+            "A": 4
+        }
     },
     "rounds": {
         "0": {
-            "encoding": [
-		{
-                    "channel": 0,
-                    "dye": "DAPI",
-                    "type": "stain"
-                },
-		{
-                    "channel": 1,
-                    "dye": "RFP",
-                    "type": "stain"
-		}
-	    ],
-	    "type": "stain"
+            "encoding": {
+                "0": "DAPI",
+                "1": "RFP"
+            },
+            "type": "stain"
         },
         "1": {
-	    "encoding": [
-		{
-                    "channel": 0,
-                    "dye": "DAPI",
-                    "type": "stain"
-		},
-		{
-                    "base": "A",
-                    "gene_name": "Gad1",
-                    "type": "gene"
-		},
-		{
-                    "base": "C",
-                    "gene_name": "Slc17a7",
-                    "type": "gene"
-		},
-		{
-                    "base": "G",
-                    "gene_name": "Sst",
-                    "type": "gene"
-		},
-		{
-                    "base": "T",
-                    "gene_name": "Vip",
-                    "type": "gene"
-		}
-            ],
-	    "type": "sequential"
-	}
+            "encoding": {
+                "0": "DAPI",
+                "4": "Gad1",
+                "1": "Slc17a7",
+                "2": "Sst",
+                "3": "Vip"
+            },
+            "type": "sequential"
+        }
     },
     "meta": {
-	"method": "picky_ofc_merged36_acry_barcodes"
+        "method": "picky_ofc_merged36_acry_barcodes"
     }
 }

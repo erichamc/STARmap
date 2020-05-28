@@ -1,5 +1,4 @@
 """Metadata interface for thin section pipeline."""
-import functools
 import json
 import logging
 
