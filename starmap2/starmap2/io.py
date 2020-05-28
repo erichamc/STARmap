@@ -14,7 +14,7 @@ def gcs():
     global _GCS  # pylint: disable=global-statement
     if not _GCS:
         import gcsfs  # pylint: disable=import-outside-toplevel
-        _GCS = gcsfs.GCSFileSystem()
+        _GCS = gcsfs.GCSFileSystem(cache_timeout=0)  # No caching.  Always get fresh results.
     return _GCS
 
 
