@@ -7,13 +7,25 @@ from . import barcode
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
-def test_20200214ofcthinretro():
-    """Verify correct barcode-to-gene map using schema from 20200214ofcthinretro dataset."""
+def test_20200214ofcthinretro_schema():
+    """Verify correct parsing of the scheme using schema from 20200214ofcthinretro dataset."""
     schema_fname = os.path.join(TESTDATA, '20200214ofcthinretro_schema.json')
-    schema = json.load(open(schema_fname))
-    actual_dict = barcode.barcode_to_gene_dict_from_schema(schema)
+    schema_raw = json.load(open(schema_fname))
+    actual_schema = barcode.normalize_schema(schema_raw)
 
-    expected_fname = os.path.join(TESTDATA, '20200214ofcthinretro_map.json')
-    expected_dict = json.load(open(expected_fname))
+    expected_fname = os.path.join(TESTDATA, '20200214ofcthinretro_schema_expected.json')
+    expected_schema = json.load(open(expected_fname))
 
-    assert actual_dict == expected_dict
+    assert actual_schema == expected_schema
+
+
+def test_20200106OFC10s3_schema():
+    """Verify correct parsing of the scheme using schema from 20200106OFC10s3 dataset."""
+    schema_fname = os.path.join(TESTDATA, '20200106OFC10s3_OFC36retro4_config.json')
+    schema_raw = json.load(open(schema_fname))
+    actual_schema = barcode.normalize_schema(schema_raw)
+
+    expected_fname = os.path.join(TESTDATA, '20200106OFC10s3_OFC36retro4_schema_expected.json')
+    expected_schema = json.load(open(expected_fname))
+
+    assert actual_schema == expected_schema

@@ -7,44 +7,28 @@ class BarcodeError(Exception):
     pass
 
 
-def normalize_schema(raw_schema, wavelengths_nm=[775, 617, 665, 617]):
-    rounds = encoding_from_schema(raw_schema, wavelengths_nm)
+def normalize_schema(raw_schema):
+    rounds = encoding_from_schema(raw_schema)
+    schema = {'meta': raw_schema.get('meta'), 'rounds': rounds}
 
-    has_combinatorial = False
+    # If there is a combintorial round, extract the barcode mapping.
     for rnd in rounds:
         if rnd['kind'] == 'combinatorial':
-            has_combinatorial = True
+            schema['barcode_map'] = barcode_to_gene_dict_from_schema(raw_schema)
             break
-
-    schema = {'meta': raw_schema.get('meta'), 'rounds': rounds}
-    if has_combinatorial:
-        schema['barcode_map'] = barcode_to_gene_dict_from_schema(raw_schema)
     return schema
 
 
-def encoding_from_schema(raw_schema, wavelengths_nm):
+def encoding_from_schema(raw_schema):
     round_list = []
 
     num_rounds = len(raw_schema['rounds'])
     for rnd in range(num_rounds):
         round_info = raw_schema['rounds'][str(rnd)]
-
         schema_round = {'kind': round_info['type'], 'channels': []}
-
-        for channel, channel_info in enumerate(round_info['encoding']):
-            channel_kind = channel_info['type']
-            schema_channel = {'kind': channel_kind}
-
-            if channel_kind == 'barcode':
-                schema_channel['wavelength_nm'] = wavelengths_nm[channel]
-            elif channel_kind == 'gene':
-                schema_channel['encoding'] = channel_info['gene_name']
-            elif channel_kind == 'stain':
-                schema_channel['encoding'] = channel_info['dye']
-            else:
-                raise BarcodeError('Unknown channel kind: %s' % channel_kind)
-
-            schema_round['channels'].append(schema_channel)
+        encoding = round_info['encoding']
+        for chn in range(len(encoding)):
+            schema_round['channels'].append({'encoding': encoding[str(chn)]})
         round_list.append(schema_round)
     return round_list
 
@@ -58,7 +42,7 @@ def barcode_to_gene_dict_from_schema(schema):
     if 'channel_map' not in schema or 'barcodes' not in schema:
         raise BarcodeError('Schema is missing combinatorial lookup tables')
 
-    dibase_to_chn = schema['channel_map']['combinatorial']['colormap']
+    dibase_to_chn = schema['channel_map']['combinatorial']
 
     # Barcodes are read out reversed, compared to schema.
     # Letter codes in schema are missing initial and final 'C' base.

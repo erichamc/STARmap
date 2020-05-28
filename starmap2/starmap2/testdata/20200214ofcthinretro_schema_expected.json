@@ -1,0 +1,353 @@
+{
+    "barcode_map": {
+        "000110": "Nell1",
+        "000132": "Pcdh7",
+        "001010": "Inadl",
+        "001122": "Pcdh11x",
+        "002020": "Pcdh15",
+        "002103": "Foxp2",
+        "002301": "Pitpnc1",
+        "002310": "Olig1",
+        "003012": "Elavl2",
+        "003102": "Rasgrf2",
+        "003113": "Cntn5",
+        "003131": "Oprk1",
+        "003300": "Phlda1",
+        "010313": "Caln1",
+        "011000": "Rorb",
+        "011022": "Cnr1",
+        "011330": "Lsp1",
+        "012131": "Vstm2b",
+        "012210": "Nfib",
+        "012223": "Igfbp4",
+        "012333": "Prss23",
+        "013211": "Rprm",
+        "020121": "Car2",
+        "020323": "Pou3f1",
+        "021012": "Serpinb1a",
+        "021030": "C1ql1",
+        "021201": "C1ql3",
+        "021210": "Ctgf",
+        "021300": "Spock3",
+        "021322": "Igsf3",
+        "022000": "Pcdh17",
+        "022101": "Npy2r",
+        "022220": "Gnal",
+        "022231": "Fam19a1",
+        "023230": "Col25a1",
+        "030003": "Tac1",
+        "031130": "Rgs4",
+        "031211": "Lamp5",
+        "031301": "Pcp4",
+        "032100": "Yjefn3",
+        "032221": "Ndnf",
+        "032313": "Ccdc3",
+        "032320": "Ptpru",
+        "033000": "Tnnc1",
+        "033011": "Pvalb",
+        "033110": "Myl4",
+        "100111": "Shisa6",
+        "100133": "Enho",
+        "100313": "Spon1",
+        "101033": "Scn7a",
+        "101101": "Ptn",
+        "101123": "Meis2",
+        "101202": "Ptprk",
+        "101231": "Pdgfra",
+        "101303": "Grin3a",
+        "101330": "Tacr1",
+        "102003": "Man1a",
+        "102012": "Siglech",
+        "102201": "Cux2",
+        "103103": "Cdh13",
+        "103323": "Ntng1",
+        "103332": "Cartpt",
+        "110202": "Penk",
+        "110231": "Cplx3",
+        "110321": "Rxfp1",
+        "110330": "Nefh",
+        "111001": "Zbtb20",
+        "111133": "Nrip3",
+        "111313": "Cadps2",
+        "111331": "Gpd1",
+        "112013": "Crh",
+        "112112": "Socs2",
+        "112200": "Stxbp6",
+        "112301": "Nek7",
+        "112323": "Etv1",
+        "113003": "Lypd6",
+        "113012": "Ptprd",
+        "113030": "Hapln1",
+        "113232": "Unc5b",
+        "113322": "Tac2",
+        "120120": "Lypd1",
+        "120131": "Pnoc",
+        "121002": "Cbln2",
+        "121020": "Snca",
+        "121121": "Crhbp",
+        "121301": "Bcl11b",
+        "122001": "Cryab",
+        "122203": "Vat1",
+        "122212": "Clstn2",
+        "122320": "Enpp2",
+        "123011": "Flt1",
+        "123132": "Nxph1",
+        "123213": "Rhou",
+        "123321": "Camk2d",
+        "130020": "Sncg",
+        "130031": "Pvrl1",
+        "130323": "Sema3c",
+        "130332": "Tnfaip8l3",
+        "131120": "Crispld2",
+        "131333": "Gpc6",
+        "132101": "Sst",
+        "132202": "Timp2",
+        "133100": "Lingo2",
+        "133133": "Luzp2",
+        "133331": "Cck",
+        "200130": "Lmo1",
+        "200222": "Btbd3",
+        "200310": "Ddah1",
+        "200332": "Sebox",
+        "201201": "Cpne2",
+        "201210": "Sema3e",
+        "201223": "Wfs1",
+        "202033": "Plekha2",
+        "202213": "Pcdh19",
+        "202321": "Ddit4l",
+        "203010": "Serpini1",
+        "203023": "Gpr139",
+        "203203": "Calb2",
+        "203230": "Il11ra1",
+        "211103": "Kit",
+        "211112": "Nnat",
+        "211211": "Rspo1",
+        "212010": "Nos1",
+        "212212": "Pcp4l1",
+        "212230": "S100a6",
+        "213022": "Maf",
+        "213213": "Wnt5a",
+        "213231": "Bcl6",
+        "213321": "Pthlh",
+        "220101": "Cdh2",
+        "221133": "Fam19a2",
+        "221203": "Lmo3",
+        "221212": "Cox6a2",
+        "221221": "Kcnn2",
+        "221331": "Thsd7a",
+        "222130": "Htr2c",
+        "222233": "Npy",
+        "222310": "Cxcl14",
+        "223120": "Tle4",
+        "223201": "Mgat4c",
+        "223322": "Alcam",
+        "230023": "St6galnac5",
+        "230331": "Sox5",
+        "231303": "Slit2",
+        "231330": "Lgals1",
+        "232003": "Nr4a2",
+        "232021": "Tenm2",
+        "232120": "Nr2f2",
+        "232223": "Tox",
+        "233112": "Sobp",
+        "233121": "Tshz2",
+        "233332": "Bmp3",
+        "300003": "Satb1",
+        "300223": "Garnl3",
+        "301002": "Tiam1",
+        "301031": "Trps1",
+        "301103": "Unc5c",
+        "301130": "Slc17a7",
+        "301332": "Lhx6",
+        "302023": "Gm13391",
+        "302133": "Lrrc4c",
+        "303220": "Ptprt",
+        "310013": "Nov",
+        "310332": "Nxph4",
+        "311012": "Figf",
+        "311102": "Vwc2",
+        "311210": "Sulf1",
+        "311311": "Hs3st4",
+        "312000": "Pde1a",
+        "312132": "B3gat2",
+        "313100": "Cort",
+        "313212": "Cpne4",
+        "320122": "Crim1",
+        "320212": "Dcn",
+        "320331": "Cd24a",
+        "321123": "Trp53i11",
+        "321202": "Deptor",
+        "321220": "Sv2c",
+        "321312": "Igfbp5",
+        "321321": "Calb1",
+        "322102": "Tmem163",
+        "322223": "Zbtb18",
+        "323013": "Gda",
+        "323233": "Aqp4",
+        "323301": "Nfia",
+        "330000": "Th",
+        "330220": "Lpl",
+        "331001": "Pdyn",
+        "331023": "Id2",
+        "331100": "Rgs12",
+        "331111": "Gad1",
+        "331203": "Synpr",
+        "331212": "Amotl1",
+        "331221": "Dpy19l1",
+        "331230": "Necab1",
+        "331313": "Gnb4",
+        "332002": "Vip",
+        "332103": "Cyp26b1",
+        "332233": "Col11a1",
+        "333102": "Parm1",
+        "333113": "Reln",
+        "333131": "Bhlhe40",
+        "333201": "Brinp3",
+        "333322": "Chodl"
+    },
+    "meta": {},
+    "rounds": [
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                },
+                {
+                    "encoding": "barcode"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "DAPI"
+                },
+                {
+                    "encoding": "Thalamus"
+                },
+                {
+                    "encoding": "SNc"
+                },
+                {
+                    "encoding": "Contralateral OFC"
+                },
+                {
+                    "encoding": "Striatum"
+                }
+            ],
+            "kind": "sequential"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "DAPI"
+                },
+                {
+                    "encoding": "Nissl"
+                },
+                {
+                    "encoding": "Nissl"
+                },
+                {
+                    "encoding": "Nissl"
+                },
+                {
+                    "encoding": "unknown"
+                }
+            ],
+            "kind": "stain"
+        }
+    ]
+}

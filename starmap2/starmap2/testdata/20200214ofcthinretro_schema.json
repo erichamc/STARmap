@@ -208,244 +208,104 @@
     ],
     "channel_map": {
         "combinatorial": {
-            "colormap": {
-                "AA": 0,
-                "AC": 1,
-                "AG": 2,
-                "AT": 3,
-                "CA": 1,
-                "CC": 0,
-                "CG": 3,
-                "CT": 2,
-                "GA": 2,
-                "GC": 3,
-                "GG": 0,
-                "GT": 1,
-                "TA": 3,
-                "TC": 2,
-                "TG": 1,
-                "TT": 0
-            },
-            "reverse_map": {
-                "0": [
-                    "AA",
-                    "CC",
-                    "GG",
-                    "TT"
-                ],
-                "1": [
-                    "AC",
-                    "CA",
-                    "GT",
-                    "TG"
-                ],
-                "2": [
-                    "AG",
-                    "CT",
-                    "GA",
-                    "TC"
-                ],
-                "3": [
-                    "AT",
-                    "CG",
-                    "GC",
-                    "TA"
-                ]
-            }
+            "AA": 0,
+            "AC": 1,
+            "AG": 2,
+            "AT": 3,
+            "CA": 1,
+            "CC": 0,
+            "CG": 3,
+            "CT": 2,
+            "GA": 2,
+            "GC": 3,
+            "GG": 0,
+            "GT": 1,
+            "TA": 3,
+            "TC": 2,
+            "TG": 1,
+            "TT": 0
         },
         "sequential": {
-            "1": "C",
-            "2": "G",
-            "3": "T",
-            "4": "A"
+            "C": 1,
+            "G": 2,
+            "T": 3,
+            "A": 4
         }
     },
     "meta": {},
     "rounds": {
         "0": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "1": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "2": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "3": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "4": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "5": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 1,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 2,
-                    "type": "barcode"
-                },
-                {
-                    "channel": 3,
-                    "type": "barcode"
-                }
-            ],
-            "type": "combinatorial"
+            "type": "combinatorial",
+            "encoding": {
+                "0": "barcode",
+                "1": "barcode",
+                "2": "barcode",
+                "3": "barcode"
+            }
         },
         "6": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "dye": "DAPI",
-                    "type": "stain"
-                },
-                {
-                    "base": "A",
-                    "gene_name": "Striatum",
-                    "type": "gene"
-                },
-                {
-                    "base": "C",
-                    "gene_name": "Thalamus",
-                    "type": "gene"
-                },
-                {
-                    "base": "G",
-                    "gene_name": "SNc",
-                    "type": "gene"
-                },
-                {
-                    "base": "T",
-                    "gene_name": "Contralateral OFC",
-                    "type": "gene"
-                }
-            ],
+            "encoding": {
+                "0": "DAPI",
+                "4": "Striatum",
+                "1": "Thalamus",
+                "2": "SNc",
+                "3": "Contralateral OFC"
+            },
             "type": "sequential"
         },
         "7": {
-            "encoding": [
-                {
-                    "channel": 0,
-                    "dye": "DAPI",
-                    "type": "stain"
-                },
-                {
-                    "channel": 1,
-                    "dye": "Nissl",
-                    "type": "stain"
-                },
-                {
-                    "channel": 2,
-                    "dye": "Nissl",
-                    "type": "stain"
-                },
-                {
-                    "channel": 3,
-                    "dye": "Nissl",
-                    "type": "stain"
-                },
-                {
-                    "channel": 4,
-                    "dye": "unknown",
-                    "type": "stain"
-                }
-            ],
+            "encoding": {
+                "0": "DAPI",
+                "1": "Nissl",
+                "2": "Nissl",
+                "3": "Nissl",
+                "4": "unknown"
+            },
             "type": "stain"
         }
     }

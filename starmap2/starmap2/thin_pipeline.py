@@ -40,7 +40,6 @@ class AcquisitionApi:
 
                 for channel, channel_info in enumerate(round_info['channels']):
                     acq_channel = AcquisitionChannel(channel=channel,
-                                                     kind=channel_info['kind'],
                                                      wavelength_nm=channel_info.get('wavelength_nm'),
                                                      encoding=channel_info.get('encoding'))
                     acq_round.channels.append(acq_channel)
