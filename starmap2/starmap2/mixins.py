@@ -8,17 +8,20 @@ from starmap2 import io
 from starmap2 import pipeline_utils
 
 DATA_PATH_VAR = 'STARMAP_PROCESSED_DATA_PATH'
-try:
-    DATA_PATH = os.environ[DATA_PATH_VAR]
-except KeyError:
-    raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
+
+
+def get_data_path():
+    try:
+        return os.environ[DATA_PATH_VAR]
+    except KeyError:
+        raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
 
 
 def default_path_prefix(ctx):
     # If testing with sqlite at an absoluted, need to strip the leading slash. Otherwise,
     # the path join will drop the DATA_PATH.
     database = ctx.connection.engine.url.database.lstrip('/')
-    return io.join(DATA_PATH, database)
+    return io.join(get_data_path(), database)
 
 
 class BaseMixin:
@@ -42,6 +45,11 @@ class ProcessedMixin:
         if self.key is None:
             raise ValueError('Cannot get path of uncommitted metadata object')
         return io.join(self._path_prefix, self.__tablename__, f'{self.key:06d}')
+
+    def as_dict(self):
+        dct = super().as_dict()
+        dct['path'] = self.path
+        return dct
 
 
 class ParamsMixin:

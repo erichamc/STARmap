@@ -44,10 +44,28 @@ class BaseApi:
             return [obj.as_dict() for obj in sess.query(self.clz).all()]
 
 
+class SimpleApi(BaseApi):
+    def get(self, key):
+        with session_scope(self.db_engine) as sess:
+            return sess.query(self.clz).get(key).as_dict()
+
+    def create(self, **kwargs):
+        with session_scope(self.db_engine) as sess:
+            obj = self.clz(**kwargs)
+            sess.add(obj)
+            sess.commit()
+            return obj.key
+
+    def delete(self, key):
+        with session_scope(self.db_engine) as sess:
+            obj = sess.query(self.clz).get(key)
+            sess.delete(obj)
+
+
 class ParamsApi(BaseApi):
     def get(self, name):
         with session_scope(self.db_engine) as sess:
-            return sess.query(self.clz).filter_by(name=name).one()
+            return sess.query(self.clz).filter_by(name=name).one().as_dict()
 
     def create(self, name, **kwargs):
         with session_scope(self.db_engine) as sess:
@@ -62,14 +80,10 @@ class ParamsApi(BaseApi):
             sess.delete(obj)
 
 
-class ProcessedApi(BaseApi):
+class ProcessedApi(SimpleApi):
     def __init__(self, db_engine, clz, clz_params):
         super().__init__(db_engine, clz)
         self.clz_params = clz_params
-
-    def get(self, key):
-        with session_scope(self.db_engine) as sess:
-            return sess.query(self.clz).get(key)
 
     def create(self, parent_key, name):
         with session_scope(self.db_engine) as sess:
@@ -81,11 +95,6 @@ class ProcessedApi(BaseApi):
             sess.add(obj)
             sess.commit()
             return obj.key
-
-    def delete(self, key):
-        with session_scope(self.db_engine) as sess:
-            obj = sess.query(self.clz).get(key)
-            sess.delete(obj)
 
 
 class ProcessedRoundApi(ProcessedApi):

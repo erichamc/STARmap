@@ -1,12 +1,19 @@
 """Tests for thick_pipeline_test.py"""
-
+import json
 import os
 
+import dask.array as da
+import numpy as np
 import pytest
 from scipy import ndimage
 from sqlalchemy_utils import create_database, database_exists, drop_database
+from trackpy import artificial
+import xarray as xr
 
-from starmap2 import thick_models, thick_pipeline
+from starmap2 import analysis
+from starmap2 import storage
+from starmap2 import thick_models
+from starmap2 import thick_pipeline
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
@@ -70,3 +77,69 @@ def test_metadata(pline):
     nucleus_segment_key = pline.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
     cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
     unused_analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
+
+
+@pytest.mark.db
+def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
+    acq_name = 'test_stitch_to_analyze'
+    acq_path = f'{tmp_path}/raw/test_stitch_to_analyze'
+    os.makedirs(acq_path)
+    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
+
+    config = {
+        'rounds': {
+            '0': {
+                'type': 'stain',
+                'encoding': {
+                    '0': 'DAPI',
+                    '1': 'RFP'
+                }
+            },
+            '1': {
+                'type': 'sequential',
+                'encoding': {
+                    '0': 'DAPI',
+                    '1': 'Synpr'
+                }
+            }
+        }
+    }
+    config_file = f'{acq_path}/test_stitch_to_analyze_foobar_config.json'
+    json.dump(config, open(config_file, 'w'))
+
+    acq_key = pline.acquisition.create(acq_name, acq_path)
+    pline.acquisition.round_prefix_add(acq_key, 0, 'round_0')
+    pline.acquisition.round_prefix_add(acq_key, 1, 'round_1')
+
+    pline.stitch_params.create('adjacent', algorithm='adjacent')
+    stitch_key = pline.stitch.create(acq_key, 'adjacent')
+
+    stitch_round_key_0 = pline.stitch.round_create(stitch_key, 0)
+    stitch_round_key_1 = pline.stitch.round_create(stitch_key, 1)
+
+    stitch_round_0 = pline.stitch_round.get(stitch_round_key_0)
+    stitch_round_1 = pline.stitch_round.get(stitch_round_key_1)
+
+    data_stitch = create_dataset()
+    storage.write_array(data_stitch.sel(round=0), stitch_round_0['path'])
+    storage.write_array(data_stitch.sel(round=1), stitch_round_1['path'])
+
+
+def create_dataset():
+    shape = (50, 50, 50)
+    pos = [(25, 25, 25)]
+
+    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=12)
+    data01 = artificial.draw_spots(shape, pos, size=5, bitdepth=12)
+
+    data10 = artificial.draw_spots(shape, pos, size=3, bitdepth=12)
+    data11 = artificial.draw_spots(shape, pos, size=5, bitdepth=12)
+
+    def make_arr(d_list, rnd):
+        data = da.from_array(np.stack(d_list))
+        dims = ['channel', 'z', 'y', 'x']
+        arr = xr.DataArray(data, dims=dims, coords={'encoding': ('channel', ['DAPI', 'other'])})
+        arr = arr.expand_dims({'round': [rnd]})
+        return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
+
+    return xr.concat([make_arr([data00, data01], 0), make_arr([data10, data11], 1)], dim='volume')

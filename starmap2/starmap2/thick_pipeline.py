@@ -69,6 +69,8 @@ class ThickPipeline:
         self.stitch_params = putils.ParamsApi(self.db_engine, StitchParams)
         self.stitch = putils.ProcessedRoundApi(self.db_engine, Stitch, StitchParams)
 
+        self.stitch_round = putils.SimpleApi(self.db_engine, StitchRound)
+
         self.stitch_viz_params = putils.ParamsApi(self.db_engine, StitchVizParams)
         self.stitch_viz = putils.ProcessedRoundApi(self.db_engine, StitchViz, StitchVizParams)
 
@@ -161,46 +163,48 @@ def process_stitch_viz_round(stitch_viz_round, overwrite=False):
 
 #     return dfs_analysis, tasks
 
-# def process_stitch_to_analyze(analyze, overwrite=False):
-#     cell_body_segment = analyze.cell_body_segment
-#     nucleus_segment = cell_body_segment.nucleus_segment
-#     nucleus_detect = nucleus_segment.nucleus_detect
-#     register = nucleus_detect.register
-#     stitch = register.stitch
 
-#     paths = [stitch_round.path for stitch_round in stitch.rounds]
-#     data_stitch = storage.read_stitch(paths)
+def process_stitch_to_analyze(analyze, overwrite=False):
+    cell_body_segment = analyze.cell_body_segment
+    nucleus_segment = cell_body_segment.nucleus_segment
+    nucleus_detect = nucleus_segment.nucleus_detect
+    register = nucleus_detect.register
+    stitch = register.stitch
 
-#     tasks = []
+    paths = [stitch_round.path for stitch_round in stitch.rounds]
+    data_stitch = storage.read_stitch(paths)
 
-#     data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
-#     tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
+    tasks = []
 
-#     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
-#     # https://github.com/pydata/xarray/issues/2028
-#     # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
-#     # TODO: Move dapi extraction and backround subtraction to another stage.
-#     data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
-#     data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
-#     data_dapi = data_dapi.squeeze('channel')
+    data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
+    tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
 
-#     # Delete parameters used for data_dapi determination.
-#     npars = nucleus_detect.params.as_dict()
-#     del npars['round_base']
-#     del npars['stain_base']
-#     data_nuc_detect = detection.detect(data_dapi, **npars)
-#     tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
+    # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
+    # https://github.com/pydata/xarray/issues/2028
+    # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
+    # TODO: Move dapi extraction and backround subtraction to another stage.
+    data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
+    data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
+    data_dapi = data_dapi.squeeze('channel')
 
-#     data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
-#     tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
+    # Delete parameters used for data_dapi determination.
+    npars = nucleus_detect.params.as_dict()
+    del npars['round_base']
+    del npars['stain_base']
+    data_nuc_detect = detection.detect(data_dapi, **npars)
+    tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
 
-#     data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
-#     tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
+    data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
+    tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
 
-#     dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
-#     tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
+    data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
+    tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
 
-#     return dfs_analysis, tasks
+    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
+    tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
+
+    return dfs_analysis, tasks
+
 
 # def nucleus_detect_run(nucleus_detect, overwrite=True):
 #     # Read the original DAPI data from the corresponding registered data.
