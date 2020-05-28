@@ -13,16 +13,10 @@ def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
     if algorithm == 'adjacent':
         return stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, **kwargs)
     if algorithm == 'terastitch':
-        dct = kwargs['stitch_channels_dct']
-        stitch_channel = dct[str(rnd)]
-        del kwargs['stitch_channels_dct']
-        return terastitch.stitch_round(rnd_prefix,
-                                       rnd,
-                                       encoding,
-                                       processed_dir,
-                                       stitch_channel=stitch_channel,
-                                       chunks=CHUNKS,
-                                       **kwargs)
+        stitch_channel = kwargs['stitch_channel']
+        if isinstance(stitch_channel, dict):
+            kwargs['stitch_channel'] = stitch_channel[str(rnd)]
+        return terastitch.stitch_round(rnd_prefix, rnd, encoding, processed_dir, chunks=CHUNKS, **kwargs)
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
 
 

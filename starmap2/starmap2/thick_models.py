@@ -91,7 +91,7 @@ class StitchParams(ParamsMixin, Base):
     algorithm = Column(String(32), nullable=False)
     fov = Column(Integer)  # algorithm='single_fov'
     layout = Column(JSONType)  # algorithm='adjacent'
-    stitch_channels_dct = Column(JSONType)  # algorithm='terastitcher'
+    stitch_channel = Column(JSONType)  # algorithm='terastitcher'
     tiff_shape = Column(JSONType)  # algorithm='terastitcher'
     num_threads = Column(Integer)  # algorithm='terastitcher'
 
