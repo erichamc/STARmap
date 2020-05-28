@@ -115,14 +115,15 @@ class ThickPipeline:
             acq_name = stitch_viz.stitch.acquisition.name
             paths = []
             for stitch_viz_round in stitch_viz.rounds:
-                name = '%s-R%s-dwnsmp%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.params.downsamples)
+                name = '%s-R%s-%s-%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.stitch.params.name,
+                                         stitch_viz.params.name)
                 path = io.join(stitch_viz_round.path, str(stitch_viz_round.rnd))
                 if path_sub:
                     for patt, repl in path_sub.items():
                         path = path.replace(patt, repl)
                 paths.append((name, path))
             if nb_display:
-                text = '%s-dwnsmp%s' % (acq_name, stitch_viz.params.downsamples)
+                text = '%s-%s-%s' % (acq_name, stitch_viz.stitch.params.name, stitch_viz.params.name)
                 viewer.nb_display_link(viewer_url, paths, text=text)
             else:
                 viewer.get_url(viewer_url, paths)
