@@ -20,26 +20,34 @@ gateway:
       name: gcr.io/starmap-251322/starmap_worker
       tag: v0.0.6
       pullPolicy: Always
-
-  worker:
-    extraPodConfig:
-      tolerations:
-        - key: "k8s.dask.org/dedicated"
-          operator: "Equal"
-          value: "worker"
-          effect: "NoSchedule"
-        - key: "k8s.dask.org_dedicated"
-          operator: "Equal"
-          value: "worker"
-          effect: "NoSchedule"
-        - key: "nvidia.com/gpu"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
-        - key: "nvidia.com_gpu"
-          operator: "Equal"
-          value: "present"
-          effect: "NoSchedule"
+    scheduler:
+      extraPodConfig:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                  - key: cloud.google.com/gke-preemptible
+                    operator: DoesNotExist
+    worker:
+      extraPodConfig:
+        tolerations:
+          - key: "k8s.dask.org/dedicated"
+            operator: "Equal"
+            value: "worker"
+            effect: "NoSchedule"
+          - key: "k8s.dask.org_dedicated"
+            operator: "Equal"
+            value: "worker"
+            effect: "NoSchedule"
+          - key: "nvidia.com/gpu"
+            operator: "Equal"
+            value: "present"
+            effect: "NoSchedule"
+          - key: "nvidia.com_gpu"
+            operator: "Equal"
+            value: "present"
+            effect: "NoSchedule"
 
   extraConfig: |
     from dask_gateway_server.options import Options, Integer, Float
@@ -61,8 +69,8 @@ gateway:
         }
 
     c.Backend.cluster_options = Options(
-        Integer("worker_cores", default=2, min=1, max=7, label="Worker Cores (1-7)"),
-        Integer("worker_memory", default=8, min=1, max=48, label="Worker Memory (1-48 GiB)"),
+        Integer("worker_cores", default=3, min=1, max=7, label="Worker Cores (1-7)"),
+        Integer("worker_memory", default=48, min=1, max=48, label="Worker Memory (1-48 GiB)"),
         Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs (0-1)"),
         handler=options_handler,
     )
