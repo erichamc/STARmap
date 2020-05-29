@@ -54,7 +54,7 @@ singleuser:
     guarantee: 1
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v0.0.5
+    tag: v0.0.6
     pullPolicy: Always
   storage:
     capacity: 50Gi
