@@ -19,7 +19,7 @@ def create_user_pool(name, machine_type, count=0, accelerators=0):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 50,
+            'disk_size_gb': 200,
             'labels': {
                 'hub.jupyter.org/node-purpose': 'user',
             },
@@ -50,7 +50,7 @@ def create_worker_pool(name, count, accelerators=False):
         'config': {
             'machine_type': 'n1-highmem-32',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 50,
+            'disk_size_gb': 200,
             'preemptible': True,
             # 'taints': [{
             #     'key': 'k8s.dask.org/dedicated',
@@ -61,7 +61,7 @@ def create_worker_pool(name, count, accelerators=False):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 100,
+            'max_node_count': 10,
         },
     }
     if accelerators:

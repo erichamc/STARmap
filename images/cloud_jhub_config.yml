@@ -1,7 +1,7 @@
 # TODO: Move secrets out of this file.
 
 proxy:
-  secretToken: <sekrit>
+  secretToken:
   service:
     loadBalancerIP: 35.224.124.93
 
@@ -34,7 +34,7 @@ scheduling:
 auth:
   type: dummy
   dummy:
-    password: <sekrit>
+    password:
   whitelist:
     users:
       - croat
@@ -48,7 +48,7 @@ auth:
 singleuser:
   memory:
     limit: 64G
-    guarantee: 16G
+    guarantee: 64G
   cpu:
     limit: 4
     guarantee: 1
@@ -57,7 +57,7 @@ singleuser:
     tag: v0.0.5
     pullPolicy: Always
   storage:
-    capacity: 30Gi
+    capacity: 50Gi
     extraVolumes:
       - name: google-cloud-key
         secret:
@@ -71,22 +71,22 @@ singleuser:
     STARMAP_VIEWER: http://35.188.6.163
     STARMAP_DB_HOST: 10.122.144.3
     STARMAP_DB_USER: starmap-prod
-    STARMAP_DB_PASS: <sekrit>
+    STARMAP_DB_PASS:
   profileList:
     - display_name: "Small"
-      description: "4 CPUs"
+      description: "4 CPUs. 64GB RAM"
       default: true
     - display_name: "Large"
-      description: "30 CPUs"
+      description: "30 CPUs, 150GB RAM"
       kubespawner_override:
-        memory_limit: 200G
-        memory_guarantee: 32G
+        mem_limit: 150G
+        mem_guarantee: 32G
         cpu_limit: 30
         cpu_guarantee: 4
     - display_name: "Large with GPU (experimental)"
-      description: "30 CPUs, 2 GPUs"
-      memory_limit: 200G
-      memory_guarantee: 32G
+      description: "30 CPUs, 150GB RAM, 2 GPUs"
+      mem_limit: 150G
+      mem_guarantee: 32G
       cpu_limit: 30
       cpu_guarantee: 4
       kubespawner_override:

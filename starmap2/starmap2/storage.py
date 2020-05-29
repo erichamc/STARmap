@@ -8,14 +8,8 @@ per round using zarr group names 'R{round}'.
 
 For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, with finer chunking.
 """
-
-import json
-import os
-import re
-
 import cloudvolume
 import cloudvolume.dask
-import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
@@ -24,10 +18,8 @@ import xarray as xr
 
 from starmap2 import io
 
-ROUND_DIR_RE = re.compile(r'^R(?P<rnd>\d+)$')
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
-DEFAULT_CHUNKS = {'round': 1, 'channel': -1, 'z': 128, 'y': 512, 'x': 512}
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 32, 'y': 384, 'x': 384}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
