@@ -74,6 +74,8 @@ class ThickPipeline:
         self.stitch_viz_params = putils.ParamsApi(self.db_engine, StitchVizParams)
         self.stitch_viz = putils.ProcessedRoundApi(self.db_engine, StitchViz, StitchVizParams)
 
+        self.stitch_viz_round = putils.SimpleApi(self.db_engine, StitchVizRound)
+
         self.register_params = putils.ParamsApi(self.db_engine, RegisterParams)
         self.register = putils.ProcessedApi(self.db_engine, Register, RegisterParams)
 
