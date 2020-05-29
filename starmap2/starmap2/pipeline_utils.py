@@ -54,7 +54,7 @@ class SimpleApi(BaseApi):
             obj = self.clz(**kwargs)
             sess.add(obj)
             sess.commit()
-            print('%s object created with key: %s' % (self.clz.__tablename__, obj.key))
+            print('%s object created with key: %s' % (obj.__tablename__, obj.key))
             return obj.key
 
     def delete(self, key):
@@ -95,6 +95,7 @@ class ProcessedApi(SimpleApi):
             obj = self.clz(parent_key=parent_key, params=params)
             sess.add(obj)
             sess.commit()
+            print('%s object created with key: %s' % (obj.__tablename__, obj.key))
             return obj.key
 
 
@@ -105,7 +106,7 @@ class ProcessedRoundApi(ProcessedApi):
             obj_round = obj.create_round(rnd)
             sess.add(obj_round)
             sess.commit()
-            print('%s object created with key: %s' % (self.clz.__tablename__, obj.key))
+            print('%s round object created with key: %s' % (obj_round.__tablename__, obj_round.key))
             return obj_round.key
 
 
