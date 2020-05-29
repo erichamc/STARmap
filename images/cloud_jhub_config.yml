@@ -47,11 +47,11 @@ auth:
 
 singleuser:
   memory:
-    limit: 64G
-    guarantee: 64G
+    limit: 30G
+    guarantee: 8G
   cpu:
-    limit: 4
-    guarantee: 1
+    limit: 3
+    guarantee: 3
   image:
     name: gcr.io/starmap-251322/starmap_notebook
     tag: v0.0.6
@@ -74,18 +74,18 @@ singleuser:
     STARMAP_DB_PASS:
   profileList:
     - display_name: "Small"
-      description: "4 CPUs. 64GB RAM"
+      description: "3 CPUs, 20GB RAM"
       default: true
     - display_name: "Large"
-      description: "30 CPUs, 150GB RAM"
+      description: "30 CPUs, 160GB RAM"
       kubespawner_override:
-        mem_limit: 150G
+        mem_limit: 160G
         mem_guarantee: 32G
         cpu_limit: 30
         cpu_guarantee: 4
     - display_name: "Large with GPU (experimental)"
-      description: "30 CPUs, 150GB RAM, 2 GPUs"
-      mem_limit: 150G
+      description: "30 CPUs, 160GB RAM, 2 GPUs"
+      mem_limit: 160G
       mem_guarantee: 32G
       cpu_limit: 30
       cpu_guarantee: 4
