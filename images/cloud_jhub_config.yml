@@ -56,6 +56,7 @@ singleuser:
     name: gcr.io/starmap-251322/starmap_notebook
     tag: v0.0.7
     pullPolicy: Always
+  startTimeout: 600
   storage:
     capacity: 50Gi
     extraVolumes:

@@ -85,9 +85,11 @@ RUN pip wheel \
     fast_upfirdn==0.2 \
     mahotas==1.4.9 \
     mpi4py==3.0.3 \
-    neuroglancer==2.6 \
     numcodecs==0.6.4 \
     git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
+
+RUN pip wheel \
+    "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python"
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
@@ -106,39 +108,42 @@ USER $USER_INSTALL
 RUN pip install tensorflow-gpu==2.1.0
 
 RUN pip install --find-links ${HOMEDIR}/wheels \
-    cloudpickle==1.3.0 \
+    cloudpickle==1.4.1 \
     cloud-volume==1.9.1 \
     csaps==0.11.0 \
     cupy==7.4.0 \
     cython==0.29.16 \
-    dask-gateway==0.7.1 \
     dask-image==0.2.0 \
     edt==2.0.1 \
     fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
-    fsspec==0.7.3 \
+    fsspec==0.7.4 \
     gcsfs==0.6.1 \
     graphviz==0.14 \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
     mahotas==1.4.9 \
     mpi4py==3.0.3 \
-    neuroglancer==2.6 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
     pymysql==0.9.3 \
     scikit-image==0.17.2 \
     scipy==1.4.1 \
-    sqlalchemy==1.3.7 \
+    sqlalchemy==1.3.17 \
     sqlalchemy-utils==0.36.5 \
     stringcase==1.2.0 \
     tables==3.6.1 \
     tifffile==2020.2.16 \
-    tornado==5.1.1 \
+    tornado==6.0.4 \
     trackpy==0.4.2 \
     xarray==0.15.0 \
     zarr==2.4.0 \
+    neuroglancer \
     cupyimg
+
+RUN pip install \
+    "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
+
 
 USER root
 RUN rm -rf ${HOMEDIR}/wheels

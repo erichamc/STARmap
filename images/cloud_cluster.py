@@ -52,11 +52,11 @@ def create_worker_pool(name, count, accelerators=False):
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 200,
             'preemptible': True,
-            # 'taints': [{
-            #     'key': 'k8s.dask.org/dedicated',
-            #     'value': 'worker',
-            #     'effect': 'NO_SCHEDULE'
-            # }],
+            'taints': [{
+                'key': 'k8s.dask.org/dedicated',
+                'value': 'worker',
+                'effect': 'NO_SCHEDULE'
+            }],
         },
         'autoscaling': {
             'enabled': True,
