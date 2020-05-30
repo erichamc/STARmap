@@ -69,6 +69,7 @@ singleuser:
   extraEnv:
     GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
+    STARMAP_VIZ_DATA_PATH: gs://starmap-share/data
     STARMAP_VIEWER: http://35.188.6.163
     STARMAP_DB_HOST: 10.122.144.3
     STARMAP_DB_USER: starmap-prod

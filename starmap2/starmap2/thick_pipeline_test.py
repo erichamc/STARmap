@@ -10,7 +10,6 @@ from sqlalchemy_utils import create_database, database_exists, drop_database
 from trackpy import artificial
 import xarray as xr
 
-from starmap2 import analysis
 from starmap2 import storage
 from starmap2 import thick_models
 from starmap2 import thick_pipeline
@@ -37,7 +36,10 @@ def fixture_pline(db_engine):
 
 
 @pytest.mark.db
-def test_metadata(pline):
+def test_metadata(pline, tmp_path, monkeypatch):
+    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
+    monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
+
     prefixes = ['round_0', 'round_1']
 
     pline.stitch_params.create('fov_100', algorithm='single_fov', fov=100)

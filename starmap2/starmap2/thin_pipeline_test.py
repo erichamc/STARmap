@@ -5,8 +5,7 @@ import os
 import pytest
 from sqlalchemy_utils import create_database, database_exists, drop_database
 
-from starmap2 import thin_models
-from starmap2 import thin_pipeline
+from starmap2 import thin_models, thin_pipeline
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
@@ -30,7 +29,9 @@ def fixture_mdata(db_engine):
 
 
 @pytest.mark.db
-def test_pipeline(pline):
+def test_pipeline(pline, tmp_path, monkeypatch):
+    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
+
     prefixes = [
         '2020-02-14_20.33.39_20200214ofcthinretro',
         '2020-02-15_03.09.43_20200214ofcthinretro',

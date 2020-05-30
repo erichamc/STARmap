@@ -9,7 +9,7 @@ from sqlalchemy_utils import JSONType
 
 from starmap2 import pipeline_utils
 from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrTupleInt
-from starmap2.mixins import BaseMixin, ParamsMixin, ProcessedMixin
+from starmap2.mixins import BaseMixin, ParamsMixin, ProcessedMixin, VizMixin
 
 
 class ModelError(Exception):
@@ -160,7 +160,7 @@ class StitchViz(Base):
         return dct
 
 
-class StitchVizRound(ProcessedMixin, Base):
+class StitchVizRound(VizMixin, Base):
     parent_key = Column(Integer, ForeignKey('stitch_viz.key'), nullable=False)
     rnd = Column('round', Integer, nullable=False)
     stitch_round_key = Column(Integer, ForeignKey('stitch_round.key'), nullable=False)

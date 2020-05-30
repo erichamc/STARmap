@@ -7,21 +7,36 @@ import stringcase
 from starmap2 import io
 from starmap2 import pipeline_utils
 
-DATA_PATH_VAR = 'STARMAP_PROCESSED_DATA_PATH'
+PROCESSED_PATH_VAR = 'STARMAP_PROCESSED_DATA_PATH'
+VIZ_PATH_VAR = 'STARMAP_VIZ_DATA_PATH'
 
 
-def get_data_path():
+def get_processed_path():
     try:
-        return os.environ[DATA_PATH_VAR]
+        return os.environ[PROCESSED_PATH_VAR]
     except KeyError:
-        raise KeyError('Need to set %s enviornmental variable' % DATA_PATH_VAR)
+        raise KeyError('Need to set %s enviornmental variable' % PROCESSED_PATH_VAR)
 
 
-def default_path_prefix(ctx):
+def get_viz_path():
+    try:
+        return os.environ[VIZ_PATH_VAR]
+    except KeyError:
+        raise KeyError('Need to set %s enviornmental variable' % VIZ_PATH_VAR)
+
+
+def processed_path_prefix(ctx):
     # If testing with sqlite at an absoluted, need to strip the leading slash. Otherwise,
     # the path join will drop the DATA_PATH.
     database = ctx.connection.engine.url.database.lstrip('/')
-    return io.join(get_data_path(), database)
+    return io.join(get_processed_path(), database)
+
+
+def viz_path_prefix(ctx):
+    # If testing with sqlite at an absoluted, need to strip the leading slash. Otherwise,
+    # the path join will drop the DATA_PATH.
+    database = ctx.connection.engine.url.database.lstrip('/')
+    return io.join(get_viz_path(), database)
 
 
 class BaseMixin:
@@ -38,7 +53,22 @@ class BaseMixin:
 
 
 class ProcessedMixin:
-    _path_prefix = Column(String(2048), default=default_path_prefix)
+    _path_prefix = Column(String(2048), default=processed_path_prefix)
+
+    @property
+    def path(self):
+        if self.key is None:
+            raise ValueError('Cannot get path of uncommitted metadata object')
+        return io.join(self._path_prefix, self.__tablename__, f'{self.key:06d}')
+
+    def as_dict(self):
+        dct = super().as_dict()
+        dct['path'] = self.path
+        return dct
+
+
+class VizMixin:
+    _path_prefix = Column(String(2048), default=viz_path_prefix)
 
     @property
     def path(self):
