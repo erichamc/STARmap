@@ -19,7 +19,7 @@ import xarray as xr
 from starmap2 import io
 
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 128, 'x': 128}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
