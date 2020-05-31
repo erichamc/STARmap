@@ -86,11 +86,12 @@ class AcquisitionChannel(Base):
 
 class StitchParams(ParamsMixin, Base):
     algorithm = Column(String(32), nullable=False)
-    fov = Column(Integer)
-    layout = Column(JSONType)
-    stitch_channels_dct = Column(JSONType)
-    tiff_shape = Column(JSONType)
-    num_threads = Column(Integer)
+    fov = Column(Integer)  # algorithm='single_fov'
+    layout = Column(JSONType)  # algorithm='adjacent'
+    stitch_channel = Column(JSONType)  # algorithm='terastitcher'
+    tiff_shape = Column(JSONType)  # algorithm='terastitcher'
+    num_threads = Column(Integer)  # algorithm='terastitcher'
+    worker_tmp = Column(String(256))  # algorithm='terastitcher'
 
 
 class Stitch(Base):

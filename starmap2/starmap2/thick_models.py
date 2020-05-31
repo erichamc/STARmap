@@ -94,6 +94,7 @@ class StitchParams(ParamsMixin, Base):
     stitch_channel = Column(JSONType)  # algorithm='terastitcher'
     tiff_shape = Column(JSONType)  # algorithm='terastitcher'
     num_threads = Column(Integer)  # algorithm='terastitcher'
+    worker_tmp = Column(String(256))  # algorithm='terastitcher'
 
 
 class Stitch(Base):
