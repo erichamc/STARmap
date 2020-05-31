@@ -37,20 +37,20 @@ gateway:
                 - matchExpressions:
                   - key: cloud.google.com/gke-preemptible
                     operator: DoesNotExist
-    worker:
-      extraContainerConfig:
-        volumeMounts:
-          - mountPath: /workdir
-            name: workdir
-      extraPodConfig:
-        tolerations:
-          - key: "k8s.dask.org/dedicated"
-            operator: "Equal"
-            value: "worker"
-            effect: "NoSchedule"
-        volumes:
-          - name: workdir
-            emptyDir: {}
+    # worker:
+    #   extraContainerConfig:
+    #     volumeMounts:
+    #       - mountPath: /workdir
+    #         name: workdir
+    #   extraPodConfig:
+    #     tolerations:
+    #       - key: "k8s.dask.org/dedicated"
+    #         operator: "Equal"
+    #         value: "worker"
+    #         effect: "NoSchedule"
+    #     volumes:
+    #       - name: workdir
+    #         emptyDir: {}
 
   extraConfig: |
     from dask_gateway_server.options import Options, Bool, Integer, Float
@@ -58,34 +58,49 @@ gateway:
     def options_handler(options):
         opts = {
             "worker_cores": options.worker_cores,
-            "worker_memory": int(options.worker_memory * 2 ** 30),
+            "worker_memory": int(options.worker_memory * 2**30),
+            "worker_extra_container_config": {
+                "volumeMounts": [{
+                    "mountPath": "/workdir",
+                    "name": "workdir"
+                }]
+            },
+            "worker_extra_pod_config": {
+                "tolerations": [{
+                    "key": "k8s.dask.org/dedicated",
+                    "operator": "Equal",
+                    "value": "worker",
+                    "effect": "NoSchedule"
+                }],
+                "volumes": [{
+                    "name": "workdir",
+                    "emptyDir": {}
+                }]
+            }
         }
 
         if not options.nanny:
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
 
         if options.stitcher:
-            # TODO: The k8s.dask.org/dedicated=worker toleration should already be present, but adding tolerations here
-            # seems to override that.  Thus, we have to re-add it here.
-            opts["worker_extra_pod_config"] = {
-                "tolerations": [
-                    {"key": "starmap.org/role", "operator": "Equal", "value": "stitcher", "effect": "NoSchedule"},
-                    {"key": "k8s.dask.org/dedicated", "operator": "Equal", "value": "worker", "effect": "NoSchedule"},
-                ]
-            }
+            opts["worker_extra_pod_config"]["tolerations"].append({
+                "key": "starmap.org/role",
+                "operator": "Equal",
+                "value": "stitcher",
+                "effect": "NoSchedule"
+            })
 
         if options.num_gpus > 0:
-            opts["worker_extra_container_config"] = {
-                "resources": {
-                    "limits": {
-                        "nvidia.com/gpu": options.num_gpus,
-                    },
-                    "requests": {
-                        "nvidia.com/gpu": options.num_gpus,
-                    },
+            opts["worker_extra_container_config"]["resources"] = {
+                "limits": {
+                    "nvidia.com/gpu": options.num_gpus
                 },
+                "requests": {
+                    "nvidia.com/gpu": options.num_gpus
+                }
             }
         return opts
+
 
     c.Backend.cluster_options = Options(
         Integer("worker_cores", default=6, min=1, max=15, label="Worker Cores (1-15)"),
