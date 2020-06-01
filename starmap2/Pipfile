@@ -19,6 +19,8 @@ pytest-env = "*"
 rope = "*"
 seaborn = "*"
 yapf = "*"
+alembic = "*"
+dask-gateway = "*"
 
 [packages]
 starmap2 = {extras = ["mysql", "gpu"], editable = true,path = "."}
