@@ -30,11 +30,11 @@ gateway:
       pullPolicy: Always
     scheduler:
       cores:
-        request: 1.5
-        limit: 1.5
+        request: 1.8
+        limit: 1.8
       memory:
-        request: 10G
-        limit: 10G
+        request: 15G
+        limit: 15G
       extraPodConfig:
         affinity:
           nodeAffinity:

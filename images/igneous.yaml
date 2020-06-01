@@ -4,8 +4,9 @@ apiVersion: extensions/v1beta1
 kind: Deployment
 metadata:
   name: igneous
+  namespace: igneous
 spec:
-  replicas: 16
+  replicas: 1
   template:
     metadata:
       labels:
@@ -39,11 +40,11 @@ spec:
             - name: SQS_URL
               value: 'https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous'
             - name: LEASE_SECONDS
-              value: "800"
+              value: "1800"
             - name: AWS_ACCESS_KEY_ID
-              value:
+              value: AKIAXYITMRQF4KQAY7WD
             - name: AWS_SECRET_ACCESS_KEY
-              value:
+              value: dMr1O/UC9/Zf+s4u7QQtAbLAGrK0beb1t0LTEh1H
       volumes:
       - name: secrets
         secret:
@@ -53,6 +54,11 @@ spec:
       - name: dshm
         emptyDir:
           medium: Memory
+      tolerations:
+      - key: "starmap.org/role"
+        value: "igneous"
+        operator: "Equal"
+        effect: "NoSchedule"
 
 ---
 
@@ -60,11 +66,12 @@ apiVersion: autoscaling/v1
 kind: HorizontalPodAutoscaler
 metadata:
   name: igneous
+  namespace: igneous
 spec:
   scaleTargetRef:
     apiVersion: apps/v1
     kind: Deployment
     name: igneous
   minReplicas: 1
-  maxReplicas: 96
+  maxReplicas: 100
   targetCPUUtilizationPercentage: 80
