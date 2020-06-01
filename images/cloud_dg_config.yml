@@ -26,9 +26,15 @@ gateway:
   backend:
     image:
       name: gcr.io/starmap-251322/starmap_worker
-      tag: v0.0.8
+      tag: v0.0.10
       pullPolicy: Always
     scheduler:
+      cores:
+        request: 1.5
+        limit: 1.5
+      memory:
+        request: 10G
+        limit: 10G
       extraPodConfig:
         affinity:
           nodeAffinity:
