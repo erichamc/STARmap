@@ -165,6 +165,14 @@ helm upgrade \
   --values cloud_dg_config.yml
 ```
 
+### Igneous
+
+Must be called google-secrets!
+
+```bash
+kubectl create secret generic secrets --from-file=key.json=PATH/google-secrets.json
+```
+
 ## Local Cluster
 
 ### Setup microkubernetes (microk8s)

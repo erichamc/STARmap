@@ -19,7 +19,7 @@ import xarray as xr
 from starmap2 import io
 
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 128, 'x': 128}  # Finer chunking for fast browser loading
+DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
@@ -83,12 +83,14 @@ def read_array(path, name='image'):
     obj = obj[name]
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
     if 'volume' in obj.dims:
+        print('Setting volume index')
         obj = obj.set_index({'volume': ('round', 'channel')})
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
+            print('Computing coords for %s' % name)
             obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
 
     return obj
@@ -118,6 +120,7 @@ def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overw
 
 
 def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwrite):
+    print('Creating directory')
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
@@ -126,6 +129,7 @@ def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwr
     tasks = []
 
     if layer_type == 'image':
+        print('Creating stats tasks')
         if arr.dtype not in [np.uint16, np.int16]:
             raise ValueError('Not implemented for dtype %s' % arr.dtype)
         bins = list(range(65536 + 1))  # +1 for upper edge of bin
@@ -134,6 +138,7 @@ def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwr
         task_bins = da.asarray(bins).to_zarr(io.join(path, 'bins.zarr'), compute=False)
         tasks.extend([task_hist, task_bins])
 
+    print('Chunking')
     arr = arr.chunk(chunks)
 
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
@@ -147,6 +152,7 @@ def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwr
         cv_path = path
 
     for downsample in range(downsamples + 1):
+        print('Downsample %s' % downsample)
         if downsample == 0:
             task_toplevel = to_cloudvolume(arr.T,
                                            cv_path,
@@ -170,7 +176,9 @@ def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwr
 
 
 def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None):
+    print('Creating cloudvolume vol with mip %s' % mip)
     vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
+    print('Creating store')
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
@@ -205,6 +213,7 @@ def to_cloudvolume(arr,
     else:
         raise ValueError('CloudVolume only supports 3 or 4 dimensions.  Array has %d.' % arr.ndim)
 
+    print('Creating new info')
     info = cloudvolume.CloudVolume.create_new_info(num_channels,
                                                    layer_type,
                                                    arr.dtype.name,
@@ -216,13 +225,16 @@ def to_cloudvolume(arr,
                                                    max_mip=max_mip)
 
     vol = _create_cloudvolume(cloudpath, info, **kwargs)
+    print('Creating store')
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
 def _create_cloudvolume(cloudpath, info, **kwargs):
     """Create cloudvolume and commit metadata."""
+    print('Creating cloudvolume vol')
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
+    print('Committing metadata')
     vol.commit_info()  # pylint: disable=no-member
     vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
@@ -230,8 +242,10 @@ def _create_cloudvolume(cloudpath, info, **kwargs):
 
 
 def downscale_array(arr):
+    print('Downscaling')
     chunksize = arr.chunksize
     updated_chunks = downscale_chunks(arr.chunks)
+    print('Mapping blocks')
     return arr.map_blocks(downscale, chunks=updated_chunks, dtype=arr.dtype).rechunk(chunksize)
 
 
