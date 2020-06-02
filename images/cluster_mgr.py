@@ -227,12 +227,15 @@ def create_igneous_pool(name):
             'disk_size_gb': 50,
             'oauth_scopes': scopes,
             'preemptible': True,
-            'taints': taints
+            'taints': taints,
+            'labels': {
+                'starmap.org/node-purpose': 'igneous',
+            },
         },
         'autoscaling': {
             'enabled': True,
             'min_node_count': 1,
-            'max_node_count': 25,
+            'max_node_count': 100,
         },
     }
 

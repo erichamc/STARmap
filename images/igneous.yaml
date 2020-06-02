@@ -30,21 +30,21 @@ spec:
           resources:
             requests:
               cpu: 1.5
-              memory: 4.5Gi
+              memory: 4.0Gi
             limits:
               cpu: 1.9
-              memory: 6.0Gi
+              memory: 5.0Gi
           env:
             - name: QUEUE_TYPE
               value: aws
             - name: SQS_URL
               value: 'https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous'
             - name: LEASE_SECONDS
-              value: "1800"
+              value: "3600"
             - name: AWS_ACCESS_KEY_ID
-              value: AKIAXYITMRQF4KQAY7WD
+              value:
             - name: AWS_SECRET_ACCESS_KEY
-              value: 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
+              value:
       volumes:
       - name: secrets
         secret:
@@ -55,10 +55,19 @@ spec:
         emptyDir:
           medium: Memory
       tolerations:
-      - key: "starmap.org/role"
-        value: "igneous"
-        operator: "Equal"
-        effect: "NoSchedule"
+      - key: starmap.org/role
+        value: igneous
+        operator: Equal
+        effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                - key: starmap.org/node-purpose
+                  operator: In
+                  values:
+                  - igneous
 
 ---
 
@@ -73,5 +82,5 @@ spec:
     kind: Deployment
     name: igneous
   minReplicas: 1
-  maxReplicas: 100
+  maxReplicas: 500
   targetCPUUtilizationPercentage: 80
