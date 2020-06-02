@@ -60,7 +60,7 @@ singleuser:
     guarantee: 3
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v0.0.13
+    tag: v0.0.14
     pullPolicy: Always
   startTimeout: 600
   storage:
