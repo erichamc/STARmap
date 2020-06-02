@@ -199,6 +199,11 @@ class Register(ProcessedMixin, Base):
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
+class RegisterViz(VizMixin, Base):
+    parent_key = Column(Integer, ForeignKey('register.key'), nullable=False, unique=True)
+    register = relationship('Register')
+
+
 class NucleusDetectParams(ParamsMixin, Base):
     # TODO: Remove round_base and stain_base to a separate "extraction" stage.
     round_base = Column(Integer, nullable=False)
@@ -222,6 +227,11 @@ class NucleusDetect(ProcessedMixin, Base):
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
+class NucleusDetectViz(VizMixin, Base):
+    parent_key = Column(Integer, ForeignKey('nucleus_detect.key'), nullable=False, unique=True)
+    nucleus_detect = relationship('NucleusDetect')
+
+
 class NucleusSegmentParams(ParamsMixin, Base):
     maxima_method = Column(String(256), nullable=False)
     maxima_footprint = Column(JSONType, nullable=False)
@@ -239,6 +249,11 @@ class NucleusSegment(ProcessedMixin, Base):
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
+class NucleusSegmentViz(VizMixin, Base):
+    parent_key = Column(Integer, ForeignKey('nucleus_segment.key'), nullable=False, unique=True)
+    nucleus_segment = relationship('NucleusSegment')
+
+
 class CellBodySegmentParams(ParamsMixin, Base):
     footprint = Column(NumpyArrayType)
     iterations = Column(Integer)
@@ -253,6 +268,11 @@ class CellBodySegment(ProcessedMixin, Base):
     analyses = relationship('Analyze', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
+
+
+class CellBodySegmentViz(VizMixin, Base):
+    parent_key = Column(Integer, ForeignKey('cell_body_segment.key'), nullable=False, unique=True)
+    cell_body_segment = relationship('CellBodySegment')
 
 
 class AnalyzeParams(ParamsMixin, Base):

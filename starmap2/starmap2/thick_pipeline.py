@@ -79,14 +79,22 @@ class ThickPipeline:
         self.register_params = putils.ParamsApi(self.db_engine, RegisterParams)
         self.register = putils.ProcessedApi(self.db_engine, Register, RegisterParams)
 
+        self.register_viz = putils.SimpleApi(self.db_engine, RegisterViz)
+
         self.nucleus_detect_params = putils.ParamsApi(self.db_engine, NucleusDetectParams)
         self.nucleus_detect = putils.ProcessedApi(self.db_engine, NucleusDetect, NucleusDetectParams)
+
+        self.nucleus_detect_viz = putils.SimpleApi(self.db_engine, NucleusDetectViz)
 
         self.nucleus_segment_params = putils.ParamsApi(self.db_engine, NucleusSegmentParams)
         self.nucleus_segment = putils.ProcessedApi(self.db_engine, NucleusSegment, NucleusSegmentParams)
 
+        self.nucleus_segment_viz = putils.SimpleApi(self.db_engine, NucleusSegmentViz)
+
         self.cell_body_segment_params = putils.ParamsApi(self.db_engine, CellBodySegmentParams)
         self.cell_body_segment = putils.ProcessedApi(self.db_engine, CellBodySegment, CellBodySegmentParams)
+
+        self.cell_body_segment_viz = putils.SimpleApi(self.db_engine, CellBodySegmentViz)
 
         self.analyze_params = putils.ParamsApi(self.db_engine, AnalyzeParams)
         self.analyze = putils.ProcessedApi(self.db_engine, Analyze, AnalyzeParams)

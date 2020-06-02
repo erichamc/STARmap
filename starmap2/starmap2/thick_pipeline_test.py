@@ -78,9 +78,17 @@ def test_metadata(pline, tmp_path, monkeypatch):
         unused_stitch_viz_round_key = pline.stitch_viz.round_create(stitch_viz_key, rnd)
 
     register_key = pline.register.create(stitch_key, 'r0-DAPI-up1')
+    pline.register_viz.create(parent_key=register_key)
+
     nucleus_detect_key = pline.nucleus_detect.create(register_key, 'detect_baseline')
+    pline.nucleus_detect_viz.create(parent_key=nucleus_detect_key)
+
     nucleus_segment_key = pline.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
+    pline.nucleus_segment_viz.create(parent_key=nucleus_segment_key)
+
     cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
+    pline.cell_body_segment_viz.create(parent_key=cell_body_segment_key)
+
     unused_analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
 
 
