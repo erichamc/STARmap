@@ -10,6 +10,7 @@ For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, w
 """
 import cloudvolume
 import cloudvolume.dask
+import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
@@ -93,15 +94,18 @@ def read_array(path, name='image'):
     obj = obj[name]
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
     if 'volume' in obj.dims:
-        print('Setting volume index')
-        obj = obj.set_index({'volume': ('round', 'channel')})
+        print('(possiblye slow) Setting volume index')
+        with dask.config.set(scheduler='synchronous'):
+            obj = obj.set_index({'volume': ('round', 'channel')})
+        print('...done')
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            print('Computing coords for %s' % name)
+            print('(possibly slow) Computing coords for %s' % name)
             obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
+            print('...done')
 
     return obj
 
