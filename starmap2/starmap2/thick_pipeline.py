@@ -158,15 +158,36 @@ class ThickPipeline:
             acq_name = stitch_viz.stitch.acquisition.name
             paths = []
             for stitch_viz_round in stitch_viz.rounds:
-                name = '%s-R%s-%s-%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.stitch.params.name,
-                                         stitch_viz.params.name)
+                name = '%s-R%s-%s' % (acq_name, stitch_viz_round.rnd, stitch_viz.stitch.params.name)
                 path = io.join(stitch_viz_round.path, str(stitch_viz_round.rnd))
                 if path_sub:
                     for patt, repl in path_sub.items():
                         path = path.replace(patt, repl)
                 paths.append((name, path))
             if nb_display:
-                text = '%s-%s-%s' % (acq_name, stitch_viz.stitch.params.name, stitch_viz.params.name)
+                text = '%s-%s' % (acq_name, stitch_viz.stitch.params.name)
+                viewer.nb_display_link(viewer_url, paths, text=text)
+            else:
+                viewer.get_url(viewer_url, paths)
+
+    def register_viz_link(self, register_viz_key, viewer_url=None, path_sub=None, nb_display=False):
+        if viewer_url is None:
+            viewer_url = os.environ['STARMAP_VIEWER']
+        with putils.session_scope(self.db_engine) as sess:
+            register_viz = sess.query(RegisterViz).get(register_viz_key)
+            register = register_viz.register
+            stitch = register.stitch
+            acquisition = stitch.acquisition
+            paths = []
+            for rnd in range(len(acquisition.rounds)):
+                name = '%s-R%s-%s-%s' % (acquisition.name, rnd, stitch.params.name, register.params.name)
+                path = io.join(register_viz.path, str(rnd))
+                if path_sub:
+                    for patt, repl in path_sub.items():
+                        path = path.replace(patt, repl)
+                paths.append((name, path))
+            if nb_display:
+                text = '%s-%s-%s' % (acquisition.name, stitch.params.name, register.params.name)
                 viewer.nb_display_link(viewer_url, paths, text=text)
             else:
                 viewer.get_url(viewer_url, paths)

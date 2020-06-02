@@ -14,7 +14,7 @@ def gcs():
     global _GCS  # pylint: disable=global-statement
     if not _GCS:
         import gcsfs  # pylint: disable=import-outside-toplevel
-        _GCS = gcsfs.GCSFileSystem(cache_timeout=-1)  # No caching.  Always get fresh results.
+        _GCS = gcsfs.GCSFileSystem(cache_timeout=1)  # Limited caching.  Always get fresh results.
     return _GCS
 
 
@@ -57,7 +57,7 @@ def makedirs(path, exist_ok=False):
 def rmtree(path, ignore_errors):
     print('(possibly slow) Removing %s' % path)
     if is_gcs(path):
-        cmd.execute(['gsutil', '-mq', 'rm', '-r', path], ignore_errors=ignore_errors)
+        cmd.execute(['gsutil', '-mq', 'rm', '-r', path])
     else:
         shutil.rmtree(path, ignore_errors)
     print('... done')
