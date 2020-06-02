@@ -186,4 +186,4 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
     # This code messes up the chunking on round_base, so need to make it uniform.
-    return result.rechunk({'channel': -1})
+    return result.chunk({'channel': -1})
