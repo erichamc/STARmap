@@ -198,20 +198,25 @@ def process_stitch_to_analyze(analyze, overwrite=False):
     # https://github.com/pydata/xarray/issues/2028
     # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
     # TODO: Move dapi extraction and backround subtraction to another stage.
-    data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
-    if nucleus_detect.params.stain_base not in data_dapi.coords['encoding']:
-        raise ValueError('Detection stain "%s" not present in base round encoding' % nucleus_detect.params.stain_base)
-    data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
-    data_dapi = data_dapi.squeeze('channel')
+    round_select = (data_reg.coords['round'] == nucleus_detect.params.round_base)
+    channel_select = (data_reg.coords['encoding'] == nucleus_detect.params.stain_base)
+    data_detect_base = data_reg.where(round_select & channel_select, drop=True)
+    try:
+        # Should select only one volume (i.e. round/channel combination)
+        data_detect_base = data_detect_base.reset_index('volume').squeeze('volume')
+    except IndexError:
+        raise ThickPipelineError(
+            'Round/channel used for detection are not present or are not unique. Round=%s, Encoding=%s' %
+            (nucleus_detect.params.round_base, nucleus_detect.params.stain_base))
 
     # Delete parameters used for data_dapi determination.
     npars = nucleus_detect.params.as_dict()
     del npars['round_base']
     del npars['stain_base']
-    data_nuc_detect = detection.detect(data_dapi, **npars)
+    data_nuc_detect = detection.detect(data_detect_base, **npars)
     tasks.append(storage.write_array(data_nuc_detect, nucleus_detect.path, overwrite=overwrite))
 
-    data_nuc_seg = segmentation.segment(data_dapi, data_nuc_detect, **nucleus_segment.params.as_dict())
+    data_nuc_seg = segmentation.segment(data_detect_base, data_nuc_detect, **nucleus_segment.params.as_dict())
     tasks.append(storage.write_array(data_nuc_seg, nucleus_segment.path, overwrite=overwrite))
 
     data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
