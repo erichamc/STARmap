@@ -18,6 +18,8 @@ hub:
       url: http://traefik-dask-gateway.dask-gateway
       # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
       # apiToken: <sekrit>
+  allowNamedServers: true
+  namedServerLimitPerUser: 10
 
 scheduling:
   userScheduler:
@@ -30,6 +32,10 @@ scheduling:
   userPods:
     nodeAffinity:
       matchNodePurpose: require
+
+cull:
+  timeout: 172800  # Cull server older than 48 hours
+  every: 3600  # Check every hour
 
 auth:
   type: dummy
@@ -54,7 +60,7 @@ singleuser:
     guarantee: 3
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v0.0.12
+    tag: v0.0.13
     pullPolicy: Always
   startTimeout: 600
   storage:
