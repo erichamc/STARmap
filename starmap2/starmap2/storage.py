@@ -51,15 +51,25 @@ def write_array(obj, path, overwrite=False):
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
     if 'volume' in obj.dims:
         obj = obj.reset_index('volume')
+        obj = obj.chunk({'volume': 1})  # ** See below
+
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
             obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
+            obj.coords[name].encoding = {}  # ** See below
 
     if io.is_gcs(obj_path):
         obj_path = io.gcs().get_mapper(obj_path)
+
+    # ** Issues around: https://github.com/pydata/xarray/issues/2300
+    # Three things need to happen to avoid an encoding/chunking mismatch when read/write zarr:
+    # - Rechunk in some nice way (above, for volume)
+    # - Remove encoding from DataArray variables (above, in objs.coords.items() loop)
+    # - Remove encoding from variables (next code line)
+    obj.encoding = {}
 
     return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
 
