@@ -89,6 +89,11 @@ gateway:
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
 
         if options.stitcher:
+            if "resources" not in opts["worker_extra_container_config"]:
+                opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
+            opts["worker_extra_container_config"]["resources"]["limits"]["cpu"] = options.stitcher_reserved_cores
+            opts["worker_extra_container_config"]["resources"]["requests"]["cpu"] = options.stitcher_reserved_cores
+
             opts["worker_extra_pod_config"]["tolerations"].append({
                 "key": "starmap.org/role",
                 "operator": "Equal",
@@ -97,14 +102,10 @@ gateway:
             })
 
         if options.num_gpus > 0:
-            opts["worker_extra_container_config"]["resources"] = {
-                "limits": {
-                    "nvidia.com/gpu": options.num_gpus
-                },
-                "requests": {
-                    "nvidia.com/gpu": options.num_gpus
-                }
-            }
+            if "resources" not in opts["worker_extra_container_config"]:
+                opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
+            opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
+            opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
         return opts
 
 
@@ -114,5 +115,6 @@ gateway:
         Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs (0-1)"),
         Bool("nanny", default=True, label="Use dask nanny (i.e., turn off for stitching)"),
         Bool("stitcher", default=False, label="Run on special stitcher node pool"),
+        Integer("stitcher_reserved_cores", default=14, min=1, max=15, label="Stitcher Reserved Cores (1-15), used only if stitcher=True"),
         handler=options_handler,
     )
