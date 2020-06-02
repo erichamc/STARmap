@@ -121,6 +121,15 @@ def read_psfs(path):
 def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overwrite=False):
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
+
+    # The round and channel dimensions may have been squeezed out, e.g. in segmentation
+    # volumes that do not have round/channel.  But the original round/channel they are
+    # derived from are present and can be expanded.
+    possible_scalar_dims = ['round', 'channel']
+    for dim in possible_scalar_dims:
+        if not data.coords[dim].shape:
+            data = data.expand_dims(dim)
+
     tasks = []
     for rnd in np.unique(data.coords['round']):
         path_rnd = io.join(path, f'{rnd}')

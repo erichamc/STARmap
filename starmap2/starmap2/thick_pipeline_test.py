@@ -98,6 +98,7 @@ def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
     acq_path = f'{tmp_path}/raw/test_stitch_to_analyze'
     os.makedirs(acq_path)
     monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
+    monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
 
     config = {
         'rounds': {
@@ -169,6 +170,22 @@ def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
     dfs, = dask.compute(dfs)
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
 
+    viz_tasks = []
+
+    register_viz_key = pline.register_viz.create(parent_key=register_key)
+    viz_tasks.append(pline.register_viz_process(register_viz_key))
+
+    nucleus_detect_viz_key = pline.nucleus_detect_viz.create(parent_key=register_key)
+    viz_tasks.append(pline.nucleus_detect_viz_process(nucleus_detect_viz_key))
+
+    nucleus_segment_viz_key = pline.nucleus_segment_viz.create(parent_key=register_key)
+    viz_tasks.append(pline.nucleus_segment_viz_process(nucleus_segment_viz_key))
+
+    cell_body_segment_viz_key = pline.cell_body_segment_viz.create(parent_key=register_key)
+    viz_tasks.append(pline.cell_body_segment_viz_process(cell_body_segment_viz_key))
+
+    dask.compute(viz_tasks)
+
     expected_df_nucleus = pd.DataFrame(
         {
             'sum': [334063.0, 1363129.0, 334063.0, 1363129.0],
@@ -215,7 +232,11 @@ def create_dataset():
     def make_arr(d_list, rnd):
         data = da.from_array(np.stack(d_list))
         dims = ['channel', 'z', 'y', 'x']
-        arr = xr.DataArray(data, dims=dims, coords={'encoding': ('channel', ['DAPI', 'other'])}, name='image')
+        arr = xr.DataArray(data,
+                           dims=dims,
+                           coords={'encoding': ('channel', ['DAPI', 'other'])},
+                           name='image',
+                           attrs={'resolution': [1, 1, 1]})
         arr = arr.expand_dims({'round': [rnd]})
         return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
 

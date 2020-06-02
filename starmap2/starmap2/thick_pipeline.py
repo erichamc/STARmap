@@ -104,15 +104,42 @@ class ThickPipeline:
             stitch_round = sess.query(StitchRound).get(stitch_round_key)
             return process_stitch_round(stitch_round, overwrite=overwrite)
 
-    def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
-        with putils.session_scope(self.db_engine) as sess:
-            stitch_viz_round = sess.query(StitchVizRound).get(stitch_viz_round_key)
-            return process_stitch_viz_round(stitch_viz_round, overwrite=overwrite)
-
     def stitch_to_analyze_process(self, analyze_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
             analyze = sess.query(Analyze).get(analyze_key)
             return process_stitch_to_analyze(analyze, overwrite=overwrite)
+
+    def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
+        # TODO: Get rid of params for this and use self._viz_process
+        with putils.session_scope(self.db_engine) as sess:
+            stitch_viz_round = sess.query(StitchVizRound).get(stitch_viz_round_key)
+            data = storage.read_array(stitch_viz_round.stitch_round.path)
+            params = stitch_viz_round.stitch_viz.params.as_dict()
+            return storage.write_cloud_volume(data,
+                                              stitch_viz_round.path,
+                                              layer_type='image',
+                                              overwrite=overwrite,
+                                              **params)
+
+    def _viz_process(self, table, key, layer_type, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            viz = sess.query(table).get(key)
+            data = storage.read_array(viz.parent.path)
+            if layer_type == 'segmentation':
+                print(data)
+            storage.write_cloud_volume(data, viz.path, layer_type=layer_type, overwrite=overwrite)
+
+    def register_viz_process(self, key, overwrite=False):
+        return self._viz_process(RegisterViz, key, layer_type='image', overwrite=overwrite)
+
+    def nucleus_detect_viz_process(self, key, overwrite=False):
+        return self._viz_process(NucleusDetectViz, key, layer_type='segmentation', overwrite=overwrite)
+
+    def nucleus_segment_viz_process(self, key, overwrite=False):
+        return self._viz_process(NucleusSegmentViz, key, layer_type='segmentation', overwrite=overwrite)
+
+    def cell_body_segment_viz_process(self, key, overwrite=False):
+        return self._viz_process(CellBodySegmentViz, key, layer_type='segmentation', overwrite=overwrite)
 
     # def register_create(self, stitch, **kwargs):
     #     register_params = RegisterParams.get_or_create(self.sess, **kwargs)
@@ -155,12 +182,6 @@ def process_stitch_round(stitch_round, overwrite=False):
     params = stitch_round.stitch.params.as_dict()
 
     return stitch_lib.stitch_round(rnd_prefix, rnd, encoding, processed_dir, overwrite=overwrite, **params)
-
-
-def process_stitch_viz_round(stitch_viz_round, overwrite=False):
-    data = storage.read_array(stitch_viz_round.stitch_round.path)
-    params = stitch_viz_round.stitch_viz.params.as_dict()
-    return storage.write_cloud_volume(data, stitch_viz_round.path, layer_type='image', overwrite=overwrite, **params)
 
 
 # def process_analyze(analyze, overwrite=False):
