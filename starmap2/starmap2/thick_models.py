@@ -201,7 +201,7 @@ class Register(ProcessedMixin, Base):
 
 class RegisterViz(VizMixin, Base):
     parent_key = Column(Integer, ForeignKey('register.key'), nullable=False, unique=True)
-    register = relationship('Register')
+    parent = relationship('Register')
 
 
 class NucleusDetectParams(ParamsMixin, Base):
@@ -229,7 +229,7 @@ class NucleusDetect(ProcessedMixin, Base):
 
 class NucleusDetectViz(VizMixin, Base):
     parent_key = Column(Integer, ForeignKey('nucleus_detect.key'), nullable=False, unique=True)
-    nucleus_detect = relationship('NucleusDetect')
+    parent = relationship('NucleusDetect')
 
 
 class NucleusSegmentParams(ParamsMixin, Base):
@@ -251,7 +251,7 @@ class NucleusSegment(ProcessedMixin, Base):
 
 class NucleusSegmentViz(VizMixin, Base):
     parent_key = Column(Integer, ForeignKey('nucleus_segment.key'), nullable=False, unique=True)
-    nucleus_segment = relationship('NucleusSegment')
+    parent = relationship('NucleusSegment')
 
 
 class CellBodySegmentParams(ParamsMixin, Base):
@@ -272,7 +272,7 @@ class CellBodySegment(ProcessedMixin, Base):
 
 class CellBodySegmentViz(VizMixin, Base):
     parent_key = Column(Integer, ForeignKey('cell_body_segment.key'), nullable=False, unique=True)
-    cell_body_segment = relationship('CellBodySegment')
+    parent = relationship('CellBodySegment')
 
 
 class AnalyzeParams(ParamsMixin, Base):
