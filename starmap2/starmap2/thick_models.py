@@ -95,6 +95,10 @@ class StitchParams(ParamsMixin, Base):
     tiff_shape = Column(JSONType)  # algorithm='terastitcher'
     num_threads = Column(Integer)  # algorithm='terastitcher'
     worker_tmp = Column(String(256))  # algorithm='terastitcher'
+    trim_x = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
+    trim_y = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
+    trim_z = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
+    trim_channel = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
 
 
 class Stitch(Base):

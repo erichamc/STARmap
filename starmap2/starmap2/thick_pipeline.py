@@ -101,6 +101,11 @@ class ThickPipeline:
             stitch_viz_round = sess.query(StitchVizRound).get(stitch_viz_round_key)
             return process_stitch_viz_round(stitch_viz_round, overwrite=overwrite)
 
+    def stitch_to_analyze_process(self, analyze_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            analyze = sess.query(Analyze).get(analyze_key)
+            return process_stitch_to_analyze(analyze, overwrite=overwrite)
+
     # def register_create(self, stitch, **kwargs):
     #     register_params = RegisterParams.get_or_create(self.sess, **kwargs)
     #     a_rounds = [r.rnd for r in stitch.acquisition.rounds]
@@ -186,6 +191,8 @@ def process_stitch_to_analyze(analyze, overwrite=False):
     # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
     # TODO: Move dapi extraction and backround subtraction to another stage.
     data_dapi = data_reg.sel(round=nucleus_detect.params.round_base)
+    if nucleus_detect.params.stain_base not in data_dapi.coords['encoding']:
+        raise ValueError('Detection stain "%s" not present in base round encoding' % nucleus_detect.params.stain_base)
     data_dapi = data_dapi.where(data_dapi.coords['encoding'] == nucleus_detect.params.stain_base, drop=True)
     data_dapi = data_dapi.squeeze('channel')
 

@@ -51,6 +51,35 @@ def test_adjacent(tmp_path):
     check_metadata(actual)
 
 
+def test_adjacent_trim(tmp_path):
+    """Test "stitch" of a abutting adjacent fovs."""
+    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
+
+    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
+    raw_prefix = str(testdata / round_name)
+    processed_dir = str(tmp_path / 'processed')
+
+    layout = np.array([[
+        [0, 7],
+        [1, 6],
+    ]])
+    stains = ['stain%i' % s for s in range(2)]
+    task = stitch_lib.stitch_round(raw_prefix,
+                                   1,
+                                   stains,
+                                   processed_dir,
+                                   algorithm='adjacent',
+                                   layout=layout,
+                                   trim_z=(10, 45),
+                                   trim_y=2028,
+                                   trim_x=(10, 2000))
+    dask.compute(task, scheduler='threads')
+
+    actual = storage.read_array(processed_dir)
+    assert actual.shape == (2, 35, 4056, 3980)
+    check_metadata(actual)
+
+
 TERASTITCH_TEST_CASES = [
     (False, 0, (2, 55, 3973, 3964)),  # Single-channel stitching locally
     (True, 0, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copy inputs in and outputs out)

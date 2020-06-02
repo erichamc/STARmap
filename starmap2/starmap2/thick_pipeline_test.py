@@ -2,8 +2,10 @@
 import json
 import os
 
+import dask
 import dask.array as da
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import ndimage
 from sqlalchemy_utils import create_database, database_exists, drop_database
@@ -47,12 +49,13 @@ def test_metadata(pline, tmp_path, monkeypatch):
     pline.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
     pline.nucleus_detect_params.create('detect_baseline',
                                        round_base=0,
-                                       stain_base=0,
+                                       stain_base='DAPI',
                                        filter_size=1,
                                        gaussian_sigma=None,
                                        clip_sigma=(4, 4),
                                        hysteresis_sigma=(1, 3),
-                                       fill_volume=216)
+                                       fill_volume=216,
+                                       depth=10)
     pline.nucleus_segment_params.create('nuc_seg_baseline',
                                         maxima_method='region_max',
                                         maxima_footprint=7,
@@ -123,8 +126,72 @@ def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
     stitch_round_1 = pline.stitch_round.get(stitch_round_key_1)
 
     data_stitch = create_dataset()
-    storage.write_array(data_stitch.sel(round=0), stitch_round_0['path'])
-    storage.write_array(data_stitch.sel(round=1), stitch_round_1['path'])
+    tasks = [
+        storage.write_array(data_stitch[0], stitch_round_0['path']),
+        storage.write_array(data_stitch[1], stitch_round_1['path'])
+    ]
+    dask.compute(tasks)
+
+    pline.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4)
+    pline.nucleus_detect_params.create('detect_baseline',
+                                       round_base=0,
+                                       stain_base='DAPI',
+                                       filter_size=1,
+                                       gaussian_sigma=None,
+                                       clip_sigma=(4, 4),
+                                       hysteresis_sigma=(1, 3),
+                                       fill_volume=8,
+                                       depth=1)
+    pline.nucleus_segment_params.create('nuc_seg_baseline',
+                                        maxima_method='region_max',
+                                        maxima_footprint=7,
+                                        watershed_connectivity=5)
+    pline.cell_body_segment_params.create('cb_seg_baseline',
+                                          footprint=ndimage.generate_binary_structure(3, 1),
+                                          iterations=2)
+    pline.analyze_params.create('none')
+
+    register_key = pline.register.create(stitch_key, 'r0-DAPI-up1')
+    nucleus_detect_key = pline.nucleus_detect.create(register_key, 'detect_baseline')
+    nucleus_segment_key = pline.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
+    cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
+    analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
+
+    dfs, tasks = pline.stitch_to_analyze_process(analyze_key)
+    dfs, = dask.compute(dfs)
+    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
+
+    expected_df_nucleus = pd.DataFrame(
+        {
+            'sum': [334063.0, 1363129.0, 334063.0, 1363129.0],
+            'round': [0, 0, 1, 1],
+            'channel': [0, 1, 0, 1],
+        },
+        index=pd.Index([1, 1, 1, 1], name='label'))
+    pd.testing.assert_frame_equal(df_nucleus, expected_df_nucleus)
+
+    expected_df_cell_body = pd.DataFrame(
+        {
+            'sum': [0.0, 135204.0, 0.0, 135204.0],
+            'round': [0, 0, 1, 1],
+            'channel': [0, 1, 0, 1],
+        },
+        index=pd.Index([1, 1, 1, 1], name='label'))
+    pd.testing.assert_frame_equal(df_cell_body, expected_df_cell_body)
+
+    expected_nucleus_loc = pd.DataFrame(
+        {
+            'count': [1413],
+            'sum': [1413.],
+            'com_0': [25.],
+            'com_1': [25.],
+            'com_2': [25.]
+        },
+        index=pd.Index([1], name='label'))
+    pd.testing.assert_frame_equal(df_nucleus_loc, expected_nucleus_loc)
+
+    expected_cell_body_loc = pd.DataFrame({'count': [1200]}, index=pd.Index([1], name='label'))
+    pd.testing.assert_frame_equal(df_cell_body_loc, expected_cell_body_loc)
 
 
 def create_dataset():
@@ -140,8 +207,8 @@ def create_dataset():
     def make_arr(d_list, rnd):
         data = da.from_array(np.stack(d_list))
         dims = ['channel', 'z', 'y', 'x']
-        arr = xr.DataArray(data, dims=dims, coords={'encoding': ('channel', ['DAPI', 'other'])})
+        arr = xr.DataArray(data, dims=dims, coords={'encoding': ('channel', ['DAPI', 'other'])}, name='image')
         arr = arr.expand_dims({'round': [rnd]})
         return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
 
-    return xr.concat([make_arr([data00, data01], 0), make_arr([data10, data11], 1)], dim='volume')
+    return make_arr([data00, data01], 0), make_arr([data10, data11], 1)

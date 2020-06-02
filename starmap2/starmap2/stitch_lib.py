@@ -27,13 +27,33 @@ def stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, fov, overw
     return storage.write_array(arr, processed_dir, overwrite)
 
 
-def stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, layout=None, overwrite=False):
+def stitch_adjacent_round(rnd_prefix,
+                          rnd,
+                          encoding,
+                          processed_dir,
+                          layout=None,
+                          trim_channel=None,
+                          trim_z=None,
+                          trim_y=None,
+                          trim_x=None,
+                          overwrite=False):
     """Create dataset by abutting image tiles directly next to each other (no stitching)."""
-    arr = raw_data.read_round_adjacent(rnd_prefix, rnd, encoding, layout)
+    trim = {}
+    if trim_channel:
+        trim['channel'] = trim_channel
+    if trim_z:
+        trim['z'] = trim_z
+    if trim_y:
+        trim['y'] = trim_y
+    if trim_x:
+        trim['x'] = trim_x
+
+    arr = raw_data.read_round_adjacent(rnd_prefix, rnd, encoding, layout, trim)
     arr = arr.chunk(CHUNKS)
     arr.attrs['processing'] = [{
         'name': 'stitch',
         'algorithm': 'adjacent',
-        'layout': layout.tolist() if layout is not None else None
+        'layout': layout.tolist() if layout is not None else None,
+        'trim': trim,
     }]
     return storage.write_array(arr, processed_dir, overwrite)

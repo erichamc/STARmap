@@ -9,8 +9,7 @@ import h5py
 import numpy as np
 import xarray as xr
 
-from . import io
-from . import io_lib
+from . import io, io_lib
 
 ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
 
@@ -104,12 +103,30 @@ def extract_layout(terastitcher_xml):
     return np.expand_dims(np.flip(matrix), 0)  # Add z-axis
 
 
-def read_round_adjacent(round_prefix, rnd, encoding, layout=None):
+def read_round_adjacent(round_prefix, rnd, encoding, layout=None, trim=None):
     """Read IMS files for a single round, returning data and metadata.
 
-    Returns:
-      Data as a dictionary of fov to xr.DataArray with dims (chn, z, y, x).
-      The length of the FOV integer strings in the IMS filenames (e.g. "round_F045.ims" has length 3)
+    Parameters
+    ----------
+    round_prefix : str
+        Prefix (including absolute directory) for a round of data from the microscope.
+    rnd : int
+        Round number to associate to returned data array
+    encoding : list of str
+        The encoding of each channel (e.g. names of nucleotides, dyes, stains)
+    layout : nd.array
+        A 3-d array with entries corresponding to FOV numbers.  Indicates how to layout
+        the data from each FOV in the entire volume.  It is possible to only include a
+        subset of data.  If None, use XML metadata to determine full, expected layout.
+    trim : dct from str to int or 2-tuple of int
+        Keys are dimensions (channel, z, y, x)
+        Values are range to keep on a dimension.  A tuple indicates the start/end coordinates,
+        while a single number indicates the end coordinate.
+
+    Returns
+    -------
+    arr: xr.DataArray with dims (channel, z, y, x)
+        Data array containing data from the round lain out according to layout
     """
     # Read the metadata once and use _read_fov, rather than using read_fov which would open metadata
     # for each fov.
@@ -118,9 +135,17 @@ def read_round_adjacent(round_prefix, rnd, encoding, layout=None):
     if layout is None:
         layout = extract_layout(round_prefix + '.xml')
 
+    trim_sel = {}
+    if trim:
+        for dim, val in trim.items():
+            trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
+
     def read_one(fov):
         filename = round_prefix + f'_F{fov:0{fov_len}}.ims'
-        return _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution)
+        data = _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution)
+        if trim_sel:
+            data = data[trim_sel]
+        return data
 
     arr = da.block([[[read_one(fov) for fov in row] for row in col] for col in layout])
     return create_xarray(arr, rnd, encoding, resolution)

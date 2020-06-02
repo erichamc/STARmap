@@ -106,7 +106,7 @@ class ProcessedRoundApi(ProcessedApi):
             obj_round = obj.create_round(rnd)
             sess.add(obj_round)
             sess.commit()
-            print('%s round object created with key: %s' % (obj_round.__tablename__, obj_round.key))
+            print('%s object created with key: %s' % (obj_round.__tablename__, obj_round.key))
             return obj_round.key
 
 
