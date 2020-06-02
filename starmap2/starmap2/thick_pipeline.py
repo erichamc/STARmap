@@ -127,7 +127,7 @@ class ThickPipeline:
             data = storage.read_array(viz.parent.path)
             if layer_type == 'segmentation':
                 print(data)
-            storage.write_cloud_volume(data, viz.path, layer_type=layer_type, overwrite=overwrite)
+            return storage.write_cloud_volume(data, viz.path, layer_type=layer_type, overwrite=overwrite)
 
     def register_viz_process(self, key, overwrite=False):
         return self._viz_process(RegisterViz, key, layer_type='image', overwrite=overwrite)
