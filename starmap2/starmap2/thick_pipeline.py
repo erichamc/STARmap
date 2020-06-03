@@ -115,6 +115,11 @@ class ThickPipeline:
             analyze = sess.query(Analyze).get(analyze_key)
             return process_register_to_analyze(analyze, overwrite=overwrite)
 
+    def detect_to_analyze_process(self, analyze_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            analyze = sess.query(Analyze).get(analyze_key)
+            return process_detect_to_analyze(analyze, data_reg=None, overwrite=overwrite)
+
     def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
         # TODO: Get rid of params for this and use self._viz_process
         with putils.session_scope(self.db_engine) as sess:
@@ -249,41 +254,36 @@ def process_stitch_round(stitch_round, overwrite=False):
     return stitch_lib.stitch_round(rnd_prefix, rnd, encoding, processed_dir, overwrite=overwrite, **params)
 
 
-# def process_analyze(analyze, overwrite=False):
-#     cell_body_segment = analyze.cell_body_segment
-#     nucleus_segment = cell_body_segment.nucleus_segment
-#     nucleus_detect = nucleus_segment.nucleus_detect
-#     register = nucleus_detect.register
-
-#     data_reg = storage.read_array(register.path)
-#     data_nuc_seg = storage.read_array(nucleus_segment.path)
-#     data_cell_body_seg = storage.read_array(cell_body_segment.path)
-
-#     dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
-#     tasks = storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite)
-
-#     return dfs_analysis, tasks
-
-
 def process_register(register, overwrite=False):
     stitch = register.stitch
     paths = [stitch_round.path for stitch_round in stitch.rounds]
     data_stitch = storage.read_stitch(paths)
-    data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
-    tasks = storage.write_array(data_reg, register.path, overwrite=overwrite)
+    data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **register.params.as_dict())
+    tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], register.path, overwrite=overwrite)
     return data_reg, tasks
 
 
 def process_register_to_analyze(analyze, overwrite=False):
-    cell_body_segment = analyze.cell_body_segment
-    nucleus_segment = cell_body_segment.nucleus_segment
-    nucleus_detect = nucleus_segment.nucleus_detect
-    register = nucleus_detect.register
+    register = analyze.cell_body_segment.nucleus_segment.nucleus_detect.register
 
     tasks = []
 
     data_reg, tasks_reg = process_register(register, overwrite)
     tasks.append(tasks_reg)
+
+    dfs, tasks_ana = process_detect_to_analyze(analyze, data_reg=data_reg, overwrite=overwrite)
+    tasks.append(tasks_ana)
+
+    return dfs, tasks
+
+
+def process_detect_to_analyze(analyze, data_reg=None, overwrite=False):
+    cell_body_segment = analyze.cell_body_segment
+    nucleus_segment = cell_body_segment.nucleus_segment
+    nucleus_detect = nucleus_segment.nucleus_detect
+
+    if data_reg is None:
+        data_reg = storage.read_array(nucleus_detect.register.path)
 
     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
     # https://github.com/pydata/xarray/issues/2028
@@ -299,6 +299,8 @@ def process_register_to_analyze(analyze, overwrite=False):
         raise ThickPipelineError(
             'Round/channel used for detection are not present or are not unique. Round=%s, Encoding=%s' %
             (nucleus_detect.params.round_base, nucleus_detect.params.stain_base))
+
+    tasks = []
 
     # Delete parameters used for data_dapi determination.
     npars = nucleus_detect.params.as_dict()
@@ -317,41 +319,3 @@ def process_register_to_analyze(analyze, overwrite=False):
     tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
 
     return dfs_analysis, tasks
-
-
-# def nucleus_detect_run(nucleus_detect, overwrite=True):
-#     # Read the original DAPI data from the corresponding registered data.
-#     round_detect = 0
-#     channel_map = nucleus_detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
-#     channel_dapi = channel_map[round_detect]
-#     data_register = storage.read(nucleus_detect.register.path)
-#     data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
-
-#     params = nucleus_detect.params
-#     data_detect = detection.detect(data_dapi, params.filter_size, params.gaussian_sigma, params.clip_sigma,
-#                                    params.hysteresis_sigma, params.fill_volume, params.depth)
-
-#     return storage.write({'detected': data_detect}, nucleus_detect.path, overwrite=overwrite)
-
-# def nucleus_segment_run(nucleus_segment, overwrite=True):
-#     # Read the original DAPI data from the corresponding registered data.
-#     round_detect = 0
-#     channel_map = nucleus_segment.nucleus_detect.register.stitch.acquisition.channel_map('stain', 'DAPI')
-#     channel_dapi = channel_map[round_detect]
-#     data_register = storage.read(nucleus_segment.nucleus_detect.register.path)
-#     data_dapi = data_register['registered'][round_detect].sel(channel=channel_dapi).squeeze(dim='round')
-
-#     # Read the nucleus detection mask
-#     data_detect = storage.read(nucleus_segment.detect.path)['detected']
-
-#     params = nucleus_segment.params
-#     data_segment = segmentation.segment(data_dapi, data_detect, params.maxima_method, params.maxima_footprint,
-#                                         params.watershed_connectivity)
-
-#     return storage.write({'segmented': data_segment}, nucleus_segment.path, overwrite=overwrite)
-
-# def cell_body_segment_run(cell_body_segment, overwrite=True):
-#     data_nucleus_segment = storage.read(cell_body_segment.nucleus.path)['segmented']
-#     params = cell_body_segment.params
-#     data_cell_body_segment = segmentation.constant_dilation(data_nucleus_segment, params.footprint, params.iterations)
-#     return storage.write({'segmented': data_cell_body_segment}, cell_body_segment.path, overwrite=overwrite)
