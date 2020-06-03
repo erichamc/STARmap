@@ -105,6 +105,11 @@ class ThickPipeline:
             stitch_round = sess.query(StitchRound).get(stitch_round_key)
             return process_stitch_round(stitch_round, overwrite=overwrite)
 
+    def register_process(self, register_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            register = sess.query(Register).get(register_key)
+            return process_register(register, overwrite=overwrite)
+
     def register_to_analyze_process(self, analyze_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
             analyze = sess.query(Analyze).get(analyze_key)
@@ -200,7 +205,7 @@ class ThickPipeline:
                 text = '%s-%s-%s' % (acquisition.name, stitch.params.name, register.params.name)
                 viewer.nb_display_link(viewer_url, paths, text=text)
             else:
-                viewer.get_url(viewer_url, paths)
+                return viewer.get_url(viewer_url, paths)
 
     def segment_viz_link(self, cell_body_segment_viz_key, viewer_url=None, path_sub=None, nb_display=False):
         if viewer_url is None:
