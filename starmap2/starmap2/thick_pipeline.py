@@ -105,10 +105,10 @@ class ThickPipeline:
             stitch_round = sess.query(StitchRound).get(stitch_round_key)
             return process_stitch_round(stitch_round, overwrite=overwrite)
 
-    def stitch_to_analyze_process(self, analyze_key, overwrite=False):
+    def register_to_analyze_process(self, analyze_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
             analyze = sess.query(Analyze).get(analyze_key)
-            return process_stitch_to_analyze(analyze, overwrite=overwrite)
+            return process_register_to_analyze(analyze, overwrite=overwrite)
 
     def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
         # TODO: Get rid of params for this and use self._viz_process
@@ -127,10 +127,16 @@ class ThickPipeline:
             viz = sess.query(table).get(key)
             data = storage.read_array(viz.parent.path)
             if layer_type == 'segmentation':
+                # astype removes attributes!
+                # https://github.com/pydata/xarray/pull/2070
                 if data.dtype == np.int64:
+                    attrs = data.attrs
                     data = data.astype(np.uint64)
+                    data.attrs = attrs
                 elif data.dtype == np.bool:
+                    attrs = data.attrs
                     data = data.astype(np.uint8)
+                    data.attrs = attrs
             return storage.write_cloud_volume(data, viz.path, layer_type=layer_type, overwrite=overwrite)
 
     def register_viz_process(self, key, overwrite=False):
@@ -254,20 +260,25 @@ def process_stitch_round(stitch_round, overwrite=False):
 #     return dfs_analysis, tasks
 
 
-def process_stitch_to_analyze(analyze, overwrite=False):
+def process_register(register, overwrite=False):
+    stitch = register.stitch
+    paths = [stitch_round.path for stitch_round in stitch.rounds]
+    data_stitch = storage.read_stitch(paths)
+    data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
+    tasks = storage.write_array(data_reg, register.path, overwrite=overwrite)
+    return data_reg, tasks
+
+
+def process_register_to_analyze(analyze, overwrite=False):
     cell_body_segment = analyze.cell_body_segment
     nucleus_segment = cell_body_segment.nucleus_segment
     nucleus_detect = nucleus_segment.nucleus_detect
     register = nucleus_detect.register
-    stitch = register.stitch
-
-    paths = [stitch_round.path for stitch_round in stitch.rounds]
-    data_stitch = storage.read_stitch(paths)
 
     tasks = []
 
-    data_reg, _, _ = registration_lib.register(data_stitch, **register.params.as_dict())
-    tasks.append(storage.write_array(data_reg, register.path, overwrite=overwrite))
+    data_reg, tasks_reg = process_register(register, overwrite)
+    tasks.append(tasks_reg)
 
     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
     # https://github.com/pydata/xarray/issues/2028

@@ -93,9 +93,9 @@ def test_metadata(pline, tmp_path, monkeypatch):
 
 
 @pytest.mark.db
-def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
-    acq_name = 'test_stitch_to_analyze'
-    acq_path = f'{tmp_path}/raw/test_stitch_to_analyze'
+def test_register_to_analyze(pline, tmp_path, monkeypatch):
+    acq_name = 'test_register_to_analyze'
+    acq_path = f'{tmp_path}/raw/{acq_name}'
     os.makedirs(acq_path)
     monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
     monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
@@ -118,7 +118,7 @@ def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
             }
         }
     }
-    config_file = f'{acq_path}/test_stitch_to_analyze_foobar_config.json'
+    config_file = f'{acq_path}/{acq_name}_foobar_config.json'
     json.dump(config, open(config_file, 'w'))
 
     acq_key = pline.acquisition.create(acq_name, acq_path)
@@ -166,7 +166,9 @@ def test_stitch_to_analyze(pline, tmp_path, monkeypatch):
     cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
     analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
 
-    dfs, tasks = pline.stitch_to_analyze_process(analyze_key)
+    dfs, tasks = pline.register_to_analyze_process(analyze_key)
+    dask.compute(tasks)
+
     dfs, = dask.compute(dfs)
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
 

@@ -30,12 +30,18 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
-def apply_shift_chunk(data, shift):
+def apply_shift_chunk(data, shift, max_shift_zyx=None):
     """Apply zyx shift to data, for use within blockwise context."""
     # Arrays are passed in with extra dimensions with length 1.  We remove those dimensions
     # and then add them back at the end.
     orig_shape = data.shape
     data = data.squeeze()
     shift = shift.squeeze()
+
+    if max_shift_zyx is not None:
+        assert len(shift) == len(max_shift_zyx)
+        for i in range(len(shift)):
+            shift[i] = np.clip(shift[i], -max_shift_zyx[i], max_shift_zyx[i])
+
     result = nd_shift(data, shift, cval=np.nan)
     return result.reshape(orig_shape)

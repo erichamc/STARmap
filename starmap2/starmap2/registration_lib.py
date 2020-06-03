@@ -179,6 +179,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
                                      'czyx',
                                      shifts.data,
                                      'zyxs',
+                                     max_shift_zyx=(depth_z, depth_xy, depth_xy),
                                      depth=depth,
                                      dtype=data.dtype,
                                      align_arrays=False,
