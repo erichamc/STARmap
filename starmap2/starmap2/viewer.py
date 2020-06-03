@@ -62,8 +62,17 @@ def viewer_state(data_paths, annotations=None, control_type=ControlType.MIN_MAX)
     state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
 
     for idx, (name, path) in enumerate(data_paths):
-        shader, resolution_xyz = round_details(path, control_type)
-        state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
+        with io.fopen(f'{path}/info', 'r') as info_file:
+            info = json.load(info_file)
+        layer_type = info['type']
+        if layer_type == 'image':
+            shader, resolution_xyz = round_details(path, info, control_type)
+            state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
+        elif layer_type == 'segmentation':
+            state.layers[name] = ng.SegmentationLayer(source='precomputed://' + path)
+        else:
+            raise ValueError('Unknown layer type: %s' % layer_type)
+
         row = idx // num_cols
         layers = [name]
         if annotations:
@@ -86,14 +95,12 @@ def viewer_state(data_paths, annotations=None, control_type=ControlType.MIN_MAX)
     return state
 
 
-def round_details(path, control_type):
+def round_details(path, info, control_type):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-    with io.fopen(f'{path}/info', 'r') as info_file:
-        info = json.load(info_file)
     dtype_name = info['data_type']
     resolution_xyz = info['scales'][0]['resolution']
 
@@ -115,7 +122,6 @@ def round_details(path, control_type):
     extremes = np.apply_along_axis(extremes, axis=1, arr=hist)
     arr_min = extremes[:, 0]
     arr_max = extremes[:, 1]
-
     shader = create_shader(dtype_name, arr_min, arr_max, min_default, max_default, control_type)
     return shader, resolution_xyz
 

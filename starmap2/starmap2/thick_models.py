@@ -196,6 +196,8 @@ class Register(ProcessedMixin, Base):
     params = relationship('RegisterParams')
     nucleus_detects = relationship('NucleusDetect', cascade='all,delete,delete-orphan')
 
+    viz = relationship('RegisterViz', uselist=False)
+
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
@@ -224,6 +226,8 @@ class NucleusDetect(ProcessedMixin, Base):
     params = relationship('NucleusDetectParams')
     nucleus_segments = relationship('NucleusSegment', cascade='all,delete,delete-orphan')
 
+    viz = relationship('NucleusDetectViz', uselist=False)
+
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
@@ -246,6 +250,8 @@ class NucleusSegment(ProcessedMixin, Base):
     params = relationship('NucleusSegmentParams')
     cell_body_segments = relationship('CellBodySegment', cascade='all,delete,delete-orphan')
 
+    viz = relationship('NucleusSegmentViz', uselist=False)
+
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
@@ -266,6 +272,8 @@ class CellBodySegment(ProcessedMixin, Base):
     nucleus_segment = relationship('NucleusSegment')
     params = relationship('CellBodySegmentParams')
     analyses = relationship('Analyze', cascade='all,delete,delete-orphan')
+
+    viz = relationship('CellBodySegmentViz', uselist=False)
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
