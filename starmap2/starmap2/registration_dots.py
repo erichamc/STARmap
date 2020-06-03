@@ -1,6 +1,5 @@
 """Methods for registering dots across multiple rounds and channels."""
 
-import csaps
 import numpy as np
 import xarray as xr
 # TODO: Use scipy.fft or cupy.fft?
@@ -17,7 +16,7 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def register(data, rnd_base, chn_base, depth_xy, depth_z, shift_smooth=None, upsample_factor=1):
+def register(data, rnd_base, chn_base, depth_xy, depth_z, smooth_factor=None, upsample_factor=1):
     """Apply dot-based registration to one or more datasets.
 
     If multiple datasets are given, shifts are determined using first item in dataset and then applied
@@ -37,7 +36,7 @@ def register(data, rnd_base, chn_base, depth_xy, depth_z, shift_smooth=None, ups
         Number of pixels each parallel block should share with its neighbors when applying shifts.
     depth_z : int
         Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
-    shift_smooth: float (between 0 and 1)
+    smooth_factor: float (between 0 and 1)
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
@@ -56,11 +55,8 @@ def register(data, rnd_base, chn_base, depth_xy, depth_z, shift_smooth=None, ups
         data = list(data)
 
     shifts_orig = calculate_shifts(data[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
-
-    if shift_smooth:
-        shifts_smoothed = smooth_shifts(shifts_orig, shift_smooth)
-    else:
-        shifts_smoothed = shifts_orig
+    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': 1}
+    shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
     # Select the final, full shifts (dropping the intra- and inter-channel shifts).
     # Select the 3-d vector of shifts (dropping the error and diffphase).
@@ -286,28 +282,6 @@ def full_reg(ds_intra, ds_inter):
     shift_info[..., 2, :3] = ds_intra['shift'] + ds_inter['shift']
 
     return shift_info
-
-
-def smooth_shifts(shifts, smooth):
-    chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': 1}
-    result = shifts.chunk(chunks).map_blocks(spline_smooth, kwargs={'smooth': smooth})
-    result.attrs['smooth'] = smooth
-    return result
-
-
-def spline_smooth(chunk, smooth):
-    # Until templates are allowed in map_blocks, use this hack.
-    # https://github.com/pydata/xarray/pull/3816
-    if sum(chunk.shape) == 0:
-        return chunk
-    chunk_np = chunk.data
-    orig_shape = chunk_np.shape
-    chunk_np = chunk_np.squeeze()
-    assert chunk_np.ndim == 2
-    pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
-    result = csaps.csaps(pnts, chunk_np, pnts, smooth=smooth)
-    result = result.reshape(orig_shape)
-    return xr.DataArray(result, coords=chunk.coords, attrs=chunk.attrs, name=chunk.name)
 
 
 def apply_shifts(data, shifts, depth_xy, depth_z):

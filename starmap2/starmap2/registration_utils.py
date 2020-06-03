@@ -1,6 +1,8 @@
 """Routines common to standard and dot-based registration."""
 
+import csaps
 import numpy as np
+import xarray as xr
 
 
 def nd_shift(img, shift, cval=0):
@@ -45,3 +47,33 @@ def apply_shift_chunk(data, shift, max_shift_zyx=None):
 
     result = nd_shift(data, shift, cval=np.nan)
     return result.reshape(orig_shape)
+
+
+def smooth_shifts(shifts, chunks, smooth_factor):
+    if smooth_factor is None:
+        shifts_smooth = shifts.copy()
+    else:
+        shifts_smooth = shifts.chunk(chunks).map_blocks(spline_smooth, kwargs={'smooth_factor': smooth_factor})
+        shifts_smooth.attrs = shifts.attrs
+
+    # "None" cannot be serialized within xarray, as it respects the netcdf format.
+    shifts_smooth.attrs['smooth'] = smooth_factor if smooth_factor is not None else -1
+    if shifts_smooth.name:
+        shifts_smooth.name += '_smooth'
+    return shifts_smooth
+
+
+def spline_smooth(chunk, smooth_factor):
+    """Spline fit of a 2-d xarray DataArray."""
+    # Until templates are allowed in map_blocks, use this hack.
+    # https://github.com/pydata/xarray/pull/3816
+    if sum(chunk.shape) == 0:
+        return chunk
+    chunk_np = chunk.data
+    orig_shape = chunk_np.shape
+    chunk_np = chunk_np.squeeze()
+    assert chunk_np.ndim == 2
+    pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
+    result = csaps.csaps(pnts, chunk_np, pnts, smooth=smooth_factor)
+    result = result.reshape(orig_shape)
+    return xr.DataArray(result, coords=chunk.coords, dims=chunk.dims)

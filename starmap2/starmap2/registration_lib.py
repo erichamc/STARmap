@@ -8,7 +8,7 @@ from skimage import registration
 from starmap2 import registration_utils, utils
 
 
-def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=None, upsample_factor=1):
+def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -25,7 +25,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=Non
         Number of pixels each parallel block should share with its neighbors when applying shifts.
     depth_z : int
         Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
-    shift_smooth: float (between 0 and 1)
+    smooth_factor: float (between 0 and 1)
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
@@ -62,10 +62,8 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=Non
         # data_rnd_base = data_rnd.sel(stain=stain_base)
 
         shifts_orig = calculate_shifts(data_base, data_rnd_base, upsample_factor)
-        if shift_smooth:
-            raise NotImplementedError('Have not implement shift smoothing in registration')
-        else:
-            shifts_smoothed = shifts_orig
+        smoothing_chunks = {'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'shift': 1}
+        shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
         # Select the 3-d vector of shifts, dropping the error and diffphase.
         shifts = shifts_smoothed.sel(shift=[0, 1, 2])
@@ -94,7 +92,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, shift_smooth=Non
             'stain_base': stain_base,
             'depth_xy': depth_xy,
             'depth_z': depth_z,
-            'shift_smooth': shift_smooth,
+            'shift_smooth': smooth_factor,
             'upsample_factor': upsample_factor
         })
     return results

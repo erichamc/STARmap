@@ -46,7 +46,7 @@ def vol_fixture(raw_img):
     data1 = np.stack([data10, data11, data12])
     data1 = create_xarray(data1, 1, ['stain2', 'stain0', 'stain3'])
 
-    return xr.concat([data0, data1], dim='volume').chunk(-1)
+    return xr.concat([data0, data1], dim='volume').chunk((-1, 25, 25))
 
 
 def test_register(vol):
@@ -65,6 +65,25 @@ def test_register(vol):
 
     expected = xr.concat([data0, data1], dim='volume')
     xr.testing.assert_allclose(actual, expected, atol=1e-7)
+
+
+# TODO: Create test for stitching
+# def test_register_smooth(vol):
+#     round_base = 0
+#     stain_base = 'stain0'
+#     depth_xy = 3
+#     depth_z = 1
+#     result, _, _ = registration_lib.register(vol, round_base, stain_base, depth_xy, depth_z, smooth_factor=0)
+#     actual = result.fillna(0)
+
+#     data0 = vol.sel(round=0)
+#     data0 = expand_round(data0, 0)
+
+#     data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
+#     data1 = expand_round(data1, 1)
+
+#     expected = xr.concat([data0, data1], dim='volume')
+#     xr.testing.assert_allclose(actual, expected, atol=1e-7)
 
 
 def create_xarray(arr, rnd, stains):

@@ -1,7 +1,4 @@
 """Tests for registration.py"""
-import json
-import os
-
 import pytest
 
 import dask.array as da
@@ -11,8 +8,6 @@ import xarray as xr
 from trackpy import artificial
 
 from . import registration_dots
-
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='vol')
@@ -67,6 +62,28 @@ def test_register(vol):
             np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
 
 
+def test_register_smooth(vol):
+    """Test smoothing factor."""
+    vol = vol.chunk({'x': 25, 'y': 25})
+    rnd_base = 0
+    chn_base = 0
+    depth_xy = 3
+    depth_z = 1
+
+    result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z=depth_z, smooth_factor=0)
+
+    # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
+    # these are set to 0.
+    actual = result['registered'].fillna(0)
+
+    # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
+    # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
+    vol_expected = vol.data[rnd_base, chn_base]
+    expected = np.broadcast_to(vol_expected, vol.data.shape)
+
+    np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
+
+
 def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
     expected = [
@@ -88,19 +105,3 @@ def test_calculate_shifts_chunk(vol):
                                        expected[rnd_base][chn_base],
                                        atol=1e-7,
                                        err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
-
-
-def test_smooth_shifts():
-    """Verify that spatial smooth of shifts works on a real shaped dataset."""
-    # A file of random shifts with shape (round, channel, z_chunk, y_chunk, x_chunk, kind, shift) = (2, 3, 1, 4, 4, 3, 5)
-    shifts_in = load_data_array('smooth_shifts_in.json')
-    shifts_smooth = registration_dots.smooth_shifts(shifts_in, smooth=0.2)
-    shifts_smooth = shifts_smooth.compute(scheduler='single-threaded')
-    shifts_expected = load_data_array('smooth_shifts_expected.json')
-    xr.testing.assert_equal(shifts_smooth, shifts_expected)
-
-
-def load_data_array(fname):
-    fname = os.path.join(TESTDATA, fname)
-    dct = json.load(open(fname))
-    return xr.DataArray.from_dict(dct)
