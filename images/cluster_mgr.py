@@ -41,7 +41,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if DASK_WORKER_STITCH in pools:
         pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
     if IGNEOUS in pools:
-        pool_configs.append(create_igneous_pool('igneous-pool'))
+        pool_configs.append(create_igneous_pool('igneous'))
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
@@ -223,7 +223,7 @@ def create_igneous_pool(name):
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': 'n1-highmem-8',
+            'machine_type': 'n1-highmem-2',
             'disk_size_gb': 50,
             'oauth_scopes': scopes,
             'preemptible': True,
@@ -235,7 +235,7 @@ def create_igneous_pool(name):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 1,
-            'max_node_count': 100,
+            'max_node_count': 400,
         },
     }
 
