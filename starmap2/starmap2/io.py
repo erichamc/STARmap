@@ -28,7 +28,10 @@ def is_gcs(fname):
 
 def fopen(fname, mode):
     if is_gcs(fname):
-        return gcs().open(fname, mode)
+        try:
+            return gcs().open(fname, mode)
+        except FileNotFoundError:
+            raise FileNotFoundError(fname)
     if fname.startswith('http://') or fname.startswith('https://'):
         return request.urlopen(fname)  # Ignoring mode!
     return open(fname, mode)
