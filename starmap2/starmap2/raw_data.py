@@ -70,6 +70,18 @@ class RawDataPath:
         return self.round_prefix(round_name) + '.bat'
 
 
+def get_round_prefix_map(acq_path):
+    dct = {}
+    regex = r'.*_round(?P<rnd>\d+).done$'
+    for fname in io.glob(io.join(acq_path, '*round*.done')):
+        match = re.match(regex, fname)
+        if match:
+            rnd = int(match.group('rnd'))
+            xml_fname = io.glob(fname[:-5] + '_*.xml')[0]
+            dct[rnd] = io.basename(xml_fname[:-4])
+    return dct
+
+
 def extract_layout(terastitcher_xml):
     """Return the layout of the fovs as a 3d numpy matrix, read from the XML metadata.
 
