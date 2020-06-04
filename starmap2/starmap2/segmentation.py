@@ -37,8 +37,8 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
     mask_arr = da.asarray(mask)
     assert data_arr.shape == mask_arr.shape
 
-    data_arr = data_arr.rechunk((-1, 1024, 1024))
-    mask_arr = mask_arr.rechunk((-1, 1024, 1024))
+    data_arr = data_arr.rechunk((-1, 2048, 2048))
+    mask_arr = mask_arr.rechunk((-1, 2048, 2048))
 
     if isinstance(maxima_footprint, list):
         maxima_footprint = np.asarray(maxima_footprint)
