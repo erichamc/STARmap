@@ -115,10 +115,20 @@ class ThickPipeline:
             analyze = sess.query(Analyze).get(analyze_key)
             return process_register_to_analyze(analyze, overwrite=overwrite)
 
+    def detect_and_segment_process(self, cell_body_segment_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            cell_body_segment = sess.query(CellBodySegment).get(cell_body_segment_key)
+            return process_detect_and_segment(cell_body_segment, overwrite=overwrite)
+
     def detect_to_analyze_process(self, analyze_key, overwrite=False):
         with putils.session_scope(self.db_engine) as sess:
             analyze = sess.query(Analyze).get(analyze_key)
             return process_detect_to_analyze(analyze, data_reg=None, overwrite=overwrite)
+
+    def analyze_process(self, analyze_key, overwrite=False):
+        with putils.session_scope(self.db_engine) as sess:
+            analyze = sess.query(Analyze).get(analyze_key)
+            return process_analyze(analyze, overwrite=overwrite)
 
     def stitch_viz_round_process(self, stitch_viz_round_key, overwrite=False):
         # TODO: Get rid of params for this and use self._viz_process
@@ -263,32 +273,19 @@ def process_register(register, overwrite=False):
     return data_reg, tasks
 
 
-def process_register_to_analyze(analyze, overwrite=False):
-    register = analyze.cell_body_segment.nucleus_segment.nucleus_detect.register
-
-    tasks = []
-
-    data_reg, tasks_reg = process_register(register, overwrite)
-    tasks.append(tasks_reg)
-
-    dfs, tasks_ana = process_detect_to_analyze(analyze, data_reg=data_reg, overwrite=overwrite)
-    tasks.append(tasks_ana)
-
-    return dfs, tasks
-
-
-def process_detect_to_analyze(analyze, data_reg=None, overwrite=False):
-    cell_body_segment = analyze.cell_body_segment
+def process_detect_and_segment(cell_body_segment, data_reg=None, overwrite=False):
     nucleus_segment = cell_body_segment.nucleus_segment
     nucleus_detect = nucleus_segment.nucleus_detect
 
     if data_reg is None:
         data_reg = storage.read_array(nucleus_detect.register.path)
+        data_reg = data_reg.chunk({'y': 512, 'x': 512})
 
     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
     # https://github.com/pydata/xarray/issues/2028
     # data_dapi = data_reg.sel(round=round_base, encoding=stain_base)
     # TODO: Move dapi extraction and backround subtraction to another stage.
+    print('Selecting data for detection.  If you do not see "done selecting" soon, make sure to start a client')
     round_select = (data_reg.coords['round'] == nucleus_detect.params.round_base)
     channel_select = (data_reg.coords['encoding'] == nucleus_detect.params.stain_base)
     data_detect_base = data_reg.where(round_select & channel_select, drop=True)
@@ -299,7 +296,7 @@ def process_detect_to_analyze(analyze, data_reg=None, overwrite=False):
         raise ThickPipelineError(
             'Round/channel used for detection are not present or are not unique. Round=%s, Encoding=%s' %
             (nucleus_detect.params.round_base, nucleus_detect.params.stain_base))
-
+    print('... done selecting')
     tasks = []
 
     # Delete parameters used for data_dapi determination.
@@ -315,7 +312,42 @@ def process_detect_to_analyze(analyze, data_reg=None, overwrite=False):
     data_cell_body_seg = segmentation.constant_dilation(data_nuc_seg, **cell_body_segment.params.as_dict())
     tasks.append(storage.write_array(data_cell_body_seg, cell_body_segment.path, overwrite=overwrite))
 
-    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
-    tasks.append(storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite))
+    return data_nuc_detect, data_nuc_seg, data_cell_body_seg, tasks
 
+
+def process_analyze(analyze, data_reg=None, data_nuc_seg=None, data_cell_body_seg=None, overwrite=False):
+    cell_body_segment = analyze.cell_body_segment
+    nucleus_segment = cell_body_segment.nucleus_segment
+    nucleus_detect = nucleus_segment.nucleus_detect
+    register = nucleus_detect.register
+
+    if data_reg is None:
+        data_reg = storage.read_array(register.path)
+    if data_nuc_seg is None:
+        data_nuc_seg = storage.read_array(nucleus_segment.path)
+    if data_cell_body_seg is None:
+        data_cell_body_seg = storage.read_array(cell_body_segment.path)
+
+    dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_body_seg, **analyze.params.as_dict())
+    tasks = storage.write_df_all(dfs_analysis, analyze.path, overwrite=overwrite)
     return dfs_analysis, tasks
+
+
+def process_detect_to_analyze(analyze, data_reg=None, overwrite=False):
+    cell_body_segment = analyze.cell_body_segment
+    tasks = []
+    _, data_nuc_seg, data_cell_body_seg, tasks_ds = process_detect_and_segment(cell_body_segment, data_reg, overwrite)
+    tasks.append(tasks_ds)
+    dfs_analysis, tasks_analysis = process_analyze(analyze, data_reg, data_nuc_seg, data_cell_body_seg, overwrite=True)
+    tasks.append(tasks_analysis)
+    return dfs_analysis, tasks
+
+
+def process_register_to_analyze(analyze, overwrite=False):
+    register = analyze.cell_body_segment.nucleus_segment.nucleus_detect.register
+    tasks = []
+    data_reg, tasks_reg = process_register(register, overwrite)
+    tasks.append(tasks_reg)
+    dfs, tasks_ana = process_detect_to_analyze(analyze, data_reg=data_reg, overwrite=overwrite)
+    tasks.append(tasks_ana)
+    return dfs, tasks

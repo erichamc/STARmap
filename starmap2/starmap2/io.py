@@ -58,12 +58,10 @@ def makedirs(path, exist_ok=False):
 
 
 def rmtree(path, ignore_errors):
-    print('(possibly slow) Removing %s' % path)
     if is_gcs(path):
         cmd.execute(['gsutil', '-mq', 'rm', '-r', path])
     else:
         shutil.rmtree(path, ignore_errors)
-    print('... done')
 
 
 def listdir(path):

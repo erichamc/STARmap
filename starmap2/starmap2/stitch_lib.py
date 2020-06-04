@@ -56,4 +56,4 @@ def stitch_adjacent_round(rnd_prefix,
         'layout': layout.tolist() if layout is not None else None,
         'trim': trim,
     }]
-    return storage.write_array(arr, processed_dir, overwrite)
+    return storage.write_array(arr, processed_dir, overwrite=overwrite)
