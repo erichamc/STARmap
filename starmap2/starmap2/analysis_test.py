@@ -3,6 +3,7 @@
 import dask.array as da
 import numpy as np
 import pandas as pd
+import xarray as xr
 
 from starmap2 import analysis
 
@@ -85,3 +86,14 @@ def test_stats_2d():
     expected = pd.DataFrame(data_expected, index=pd.Index([1, 2, 3], name='label'))
 
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
+
+
+def test_analyze_different_chunking():
+    """Verify that analysis can handle different chunkings."""
+    dims = ['round', 'channel', 'z']
+    data = xr.DataArray(da.zeros((2, 3, 12), dtype=np.float, chunks=12), dims=dims).stack(volume=('round', 'channel'))
+    mask_nucleus = xr.DataArray(da.zeros(12, dtype=np.int, chunks=3), dims=['z'])
+    mask_cell_body = xr.DataArray(da.zeros(12, dtype=np.int, chunks=2), dims=['z'])
+
+    # Used to throw an error when chunks were different
+    analysis.analyze(data, mask_nucleus, mask_cell_body)
