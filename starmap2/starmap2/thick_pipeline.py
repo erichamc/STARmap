@@ -203,11 +203,19 @@ class ThickPipeline:
     def register_viz_link(self, register_viz_key, viewer_url=None, path_sub=None, nb_display=False):
         if viewer_url is None:
             viewer_url = os.environ['STARMAP_VIEWER']
+        text, paths = self.register_viz_paths(register_viz_key, path_sub)
+        if nb_display:
+            viewer.nb_display_link(viewer_url, paths, text=text)
+        else:
+            return viewer.get_url(viewer_url, paths)
+
+    def register_viz_paths(self, register_viz_key, path_sub):
         with putils.session_scope(self.db_engine) as sess:
             register_viz = sess.query(RegisterViz).get(register_viz_key)
             register = register_viz.parent
             stitch = register.stitch
             acquisition = stitch.acquisition
+            text = '%s-%s-%s' % (acquisition.name, stitch.params.name, register.params.name)
             paths = []
             for rnd in range(len(acquisition.rounds)):
                 name = '%s-R%s-%s-%s' % (acquisition.name, rnd, stitch.params.name, register.params.name)
@@ -216,27 +224,27 @@ class ThickPipeline:
                     for patt, repl in path_sub.items():
                         path = path.replace(patt, repl)
                 paths.append((name, path))
-            if nb_display:
-                text = '%s-%s-%s' % (acquisition.name, stitch.params.name, register.params.name)
-                viewer.nb_display_link(viewer_url, paths, text=text)
-            else:
-                return viewer.get_url(viewer_url, paths)
+            return text, paths
 
     def segment_viz_link(self, cell_body_segment_viz_key, viewer_url=None, path_sub=None, nb_display=False):
         if viewer_url is None:
             viewer_url = os.environ['STARMAP_VIEWER']
+        name, paths = self.segment_viz_paths(cell_body_segment_viz_key, path_sub)
+        if nb_display:
+            viewer.nb_display_link(viewer_url, paths, text=name)
+        else:
+            return viewer.get_url(viewer_url, paths)
+
+    def segment_viz_paths(self, cell_body_segment_viz_key, path_sub=None):
         with putils.session_scope(self.db_engine) as sess:
             cell_body_segment_viz = sess.query(CellBodySegmentViz).get(cell_body_segment_viz_key)
             cell_body_segment = cell_body_segment_viz.parent
             nucleus_segment = cell_body_segment.nucleus_segment
             nucleus_detect = nucleus_segment.nucleus_detect
             register = nucleus_detect.register
-            stitch = register.stitch
-            acquisition = stitch.acquisition
 
-            name = '-'.join([acquisition.name, stitch.params.name, register.params.name])
+            name, paths = self.register_viz_paths(register.viz.key, path_sub)
 
-            paths = []
             for element in [nucleus_detect, nucleus_segment, cell_body_segment]:
                 name = '-'.join([name, element.params.name])
                 # TODO: Have viz creator store round, channel, stain metadata and use here
@@ -245,11 +253,7 @@ class ThickPipeline:
                     for patt, repl in path_sub.items():
                         path = path.replace(patt, repl)
                 paths.append((name, path))
-
-            if nb_display:
-                viewer.nb_display_link(viewer_url, paths, text=name)
-            else:
-                viewer.get_url(viewer_url, paths)
+            return name, paths
 
 
 def process_stitch_round(stitch_round, overwrite=False):
