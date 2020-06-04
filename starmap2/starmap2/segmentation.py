@@ -36,7 +36,14 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
     data_arr = da.asarray(data)
     mask_arr = da.asarray(mask)
     assert data_arr.shape == mask_arr.shape
-    assert data_arr.chunks == mask_arr.chunks
+
+    data_arr = data_arr.rechunk((-1, 1024, 1024))
+    mask_arr = mask_arr.rechunk((-1, 1024, 1024))
+
+    if isinstance(maxima_footprint, list):
+        maxima_footprint = np.asarray(maxima_footprint)
+    if isinstance(watershed_connectivity, list):
+        watershed_connectivity = np.asarray(watershed_connectivity)
 
     segments = utils.map_overlap_multi2(segment_chunk,
                                         data_arr,
@@ -64,8 +71,19 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
     return segments
 
 
-def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connectivity):
+def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connectivity, block_info=None):
     """Run watershed algorithm within mask after finding local maxima."""
+
+    # TODO: Make these parameters
+    filter_size = 1
+    gaussian_sigma = None
+
+    if filter_size is not None:
+        chunk = ndimage.median_filter(chunk, size=filter_size)
+
+    if gaussian_sigma is not None:
+        chunk = ndimage.gaussian_filter(chunk, sigma=gaussian_sigma)
+
     if maxima_method == 'region_max':
         # Mahotas is slow since it is not fully local, and it is calculating outside of the mask.
         maxima = mahotas.regmax(chunk, Bc=maxima_footprint)
@@ -76,16 +94,29 @@ def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connec
         raise ValueError('Unknown maxima finding method: %s' % maxima_method)
 
     # TODO: Make this structure a parameter
-    labelled_maxima, _ = ndimage.label(maxima, structure=np.ones([3] * len(chunk.shape)))
+    labelled_maxima, num_features = ndimage.label(maxima, structure=np.ones([3] * len(chunk.shape)))
+    if num_features >= (1 << 32):
+        raise ValueError('More than 2^32 features per chunk -- labels will overlap')
 
-    segments = np.zeros_like(labelled_maxima)
+    label_offset = 0
+    if block_info is not None:
+        num = block_info[None]['num-chunks']
+        loc = block_info[None]['chunk-location']
+        label_offset = np.ravel_multi_index(loc, num)
+        label_offset = label_offset << 32
+
+    segments = np.zeros_like(labelled_maxima, dtype=np.int64)
     object_slices = ndimage.find_objects(mask)
     for oslice in object_slices:
         shed = segmentation.watershed(-chunk[oslice],
                                       markers=labelled_maxima[oslice],
                                       connectivity=watershed_connectivity,
                                       mask=mask[oslice])
-        segments[oslice] = shed
+        shed = shed.astype(np.int64)
+        if label_offset > 0:
+            segments[oslice] = np.where(shed > 0, shed + label_offset, 0)
+        else:
+            segments[oslice] = shed
     segments *= mask  # TODO: This may not be necessary.
     return segments
 
