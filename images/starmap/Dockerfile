@@ -38,6 +38,7 @@ RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.
     /usr/local/bin \
     && gsutil cp \
     gs://starmap-prod/source_code/paraconverter2_3_4.py \
+    gs://starmap-prod/source_code/parastitcher3.2.2.py \
     /usr/local/bin
 ENV PATH /usr/local/bin:$PATH
 

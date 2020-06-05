@@ -81,16 +81,17 @@ def test_adjacent_trim(tmp_path):
 
 
 TERASTITCH_TEST_CASES = [
-    (False, 0, (2, 55, 3973, 3964)),  # Single-channel stitching locally
-    (True, 0, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copy inputs in and outputs out)
-    (False, 'max', (2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
+    (False, 0, False, (2, 55, 3973, 3964)),  # Single-channel stitching locally
+    (False, 0, True, (2, 55, 3973, 3964)),  # Single-channel stitching locally with GPU
+    (True, 0, False, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copies files)
+    (False, 'max', False, (2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
 ]
 
 
 @pytest.mark.gpu
 @pytest.mark.slow
-@pytest.mark.parametrize('force_remote,stitch_chn,expected_shape', TERASTITCH_TEST_CASES)
-def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
+@pytest.mark.parametrize('force_remote,stitch_chn,use_gpu,expected_shape', TERASTITCH_TEST_CASES)
+def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape):
     """Test terastitcher processing."""
     if DEBUG:
         logging.info('Debug is on and temporary directory is %s', tmp_path)
@@ -108,10 +109,11 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, expected_shape):
                                      encoding=stains,
                                      processed_dir=processed_dir,
                                      algorithm='terastitch',
-                                     stitch_channels_dct={'1': stitch_chn},
+                                     stitch_channel=stitch_chn,
                                      debug=DEBUG,
                                      force_remote=force_remote,
-                                     worker_tmp=str(tmp_path))
+                                     worker_tmp=str(tmp_path),
+                                     use_gpu=use_gpu)
     dask.compute(result, scheduler='threads')
 
     actual = storage.read_array(processed_dir)

@@ -1,22 +1,18 @@
 """Library orchestrating StarMap terastitcher usage."""
 
 import contextlib
+import multiprocessing
 import os
 import re
 import tempfile
 
 import dask
 import dask.array as da
-from distributed.worker import logger
 import h5py
 import numpy as np
+from distributed.worker import logger
 
-from . import cmd
-from . import io
-from . import io_lib
-from . import raw_data
-from . import storage
-from . import terastitcher_xml
+from . import cmd, io, io_lib, raw_data, storage, terastitcher_xml
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
@@ -180,15 +176,27 @@ class Stitcher:
             ('placetiles', []),
         ]
 
-        env = os.environ.copy()
-        if self.use_gpu:
-            # Setup environment to use GPU for conversion.
-            env['USECUDA_X_NCC'] = '1'
-
         prev_xml = fname_xml
         for stage, args in commands:
             stage_xml = fname_xml[:-4] + f'_{stage}.xml'
+
             cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
+            env = None
+
+            if stage == 'displcompute':
+                if self.use_gpu:
+                    # Use standard command with USECUDA_X_NCC set.
+                    env = os.environ.copy()
+                    env['USECUDA_X_NCC'] = '1'
+                else:
+                    # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
+                    # Use all available CPUs
+                    num_cpus = multiprocessing.cpu_count()
+                    cmd_list = [
+                        'mpirun', '-n',
+                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher3.2.2.py'
+                    ] + cmd_list[2:]
+
             cmd.execute(cmd_list, env=env)
             prev_xml = stage_xml
 
