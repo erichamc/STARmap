@@ -1,5 +1,5 @@
 """Database schema for thin pipline."""
-from sqlalchemy import Column, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
@@ -97,6 +97,7 @@ class StitchParams(ParamsMixin, Base):
     trim_y = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
     trim_z = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
     trim_channel = Column(ScalarOrTupleInt(2))  # algorithm='adjacent'
+    use_gpu = Column(Boolean)  # algorithm='terastitch'
 
 
 class Stitch(Base):

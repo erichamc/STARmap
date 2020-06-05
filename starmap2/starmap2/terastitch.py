@@ -35,7 +35,8 @@ def stitch_round(raw_data_prefix,
                  debug=False,
                  force_remote=False,
                  worker_tmp=None,
-                 overwrite=False):
+                 overwrite=False,
+                 use_gpu=False):
     """Stitch fov tiles for all rounds of a dataset.
 
     Parameters
@@ -70,6 +71,8 @@ def stitch_round(raw_data_prefix,
         in calls to tempfile module, which interprets None as a /tmp.
     overwrite : bool
         Whether to overwrite existing stitched data
+    use_gpu: bool
+        Whether to do alignment step using GPU
 
     Returns
     -------
@@ -81,10 +84,10 @@ def stitch_round(raw_data_prefix,
 
     if force_remote or not io.is_local(raw_data_prefix):
         stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                  worker_tmp, overwrite)
+                                  worker_tmp, overwrite, use_gpu)
     else:
         stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                 worker_tmp, overwrite)
+                                 worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch(rnd, encoding, stitch_channel)
 
@@ -92,7 +95,7 @@ def stitch_round(raw_data_prefix,
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
     def __init__(self, raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug, worker_tmp,
-                 overwrite):
+                 overwrite, use_gpu):
         self.raw_data_prefix = raw_data_prefix
         self.processed_dir = processed_dir
         self.threshold = threshold
@@ -102,6 +105,7 @@ class Stitcher:
         self.debug = debug
         self.worker_tmp = worker_tmp
         self.overwrite = overwrite
+        self.use_gpu = use_gpu
 
     @dask.delayed
     def stitch(self, rnd, encoding, stitch_chn):
@@ -176,9 +180,10 @@ class Stitcher:
             ('placetiles', []),
         ]
 
-        # Setup environment to use GPU for conversion.
         env = os.environ.copy()
-        env['USECUDA_X_NCC'] = '1'
+        if self.use_gpu:
+            # Setup environment to use GPU for conversion.
+            env['USECUDA_X_NCC'] = '1'
 
         prev_xml = fname_xml
         for stage, args in commands:
