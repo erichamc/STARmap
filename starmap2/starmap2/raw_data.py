@@ -72,7 +72,7 @@ class RawDataPath:
 
 def get_round_prefix_map(acq_path):
     dct = {}
-    regex = r'.*_round(?P<rnd>\d+).done$'
+    regex = r'.*_round(?P<rnd>\d+)_?.done$'
     for fname in io.glob(io.join(acq_path, '*round*.done')):
         match = re.match(regex, fname)
         if match:
