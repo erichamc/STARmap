@@ -101,6 +101,9 @@ def round_details(path, info, control_type):
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
+    MINIMUM_DEFAULT_MIN = 110
+    MINIMUM_DEFAULT_MAX = 150
+
     dtype_name = info['data_type']
     resolution_xyz = info['scales'][0]['resolution']
 
@@ -110,8 +113,8 @@ def round_details(path, info, control_type):
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
     bin_15 = np.apply_along_axis(lambda x: np.searchsorted(x, 0.15), axis=0, arr=cumsum)
     bin_99 = np.apply_along_axis(lambda x: np.searchsorted(x, 0.99, side='right'), axis=0, arr=cumsum)
-    min_default = bins[bin_15]
-    max_default = bins[bin_99]
+    min_default = np.clip(bins[bin_15], a_min=MINIMUM_DEFAULT_MIN, a_max=None)
+    max_default = np.clip(bins[bin_99], a_min=MINIMUM_DEFAULT_MAX, a_max=None)
 
     def extremes(d):
         """Return index of first and last non-zero entries in 1-d array."""
