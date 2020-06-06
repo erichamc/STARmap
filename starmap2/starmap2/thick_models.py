@@ -241,6 +241,7 @@ class NucleusSegmentParams(ParamsMixin, Base):
     maxima_method = Column(String(256), nullable=False)
     maxima_footprint = Column(JSONType, nullable=False)
     watershed_connectivity = Column(JSONType, nullable=False)
+    watershed_metric = Column(String(64), default='data')
 
 
 class NucleusSegment(ProcessedMixin, Base):

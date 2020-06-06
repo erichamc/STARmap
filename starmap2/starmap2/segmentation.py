@@ -11,7 +11,7 @@ from skimage import feature, segmentation
 from starmap2 import utils
 
 
-def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity, depth=0):
+def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, watershed_connectivity, depth=0):
     """Find and label maxima, and then run watershed to segment data within a detection mask.
 
     Parameters
@@ -30,8 +30,13 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
     depth : int or sequence of ints with size `data.ndim`
         Number of pixels each parallel block should share with its neighbors when applying shifts.
     """
-    if maxima_method not in ('region_max', 'local_max'):
-        raise ValueError('Unknown maxima_method for segmentation: %s' % maxima_method)
+    allowed_methods = ('region_max', 'local_max')
+    if maxima_method not in allowed_methods:
+        raise ValueError('Unknown maxima_method for segmentation: %s (allowed: %s)' % (maxima_method, allowed_methods))
+
+    allowed_metrics = ('distance', 'data')
+    if watershed_metric not in allowed_metrics:
+        raise ValueError('Do not understand watershed_metric: %s (allowed: %s)' % (watershed_metric, allowed_metrics))
 
     data_arr = da.asarray(data)
     mask_arr = da.asarray(mask)
@@ -52,6 +57,7 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
                                         boundary='reflect',
                                         maxima_method=maxima_method,
                                         maxima_footprint=maxima_footprint,
+                                        watershed_metric=watershed_metric,
                                         watershed_connectivity=watershed_connectivity,
                                         dtype=np.int)
 
@@ -71,9 +77,14 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_connectivity,
     return segments
 
 
-def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connectivity, block_info=None):
+def segment_chunk(chunk,
+                  mask,
+                  maxima_method,
+                  maxima_footprint,
+                  watershed_metric,
+                  watershed_connectivity,
+                  block_info=None):
     """Run watershed algorithm within mask after finding local maxima."""
-
     # TODO: Make these parameters
     filter_size = 1
     gaussian_sigma = None
@@ -105,10 +116,16 @@ def segment_chunk(chunk, mask, maxima_method, maxima_footprint, watershed_connec
         label_offset = np.ravel_multi_index(loc, num)
         label_offset = label_offset << 32
 
+    if watershed_metric == 'distance':
+        metric = ndimage.distance_transform_edt(mask)
+    elif watershed_metric == 'data':
+        metric = -chunk
+
     segments = np.zeros_like(labelled_maxima, dtype=np.int64)
+
     object_slices = ndimage.find_objects(mask)
     for oslice in object_slices:
-        shed = segmentation.watershed(-chunk[oslice],
+        shed = segmentation.watershed(metric[oslice],
                                       markers=labelled_maxima[oslice],
                                       connectivity=watershed_connectivity,
                                       mask=mask[oslice])

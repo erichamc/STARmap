@@ -28,17 +28,18 @@ def fixture_image():
     return filters.gaussian(image, sigma=3)
 
 
-WATERSHED_TEST_PARAMS = 'touching, max_method, expected1, expected2'
+WATERSHED_TEST_PARAMS = 'touching, max_method, metric, expected1, expected2'
 WATERSHED_TESTS = [
-    (False, 'region_max', 125, 125),
-    (True, 'region_max', 333, 345),
-    (False, 'local_max', 125, 125),
-    (True, 'local_max', 333, 345),
+    (False, 'region_max', 'data', 125, 125),
+    (True, 'region_max', 'data', 333, 345),
+    (False, 'local_max', 'data', 125, 125),
+    (True, 'local_max', 'data', 333, 345),
+    (False, 'local_max', 'distance', 125, 125),
 ]
 
 
 @pytest.mark.parametrize(WATERSHED_TEST_PARAMS, WATERSHED_TESTS)
-def test_watershed(image, touching, max_method, expected1, expected2):
+def test_watershed(image, touching, max_method, metric, expected1, expected2):
     """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
 
     # Note that dask arrays are not mutable, so we have to initially create the mask in numpy.
@@ -54,7 +55,7 @@ def test_watershed(image, touching, max_method, expected1, expected2):
     connectivity = 4
 
     for depth in [0, 2]:
-        result = segmentation.segment(image, mask, max_method, footprint, connectivity, depth=depth)
+        result = segmentation.segment(image, mask, max_method, footprint, metric, connectivity, depth=depth)
         assert np.max(result) == 2, 'depth=%s' % depth
         assert np.count_nonzero(result == 1) == expected1, 'depth=%s' % depth
         assert np.count_nonzero(result == 2) == expected2, 'depth=%s' % depth
