@@ -45,6 +45,7 @@ def test_register_to_analyze(random):  # pylint: disable=unused-argument
 
     nucleus_segment_params = dict(maxima_method='region_max',
                                   maxima_footprint=np.ones((4, 4, 4)),
+                                  watershed_metric='distance',
                                   watershed_connectivity=4)
 
     cell_body_segment_params = dict(footprint=np.ones((4, 4, 4)), iterations=1)
