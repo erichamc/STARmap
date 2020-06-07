@@ -24,6 +24,7 @@ dask-gateway = "*"
 
 [packages]
 starmap2 = {extras = ["mysql", "gpu"], editable = true,path = "."}
+starmap-db = {editable = true, path = "./../starmap_db"}
 
 [requires]
 python_version = "3.7"

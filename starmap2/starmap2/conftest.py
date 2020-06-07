@@ -5,9 +5,6 @@ import numpy as np
 import pytest
 from sqlalchemy import create_engine
 
-from starmap2.pipeline_utils import session_scope
-
-
 @pytest.fixture
 def random():
     """Sets a deterministic seed for the random number generator."""
@@ -40,5 +37,13 @@ def fixture_db_engine(db_url):
 @pytest.fixture(name='db_session')
 def fixture_db_session(db_engine):
     """Returns a SQLAlchemy scoped session factory"""
-    with session_scope(db_engine) as session:
+    session_maker = scoped_session(sessionmaker(bind=db_engine))
+    session = session_maker()
+    try:
         yield session
+        session.commit()
+    except:
+        session.rollback()
+        raise
+    finally:
+        session.close()

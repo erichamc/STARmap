@@ -154,5 +154,8 @@ FROM starmap_dev AS starmap
 
 USER $USER_INSTALL
 
+COPY starmab_db /starmap_db/
+RUN pip install /starmap2
+
 COPY starmap2 /starmap2/
 RUN pip install /starmap2[mysql,gpu]

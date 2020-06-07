@@ -12,8 +12,9 @@ from sqlalchemy_utils import create_database, database_exists, drop_database
 from trackpy import artificial
 import xarray as xr
 
+from starmap_db import thick_db
+from starmap_db import thick_models
 from starmap2 import storage
-from starmap2 import thick_models
 from starmap2 import thick_pipeline
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
@@ -34,62 +35,7 @@ def fixture_test_db(db_engine):
 @pytest.fixture(name='pline')
 def fixture_pline(db_engine):
     """Provides a metadata helper for each test case."""
-    return thick_pipeline.ThickPipeline(db_engine=db_engine)
-
-
-@pytest.mark.db
-def test_metadata(pline, tmp_path, monkeypatch):
-    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
-    monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
-
-    prefixes = ['round_0', 'round_1']
-
-    pline.stitch_params.create('fov_100', algorithm='single_fov', fov=100)
-    pline.stitch_viz_params.create('downsamples=1', downsamples=1)
-    pline.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=512)
-    pline.nucleus_detect_params.create('detect_baseline',
-                                       round_base=0,
-                                       stain_base='DAPI',
-                                       filter_size=1,
-                                       gaussian_sigma=None,
-                                       clip_sigma=(4, 4),
-                                       hysteresis_sigma=(1, 3),
-                                       fill_volume=216,
-                                       depth=10)
-    pline.nucleus_segment_params.create('nuc_seg_baseline',
-                                        maxima_method='region_max',
-                                        maxima_footprint=7,
-                                        watershed_connectivity=5)
-    pline.cell_body_segment_params.create('cb_seg_baseline',
-                                          footprint=ndimage.generate_binary_structure(3, 1),
-                                          iterations=2)
-    pline.analyze_params.create('none')
-
-    acq_key = pline.acquisition.create('20191104OFC5s1', os.path.join(TESTDATA, 'pipeline_thick/raw/20191104OFC5s1'))
-    for rnd, prefix in enumerate(prefixes):
-        pline.acquisition.round_prefix_add(acq_key, rnd, prefix)
-
-    stitch_key = pline.stitch.create(acq_key, 'fov_100')
-    for rnd in range(len(prefixes)):
-        unused_stitch_round_key = pline.stitch.round_create(stitch_key, rnd)
-
-    stitch_viz_key = pline.stitch_viz.create(stitch_key, 'downsamples=1')
-    for rnd in range(len(prefixes)):
-        unused_stitch_viz_round_key = pline.stitch_viz.round_create(stitch_viz_key, rnd)
-
-    register_key = pline.register.create(stitch_key, 'r0-DAPI-up1')
-    pline.register_viz.create(parent_key=register_key)
-
-    nucleus_detect_key = pline.nucleus_detect.create(register_key, 'detect_baseline')
-    pline.nucleus_detect_viz.create(parent_key=nucleus_detect_key)
-
-    nucleus_segment_key = pline.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
-    pline.nucleus_segment_viz.create(parent_key=nucleus_segment_key)
-
-    cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
-    pline.cell_body_segment_viz.create(parent_key=cell_body_segment_key)
-
-    unused_analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
+    return thick_pipeline.ThickPipeline(db_engine)
 
 
 @pytest.mark.db
@@ -100,71 +46,68 @@ def test_register_to_analyze(pline, tmp_path, monkeypatch):
     monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
     monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
 
-    config = {
-        'rounds': {
-            '0': {
-                'type': 'stain',
-                'encoding': {
-                    '0': 'DAPI',
-                    '1': 'RFP'
-                }
-            },
-            '1': {
-                'type': 'sequential',
-                'encoding': {
-                    '0': 'DAPI',
-                    '1': 'Synpr'
-                }
-            }
-        }
+    schema = {
+        'rounds': [{
+            'kind': 'stain',
+            'channels': [{
+                'encoding': 'DAPI'
+            }, {
+                'encoding': 'RFP'
+            }]
+        }, {
+            'kind': 'sequential',
+            'channels': [{
+                'encoding': 'DAPI'
+            }, {
+                'encoding': 'Synpr'
+            }],
+        }]
     }
-    config_file = f'{acq_path}/{acq_name}_foobar_config.json'
-    json.dump(config, open(config_file, 'w'))
 
-    acq_key = pline.acquisition.create(acq_name, acq_path)
-    pline.acquisition.round_prefix_add(acq_key, 0, 'round_0')
-    pline.acquisition.round_prefix_add(acq_key, 1, 'round_1')
+    acq_key = pline.api.acquisition.create(acq_name, acq_path, schema)
+    pline.api.acquisition.round_prefix_add(acq_key, 0, 'round_0')
+    pline.api.acquisition.round_prefix_add(acq_key, 1, 'round_1')
 
-    pline.stitch_params.create('adjacent', algorithm='adjacent')
-    stitch_key = pline.stitch.create(acq_key, 'adjacent')
+    pline.api.stitch_params.create('adjacent', algorithm='adjacent')
+    stitch_key = pline.api.stitch.create(acq_key, 'adjacent')
 
-    stitch_round_key_0 = pline.stitch.round_create(stitch_key, 0)
-    stitch_round_key_1 = pline.stitch.round_create(stitch_key, 1)
+    stitch_round_key_0 = pline.api.stitch.round_create(stitch_key, 0)
+    stitch_round_key_1 = pline.api.stitch.round_create(stitch_key, 1)
 
-    stitch_round_0 = pline.stitch_round.get(stitch_round_key_0)
-    stitch_round_1 = pline.stitch_round.get(stitch_round_key_1)
+    stitch_round_0 = pline.api.stitch_round.get(stitch_round_key_0)
+    stitch_round_1 = pline.api.stitch_round.get(stitch_round_key_1)
 
     data_stitch = create_dataset()
     tasks = [
-        storage.write_array(data_stitch[0], stitch_round_0['path']),
-        storage.write_array(data_stitch[1], stitch_round_1['path'])
+        storage.write_array(data_stitch[0], stitch_round_0.path),
+        storage.write_array(data_stitch[1], stitch_round_1.path)
     ]
     dask.compute(tasks)
 
-    pline.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4)
-    pline.nucleus_detect_params.create('detect_baseline',
-                                       round_base=0,
-                                       stain_base='DAPI',
-                                       filter_size=1,
-                                       gaussian_sigma=None,
-                                       clip_sigma=(4, 4),
-                                       hysteresis_sigma=(1, 3),
-                                       fill_volume=8,
-                                       depth=1)
-    pline.nucleus_segment_params.create('nuc_seg_baseline',
-                                        maxima_method='region_max',
-                                        maxima_footprint=7,
-                                        watershed_connectivity=5)
-    pline.cell_body_segment_params.create('cb_seg_baseline',
-                                          footprint=ndimage.generate_binary_structure(3, 1),
-                                          iterations=2)
-    pline.analyze_params.create('none')
+    pline.api.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4)
+    pline.api.nucleus_detect_params.create('detect_baseline',
+                                           round_base=0,
+                                           stain_base='DAPI',
+                                           filter_size=1,
+                                           gaussian_sigma=None,
+                                           clip_sigma=(4, 4),
+                                           hysteresis_sigma=(1, 3),
+                                           fill_volume=8,
+                                           depth=1)
+    pline.api.nucleus_segment_params.create('nuc_seg_baseline',
+                                            maxima_method='region_max',
+                                            maxima_footprint=7,
+                                            watershed_connectivity=5)
+    pline.api.cell_body_segment_params.create('cb_seg_baseline',
+                                              footprint=ndimage.generate_binary_structure(3, 1),
+                                              iterations=2)
+    pline.api.analyze_params.create('none')
 
-    register_key = pline.register.create(stitch_key, 'r0-DAPI-up1')
-    nucleus_detect_key = pline.nucleus_detect.create(register_key, 'detect_baseline')
-    nucleus_segment_key = pline.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
-    cell_body_segment_key = pline.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
-    analyze_key = pline.analyze.create(cell_body_segment_key, 'none')
+    register_key = pline.api.register.create(stitch_key, 'r0-DAPI-up1')
+    nucleus_detect_key = pline.api.nucleus_detect.create(register_key, 'detect_baseline')
+    nucleus_segment_key = pline.api.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
+    cell_body_segment_key = pline.api.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
+    analyze_key = pline.api.analyze.create(cell_body_segment_key, 'none')
 
     dfs, tasks = pline.register_to_analyze_process(analyze_key)
     dask.compute(tasks)

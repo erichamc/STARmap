@@ -1,18 +1,15 @@
-"""Database schema for thick pipline."""
-# pylint: disable=missing-class-docstring
-# pylint: disable=missing-function-docstring
-
+"""Database schema for thin pipline."""
 from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.ext.declarative import as_declarative
 from sqlalchemy.orm import relationship
 from sqlalchemy_utils import JSONType
 
-from starmap2 import pipeline_utils
-from starmap2.pipeline_utils import ScalarOrListFloatX100, NumpyArrayType, ScalarOrTupleInt
-from starmap2.mixins import BaseMixin, ParamsMixin, ProcessedMixin, VizMixin
+from starmap_db import pipeline_utils
+from starmap_db.mixins import BaseMixin, ParamsMixin, ProcessedMixin
+from starmap_db.pipeline_utils import ScalarOrTupleInt
 
 
-class ModelError(Exception):
+class ThinModelError(Exception):
     pass
 
 
@@ -36,7 +33,7 @@ class Acquisition(Base):
         for acq_round in self.rounds:  # Probably can do this as a query
             if acq_round.rnd == rnd:
                 return acq_round
-        raise ModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
+        raise ThinModelError(f'Did not find round in acquisition "{self.name}": {rnd}')
 
     def channel_map(self, kind, encoding, require_all=False):
         def get_channel(acq_round):
@@ -44,10 +41,11 @@ class Acquisition(Base):
             for acq_channel in acq_round.channels:
                 if acq_channel.kind == kind and acq_channel.encoding == encoding:
                     if channel is not None:
-                        raise ModelError('Found duplicate (%s, %s) in round: %s' % (kind, encoding, acq_round.round))
+                        raise ThinModelError('Found duplicate (%s, %s) in round: %s' %
+                                             (kind, encoding, acq_round.round))
                     channel = acq_channel.channel
             if channel is None and require_all:
-                raise ModelError('Did not find (%s, %s) in round: %s' % (kind, encoding, acq_round.rnd))
+                raise ThinModelError('Did not find (%s, %s) in round: %s' % (kind, encoding, acq_round.rnd))
             return channel
 
         return {acq_round.rnd: get_channel(acq_round) for acq_round in self.rounds}
@@ -109,8 +107,7 @@ class Stitch(Base):
     acquisition = relationship('Acquisition')
     rounds = relationship('StitchRound', order_by='StitchRound.rnd', cascade='all,delete,delete-orphan')
     params = relationship('StitchParams')
-    vizes = relationship('StitchViz', cascade='all,delete,delete-orphan')
-    registers = relationship('Register', cascade='all,delete,delete-orphan')
+    preprocesses = relationship('Preprocess')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
@@ -118,13 +115,12 @@ class Stitch(Base):
         for acq_round in self.acquisition.rounds:
             if acq_round.rnd == rnd:
                 return StitchRound(stitch=self, acquisition_round=acq_round, rnd=rnd)
-        raise ModelError('Cannot create stitch_round until acquisition_round has been created')
+        raise ThinModelError('Cannot create stitch_round until acquisition_round has been created')
 
     def as_dict(self):
         dct = super().as_dict()
         dct['params'] = self.params.as_dict()
         dct['rounds'] = [r.as_dict() for r in self.rounds]
-        dct['vizes'] = [v.as_dict() for v in self.vizes]
         return dct
 
 
@@ -136,42 +132,51 @@ class StitchRound(ProcessedMixin, Base):
     stitch = relationship('Stitch')
     acquisition_round = relationship('AcquisitionRound')
 
-    __table_args__ = (UniqueConstraint('parent_key', 'round'), )
+    __table_args__ = (
+        UniqueConstraint('parent_key', 'round'),
+        UniqueConstraint('parent_key', 'acquisition_round_key'),
+    )
 
 
-class StitchVizParams(ParamsMixin, Base):
-    downsamples = Column(Integer, unique=True)
+class PreprocessParams(ParamsMixin, Base):
+    """Parameters for preprocessing stage."""
+    psf = Column(String(128))
+    tophat_selem = Column(JSONType)
+    psf_depth_multiplier_x10 = Column(Integer)
+    deconv_iters = Column(Integer)
+    chunk_xy = Column(Integer)
 
 
-class StitchViz(Base):
+class Preprocess(Base):
     parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
-    params_key = Column(Integer, ForeignKey('stitch_viz_params.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('preprocess_params.key'), nullable=False)
 
+    rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', cascade='all,delete,delete-orphan')
     stitch = relationship('Stitch')
-    params = relationship('StitchVizParams')
-    rounds = relationship('StitchVizRound', order_by='StitchVizRound.rnd', cascade='all,delete,delete-orphan')
+    params = relationship('PreprocessParams')
+    registers = relationship('Register', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
     def create_round(self, rnd):
         for stitch_round in self.stitch.rounds:
             if stitch_round.rnd == rnd:
-                return StitchVizRound(stitch_viz=self, stitch_round=stitch_round, rnd=rnd)
-        raise ModelError('Cannot create stitch_viz_round until stitch_round has been created')
+                return PreprocessRound(preprocess=self, stitch_round=stitch_round, rnd=rnd)
+        raise ThinModelError('Cannot create preprocess_round until stitch_round has been created')
 
     def as_dict(self):
         dct = super().as_dict()
-        dct['params'] = self.params.as_dict()
         dct['rounds'] = [r.as_dict() for r in self.rounds]
+        dct['params'] = self.params.as_dict()
         return dct
 
 
-class StitchVizRound(VizMixin, Base):
-    parent_key = Column(Integer, ForeignKey('stitch_viz.key'), nullable=False)
-    rnd = Column('round', Integer, nullable=False)
+class PreprocessRound(ProcessedMixin, Base):
+    parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
     stitch_round_key = Column(Integer, ForeignKey('stitch_round.key'), nullable=False)
+    rnd = Column('round', Integer, nullable=False)
 
-    stitch_viz = relationship('StitchViz')
+    preprocess = relationship('Preprocess')
     stitch_round = relationship('StitchRound')
 
     __table_args__ = (
@@ -182,118 +187,51 @@ class StitchVizRound(VizMixin, Base):
 
 class RegisterParams(ParamsMixin, Base):
     round_base = Column(Integer, nullable=False)
-    stain_base = Column(String(256), nullable=False)
-    upsample_factor = Column(Integer, nullable=False)
+    channel_base = Column(Integer, nullable=False)
     depth_xy = Column(Integer, nullable=False)
 
-    __table_args__ = (UniqueConstraint('round_base', 'stain_base', 'upsample_factor', 'depth_xy'), )
+    __table_args__ = (UniqueConstraint('round_base', 'channel_base', 'depth_xy'), )
 
 
 class Register(ProcessedMixin, Base):
-    parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
+    parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
     params_key = Column(Integer, ForeignKey('register_params.key'), nullable=False)
 
-    stitch = relationship('Stitch')
+    preprocess = relationship('Preprocess')
     params = relationship('RegisterParams')
-    nucleus_detects = relationship('NucleusDetect', cascade='all,delete,delete-orphan')
-
-    viz = relationship('RegisterViz', uselist=False)
+    normalizes = relationship('Normalize', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
-class RegisterViz(VizMixin, Base):
-    parent_key = Column(Integer, ForeignKey('register.key'), nullable=False, unique=True)
-    parent = relationship('Register')
+class NormalizeParams(ParamsMixin, Base):
+    channel_base = Column(Integer, unique=True)
 
 
-class NucleusDetectParams(ParamsMixin, Base):
-    # TODO: Remove round_base and stain_base to a separate "extraction" stage.
-    round_base = Column(Integer, nullable=False)
-    stain_base = Column(String(256), nullable=False)
-    filter_size = Column(ScalarOrTupleInt(3))
-    gaussian_sigma = Column(ScalarOrListFloatX100(3))
-    clip_sigma = Column(ScalarOrListFloatX100(2))
-    hysteresis_sigma = Column(ScalarOrListFloatX100(2))
-    fill_volume = Column(Integer)
-    depth = Column(ScalarOrTupleInt(3))
-
-
-class NucleusDetect(ProcessedMixin, Base):
+class Normalize(ProcessedMixin, Base):
     parent_key = Column(Integer, ForeignKey('register.key'), nullable=False)
-    params_key = Column(Integer, ForeignKey('nucleus_detect_params.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('normalize_params.key'), nullable=False)
 
     register = relationship('Register')
-    params = relationship('NucleusDetectParams')
-    nucleus_segments = relationship('NucleusSegment', cascade='all,delete,delete-orphan')
-
-    viz = relationship('NucleusDetectViz', uselist=False)
+    params = relationship('NormalizeParams')
+    featurizes = relationship('Featurize', cascade='all,delete,delete-orphan')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
 
 
-class NucleusDetectViz(VizMixin, Base):
-    parent_key = Column(Integer, ForeignKey('nucleus_detect.key'), nullable=False, unique=True)
-    parent = relationship('NucleusDetect')
+class FeaturizeParams(ParamsMixin, Base):
+    round_base = Column(Integer, nullable=False)
+    crop_shape = Column(JSONType, nullable=False)
+
+    # Cannot make this constraint, as crop_shape is BLOB/TEXT with no key length.
+    #__table_args__ = (UniqueConstraint('round_base', 'crop_shape'), )
 
 
-class NucleusSegmentParams(ParamsMixin, Base):
-    maxima_method = Column(String(256), nullable=False)
-    maxima_footprint = Column(JSONType, nullable=False)
-    watershed_connectivity = Column(JSONType, nullable=False)
-    watershed_metric = Column(String(64), default='data')
+class Featurize(ProcessedMixin, Base):
+    parent_key = Column(Integer, ForeignKey('normalize.key'), nullable=False)
+    params_key = Column(Integer, ForeignKey('featurize_params.key'), nullable=False)
 
-
-class NucleusSegment(ProcessedMixin, Base):
-    parent_key = Column(Integer, ForeignKey('nucleus_detect.key'), nullable=False)
-    params_key = Column(Integer, ForeignKey('nucleus_segment_params.key'), nullable=False)
-
-    nucleus_detect = relationship('NucleusDetect')
-    params = relationship('NucleusSegmentParams')
-    cell_body_segments = relationship('CellBodySegment', cascade='all,delete,delete-orphan')
-
-    viz = relationship('NucleusSegmentViz', uselist=False)
-
-    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
-
-
-class NucleusSegmentViz(VizMixin, Base):
-    parent_key = Column(Integer, ForeignKey('nucleus_segment.key'), nullable=False, unique=True)
-    parent = relationship('NucleusSegment')
-
-
-class CellBodySegmentParams(ParamsMixin, Base):
-    footprint = Column(NumpyArrayType)
-    iterations = Column(Integer)
-
-
-class CellBodySegment(ProcessedMixin, Base):
-    parent_key = Column(Integer, ForeignKey('nucleus_segment.key'), nullable=False)
-    params_key = Column(Integer, ForeignKey('cell_body_segment_params.key'), nullable=False)
-
-    nucleus_segment = relationship('NucleusSegment')
-    params = relationship('CellBodySegmentParams')
-    analyses = relationship('Analyze', cascade='all,delete,delete-orphan')
-
-    viz = relationship('CellBodySegmentViz', uselist=False)
-
-    __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
-
-
-class CellBodySegmentViz(VizMixin, Base):
-    parent_key = Column(Integer, ForeignKey('cell_body_segment.key'), nullable=False, unique=True)
-    parent = relationship('CellBodySegment')
-
-
-class AnalyzeParams(ParamsMixin, Base):
-    pass
-
-
-class Analyze(ProcessedMixin, Base):
-    parent_key = Column(Integer, ForeignKey('cell_body_segment.key'), nullable=False)
-    params_key = Column(Integer, ForeignKey('analyze_params.key'), nullable=False)
-
-    cell_body_segment = relationship('CellBodySegment')
-    params = relationship('AnalyzeParams')
+    normalize = relationship('Normalize')
+    params = relationship('FeaturizeParams')
 
     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
