@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from starmap_db import thick_models
+from starmap2 import thick_models
 
 
 @pytest.fixture(name='models')

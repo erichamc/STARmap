@@ -28,6 +28,7 @@ setuptools.setup(
         'dask[complete]>=2.15',
         'distributed>=2.15.2',
         'dask_image>=0.2',
+        'datajoint>=0.12',
         'edt>=2',
         'fast_upfirdn>=0.2',
         'fsspec>=0.7',
@@ -45,8 +46,6 @@ setuptools.setup(
         'pymysql>=0.9',
         'scikit-image>=0.17',
         'scipy>=1.4',
-        # https://github.com/pypa/pipenv/issues/4323
-        #'starmap_db>=0.0.1',
         'tables>=3.6',
         'tifffile>=2020.2.16',
         'tornado',

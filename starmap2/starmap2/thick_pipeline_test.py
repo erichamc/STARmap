@@ -11,7 +11,7 @@ from scipy import ndimage
 from trackpy import artificial
 import xarray as xr
 
-from starmap_db import thick_models
+from starmap2 import thick_models
 from starmap2 import storage
 from starmap2 import thick_pipeline
 

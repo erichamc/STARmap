@@ -4,7 +4,7 @@ import uuid
 import datajoint as dj
 dj.config['enable_python_native_blobs'] = True
 
-from starmap_db import io
+from starmap2 import io
 
 
 class ThinModelsError(Exception):
