@@ -1,0 +1,33 @@
+{% extends 'thick.html' %}
+
+{% block title %}Acquisitions{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'addAcquisition', 'Create Acquisition') }}
+
+<table class="table table-bordered">
+    <caption>List of Acquisitions</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Acquisition</th>
+            <th>Path</th>
+            <th>DB Initialization Time</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for a in acquisitions %}
+        <tr>
+            <td>
+                <a href="{{ url_for('thick_pipeline.acquisition', acquisition_name=a.acquisition_name)}}">
+                    {{ a.acquisition_name }}
+                </a>
+            </td>
+            <td>{{ a.acquisition_path }}</td>
+            <td>{{ moment(a.acquisition_ts).format() }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

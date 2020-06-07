@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+
+{% block navigation %}
+
+<li class="nav-item">
+    <a class="nav-link" href="{{ url_for('thick_pipeline.pipeline') }}">
+        Pipeline Diagram
+    </a>
+</li>
+<li class="nav-item">
+    <a class="nav-link" href="{{ url_for('thick_pipeline.acquisitions') }}">
+        Image Acquisitions
+    </a>
+</li>
+
+{% endblock %}

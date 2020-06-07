@@ -8,14 +8,13 @@ verify_ssl = true
 [dev-packages]
 pylint = "*"
 pytest = "*"
-python-dotenv = "*"
+pytest-env = "*"
 rope = "*"
-starmap = {editable = true,path = "./../starmap"}
-v = {editable = true,version = "*"}
 yapf = "*"
+python-dotenv = "*"
 
 [packages]
-datajoint = "~=0.12"
+datajoint = ">=0.12"
 flask = "*"
 flask-wtf = "*"
 google-cloud-storage = "*"
@@ -23,6 +22,8 @@ matplotlib = "*"
 prodict = "*"
 pygraphviz = "*"
 wtforms = "*"
+starmap2 = {editable = true,path = "./../starmap2"}
+flask-moment = "*"
 
 [requires]
-python_version = "3.6"
+python_version = "3.7"

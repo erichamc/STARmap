@@ -1,0 +1,26 @@
+{% extends 'thick.html' %}
+
+{% block title %}Acquisition: {{ acquistion.acquisition_name }}{% endblock %}
+
+{% block content %}
+
+<p>
+    <a href="{{ url_for('thick_pipeline.acquisitions') }}">&lt;-- Back to Image Collection List</a>
+</p>
+
+<div class="row">
+    <div class="col-md-6">
+        <dl>
+            <dt>Name</dt>
+            <dd>{{ acquistion.acquisition_name }}</dd>
+
+            <dt>Description</dt>
+            <dd>{{ acquistion.acquisition_path }}</dd>
+
+            <dt>DB Initialization Time</dt>
+            <dd>{{ moment(acquistion.acquisition_ts).format() }}</dd>
+        </dl>
+    </div>
+</div>
+
+{% endblock %}

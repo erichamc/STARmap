@@ -3,20 +3,17 @@ import os
 
 from flask import Flask, render_template
 from flask.helpers import send_from_directory
+import flask_moment
 
-from image_collections import IMAGE_COLL_BP
-from jobs import JOBS_BP
-from pipeline import PIPELINE_BP
-from processing import PROCESSING_BP
-from parameters import PARAMETERS_BP
+from thick_pipeline import thick_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
+moment = flask_moment.Moment(app)
+
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
-app.register_blueprint(IMAGE_COLL_BP, url_prefix='/image_collections')
-app.register_blueprint(JOBS_BP, url_prefix='/jobs')
-app.register_blueprint(PIPELINE_BP, url_prefix='/pipeline')
-app.register_blueprint(PROCESSING_BP, url_prefix='/processing')
-app.register_blueprint(PARAMETERS_BP, url_prefix='/parameters')
+app.config['MOMENT_DEFAULT_FORMAT'] = 'YYYY-MM-DD HH:mm:ss'
+
+app.register_blueprint(thick_bp, url_prefix='/thick')
 
 
 @app.route('/')
