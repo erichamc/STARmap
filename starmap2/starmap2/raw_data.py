@@ -1,5 +1,5 @@
 """Convert raw IMS files to parallelizable formats."""
-
+import json
 import re
 from xml.etree import ElementTree
 
@@ -9,7 +9,9 @@ import h5py
 import numpy as np
 import xarray as xr
 
-from . import io, io_lib
+from starmap2 import barcode
+from starmap2 import io
+from starmap2 import io_lib
 
 ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
 
@@ -18,56 +20,15 @@ class RawDataError(Exception):
     """Error occurred accessing raw dataset."""
 
 
-class RawDataPath:
-    """Object that standizes names of various raw data files."""
-    def __init__(self, data_dir, round_names):
-        """Initialize a dataset location and list of rounds."""
-        self.data_dir = data_dir
-        self.round_names = round_names
-
-    def is_local(self):
-        return io.is_local(self.data_dir)
-
-    def dataset_prefix(self):
-        """The directory name for a dataset."""
-        return self.data_dir
-
-    def fname_schema(self):
-        """Filename of the dataset's file containing metadata about the rounds and encoding."""
-        basename = io.basename(self.data_dir)
-        fname_pattern = f'{basename}_*_config.json'
-        pattern = io.join(self.data_dir, fname_pattern)
-        files = io.glob(pattern)
-        if len(files) != 1:
-            raise RawDataError('Could not locate config json with pattern %s' % pattern)
-        return files[0]
-
-    def num_rounds(self):
-        return len(self.round_names)
-
-    def round_name(self, rnd):
-        return self.round_names[rnd]
-
-    def round_prefixes(self):
-        return [self.round_prefix(round_name) for round_name in self.round_names]
-
-    def round_prefix(self, round_name):
-        return io.join(self.data_dir, round_name)
-
-    def fname_xml(self, round_name):
-        """Name of the XML metadata file for a single round of microscope output.
-
-        The XML contains information about the number of channels, resolution, and tile layout.
-        """
-        return self.round_prefix(round_name) + '.xml'
-
-    def fname_bat(self, round_name):
-        """Name of the bat file produced for a single round of microscope data.
-
-        The bat file is a Windows batch file with the FusionStitcher commands needed to stitch the
-        round of images together.
-        """
-        return self.round_prefix(round_name) + '.bat'
+def get_config(data_dir):
+    basename = io.basename(data_dir)
+    fname_pattern = f'{basename}_*_config.json'
+    pattern = io.join(data_dir, fname_pattern)
+    files = io.glob(pattern)
+    if len(files) != 1:
+        raise RawDataError('Could not locate unique config json with pattern %s' % pattern)
+    raw_schema = json.load(io.fopen(files[0], 'r'))
+    return barcode.normalize_schema(raw_schema)
 
 
 def get_round_prefix_map(acq_path):

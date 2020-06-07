@@ -2,10 +2,6 @@
 from starmap2 import analysis, detection, registration_lib, segmentation, stitch_lib, storage
 
 
-# raw_data_path = raw_data.RawDataPath(dirname, round_names=None)
-# fname_schema = raw_data_path.fname_schema()
-# raw_schema = json.load(io.fopen(fname_schema, 'r'))
-# schema = barcode.normalize_schema(raw_schema)
 class ThickPipelineError(Exception):
     pass
 
