@@ -19,7 +19,6 @@ pytest-env = "*"
 rope = "*"
 seaborn = "*"
 yapf = "*"
-alembic = "*"
 dask-gateway = "*"
 
 [packages]

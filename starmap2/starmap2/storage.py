@@ -125,6 +125,18 @@ def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overw
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
 
+    if layer_type == 'segmentation':  # No bool or int64 segmentation layers
+        # astype removes attributes!
+        # https://github.com/pydata/xarray/pull/2070
+        if data.dtype == np.int64:
+            attrs = data.attrs
+            data = data.astype(np.uint64)
+            data.attrs = attrs
+        elif data.dtype == np.bool:
+            attrs = data.attrs
+            data = data.astype(np.uint8)
+            data.attrs = attrs
+
     # The round and channel dimensions may have been squeezed out, e.g. in segmentation
     # volumes that do not have round/channel.  But the original round/channel they are
     # derived from are present and can be expanded.
@@ -245,10 +257,8 @@ def to_cloudvolume(arr,
 
 def _create_cloudvolume(cloudpath, info, **kwargs):
     """Create cloudvolume and commit metadata."""
-    print('Creating cloudvolume vol')
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
-    print('Committing metadata')
     vol.commit_info()  # pylint: disable=no-member
     vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member

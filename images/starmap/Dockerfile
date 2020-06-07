@@ -115,6 +115,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     cupy==7.4.0 \
     cython==0.29.16 \
     dask-image==0.2.0 \
+    datajoint==0.12.6 \
     edt==2.0.1 \
     fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
@@ -130,9 +131,6 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     pymysql==0.9.3 \
     scikit-image==0.17.2 \
     scipy==1.4.1 \
-    sqlalchemy==1.3.17 \
-    sqlalchemy-utils==0.36.5 \
-    stringcase==1.2.0 \
     tables==3.6.1 \
     tifffile==2020.2.16 \
     tornado==6.0.4 \

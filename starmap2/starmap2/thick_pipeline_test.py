@@ -1,6 +1,6 @@
 """Tests for thick_pipeline_test.py"""
-import json
 import os
+import uuid
 
 import dask
 import dask.array as da
@@ -8,44 +8,29 @@ import numpy as np
 import pandas as pd
 import pytest
 from scipy import ndimage
-from sqlalchemy_utils import create_database, database_exists, drop_database
 from trackpy import artificial
 import xarray as xr
 
-from starmap_db import thick_db
 from starmap_db import thick_models
 from starmap2 import storage
 from starmap2 import thick_pipeline
 
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
-
-@pytest.fixture(autouse=True)
-def fixture_test_db(db_engine):
-    """Creates a test database for each test case."""
-    assert not database_exists(db_engine.url), 'Test database already exists.'
-    try:
-        create_database(db_engine.url)
-        thick_models.Metadata.create_all(db_engine)
-        yield
-    finally:
-        drop_database(db_engine.url)
-
-
-@pytest.fixture(name='pline')
-def fixture_pline(db_engine):
-    """Provides a metadata helper for each test case."""
-    return thick_pipeline.ThickPipeline(db_engine)
+@pytest.fixture(name='models')
+def fixture_models(tmp_path):
+    prefix = 'dev_thick_' + uuid.uuid4().hex[:16]
+    schema, models = thick_models.get_schema(prefix, f'{tmp_path}/processed/', f'{tmp_path}/viz/')
+    yield models
+    schema.drop(force=True)
 
 
 @pytest.mark.db
-def test_register_to_analyze(pline, tmp_path, monkeypatch):
+def test_register_to_analyze(models, tmp_path):
     acq_name = 'test_register_to_analyze'
     acq_path = f'{tmp_path}/raw/{acq_name}'
     os.makedirs(acq_path)
-    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', f'{tmp_path}/processed/')
-    monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', f'{tmp_path}/viz/')
 
+    prefixes = [f'{acq_path}/round_0', f'{acq_path}/round_1']
     schema = {
         'rounds': [{
             'kind': 'stain',
@@ -64,72 +49,88 @@ def test_register_to_analyze(pline, tmp_path, monkeypatch):
         }]
     }
 
-    acq_key = pline.api.acquisition.create(acq_name, acq_path, schema)
-    pline.api.acquisition.round_prefix_add(acq_key, 0, 'round_0')
-    pline.api.acquisition.round_prefix_add(acq_key, 1, 'round_1')
+    models.add_acquisition(acq_name, acq_path, schema)
 
-    pline.api.stitch_params.create('adjacent', algorithm='adjacent')
-    stitch_key = pline.api.stitch.create(acq_key, 'adjacent')
+    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
 
-    stitch_round_key_0 = pline.api.stitch.round_create(stitch_key, 0)
-    stitch_round_key_1 = pline.api.stitch.round_create(stitch_key, 1)
-
-    stitch_round_0 = pline.api.stitch_round.get(stitch_round_key_0)
-    stitch_round_1 = pline.api.stitch_round.get(stitch_round_key_1)
+    stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
+    models.Stitch.insert1(stitch)
 
     data_stitch = create_dataset()
-    tasks = [
-        storage.write_array(data_stitch[0], stitch_round_0.path),
-        storage.write_array(data_stitch[1], stitch_round_1.path)
-    ]
+
+    acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
+    for acq_round in acq_rounds.fetch('KEY'):
+        rnd = acq_round['acquisition_round']
+        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefixes[rnd]})
+
+        stitch_round_key = {**stitch, 'stitch_round': rnd}
+        models.StitchRound().make(stitch_round_key)
+        models.StitchRoundViz().make(stitch_round_key)
+
+        stitch_round = (models.StitchRound & stitch_round_key).fetch1()
+        dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
+
+    models.RegisterParams.insert1(
+        dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4))
+    register = {**stitch, 'register_params_name': 'r0-DAPI-up1-d4'}
+    models.Register().make(register)
+    models.RegisterViz().make(register)
+
+    models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
+    detect_volume = {**register, 'detect_volume_params_name': 'r0-DAPI'}
+    models.DetectVolume().make(detect_volume)
+
+    models.NucleusDetectParams.insert1(
+        dict(nucleus_detect_params_name='baseline',
+             filter_size=1,
+             gaussian_sigma=None,
+             clip_sigma=(4, 4),
+             hysteresis_sigma=(1, 3),
+             fill_volume=8,
+             depth=1))
+    nuc_det = {**detect_volume, 'nucleus_detect_params_name': 'baseline'}
+    models.NucleusDetect().make(nuc_det)
+    models.NucleusDetectViz().make(nuc_det)
+
+    models.NucleusSegmentParams.insert1(
+        dict(nucleus_segment_params_name='baseline',
+             maxima_method='region_max',
+             maxima_footprint=7,
+             watershed_metric='distance',
+             watershed_connectivity=5))
+    nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'baseline'}
+    models.NucleusSegment().make(nuc_seg)
+    models.NucleusSegmentViz().make(nuc_seg)
+
+    models.CellBodySegmentParams.insert1(
+        dict(cell_body_segment_params_name='baseline', footprint=ndimage.generate_binary_structure(3, 1), iterations=2))
+    cb_seg = {**nuc_seg, 'cell_body_segment_params_name': 'baseline'}
+    models.CellBodySegment().make(cb_seg)
+    models.CellBodySegmentViz().make(cb_seg)
+
+    models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
+    ana = {**cb_seg, 'analyze_params_name': 'none'}
+    models.Analyze().make(ana)
+
+    _, tasks = thick_pipeline.process_register(models, register)
     dask.compute(tasks)
 
-    pline.api.register_params.create('r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4)
-    pline.api.nucleus_detect_params.create('detect_baseline',
-                                           round_base=0,
-                                           stain_base='DAPI',
-                                           filter_size=1,
-                                           gaussian_sigma=None,
-                                           clip_sigma=(4, 4),
-                                           hysteresis_sigma=(1, 3),
-                                           fill_volume=8,
-                                           depth=1)
-    pline.api.nucleus_segment_params.create('nuc_seg_baseline',
-                                            maxima_method='region_max',
-                                            maxima_footprint=7,
-                                            watershed_connectivity=5)
-    pline.api.cell_body_segment_params.create('cb_seg_baseline',
-                                              footprint=ndimage.generate_binary_structure(3, 1),
-                                              iterations=2)
-    pline.api.analyze_params.create('none')
-
-    register_key = pline.api.register.create(stitch_key, 'r0-DAPI-up1')
-    nucleus_detect_key = pline.api.nucleus_detect.create(register_key, 'detect_baseline')
-    nucleus_segment_key = pline.api.nucleus_segment.create(nucleus_detect_key, 'nuc_seg_baseline')
-    cell_body_segment_key = pline.api.cell_body_segment.create(nucleus_segment_key, 'cb_seg_baseline')
-    analyze_key = pline.api.analyze.create(cell_body_segment_key, 'none')
-
-    dfs, tasks = pline.register_to_analyze_process(analyze_key)
+    _, tasks = thick_pipeline.process_detect_volume(models, detect_volume)
     dask.compute(tasks)
 
+    _, tasks = thick_pipeline.process_nucleus_detect(models, nuc_det)
+    dask.compute(tasks)
+
+    _, tasks = thick_pipeline.process_nucleus_segment(models, nuc_seg)
+    dask.compute(tasks)
+
+    _, tasks = thick_pipeline.process_cell_body_segment(models, cb_seg)
+    dask.compute(tasks)
+
+    dfs, tasks = thick_pipeline.process_analyze(models, ana)
     dfs, = dask.compute(dfs)
+
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
-
-    viz_tasks = []
-
-    register_viz_key = pline.register_viz.create(parent_key=register_key)
-    viz_tasks.append(pline.register_viz_process(register_viz_key))
-
-    nucleus_detect_viz_key = pline.nucleus_detect_viz.create(parent_key=register_key)
-    viz_tasks.append(pline.nucleus_detect_viz_process(nucleus_detect_viz_key))
-
-    nucleus_segment_viz_key = pline.nucleus_segment_viz.create(parent_key=register_key)
-    viz_tasks.append(pline.nucleus_segment_viz_process(nucleus_segment_viz_key))
-
-    cell_body_segment_viz_key = pline.cell_body_segment_viz.create(parent_key=register_key)
-    viz_tasks.append(pline.cell_body_segment_viz_process(cell_body_segment_viz_key))
-
-    dask.compute(viz_tasks)
 
     expected_df_nucleus = pd.DataFrame(
         {
@@ -162,6 +163,19 @@ def test_register_to_analyze(pline, tmp_path, monkeypatch):
 
     expected_cell_body_loc = pd.DataFrame({'count': [1200]}, index=pd.Index([1], name='label'))
     pd.testing.assert_frame_equal(df_cell_body_loc, expected_cell_body_loc)
+
+    # Viz paths
+    tasks = thick_pipeline.process_register_viz(models, register)
+    dask.compute(tasks)
+
+    tasks = thick_pipeline.process_nucleus_detect_viz(models, nuc_det)
+    dask.compute(tasks)
+
+    tasks = thick_pipeline.process_nucleus_segment_viz(models, nuc_seg)
+    dask.compute(tasks)
+
+    tasks = thick_pipeline.process_cell_body_segment_viz(models, cb_seg)
+    dask.compute(tasks)
 
 
 def create_dataset():

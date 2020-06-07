@@ -1,8 +1,16 @@
+import uuid
+
 import datajoint as dj
 dj.config['enable_python_native_blobs'] = True
 
+from starmap_db import io
 
-def get_schema(prefix):
+
+class ThickModelsError(Exception):
+    pass
+
+
+def get_schema(prefix, processing_dir, viz_dir):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
 
@@ -41,6 +49,7 @@ def get_schema(prefix):
             -> Acquisition.AcquisitionRound
             ---
             acquisition_round_prefix: varchar(2048)
+            acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -66,6 +75,8 @@ def get_schema(prefix):
             definition = """
             -> Acquisition
             -> StitchParams
+            ---
+            stitch_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -74,77 +85,31 @@ def get_schema(prefix):
             -> Stitch
             stitch_round: int
             ---
-            stitch_round_key: int auto_increment unique
+            stitch_round_path: varchar(2048)
+
+            stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'stitch_round_path': path})
 
         @schema
-        class StitchRoundData(dj.Manual):
+        class StitchRoundViz(dj.Manual):
             definition = """
             -> StitchRound
             ---
-            stitch_round_data_prefix: varchar(2048)
-            stitch_round_data_encodings: blob
-            stitch_round_data_path: varchar(2048)
-            stitch_round_data_params: blob
+            stitch_round_viz_path: varchar(2048)
+            stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = viz_dir
 
             def make(self, key):
-                rnd = key['stitch_round']
-
-                prefix_query = ThickModels.AcquisitionRoundPrefix & key & {'acquisition_round': rnd}
-                prefix = prefix_query.fetch1('acquisition_round_prefix')
-
-                encoding_query = ThickModels.Acquisition.AcquisitionChannel & key & {'acquisition_round': rnd}
-                encodings = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
-
-                params = (ThickModels.StitchParams & key).fetch1()
-                del params['stitch_params_name']
-
-                stitch_round_key = (ThickModels.StitchRound & key).fetch1('stitch_round_key')
-                path = f'gs://starmap-processing/data/{self.database}/{self.table_name}/{stitch_round_key:06d}'
-
-                key['stitch_round_data_prefix'] = prefix
-                key['stitch_round_data_encodings'] = encodings
-                key['stitch_round_data_path'] = path
-                key['stitch_round_data_params'] = params
-                self.insert1(key)
-
-        @schema
-        class StitchViz(dj.Manual):
-            definition = """
-            -> Stitch
-            """
-
-        @schema
-        class StitchVizRound(dj.Manual):
-            definition = """
-            -> StitchViz
-            stitch_viz_round: int
-            ---
-            stitch_viz_round_key: int auto_increment unique
-            """
-
-        @schema
-        class StitchVizRoundData(dj.Manual):
-            definition = """
-            -> StitchVizRound
-            ---
-            stitch_round_data_in_path: varchar(2048)
-            stitch_round_data_path: varchar(2048)
-            """
-
-            def make(self, key):
-                rnd = key['stitch_viz_round']
-
-                in_path_query = ThickModels.StitchRoundData & key & {'stitch_round': rnd}
-                in_path = in_path_query.fetch1('stitch_round_data_path')
-
-                path_key = (ThickModels.StitchVizRound & key).fetch1('stitch_viz_round_key')
-                path = f'gs://starmap-processing/data/{self.database}/{self.table_name}/{path_key:06d}'
-
-                key['stitch_round_data_in_path'] = in_path
-                key['stitch_round_data_path'] = path
-                self.insert1(key)
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'stitch_round_viz_path': path})
 
         @schema
         class RegisterParams(dj.Manual):
@@ -163,41 +128,71 @@ def get_schema(prefix):
             -> Stitch
             -> RegisterParams
             ---
-            register_key: int auto_increment unique
+            register_path: varchar(2048)
+
+            register_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='stitch_round')
+                num_stitch_paths = len(stitch_paths)
+                num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
+                if num_stitch_paths != num_acquisition_paths:
+                    raise ThickModelsError(
+                        'Cannot run registration until all rounds are stitched!  acquired: %d, stitched: %d')
+
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'register_path': path})
 
         @schema
-        class RegisterData(dj.Manual):
+        class RegisterViz(dj.Manual):
             definition = """
             -> Register
             ---
-            register_stitch_paths: blob
-            register_path: varchar(2048)
-            register_params: blob
+            register_viz_path: varchar(2048)
+
+            register_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = viz_dir
 
             def make(self, key):
-                stitch_paths = (ThickModels.StitchRoundData & key).order_by('stitch_round')
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'register_viz_path': path})
 
-                path_key = (ThickModels.Register & key).fetch1('register_key')
-                path = f'gs://starmap-processing/data/{self.database}/{self.table_name}/{path_key:06d}'
+        @schema
+        class DetectVolumeParams(dj.Manual):
+            definition = """
+            detect_volume_params_name: varchar(256)
+            ---
+            round_base: int
+            stain_base: varchar(256)
+            """
 
-                params = (ThickModels.RegisterParams & key).fetch1()
-                del params['register_params_name']
+        @schema
+        class DetectVolume(dj.Manual):
+            definition = """
+            -> Register
+            -> DetectVolumeParams
+            ---
+            detect_volume_path: varchar(2048)
 
-                key['register_stitch_paths'] = stitch_paths
-                key['register_path'] = path
-                key['params'] = params
+            detect_volume_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
 
-                self.insert1(key)
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'detect_volume_path': path})
 
         @schema
         class NucleusDetectParams(dj.Manual):
             definition = """
             nucleus_detect_params_name: varchar(256)
             ---
-            round_base: int
-            stain_base: varchar(256)
             filter_size = NULL: blob
             gaussian_sigma = NULL: blob
             clip_sigma: blob
@@ -209,9 +204,35 @@ def get_schema(prefix):
         @schema
         class NucleusDetect(dj.Manual):
             definition = """
-            -> Register
+            -> DetectVolume
             -> NucleusDetectParams
+            ---
+            nucleus_detect_path: varchar(2048)
+
+            nucleus_detect_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'nucleus_detect_path': path})
+
+        @schema
+        class NucleusDetectViz(dj.Manual):
+            definition = """
+            -> NucleusDetect
+            ---
+            nucleus_detect_viz_path: varchar(2048)
+
+            nucleus_detect_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'nucleus_detect_viz_path': path})
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -229,7 +250,33 @@ def get_schema(prefix):
             definition = """
             -> NucleusDetect
             -> NucleusSegmentParams
+            ---
+            nucleus_segment_path: varchar(2048)
+
+            nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'nucleus_segment_path': path})
+
+        @schema
+        class NucleusSegmentViz(dj.Manual):
+            definition = """
+            -> NucleusSegment
+            ---
+            nucleus_segment_viz_path: varchar(2048)
+
+            nucleus_segment_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'nucleus_segment_viz_path': path})
 
         @schema
         class CellBodySegmentParams(dj.Manual):
@@ -245,7 +292,33 @@ def get_schema(prefix):
             definition = """
             -> NucleusSegment
             -> CellBodySegmentParams
+            ---
+            cell_body_segment_path: varchar(2048)
+
+            cell_body_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'cell_body_segment_path': path})
+
+        @schema
+        class CellBodySegmentViz(dj.Manual):
+            definition = """
+            -> CellBodySegment
+            ---
+            cell_body_segment_viz_path: varchar(2048)
+
+            cell_body_segment_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'cell_body_segment_viz_path': path})
 
         @schema
         class AnalyzeParams(dj.Manual):
@@ -258,23 +331,33 @@ def get_schema(prefix):
             definition = """
             -> CellBodySegment
             -> AnalyzeParams
+            ---
+            analyze_path: varchar(2048)
+
+            analyze_ts = CURRENT_TIMESTAMP : timestamp
             """
+            _dir = processing_dir
+
+            def make(self, key):
+                uid = uuid.uuid4().hex
+                path = io.join(self._dir, self.database, self.table_name, uid)
+                self.insert1({**key, 'analyze_path': path})
+
+        @classmethod
+        def add_acquisition(self, name, path, schema):
+            self.Acquisition.insert1(
+                dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
+
+            for rnd, round_info in enumerate(schema['rounds']):
+                self.Acquisition.AcquisitionRound.insert1(
+                    dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
+                for channel, channel_info in enumerate(round_info['channels']):
+                    self.Acquisition.AcquisitionChannel.insert1(
+                        dict(acquisition_name=name,
+                             acquisition_round=rnd,
+                             acquisition_channel=channel,
+                             acquisition_channel_kind=channel_info.get('kind'),
+                             acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
+                             acquisition_channel_encoding=channel_info.get('encoding')))
 
     return schema, ThickModels
-
-
-def add_acquisition(models, name, path, schema):
-    models.Acquisition.insert1(
-        dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
-
-    for rnd, round_info in enumerate(schema['rounds']):
-        models.Acquisition.AcquisitionRound.insert1(
-            dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
-        for channel, channel_info in enumerate(round_info['channels']):
-            models.Acquisition.AcquisitionChannel.insert1(
-                dict(acquisition_name=name,
-                     acquisition_round=rnd,
-                     acquisition_channel=channel,
-                     acquisition_channel_kind=channel_info.get('kind'),
-                     acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
-                     acquisition_channel_encoding=channel_info.get('encoding')))
