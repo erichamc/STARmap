@@ -121,7 +121,7 @@ def read_psfs(path):
     return xr.open_zarr(path)[DATA_NAME]
 
 
-def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overwrite=False):
+def write_cloud_volume(data, path, layer_type, chunks=None, overwrite=False):
     if chunks is None:
         chunks = DEFAULT_CV_CHUNKS
 
@@ -149,11 +149,11 @@ def write_cloud_volume(data, path, layer_type, downsamples=0, chunks=None, overw
     for rnd in np.unique(data.coords['round']):
         path_rnd = io.join(path, f'{rnd}')
         counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round(counts, path_rnd, layer_type, downsamples, chunks, overwrite))
+        tasks.append(_write_cloud_volume_round(counts, path_rnd, layer_type, chunks, overwrite))
     return tasks
 
 
-def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwrite):
+def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
@@ -175,39 +175,21 @@ def _write_cloud_volume_round(arr, path, layer_type, downsamples, chunks, overwr
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
     # is expressed easier in that paradigm.
     assert arr.dims == ('channel', 'z', 'y', 'x')
-    arr = arr.data
+    arr = arr.data  # TODO: Is this necessary?
 
     if io.is_local(path):
         cv_path = 'file://' + path
     else:
         cv_path = path
 
-    for downsample in range(downsamples + 1):
-        if downsample == 0:
-            task_toplevel = to_cloudvolume(arr.T,
-                                           cv_path,
-                                           resolution=np.flip(resolution),
-                                           layer_type=layer_type,
-                                           max_mip=downsamples,
-                                           compute=False,
-                                           compress=False)
-            tasks.append(task_toplevel)
-        else:
-            arr = downscale_array(arr)
-            task_downsample = write_cloudvolume_mip(
-                arr.T,
-                cv_path,
-                mip=downsample,
-                compute=False,
-                compress=False,
-            )
-            tasks.append(task_downsample)
+    task_cloudvolume = to_cloudvolume(arr.T,
+                                      cv_path,
+                                      resolution=np.flip(resolution),
+                                      layer_type=layer_type,
+                                      compute=False,
+                                      compress=False)  # Compression is not single-threaded
+    tasks.append(task_cloudvolume)
     return tasks
-
-
-def write_cloudvolume_mip(arr, vol_path, mip, compute=True, return_stored=False, compress=None):
-    vol = cloudvolume.CloudVolume(vol_path, progress=False, mip=mip, compress=compress)
-    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
 def to_cloudvolume(arr,
@@ -216,7 +198,6 @@ def to_cloudvolume(arr,
                    voxel_offset=(0, 0, 0),
                    layer_type=None,
                    encoding='raw',
-                   max_mip=0,
                    compute=True,
                    return_stored=False,
                    **kwargs):
@@ -248,37 +229,12 @@ def to_cloudvolume(arr,
                                                    resolution,
                                                    voxel_offset,
                                                    arr.shape[:3],
-                                                   chunk_size=chunk_size,
-                                                   max_mip=max_mip)
+                                                   chunk_size=chunk_size)
 
-    vol = _create_cloudvolume(cloudpath, info, **kwargs)
-    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
-
-
-def _create_cloudvolume(cloudpath, info, **kwargs):
-    """Create cloudvolume and commit metadata."""
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
     vol.commit_info()  # pylint: disable=no-member
     vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
-    return vol
 
-
-def downscale_array(arr):
-    print('Downscaling')
-    chunksize = arr.chunksize
-    updated_chunks = downscale_chunks(arr.chunks)
-    print('Mapping blocks')
-    return arr.map_blocks(downscale, chunks=updated_chunks, dtype=arr.dtype).rechunk(chunksize)
-
-
-def downscale_chunks(chunks):
-    # (v - v//2) divides by two, rounding up.  This is what skimage.transform.downscale_local_mean does.
-    half = lambda c: tuple((v - v // 2) for v in c)
-    return chunks[:-2] + tuple((half(chunks[-2]), half(chunks[-1])))
-
-
-def downscale(chunk):
-    factor = (1, ) * (len(chunk.shape) - 2) + (2, 2)
-    return transform.downscale_local_mean(chunk, factor).astype(chunk.dtype)
+    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
