@@ -42,15 +42,18 @@ class ClusterManagerError(Exception):
 
 
 class ClusterManager:
-    def __init__(self, models, gateway_ip):
+    def __init__(self, models, gateway_address):
         self.models = models
-        self.gateway = dask_gateway.Gateway('http://' + gateway_ip)
+        self.gateway = dask_gateway.Gateway(gateway_address)
+        self.check()
 
     def list_clusters(self):
+        self.check()
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
         return [(c['name'], c['cluster_id']) for c in query.fetch(as_dict=True)]
 
     def get_cluster(self, name):
+        self.check()
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
         cluster_id = query.fetch1('cluster_id')
         return self.gateway.connect(cluster_id)
@@ -58,6 +61,7 @@ class ClusterManager:
     def create_clusters(self, name_to_params_dct):
         for name, params in name_to_params_dct.items():
             self.create_cluster(name, **params)
+        self.check()
 
     def create_cluster(self, name, **kwargs):
         options = self.gateway.cluster_options()
@@ -67,6 +71,7 @@ class ClusterManager:
         cluster.adapt()
         self.models.DaskClusters.insert1(dict(name=name, gateway_address=self.gateway.address, cluster_id=cluster.name))
         print('Successfully created cluster: %s %s' % (name, cluster.name))
+        self.check()
         return cluster
 
     def shutdown_cluster(self, name):
@@ -75,6 +80,7 @@ class ClusterManager:
         self.gateway.stop_cluster(cluster_id)
         (self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}).delete_quick()
         print('Successfully shutdown cluster: %s' % name)
+        self.check()
 
     def shutdown_all_clusters(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
@@ -82,6 +88,7 @@ class ClusterManager:
             self.gateway.stop_cluster(cluster['cluster_id'])
             (self.models.DaskClusters & cluster).delete_quick()
             print('Successfully shutdown cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
+        self.check()
 
     def check(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
