@@ -22,7 +22,7 @@ setuptools.setup(
     python_requires='>=3.7',
     install_requires=[
         'cloudpickle>=1.3',
-        'cloud-volume>=1.9,<1.10',
+        'cloud-volume>=1.17',
         'csaps>=0.11',
         'cython>=0.29',
         'dask[complete]>=2.15',
@@ -35,6 +35,7 @@ setuptools.setup(
         'gcsfs>=0.6',
         'graphviz>=0.14',
         'h5py>=2.10',
+        'igneous @ git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7'
         'imagecodecs>=2020.2.18',
         'mahotas>=1.4',
         'mpi4py>=3',
@@ -47,6 +48,7 @@ setuptools.setup(
         'scikit-image>=0.17',
         'scipy>=1.4',
         'tables>=3.6',
+        'task-queue>=1.0',
         'tifffile>=2020.2.16',
         'tornado',
         'trackpy>=0.4',
