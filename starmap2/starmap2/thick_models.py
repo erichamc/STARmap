@@ -1,13 +1,23 @@
+"""Datajoint schema for thick section starmap pipeline."""
+
+import os
 import uuid
 
 import datajoint as dj
-dj.config['enable_python_native_blobs'] = True
-
 from starmap2 import io
+
+dj.config['enable_python_native_blobs'] = True
 
 
 class ThickModelsError(Exception):
     pass
+
+
+def get_schema_from_env():
+    prefix = os.environ['STARMAP_DB_PREFIX']
+    processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
+    viz_dir = os.environ['STARMAP_VIZ_DATA_PATH']
+    return get_schema(prefix, processing_dir, viz_dir)
 
 
 def get_schema(prefix, processing_dir, viz_dir):
