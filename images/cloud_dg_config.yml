@@ -43,20 +43,6 @@ gateway:
                 - matchExpressions:
                   - key: cloud.google.com/gke-preemptible
                     operator: DoesNotExist
-    # worker:
-    #   extraContainerConfig:
-    #     volumeMounts:
-    #       - mountPath: /workdir
-    #         name: workdir
-    #   extraPodConfig:
-    #     tolerations:
-    #       - key: "k8s.dask.org/dedicated"
-    #         operator: "Equal"
-    #         value: "worker"
-    #         effect: "NoSchedule"
-    #     volumes:
-    #       - name: workdir
-    #         emptyDir: {}
 
   extraConfig: |
     from dask_gateway_server.options import Options, Bool, Integer, Float
