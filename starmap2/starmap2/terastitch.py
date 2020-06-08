@@ -76,7 +76,8 @@ def stitch_round(raw_data_prefix,
         A delayed task which will run the stitching when computed.
     """
     if io.is_local(raw_data_prefix) != io.is_local(processed_dir):
-        raise ValueError('Raw data and procecssed data have to both be local or remote.')
+        raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
+                         (raw_data_prefix, processed_dir))
 
     if force_remote or not io.is_local(raw_data_prefix):
         stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,

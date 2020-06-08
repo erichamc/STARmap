@@ -1,5 +1,5 @@
 """Processing library for thick section pipeline."""
-from starmap2 import analysis, detection, registration_lib, segmentation, stitch_lib, storage
+from starmap2 import analysis, detection, io, registration_lib, segmentation, stitch_lib, storage
 
 
 class ThickPipelineError(Exception):
@@ -8,13 +8,15 @@ class ThickPipelineError(Exception):
 
 def process_stitch_round(models, key, overwrite=False):
     rnd = key['stitch_round']
+    acq_path = (models.Acquisition & key).fetch1('acquisition_path')
     prefix = (models.AcquisitionRoundPrefix & key & {'acquisition_round': rnd}).fetch1('acquisition_round_prefix')
+    full_prefix = io.join(acq_path, prefix)
     encoding_query = models.Acquisition.AcquisitionChannel & key & {'acquisition_round': rnd}
     encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
     path = (models.StitchRound & key).fetch1('stitch_round_path')
     params = (models.StitchParams & key).fetch1()
     del params['stitch_params_name']
-    return stitch_lib.stitch_round(prefix, rnd, encoding, path, overwrite=overwrite, **params)
+    return stitch_lib.stitch_round(full_prefix, rnd, encoding, path, overwrite=overwrite, **params)
 
 
 def process_stitch_round_viz(models, key, overwrite=False):
