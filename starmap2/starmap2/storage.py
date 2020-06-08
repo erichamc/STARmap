@@ -8,13 +8,16 @@ per round using zarr group names 'R{round}'.
 
 For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, with finer chunking.
 """
+import os
+
 import cloudvolume
 import cloudvolume.dask
 import dask
 import dask.array as da
 import dask.dataframe as dd
+from igneous import task_creation
 import numpy as np
-from skimage import transform
+import taskqueue
 import xarray as xr
 
 from starmap2 import io
@@ -188,8 +191,28 @@ def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
                                       layer_type=layer_type,
                                       compute=False,
                                       compress=False)  # Compression is not single-threaded
-    tasks.append(task_cloudvolume)
+
+    if 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ:
+        task_downsample = dask.delayed(downsample_cloud_volume)(cv_path, dep_task=task_cloudvolume)
+        tasks.append(task_downsample)
+    else:
+        tasks.append(task_cloudvolume)
+
     return tasks
+
+
+def downsample_cloud_volume(cloudpath, num_mips=4, **kwargs):  # pylint: disable=unused-argument
+    """Submit tasks to AWS SQS queue to start downsampling jobs.
+
+    `kwargs` is not used.   It is there to allow code to force this to be a dependency
+    of a dask task which is storing the data in the cloudvolume.
+    """
+    # The underlying taskqueue library requires AWS credentials.
+    if 'SQS_URL' in os.environ and 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ:
+        queue_url = os.environ['SQS_URL']
+        with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
+            tq_tasks = task_creation.create_downsampling_tasks(cloudpath, num_mips=num_mips)
+            queue.insert_all(tq_tasks)
 
 
 def to_cloudvolume(arr,
