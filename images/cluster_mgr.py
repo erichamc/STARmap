@@ -1,4 +1,4 @@
-"""Startup the starmap-igneous cluster."""
+"""Manage the starmap clusters and node pools."""
 import argparse
 import subprocess
 import time
@@ -6,14 +6,18 @@ import time
 from google.cloud import container
 
 MANAGER = 'manager'
+MANAGER_LARGE = 'manager_large'
 USER_SMALL = 'user_small'
 USER_LARGE = 'user_large'
 USER_LARGE_GPU = 'user_large_gpu'
 DASK_WORKER = 'worker'
 DASK_WORKER_GPU = 'worker_gpu'
 DASK_WORKER_STITCH = 'worker_stitch'
-IGNEOUS = 'igneous'
-POOLS = [MANAGER, USER_SMALL, USER_LARGE, USER_LARGE_GPU, DASK_WORKER, DASK_WORKER_GPU, DASK_WORKER_STITCH, IGNEOUS]
+DOWNSAMPLE = 'downsample'
+POOLS = [
+    MANAGER, MANAGER_LARGE, USER_SMALL, USER_LARGE, USER_LARGE_GPU, DASK_WORKER, DASK_WORKER_GPU, DASK_WORKER_STITCH,
+    DOWNSAMPLE
+]
 NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
                     'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
 
@@ -23,11 +27,13 @@ class GkeStartupError(Exception):
 
 
 def main(service_account_cred_file, project_id, zone, cluster_name, create_cluster, pools):
-    """Startup igneous cluster."""
+    """Manage the starmap clusters and node pools."""
 
     pool_configs = []
     if MANAGER in pools:
-        pool_configs.append(create_manager_pool('manager-pool-default'))
+        pool_configs.append(create_manager_pool('manager-pool', 'n1-standard-1'))
+    if MANAGER_LARGE in pools:
+        pool_configs.append(create_manager_pool('manager-pool-large', 'n1-highmem-4'))
     if USER_SMALL in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-small', 'n1-highmem-4'))
     if USER_LARGE in pools:
@@ -40,8 +46,8 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         pool_configs.append(create_worker_pool('dask-worker-pool-gpu', accelerators=True))
     if DASK_WORKER_STITCH in pools:
         pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
-    if IGNEOUS in pools:
-        pool_configs.append(create_igneous_pool('igneous'))
+    if DOWNSAMPLE in pools:
+        pool_configs.append(create_downsample_pool('downsample'))
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
@@ -72,7 +78,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
             raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
         print('Fetching credentials')
-        subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', cluster_name], check=True)
+        subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
         print('Installing nvidia driver loader')
         subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
         print()
@@ -101,12 +107,12 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         print('Node pools created: %s' % pools)
 
 
-def create_manager_pool(name):
+def create_manager_pool(name, machine_type):
     return {
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': 'n1-highmem-4',
+            'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
         },
@@ -211,7 +217,7 @@ def create_stitcher_pool(name):
     }
 
 
-def create_igneous_pool(name):
+def create_downsample_pool(name):
     scopes = [
         'https://www.googleapis.com/auth/compute', 'https://www.googleapis.com/auth/devstorage.full_control',
         'https://www.googleapis.com/auth/taskqueue', 'https://www.googleapis.com/auth/logging.write',
