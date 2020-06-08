@@ -1,5 +1,7 @@
 """Module to create an manage dask clusers."""
+import os
 import dask_gateway
+from starmap2 import shared_models
 
 default_clusters = {
     'stitch': dict(
@@ -13,26 +15,15 @@ default_clusters = {
     'cpu': dict(
         worker_cores=6,
         worker_memory=36,
-        num_gpus=0,
-        nanny=True,
-        stitcher=False,
-        stitcher_reserved_cores=None,
     ),
     'cpu-1': dict(
-        worker_cores=6,
-        worker_memory=36,
-        num_gpus=0,
-        nanny=True,
-        stitcher=False,
-        stitcher_reserved_cores=None,
+        worker_cores=1,
+        worker_memory=6,
     ),
     'gpu': dict(
         worker_cores=1,
         worker_memory=6,
         num_gpus=1,
-        nanny=True,
-        stitcher=False,
-        stitcher_reserved_cores=None,
     ),
 }
 
@@ -42,7 +33,11 @@ class ClusterManagerError(Exception):
 
 
 class ClusterManager:
-    def __init__(self, models, gateway_address):
+    def __init__(self, gateway_address=None, models=None):
+        if gateway_address is None:
+            gateway_address = os.environ['STARMAP_DASK_GATEWAY']
+        if models is None:
+            _, models = shared_models.get_schema_from_env()
         self.models = models
         self.gateway = dask_gateway.Gateway(gateway_address)
         self.check()
@@ -59,9 +54,11 @@ class ClusterManager:
         return self.gateway.connect(cluster_id)
 
     def create_clusters(self, name_to_params_dct):
+        clusters = []
         for name, params in name_to_params_dct.items():
-            self.create_cluster(name, **params)
+            clusters.append(self.create_cluster(name, **params))
         self.check()
+        return clusters
 
     def create_cluster(self, name, **kwargs):
         options = self.gateway.cluster_options()
