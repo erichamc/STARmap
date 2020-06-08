@@ -78,6 +78,10 @@ singleuser:
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
     STARMAP_VIZ_DATA_PATH: gs://starmap-share/data
     STARMAP_VIEWER: http://35.188.6.163
+    STARMAP_DASK_GATEWAY: http://35.202.146.227
+    SQS_URL: https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous
+    AWS_ACCESS_KEY_ID:
+    AWS_SECRET_ACCESS_KEY:
     DJ_HOST: 10.122.144.3
     DJ_USER: starmap-prod
     DJ_PASS:

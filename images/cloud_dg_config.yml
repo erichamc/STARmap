@@ -69,7 +69,17 @@ gateway:
                 "volumeMounts": [{
                     "mountPath": "/workdir",
                     "name": "workdir"
-                }]
+                }],
+                "env": [{
+                    "name": "SQS_URL",
+                    "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
+                  }, {
+                    "name": "AWS_ACCESS_KEY_ID",
+                    "valueFrom": {"secretKeyRef": {"name": "aws-secrets", "key": "AWS_ACCESS_KEY_ID"}}
+                  }, {
+                    "name": "AWS_SECRET_ACCESS_KEY",
+                    "valueFrom": {"secretKeyRef": {"name": "aws-secrets", "key": "AWS_SECRET_ACCESS_KEY"}}
+                  }]
             },
             "worker_extra_pod_config": {
                 "tolerations": [{
@@ -81,6 +91,9 @@ gateway:
                 "volumes": [{
                     "name": "workdir",
                     "emptyDir": {}
+                }, {
+                    "name": "aws-secrets",
+                    "secret": {"secretName": "aws-secrets"}
                 }]
             }
         }

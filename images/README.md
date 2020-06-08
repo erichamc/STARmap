@@ -16,11 +16,6 @@ new data is created in neuroglancer format (a "precomputed" cloud volume), the f
 should be run over the data, so that it can be viewed.  We will work to remove this
 restriction by making neuroglancer authentication-aware for precomputed volumes.
 
-```bash
-# Eventually this goes away with the read-only bucket gs://starmap-share
-gsutil -mq acl set -r public-read gs://starmap-processing/data/*/*viz*
-```
-
 Additionally, due to browser security concerns when doing data fetches, we need to disable
 [CORS](http://performantcode.com/web/do-you-really-know-cors) checking.  Essentially,
 browsers have to be careful when fetching data from `www.some-other-site.com` if you
@@ -28,10 +23,8 @@ are visiting `www.what-i-want-to-view.com`.  With this command, we allow our ser
 and development hosts to access the data from within a browser.
 
 ```bash
-# Eventually this gets applied only to gs://starmap-share
-gsutil cors set cors-json-file.json gs://starmap-processing
+gsutil cors set viewer/cors-json-file.json gs://starmap-share
 ```
-
 
 ## Cloud MySQL
 
@@ -109,6 +102,9 @@ Need to store a secret on the cluster with the starmap-{prod,dev} service accoun
 
 ```bash
 kubectl create secret --namespace=jupyterhub generic starmap-prod-key --from-file=key.json=PATH-TO-KEY-FILE.json
+kubectl create secret --namespace=dask-gateway generic aws-secrets \
+  --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
+  --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
 ```
 
 Setup a static IP, and add it to the cloud_jhub_config.yaml in proxy.service.loadBalancerIP
@@ -168,6 +164,12 @@ kubectl create namespace downsample
 kubectl create secret generic secrets \
   --namespace=downsample \
   --from-file=key.json=PATH/google-secrets.json
+
+kubectl create secret generic aws-secrets \
+  --namespace=downsample \
+  --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
+  --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
+
 
 # NOTE: fill in secrets
 kubectl create -f downsample.yaml
