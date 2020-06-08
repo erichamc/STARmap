@@ -31,7 +31,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
 
     pool_configs = []
     if MANAGER in pools:
-        pool_configs.append(create_manager_pool('manager-pool', 'n1-standard-1'))
+        pool_configs.append(create_manager_pool('manager-pool', 'n1-standard-2'))
     if MANAGER_LARGE in pools:
         pool_configs.append(create_manager_pool('manager-pool-large', 'n1-highmem-4'))
     if USER_SMALL in pools:
