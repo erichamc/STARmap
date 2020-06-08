@@ -28,7 +28,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class Acquisition(dj.Manual):
             definition = """
-            acquisition_name: varchar(256)
+            acquisition_name: varchar(32)
             ---
             acquisition_path: varchar(2048)
             acquisition_barcode_map = NULL: blob
@@ -65,7 +65,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class StitchParams(dj.Manual):
             definition = """
-            stitch_params_name: varchar(256)
+            stitch_params_name: varchar(32)
             ---
             algorithm: varchar(256)
             fov = NULL: int
@@ -124,7 +124,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class RegisterParams(dj.Manual):
             definition = """
-            register_params_name: varchar(256)
+            register_params_name: varchar(32)
             ---
             round_base: int
             stain_base: varchar(256)
@@ -175,7 +175,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class DetectVolumeParams(dj.Manual):
             definition = """
-            detect_volume_params_name: varchar(256)
+            detect_volume_params_name: varchar(32)
             ---
             round_base: int
             stain_base: varchar(256)
@@ -201,7 +201,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class NucleusDetectParams(dj.Manual):
             definition = """
-            nucleus_detect_params_name: varchar(256)
+            nucleus_detect_params_name: varchar(32)
             ---
             filter_size = NULL: blob
             gaussian_sigma = NULL: blob
@@ -247,7 +247,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class NucleusSegmentParams(dj.Manual):
             definition = """
-            nucleus_segment_params_name: varchar(256)
+            nucleus_segment_params_name: varchar(32)
             ---
             segment_filter_size = NULL: blob
             segment_gaussian_sigma = NULL: blob
@@ -293,7 +293,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class CellBodySegmentParams(dj.Manual):
             definition = """
-            cell_body_segment_params_name: varchar(256)
+            cell_body_segment_params_name: varchar(32)
             ---
             footprint: blob
             iterations: int
@@ -335,7 +335,7 @@ def get_schema(prefix, processing_dir, viz_dir):
         @schema
         class AnalyzeParams(dj.Manual):
             definition = """
-            analyze_params_name: varchar(256)
+            analyze_params_name: varchar(32)
             """
 
         @schema
