@@ -19,8 +19,8 @@ def get_schema(prefix):
         @schema
         class DaskClusters(dj.Manual):
             definition = """
-            name: varchar(32)
             gateway_address: varchar(256)
+            name: varchar(32)
             ---
             cluster_id: varchar(64)
             ts = CURRENT_TIMESTAMP : timestamp

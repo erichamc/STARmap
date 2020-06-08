@@ -66,22 +66,22 @@ class ClusterManager:
         cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
         cluster.adapt()
         self.models.DaskClusters.insert1(dict(name=name, gateway_address=self.gateway.address, cluster_id=cluster.name))
-        print('Created cluster %s' % name)
+        print('Successfully created cluster: %s %s' % (name, cluster.name))
         return cluster
 
     def shutdown_cluster(self, name):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
         cluster_id = query.fetch1('cluster_id')
         self.gateway.stop_cluster(cluster_id)
-        (self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}).delete()
-        print('Shutdown cluster %s' % name)
+        (self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}).delete_quick()
+        print('Successfully shutdown cluster: %s' % name)
 
     def shutdown_all_clusters(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
-        for cluster in query.fetch('cluster_id'):
+        for cluster in query.fetch(as_dict=True):
             self.gateway.stop_cluster(cluster['cluster_id'])
-            (self.models.DaskClusters & cluster).delete()
-            print('Shutdown cluster %s' % cluster['name'])
+            (self.models.DaskClusters & cluster).delete_quick()
+            print('Successfully shutdown cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
 
     def check(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
@@ -98,9 +98,11 @@ class ClusterManager:
 
         for db_cluster in db_clusters:
             if db_cluster['cluster_id'] not in gw_ids:
-                (self.models.DaskClusters & db_cluster).delete()
+                print('Removing cluster from db: %s %s' % (db_cluster['name'], db_cluster['cluster_id']))
+                (self.models.DaskClusters & db_cluster).delete_quick()
 
         db_ids = query.fetch('cluster_id')
         for gw_id in gw_ids:
             if gw_id not in db_ids:
+                print('Stopping gateway cluster: %s' % gw_id)
                 self.gateway.stop_cluster(gw_id)
