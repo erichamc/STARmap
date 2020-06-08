@@ -112,22 +112,24 @@ def test_register_to_analyze(models, tmp_path):
     ana = {**cb_seg, 'analyze_params_name': 'none'}
     models.Analyze().make(ana)
 
-    _, tasks = thick_pipeline.process_register(models, register)
+    pline = thick_pipeline.ThickPipeline(models)
+
+    _, tasks = pline.process_register(register)
     dask.compute(tasks)
 
-    _, tasks = thick_pipeline.process_detect_volume(models, detect_volume)
+    _, tasks = pline.process_detect_volume(detect_volume)
     dask.compute(tasks)
 
-    _, tasks = thick_pipeline.process_nucleus_detect(models, nuc_det)
+    _, tasks = pline.process_nucleus_detect(nuc_det)
     dask.compute(tasks)
 
-    _, tasks = thick_pipeline.process_nucleus_segment(models, nuc_seg)
+    _, tasks = pline.process_nucleus_segment(nuc_seg)
     dask.compute(tasks)
 
-    _, tasks = thick_pipeline.process_cell_body_segment(models, cb_seg)
+    _, tasks = pline.process_cell_body_segment(cb_seg)
     dask.compute(tasks)
 
-    dfs, tasks = thick_pipeline.process_analyze(models, ana)
+    dfs, tasks = pline.process_analyze(ana)
     dfs, = dask.compute(dfs)
 
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
@@ -165,16 +167,16 @@ def test_register_to_analyze(models, tmp_path):
     pd.testing.assert_frame_equal(df_cell_body_loc, expected_cell_body_loc)
 
     # Viz paths
-    tasks = thick_pipeline.process_register_viz(models, register)
+    tasks = pline.process_register_viz(register)
     dask.compute(tasks)
 
-    tasks = thick_pipeline.process_nucleus_detect_viz(models, nuc_det)
+    tasks = pline.process_nucleus_detect_viz(nuc_det)
     dask.compute(tasks)
 
-    tasks = thick_pipeline.process_nucleus_segment_viz(models, nuc_seg)
+    tasks = pline.process_nucleus_segment_viz(nuc_seg)
     dask.compute(tasks)
 
-    tasks = thick_pipeline.process_cell_body_segment_viz(models, cb_seg)
+    tasks = pline.process_cell_body_segment_viz(cb_seg)
     dask.compute(tasks)
 
 

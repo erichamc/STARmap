@@ -1,4 +1,5 @@
 """Database schema for thin pipline."""
+import os
 import uuid
 
 import datajoint as dj
@@ -9,6 +10,13 @@ from starmap2 import io
 
 class ThinModelsError(Exception):
     pass
+
+
+def get_schema_from_env():
+    prefix = os.environ['STARMAP_DB_PREFIX']
+    processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
+    viz_dir = os.environ['STARMAP_VIZ_DATA_PATH']
+    return get_schema(prefix, processing_dir, viz_dir)
 
 
 def get_schema(prefix, processing_dir, viz_dir):
