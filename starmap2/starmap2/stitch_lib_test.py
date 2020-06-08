@@ -13,6 +13,16 @@ from . import stitch_lib
 DEBUG = False
 
 
+def test_none_args_ignored(tmp_path):
+    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
+    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
+    raw_prefix = str(testdata / round_name)
+    processed_dir = str(tmp_path / 'processed')
+    stains = ['stain%i' % s for s in range(2)]
+    # Extra unneeded argument (layout) should be ignored.  This used to raise an assertion.
+    stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='single_fov', fov=1, layout=None)
+
+
 def test_single_fov(tmp_path):
     """Test "stitch" of a single_fov."""
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'

@@ -8,6 +8,13 @@ CHUNKS = {'volume': 1, 'z': 128, 'y': 512, 'x': 512}
 
 
 def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
+    # There are 3 different algorithms that use different parameters
+    # The convention used here is that a 'None' argument implies that use of the default,
+    # so it is safe to remove keys with values of 'None'.
+    keys_del = [key for key in kwargs if kwargs[key] is None]
+    for key in keys_del:
+        del kwargs[key]
+
     if algorithm == 'single_fov':
         return stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, **kwargs)
     if algorithm == 'adjacent':
