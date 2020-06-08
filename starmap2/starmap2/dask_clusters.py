@@ -1,0 +1,106 @@
+"""Module to create an manage dask clusers."""
+import dask_gateway
+
+default_clusters = {
+    'stitch': dict(
+        worker_cores=1,
+        worker_memory=90,
+        num_gpus=1,
+        nanny=False,
+        stitcher=True,
+        stitcher_reserved_cores=14,
+    ),
+    'cpu': dict(
+        worker_cores=6,
+        worker_memory=36,
+        num_gpus=0,
+        nanny=True,
+        stitcher=False,
+        stitcher_reserved_cores=None,
+    ),
+    'cpu-1': dict(
+        worker_cores=6,
+        worker_memory=36,
+        num_gpus=0,
+        nanny=True,
+        stitcher=False,
+        stitcher_reserved_cores=None,
+    ),
+    'gpu': dict(
+        worker_cores=1,
+        worker_memory=6,
+        num_gpus=1,
+        nanny=True,
+        stitcher=False,
+        stitcher_reserved_cores=None,
+    ),
+}
+
+
+class ClusterManagerError(Exception):
+    pass
+
+
+class ClusterManager:
+    def __init__(self, models, gateway_ip):
+        self.models = models
+        self.gateway = dask_gateway.Gateway('http://' + gateway_ip)
+
+    def list_clusters(self):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
+        return [(c['name'], c['cluster_id']) for c in query.fetch(as_dict=True)]
+
+    def get_cluster(self, name):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
+        cluster_id = query.fetch1('cluster_id')
+        return self.gateway.connect(cluster_id)
+
+    def create_clusters(self, name_to_params_dct):
+        for name, params in name_to_params_dct.items():
+            self.create_cluster(name, **params)
+
+    def create_cluster(self, name, **kwargs):
+        options = self.gateway.cluster_options()
+        for key, value in kwargs.items():
+            options[key] = value
+        cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
+        cluster.adapt()
+        self.models.DaskClusters.insert1(dict(name=name, gateway_address=self.gateway.address, cluster_id=cluster.name))
+        print('Created cluster %s' % name)
+        return cluster
+
+    def shutdown_cluster(self, name):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
+        cluster_id = query.fetch1('cluster_id')
+        self.gateway.stop_cluster(cluster_id)
+        (self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}).delete()
+        print('Shutdown cluster %s' % name)
+
+    def shutdown_all_clusters(self):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
+        for cluster in query.fetch('cluster_id'):
+            self.gateway.stop_cluster(cluster['cluster_id'])
+            (self.models.DaskClusters & cluster).delete()
+            print('Shutdown cluster %s' % cluster['name'])
+
+    def check(self):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
+        db_ids = set(query.fetch('cluster_id'))
+        gw_ids = {c.name for c in self.gateway.list_clusters()}
+        if db_ids != gw_ids:
+            raise ClusterManagerError('Database and Gateway differ:\ndatabase: %s\ngateway: %s' % (db_ids, gw_ids))
+
+    def cull(self):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
+        db_clusters = query.fetch(as_dict=True)
+
+        gw_ids = {c.name for c in self.gateway.list_clusters()}
+
+        for db_cluster in db_clusters:
+            if db_cluster['cluster_id'] not in gw_ids:
+                (self.models.DaskClusters & db_cluster).delete()
+
+        db_ids = query.fetch('cluster_id')
+        for gw_id in gw_ids:
+            if gw_id not in db_ids:
+                self.gateway.stop_cluster(gw_id)
