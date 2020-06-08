@@ -15,7 +15,7 @@ spec:
       dnsPolicy: Default
       containers:
         - name: igneous
-          image: seunglab/igneous
+          image: seunglab/igneousd@sha256:56d5e6c92af2ba8088b213875abe63058ff985218d18f0d1f8adb00a4a9c9523
           volumeMounts:
           - name: secrets
             mountPath: "/secrets"
