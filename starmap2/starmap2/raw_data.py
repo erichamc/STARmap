@@ -38,7 +38,10 @@ def get_round_prefix_map(acq_path):
         match = re.match(regex, fname)
         if match:
             rnd = int(match.group('rnd'))
-            xml_fname = io.glob(fname[:-5] + '_*.xml')[0]
+            xml_fnames = io.glob(fname[:-5] + '_*.xml')
+            if len(xml_fnames) != 1:
+                raise ValueError('Could not find xml file for done file: %s' % fname)
+            xml_fname = xml_fnames[0]
             dct[rnd] = io.basename(xml_fname[:-4])
     return dct
 
