@@ -8,10 +8,9 @@ from dask_image import ndfilters
 from scipy import ndimage
 from skimage import feature, segmentation
 
-from starmap2 import utils
 
-
-def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, watershed_connectivity, depth=0):
+def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_method, maxima_footprint, watershed_metric,
+            watershed_connectivity):
     """Find and label maxima, and then run watershed to segment data within a detection mask.
 
     Parameters
@@ -20,6 +19,10 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, water
         Image used for detection of maxima and running watershed
     mask : boolean array with same shape as `data`
         Mask with true pixels specifying the region which to segment
+    segment_filter_size : scalar or sequence of size `data.ndim`
+        Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
+    segment_gaussian_sigma : scalar or sequence of size `data.ndim`
+        Gaussian filter sigma used for pre-processing.  If scalar, the same value is applied in all dimensions.
     maxima_method : str, either 'region_max' or 'local_max'
         Method used in determining maxima.  'region_max' runs slower as it takes whole object
         into account.  See `mahotas.regmax`.
@@ -27,8 +30,6 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, water
         Structuring element to define a local region during maxima finding.
     watershed_connectivity : scalar or boolean array with same dims as `data`
         Structuring element to define neighors during watershed.
-    depth : int or sequence of ints with size `data.ndim`
-        Number of pixels each parallel block should share with its neighbors when applying shifts.
     """
     allowed_methods = ('region_max', 'local_max')
     if maxima_method not in allowed_methods:
@@ -50,16 +51,16 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, water
     if isinstance(watershed_connectivity, list):
         watershed_connectivity = np.asarray(watershed_connectivity)
 
-    segments = utils.map_overlap_multi2(segment_chunk,
-                                        data_arr,
-                                        mask_arr,
-                                        depth,
-                                        boundary='reflect',
-                                        maxima_method=maxima_method,
-                                        maxima_footprint=maxima_footprint,
-                                        watershed_metric=watershed_metric,
-                                        watershed_connectivity=watershed_connectivity,
-                                        dtype=np.int)
+    segments = da.map_blocks(segment_chunk,
+                             data_arr,
+                             mask_arr,
+                             dtype=np.int,
+                             segment_filter_size=segment_filter_size,
+                             segment_gaussian_sigma=segment_gaussian_sigma,
+                             maxima_method=maxima_method,
+                             maxima_footprint=maxima_footprint,
+                             watershed_metric=watershed_metric,
+                             watershed_connectivity=watershed_connectivity)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
@@ -67,10 +68,11 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, water
             segments.attrs['processing'] = []
         segments.attrs['processing'].append({
             'name': 'segment',
+            'segment_filter_size': segment_filter_size,
+            'segment_gaussian_sigma': segment_gaussian_sigma,
             'maxima_method': maxima_method,
             'maxima_footprint': np.array(maxima_footprint).tolist(),
             'watershed_connectivity': np.array(watershed_connectivity).tolist(),
-            'depth': depth
         })
     if isinstance(data, np.ndarray):
         segments = segments.compute()
@@ -79,21 +81,19 @@ def segment(data, mask, maxima_method, maxima_footprint, watershed_metric, water
 
 def segment_chunk(chunk,
                   mask,
+                  segment_filter_size,
+                  segment_gaussian_sigma,
                   maxima_method,
                   maxima_footprint,
                   watershed_metric,
                   watershed_connectivity,
                   block_info=None):
     """Run watershed algorithm within mask after finding local maxima."""
-    # TODO: Make these parameters
-    filter_size = 1
-    gaussian_sigma = None
+    if segment_filter_size:
+        chunk = ndimage.median_filter(chunk, size=segment_filter_size)
 
-    if filter_size is not None:
-        chunk = ndimage.median_filter(chunk, size=filter_size)
-
-    if gaussian_sigma is not None:
-        chunk = ndimage.gaussian_filter(chunk, sigma=gaussian_sigma)
+    if segment_gaussian_sigma:
+        chunk = ndimage.gaussian_filter(chunk, sigma=segment_gaussian_sigma)
 
     if maxima_method == 'region_max':
         # Mahotas is slow since it is not fully local, and it is calculating outside of the mask.
@@ -119,13 +119,13 @@ def segment_chunk(chunk,
     if watershed_metric == 'distance':
         metric = ndimage.distance_transform_edt(mask)
     elif watershed_metric == 'data':
-        metric = -chunk
+        metric = chunk
 
     segments = np.zeros_like(labelled_maxima, dtype=np.int64)
 
     object_slices = ndimage.find_objects(mask)
     for oslice in object_slices:
-        shed = segmentation.watershed(metric[oslice],
+        shed = segmentation.watershed(-metric[oslice],
                                       markers=labelled_maxima[oslice],
                                       connectivity=watershed_connectivity,
                                       mask=mask[oslice])

@@ -239,6 +239,8 @@ def get_schema(prefix, processing_dir, viz_dir):
             definition = """
             nucleus_segment_params_name: varchar(256)
             ---
+            segment_filter_size = NULL: blob
+            segment_gaussian_sigma = NULL: blob
             maxima_method: varchar(256)
             maxima_footprint: blob
             watershed_connectivity: blob

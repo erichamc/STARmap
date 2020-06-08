@@ -51,14 +51,15 @@ def test_watershed(image, touching, max_method, metric, expected1, expected2):
         mask[2:7, 2:7, 2:7] = True
         mask[9:14, 9:14, 9:14] = True
 
+    filter_size = 0
+    gaussian_size = 0
     footprint = np.ones([5, 5, 5])
     connectivity = 4
 
-    for depth in [0, 2]:
-        result = segmentation.segment(image, mask, max_method, footprint, metric, connectivity, depth=depth)
-        assert np.max(result) == 2, 'depth=%s' % depth
-        assert np.count_nonzero(result == 1) == expected1, 'depth=%s' % depth
-        assert np.count_nonzero(result == 2) == expected2, 'depth=%s' % depth
+    result = segmentation.segment(image, mask, filter_size, gaussian_size, max_method, footprint, metric, connectivity)
+    assert np.max(result) == 2
+    assert np.count_nonzero(result == 1) == expected1
+    assert np.count_nonzero(result == 2) == expected2
 
 
 def test_constant_dilation_no_dilation():
