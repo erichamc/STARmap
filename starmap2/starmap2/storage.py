@@ -78,7 +78,10 @@ def write_array(obj, path, overwrite=False, chunks=None):
     # - Remove encoding from variables (next code line)
     obj.encoding = {}
 
-    return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
+    try:
+        return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
+    except ValueError as err:
+        raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path) from err
 
 
 def write_df_all(objs, path, overwrite=False):
