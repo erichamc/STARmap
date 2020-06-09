@@ -46,7 +46,6 @@ gateway:
 
   extraConfig: |
     from dask_gateway_server.options import Options, Bool, Integer, Float
-
     def options_handler(options):
         opts = {
             "worker_cores": options.worker_cores,
@@ -59,13 +58,23 @@ gateway:
                 "env": [{
                     "name": "SQS_URL",
                     "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
-                  }, {
+                }, {
                     "name": "AWS_ACCESS_KEY_ID",
-                    "valueFrom": {"secretKeyRef": {"name": "aws-secrets", "key": "AWS_ACCESS_KEY_ID"}}
-                  }, {
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "aws-secrets",
+                            "key": "AWS_ACCESS_KEY_ID"
+                        }
+                    }
+                }, {
                     "name": "AWS_SECRET_ACCESS_KEY",
-                    "valueFrom": {"secretKeyRef": {"name": "aws-secrets", "key": "AWS_SECRET_ACCESS_KEY"}}
-                  }]
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "aws-secrets",
+                            "key": "AWS_SECRET_ACCESS_KEY"
+                        }
+                    }
+                }]
             },
             "worker_extra_pod_config": {
                 "tolerations": [{
@@ -79,7 +88,9 @@ gateway:
                     "emptyDir": {}
                 }, {
                     "name": "aws-secrets",
-                    "secret": {"secretName": "aws-secrets"}
+                    "secret": {
+                        "secretName": "aws-secrets"
+                    }
                 }]
             }
         }
@@ -104,7 +115,9 @@ gateway:
                     "requiredDuringSchedulingIgnoredDuringExecution": {
                         "nodeSelectorTerms": [{
                             "matchExpressions": [{
-                                "key": "starmap.org/node-purpose", "operator": "In", "values": ["stitch"]
+                                "key": "starmap.org/node-purpose",
+                                "operator": "In",
+                                "values": ["stitch"]
                             }]
                         }]
                     }
