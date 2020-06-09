@@ -192,7 +192,8 @@ def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
                                       compute=False,
                                       compress=False)  # Compression is not single-threaded
 
-    if 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ:
+    # The underlying taskqueue library requires AWS credentials.
+    if 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ and 'SQS_URL' in os.environ:
         task_downsample = dask.delayed(downsample_cloud_volume)(cv_path, dep_task=task_cloudvolume)
         tasks.append(task_downsample)
     else:
@@ -204,15 +205,18 @@ def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
 def downsample_cloud_volume(cloudpath, num_mips=4, **kwargs):  # pylint: disable=unused-argument
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
+    The following environmental variables must be set:
+      SQS_URL: AWS SWS Queue that hold downsampling work
+      AWS_ACCESS_KEY_ID: AWS Key to authenticate with SQS_URL
+      AWS_SECRET_ACCESS_KEY: AWS Secret to authenticate with SQS_URL
+
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the data in the cloudvolume.
     """
-    # The underlying taskqueue library requires AWS credentials.
-    if 'SQS_URL' in os.environ and 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ:
-        queue_url = os.environ['SQS_URL']
-        with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-            tq_tasks = task_creation.create_downsampling_tasks(cloudpath, num_mips=num_mips)
-            queue.insert_all(tq_tasks)
+    queue_url = os.environ['SQS_URL']
+    with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
+        tq_tasks = task_creation.create_downsampling_tasks(cloudpath, num_mips=num_mips)
+        queue.insert_all(tq_tasks)
 
 
 def to_cloudvolume(arr,
