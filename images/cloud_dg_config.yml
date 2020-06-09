@@ -84,14 +84,13 @@ gateway:
             }
         }
 
-        if not options.nanny:
+        if options.stitcher:
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
 
-        if options.stitcher:
             if "resources" not in opts["worker_extra_container_config"]:
                 opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
-            opts["worker_extra_container_config"]["resources"]["limits"]["cpu"] = options.stitcher_reserved_cores
-            opts["worker_extra_container_config"]["resources"]["requests"]["cpu"] = options.stitcher_reserved_cores
+            opts["worker_extra_container_config"]["resources"]["limits"]["cpu"] = 14
+            opts["worker_extra_container_config"]["resources"]["requests"]["cpu"] = 14
 
             opts["worker_extra_pod_config"]["tolerations"].append({
                 "key": "starmap.org/role",
@@ -99,6 +98,18 @@ gateway:
                 "value": "stitcher",
                 "effect": "NoSchedule"
             })
+
+            opts["worker_extra_pod_config"]["affinity"] = {
+                "nodeAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [{
+                            "matchExpressions": [{
+                                "key": "starmap.org/node-purpose", "operator": "In", "values": ["stitch"]
+                            }]
+                        }]
+                    }
+                }
+            }
 
         if options.num_gpus > 0:
             if "resources" not in opts["worker_extra_container_config"]:
@@ -112,8 +123,6 @@ gateway:
         Integer("worker_cores", default=6, min=1, max=15, label="Worker Cores (1-15)"),
         Integer("worker_memory", default=48, min=1, max=96, label="Worker Memory (1-96 GiB)"),
         Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs (0-1)"),
-        Bool("nanny", default=True, label="Use dask nanny (i.e., turn off for stitching)"),
         Bool("stitcher", default=False, label="Run on special stitcher node pool"),
-        Integer("stitcher_reserved_cores", default=14, min=1, max=15, label="Stitcher Reserved Cores (1-15), used only if stitcher=True"),
         handler=options_handler,
     )

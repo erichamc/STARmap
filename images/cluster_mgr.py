@@ -208,6 +208,9 @@ def create_stitcher_pool(name):
             }],
             'preemptible': True,
             'taints': taints,
+            'labels': {
+                'starmap.org/node-purpose': 'stitch',
+            },
         },
         'autoscaling': {
             'enabled': True,
