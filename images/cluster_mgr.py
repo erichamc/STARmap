@@ -200,8 +200,8 @@ def create_stitcher_pool(name):
         'config': {
             'machine_type': 'n1-highmem-16',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 2000,
-            'disk_type': 'pd-ssd',
+            'disk_size_gb': 50,
+            'local_ssd_count': 2,
             'accelerators': [{
                 'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-p100'

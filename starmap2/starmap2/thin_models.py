@@ -73,6 +73,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             tiff_shape = NULL: blob
             num_threads = NULL: int
             worker_tmp = NULL: varchar(2048)
+            tiff_tmp = NULL: varchar(2048)
             trim_x = NULL: blob
             trim_y = NULL: blob
             trim_z = NULL: blob

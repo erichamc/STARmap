@@ -122,7 +122,8 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                      stitch_channel=stitch_chn,
                                      debug=DEBUG,
                                      force_remote=force_remote,
-                                     worker_tmp=str(tmp_path),
+                                     worker_tmp=str(tmp_path / 'worker'),
+                                     tiff_tmp=str(tmp_path / 'tiff'),
                                      use_gpu=use_gpu)
     dask.compute(result, scheduler='threads')
 
