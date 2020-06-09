@@ -1,6 +1,9 @@
 """Module to create an manage dask clusers."""
 import os
+
 import dask_gateway
+import distributed
+
 from starmap2 import shared_models
 
 default_clusters = {
@@ -40,7 +43,6 @@ class ClusterManager:
             _, models = shared_models.get_schema_from_env()
         self.models = models
         self.gateway = dask_gateway.Gateway(gateway_address)
-        self.check()
 
     def list_clusters(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
@@ -50,6 +52,10 @@ class ClusterManager:
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
         cluster_id = query.fetch1('cluster_id')
         return self.gateway.connect(cluster_id)
+
+    def get_client(self, name):
+        cluster = self.get_cluster(name)
+        return distributed.Client(cluster)
 
     def create_clusters(self, name_to_params_dct):
         clusters = []
