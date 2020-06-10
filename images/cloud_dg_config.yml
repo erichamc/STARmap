@@ -85,12 +85,12 @@ gateway:
                 }],
                 "volumes": [{
                     "name": "workdir",
-                    "hostPath": {
-                        "path": "/mnt/disks/ssd0"
-                    }
-                }, {
-                    "name": "workdir1",
                     "emptyDir": {}
+                }, {
+                    "name": "aws-secrets",
+                    "secret": {
+                        "secretName": "aws-secrets"
+                    }
                 }]
             }
         }
