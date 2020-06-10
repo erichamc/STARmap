@@ -252,7 +252,7 @@ class Stitcher:
         task = storage.write_array(arr, self.processed_dir, self.overwrite)
 
         logger.info('Writing out stitched tiff stacks to zarr array')
-        return dask.compute(task, scheduler='processes', num_workers=2)
+        return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
 
 
 class LocalStitcher(Stitcher):
