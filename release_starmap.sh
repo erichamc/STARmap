@@ -10,7 +10,7 @@ export VERSION_STARMAP=$(<version_starmap.txt)
 
 echo "Creating starmap containers at commit=${COMMIT}, using dask_gpu containers ${VERSION_DASK_GPU}"
 
-docker-compose -f docker-compose.starmap.yml build starmap_worker starmap_notebook
+docker-compose -f docker-compose.starmap.yml build --parallel starmap_worker starmap_notebook
 
 echo "Tagging starmap containers with ${VERSION_STARMAP}"
 
