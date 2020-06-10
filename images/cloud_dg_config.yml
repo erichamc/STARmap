@@ -105,6 +105,21 @@ gateway:
             }
         }
 
+        if options.io_label:
+            opts["worker_extra_pod_config"]["affinity"] = {
+                "nodeAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [{
+                            "matchExpressions": [{
+                                "key": "starmap.org/node-purpose",
+                                "operator": "In",
+                                "values": ["io"]
+                            }]
+                        }]
+                    }
+                }
+            }
+
         if options.stitcher:
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
 
@@ -147,5 +162,6 @@ gateway:
         Integer("worker_memory", default=48, min=1, max=96, label="Worker Memory (1-96 GiB)"),
         Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs (0-1)"),
         Bool("stitcher", default=False, label="Run on special stitcher node pool"),
+        Bool("io_label", default=False, label="Affinity for dedicate I/O nodes"),
         handler=options_handler,
     )

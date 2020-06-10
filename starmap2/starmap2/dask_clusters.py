@@ -18,6 +18,11 @@ default_clusters = {
         worker_cores=5,
         worker_memory=45,
     ),
+    'io': dict(
+        worker_cores=1,
+        worker_memory=12,
+        io_label=True,
+    ),
     'cpu-1': dict(
         worker_cores=1,
         worker_memory=6,

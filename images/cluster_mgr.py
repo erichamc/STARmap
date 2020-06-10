@@ -11,12 +11,13 @@ USER_SMALL = 'user_small'
 USER_LARGE = 'user_large'
 USER_LARGE_GPU = 'user_large_gpu'
 DASK_WORKER = 'worker'
+DASK_WORKER_IO = 'worker_io'
 DASK_WORKER_GPU = 'worker_gpu'
 DASK_WORKER_STITCH = 'worker_stitch'
 DOWNSAMPLE = 'downsample'
 POOLS = [
-    MANAGER, MANAGER_LARGE, USER_SMALL, USER_LARGE, USER_LARGE_GPU, DASK_WORKER, DASK_WORKER_GPU, DASK_WORKER_STITCH,
-    DOWNSAMPLE
+    MANAGER, MANAGER_LARGE, USER_SMALL, USER_LARGE, USER_LARGE_GPU, DASK_WORKER, DASK_WORKER_IO, DASK_WORKER_GPU,
+    DASK_WORKER_STITCH, DOWNSAMPLE
 ]
 NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
                     'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
@@ -41,9 +42,11 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if USER_LARGE in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2))
     if DASK_WORKER in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool'))
+        pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32'))
     if DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', accelerators=True))
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-32', accelerators=True))
+    if DASK_WORKER_IO in pools:
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-2', purpose='io', accelerators=True))
     if DASK_WORKER_STITCH in pools:
         pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
     if DOWNSAMPLE in pools:
@@ -155,12 +158,12 @@ def create_user_pool(name, machine_type, accelerators=0):
     return spec
 
 
-def create_worker_pool(name, accelerators=False):
+def create_worker_pool(name, machine_type, purpose=None, accelerators=False):
     spec = {
         'name': name,
         'initial_node_count': 0,
         'config': {
-            'machine_type': 'n1-highmem-32',
+            'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 200,
             'preemptible': True,
@@ -176,6 +179,12 @@ def create_worker_pool(name, accelerators=False):
             'max_node_count': 10,
         },
     }
+
+    if purpose:
+        spec['config']['labels'] = {
+            'starmap.org/node-purpose': purpose,
+        }
+
     if accelerators:
         spec['config']['accelerators'] = [{
             'accelerator_count': 2,
