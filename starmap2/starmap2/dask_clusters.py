@@ -20,7 +20,7 @@ default_clusters = {
     ),
     'io': dict(
         worker_cores=1,
-        worker_memory=12,
+        worker_memory=10,
         io_label=True,
     ),
     'cpu-1': dict(
