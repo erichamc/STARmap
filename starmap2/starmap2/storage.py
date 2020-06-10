@@ -99,7 +99,10 @@ def read_array(path, name='image'):
     obj_path = io.join(path, name)
     if io.is_gcs(obj_path):
         obj_path = io.gcs().get_mapper(obj_path)
-    obj = xr.open_zarr(obj_path)
+    try:
+        obj = xr.open_zarr(obj_path)
+    except ValueError as err:
+        raise ValueError('Failed attempt to read data array from zarr at path: %s' % obj_path) from err
     obj = obj[name]
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
     if 'volume' in obj.dims:
