@@ -54,9 +54,6 @@ gateway:
                 "volumeMounts": [{
                     "mountPath": "/workdir",
                     "name": "workdir"
-                }, {
-                    "mountPath": "/workdir1",
-                    "name": "workdir1"
                 }],
                 "env": [{
                     "name": "SQS_URL",
@@ -93,14 +90,7 @@ gateway:
                     }
                 }, {
                     "name": "workdir1",
-                    "hostPath": {
-                        "path": "/mnt/disks/ssd1"
-                    }
-                }, {
-                    "name": "aws-secrets",
-                    "secret": {
-                        "secretName": "aws-secrets"
-                    }
+                    "emptyDir": {}
                 }]
             }
         }

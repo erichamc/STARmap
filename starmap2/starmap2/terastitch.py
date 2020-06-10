@@ -31,7 +31,6 @@ def stitch_round(raw_data_prefix,
                  debug=False,
                  force_remote=False,
                  worker_tmp=None,
-                 tiff_tmp=None,
                  overwrite=False,
                  use_gpu=False):
     """Stitch fov tiles for all rounds of a dataset.
@@ -64,10 +63,7 @@ def stitch_round(raw_data_prefix,
     force_remote : bool
         Force the remote pathway to run, even locally (i.e. gsutil data to/from worker tmpdir)
     worker_tmp : str
-        If data is remote or force_remote is True, where to write raw data on worker.  Parameter is passed
-        in calls to tempfile module, which interprets None as a /tmp.
-    tiff_tmp : str
-        If data is remote or force_remote is True, where to write tiff data on worker.  Parameter is passed
+        If data is remote or force_remote is True, where to write data on worker.  Parameter is passed
         in calls to tempfile module, which interprets None as a /tmp.
     overwrite : bool
         Whether to overwrite existing stitched data
@@ -85,10 +81,10 @@ def stitch_round(raw_data_prefix,
 
     if force_remote or not io.is_local(raw_data_prefix):
         stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                  worker_tmp, tiff_tmp, overwrite, use_gpu)
+                                  worker_tmp, overwrite, use_gpu)
     else:
         stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                 worker_tmp, tiff_tmp, overwrite, use_gpu)
+                                 worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch(rnd, encoding, stitch_channel)
 
@@ -96,7 +92,7 @@ def stitch_round(raw_data_prefix,
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
     def __init__(self, raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug, worker_tmp,
-                 tiff_tmp, overwrite, use_gpu):
+                 overwrite, use_gpu):
         self.raw_data_prefix = raw_data_prefix
         self.processed_dir = processed_dir
         self.threshold = threshold
@@ -105,7 +101,6 @@ class Stitcher:
         self.chunks = chunks
         self.debug = debug
         self.worker_tmp = worker_tmp
-        self.tiff_tmp = tiff_tmp
         self.overwrite = overwrite
         self.use_gpu = use_gpu
 
@@ -257,7 +252,7 @@ class Stitcher:
         task = storage.write_array(arr, self.processed_dir, self.overwrite)
 
         logger.info('Writing out stitched tiff stacks to zarr array')
-        return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
+        return dask.compute(task, scheduler='processes', num_workers=2)
 
 
 class LocalStitcher(Stitcher):
@@ -282,24 +277,23 @@ class RemoteStitcher(Stitcher):
             raise RuntimeError('Files missing: %s' % pattern_raw_ims)
 
         with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
-            with dir_context(basedir=self.tiff_tmp, cleanup=not self.debug) as tiffdir:
-                # Copy data files locally.
-                dirname_dataset = io.join(workdir, 'data')
-                dirname_stitched_solve = io.join(workdir, 'stitched_solve')
-                dirname_stitched_tiff = io.join(tiffdir, 'stitched_tiff')
+            # Copy data files locally.
+            dirname_dataset = io.join(workdir, 'data')
+            dirname_stitched_solve = io.join(workdir, 'stitched_solve')
+            dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
-                io.makedirs(dirname_dataset)
-                cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
+            io.makedirs(dirname_dataset)
+            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
 
-                data_prefix = io.join(dirname_dataset, round_prefix)
-                result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
-                                            stitch_chn)
+            data_prefix = io.join(dirname_dataset, round_prefix)
+            result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
+                                        stitch_chn)
 
-                # Copy XML solution files (including intermediate results)  to remote destination.
-                dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
-                glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
-                io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-                cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
+            # Copy XML solution files (including intermediate results)  to remote destination.
+            dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
+            glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
+            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
+            cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
 
         return result
 
