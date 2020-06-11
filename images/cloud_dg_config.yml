@@ -51,6 +51,10 @@ gateway:
             "worker_cores": options.worker_cores,
             "worker_memory": int(options.worker_memory * 2**30),
             "worker_extra_container_config": {
+                "resources": {
+                    "limits": {"cpu": options.reserved_cords }
+                    "requests": {"cpu": options.reserved_cords }
+                }
                 "volumeMounts": [{
                     "mountPath": "/workdir",
                     "name": "workdir"
@@ -113,8 +117,6 @@ gateway:
         if options.stitcher:
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
 
-            if "resources" not in opts["worker_extra_container_config"]:
-                opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
             opts["worker_extra_container_config"]["resources"]["limits"]["cpu"] = 14
             opts["worker_extra_container_config"]["resources"]["requests"]["cpu"] = 14
 
@@ -149,6 +151,7 @@ gateway:
 
     c.Backend.cluster_options = Options(
         Integer("worker_cores", default=6, min=1, max=15, label="Worker Cores (1-15)"),
+        Float("reserved_cores", default=6, min=1, max=15, label="Reserved Cores (1-15) -- ignored for stitcher"),
         Integer("worker_memory", default=48, min=1, max=96, label="Worker Memory (1-96 GiB)"),
         Integer("num_gpus", default=0, min=0, max=1, label="Worker GPUs (0-1)"),
         Bool("stitcher", default=False, label="Run on special stitcher node pool"),
