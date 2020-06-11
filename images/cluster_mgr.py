@@ -42,13 +42,14 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if USER_LARGE in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2))
     if DASK_WORKER in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32'))
+        pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
     if DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-32', accelerators=True))
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-32', accelerators=True,
+                                               max_count=20))
     if DASK_WORKER_IO in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-io', 'n1-highmem-2', purpose='io'))
+        pool_configs.append(create_worker_pool('dask-worker-pool-io', 'n1-highmem-2', purpose='io', max_count=500))
     if DASK_WORKER_STITCH in pools:
-        pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
+        pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch-a'))
     if DOWNSAMPLE in pools:
         pool_configs.append(create_downsample_pool('downsample'))
 
@@ -158,7 +159,7 @@ def create_user_pool(name, machine_type, accelerators=0):
     return spec
 
 
-def create_worker_pool(name, machine_type, purpose=None, accelerators=False):
+def create_worker_pool(name, machine_type, purpose=None, accelerators=False, max_count=10):
     spec = {
         'name': name,
         'initial_node_count': 0,
@@ -176,7 +177,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=False):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 10,
+            'max_node_count': max_count,
         },
     }
 
@@ -224,7 +225,7 @@ def create_stitcher_pool(name):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 10,
+            'max_node_count': 50,
         },
     }
 
