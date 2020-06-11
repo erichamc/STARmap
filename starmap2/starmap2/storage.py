@@ -217,11 +217,13 @@ def _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=None):
         cv_path = path
 
     resolution = arr.attrs['resolution']
+    processing = arr.attrs['processing']
     return to_cloudvolume(arr.data.T,
                           cv_path,
                           resolution=np.flip(resolution),
                           layer_type=layer_type,
                           compute=False,
+                          processing=processing,
                           compress=compress)
 
 
@@ -250,6 +252,7 @@ def to_cloudvolume(arr,
                    encoding='raw',
                    compute=True,
                    return_stored=False,
+                   processing=None,
                    **kwargs):
     if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
         raise ValueError('Attempt to save array to cloudvolume with irregular '
@@ -284,7 +287,11 @@ def to_cloudvolume(arr,
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
     vol.commit_info()  # pylint: disable=no-member
-    vol.provenance.processing = [{'method': 'starmap2.storage.to_cloudvolume'}]  # pylint: disable=no-member
+
+    if not processing:
+        processing = []
+    processing.append([{'method': 'starmap2.storage.to_cloudvolume'}])
+    vol.provenance.processing = processing  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
 
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
