@@ -1,12 +1,15 @@
 # https://github.com/seung-lab/igneous/blob/fd1769b930a7db87f0c4fdffc409ea9645e116d5/deployment.yaml
 
-apiVersion: extensions/v1beta1
+apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: downsample
   namespace: downsample
 spec:
   replicas: 1
+  selector:
+    matchLabels:
+      app: igneous
   template:
     metadata:
       labels:
