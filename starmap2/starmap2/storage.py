@@ -176,7 +176,7 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
         # TODO: Get rid of this substitution hack
         arr = arr.chunk({'channel': -1, 'z': 128, 'y': 512, 'x': 512})
         path_cv_processing = path_cv.replace('gs://starmap-share/', 'gs://starmap-processing/')
-        task_write = _write_cloud_volume_round(arr, path_cv_processing, layer_type, overwrite)
+        task_write = _write_cloud_volume_round(arr, path_cv_processing, layer_type, overwrite, compress=False)
         task_transfer = transfer(path_cv_processing, path_cv, task_write, overwrite)
         tasks.append(task_transfer)
     return tasks
