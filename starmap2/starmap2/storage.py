@@ -166,7 +166,7 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
         if layer_type == 'image':
             tasks.append(write_stats(arr, path, overwrite))
         arr = arr.chunk({'channel': -1, 'z': 16, 'y': 128, 'x': 128})
-        task_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
+        task_write = _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=False)
         tasks.append(task_write)
     else:
         # TODO: Get rid of this substitution hack
@@ -175,7 +175,7 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
             tasks.append(write_stats(arr, path, overwrite))
         arr = arr.chunk({'channel': -1, 'z': 128, 'y': 512, 'x': 512})
         task_write = _write_cloud_volume_round(arr, path_orig, layer_type, overwrite)
-        task_transfer = transfer(path_orig, path, task_write)
+        task_transfer = transfer(path_orig, path, task_write, overwrite)
         tasks.append(task_transfer)
     return tasks
 
@@ -190,22 +190,24 @@ def write_stats(arr, path, overwrite):
     return [task_hist, task_bins]
 
 
-def transfer(src, dst, dep_task):
+def transfer(src, dst, dep_task, overwrite):
     # The underlying taskqueue library requires AWS credentials and the SQS queue to save tasks to.
     if 'AWS_ACCESS_KEY_ID' not in os.environ or 'AWS_SECRET_ACCESS_KEY' not in os.environ or 'SQS_URL' not in os.environ:
         raise ValueError('CloudVolume on cloud is missing transfer credentials')
+    if overwrite and io.exists(dst):
+        io.rmtree(dst, ignore_errors=False)
+    io.makedirs(dst)
+    # Note that the default is to write compressed data
     return dask.delayed(transfer_cloud_volume)(src, dst, dep_task=dep_task)
 
 
-def _write_cloud_volume_round(arr, path, layer_type, overwrite):
+# compress=None means default compression of (gzip)
+def _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=None):
     assert arr.dims == ('channel', 'z', 'y', 'x')
 
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
-
-    # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
-    # is expressed easier in that paradigm.
 
     if io.is_local(path):
         cv_path = 'file://' + path
@@ -218,7 +220,7 @@ def _write_cloud_volume_round(arr, path, layer_type, overwrite):
                           resolution=np.flip(resolution),
                           layer_type=layer_type,
                           compute=False,
-                          compress=True)
+                          compress=compress)
 
 
 def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
