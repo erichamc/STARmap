@@ -209,7 +209,7 @@ def create_stitcher_pool(name):
         'config': {
             'machine_type': 'n1-highmem-16',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 2000,
+            'disk_size_gb': 1500,
             'disk_type': 'pd-ssd',
             'accelerators': [{
                 'accelerator_count': 1,
