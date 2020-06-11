@@ -23,7 +23,6 @@ import xarray as xr
 from starmap2 import io
 
 DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
-DEFAULT_CV_CHUNKS = {'channel': -1, 'z': 16, 'y': 256, 'x': 256}  # Finer chunking for fast browser loading
 
 
 class StorageError(Exception):
@@ -130,10 +129,7 @@ def read_psfs(path):
     return xr.open_zarr(path)[DATA_NAME]
 
 
-def write_cloud_volume(data, path, layer_type, chunks=None, overwrite=False):
-    if chunks is None:
-        chunks = DEFAULT_CV_CHUNKS
-
+def write_cloud_volume(data, path, layer_type, overwrite=False):
     if layer_type == 'segmentation':  # No bool or int64 segmentation layers
         # astype removes attributes!
         # https://github.com/pydata/xarray/pull/2070
@@ -158,28 +154,50 @@ def write_cloud_volume(data, path, layer_type, chunks=None, overwrite=False):
     for rnd in np.unique(data.coords['round']):
         path_rnd = io.join(path, f'{rnd}')
         counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round(counts, path_rnd, layer_type, chunks, overwrite))
+        tasks.append(_write_cloud_volume_round_and_share(counts, path_rnd, layer_type, overwrite))
     return tasks
 
 
-def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
+def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
+    # TODO: Get rid of this substitution hack
+    tasks = []
+
+    if io.is_local(path):
+        if layer_type == 'image':
+            tasks.append(write_stats(arr, path, overwrite))
+        arr = arr.chunk({'channel': -1, 'z': 16, 'y': 128, 'x': 128})
+        tasks_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
+    else:
+        # TODO: Get rid of this substitution hack
+        path_share = path.replace('gs://starmap-processing/', 'gs://starmap-share/')
+        if layer_type == 'image':
+            tasks.append(write_stats(arr, path_share, overwrite))
+        arr = arr.chunk({'channel': -1, 'z': 128, 'y': 512, 'x': 512})
+        tasks_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
+        tasks.append(transfer(path, path_share, tasks_write))
+
+
+def write_stats(arr, path, overwrite):
+    if arr.dtype not in [np.uint16, np.int16]:
+        raise ValueError('Not implemented for dtype %s' % arr.dtype)
+    bins = list(range(65536 + 1))  # +1 for upper edge of bin
+    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
+    task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), overwrite=overwrite, compute=False)
+    task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), overwrite=overwrite, compute=False)
+    return [task_hist, task_bins]
+
+
+def transfer(src, dst, dep_task):
+    # The underlying taskqueue library requires AWS credentials and the SQS queue to save tasks to.
+    if 'AWS_ACCESS_KEY_ID' not in os.environ or 'AWS_SECRET_ACCESS_KEY' not in os.environ or 'SQS_URL' not in os.environ:
+        raise ValueError('CloudVolume on cloud is missing transfer credentials')
+    return dask.delayed(transfer_cloud_volume)(src, dst, dep_task=dep_task)
+
+
+def _write_cloud_volume_round(arr, path, layer_type, overwrite):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
-    resolution = arr.attrs['resolution']
-
-    tasks = []
-
-    if layer_type == 'image':
-        if arr.dtype not in [np.uint16, np.int16]:
-            raise ValueError('Not implemented for dtype %s' % arr.dtype)
-        bins = list(range(65536 + 1))  # +1 for upper edge of bin
-        hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-        task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), compute=False)
-        task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), compute=False)
-        tasks.extend([task_hist, task_bins])
-
-    arr = arr.chunk(chunks)
 
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
     # is expressed easier in that paradigm.
@@ -191,24 +209,16 @@ def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
     else:
         cv_path = path
 
-    task_cloudvolume = to_cloudvolume(arr.T,
-                                      cv_path,
-                                      resolution=np.flip(resolution),
-                                      layer_type=layer_type,
-                                      compute=False,
-                                      compress=False)  # Compression is not single-threaded
-
-    # The underlying taskqueue library requires AWS credentials.
-    if 'AWS_ACCESS_KEY_ID' in os.environ and 'AWS_SECRET_ACCESS_KEY' in os.environ and 'SQS_URL' in os.environ:
-        task_downsample = dask.delayed(downsample_cloud_volume)(cv_path, dep_task=task_cloudvolume)
-        tasks.append(task_downsample)
-    else:
-        tasks.append(task_cloudvolume)
-
-    return tasks
+    resolution = arr.attrs['resolution']
+    return to_cloudvolume(arr.T,
+                          cv_path,
+                          resolution=np.flip(resolution),
+                          layer_type=layer_type,
+                          compute=False,
+                          compress=True)
 
 
-def downsample_cloud_volume(cloudpath, num_mips=4, **kwargs):  # pylint: disable=unused-argument
+def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
     The following environmental variables must be set:
@@ -221,7 +231,7 @@ def downsample_cloud_volume(cloudpath, num_mips=4, **kwargs):  # pylint: disable
     """
     queue_url = os.environ['SQS_URL']
     with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-        tq_tasks = task_creation.create_downsampling_tasks(cloudpath, num_mips=num_mips)
+        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16))
         queue.insert_all(tq_tasks)
 
 
