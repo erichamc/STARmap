@@ -166,15 +166,18 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
         if layer_type == 'image':
             tasks.append(write_stats(arr, path, overwrite))
         arr = arr.chunk({'channel': -1, 'z': 16, 'y': 128, 'x': 128})
-        tasks_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
+        task_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
+        tasks.append(task_write)
     else:
         # TODO: Get rid of this substitution hack
-        path_share = path.replace('gs://starmap-processing/', 'gs://starmap-share/')
+        path_orig = path.replace('gs://starmap-share/', 'gs://starmap-processing/')
         if layer_type == 'image':
-            tasks.append(write_stats(arr, path_share, overwrite))
+            tasks.append(write_stats(arr, path, overwrite))
         arr = arr.chunk({'channel': -1, 'z': 128, 'y': 512, 'x': 512})
-        tasks_write = _write_cloud_volume_round(arr, path, layer_type, overwrite)
-        tasks.append(transfer(path, path_share, tasks_write))
+        task_write = _write_cloud_volume_round(arr, path_orig, layer_type, overwrite)
+        task_transfer = transfer(path_orig, path, task_write)
+        tasks.append(task_transfer)
+    return tasks
 
 
 def write_stats(arr, path, overwrite):
@@ -195,14 +198,14 @@ def transfer(src, dst, dep_task):
 
 
 def _write_cloud_volume_round(arr, path, layer_type, overwrite):
+    assert arr.dims == ('channel', 'z', 'y', 'x')
+
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
     io.makedirs(path)
 
     # Swap into dask arrays now, as the code below, especially around the re-chunking of downscaling
     # is expressed easier in that paradigm.
-    assert arr.dims == ('channel', 'z', 'y', 'x')
-    arr = arr.data  # TODO: Is this necessary?
 
     if io.is_local(path):
         cv_path = 'file://' + path
@@ -210,7 +213,7 @@ def _write_cloud_volume_round(arr, path, layer_type, overwrite):
         cv_path = path
 
     resolution = arr.attrs['resolution']
-    return to_cloudvolume(arr.T,
+    return to_cloudvolume(arr.data.T,
                           cv_path,
                           resolution=np.flip(resolution),
                           layer_type=layer_type,
