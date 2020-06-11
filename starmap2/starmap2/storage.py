@@ -175,8 +175,8 @@ def _write_cloud_volume_round(arr, path, layer_type, chunks, overwrite):
             raise ValueError('Not implemented for dtype %s' % arr.dtype)
         bins = list(range(65536 + 1))  # +1 for upper edge of bin
         hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-        task_hist = hist.to_zarr(io.join(path, 'hist.zarr'), compute=False)
-        task_bins = da.asarray(bins).to_zarr(io.join(path, 'bins.zarr'), compute=False)
+        task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), compute=False)
+        task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), compute=False)
         tasks.extend([task_hist, task_bins])
 
     arr = arr.chunk(chunks)
@@ -271,3 +271,102 @@ def to_cloudvolume(arr,
     vol.commit_provenance()  # pylint: disable=no-member
 
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
+
+
+# Modified version of main library function to avoid the delayed create.
+# https://github.com/dask/dask/blob/c7ee8f74fb47b61725d22c79410c3a514bf17414/dask/array/core.py
+
+unknown_chunk_message = ("\n\n"
+                         "A possible solution: "
+                         "https://docs.dask.org/en/latest/array-chunks.html#unknown-chunks\n"
+                         "Summary: to compute chunks sizes, use\n\n"
+                         "   x.compute_chunk_sizes()  # for Dask Array `x`\n"
+                         "   ddf.to_dask_array(lengths=True)  # for Dask DataFrame `ddf`")
+
+
+def to_zarr(
+    arr,
+    url,
+    component=None,
+    storage_options=None,
+    overwrite=False,
+    compute=True,
+    return_stored=False,
+    **kwargs,
+):
+    """Save array to the zarr storage format
+    See https://zarr.readthedocs.io for details about the format.
+    Parameters
+    ----------
+    arr: dask.array
+        Data to store
+    url: Zarr Array or str or MutableMapping
+        Location of the data. A URL can include a protocol specifier like s3://
+        for remote data. Can also be any MutableMapping instance, which should
+        be serializable if used in multiple processes.
+    component: str or None
+        If the location is a zarr group rather than an array, this is the
+        subcomponent that should be created/over-written.
+    storage_options: dict
+        Any additional parameters for the storage backend (ignored for local
+        paths)
+    overwrite: bool
+        If given array already exists, overwrite=False will cause an error,
+        where overwrite=True will replace the existing data.  Note that this
+        check is done at computation time, not during graph creation.
+    compute, return_stored: see ``store()``
+    kwargs: passed to the ``zarr.create()`` function, e.g., compression options
+    Raises
+    ------
+    ValueError
+        If ``arr`` has unknown chunk sizes, which is not supported by Zarr.
+    See Also
+    --------
+    dask.array.Array.compute_chunk_sizes
+    """
+    import zarr  # pylint: disable=import-outside-toplevel
+
+    if np.isnan(arr.shape).any():
+        raise ValueError("Saving a dask array with unknown chunk sizes is not "
+                         "currently supported by Zarr.%s" % unknown_chunk_message)
+
+    if isinstance(url, zarr.Array):
+        store = url
+        if isinstance(store.store, (dict, zarr.DictStore)) and "distributed" in dask.config.get("scheduler", ""):
+            raise RuntimeError("Cannot store into in memory Zarr Array using " "the Distributed Scheduler.")
+        arr = arr.rechunk(store.chunks)
+        return arr.store(store, lock=False, compute=compute, return_stored=return_stored)
+
+    if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
+        raise ValueError("Attempt to save array to zarr with irregular "
+                         "chunking, please call `arr.rechunk(...)` first.")
+
+    storage_options = storage_options or {}
+
+    if isinstance(url, str):
+        from dask.bytes.core import get_mapper  # pylint: disable=import-outside-toplevel
+
+        mapper = get_mapper(url, **storage_options)
+    else:
+        # assume the object passed is already a mapper
+        mapper = url
+
+    chunks = [c[0] for c in arr.chunks]
+
+    # The zarr.create function has the side-effect of immediately
+    # creating metadata on disk.  This may not be desired,
+    # particularly if compute=False.  The caller may be creating many
+    # arrays on a slow filesystem, with the desire that any I/O be
+    # sharded across workers (not done serially on the originating
+    # machine).  Or the caller may decide later to not to do this
+    # computation, and so nothing should be written to disk.
+    store = zarr.create(
+        shape=arr.shape,
+        chunks=chunks,
+        dtype=arr.dtype,
+        store=mapper,
+        path=component,
+        overwrite=overwrite,
+        **kwargs,
+    )
+    return arr.store(store, lock=False, compute=compute, return_stored=return_stored)
