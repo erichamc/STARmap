@@ -62,14 +62,16 @@ def viewer_state(data_paths, annotations=None, control_type=ControlType.MIN_MAX)
     state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
 
     for idx, (name, path) in enumerate(data_paths):
-        with io.fopen(f'{path}/info', 'r') as info_file:
+        path_cv = io.join(path, 'cv')
+        path_stats = io.join(path, 'stats')
+        with io.fopen(f'{path_cv}/info', 'r') as info_file:
             info = json.load(info_file)
         layer_type = info['type']
         if layer_type == 'image':
-            shader, resolution_xyz = round_details(path, info, control_type)
-            state.layers[name] = ng.ImageLayer(source='precomputed://' + path, shader=shader)
+            shader, resolution_xyz = round_details(path_stats, info, control_type)
+            state.layers[name] = ng.ImageLayer(source='precomputed://' + path_cv, shader=shader)
         elif layer_type == 'segmentation':
-            state.layers[name] = ng.SegmentationLayer(source='precomputed://' + path)
+            state.layers[name] = ng.SegmentationLayer(source='precomputed://' + path_cv)
         else:
             raise ValueError('Unknown layer type: %s' % layer_type)
 

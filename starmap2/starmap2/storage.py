@@ -162,20 +162,22 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
     # TODO: Get rid of this substitution hack
     tasks = []
 
-    if io.is_local(path):
-        if layer_type == 'image':
-            tasks.append(write_stats(arr, path, overwrite))
+    if layer_type == 'image':
+        path_stats = io.join(path, 'stats')
+        tasks.append(write_stats(arr, path_stats, overwrite))
+
+    path_cv = io.join(path, 'cv')
+
+    if io.is_local(path_cv):
         arr = arr.chunk({'channel': -1, 'z': 16, 'y': 128, 'x': 128})
-        task_write = _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=False)
+        task_write = _write_cloud_volume_round(arr, path_cv, layer_type, overwrite, compress=False)
         tasks.append(task_write)
     else:
         # TODO: Get rid of this substitution hack
-        path_orig = path.replace('gs://starmap-share/', 'gs://starmap-processing/')
-        if layer_type == 'image':
-            tasks.append(write_stats(arr, path, overwrite))
         arr = arr.chunk({'channel': -1, 'z': 128, 'y': 512, 'x': 512})
-        task_write = _write_cloud_volume_round(arr, path_orig, layer_type, overwrite)
-        task_transfer = transfer(path_orig, path, task_write, overwrite)
+        path_cv_processing = path_cv.replace('gs://starmap-share/', 'gs://starmap-processing/')
+        task_write = _write_cloud_volume_round(arr, path_cv_processing, layer_type, overwrite)
+        task_transfer = transfer(path_cv_processing, path_cv, task_write, overwrite)
         tasks.append(task_transfer)
     return tasks
 
