@@ -10,12 +10,14 @@ from starmap2 import shared_models
 default_clusters = {
     'stitch': dict(
         worker_cores=1,
+        reserved_cores=14,
         worker_memory=90,
         num_gpus=1,
         stitcher=True,
     ),
     'cpu': dict(
         worker_cores=5,
+        reserved_cores=5,
         worker_memory=45,
     ),
     'io': dict(
@@ -26,10 +28,12 @@ default_clusters = {
     ),
     'cpu-1': dict(
         worker_cores=1,
+        reserved_cores=1,
         worker_memory=6,
     ),
     'gpu': dict(
         worker_cores=1,
+        reserved_cores=1,
         worker_memory=6,
         num_gpus=1,
     ),
