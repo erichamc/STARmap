@@ -32,10 +32,10 @@ spec:
           imagePullPolicy: Always
           resources:
             requests:
-              cpu: 3
+              cpu: 7.5
               memory: 16.0Gi
             limits:
-              cpu: 3.5
+              cpu: 7.5
               memory: 20.0Gi
           env:
             - name: QUEUE_TYPE

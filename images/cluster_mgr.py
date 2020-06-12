@@ -242,8 +242,8 @@ def create_downsample_pool(name):
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': 'n1-highmem-4',
-            'disk_size_gb': 50,
+            'machine_type': 'n1-standard-8',
+            'disk_size_gb': 10,
             'oauth_scopes': scopes,
             'preemptible': True,
             'taints': taints,
