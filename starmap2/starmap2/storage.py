@@ -289,11 +289,9 @@ def to_cloudvolume(arr,
     vol.commit_info()  # pylint: disable=no-member
 
     if not processing:
-        processing = []
-    processing.append([{'method': 'starmap2.storage.to_cloudvolume'}])
-    vol.provenance.processing = processing  # pylint: disable=no-member
+        vol.provenance.processing.extend(processing)  # pylint: disable=no-member
+    vol.provenance.processing.append({'method': 'starmap2.storage.to_cloudvolume'})  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
-
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
