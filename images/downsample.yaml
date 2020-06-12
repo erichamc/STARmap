@@ -95,4 +95,4 @@ spec:
     name: downsample
   minReplicas: 1
   maxReplicas: 500
-  targetCPUUtilizationPercentage: 80
+  targetCPUUtilizationPercentage: 60
