@@ -32,11 +32,11 @@ spec:
           imagePullPolicy: Always
           resources:
             requests:
-              cpu: 7.5
-              memory: 16.0Gi
+              cpu: 15.5
+              memory: 13G
             limits:
-              cpu: 7.5
-              memory: 20.0Gi
+              cpu: 15.5
+              memory: 13G
           env:
             - name: QUEUE_TYPE
               value: aws

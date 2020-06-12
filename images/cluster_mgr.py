@@ -166,7 +166,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=False, max
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 200,
+            'disk_size_gb': 100,
             'preemptible': True,
             'taints': [{
                 'key': 'k8s.dask.org/dedicated',
@@ -242,7 +242,7 @@ def create_downsample_pool(name):
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': 'n1-standard-8',
+            'machine_type': 'n1-highcpu-32',
             'disk_size_gb': 10,
             'oauth_scopes': scopes,
             'preemptible': True,
