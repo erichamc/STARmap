@@ -187,6 +187,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
                                      'zyxs',
                                      max_shift_zyx=(depth_z, depth_xy, depth_xy),
                                      depth=depth,
+                                     boundary='reflect',
                                      dtype=data.dtype,
                                      align_arrays=False,
                                      concatenate=True)
