@@ -1,10 +1,9 @@
 """Datajoint schema for thick section starmap pipeline."""
 
 import os
-import uuid
 
 import datajoint as dj
-from starmap2 import io
+from starmap2.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -91,7 +90,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class StitchRound(dj.Manual):
+        class StitchRound(dj.Manual, PathTableMixin):
             definition = """
             -> Stitch
             stitch_round: int
@@ -103,12 +102,10 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'stitch_round_path': path})
+                self.insert1({**key, 'stitch_round_path': self.path(key)})
 
         @schema
-        class StitchRoundViz(dj.Manual):
+        class StitchRoundViz(dj.Manual, PathTableMixin):
             definition = """
             -> StitchRound
             ---
@@ -118,9 +115,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'stitch_round_viz_path': path})
+                self.insert1({**key, 'stitch_round_viz_path': self.path(key)})
 
         @schema
         class RegisterParams(dj.Manual):
@@ -134,7 +129,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Register(dj.Manual):
+        class Register(dj.Manual, PathTableMixin):
             definition = """
             -> Stitch
             -> RegisterParams
@@ -152,13 +147,10 @@ def get_schema(prefix, processing_dir, viz_dir):
                 if num_stitch_paths != num_acquisition_paths:
                     raise ThickModelsError(
                         'Cannot run registration until all rounds are stitched!  acquired: %d, stitched: %d')
-
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'register_path': path})
+                self.insert1({**key, 'register_path': self.path(key)})
 
         @schema
-        class RegisterViz(dj.Manual):
+        class RegisterViz(dj.Manual, PathTableMixin):
             definition = """
             -> Register
             ---
@@ -169,9 +161,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'register_viz_path': path})
+                self.insert1({**key, 'register_viz_path': self.path(key)})
 
         @schema
         class DetectVolumeParams(dj.Manual):
@@ -183,7 +173,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class DetectVolume(dj.Manual):
+        class DetectVolume(dj.Manual, PathTableMixin):
             definition = """
             -> Register
             -> DetectVolumeParams
@@ -195,9 +185,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'detect_volume_path': path})
+                self.insert1({**key, 'detect_volume_path': self.path(key)})
 
         @schema
         class NucleusDetectParams(dj.Manual):
@@ -213,7 +201,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class NucleusDetect(dj.Manual):
+        class NucleusDetect(dj.Manual, PathTableMixin):
             definition = """
             -> DetectVolume
             -> NucleusDetectParams
@@ -225,12 +213,10 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'nucleus_detect_path': path})
+                self.insert1({**key, 'nucleus_detect_path': self.path(key)})
 
         @schema
-        class NucleusDetectViz(dj.Manual):
+        class NucleusDetectViz(dj.Manual, PathTableMixin):
             definition = """
             -> NucleusDetect
             ---
@@ -241,9 +227,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'nucleus_detect_viz_path': path})
+                self.insert1({**key, 'nucleus_detect_viz_path': self.path(key)})
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -259,7 +243,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class NucleusSegment(dj.Manual):
+        class NucleusSegment(dj.Manual, PathTableMixin):
             definition = """
             -> NucleusDetect
             -> NucleusSegmentParams
@@ -271,12 +255,10 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'nucleus_segment_path': path})
+                self.insert1({**key, 'nucleus_segment_path': self.path(key)})
 
         @schema
-        class NucleusSegmentViz(dj.Manual):
+        class NucleusSegmentViz(dj.Manual, PathTableMixin):
             definition = """
             -> NucleusSegment
             ---
@@ -287,9 +269,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'nucleus_segment_viz_path': path})
+                self.insert1({**key, 'nucleus_segment_viz_path': self.path(key)})
 
         @schema
         class CellBodySegmentParams(dj.Manual):
@@ -301,7 +281,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class CellBodySegment(dj.Manual):
+        class CellBodySegment(dj.Manual, PathTableMixin):
             definition = """
             -> NucleusSegment
             -> CellBodySegmentParams
@@ -313,12 +293,10 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'cell_body_segment_path': path})
+                self.insert1({**key, 'cell_body_segment_path': self.path(key)})
 
         @schema
-        class CellBodySegmentViz(dj.Manual):
+        class CellBodySegmentViz(dj.Manual, PathTableMixin):
             definition = """
             -> CellBodySegment
             ---
@@ -329,9 +307,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'cell_body_segment_viz_path': path})
+                self.insert1({**key, 'cell_body_segment_viz_path': self.path(key)})
 
         @schema
         class AnalyzeParams(dj.Manual):
@@ -340,7 +316,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Analyze(dj.Manual):
+        class Analyze(dj.Manual, PathTableMixin):
             definition = """
             -> CellBodySegment
             -> AnalyzeParams
@@ -352,9 +328,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'analyze_path': path})
+                self.insert1({**key, 'analyze_path': self.path(key)})
 
         @classmethod
         def add_acquisition(self, name, path, schema):

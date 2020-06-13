@@ -1,11 +1,10 @@
 """Database schema for thin pipline."""
 import os
-import uuid
 
 import datajoint as dj
-dj.config['enable_python_native_blobs'] = True
+from starmap2.models_utils import PathTableMixin
 
-from starmap2 import io
+dj.config['enable_python_native_blobs'] = True
 
 
 class ThinModelsError(Exception):
@@ -90,7 +89,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class StitchRound(dj.Manual):
+        class StitchRound(dj.Manual, PathTableMixin):
             definition = """
             -> Stitch
             stitch_round: int
@@ -102,12 +101,10 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'stitch_round_path': path})
+                self.insert1({**key, 'stitch_round_path': self.path(key)})
 
         @schema
-        class StitchRoundViz(dj.Manual):
+        class StitchRoundViz(dj.Manual, PathTableMixin):
             definition = """
             -> StitchRound
             ---
@@ -117,9 +114,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = viz_dir
 
             def make(self, key):
-                uid = uuid.uuid4().hex
-                path = io.join(self._dir, self.database, self.table_name, uid)
-                self.insert1({**key, 'stitch_round_viz_path': path})
+                self.insert1({**key, 'stitch_round_viz_path': self.path(key)})
 
         @classmethod
         def add_acquisition(self, name, path, schema):
