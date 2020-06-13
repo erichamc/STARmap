@@ -12,6 +12,7 @@ import os
 
 import cloudvolume
 import cloudvolume.dask
+from cloudvolume.lib import Vec
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -240,7 +241,12 @@ def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argumen
     """
     queue_url = os.environ['SQS_URL']
     with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16))
+        tq_tasks = task_creation.create_transfer_tasks(
+            src,
+            dst,
+            chunk_size=(128, 128, 16),
+            shape=Vec(512, 512, 128),
+        )
         queue.insert_all(tq_tasks)
 
 
