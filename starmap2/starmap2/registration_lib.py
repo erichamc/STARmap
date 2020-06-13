@@ -69,6 +69,14 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         shifts = shifts_smoothed.sel(shift=[0, 1, 2])
         data_registered = apply_shifts(data_rnd, shifts, depth_xy, depth_z)
 
+        # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
+        # Otherwise, the code may produce a
+        # NotImplementedError: Can not use auto rechunking with object dtype. We are unable to
+        #                      estimate the size in bytes of object data
+        for name, coord in data_registered.coords.items():
+            if isinstance(coord.data, da.Array):
+                data_registered.coords[name] = data_registered.coords[name].compute(scheduler='synchronous')
+
         shifts_orig_list.append(shifts_orig.expand_dims(round=[rnd]))
         shifts_smooth_list.append(shifts_smoothed.expand_dims(round=[rnd]))
         data_registered_list.append(data_registered.expand_dims(round=[rnd]))
