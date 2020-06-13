@@ -145,8 +145,8 @@ def get_schema(prefix, processing_dir, viz_dir):
                 num_stitch_paths = len(stitch_paths)
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
                 if num_stitch_paths != num_acquisition_paths:
-                    raise ThickModelsError(
-                        'Cannot run registration until all rounds are stitched!  acquired: %d, stitched: %d')
+                    print('Registration setup without all rounds are stitched!  acquired: %d, stitched: %d' %
+                          (num_acquisition_paths, num_stitch_paths))
                 self.insert1({**key, 'register_path': self.path(key)})
 
         @schema
