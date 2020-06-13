@@ -73,7 +73,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         # Otherwise, the code may produce a
         # NotImplementedError: Can not use auto rechunking with object dtype. We are unable to
         #                      estimate the size in bytes of object data
-        for name, coord in data_registered.coords.items():
+        for name, coord in data_registered.coords.items():  # pylint: disable=no-member
             if isinstance(coord.data, da.Array):
                 data_registered.coords[name] = data_registered.coords[name].compute(scheduler='synchronous')
 
