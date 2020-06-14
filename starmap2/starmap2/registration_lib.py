@@ -122,7 +122,7 @@ def calculate_shifts(base, data, upsample_factor=1):
     assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % str(base.dims)
     assert data.dims == ('volume', 'z', 'y', 'x'), 'Data dimensions are %s' % str(data.dims)
     assert base.chunks == data.chunks[1:]
-    data = data.chunk({'volume': 1})
+    data = data.chunk({'volume': 1, 'z': -1})
 
     shifts = da.map_blocks(calculate_shifts_chunk,
                            base.data,
