@@ -154,31 +154,30 @@ class ThickPipeline:
         else:
             viewer.get_url(viewer_url, paths)
 
+    def register_viz_link(self, key, viewer_url=None, path_sub=None, nb_display=False):
+        if viewer_url is None:
+            viewer_url = os.environ['STARMAP_VIEWER']
+        text, paths = self.register_viz_paths(key, path_sub)
+        if nb_display:
+            viewer.nb_display_link(viewer_url, paths, text=text)
+        else:
+            return viewer.get_url(viewer_url, paths)
 
-#     def register_viz_link(self, register_viz_key, viewer_url=None, path_sub=None, nb_display=False):
-#         if viewer_url is None:
-#             viewer_url = os.environ['STARMAP_VIEWER']
-#         text, paths = self.register_viz_paths(register_viz_key, path_sub)
-#         if nb_display:
-#             viewer.nb_display_link(viewer_url, paths, text=text)
-#         else:
-#             return viewer.get_url(viewer_url, paths)
+    def register_viz_paths(self, key, path_sub):
+        register_viz = (self.models.RegisterViz & key).fetch1()
+        text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s' % key
+        paths = []
+        rounds = (self.models.StitchRound & key).fetch('stitch_round', order_by='stitch_round')
+        for rnd in rounds:
+            path = io.join(register_viz['register_viz_path'], str(rnd))
+            key_rnd = {**register_viz, 'stitch_round': rnd}
+            name = '%(acquisition_name)s-R%(stitch_round)s-%(stitch_params_name)s-%(register_params_name)s' % key_rnd
+            if path_sub:
+                for patt, repl in path_sub.items():
+                    path = path.replace(patt, repl)
+            paths.append((name, path))
+        return text, paths
 
-#     def register_viz_paths(self, register_viz_key, path_sub):
-#         register_viz = self.api.register_viz.get(register_viz_key)
-#         register = register_viz.parent
-#         stitch = register.stitch
-#         acquisition = stitch.acquisition
-#         text = '%s-%s-%s' % (acquisition.name, stitch.params.name, register.params.name)
-#         paths = []
-#         for rnd in range(len(acquisition.rounds)):
-#             name = '%s-R%s-%s-%s' % (acquisition.name, rnd, stitch.params.name, register.params.name)
-#             path = io.join(register_viz.path, str(rnd))
-#             if path_sub:
-#                 for patt, repl in path_sub.items():
-#                     path = path.replace(patt, repl)
-#             paths.append((name, path))
-#         return text, paths
 
 #     def segment_viz_link(self, cell_body_segment_viz_key, viewer_url=None, path_sub=None, nb_display=False):
 #         if viewer_url is None:
