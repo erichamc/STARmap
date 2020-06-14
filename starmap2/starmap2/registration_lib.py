@@ -41,78 +41,45 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         shifts_orig: array - see `calculate_shifts` for details on its contents
         shifts_smooth: array - shifts_orig after smoothing spatially across dataset
     """
-    data_registered_list = []
-    shifts_orig_list = []
-    shifts_smooth_list = []
-
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
     data = rechunk(data, 'x', depth_xy)
     data = rechunk(data, 'y', depth_xy)
     data = rechunk(data, 'z', depth_z)
 
-    # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
-    # https://github.com/pydata/xarray/issues/2028
-    data_base = data.sel(round=round_base)
-    data_base = data_base.where(data_base.coords['encoding'] == stain_base, drop=True)
-    data_base = data_base.squeeze('channel')
-    # data_base = data.sel(round=round_base, encoding=stain_base)
+    data_stain_base = data.where(data.coords['encoding'] == stain_base, drop=True)
 
-    # Is there a way to directly get the unique values of round?
-    for rnd in np.unique(data.coords['round'].values):
-        data_rnd = data.sel(round=rnd)
+    rnd_coords = data_stain_base.coords['round']
+    if len(np.unique(rnd_coords)) != len(rnd_coords):
+        raise RegistrationError('Registration stain not found in every round')
 
-        if rnd == round_base:
-            data_registered_list.append(data_rnd.expand_dims(round=[rnd]))
-            continue
+    data_base = data_stain_base.sel(round=round_base).squeeze('channel')
 
-        # See same issue above
-        data_rnd_base = data_rnd.where(data_rnd.coords['encoding'] == stain_base, drop=True)
-        data_rnd_base = data_rnd_base.squeeze('channel')
-        # data_rnd_base = data_rnd.sel(stain=stain_base)
+    shifts_orig = calculate_shifts(data_base, data_stain_base, upsample_factor)
 
-        shifts_orig = calculate_shifts(data_base, data_rnd_base, upsample_factor)
-        smoothing_chunks = {'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'shift': 1}
-        shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
+    # TODO: Setup smoothing to work with z-chunks, too.
+    smoothing_chunks = {'volume_chunk': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': 1}
+    shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
-        # Select the 3-d vector of shifts, dropping the error and diffphase.
-        shifts = shifts_smoothed.sel(shift=[0, 1, 2])
-        data_registered = apply_shifts(data_rnd, shifts, depth_xy, depth_z)
+    shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
+    data_registered = apply_shifts(data, shifts, depth_xy, depth_z)
 
-        # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-        # Otherwise, the code may produce a
-        # NotImplementedError: Can not use auto rechunking with object dtype. We are unable to
-        #                      estimate the size in bytes of object data
-        for name, coord in data_registered.coords.items():  # pylint: disable=no-member
-            if isinstance(coord.data, da.Array):
-                data_registered.coords[name] = data_registered.coords[name].compute(scheduler='synchronous')
+    results = data_registered, shifts_orig, shifts_smoothed
 
-        shifts_orig_list.append(shifts_orig.expand_dims(round=[rnd]))
-        shifts_smooth_list.append(shifts_smoothed.expand_dims(round=[rnd]))
-        data_registered_list.append(data_registered.expand_dims(round=[rnd]))
-
-    def finagle(objs):
-        objs = [o.stack(volume=('round', 'channel')).transpose('volume', ...) for o in objs]
-        return xr.concat(objs, dim='volume')
-
-    data_reg_arr = finagle(data_registered_list)
-    shift_orig_arr = xr.concat(shifts_orig_list, dim='round')
-    shift_smooth_arr = xr.concat(shifts_smooth_list, dim='round')
-
-    results = data_reg_arr, shift_orig_arr, shift_smooth_arr
+    processing = {
+        'name': 'register',
+        'round_base': round_base,
+        'stain_base': stain_base,
+        'depth_xy': depth_xy,
+        'depth_z': depth_z,
+        'shift_smooth': smooth_factor,
+        'upsample_factor': upsample_factor
+    }
 
     for result in results:
         if 'processing' not in result:
             result.attrs['processing'] = []
-        result.attrs['processing'].append({
-            'name': 'register',
-            'round_base': round_base,
-            'stain_base': stain_base,
-            'depth_xy': depth_xy,
-            'depth_z': depth_z,
-            'shift_smooth': smooth_factor,
-            'upsample_factor': upsample_factor
-        })
+        result.attrs['processing'].append(processing)
     return results
 
 
@@ -139,9 +106,9 @@ def calculate_shifts(base, data, upsample_factor=1):
 
     Parameters
     ----------
-    base: xarray.DataArray of shape (z, y, x)
+    base: xarray.DataArray of shape (channel, z, y, x)  [length of channel dim is 1]
         Base image for registration.
-    data: xarray.DataArray of shape (z, y, x)
+    data: xarray.DataArray of shape (volume, z, y, x)
         Target image for registration.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
@@ -153,27 +120,30 @@ def calculate_shifts(base, data, upsample_factor=1):
     # Need dask since xarray.map_blocks does not support changing chunks or axes.
     # Verify dimension ordering before dropping out of xarray into dask.
     assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % str(base.dims)
-    assert data.dims == ('z', 'y', 'x'), 'Data dimensions are %s' % str(data.dims)
-    assert base.chunks == data.chunks
+    assert data.dims == ('volume', 'z', 'y', 'x'), 'Data dimensions are %s' % str(data.dims)
+    assert base.chunks == data.chunks[1:]
+    data = data.chunk({'volume': 1})
+
     shifts = da.map_blocks(calculate_shifts_chunk,
                            base.data,
                            data.data,
                            dtype=np.float32,
-                           chunks=(1, 1, 1, 5),
-                           new_axis=3,
+                           chunks=(1, 1, 1, 1, 5),
+                           new_axis=4,
                            upsample_factor=upsample_factor)
     # TODO: Create descriptive coordinates for shift
-    dims = ['z_chunk', 'y_chunk', 'x_chunk', 'shift']
+    dims = ['volume_chunk', 'z_chunk', 'y_chunk', 'x_chunk', 'shift']
     coords = [(dim, range(shape)) for dim, shape in zip(dims, shifts.shape)]
     return xr.DataArray(shifts, coords=coords, name='shifts')
 
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
+    chunk = chunk.squeeze(axis=0)
     shift, error, diffphase = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor)
-    result = np.concatenate((shift, [error], [diffphase]))
-    # Add  the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
-    return np.expand_dims(result, (0, 1, 2))  # shape = (1, 1, 1, 5)
+    result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
+    # Add the round_chunk, z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
+    return np.expand_dims(result, (0, 1, 2, 3))  # shape = (1, 1, 1, 1, 5)
 
 
 def apply_shifts(data, shifts, depth_xy, depth_z):
@@ -193,32 +163,38 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     -------
     xarray.DataArray with same shape as `data`
     """
-    data = data.chunk({'channel': 1})
-    shifts = shifts.chunk({'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
+    # Verify the rounds are in sorted order and go from 0....N
+    rnd_coords = data.coords['round']
+    assert list(sorted(rnd_coords.values)) == list(rnd_coords.values)
+    unique_rounds = np.unique(rnd_coords.values)
+    assert list(unique_rounds) == list(range(len(unique_rounds)))
+
+    vol_chunks = np.bincount(data.coords['round'])
+    data = data.chunk({'volume': tuple(vol_chunks)})
+
+    # Chunk to do each chunk of each volume indepedently.
+    shifts = shifts.chunk({'volume_chunk': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
     depth = (0, depth_z, depth_xy, depth_xy)
+    assert data.dims == ('volume', 'z', 'y', 'x'), 'Data dimensions are %s' % (data.dims, )
+
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.
-    assert data.dims == ('channel', 'z', 'y', 'x'), 'Data dimensions are %s' % (data.dims, )
-
     # Notes about parameters used here:
     #  align_arrays: False because `data` and `shifts` have different sizes (data has zyx data, while shifts has the
     #                shift vectors) but are chunked the same.  If this is True, it is assumed both arrays have the
     #                same shape.
     #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
-    #               case, all lists are size 1 (no repeats), so we can just squeeze out the extra dimensions.
-    result = utils.blockwise_overlap(registration_utils.apply_shift_chunk,
-                                     'czyx',
+    #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
+    #               called function.
+    result = utils.blockwise_overlap(registration_utils.apply_shift_chunk_vzyx,
+                                     'vzyx',
                                      data.data,
-                                     'czyx',
+                                     'vzyx',
                                      shifts.data,
-                                     'zyxs',
-                                     max_shift_zyx=(depth_z, depth_xy, depth_xy),
+                                     'vzyxs',
                                      depth=depth,
                                      dtype=data.dtype,
                                      align_arrays=False,
                                      concatenate=True)
-    result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
-
-    # This code messes up the chunking on round_base, so need to make it uniform.
-    return result.chunk({'channel': -1})
+    return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)

@@ -3,7 +3,6 @@ import os
 
 import pytest
 
-import dask.array as da
 import numpy as np
 from scipy import ndimage
 import xarray as xr
@@ -46,7 +45,7 @@ def vol_fixture(raw_img):
     data1 = np.stack([data10, data11, data12])
     data1 = create_xarray(data1, 1, ['stain2', 'stain0', 'stain3'])
 
-    return xr.concat([data0, data1], dim='volume').chunk((-1, 25, 25))
+    return xr.concat([data0, data1], dim='volume').chunk({'x': 25, 'y': 25})
 
 
 def test_register(vol):

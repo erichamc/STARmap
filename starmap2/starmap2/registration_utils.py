@@ -32,19 +32,21 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
-def apply_shift_chunk(data, shift, max_shift_zyx=None):
+def apply_shift_chunk_vzyx(data, shift):
+    """Apply zyx shift to vzyx data, for use within blockwise context."""
+    shift = shift.squeeze()
+    assert shift.shape == (3, )
+    assert data.ndim == 4
+    return np.stack(nd_shift(data_rnd, shift, cval=np.nan) for data_rnd in data)
+
+
+def apply_shift_chunk(data, shift):
     """Apply zyx shift to data, for use within blockwise context."""
     # Arrays are passed in with extra dimensions with length 1.  We remove those dimensions
     # and then add them back at the end.
     orig_shape = data.shape
     data = data.squeeze()
     shift = shift.squeeze()
-
-    if max_shift_zyx is not None:
-        assert len(shift) == len(max_shift_zyx)
-        for i in range(len(shift)):
-            shift[i] = np.clip(shift[i], -max_shift_zyx[i], max_shift_zyx[i])
-
     result = nd_shift(data, shift, cval=np.nan)
     return result.reshape(orig_shape)
 
@@ -69,11 +71,13 @@ def spline_smooth(chunk, smooth_factor):
     # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
         return chunk
+
     chunk_np = chunk.data
     orig_shape = chunk_np.shape
     chunk_np = chunk_np.squeeze()
-    assert chunk_np.ndim == 2
+    assert chunk_np.ndim == 2, 'Smoothing implemented only for 2-d'
     pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
     result = csaps.csaps(pnts, chunk_np, pnts, smooth=smooth_factor)
+
     result = result.reshape(orig_shape)
     return xr.DataArray(result, coords=chunk.coords, dims=chunk.dims)
