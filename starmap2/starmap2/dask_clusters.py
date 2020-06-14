@@ -7,38 +7,6 @@ import distributed
 
 from starmap2 import shared_models
 
-default_clusters = {
-    'stitch': dict(
-        worker_cores=1,
-        reserved_cores=14,
-        worker_memory=90,
-        num_gpus=1,
-        stitcher=True,
-    ),
-    'cpu': dict(
-        worker_cores=8,
-        reserved_cores=7.2,
-        worker_memory=45,
-    ),
-    'io': dict(
-        worker_cores=1,
-        reserved_cores=0.9,
-        worker_memory=10,
-        io_label=True,
-    ),
-    'cpu-1': dict(
-        worker_cores=1,
-        reserved_cores=0.9,
-        worker_memory=6,
-    ),
-    'gpu': dict(
-        worker_cores=1,
-        reserved_cores=0.9,
-        worker_memory=6,
-        num_gpus=1,
-    ),
-}
-
 
 class ClusterManagerError(Exception):
     pass
