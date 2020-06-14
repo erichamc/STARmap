@@ -8,6 +8,10 @@ from skimage import registration
 from starmap2 import registration_utils, utils
 
 
+class RegistrationError(Exception):
+    """Error during registration of data rounds to each other."""
+
+
 def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
@@ -40,6 +44,27 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
     data_registered_list = []
     shifts_orig_list = []
     shifts_smooth_list = []
+
+    if depth_z != 0:
+        raise ValueError('depth_z not yet implemented')
+
+    # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
+    # is smaller than the requested depth.
+    for dim in ['x', 'y']:
+        idx = data_stitch.dims.index(dim)
+        chunks = data_stitch.chunks[idx]
+        chunk_min = min(chunks)
+        if chunk_min < depth_xy:
+            size = len(data_stitch.coords[dim])
+            num_chunks = len(chunks)
+            new_chunksize = int(np.ceil(size / num_chunks))
+            new_chunking = {dim: new_chunksize}
+            print('Re-chunking to avoid small chunks in registration: %s' % new_chunking)
+            data_stitch = data_stitch.chunk(new_chunking)
+            chunk_min = min(data_stitch.chunks[idx])
+            if chunk_min < depth_xy:
+                # TODO: If this becomes an issue, can decrease the number of chunks.
+                raise RegistrationError('Depth (%s) is greater than the %s-dimension size (%s)' % (depth_xy, dim, size))
 
     # Cannot slice directly on non-indexed dimension `encoding`, so use where clause instead.
     # https://github.com/pydata/xarray/issues/2028
@@ -187,7 +212,6 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
                                      'zyxs',
                                      max_shift_zyx=(depth_z, depth_xy, depth_xy),
                                      depth=depth,
-                                     boundary='reflect',
                                      dtype=data.dtype,
                                      align_arrays=False,
                                      concatenate=True)
