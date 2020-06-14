@@ -27,7 +27,7 @@ def test_smooth_shifts():
     shifts_in = load_data_array('smooth_shifts_in.json')
     shifts_in.name = 'shifts'
     shifts_in.attrs = {'abc': 123}
-    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': 1}
+    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': -1}
     shifts_smooth = registration_utils.smooth_shifts(shifts_in, smoothing_chunks, smooth_factor=0.2)
     shifts_smooth = shifts_smooth.compute(scheduler='single-threaded')
 

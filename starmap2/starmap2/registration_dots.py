@@ -55,7 +55,7 @@ def register(data, rnd_base, chn_base, depth_xy, depth_z, smooth_factor=None, up
         data = list(data)
 
     shifts_orig = calculate_shifts(data[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
-    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': 1}
+    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': -1}
     shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
     # Select the final, full shifts (dropping the intra- and inter-channel shifts).

@@ -58,7 +58,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
     shifts_orig = calculate_shifts(data_base, data_stain_base, upsample_factor)
 
     # TODO: Setup smoothing to work with z-chunks, too.
-    smoothing_chunks = {'volume_chunk': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': 1}
+    smoothing_chunks = {'volume_chunk': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
     shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)

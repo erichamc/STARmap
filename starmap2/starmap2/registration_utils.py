@@ -75,9 +75,13 @@ def spline_smooth(chunk, smooth_factor):
     chunk_np = chunk.data
     orig_shape = chunk_np.shape
     chunk_np = chunk_np.squeeze()
-    assert chunk_np.ndim == 2, 'Smoothing implemented only for 2-d'
-    pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
-    result = csaps.csaps(pnts, chunk_np, pnts, smooth=smooth_factor)
+    assert chunk_np.ndim == 3, 'Smoothing implemented only for 2-d (chunks 2 spatial dimensions, plus 1 shift dimension)'
 
-    result = result.reshape(orig_shape)
+    pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
+
+    result = []
+    for i in range(chunk_np.shape[2]):
+        result.append(csaps.csaps(pnts, chunk_np[..., i], pnts, smooth=smooth_factor))
+
+    result = np.stack(result, axis=-1).reshape(orig_shape)
     return xr.DataArray(result, coords=chunk.coords, dims=chunk.dims)
