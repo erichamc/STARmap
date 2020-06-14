@@ -174,8 +174,8 @@ def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
         task_write = _write_cloud_volume_round(arr, path_cv, layer_type, overwrite, compress=False)
         tasks.append(task_write)
     else:
-        # TODO: Get rid of this substitution hack
         arr = arr.chunk({'channel': -1, 'z': 64, 'y': 512, 'x': 512})
+        # TODO: Get rid of this substitution hack
         path_cv_processing = path_cv.replace('gs://starmap-share/', 'gs://starmap-processing/')
         task_write = _write_cloud_volume_round(arr, path_cv_processing, layer_type, overwrite, compress=False)
         task_transfer = transfer(path_cv_processing, path_cv, task_write, overwrite)
@@ -241,12 +241,7 @@ def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argumen
     """
     queue_url = os.environ['SQS_URL']
     with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-        tq_tasks = task_creation.create_transfer_tasks(
-            src,
-            dst,
-            chunk_size=(128, 128, 16),
-            shape=Vec(512, 512, 128),
-        )
+        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16))
         queue.insert_all(tq_tasks)
 
 
