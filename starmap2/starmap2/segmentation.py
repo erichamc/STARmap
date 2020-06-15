@@ -43,13 +43,14 @@ def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_meth
     mask_arr = da.asarray(mask)
     assert data_arr.shape == mask_arr.shape
 
-    data_arr = data_arr.rechunk((-1, 2048, 2048))
-    mask_arr = mask_arr.rechunk((-1, 2048, 2048))
-
     if isinstance(maxima_footprint, list):
         maxima_footprint = np.asarray(maxima_footprint)
     if isinstance(watershed_connectivity, list):
         watershed_connectivity = np.asarray(watershed_connectivity)
+
+    orig_chunks = data_arr.chunks
+    data_arr = data_arr.rechunk((-1, 2048, 2048))
+    mask_arr = mask_arr.rechunk((-1, 2048, 2048))
 
     segments = da.map_blocks(segment_chunk,
                              data_arr,
@@ -61,6 +62,8 @@ def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_meth
                              maxima_footprint=maxima_footprint,
                              watershed_metric=watershed_metric,
                              watershed_connectivity=watershed_connectivity)
+
+    segments = segments.rechunk(orig_chunks)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
@@ -76,6 +79,7 @@ def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_meth
         })
     if isinstance(data, np.ndarray):
         segments = segments.compute()
+
     return segments
 
 
