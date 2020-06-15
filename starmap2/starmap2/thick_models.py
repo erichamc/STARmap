@@ -188,6 +188,19 @@ def get_schema(prefix, processing_dir, viz_dir):
                 self.insert1({**key, 'detect_volume_path': self.path(key)})
 
         @schema
+        class DetectVolumeViz(dj.Manual, PathTableMixin):
+            definition = """
+            -> DetectVolume
+            ---
+            detect_volume_viz_path: varchar(2048)
+            detect_volume_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                self.insert1({**key, 'detect_volume_viz_path': self.path(key)})
+
+        @schema
         class NucleusDetectParams(dj.Manual):
             definition = """
             nucleus_detect_params_name: varchar(32)

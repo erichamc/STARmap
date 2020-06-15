@@ -79,6 +79,7 @@ def test_register_to_analyze(models, tmp_path):
     models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
     detect_volume = {**register, 'detect_volume_params_name': 'r0-DAPI'}
     models.DetectVolume().make(detect_volume)
+    models.DetectVolumeViz().make(detect_volume)
 
     models.NucleusDetectParams.insert1(
         dict(nucleus_detect_params_name='baseline',
@@ -168,6 +169,9 @@ def test_register_to_analyze(models, tmp_path):
 
     # Viz paths
     tasks = pline.process_register_viz(register)
+    dask.compute(tasks)
+
+    tasks = pline.process_detect_volume_viz(detect_volume)
     dask.compute(tasks)
 
     tasks = pline.process_nucleus_detect_viz(nuc_det)

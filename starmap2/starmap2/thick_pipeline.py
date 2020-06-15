@@ -72,6 +72,12 @@ class ThickPipeline:
 
         return data_detect_base, storage.write_array(data_detect_base, path, overwrite=overwrite)
 
+    def process_detect_volume_viz(self, key, overwrite=False):
+        in_path = (self.models.DetectVolume & key).fetch1('detect_volume_path')
+        out_path = (self.models.DetectVolumeViz & key).fetch1('detect_volume_viz_path')
+        data = storage.read_array(in_path)
+        return storage.write_cloud_volume(data, out_path, layer_type='segmentation', overwrite=overwrite)
+
     def process_nucleus_detect(self, key, overwrite=False):
         detect_path = (self.models.DetectVolume & key).fetch1('detect_volume_path')
         path = (self.models.NucleusDetect & key).fetch1('nucleus_detect_path')
