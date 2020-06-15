@@ -39,6 +39,7 @@ class ThickPipeline:
         params = (self.models.RegisterParams & key).fetch1()
         del params['register_params_name']
         data_stitch = storage.read_stitch(stitch_paths)
+        data_stitch = data_stitch.chunk({'z': -1})
         data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
         tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], path, overwrite=overwrite)
         return data_reg, tasks
