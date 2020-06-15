@@ -49,7 +49,7 @@ def write_array_all(objs, path, overwrite=False):
     return [write_array(obj, path, overwrite=overwrite) for obj in objs]
 
 
-def write_array(obj, path, overwrite=False, chunks=None):
+def write_array(obj, path, overwrite=False):
     obj_path = io.join(path, obj.name)
     mode = 'w' if overwrite else None
     # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
@@ -238,7 +238,8 @@ def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argumen
     """
     queue_url = os.environ['SQS_URL']
     with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16))
+        # log2(2048/128)=4 xy downsamples
+        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
         queue.insert_all(tq_tasks)
 
 
