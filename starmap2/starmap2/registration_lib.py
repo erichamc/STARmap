@@ -12,6 +12,57 @@ class RegistrationError(Exception):
     """Error during registration of data rounds to each other."""
 
 
+# def register_simple(data, round_base, stain_base, depth_xy, depth_z=0, upsample_factor=1):
+#     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
+#     # is smaller than the requested depth.
+#     data = rechunk(data, 'x', depth_xy)
+#     data = rechunk(data, 'y', depth_xy)
+#     data = rechunk(data, 'z', depth_z)
+
+#     data_stain_base = data.where(data.coords['encoding'] == stain_base, drop=True)
+
+#     rnd_coords = data_stain_base.coords['round']
+#     if len(np.unique(rnd_coords)) != len(rnd_coords):
+#         raise RegistrationError('Registration stain not found in every round')
+
+#     data_base = data_stain_base.sel(round=round_base).squeeze('channel')
+
+#     data_registered = register_simple2(data_base, data, stain_base, upsample_factor, depth_xy, depth_z)
+
+#     processing = {
+#         'name': 'register',
+#         'round_base': round_base,
+#         'stain_base': stain_base,
+#         'depth_xy': depth_xy,
+#         'depth_z': depth_z,
+#         'shift_smooth': -1,
+#         'upsample_factor': upsample_factor,
+#     }
+#     if 'processing' not in data_registered:
+#         data_registered.attrs['processing'] = []
+#     data_registered.attrs['processing'].append(processing)
+
+#     return data_registered, None, None
+
+# def register_simple2(data_base, data, stain_base, upsample_factor, depth_xy, depth_z):
+#     depth = (depth_z, depth_xy, depth_xy)
+#     depth_full = (0, 0) + depth
+#     result = da.overlap(calc_and_do_shift,
+#                         data_base.data,
+#                         data.data,
+#                         depth=[depth, depth_full],
+#                         dtype=data_base.dtype,
+#                         chn_base=chn_base,
+#                         upsample_factor=upsample_factor)
+#     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+
+# def calc_and_do_shift(chunk_base, chunk, chn_base, upsample_factor):
+#     chunk_stain = chunk[0, chn_base]
+#     shift, _, _ = registration.phase_cross_correlation(chunk_base, chunk_stain, upsample_factor=upsample_factor)
+#     result = np.stack(registration_utils.nd_shift(data_rnd, shift, cval=np.nan) for data_rnd in chunk[0])
+#     return np.expand_dims(result)  # Add back in round dimension
+
+
 def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
