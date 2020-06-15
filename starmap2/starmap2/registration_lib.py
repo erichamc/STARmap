@@ -77,7 +77,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
     }
 
     for result in results:
-        if 'processing' not in result:
+        if 'processing' not in result.attrs:
             result.attrs['processing'] = []
         result.attrs['processing'].append(processing)
     return results
