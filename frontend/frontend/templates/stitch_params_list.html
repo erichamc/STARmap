@@ -1,0 +1,32 @@
+{% extends 'thick.html' %}
+
+{% block title %}Stitch Params List{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'addStitchParams', 'Create Stitch Params') }}
+
+<table class="table table-bordered">
+    <caption>List of StitchParams</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Name</th>
+            <th>Algorithm</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for stitch_params in stitch_params_list %}
+        <tr>
+            <td>
+                <a
+                    href="{{ url_for('thick_pipeline.stitch_params', stitch_params_name=stitch_params.stitch_params_name)}}">
+                    {{ stitch_params.stitch_params_name }}
+                </a>
+            </td>
+            <td>{{ stitch_params.algorithm }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}
