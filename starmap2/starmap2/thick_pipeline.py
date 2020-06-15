@@ -179,31 +179,38 @@ class ThickPipeline:
             paths.append((name, path))
         return text, paths
 
+    def segment_viz_link(self, key, viewer_url=None, path_sub=None, nb_display=False):
+        if viewer_url is None:
+            viewer_url = os.environ['STARMAP_VIEWER']
+        name, paths = self.segment_viz_paths(key, path_sub)
+        if nb_display:
+            viewer.nb_display_link(viewer_url, paths, text=name)
+        else:
+            return viewer.get_url(viewer_url, paths)
 
-#     def segment_viz_link(self, cell_body_segment_viz_key, viewer_url=None, path_sub=None, nb_display=False):
-#         if viewer_url is None:
-#             viewer_url = os.environ['STARMAP_VIEWER']
-#         name, paths = self.segment_viz_paths(cell_body_segment_viz_key, path_sub)
-#         if nb_display:
-#             viewer.nb_display_link(viewer_url, paths, text=name)
-#         else:
-#             return viewer.get_url(viewer_url, paths)
+    def segment_viz_paths(self, key, path_sub=None):
+        paths = []
+        name = '-'.join(key[s] for s in ['stitch_params_name', 'register_params_name'])
 
-#     def segment_viz_paths(self, cell_body_segment_viz_key, path_sub=None):
-#         cell_body_segment_viz = self.api.cell_body_segment_viz.get(cell_body_segment_viz_key)
-#         cell_body_segment = cell_body_segment_viz.parent
-#         nucleus_segment = cell_body_segment.nucleus_segment
-#         nucleus_detect = nucleus_segment.nucleus_detect
-#         register = nucleus_detect.register
+        # path = (self.models.DetectVolumeViz & key).fetch1('detect_volume_path')
+        # name += '-' + key['detect_volume_params_name']
+        # paths.append((name, path))
 
-#         name, paths = self.register_viz_paths(register.viz.key, path_sub)
+        path = (self.models.NucleusDetectViz & key).fetch1('nucleus_detect_viz_path')
+        name += '-' + key['nucleus_detect_params_name']
+        paths.append((name, path))
 
-#         for element in [nucleus_detect, nucleus_segment, cell_body_segment]:
-#             name = '-'.join([name, element.params.name])
-#             # TODO: Have viz creator store round, channel, stain metadata and use here
-#             path = io.join(element.viz.path, '0')
-#             if path_sub:
-#                 for patt, repl in path_sub.items():
-#                     path = path.replace(patt, repl)
-#             paths.append((name, path))
-#         return name, paths
+        path = (self.models.NucleusSegmentViz & key).fetch1('nucleus_segment_viz_path')
+        name += '-' + key['nucleus_segment_params_name']
+        paths.append((name, path))
+
+        path = (self.models.CellBodySegmentViz & key).fetch1('cell_body_segment_viz_path')
+        name += '-' + key['cell_body_segment_params_name']
+        paths.append((name, path))
+
+        if path_sub:
+            for idx, (_, path) in enumerate(paths):
+                for patt, repl in path_sub.items():
+                    path = path.replace(patt, repl)
+                paths[idx][1] = path
+        return name, paths
