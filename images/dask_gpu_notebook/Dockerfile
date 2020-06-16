@@ -158,9 +158,6 @@ RUN apt-get update \
 
 USER $NB_USER
 
-# Need to pin dask and distributed to 2.14.0 because of an issue in later version of distributed
-# where dask dashboards give 404.  See:
-# https://github.com/dask/dask-gateway/issues/261
 RUN conda install --yes \
     -c conda-forge \
     python-blosc \

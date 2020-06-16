@@ -24,15 +24,12 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86
 
 CMD [ "/bin/bash" ]
 
-################################################################################################################################
-# From https://github.com/ContinuumIO/docker-images/blob/aac2592c2329740989fe8c67db6980414475a353/miniconda3/debian/Dockerfile #
-################################################################################################################################
+##########################################################################################################
+# From https://github.com/dask/dask-docker/blob/f38420e78f4e58788ac355d4b37bc49b963160f1/base/Dockerfile #
+##########################################################################################################
 
 FROM miniconda AS dask_worker
 
-# Need to pin dask and distributed to 2.14.0 because of an issue in later version of distributed
-# where dask dashboards give 404.  See:
-# https://github.com/dask/dask-gateway/issues/261
 RUN conda install --yes \
     -c conda-forge \
     python-blosc \
