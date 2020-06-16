@@ -195,28 +195,25 @@ class ThickPipeline:
             return viewer.get_url(viewer_url, paths)
 
     def segment_viz_paths(self, key, path_sub=None):
+        rnd_base = (self.models.DetectVolumeParams & key).fetch1('round_base')
+
         paths = []
         name = '-'.join(key[s] for s in ['stitch_params_name', 'register_params_name'])
 
-        # path = (self.models.DetectVolumeViz & key).fetch1('detect_volume_path')
-        # name += '-' + key['detect_volume_params_name']
-        # paths.append((name, path))
+        info = [
+            #(self.models.DetectVolumeViz, 'detect_volume'),
+            (self.models.NucleusDetectViz, 'nucleus_detect'),
+            (self.models.NucleusSegmentViz, 'nucleus_segment'),
+            (self.models.CellBodySegmentViz, 'cell_body_segment'),
+        ]
 
-        path = (self.models.NucleusDetectViz & key).fetch1('nucleus_detect_viz_path')
-        name += '-' + key['nucleus_detect_params_name']
-        paths.append((name, path))
-
-        path = (self.models.NucleusSegmentViz & key).fetch1('nucleus_segment_viz_path')
-        name += '-' + key['nucleus_segment_params_name']
-        paths.append((name, path))
-
-        path = (self.models.CellBodySegmentViz & key).fetch1('cell_body_segment_viz_path')
-        name += '-' + key['cell_body_segment_params_name']
-        paths.append((name, path))
-
-        if path_sub:
-            for idx, (_, path) in enumerate(paths):
+        for tbl, stub in info:
+            name += '-' + key[stub + '_params_name']
+            path_base = (tbl & key).fetch1(stub + '_viz_path')
+            path = f'{path_base}/{rnd_base}'
+            if path_sub:
                 for patt, repl in path_sub.items():
                     path = path.replace(patt, repl)
-                paths[idx][1] = path
+            paths.append((name, path))
+
         return name, paths
