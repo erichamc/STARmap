@@ -1,0 +1,21 @@
+# Context for build of starmap images.
+
+.git
+
+starmap
+viewer
+notebooks
+frontend
+
+**/dask-worker-space
+**/.env
+**/.env.*
+**/*test*
+**/*.egg-info/
+**/__pycache__/
+**/*.py[cod]
+**/*$py.class
+
+**/.DS_Store
+
+**/.vscode/
