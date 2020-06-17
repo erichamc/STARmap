@@ -2,9 +2,16 @@
 import os
 import uuid
 
+import dask
+import dask.array as da
+import numpy as np
 import pytest
+from trackpy import artificial
+import xarray as xr
 
+from starmap2 import storage
 from starmap2 import thin_models
+from starmap2 import utils
 
 
 @pytest.fixture(name='models')
@@ -24,18 +31,18 @@ def test_register_to_analyze(models, tmp_path):
     prefixes = [f'{acq_path}/round_0', f'{acq_path}/round_1']
     schema = {
         'rounds': [{
-            'kind': 'stain',
+            'kind': 'combinatorial',
             'channels': [{
-                'encoding': 'DAPI'
+                'encoding': 'A'
             }, {
-                'encoding': 'RFP'
+                'encoding': 'G'
             }]
         }, {
-            'kind': 'sequential',
+            'kind': 'combinatorial',
             'channels': [{
-                'encoding': 'DAPI'
+                'encoding': 'A'
             }, {
-                'encoding': 'Synpr'
+                'encoding': 'G'
             }],
         }]
     }
@@ -47,6 +54,18 @@ def test_register_to_analyze(models, tmp_path):
     stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
     models.Stitch.insert1(stitch)
 
+    data_stitch = create_dataset()
+
+    models.PreprocessParams.insert1(
+        dict(psf='test_psf',
+             tophat_selem=utils.ellipsoid(4, 4, 4),
+             psf_depth_multiplier=1,
+             deconv_iters=2,
+             chunk_xy=25,
+             preprocess_params_name='test_preprocess'))
+    preprocess = dict(**stitch, preprocess_params_name='test_preprocess')
+    models.Preprocess.insert1(preprocess)
+
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
         rnd = acq_round['acquisition_round']
@@ -56,39 +75,47 @@ def test_register_to_analyze(models, tmp_path):
         models.StitchRound().make(stitch_round_key)
         models.StitchRoundViz().make(stitch_round_key)
 
-        #stitch_round = (models.StitchRound & stitch_round_key).fetch1()
-        #dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
+        stitch_round = (models.StitchRound & stitch_round_key).fetch1()
+        dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
 
-    # prefixes = [
-    #     '2020-02-14_20.33.39_20200214ofcthinretro',
-    #     '2020-02-15_03.09.43_20200214ofcthinretro',
-    #     '2020-02-15_09.45.13_20200214ofcthinretro',
-    #     '2020-02-15_16.20.45_20200214ofcthinretro',
-    #     '2020-02-15_22.55.56_20200214ofcthinretro',
-    #     '2020-02-16_05.31.15_20200214ofcthinretro',
-    #     '2020-02-16_12.07.04_20200214ofcthinretro',
-    #     '2020-02-16_19.01.42_20200214ofcthinretro',
-    # ]
+        preprocess_rnd = {**preprocess, 'preprocess_round': rnd}
+        models.PreprocessRound().make(preprocess_rnd)
+        models.PreprocessRoundViz().make(preprocess_rnd)
 
-    # pline.stitch_params.create('fov_100', algorithm='single_fov', fov=100)
-    # pline.preprocess_params.create('fiji', psf='fiji')
-    # pline.register_params.create('baseline', round_base=0, channel_base=0, depth_xy=512)
-    # pline.normalize_params.create('chn0', channel_base=0)
-    # pline.featurize_params.create('rnd0_3-5-5', round_base=0, crop_shape=(3, 5, 5))
+    models.RegisterParams.insert1(dict(register_params_name='r0-c0-d4', round_base=0, channel_base=0, depth_xy=4))
+    register = dict(**preprocess, register_params_name='test_register')
+    models.Register().make(register)
+    models.RegisterViz().make(register)
 
-    # acq_key = pline.acquisition.create('20200214ofcthinretro',
-    #                                    os.path.join(TESTDATA, 'pipeline_thin/raw/20200214ofcthinretro'))
-    # for rnd, prefix in enumerate(prefixes):
-    #     pline.acquisition.round_prefix_add(acq_key, rnd, prefix)
+    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel=0))
+    normalize = dict(**register, normalize_params_name='test_normalize')
+    models.Normalize().make(normalize)
 
-    # stitch_key = pline.stitch.create(acq_key, 'fov_100')
-    # for rnd in range(len(prefixes)):
-    #     unused_stitch_round_key = pline.stitch.round_create(stitch_key, rnd)
+    models.FeaturizeParams.insert1(
+        dict(featurize_params_name='r0-3/5/5', featurize_round_base=0, featurize_crop_shape=[1, 3, 3]))
+    featurize = dict(**normalize, featurize_params_name='test_featurize')
+    models.Featurize().make(featurize)
 
-    # preprocess_key = pline.preprocess.create(stitch_key, 'fiji')
-    # for rnd in range(len(prefixes)):
-    #     pline.preprocess.round_create(preprocess_key, rnd)
 
-    # register_key = pline.register.create(preprocess_key, 'baseline')
-    # normalize_key = pline.normalize.create(register_key, 'chn0')
-    # unused_featurize_key = pline.featurize.create(normalize_key, 'rnd0_3-5-5')
+def create_dataset():
+    shape = (50, 50, 50)
+    pos = [(25, 25, 25)]
+
+    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    data01 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+
+    data10 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    data11 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+
+    def make_arr(d_list, rnd):
+        data = da.from_array(np.stack(d_list))
+        dims = ['channel', 'z', 'y', 'x']
+        arr = xr.DataArray(data,
+                           dims=dims,
+                           coords={'encoding': ('channel', ['A', 'G'])},
+                           name='image',
+                           attrs={'resolution': [1, 1, 1]})
+        arr = arr.expand_dims({'round': [rnd]})
+        return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
+
+    return make_arr([data00, data01], 0), make_arr([data10, data11], 1)
