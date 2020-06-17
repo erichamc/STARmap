@@ -95,14 +95,12 @@ class ThickPipeline:
 
     def process_nucleus_segment(self, key, overwrite=True):
         raw_path = (self.models.DetectVolume & key).fetch1('detect_volume_path')
-        nucleus_mask_path = (self.models.NucleusDetect & key).fetch1('nucleus_detect_path')
         path = (self.models.NucleusSegment & key).fetch1('nucleus_segment_path')
         params = (self.models.NucleusSegmentParams & key).fetch1()
         del params['nucleus_segment_params_name']
 
         data_raw = storage.read_array(raw_path)
-        data_nuc_detect = storage.read_array(nucleus_mask_path)
-        data = segmentation.segment(data_raw, data_nuc_detect, **params)
+        data = segmentation.segment(data_raw, **params)
         return data, storage.write_array(data, path, overwrite=overwrite)
 
     def process_nucleus_segment_viz(self, key, overwrite=False):

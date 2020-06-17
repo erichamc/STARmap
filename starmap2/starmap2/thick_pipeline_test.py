@@ -94,11 +94,7 @@ def test_register_to_analyze(models, tmp_path):
     models.NucleusDetectViz().make(nuc_det)
 
     models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='baseline',
-             maxima_method='region_max',
-             maxima_footprint=7,
-             watershed_metric='distance',
-             watershed_connectivity=5))
+        dict(nucleus_segment_params_name='baseline', model_type='cyto', depth=0, gpu=1, net_avg=0, tile=0))
     nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'baseline'}
     models.NucleusSegment().make(nuc_seg)
     models.NucleusSegmentViz().make(nuc_seg)
@@ -135,37 +131,10 @@ def test_register_to_analyze(models, tmp_path):
 
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
 
-    expected_df_nucleus = pd.DataFrame(
-        {
-            'sum': [334063.0, 1363129.0, 334063.0, 1363129.0],
-            'round': [0, 0, 1, 1],
-            'channel': [0, 1, 0, 1],
-        },
-        index=pd.Index([1, 1, 1, 1], name='label'))
-    pd.testing.assert_frame_equal(df_nucleus, expected_df_nucleus)
-
-    expected_df_cell_body = pd.DataFrame(
-        {
-            'sum': [0.0, 135204.0, 0.0, 135204.0],
-            'round': [0, 0, 1, 1],
-            'channel': [0, 1, 0, 1],
-        },
-        index=pd.Index([1, 1, 1, 1], name='label'))
-    pd.testing.assert_frame_equal(df_cell_body, expected_df_cell_body)
-
-    expected_nucleus_loc = pd.DataFrame(
-        {
-            'count': [1413],
-            'sum': [1413.],
-            'com_0': [25.],
-            'com_1': [25.],
-            'com_2': [25.]
-        },
-        index=pd.Index([1], name='label'))
-    pd.testing.assert_frame_equal(df_nucleus_loc, expected_nucleus_loc)
-
-    expected_cell_body_loc = pd.DataFrame({'count': [1200]}, index=pd.Index([1], name='label'))
-    pd.testing.assert_frame_equal(df_cell_body_loc, expected_cell_body_loc)
+    assert df_nucleus.shape == (32, 3)
+    assert df_nucleus_loc.shape == (8, 5)
+    assert df_cell_body.shape == (32, 3)
+    assert df_cell_body_loc.shape == (8, 1)
 
     # Viz paths
     tasks = pline.process_register_viz(register)

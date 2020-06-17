@@ -1,69 +1,45 @@
 """Segments detected regions in an image."""
-
+from cellpose import models
 import dask.array as da
-import mahotas
+from dask_image import ndfilters
 import numpy as np
 import xarray as xr
-from dask_image import ndfilters
-from scipy import ndimage
-from skimage import feature, segmentation
 
 
-def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_method, maxima_footprint, watershed_metric,
-            watershed_connectivity):
-    """Find and label maxima, and then run watershed to segment data within a detection mask.
+def segment(data, model_type, depth, gpu, net_avg=True, tile=True, cellprob_threshold=0.0, model_dir=None, **kwargs):
+    """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
     ----------
     data : array of shape (z, y, x)
         Image used for detection of maxima and running watershed
-    mask : boolean array with same shape as `data`
-        Mask with true pixels specifying the region which to segment
-    segment_filter_size : scalar or sequence of size `data.ndim`
-        Median filter size used for pre-processing.  If scalar, the same value is applied in all dimensions.
-    segment_gaussian_sigma : scalar or sequence of size `data.ndim`
-        Gaussian filter sigma used for pre-processing.  If scalar, the same value is applied in all dimensions.
-    maxima_method : str, either 'region_max' or 'local_max'
-        Method used in determining maxima.  'region_max' runs slower as it takes whole object
-        into account.  See `mahotas.regmax`.
-    footprint : scalar or boolean array with same dims as `data`
-        Structuring element to define a local region during maxima finding.
-    watershed_connectivity : scalar or boolean array with same dims as `data`
-        Structuring element to define neighors during watershed.
+    model_type : str
+        "cyto" or "nuclei"
+    depth : int or tuple of int with length 3
+        Number of neighboring pixels to include when computaions on individual chunks
+    gpu : bool
+        Whether to use a GPU to do the computation (will not give back the memory!)
+    net_avg: bool
+        Whether to average 4 underlying models (more accurate) or just use a single model (faster)
+    tile : bool
+        Whether to rotate the image and average all the scores together (more accurate, but slower)
+    cellprob_threshold : float
+        all pixels with prob above threshold kept for masks
+
+    Returns:
+        segments : array of int64 with same shape as input
+            Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    allowed_methods = ('region_max', 'local_max')
-    if maxima_method not in allowed_methods:
-        raise ValueError('Unknown maxima_method for segmentation: %s (allowed: %s)' % (maxima_method, allowed_methods))
-
-    allowed_metrics = ('distance', 'data')
-    if watershed_metric not in allowed_metrics:
-        raise ValueError('Do not understand watershed_metric: %s (allowed: %s)' % (watershed_metric, allowed_metrics))
-
     data_arr = da.asarray(data)
-    mask_arr = da.asarray(mask)
-    assert data_arr.shape == mask_arr.shape
-
-    if isinstance(maxima_footprint, list):
-        maxima_footprint = np.asarray(maxima_footprint)
-    if isinstance(watershed_connectivity, list):
-        watershed_connectivity = np.asarray(watershed_connectivity)
-
-    orig_chunks = data_arr.chunks
-    data_arr = data_arr.rechunk((-1, 2048, 2048))
-    mask_arr = mask_arr.rechunk((-1, 2048, 2048))
-
-    segments = da.map_blocks(segment_chunk,
-                             data_arr,
-                             mask_arr,
-                             dtype=np.int,
-                             segment_filter_size=segment_filter_size,
-                             segment_gaussian_sigma=segment_gaussian_sigma,
-                             maxima_method=maxima_method,
-                             maxima_footprint=maxima_footprint,
-                             watershed_metric=watershed_metric,
-                             watershed_connectivity=watershed_connectivity)
-
-    segments = segments.rechunk(orig_chunks)
+    segments = data_arr.map_overlap(segment_chunk,
+                                    depth=depth,
+                                    dtype=np.int64,
+                                    model_type=model_type,
+                                    gpu=gpu,
+                                    net_avg=net_avg,
+                                    tile=tile,
+                                    cellprob_threshold=cellprob_threshold,
+                                    model_dir=model_dir)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
@@ -71,11 +47,11 @@ def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_meth
             segments.attrs['processing'] = []
         segments.attrs['processing'].append({
             'name': 'segment',
-            'segment_filter_size': segment_filter_size,
-            'segment_gaussian_sigma': segment_gaussian_sigma,
-            'maxima_method': maxima_method,
-            'maxima_footprint': np.array(maxima_footprint).tolist(),
-            'watershed_connectivity': np.array(watershed_connectivity).tolist(),
+            'depth': depth,
+            'gpu': gpu,
+            'net_avg': net_avg,
+            'tile': tile,
+            'cellprob_threshold': cellprob_threshold
         })
     if isinstance(data, np.ndarray):
         segments = segments.compute()
@@ -83,62 +59,33 @@ def segment(data, mask, segment_filter_size, segment_gaussian_sigma, maxima_meth
     return segments
 
 
-def segment_chunk(chunk,
-                  mask,
-                  segment_filter_size,
-                  segment_gaussian_sigma,
-                  maxima_method,
-                  maxima_footprint,
-                  watershed_metric,
-                  watershed_connectivity,
-                  block_info=None):
-    """Run watershed algorithm within mask after finding local maxima."""
-    if segment_filter_size:
-        chunk = ndimage.median_filter(chunk, size=segment_filter_size)
+def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, model_dir, block_info=None):
+    # Until templates are allowed in map_blocks, use this hack.
+    # https://github.com/pydata/xarray/pull/3816
+    if sum(chunk.shape) == 0:
+        return chunk
 
-    if segment_gaussian_sigma:
-        chunk = ndimage.gaussian_filter(chunk, sigma=segment_gaussian_sigma)
+    model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg, model_dir=model_dir)
+    segments, _, _, _ = model.eval(chunk,
+                                   channels=[0, 0],
+                                   diameter=None,
+                                   do_3D=True,
+                                   net_avg=net_avg,
+                                   tile=tile,
+                                   cellprob_threshold=cellprob_threshold)
 
-    if maxima_method == 'region_max':
-        # Mahotas is slow since it is not fully local, and it is calculating outside of the mask.
-        maxima = mahotas.regmax(chunk, Bc=maxima_footprint)
-        maxima = np.where(mask, maxima, 0)
-    elif maxima_method == 'local_max':
-        maxima = feature.peak_local_max(chunk, indices=False, footprint=maxima_footprint, labels=mask)
-    else:
-        raise ValueError('Unknown maxima finding method: %s' % maxima_method)
+    # The upper 32 bits of the 64-bit segmentation space is reserved for identifying which chunk the
+    # segmentation was done in.
+    if segments.max() >= (1 << 32):  # Not likely to happen
+        raise ValueError('Not allowed more than 2^32 features per chunk -- labels will overlap')
 
-    # TODO: Make this structure a parameter
-    labelled_maxima, num_features = ndimage.label(maxima, structure=np.ones([3] * len(chunk.shape)))
-    if num_features >= (1 << 32):
-        raise ValueError('More than 2^32 features per chunk -- labels will overlap')
-
-    label_offset = 0
     if block_info is not None:
         num = block_info[None]['num-chunks']
         loc = block_info[None]['chunk-location']
         label_offset = np.ravel_multi_index(loc, num)
-        label_offset = label_offset << 32
-
-    if watershed_metric == 'distance':
-        metric = ndimage.distance_transform_edt(mask)
-    elif watershed_metric == 'data':
-        metric = chunk
-
-    segments = np.zeros_like(labelled_maxima, dtype=np.int64)
-
-    object_slices = ndimage.find_objects(mask)
-    for oslice in object_slices:
-        shed = segmentation.watershed(-metric[oslice],
-                                      markers=labelled_maxima[oslice],
-                                      connectivity=watershed_connectivity,
-                                      mask=mask[oslice])
-        shed = shed.astype(np.int64)
         if label_offset > 0:
-            segments[oslice] = np.where(shed > 0, shed + label_offset, 0)
-        else:
-            segments[oslice] = shed
-    segments *= mask  # TODO: This may not be necessary.
+            label_offset = label_offset << 32
+            segments = np.where(segments > 0, segments + label_offset, 0)
     return segments
 
 

@@ -1,65 +1,35 @@
 """Tests for segmentation.py module."""
+import os
+from pathlib import Path
+
 import numpy as np
-from scipy import ndimage
-from skimage import filters
 import pytest
+from scipy import ndimage
+import tifffile
 
 from . import segmentation
 
-TEST_IMAGE_SIZE = 16
+TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
-@pytest.fixture(name='image')
-def fixture_image():
-    """3-d cube with a Gaussian blobs in oppposing corners."""
-    np.random.seed(42)
-    img_size = (TEST_IMAGE_SIZE, TEST_IMAGE_SIZE, TEST_IMAGE_SIZE)
-    image = np.random.poisson(lam=1, size=img_size)
-    nuclei = [(20, 3.5, 1), (20, 11.5, 1)]
-    for height, coord, sigma in nuclei:
-        mean = np.full(3, coord)
-        cov = np.diagflat((sigma, sigma, sigma))
-        num_samples = np.ceil(height * np.power(2 * np.pi * sigma * sigma, 1.5)).astype(np.int)
-        samples = np.random.multivariate_normal(mean, cov, num_samples).astype(np.int)
-        for sample in samples:
-            if sample.max() < 16:
-                image[sample[0], sample[1], sample[2]] += 1
-
-    return filters.gaussian(image, sigma=3)
-
-
-WATERSHED_TEST_PARAMS = 'touching, max_method, metric, expected1, expected2'
-WATERSHED_TESTS = [
-    (False, 'region_max', 'data', 125, 125),
-    (True, 'region_max', 'data', 333, 345),
-    (False, 'local_max', 'data', 125, 125),
-    (True, 'local_max', 'data', 333, 345),
-    (False, 'local_max', 'distance', 125, 125),
-]
-
-
-@pytest.mark.parametrize(WATERSHED_TEST_PARAMS, WATERSHED_TESTS)
-def test_watershed(image, touching, max_method, metric, expected1, expected2):
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_segment(random):  # pylint: disable=unused-argument
     """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
+    image = tifffile.imread(os.path.join(TESTDATA, 'segment_input.tiff'))
+    expected = tifffile.imread(os.path.join(TESTDATA, 'segment_expected.tiff'))
+    model_dir = os.path.join(TESTDATA, 'cellpose_models')
 
-    # Note that dask arrays are not mutable, so we have to initially create the mask in numpy.
-    mask = np.zeros(image.shape, dtype=np.bool)
-    if touching:
-        mask[2:9, 2:9, 2:9] = True
-        mask[7:14, 7:14, 7:14] = True
-    else:
-        mask[2:7, 2:7, 2:7] = True
-        mask[9:14, 9:14, 9:14] = True
+    # Set net_avg and tile to False just for testing -- considerable speed-up
+    actual = segmentation.segment(image, 'cyto', 0, gpu=True, net_avg=False, tile=False, model_dir=Path(model_dir))
 
-    filter_size = 0
-    gaussian_size = 0
-    footprint = np.ones([5, 5, 5])
-    connectivity = 4
-
-    result = segmentation.segment(image, mask, filter_size, gaussian_size, max_method, footprint, metric, connectivity)
-    assert np.max(result) == 2
-    assert np.count_nonzero(result == 1) == expected1
-    assert np.count_nonzero(result == 2) == expected2
+    # Check some basic info.  Something random is happening that does not respect setting
+    # of the random seed.
+    assert actual.shape == expected.shape  # same shape
+    assert actual.max() == expected.max()  # same number of regions
+    actual_nonzero = np.count_nonzero(actual)
+    expected_nonzero = np.count_nonzero(expected)
+    assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
 
 
 def test_constant_dilation_no_dilation():

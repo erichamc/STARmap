@@ -37,7 +37,7 @@ def apply_shift_chunk_vzyx(data, shift):
     shift = shift.squeeze()
     assert shift.shape == (3, )
     assert data.ndim == 4
-    return np.stack(nd_shift(data_rnd, shift, cval=np.nan) for data_rnd in data)
+    return np.stack([nd_shift(data_rnd, shift, cval=np.nan) for data_rnd in data])
 
 
 def apply_shift_chunk(data, shift):

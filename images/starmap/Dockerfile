@@ -84,16 +84,11 @@ RUN pip wheel \
     cloud-volume==1.17.0 \
     cupy==7.4.0 \
     fast_upfirdn==0.2 \
-    mahotas==1.4.9 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \
-    git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg
-
-RUN pip wheel \
-    "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python"
-
-RUN pip wheel \
-    git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7#egg=igneous
+    "git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg" \
+    "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python" \
+    "git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7#egg=igneous"
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
@@ -119,15 +114,12 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     cython==0.29.16 \
     dask-image==0.2.0 \
     datajoint==0.12.6 \
-    edt==2.0.1 \
     fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
     fsspec==0.7.4 \
     gcsfs==0.6.1 \
-    graphviz==0.14 \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
-    mahotas==1.4.9 \
     mpi4py==3.0.3 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
@@ -147,6 +139,9 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
 
 RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
+
+RUN pip install \
+    "git+https://github.com/deisseroth-lab/cellpose.git@0fad7c0650a63b59a9a18b03db757c06e5bd3c66"
 
 
 USER root

@@ -249,10 +249,17 @@ def get_schema(prefix, processing_dir, viz_dir):
             ---
             segment_filter_size = NULL: blob
             segment_gaussian_sigma = NULL: blob
-            maxima_method: varchar(256)
-            maxima_footprint: blob
-            watershed_connectivity: blob
-            watershed_metric: varchar(256)
+            maxima_method = NULL: varchar(255)
+            maxima_footprint = NULL: blob
+            watershed_connectivity = NULL: blob
+            watershed_metric = NULL: varchar(255)
+
+            model_type: enum("cyto", "nuclei")
+            depth: blob
+            gpu: tinyint
+            net_avg: tinyint
+            tile: tinyint
+            worker_tmp = NULL: varchar(2048)
             """
 
         @schema
