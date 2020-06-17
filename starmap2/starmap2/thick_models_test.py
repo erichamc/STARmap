@@ -82,7 +82,14 @@ def test_all(models):
     models.NucleusDetectViz().make(nuc_det)
 
     models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='test_nuc_seg', model_type='cyto', depth=0, gpu=1, net_avg=0, tile=0))
+        dict(nucleus_segment_params_name='test_nuc_seg',
+             nucleus_segment_algorithm='cellpose',
+             model_type='cyto',
+             depth=0,
+             gpu=1,
+             net_avg=0,
+             tile=0,
+             cellprob_threshold=0))
     nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'test_nuc_seg'}
     models.NucleusSegment().make(nuc_seg)
     models.NucleusSegmentViz().make(nuc_seg)

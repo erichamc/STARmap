@@ -36,6 +36,7 @@ setuptools.setup(
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7',
         'imagecodecs>=2020.2.18',
+        'mahotas>=1.4',
         'mpi4py>=3',
         'neuroglancer @ git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#subdirectory=python',
         'numba>=0.48',

@@ -94,8 +94,15 @@ def test_register_to_analyze(models, tmp_path):
     models.NucleusDetectViz().make(nuc_det)
 
     models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='baseline', model_type='cyto', depth=0, gpu=1, net_avg=0, tile=0))
-    nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'baseline'}
+        dict(nucleus_segment_params_name='cellpose',
+             nucleus_segment_algorithm='cellpose',
+             model_type='cyto',
+             depth=0,
+             gpu=1,
+             net_avg=0,
+             tile=0,
+             cellprob_threshold=0))
+    nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'cellpose'}
     models.NucleusSegment().make(nuc_seg)
     models.NucleusSegmentViz().make(nuc_seg)
 

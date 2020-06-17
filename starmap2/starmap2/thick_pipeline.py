@@ -1,7 +1,8 @@
 """Processing library for thick section pipeline."""
 import os
 
-from starmap2 import analysis, detection, io, registration_lib, segmentation, stitch_lib, storage, thick_models, viewer
+from starmap2 import (analysis, detection, io, registration_lib, segmentation_cellpose, segmentation_dilation,
+                      segmentation_heurestic, stitch_lib, storage, thick_models, viewer)
 
 
 class ThickPipelineError(Exception):
@@ -97,10 +98,17 @@ class ThickPipeline:
         raw_path = (self.models.DetectVolume & key).fetch1('detect_volume_path')
         path = (self.models.NucleusSegment & key).fetch1('nucleus_segment_path')
         params = (self.models.NucleusSegmentParams & key).fetch1()
-        del params['nucleus_segment_params_name']
-
         data_raw = storage.read_array(raw_path)
-        data = segmentation.segment(data_raw, **params)
+
+        algorithm = params['nucleus_segment_algorithm']
+        del params['nucleus_segment_params_name']
+        del params['nucleus_segment_algorithm']
+
+        if algorithm == 'cellpose':
+            data = segmentation_cellpose.segment_cellpose(data_raw, **params)
+        else:
+            nucleus_mask_path = (self.models.NucleusDetect & key).fetch1('nucleus_detect_path')
+            data = segmentation_heurestic.segment_heurestic(data_raw, nucleus_mask_path, **params)
         return data, storage.write_array(data, path, overwrite=overwrite)
 
     def process_nucleus_segment_viz(self, key, overwrite=False):
@@ -116,7 +124,7 @@ class ThickPipeline:
         del params['cell_body_segment_params_name']
 
         data_nuc_seg = storage.read_array(nucleus_segment_path)
-        data = segmentation.constant_dilation(data_nuc_seg, **params)
+        data = segmentation_dilation.segment_dilation(data_nuc_seg, **params)
         return data, storage.write_array(data, path, overwrite=overwrite)
 
     def process_cell_body_segment_viz(self, key, overwrite=False):

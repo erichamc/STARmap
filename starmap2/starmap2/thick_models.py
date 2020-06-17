@@ -259,7 +259,9 @@ def get_schema(prefix, processing_dir, viz_dir):
             gpu: tinyint
             net_avg: tinyint
             tile: tinyint
-            worker_tmp = NULL: varchar(2048)
+            model_dir = NULL: varchar(2048)
+            cellprob_threshold: float
+            nucleus_segment_algorithm: enum("cellpose", "heurestic")
             """
 
         @schema
