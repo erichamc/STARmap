@@ -83,17 +83,17 @@ def test_register_to_analyze(models, tmp_path):
         models.PreprocessRoundViz().make(preprocess_rnd)
 
     models.RegisterParams.insert1(dict(register_params_name='r0-c0-d4', round_base=0, channel_base=0, depth_xy=4))
-    register = dict(**preprocess, register_params_name='test_register')
+    register = dict(**preprocess, register_params_name='r0-c0-d4')
     models.Register().make(register)
     models.RegisterViz().make(register)
 
     models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel=0))
-    normalize = dict(**register, normalize_params_name='test_normalize')
+    normalize = dict(**register, normalize_params_name='r0')
     models.Normalize().make(normalize)
 
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5', featurize_round_base=0, featurize_crop_shape=[1, 3, 3]))
-    featurize = dict(**normalize, featurize_params_name='test_featurize')
+    featurize = dict(**normalize, featurize_params_name='r0-3/5/5')
     models.Featurize().make(featurize)
 
 
