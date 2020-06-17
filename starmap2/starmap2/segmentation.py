@@ -31,15 +31,27 @@ def segment(data, model_type, depth, gpu, net_avg=True, tile=True, cellprob_thre
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     data_arr = da.asarray(data)
+
     segments = data_arr.map_overlap(segment_chunk,
                                     depth=depth,
+                                    boundary='reflect',
+                                    trim=False,
                                     dtype=np.int64,
                                     model_type=model_type,
                                     gpu=gpu,
                                     net_avg=net_avg,
                                     tile=tile,
                                     cellprob_threshold=cellprob_threshold,
-                                    model_dir=model_dir)
+                                    model_dir=model_dir,
+                                    orig_depth=depth)
+
+    segments = segments.map_overlap(segment_merge_chunk,
+                                    depth=depth,
+                                    boundary=0,
+                                    dtype=segments.dtype,
+                                    orig_depth=depth)
+
+    segments = da.overlap.trim_overlap(segments, depth, 'reflect')
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
@@ -59,7 +71,7 @@ def segment(data, model_type, depth, gpu, net_avg=True, tile=True, cellprob_thre
     return segments
 
 
-def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, model_dir, block_info=None):
+def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, model_dir, orig_depth, block_info=None):
     # Until templates are allowed in map_blocks, use this hack.
     # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
@@ -74,6 +86,19 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, mod
                                    tile=tile,
                                    cellprob_threshold=cellprob_threshold)
 
+    orig_depth = da.overlap.coerce_depth(chunk.ndim, orig_depth)
+
+    object_slices = ndimage.find_objects(segments)
+    for label, oslice in enumerate(object_slices, 1):
+        inside = True
+        for dim in range(chunk.ndim):
+            size = chunk.shape[dim]
+            mid = (oslice[dim].start + oslice[dim].stop) // 2
+            inside &= (mid > orig_depth[dim])
+            inside &= (mid < size - orig_depth[dim])
+        if not inside:
+            segments[oslice] = np.where(segments[oslice] == label, 0, segments[oslice])
+
     # The upper 32 bits of the 64-bit segmentation space is reserved for identifying which chunk the
     # segmentation was done in.
     if segments.max() >= (1 << 32):  # Not likely to happen
@@ -87,6 +112,44 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, mod
             label_offset = label_offset << 32
             segments = np.where(segments > 0, segments + label_offset, 0)
     return segments
+
+
+def segment_merge_chunk(chunk, orig_depth):
+    orig_depth = da.overlap.coerce_depth(chunk.ndim, orig_depth)
+
+    depth_all_zero = True
+    for depth in orig_depth.values():
+        if depth != 0:
+            depth_all_zero = False
+            break
+
+    if depth_all_zero:
+        return chunk
+
+    result = chunk.copy()
+
+    for dim in range(chunk.ndim):
+        depth = orig_depth[dim]
+        if depth == 0:
+            continue
+
+        size = chunk.shape[dim]
+        p23 = slice(2 * depth, 3 * depth)
+        n23 = slice(size - 3 * depth, size - 2 * depth)
+
+        if dim == 0:
+            result[p23] = np.where(result[p23] == 0, chunk[:depth], result[p23])
+            result[n23] = np.where(result[n23] == 0, chunk[-depth:], result[n23])
+        elif dim == 1:
+            result[:, p23] = np.where(result[:, p23] == 0, chunk[:, :depth], result[:, p23])
+            result[:, n23] = np.where(result[:, n23] == 0, chunk[:, -depth:], result[:, n23])
+        elif dim == 2:
+            result[:, :, p23] = np.where(result[:, :, p23] == 0, chunk[:, :, :depth], result[:, :, p23])
+            result[:, :, n23] = np.where(result[:, :, n23] == 0, chunk[:, :, -depth:], result[:, :, n23])
+        else:
+            raise NotImplementedError('Segmenting not implemented for >3 dimensions')
+
+    return result
 
 
 def constant_dilation(nucleus_labels, footprint, iterations=1):

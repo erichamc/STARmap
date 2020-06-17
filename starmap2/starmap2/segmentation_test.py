@@ -21,13 +21,37 @@ def test_segment(random):  # pylint: disable=unused-argument
     expected = tifffile.imread(os.path.join(TESTDATA, 'segment_expected.tiff'))
     model_dir = os.path.join(TESTDATA, 'cellpose_models')
 
-    # Set net_avg and tile to False just for testing -- considerable speed-up
+    # Set net_avg and tile to False just for testing -- considerable speed-up, but worse accuracy
     actual = segmentation.segment(image, 'cyto', 0, gpu=True, net_avg=False, tile=False, model_dir=Path(model_dir))
 
     # Check some basic info.  Something random is happening that does not respect setting
     # of the random seed.
     assert actual.shape == expected.shape  # same shape
     assert actual.max() == expected.max()  # same number of regions
+    actual_nonzero = np.count_nonzero(actual)
+    expected_nonzero = np.count_nonzero(expected)
+    assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
+
+
+@pytest.mark.gpu
+@pytest.mark.slow
+def test_segment_chunked(random):  # pylint: disable=unused-argument
+    """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
+    image = tifffile.imread(os.path.join(TESTDATA, 'segment_input.tiff'))
+    expected = tifffile.imread(os.path.join(TESTDATA, 'segment_expected_chunk.tiff'))
+    model_dir = os.path.join(TESTDATA, 'cellpose_models')
+
+    image = da.from_array(image, chunks=(80, 128, 128))
+    depth = (0, 96, 96)
+
+    # Set net_avg and tile to False just for testing -- considerable speed-up, but worse accuracy
+    actual = segmentation.segment(image, 'cyto', depth, gpu=True, net_avg=False, tile=False, model_dir=Path(model_dir))
+    actual = actual.compute(scheduler='processes')
+
+    # Check some basic info.  Something random is happening that does not respect setting
+    # of the random seed.
+    assert actual.shape == expected.shape  # same shape
+    assert len(np.unique(actual)) == len(np.unique(expected))  # same number of regions
     actual_nonzero = np.count_nonzero(actual)
     expected_nonzero = np.count_nonzero(expected)
     assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
