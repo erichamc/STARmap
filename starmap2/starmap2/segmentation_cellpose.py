@@ -1,5 +1,4 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
-from cellpose import models
 import dask.array as da
 import numpy as np
 import xarray as xr
@@ -74,6 +73,8 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, mod
     if sum(chunk.shape) == 0:
         return chunk
 
+    # Import only when used.  Otherwise, it look for cuda immediately.
+    from cellpose import models  # pylint: disable=import-outside-toplevel
     model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg, model_dir=model_dir)
     segments, _, _, _ = model.eval(chunk,
                                    channels=[0, 0],
