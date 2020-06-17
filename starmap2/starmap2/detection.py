@@ -33,9 +33,6 @@ def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian
     """
     arr = da.asarray(data)
 
-    orig_chunks = arr.chunks
-    arr = arr.rechunk((16, 256, 256))
-
     result = arr.map_overlap(detect_chunk,
                              depth=depth,
                              dtype=np.bool,
@@ -45,7 +42,6 @@ def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian
                              clip_sigma=clip_sigma,
                              hysteresis_sigma=hysteresis_sigma,
                              fill_volume=fill_volume)
-    result = result.rechunk(orig_chunks)
 
     if isinstance(data, xr.DataArray):
         result = xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
