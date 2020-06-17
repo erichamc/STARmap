@@ -254,14 +254,14 @@ def get_schema(prefix, processing_dir, viz_dir):
             watershed_connectivity = NULL: blob
             watershed_metric = NULL: varchar(255)
 
-            model_type: enum("cyto", "nuclei")
+            model_type = NULL: enum("cyto", "nuclei")
             depth: blob
-            gpu: tinyint
-            net_avg: tinyint
-            tile: tinyint
+            gpu = NULL: tinyint
+            net_avg = NULL: tinyint
+            tile = NULL: tinyint
             model_dir = NULL: varchar(2048)
-            cellprob_threshold: float
-            nucleus_segment_algorithm: enum("cellpose", "heurestic")
+            cellprob_threshold = NULL: float
+            nucleus_segment_algorithm: enum("heurestic", "cellpose")
             """
 
         @schema
