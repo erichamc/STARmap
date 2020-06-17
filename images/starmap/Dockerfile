@@ -109,19 +109,15 @@ RUN pip install tensorflow-gpu==2.1.0
 
 RUN pip install --find-links ${HOMEDIR}/wheels \
     cloudpickle==1.4.1 \
-    cloud-volume==1.17.0 \
     csaps==0.11.0 \
-    cupy==7.4.0 \
     cython==0.29.16 \
     dask-image==0.2.0 \
     datajoint==0.12.6 \
-    fast_upfirdn==0.2 \
     flowdec[tf_gpu]==1.1.0 \
     fsspec==0.7.4 \
     gcsfs==0.6.1 \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
-    mpi4py==3.0.3 \
     numba==0.48.0 \
     pyarrow===0.16.0 \
     pymysql==0.9.3 \
@@ -134,8 +130,14 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     trackpy==0.4.2 \
     xarray==0.15.0 \
     zarr==2.4.0 \
-    neuroglancer \
+    cloud-volume==1.17.0 \
+    cupy==7.4.0 \
+    fast_upfirdn==0.2 \
+    mahotas==1.4.10 \
+    numcodecs==0.6.4 \
+    mpi4py==3.0.3 \
     cupyimg \
+    neuroglancer \
     igneous
 
 RUN pip install \
