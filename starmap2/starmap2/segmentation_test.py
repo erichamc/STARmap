@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 
+import dask.array as da
 import numpy as np
 import pytest
 from scipy import ndimage
@@ -122,9 +123,10 @@ def test_constant_dilation_overlap_iterations_2():
     np.testing.assert_array_equal(actual, expected)
 
 
-def test_constant_dilation_overlap_iterations_2_asym():
+def test_constant_dilation_overlap_iterations_2_asym_chunked():
     """Verify multi-iteration overlapping dilation with asymmetric footprint."""
     data = np.array([
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -141,8 +143,12 @@ def test_constant_dilation_overlap_iterations_2_asym():
         [0, 0, 1, 0, 0],
         [0, 0, 1, 0, 0],
     ])
-    actual = segmentation.constant_dilation(data, footprint, iterations=2)
+
+    data = da.from_array(data, chunks=(4, 5))
+
+    actual = segmentation.constant_dilation(data, footprint, iterations=2).compute()
     expected = np.array([
+        [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
         [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
