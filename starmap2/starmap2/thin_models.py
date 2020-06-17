@@ -116,6 +116,146 @@ def get_schema(prefix, processing_dir, viz_dir):
             def make(self, key):
                 self.insert1({**key, 'stitch_round_viz_path': self.path(key)})
 
+        @schema
+        class PreprocessParams(dj.Manual):
+            definition = """
+            preprocess_params_name: varchar(32)
+            ---
+            psf: varchar(32)
+            tophat_selem: blob
+            psf_depth_multiplier: float
+            deconv_iters: int
+            chunk_xy: int
+            """
+
+        @schema
+        class Preprocess(dj.Manual):
+            definition = """
+            -> Stitch
+            -> PreprocessParams
+            ---
+            prepreprocess_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+        @schema
+        class PreprocessRound(dj.Manual, PathTableMixin):
+            definition = """
+            -> Preprocess
+            preprocess_round: int
+            ---
+            preprocess_round_path: varchar(2048)
+            preprocess_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                self.insert1({**key, 'preprocess_round_path': self.path(key)})
+
+        @schema
+        class PreprocessRoundViz(dj.Manual, PathTableMixin):
+            definition = """
+            -> PreprocessRound
+            ---
+            preprocess_round_viz_path: varchar(2048)
+
+            preprocess_round_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                self.insert1({**key, 'preprocess_round_viz_path': self.path(key)})
+
+        @schema
+        class RegisterParams(dj.Manual):
+            definition = """
+            register_params_name: varchar(32)
+            ---
+            round_base: int
+            channel_base: int
+            depth_xy: int
+            """
+
+        @schema
+        class Register(dj.Manual, PathTableMixin):
+            definition = """
+            -> Preprocess
+            -> RegisterParams
+            ---
+            register_path: varchar(2048)
+
+            register_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                preprocess_paths = (ThinModels.PreprocessRound & key).fetch('preprocess_round_path',
+                                                                            order_by='preprocess_round')
+                num_preprocess_paths = len(preprocess_paths)
+                num_acquisition_paths = len(ThinModels.Acquisition.AcquisitionRound & key)
+                if num_preprocess_paths != num_acquisition_paths:
+                    print('Registration setup without all rounds are preprocessed!  acquired: %d, preprocessed: %d' %
+                          (num_acquisition_paths, num_preprocess_paths))
+                self.insert1({**key, 'register_path': self.path(key)})
+
+        @schema
+        class RegisterViz(dj.Manual, PathTableMixin):
+            definition = """
+            -> Register
+            ---
+            register_viz_path: varchar(2048)
+
+            register_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = viz_dir
+
+            def make(self, key):
+                self.insert1({**key, 'register_viz_path': self.path(key)})
+
+        @schema
+        class NormalizeParams(dj.Manual):
+            definition = """
+            normalize_params_name: varchar(32)
+            ---
+            normalize_channel: int
+            """
+
+        @schema
+        class Normalize(dj.Manual, PathTableMixin):
+            definition = """
+            -> Register
+            -> NormalizeParams
+            ---
+            normalize_path: varchar(2048)
+            normalize_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                self.insert1({**key, 'normalize_path': self.path(key)})
+
+        @schema
+        class FeaturizeParams(dj.Manual):
+            definition = """
+            featurize_params_name: varchar(32)
+            ---
+            featurize_round_base: int
+            featurize_crop_shape: blob
+            """
+
+        @schema
+        class Featurize(dj.Manual, PathTableMixin):
+            definition = """
+            -> Normalize
+            -> FeaturizeParams
+            ---
+            featurize_path: varchar(2048)
+            featurize_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                self.insert1({**key, 'featurize_path': self.path(key)})
+
         @classmethod
         def add_acquisition(self, name, path, schema):
             self.Acquisition.insert1(
@@ -134,94 +274,3 @@ def get_schema(prefix, processing_dir, viz_dir):
                              acquisition_channel_encoding=channel_info.get('encoding')))
 
     return schema, ThinModels
-
-
-# class PreprocessParams(ParamsMixin, Base):
-#     """Parameters for preprocessing stage."""
-#     psf = Column(String(128))
-#     tophat_selem = Column(JSONType)
-#     psf_depth_multiplier_x10 = Column(Integer)
-#     deconv_iters = Column(Integer)
-#     chunk_xy = Column(Integer)
-
-# class Preprocess(Base):
-#     parent_key = Column(Integer, ForeignKey('stitch.key'), nullable=False)
-#     params_key = Column(Integer, ForeignKey('preprocess_params.key'), nullable=False)
-
-#     rounds = relationship('PreprocessRound', order_by='PreprocessRound.rnd', cascade='all,delete,delete-orphan')
-#     stitch = relationship('Stitch')
-#     params = relationship('PreprocessParams')
-#     registers = relationship('Register', cascade='all,delete,delete-orphan')
-
-#     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
-
-#     def create_round(self, rnd):
-#         for stitch_round in self.stitch.rounds:
-#             if stitch_round.rnd == rnd:
-#                 return PreprocessRound(preprocess=self, stitch_round=stitch_round, rnd=rnd)
-#         raise ThinModelError('Cannot create preprocess_round until stitch_round has been created')
-
-#     def as_dict(self):
-#         dct = super().as_dict()
-#         dct['rounds'] = [r.as_dict() for r in self.rounds]
-#         dct['params'] = self.params.as_dict()
-#         return dct
-
-# class PreprocessRound(ProcessedMixin, Base):
-#     parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
-#     stitch_round_key = Column(Integer, ForeignKey('stitch_round.key'), nullable=False)
-#     rnd = Column('round', Integer, nullable=False)
-
-#     preprocess = relationship('Preprocess')
-#     stitch_round = relationship('StitchRound')
-
-#     __table_args__ = (
-#         UniqueConstraint('parent_key', 'round'),
-#         UniqueConstraint('parent_key', 'stitch_round_key'),
-#     )
-
-# class RegisterParams(ParamsMixin, Base):
-#     round_base = Column(Integer, nullable=False)
-#     channel_base = Column(Integer, nullable=False)
-#     depth_xy = Column(Integer, nullable=False)
-
-#     __table_args__ = (UniqueConstraint('round_base', 'channel_base', 'depth_xy'), )
-
-# class Register(ProcessedMixin, Base):
-#     parent_key = Column(Integer, ForeignKey('preprocess.key'), nullable=False)
-#     params_key = Column(Integer, ForeignKey('register_params.key'), nullable=False)
-
-#     preprocess = relationship('Preprocess')
-#     params = relationship('RegisterParams')
-#     normalizes = relationship('Normalize', cascade='all,delete,delete-orphan')
-
-#     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
-
-# class NormalizeParams(ParamsMixin, Base):
-#     channel_base = Column(Integer, unique=True)
-
-# class Normalize(ProcessedMixin, Base):
-#     parent_key = Column(Integer, ForeignKey('register.key'), nullable=False)
-#     params_key = Column(Integer, ForeignKey('normalize_params.key'), nullable=False)
-
-#     register = relationship('Register')
-#     params = relationship('NormalizeParams')
-#     featurizes = relationship('Featurize', cascade='all,delete,delete-orphan')
-
-#     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
-
-# class FeaturizeParams(ParamsMixin, Base):
-#     round_base = Column(Integer, nullable=False)
-#     crop_shape = Column(JSONType, nullable=False)
-
-#     # Cannot make this constraint, as crop_shape is BLOB/TEXT with no key length.
-#     #__table_args__ = (UniqueConstraint('round_base', 'crop_shape'), )
-
-# class Featurize(ProcessedMixin, Base):
-#     parent_key = Column(Integer, ForeignKey('normalize.key'), nullable=False)
-#     params_key = Column(Integer, ForeignKey('featurize_params.key'), nullable=False)
-
-#     normalize = relationship('Normalize')
-#     params = relationship('FeaturizeParams')
-
-#     __table_args__ = (UniqueConstraint('parent_key', 'params_key'), )
