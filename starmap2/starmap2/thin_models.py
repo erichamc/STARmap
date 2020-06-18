@@ -121,11 +121,12 @@ def get_schema(prefix, processing_dir, viz_dir):
             definition = """
             preprocess_params_name: varchar(32)
             ---
-            psf: varchar(32)
-            tophat_selem: blob
-            psf_depth_multiplier: float
+            deconv_psf_dirname: varchar(32)
+            deconv_chunk_xy: int
+            deconv_depth_psf_multiplier: float
             deconv_iters: int
-            chunk_xy: int
+            tophat_selem = NULL: blob
+            filter_sigma = NULL: blob
             """
 
         @schema
@@ -166,19 +167,51 @@ def get_schema(prefix, processing_dir, viz_dir):
                 self.insert1({**key, 'preprocess_round_viz_path': self.path(key)})
 
         @schema
+        class NormalizeParams(dj.Manual):
+            definition = """
+            normalize_params_name: varchar(32)
+            ---
+            normalize_channel_base: int
+            """
+
+        @schema
+        class Normalize(dj.Manual):
+            definition = """
+            -> Preprocess
+            -> NormalizeParams
+            """
+
+        @schema
+        class NormalizeRound(dj.Manual, PathTableMixin):
+            definition = """
+            -> Normalize
+            normalize_round: int
+            ---
+            normalize_round_path: varchar(2048)
+            normalize_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                self.insert1({**key, 'normalize_round_path': self.path(key)})
+
+        @schema
         class RegisterParams(dj.Manual):
             definition = """
             register_params_name: varchar(32)
             ---
-            round_base: int
-            channel_base: int
-            depth_xy: int
+            register_round_base: int
+            register_channel_base: int
+            register_depth_xy: int
+            register_depth_z: int
+            register_smooth_factor = NULL: float
+            register_upsample_factor: int
             """
 
         @schema
         class Register(dj.Manual, PathTableMixin):
             definition = """
-            -> Preprocess
+            -> Normalize
             -> RegisterParams
             ---
             register_path: varchar(2048)
@@ -188,13 +221,13 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                preprocess_paths = (ThinModels.PreprocessRound & key).fetch('preprocess_round_path',
-                                                                            order_by='preprocess_round')
-                num_preprocess_paths = len(preprocess_paths)
+                normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
+                                                                          order_by='normalize_round')
+                num_normalize_paths = len(normalize_paths)
                 num_acquisition_paths = len(ThinModels.Acquisition.AcquisitionRound & key)
-                if num_preprocess_paths != num_acquisition_paths:
-                    print('Registration setup without all rounds are preprocessed!  acquired: %d, preprocessed: %d' %
-                          (num_acquisition_paths, num_preprocess_paths))
+                if num_normalize_paths != num_acquisition_paths:
+                    print('Registration setup without all rounds are normalize!  acquired: %d, normalized: %d' %
+                          (num_acquisition_paths, num_normalize_paths))
                 self.insert1({**key, 'register_path': self.path(key)})
 
         @schema
@@ -212,40 +245,22 @@ def get_schema(prefix, processing_dir, viz_dir):
                 self.insert1({**key, 'register_viz_path': self.path(key)})
 
         @schema
-        class NormalizeParams(dj.Manual):
-            definition = """
-            normalize_params_name: varchar(32)
-            ---
-            normalize_channel: int
-            """
-
-        @schema
-        class Normalize(dj.Manual, PathTableMixin):
-            definition = """
-            -> Register
-            -> NormalizeParams
-            ---
-            normalize_path: varchar(2048)
-            normalize_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = processing_dir
-
-            def make(self, key):
-                self.insert1({**key, 'normalize_path': self.path(key)})
-
-        @schema
         class FeaturizeParams(dj.Manual):
             definition = """
             featurize_params_name: varchar(32)
             ---
             featurize_round_base: int
-            featurize_crop_shape: blob
+            featurize_xy_depth: int
+            featurize_minmass: int
+            featurize_diameter: blob
+            featurize_separation: blob
+            featurize_crop: blob
             """
 
         @schema
         class Featurize(dj.Manual, PathTableMixin):
             definition = """
-            -> Normalize
+            -> Register
             -> FeaturizeParams
             ---
             featurize_path: varchar(2048)

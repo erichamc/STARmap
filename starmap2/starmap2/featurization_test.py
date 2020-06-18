@@ -33,7 +33,7 @@ def img_fixture():  # pylint: disable=unused-argument
 def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
-    df_actual = featurization.extract_features(img, rnd_base=0, xy_depth=5)
+    df_actual = featurization.extract_features(img, featurize_round_base=0, featurize_xy_depth=5)
     df_actual = df_actual[df_actual.mass > 50000]
     df_actual = df_actual.compute(scheduler='single-threaded')
     df_actual = df_actual.sort_values(['z', 'y', 'x']).reset_index(drop=True)

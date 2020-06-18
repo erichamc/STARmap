@@ -1,7 +1,6 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
 
 import cupy as cp
-import numpy as np
 import tensorflow as tf
 import xarray as xr
 from cupyimg.scipy import ndimage as cu_ndi
@@ -23,37 +22,38 @@ class PreprocessError(Exception):
 ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
-def preprocess(data, psf, chunk_xy, deconv_iters, deconv_depth_psf_multiplier, tophat_selem=None, filter_sigma=None):
+def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, deconv_iters, tophat_selem,
+               filter_sigma):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Parameters
     ----------
       data : xarray.DataArray with dimensions: `round`, `channel`, z, y, x.
         Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `psfs`.
-      psfs : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
+      deconv_psf : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
         Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
-      chunk_xy : int
+      deconv_chunk_xy : int
         Size in x and y to make chunks for parallelization (size constrained by GPU memory)
-      deconv_iters : int
-        Number of iterations to perform of the Richardson-Lucy deconvolution step.
       deconv_depth_psf_multiplier : int
         Number of PSF widths to include around a chunk's edges during deconvolution.
+      deconv_iters : int
+        Number of iterations to perform of the Richardson-Lucy deconvolution step.
       tophat_selem : 3d numpy.array
         Structuring element of the top-hat transform used in background estimation.
-      filter_sigma : int
+      filter_sigma : int or tuple of int
         Size of the Gaussian fiter to run on background estimate post-top-hat transform.
 
     -------
       data_preprocessed: xarray.DataArray shaped like `data`
     """
-    if data.sizes['channel'] != psf.sizes['wavelength_nm']:
+    if data.sizes['channel'] != deconv_psf.sizes['wavelength_nm']:
         raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %
-                         (data.coords['channel'], psf.coords['wavelength_nm']))
+                         (data.coords['channel'], deconv_psf.coords['wavelength_nm']))
 
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
-    data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': chunk_xy, 'x': chunk_xy})
-    psf = psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
+    data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': deconv_chunk_xy, 'x': deconv_chunk_xy})
+    psf = deconv_psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
 
     # The deconvolution is an iterative algorithm using a PSF, which means a pixel
     # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
@@ -141,6 +141,7 @@ def deconv(image, psf, iters, gpu_memory_fraction=0.5):
     # Setup Tensorflow so that it will not grab all available GPU memory.
     session_config = tf.compat.v1.ConfigProto()
     # allow_growth=True will allocate memory as needed rather than preemptively
+    # pylint: disable=no-member
     session_config.gpu_options.allow_growth = True
     session_config.gpu_options.per_process_gpu_memory_fraction = gpu_memory_fraction
 

@@ -16,59 +16,49 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def register(data, rnd_base, chn_base, depth_xy, depth_z, smooth_factor=None, upsample_factor=1):
-    """Apply dot-based registration to one or more datasets.
-
-    If multiple datasets are given, shifts are determined using first item in dataset and then applied
-    to all datasets.
+def register(data, register_round_base, register_channel_base, register_depth_xy, register_depth_z,
+             register_smooth_factor, register_upsample_factor):
+    """Apply dot-based registration a dataset.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
 
     Parameters
     ----------
-    data : xarray.DataArray or list of xarray.DataArray of shape (rounds, channels, z, y, x)
-        Data arrays to be registered using dots.  Shifts are calculated using first element of list.
-    rnd_base : int
+    data : xarray.DataArray with shape (rounds, channels, z, y, x)
+        Data array to be registered using dots.
+    register_round_base : int
         Round to register all other rounds against
-    chn_base :
+    register_channel_base :
         Channel to register all other channels against
-    depth_xy : int
+    register_depth_xy : int
         Number of pixels each parallel block should share with its neighbors when applying shifts.
-    depth_z : int
+    register_depth_z : int
         Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
-    smooth_factor: float (between 0 and 1)
+    register_smooth_factor: float (between 0 and 1)
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
-    upsample_factor : int
+    register_upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
 
     Returns
     -------
-    registration_info : dict
-        Dictionary with two string keys:
-            'registered': xarray.DataArray with same shape as `data`
-            'shifts_orig': array - see `calculate_shifts` for details on its contents
-            'shifts_smooth': array - shifts after smoothing spatially across dataset
+    registration_results : tuple
+        registered: xarray.DataArray with same shape as `data`
+        shifts_orig: array - see `calculate_shifts` for details on its contents
+        shifts_smooth: array - shifts after smoothing spatially across dataset
     """
-    if isinstance(data, xr.DataArray):
-        data = [data]
-    else:
-        data = list(data)
-
-    shifts_orig = calculate_shifts(data[0], rnd_base=rnd_base, chn_base=chn_base, upsample_factor=upsample_factor)
+    shifts_orig = calculate_shifts(data,
+                                   rnd_base=register_round_base,
+                                   chn_base=register_channel_base,
+                                   upsample_factor=register_upsample_factor)
     smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': -1}
-    shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
+    shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, register_smooth_factor)
 
     # Select the final, full shifts (dropping the intra- and inter-channel shifts).
     # Select the 3-d vector of shifts (dropping the error and diffphase).
     shifts = shifts_smoothed.sel(kind=2, shift=[0, 1, 2])
 
-    data_registered = []
-    for arr in data:
-        shifted = apply_shifts(arr, shifts, depth_xy, depth_z)
-        data_registered.append(shifted)
+    data_registered = apply_shifts(data, shifts, register_depth_xy, register_depth_z)
 
-    if len(data_registered) == 1:
-        data_registered = data_registered[0]
     return {'registered': data_registered, 'shifts_orig': shifts_orig, 'shifts_smooth': shifts_smoothed}
 
 

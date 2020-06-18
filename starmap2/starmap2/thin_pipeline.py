@@ -1,5 +1,7 @@
 """Processing library for thin section pipeline."""
-from starmap2 import stitch_lib, storage, thin_models
+import xarray as xr
+
+from starmap2 import featurization, normalization, preprocess, registration_dots, stitch_lib, storage, thin_models
 
 
 class ThinPipelineError(Exception):
@@ -29,24 +31,42 @@ class ThinPipeline:
         data = storage.read_array(in_path)
         return storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=overwrite)
 
-    # def register_create(self, preprocess, **params):
-    #     a_rounds = [r.rnd for r in preprocess.stitch.acquisition.rounds]
-    #     p_rounds = [r.rnd for r in preprocess.rounds]
-    #     if a_rounds != p_rounds:
-    #         raise ThinPipelineError('Cannot register until all rounds are processed:\naquired:   %s\nprocessed: %s' %
-    #                                 (a_rounds, p_rounds))
-    #     params = RegisterParams.get_or_create(self.sess, **params)
-    #     return Register.create(self.sess, preprocess=preprocess, params=params)
+    def process_preprocess_round(self, key, overwrite=False):
+        stitch_path = (self.models.StitchRound & key).fetch1('stitch_round_path')
+        path = (self.models.PreprocessRound & key).fetch1('preprocess_round_path')
+        params = (self.models.PreprocessParams & key).fetch1()
+        psf_dirname = params['deconv_psf_dirname']
+        del params['preprocess_params_name']
+        del params['deconv_psf_dirname']
 
+        data_stitch = storage.read_array(stitch_path)
+        data_psf = storage.read_psfs(psf_dirname)
+        data_preprocess = preprocess.preprocess(data_stitch, data_psf, **params)
+        return data_preprocess, storage.write_array(data_preprocess, path, overwrite=overwrite)
 
-# def preprocess_round_run(self, preprocess, rnd):
-#     preprocess_round = self.mdata.preprocess_round_create(preprocess, rnd)
-#     return preprocess.preprocess_round(**preprocess_round.preprocess.params)
+    def process_normalize_round(self, key, overwrite=False):
+        path_preprocess = (self.models.PreprocessRound & key).fetch1('preprocess_round_path')
+        path_normalize = (self.models.NormalizeRound & key).fetch1('normalize_path')
+        params = (self.models.NormalizeParams & key).fetch1()
+        del params['normalize_params_name']
+        data_preprocess = storage.read_array(path_preprocess)
+        data_normalize = normalization.normalize(data_preprocess, **params)
+        return data_normalize, storage.write_array(data_normalize, path_normalize, overwrite=overwrite)
 
-# def run_analyze(self, preprocess, register_params, normalize_params, featurize_params):
-#     register = self.mdata.register_create(preprocess, register_params)
-#     registeration.register(**register.params)
-#     normalize = self.mdata.normalize_create(register, normalize_params)
-#     normalization.normalize(**normalize.params)
-#     featurize = self.mdata.featurize_create(normalize, featurize_params)
-#     fearurization.featurize(**featurize.params)
+    def process_register(self, key, overwrite=False):
+        normalize_paths = (self.models.NormalizeRound & key).fetch('normalize_round_path', order_by='normalize_round')
+        path = (self.models.Register & key).fetch1('register_path')
+        params = (self.models.RegsiterParams & key).fetch1()
+        del params['register_params_name']
+        data_preprocess = xr.concat([storage.read_array(p) for p in normalize_paths], dim='round')
+        data_registered = registration_dots.register(data_preprocess, **params)
+        return data_registered, storage.write_array(data_registered, path, overwrite=overwrite)
+
+    def process_featurize(self, key, overwrite=False):
+        path_normalize = (self.models.Normalize & key).fetch1('normalize_path')
+        path_featurize = (self.models.Featurize & key).fetch1('featurize_path')
+        params = (self.models.FeaturizeParams & key).fetch1()
+        del params['featurize_params_name']
+        data_normalize = storage.read_array(path_normalize)
+        data_featurize = featurization.extract_features(data_normalize, **params)
+        return data_featurize, storage.write_df(data_featurize, path_featurize, overwrite=overwrite)

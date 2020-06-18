@@ -57,14 +57,19 @@ def test_register_to_analyze(models, tmp_path):
     data_stitch = create_dataset()
 
     models.PreprocessParams.insert1(
-        dict(psf='test_psf',
-             tophat_selem=utils.ellipsoid(4, 4, 4),
-             psf_depth_multiplier=1,
-             deconv_iters=2,
-             chunk_xy=25,
-             preprocess_params_name='test_preprocess'))
-    preprocess = dict(**stitch, preprocess_params_name='test_preprocess')
+        dict(deconv_psf_dirname='test_psf',
+             deconv_chunk_xy=200,
+             deconv_depth_psf_multiplier=2,
+             deconv_iters=20,
+             tophat_selem=None,
+             filter_sigma=None,
+             preprocess_params_name='test_psf'))
+    preprocess = dict(**stitch, preprocess_params_name='test_psf')
     models.Preprocess.insert1(preprocess)
+
+    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
+    normalize = dict(**preprocess, normalize_params_name='r0')
+    models.Normalize().insert1(normalize)
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
@@ -82,18 +87,29 @@ def test_register_to_analyze(models, tmp_path):
         models.PreprocessRound().make(preprocess_rnd)
         models.PreprocessRoundViz().make(preprocess_rnd)
 
-    models.RegisterParams.insert1(dict(register_params_name='r0-c0-d4', round_base=0, channel_base=0, depth_xy=4))
-    register = dict(**preprocess, register_params_name='r0-c0-d4')
+        normalize_rnd = {**normalize, 'normalize_round': rnd}
+        models.NormalizeRound().make(normalize_rnd)
+
+    models.RegisterParams.insert1(
+        dict(register_params_name='r0-c0-d4',
+             register_round_base=0,
+             register_channel_base=0,
+             register_depth_xy=200,
+             register_depth_z=0,
+             register_upsample_factor=1))
+    register = dict(**normalize, register_params_name='r0-c0-d4')
     models.Register().make(register)
     models.RegisterViz().make(register)
 
-    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel=0))
-    normalize = dict(**register, normalize_params_name='r0')
-    models.Normalize().make(normalize)
-
     models.FeaturizeParams.insert1(
-        dict(featurize_params_name='r0-3/5/5', featurize_round_base=0, featurize_crop_shape=[1, 3, 3]))
-    featurize = dict(**normalize, featurize_params_name='r0-3/5/5')
+        dict(featurize_params_name='r0-3/5/5',
+             featurize_round_base=0,
+             featurize_xy_depth=10,
+             featurize_minmass=100,
+             featurize_diameter=(3, 5, 5),
+             featurize_separation=(3, 5, 5),
+             featurize_crop=[1, 3, 3]))
+    featurize = dict(**register, featurize_params_name='r0-3/5/5')
     models.Featurize().make(featurize)
 
 

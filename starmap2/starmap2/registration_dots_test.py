@@ -48,7 +48,7 @@ def test_register(vol):
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z=depth_z)
+            result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, None, 1)
 
             # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
             # these are set to 0.
@@ -70,7 +70,7 @@ def test_register_smooth(vol):
     depth_xy = 3
     depth_z = 1
 
-    result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z=depth_z, smooth_factor=0)
+    result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, 0, 1)
 
     # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
     # these are set to 0.

@@ -81,7 +81,13 @@ def test_preprocess_chunk_tophat(orig, psf, img):
 @pytest.mark.gpu
 def test_preprocess(orig, psf, img):
     """Verify the processing of a full dataset."""
-    actual = preprocess.preprocess(img, psf, chunk_xy=25, deconv_iters=35, deconv_depth_psf_multiplier=1)
+    actual = preprocess.preprocess(img,
+                                   psf,
+                                   deconv_chunk_xy=25,
+                                   deconv_iters=35,
+                                   deconv_depth_psf_multiplier=1,
+                                   tophat_selem=None,
+                                   filter_sigma=None)
     np.testing.assert_allclose(actual, orig, atol=3)
 
 
@@ -91,7 +97,7 @@ def test_preprocess_tophat(orig, psf, img):
     img += 100  # Add background, which tophat will remove
     actual = preprocess.preprocess(img,
                                    psf,
-                                   chunk_xy=25,
+                                   deconv_chunk_xy=25,
                                    deconv_iters=35,
                                    deconv_depth_psf_multiplier=1,
                                    tophat_selem=SPHERE,

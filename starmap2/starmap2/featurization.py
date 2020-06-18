@@ -11,44 +11,52 @@ import trackpy as tp
 
 # TODO: Make minmass a per-channel quantitiy.
 def extract_features(data,
-                     rnd_base,
-                     xy_depth=10,
-                     minmass=100,
-                     diameter=(3, 5, 5),
-                     separation=(2, 4, 4),
-                     crop=(1, 3, 3)):
-    """Perform dot-finding on a full StarMap dataset.
+                     featurize_round_base=0,
+                     featurize_xy_depth=10,
+                     featurize_minmass=100,
+                     featurize_diameter=(3, 5, 5),
+                     featurize_separation=(2, 4, 4),
+                     featurize_crop=(1, 3, 3)):
+    """Perform dot-finding on a StarMap dataset.
 
-    Args:
-      data: Full dataset with dimensions (round, channel, z, y, x)
-      rnd_base: The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
-      xy_depth: Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
-                chunk boundaries.
-      minmass: Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
-               set in a range to eliminate a lot of noise, but not to high to cut into signal.
-      diameter: Approximate size of the dots to detect.
-      separation: Minimum separation required between neighboring dots.
-      crop: Size of region to crop when measuring signal.  Should be odd integers.
+    Parameters
+    ----------
+    data : xarray.DataArray with shape (rounds, channels, z, y, x)
+        Data array to extract dot information from.
+    featurize_round_base : int
+        The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
+    featurize_xy_depth : int
+        Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
+        chunk boundaries.
+    featurize_minmass : int
+        Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
+        set in a range to eliminate a lot of noise, but not to high to cut into signal.
+    featurize_diameter : 3-tuple of int
+        Approximate size of the dots to detect.
+    featurize_separation : 3-tuple of int
+        Minimum separation required between neighboring dots.
+    featurize_crop : 3-tuple of int
+        Size of region to crop when measuring signal.  Should be odd integers.
     """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
     data = data.rechunk({0: -1, 1: -1, 2: -1})  # No chunking is round, channel, or z
-    depth = (0, 0, 0, xy_depth, xy_depth)
+    depth = (0, 0, 0, featurize_xy_depth, featurize_xy_depth)
     data_overlapping_chunks = da.overlap.overlap(data, depth=depth, boundary='reflect')
 
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
         offsets = np.array(block.key[1:]) * np.array(data.chunksize)
         df_block = dask.delayed(extract_features_block)(block,
-                                                        rnd_base,
+                                                        featurize_round_base,
                                                         offsets,
                                                         depth=depth,
-                                                        minmass=minmass,
-                                                        diameter=diameter,
-                                                        separation=separation,
-                                                        crop=crop)
+                                                        minmass=featurize_minmass,
+                                                        diameter=featurize_diameter,
+                                                        separation=featurize_separation,
+                                                        crop=featurize_crop)
         dfs.append(df_block)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
