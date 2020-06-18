@@ -1,8 +1,11 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
+import pathlib
+
 import dask.array as da
 import numpy as np
 import xarray as xr
-from starmap2 import segmentation_utils
+
+from starmap2 import segmentation_utils, utils
 
 
 def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, depth, model_dir, **unused_kwargs):
@@ -31,7 +34,12 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
         segments : array of int64 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
+
     data_arr = da.asarray(data)
+
+    depth = da.overlap.coerce_depth(data.ndim, depth)
+    for dim in range(3):
+        data_arr = utils.da_rechunk_for_depth(data_arr, dim, depth[dim])
 
     segments = data_arr.map_overlap(segment_chunk,
                                     depth=depth,
@@ -72,6 +80,9 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, mod
     # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
         return chunk
+
+    if isinstance(model_dir, str):
+        model_dir = pathlib.Path(model_dir)
 
     # Import only when used.  Otherwise, it look for cuda immediately.
     from cellpose import models  # pylint: disable=import-outside-toplevel

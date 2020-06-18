@@ -2,6 +2,43 @@ import dask.array as da
 import numpy as np
 
 
+def rechunk_for_depth(data, dim, depth):
+    """Rechunk so that smallest chunk is greater than depth."""
+    idx = data.dims.index(dim)
+    chunks = data.chunks[idx]
+    chunk_min = min(chunks)
+    if chunk_min < depth:
+        size = len(data.coords[dim])
+        num_chunks = len(chunks)
+        new_chunksize = int(np.ceil(size / num_chunks))
+        new_chunking = {dim: new_chunksize}
+        print('Re-chunking to avoid small chunks in registration: %s' % new_chunking)
+        data = data.chunk(new_chunking)
+        chunk_min = min(data.chunks[idx])
+        if chunk_min < depth:
+            # TODO: If this becomes an issue, can decrease the number of chunks.
+            raise ValueError('Depth (%s) is greater than a rechunked %s-dimension size (%s)' % (depth, dim, chunk_min))
+    return data
+
+
+def da_rechunk_for_depth(data, dim, depth):
+    """Rechunk so that smallest chunk is greater than depth."""
+    chunks = data.chunks[dim]
+    chunk_min = min(chunks)
+    if chunk_min < depth:
+        size = data.shape[dim]
+        num_chunks = len(chunks)
+        new_chunksize = int(np.ceil(size / num_chunks))
+        new_chunking = {dim: new_chunksize}
+        print('Re-chunking to avoid small chunks in registration: %s' % new_chunking)
+        data = data.rechunk(new_chunking)
+        chunk_min = min(data.chunks[dim])
+        if chunk_min < depth:
+            # TODO: If this becomes an issue, can decrease the number of chunks.
+            raise ValueError('Depth (%s) is greater than a rechunked %s-dimension size (%s)' % (depth, dim, chunk_min))
+    return data
+
+
 # Adapted from dask.array.map_overlap
 def map_overlap_multi(func, arr, aux, depth, boundary=None, trim=True, **kwargs):
     """Variation on map_overlap that maps both the data array and the aux data, with overlaps in the data array."""
