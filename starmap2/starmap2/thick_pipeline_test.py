@@ -100,6 +100,7 @@ def test_register_to_analyze(models, tmp_path):
              gpu=1,
              net_avg=0,
              tile=0,
+             model_dir='/tmp',
              cellprob_threshold=0))
     nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'cellpose'}
     models.NucleusSegment().make(nuc_seg)
