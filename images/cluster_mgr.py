@@ -242,7 +242,7 @@ def create_downsample_pool(name):
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': 'n1-highcpu-32',
+            'machine_type': 'n1-highcpu-16',
             'disk_size_gb': 10,
             'oauth_scopes': scopes,
             'preemptible': True,
@@ -254,7 +254,7 @@ def create_downsample_pool(name):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 1,
-            'max_node_count': 400,
+            'max_node_count': 800,
         },
     }
 

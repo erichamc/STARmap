@@ -33,10 +33,10 @@ spec:
           resources:
             requests:
               cpu: 15.5
-              memory: 13G
+              memory: 12G
             limits:
               cpu: 15.5
-              memory: 13G
+              memory: 12G
           env:
             - name: QUEUE_TYPE
               value: aws
