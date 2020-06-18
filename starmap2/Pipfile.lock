@@ -116,7 +116,7 @@
         },
         "cellpose": {
             "git": "https://github.com/deisseroth-lab/cellpose.git",
-            "ref": "0fad7c0650a63b59a9a18b03db757c06e5bd3c66"
+            "ref": "dc4c4a6c0aacaf57e14029c747c111317ff8dae6"
         },
         "certifi": {
             "hashes": [
