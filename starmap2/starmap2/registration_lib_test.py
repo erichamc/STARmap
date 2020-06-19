@@ -1,6 +1,4 @@
 """Tests for registration.py"""
-import os
-
 import pytest
 
 import numpy as np
@@ -9,8 +7,6 @@ import xarray as xr
 from trackpy import artificial
 
 from . import registration_lib
-
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.fixture(name='raw_img')
