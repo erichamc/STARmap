@@ -95,7 +95,7 @@ RUN pip wheel \
 # Install final deps using wheels out of wheel_builder stage  #
 ###############################################################
 
-FROM base AS starmap_dev
+FROM base AS starmap
 
 COPY --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
@@ -149,10 +149,6 @@ RUN pip install \
 
 USER root
 RUN rm -rf ${HOMEDIR}/wheels
-USER $USER_INSTALL
-
-FROM starmap_dev AS starmap
-
 USER $USER_INSTALL
 
 COPY starmap2 /starmap2/
