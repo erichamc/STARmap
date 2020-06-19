@@ -67,8 +67,12 @@ def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, d
         depth_x = max(depth_x, tophat_selem.shape[2])
 
     if filter_sigma is not None:
-        depth_y = max(depth_y, filter_sigma)
-        depth_x = max(depth_x, filter_sigma)
+        if isinstance(filter_sigma, int):
+            depth_y = max(depth_y, filter_sigma)
+            depth_x = max(depth_x, filter_sigma)
+        else:
+            depth_y = max(depth_y, filter_sigma[1])
+            depth_x = max(depth_x, filter_sigma[2])
 
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.  To use the dask algorithm,

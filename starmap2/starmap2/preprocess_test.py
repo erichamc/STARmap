@@ -92,7 +92,7 @@ def test_preprocess(orig, psf, img):
 
 
 @pytest.mark.gpu
-def test_preprocess_tophat(orig, psf, img):
+def test_preprocess_tophat_and_3dfilter(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove
     actual = preprocess.preprocess(img,
@@ -101,5 +101,5 @@ def test_preprocess_tophat(orig, psf, img):
                                    deconv_iters=35,
                                    deconv_depth_psf_multiplier=1,
                                    tophat_selem=SPHERE,
-                                   filter_sigma=1)
+                                   filter_sigma=(1, 1, 1))
     np.testing.assert_allclose(actual, orig, atol=3)
