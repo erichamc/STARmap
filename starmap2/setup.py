@@ -21,7 +21,7 @@ setuptools.setup(
     ],
     python_requires='>=3.7',
     install_requires=[
-        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@dc4c4a6c0aacaf57e14029c747c111317ff8dae6',
+        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@c5e232f9433c3ad9f074a323bbd8c97614bde5d0',
         'cloudpickle>=1.3',
         'cloud-volume>=1.17',
         'csaps>=0.11',
