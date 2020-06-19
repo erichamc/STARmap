@@ -1,0 +1,10 @@
+{
+    "_ARRAY_DIMENSIONS": [
+        "round",
+        "channel",
+        "z",
+        "y",
+        "x"
+    ],
+    "coordinates": "encoding"
+}

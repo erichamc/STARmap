@@ -60,13 +60,13 @@ class ThinPipeline:
         del params['register_params_name']
         data_preprocess = xr.concat([storage.read_array(p) for p in normalize_paths], dim='round')
         data_registered = registration_dots.register(data_preprocess, **params)
-        return data_registered, storage.write_array(data_registered, path, overwrite=overwrite)
+        return data_registered, storage.write_array_all(data_registered, path, overwrite=overwrite)
 
     def process_featurize(self, key, overwrite=False):
-        path_normalize = (self.models.Normalize & key).fetch1('normalize_path')
+        path_register = (self.models.Register & key).fetch1('register_path')
         path_featurize = (self.models.Featurize & key).fetch1('featurize_path')
         params = (self.models.FeaturizeParams & key).fetch1()
         del params['featurize_params_name']
-        data_normalize = storage.read_array(path_normalize)
-        data_featurize = featurization.extract_features(data_normalize, **params)
+        data_register = storage.read_array(path_register)
+        data_featurize = featurization.extract_features(data_register, **params)
         return data_featurize, storage.write_df(data_featurize, path_featurize, overwrite=overwrite)

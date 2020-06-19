@@ -79,6 +79,7 @@ def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, d
     # verify the dimensions are in the correct order.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
     assert psf.dims == ('wavelength_nm', 'z', 'y', 'x')
+
     result = utils.map_overlap_multi(func=preprocess_chunk,
                                      arr=data.data,
                                      aux=psf.data,

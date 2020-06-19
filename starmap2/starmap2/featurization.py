@@ -10,13 +10,8 @@ import trackpy as tp
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data,
-                     featurize_round_base=0,
-                     featurize_xy_depth=10,
-                     featurize_minmass=100,
-                     featurize_diameter=(3, 5, 5),
-                     featurize_separation=(2, 4, 4),
-                     featurize_crop=(1, 3, 3)):
+def extract_features(data, featurize_round_base, featurize_xy_depth, featurize_minmass, featurize_diameter,
+                     featurize_separation, featurize_crop):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
@@ -42,13 +37,16 @@ def extract_features(data,
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
                          data.shape)
 
-    data = data.rechunk({0: -1, 1: -1, 2: -1})  # No chunking is round, channel, or z
-    depth = (0, 0, 0, featurize_xy_depth, featurize_xy_depth)
-    data_overlapping_chunks = da.overlap.overlap(data, depth=depth, boundary='reflect')
+    data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
+    depth = {'y': featurize_xy_depth, 'x': featurize_xy_depth}
+
+    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    data_arr = da.asarray(data)
+    data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 
     dfs = []
     for block in data_overlapping_chunks.to_delayed().ravel():
-        offsets = np.array(block.key[1:]) * np.array(data.chunksize)
+        offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
         df_block = dask.delayed(extract_features_block)(block,
                                                         featurize_round_base,
                                                         offsets,

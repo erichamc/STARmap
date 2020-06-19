@@ -1,0 +1,14 @@
+{
+    "_ARRAY_DIMENSIONS": [
+        "wavelength_nm",
+        "z",
+        "y",
+        "x"
+    ],
+    "image": 100.5,
+    "index": 1.365,
+    "longitudnal": 0,
+    "numerical": 1.2,
+    "simulator": "fiji",
+    "slice": 234.3
+}

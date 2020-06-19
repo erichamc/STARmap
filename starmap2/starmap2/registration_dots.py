@@ -59,7 +59,7 @@ def register(data, register_round_base, register_channel_base, register_depth_xy
 
     data_registered = apply_shifts(data, shifts, register_depth_xy, register_depth_z)
 
-    return {'registered': data_registered, 'shifts_orig': shifts_orig, 'shifts_smooth': shifts_smoothed}
+    return data_registered, shifts_orig, shifts_smoothed
 
 
 def calculate_shifts(data, rnd_base, chn_base, upsample_factor=1):
