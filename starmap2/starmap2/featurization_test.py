@@ -5,7 +5,8 @@ import dask.array as da
 import numpy as np
 import pandas as pd
 import pytest
-from trackpy.artificial import draw_spots, gen_nonoverlapping_locations
+from trackpy.artificial import draw_spots
+import xarray as xr
 
 from . import featurization
 
@@ -33,7 +34,14 @@ def img_fixture():  # pylint: disable=unused-argument
 def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
-    df_actual = featurization.extract_features(img, featurize_round_base=0, featurize_xy_depth=5)
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
+    df_actual = featurization.extract_features(arr,
+                                               featurize_round_base=0,
+                                               featurize_xy_depth=5,
+                                               featurize_minmass=100,
+                                               featurize_diameter=(3, 5, 5),
+                                               featurize_separation=(2, 4, 4),
+                                               featurize_crop=(1, 3, 3))
     df_actual = df_actual[df_actual.mass > 50000]
     df_actual = df_actual.compute(scheduler='single-threaded')
     df_actual = df_actual.sort_values(['z', 'y', 'x']).reset_index(drop=True)

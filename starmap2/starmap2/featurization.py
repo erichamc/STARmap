@@ -38,9 +38,9 @@ def extract_features(data, featurize_round_base, featurize_xy_depth, featurize_m
                          data.shape)
 
     data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
-    depth = {'y': featurize_xy_depth, 'x': featurize_xy_depth}
 
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    depth = (0, 0, 0, featurize_xy_depth, featurize_xy_depth)
     data_arr = da.asarray(data)
     data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 
