@@ -103,6 +103,8 @@ COPY --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
 USER $USER_INSTALL
 
+ENV PIP_NO_CACHE_DIR=1
+
 # The following matches and should be kept in sync with `install_requires` in
 # starmap's setup.py, except for the following packages which were installed in
 # earlier build stages: dask, numpy, pandas.

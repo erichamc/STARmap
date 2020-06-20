@@ -18,3 +18,5 @@ frontend
 **/.DS_Store
 
 **/.vscode/
+
+**/.tox/
