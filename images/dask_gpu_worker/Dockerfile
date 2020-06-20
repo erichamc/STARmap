@@ -32,6 +32,7 @@ FROM miniconda AS dask_worker
 
 RUN conda install --yes \
     -c conda-forge \
+    python=3.7.6 \
     python-blosc \
     cytoolz \
     dask==2.19.0 \
