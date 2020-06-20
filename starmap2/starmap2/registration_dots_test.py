@@ -48,11 +48,11 @@ def test_register(vol):
 
     for rnd_base in rounds:
         for chn_base in channels:
-            result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, None, 1)
+            registered, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, None, 1)
 
             # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
             # these are set to 0.
-            actual = result['registered'].fillna(0)
+            actual = registered.fillna(0)
 
             # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
             # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
@@ -70,11 +70,11 @@ def test_register_smooth(vol):
     depth_xy = 3
     depth_z = 1
 
-    result = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, 0, 1)
+    registration, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, 0, 1)
 
     # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
     # these are set to 0.
-    actual = result['registered'].fillna(0)
+    actual = registration.fillna(0)
 
     # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
     # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
@@ -99,8 +99,8 @@ def test_calculate_shifts_chunk(vol):
 
     for rnd_base in range(vol.shape[0]):
         for chn_base in range(vol.shape[1]):
-            result = registration_dots.calculate_shifts_chunk(vol, rnd_base, chn_base, upsample_factor=1)
-            actual = result[:, :, 0, 0, 0, 2, :3]
+            shifts = registration_dots.calculate_shifts_chunk(vol, rnd_base, chn_base, upsample_factor=1)
+            actual = shifts[:, :, 0, 0, 0, 2, :3]
             np.testing.assert_allclose(actual,
                                        expected[rnd_base][chn_base],
                                        atol=1e-7,
