@@ -19,6 +19,7 @@ rope = "*"
 seaborn = "*"
 yapf = "*"
 dask-gateway = "*"
+tox = "*"
 
 [packages]
 starmap2 = {extras = ["mysql", "gpu"], editable = true,path = "."}
