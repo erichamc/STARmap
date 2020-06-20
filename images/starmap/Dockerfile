@@ -83,13 +83,13 @@ WORKDIR ${HOMEDIR}/wheels
 # for some reason, cupy-cuda101 won't install directly with pip, as it thinks cuda is setup incorrectly.
 # kimimaro may not have had wheels built, so build here.
 RUN pip wheel \
-    cloud-volume==1.17.0 \
-    cupy==7.4.0 \
-    fast_upfirdn==0.2 \
+    cloud-volume==1.18.1 \
+    cupy==7.5.0 \
+    fast_upfirdn==0.4 \
     kimimaro==1.6.0 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \
-    "git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg" \
+    "git+https://github.com/deisseroth-lab/cupyimg.git@607bd8d6d569a4e4e22e2cd2885aeeeb23b51bda" \
     "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python" \
     "git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7#egg=igneous"
 
@@ -110,10 +110,9 @@ USER $USER_INSTALL
 RUN pip install tensorflow-gpu==2.1.0
 
 RUN pip install --find-links ${HOMEDIR}/wheels \
-    bokeh==2.0.2 \
     csaps==0.11.0 \
-    cython==0.29.16 \
-    dask-image==0.2.0 \
+    cython==0.29.30 \
+    dask-image==0.3.0 \
     datajoint==0.12.6 \
     flowdec[tf_gpu]==1.1.0 \
     fsspec==0.7.4 \
@@ -134,11 +133,11 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     tifffile==2020.2.16 \
     tornado==6.0.4 \
     trackpy==0.4.2 \
-    xarray==0.15.0 \
+    xarray==0.15.1 \
     zarr==2.4.0 \
-    cloud-volume==1.17.0 \
-    cupy==7.4.0 \
-    fast_upfirdn==0.2 \
+    cloud-volume==1.18.1 \
+    cupy==7.5.0 \
+    fast_upfirdn==0.4 \
     kimimaro==1.6.0 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \

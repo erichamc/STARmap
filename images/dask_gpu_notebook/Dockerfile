@@ -164,12 +164,12 @@ RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
-    dask==2.18.1 \
-    distributed==2.18.0 \
+    dask==2.19.0 \
+    distributed==2.19.0 \
     lz4 \
     nomkl \
-    numpy==1.18.1 \
-    pandas==1.0.3 \
+    numpy==1.18.5 \
+    pandas==1.0.5 \
     ipywidgets \
     dask-labextension==2.0.2 \
     python-graphviz==0.8.4 \
