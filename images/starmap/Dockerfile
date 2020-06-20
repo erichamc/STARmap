@@ -80,16 +80,15 @@ USER $USER_INSTALL
 RUN mkdir ${HOMEDIR}/wheels
 WORKDIR ${HOMEDIR}/wheels
 
-# cellpose requires Pillow<=7.0.0
+# for some reason, cupy-cuda101 won't install directly with pip, as it thinks cuda is setup incorrectly.
 # kimimaro may not have had wheels built, so build here.
 RUN pip wheel \
     cloud-volume==1.17.0 \
     cupy==7.4.0 \
     fast_upfirdn==0.2 \
-    mahotas==1.4.10 \
+    kimimaro==1.6.0 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \
-    Pillow==7.0.0 \
     "git+https://github.com/deisseroth-lab/cupyimg.git@8a6bf19a132d8eb92587cadbf47784f732d1a469#egg=cupyimg" \
     "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python" \
     "git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7#egg=igneous"
@@ -110,9 +109,8 @@ USER $USER_INSTALL
 
 RUN pip install tensorflow-gpu==2.1.0
 
-
 RUN pip install --find-links ${HOMEDIR}/wheels \
-    cloudpickle==1.4.1 \
+    bokeh==2.0.2 \
     csaps==0.11.0 \
     cython==0.29.16 \
     dask-image==0.2.0 \
@@ -122,7 +120,11 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     gcsfs==0.6.1 \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
+    mahotas==1.4.10 \
+    mxnet-cu101mkl==1.6.0 \
+    natsort==7.0.1 \
     numba==0.48.0 \
+    opencv-python==4.2.0.34 \
     pyarrow===0.16.0 \
     pymysql==0.9.3 \
     scikit-image==0.17.2 \
@@ -137,26 +139,18 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     cloud-volume==1.17.0 \
     cupy==7.4.0 \
     fast_upfirdn==0.2 \
-    kimimaro==1.5.0 \
-    mahotas==1.4.10 \
-    numcodecs==0.6.4 \
+    kimimaro==1.6.0 \
     mpi4py==3.0.3 \
-    Pillow==7.0.0 \
+    numcodecs==0.6.4 \
     cupyimg \
     neuroglancer \
     igneous
-
-# Load cellpose deps early to create smaller Docker layers when cellpose changes
-RUN pip install \
-    mxnet-cu101mkl==1.6.0 \
-    natsort==7.0.1 \
-    opencv-python==4.2.0.34
 
 RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
 
 RUN pip install \
-    "git+https://github.com/deisseroth-lab/cellpose.git@6c479edd2c49f38be3b90e836b98af99b3381c25"
+    "git+https://github.com/deisseroth-lab/cellpose.git@c5e232f9433c3ad9f074a323bbd8c97614bde5d0"
 
 
 USER root

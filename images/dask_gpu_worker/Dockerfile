@@ -34,7 +34,6 @@ RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
-    bokeh==2.0.2 \
     dask==2.18.1 \
     distributed==2.18.0 \
     lz4 \

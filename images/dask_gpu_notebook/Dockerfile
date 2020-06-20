@@ -117,8 +117,8 @@ RUN conda install --quiet --yes 'tini=0.18.0' && \
 RUN conda install --quiet --yes \
     'notebook=6.0.3' \
     'jupyterhub=1.1.0' \
-    'jupyterlab=2.1.1' && \
-    'jupyter-server-proxy==1.5.0' && \
+    'jupyterlab=2.1.1' \
+    'jupyter-server-proxy=1.5.0' && \
     conda clean --all -f -y && \
     npm cache clean --force && \
     jupyter notebook --generate-config && \
@@ -164,7 +164,6 @@ RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
-    bokeh==2.0.2 \
     dask==2.18.1 \
     distributed==2.18.0 \
     lz4 \
