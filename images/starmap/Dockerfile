@@ -113,7 +113,7 @@ RUN pip install tensorflow-gpu==2.1.0
 
 RUN pip install --find-links ${HOMEDIR}/wheels \
     csaps==0.11.0 \
-    cython==0.29.30 \
+    cython==0.29.20 \
     dask-image==0.3.0 \
     datajoint==0.12.6 \
     flowdec[tf_gpu]==1.1.0 \
