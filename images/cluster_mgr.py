@@ -44,8 +44,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if DASK_WORKER in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
     if DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-32', accelerators=True,
-                                               max_count=20))
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-2', accelerators=1, max_count=200))
     if DASK_WORKER_IO in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool-io-a', 'n1-highmem-4', purpose='io', max_count=200))
     if DASK_WORKER_STITCH in pools:
@@ -159,7 +158,7 @@ def create_user_pool(name, machine_type, accelerators=0):
     return spec
 
 
-def create_worker_pool(name, machine_type, purpose=None, accelerators=False, max_count=10):
+def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_count=10):
     spec = {
         'name': name,
         'initial_node_count': 0,
@@ -188,7 +187,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=False, max
 
     if accelerators:
         spec['config']['accelerators'] = [{
-            'accelerator_count': 2,
+            'accelerator_count': accelerators,
             'accelerator_type': 'nvidia-tesla-p100',
         }]
     return spec
