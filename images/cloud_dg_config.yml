@@ -45,7 +45,7 @@ gateway:
                     operator: DoesNotExist
 
   extraConfig: |
-    from dask_gateway_server.options import Options, Bool, Integer, Float
+    from dask_gateway_server.options import Options, Integer, Float, Select
     def options_handler(options):
         opts = {
             "worker_cores": options.worker_cores,
@@ -99,7 +99,8 @@ gateway:
             }
         }
 
-        if options.io_label:
+
+        if options.affinity_label != "none":
             opts["worker_extra_pod_config"]["affinity"] = {
                 "nodeAffinity": {
                     "requiredDuringSchedulingIgnoredDuringExecution": {
@@ -107,16 +108,15 @@ gateway:
                             "matchExpressions": [{
                                 "key": "starmap.org/node-purpose",
                                 "operator": "In",
-                                "values": ["io"]
+                                "values": [options.affinity_label]
                             }]
                         }]
                     }
                 }
             }
 
-        if options.stitcher:
+        if options.affinity_label == "stitcher":
             opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
-
             opts["worker_extra_pod_config"]["tolerations"].append({
                 "key": "starmap.org/role",
                 "operator": "Equal",
@@ -124,19 +124,6 @@ gateway:
                 "effect": "NoSchedule"
             })
 
-            opts["worker_extra_pod_config"]["affinity"] = {
-                "nodeAffinity": {
-                    "requiredDuringSchedulingIgnoredDuringExecution": {
-                        "nodeSelectorTerms": [{
-                            "matchExpressions": [{
-                                "key": "starmap.org/node-purpose",
-                                "operator": "In",
-                                "values": ["stitch"]
-                            }]
-                        }]
-                    }
-                }
-            }
 
         if options.num_gpus > 0:
             if "resources" not in opts["worker_extra_container_config"]:
@@ -151,7 +138,6 @@ gateway:
         Float("reserved_cores", default=6, label="Reserved Cores"),
         Integer("worker_memory", default=48, label="Worker Memory"),
         Integer("num_gpus", default=0, label="Worker GPUs"),
-        Bool("stitcher", default=False, label="Run on special stitcher node pool"),
-        Bool("io_label", default=False, label="Affinity for dedicate I/O nodes"),
+        Select("affinity_label", ["none", "stitcher", "io"], default="none"),
         handler=options_handler,
     )
