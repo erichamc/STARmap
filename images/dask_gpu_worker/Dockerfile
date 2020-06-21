@@ -42,6 +42,7 @@ RUN conda install --yes \
     numpy==1.18.5 \
     pandas==1.0.5 \
     tini==0.18.0 \
+    jupyter-server-proxy=1.5.0 \
     && conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \
