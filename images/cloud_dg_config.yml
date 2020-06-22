@@ -60,6 +60,9 @@ gateway:
                     "name": "workdir"
                 }],
                 "env": [{
+                    "name": "DASK_DISTRIBUTED__WORKER__MEMORY__TARGET",
+                    "value": "0.3"
+                }, {
                     "name": "SQS_URL",
                     "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
                 }, {
