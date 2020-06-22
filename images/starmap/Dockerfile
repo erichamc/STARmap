@@ -122,7 +122,6 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
     mahotas==1.4.10 \
-    mxnet-cu101mkl==1.6.0 \
     natsort==7.0.1 \
     numba==0.48.0 \
     opencv-python==4.2.0.34 \
@@ -146,6 +145,9 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     cupyimg \
     neuroglancer \
     igneous
+
+RUN pip install mxnet-mkl==1.6.0
+# RUN pip install mxnet-cu101mkl==1.6.0
 
 RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
