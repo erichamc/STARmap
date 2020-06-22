@@ -44,7 +44,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if DASK_WORKER in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
     if DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-2', accelerators=1, max_count=200))
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu-a', 'n1-highmem-4', accelerators=1, max_count=200))
     if DASK_WORKER_IO in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool-io-a', 'n1-highmem-4', purpose='io', max_count=200))
     if DASK_WORKER_STITCH in pools:
