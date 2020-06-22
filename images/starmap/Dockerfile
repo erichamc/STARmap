@@ -153,7 +153,7 @@ RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
 
 RUN pip install \
-    "git+https://github.com/deisseroth-lab/cellpose.git@a7cf7d3291b8291eed7e34c8825df5bb2ff0205f"
+    "git+https://github.com/deisseroth-lab/cellpose.git@c5ac015791c010a9afc4883a94937e0d8e3af887"
 
 
 USER root
