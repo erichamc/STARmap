@@ -122,6 +122,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     h5py==2.10.0 \
     imagecodecs==2020.2.18 \
     mahotas==1.4.10 \
+    mxnet-cu101mkl==1.6.0 \
     natsort==7.0.1 \
     numba==0.48.0 \
     opencv-python==4.2.0.34 \
@@ -146,14 +147,11 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     neuroglancer \
     igneous
 
-RUN pip install mxnet-mkl==1.6.0
-# RUN pip install mxnet-cu101mkl==1.6.0
-
 RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
 
 RUN pip install \
-    "git+https://github.com/deisseroth-lab/cellpose.git@c5ac015791c010a9afc4883a94937e0d8e3af887"
+    "git+https://github.com/deisseroth-lab/cellpose.git@c5e232f9433c3ad9f074a323bbd8c97614bde5d0"
 
 
 USER root
