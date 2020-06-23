@@ -44,7 +44,8 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if DASK_WORKER in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
     if DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu-a', 'n1-highmem-4', accelerators=1, max_count=200))
+        pool_configs.append(
+            create_worker_pool('dask-worker-pool-gpu-nopre', 'n1-highmem-8', accelerators=1, max_count=200))
     if DASK_WORKER_IO in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool-io-a', 'n1-highmem-4', purpose='io', max_count=200))
     if DASK_WORKER_STITCH in pools:
@@ -166,7 +167,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_cou
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 100,
-            'preemptible': True,
+            'preemptible': False,
             'taints': [{
                 'key': 'k8s.dask.org/dedicated',
                 'value': 'worker',
