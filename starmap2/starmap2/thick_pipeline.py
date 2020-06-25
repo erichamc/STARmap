@@ -68,24 +68,12 @@ class ThickPipeline:
         del params['detect_volume_params_name']
 
         data_reg = storage.read_array(reg_path)
-        data_reg = data_reg.chunk({'y': 512, 'x': 512})
-
-        print('Selecting data for detection.  If you do not see "done selecting" soon, make sure to start a client')
-        round_select = (data_reg.coords['round'] == params['round_base'])
-        channel_select = (data_reg.coords['encoding'] == params['stain_base'])
-        data_detect_base = data_reg.where(round_select & channel_select, drop=True)
-        try:
-            # Should select only one volume (i.e. round/channel combination)
-            data_detect_base = data_detect_base.reset_index('volume').squeeze('volume')
-        except IndexError:
-            raise ThickPipelineError('Detection volume is not present or not unique.  Params: %s' % str(params))
-        print('... done selecting')
-
+        data_detect = detection.detect_volume_slice(data_reg, **params)
         tasks = [
-            storage.write_array(data_detect_base, detect_path, overwrite=overwrite),
-            storage.write_cloud_volume(data_detect_base, viz_path, layer_type='segmentation', overwrite=overwrite),
+            storage.write_array(data_detect, detect_path, overwrite=overwrite),
+            storage.write_cloud_volume(data_detect, viz_path, layer_type='segmentation', overwrite=overwrite),
         ]
-        return data_detect_base, tasks
+        return data_detect, tasks
 
     def process_nucleus_detect(self, key, overwrite=False):
         if not overwrite:

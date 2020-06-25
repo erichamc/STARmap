@@ -10,6 +10,30 @@ from skimage import morphology
 import xarray as xr
 
 
+class DetectionError(Exception):
+    """Error occurred during nucleus detection."""
+
+
+def detect_volume_slice(data, round_base, stain_base):
+    round_select = (data.coords['round'] == round_base)
+    channel_select = (data.coords['encoding'] == stain_base)
+    data_detect_vol = data.where(round_select & channel_select, drop=True)
+
+    # By default a `where` call returns float64, so we need to cast back to original dtype.
+    data_detect_vol = data_detect_vol.astype(data.dtype)
+
+    try:
+        # Should select only one volume (i.e. round/channel combination)
+        data_detect_vol = data_detect_vol.reset_index('volume').squeeze('volume')
+    except IndexError:
+        raise DetectionError('Detection volume is not present or not unique.')
+
+    data_detect_vol.name = data.name
+    data_detect_vol.attrs = data.attrs
+
+    return data_detect_vol
+
+
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.
 def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian_sigma=None, fill_volume=None):
     """Applies preprocessing filters, threshold-based detection, and post-process hole-filling.
