@@ -1,6 +1,7 @@
 """Manage the starmap clusters and node pools."""
 import argparse
 import subprocess
+import tempfile
 import time
 
 from google.cloud import container
@@ -82,8 +83,16 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
 
         print('Fetching credentials')
         subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
+
         print('Installing nvidia driver loader')
         subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
+
+        print('Installing node termination handler (to avoid problems with pre-emptibles and GPUs)')
+        tmpdir = tempfile.mkdtemp()
+        repo = 'https://github.com/GoogleCloudPlatform/k8s-node-termination-handler.git'
+        subprocess.run(['git', 'clone', repo, tmpdir], check=True)
+        subprocess.run(['kubectl', 'apply', '-k', f'{tmpdir}/deploy/'], check=True)
+
         print()
         print('Cluster created')
     else:
