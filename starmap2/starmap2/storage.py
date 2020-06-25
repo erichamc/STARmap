@@ -294,6 +294,13 @@ def to_cloudvolume(arr,
     return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
+def read_cloudvolume(path, rnd, **kwargs):
+    cloudpath = io.join(path, str(rnd), 'cv')
+    if io.is_local(path):
+        cloudpath = 'file://' + cloudpath
+    return cloudvolume.CloudVolume(cloudpath, progress=False, **kwargs)
+
+
 # Modified version of main library function to avoid the delayed create.
 # https://github.com/dask/dask/blob/c7ee8f74fb47b61725d22c79410c3a514bf17414/dask/array/core.py
 

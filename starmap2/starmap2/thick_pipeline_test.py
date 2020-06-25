@@ -72,13 +72,9 @@ def test_register_to_analyze(models, tmp_path):
     models.RegisterParams.insert1(
         dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4))
     register = {**stitch, 'register_params_name': 'r0-DAPI-up1-d4'}
-    models.Register().make(register)
-    models.RegisterViz().make(register)
 
     models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
     detect_volume = {**register, 'detect_volume_params_name': 'r0-DAPI'}
-    models.DetectVolume().make(detect_volume)
-    models.DetectVolumeViz().make(detect_volume)
 
     models.NucleusDetectParams.insert1(
         dict(nucleus_detect_params_name='baseline',
@@ -89,8 +85,6 @@ def test_register_to_analyze(models, tmp_path):
              fill_volume=8,
              depth=1))
     nuc_det = {**detect_volume, 'nucleus_detect_params_name': 'baseline'}
-    models.NucleusDetect().make(nuc_det)
-    models.NucleusDetectViz().make(nuc_det)
 
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose',
@@ -103,18 +97,13 @@ def test_register_to_analyze(models, tmp_path):
              model_dir='/tmp',
              cellprob_threshold=0))
     nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'cellpose'}
-    models.NucleusSegment().make(nuc_seg)
-    models.NucleusSegmentViz().make(nuc_seg)
 
     models.CellBodySegmentParams.insert1(
         dict(cell_body_segment_params_name='baseline', footprint=ndimage.generate_binary_structure(3, 1), iterations=2))
     cb_seg = {**nuc_seg, 'cell_body_segment_params_name': 'baseline'}
-    models.CellBodySegment().make(cb_seg)
-    models.CellBodySegmentViz().make(cb_seg)
 
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
     ana = {**cb_seg, 'analyze_params_name': 'none'}
-    models.Analyze().make(ana)
 
     pline = thick_pipeline.ThickPipeline(models)
 
@@ -143,21 +132,47 @@ def test_register_to_analyze(models, tmp_path):
     assert df_cell_body.shape == (32, 3)
     assert df_cell_body_loc.shape == (8, 1)
 
-    # Viz paths
-    tasks = pline.process_register_viz(register)
-    dask.compute(tasks)
+    reg_path = (models.Register & register).fetch1('register_path')
+    reg_arr = storage.read_array(reg_path)
+    assert reg_arr.shape == (4, 50, 50, 50)
 
-    tasks = pline.process_detect_volume_viz(detect_volume)
-    dask.compute(tasks)
+    # pylint: disable=no-member
+    reg_viz_path = (models.RegisterViz & register).fetch1('register_viz_path')
+    for rnd in [0, 1]:
+        reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
+        assert reg_viz_arr.shape == (50, 50, 50, 2), 'round %d' % rnd
 
-    tasks = pline.process_nucleus_detect_viz(nuc_det)
-    dask.compute(tasks)
+    det_vol_path = (models.DetectVolume & detect_volume).fetch1('detect_volume_path')
+    det_vol_arr = storage.read_array(det_vol_path)
+    assert det_vol_arr.shape == (50, 50, 50)
 
-    tasks = pline.process_nucleus_segment_viz(nuc_seg)
-    dask.compute(tasks)
+    det_vol_viz_path = (models.DetectVolumeViz & detect_volume).fetch1('detect_volume_viz_path')
+    det_vol_viz_arr = storage.read_cloudvolume(det_vol_viz_path, rnd=0)
+    assert det_vol_viz_arr.shape == (50, 50, 50, 1)
 
-    tasks = pline.process_cell_body_segment_viz(cb_seg)
-    dask.compute(tasks)
+    nuc_det_path = (models.NucleusDetect & nuc_det).fetch1('nucleus_detect_path')
+    nuc_det_arr = storage.read_array(nuc_det_path)
+    assert nuc_det_arr.shape == (50, 50, 50)
+
+    nuc_det_viz_path = (models.NucleusDetectViz & nuc_det).fetch1('nucleus_detect_viz_path')
+    nuc_det_viz_arr = storage.read_cloudvolume(nuc_det_viz_path, rnd=0)
+    assert nuc_det_viz_arr.shape == (50, 50, 50, 1)
+
+    nuc_seg_path = (models.NucleusSegment & nuc_seg).fetch1('nucleus_segment_path')
+    nuc_seg_arr = storage.read_array(nuc_seg_path)
+    assert nuc_seg_arr.shape == (50, 50, 50)
+
+    nuc_seg_viz_path = (models.NucleusSegmentViz & nuc_seg).fetch1('nucleus_segment_viz_path')
+    nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
+    assert nuc_seg_viz_arr.shape == (50, 50, 50, 1)
+
+    cb_seg_path = (models.CellBodySegment & cb_seg).fetch1('cell_body_segment_path')
+    cb_seg_arr = storage.read_array(cb_seg_path)
+    assert cb_seg_arr.shape == (50, 50, 50)
+
+    cb_seg_viz_path = (models.CellBodySegmentViz & cb_seg).fetch1('cell_body_segment_viz_path')
+    cb_seg_viz_arr = storage.read_cloudvolume(cb_seg_viz_path, rnd=0)
+    assert cb_seg_viz_arr.shape == (50, 50, 50, 1)
 
 
 def create_dataset():
