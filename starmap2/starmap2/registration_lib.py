@@ -70,7 +70,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
 
     Parameters
     ----------
-    data : xarray.DataArray of shape (round, channels, z, y, x)
+    data : xarray.DataArray of shape (volume, z, y, x)
         Data array to be registered.  All channels are shifted uniformly.
     round_base : int
         Round to register other data against.
@@ -94,9 +94,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
     """
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
-    data = utils.rechunk_for_depth(data, 'x', depth_xy)
-    data = utils.rechunk_for_depth(data, 'y', depth_xy)
-    data = utils.rechunk_for_depth(data, 'z', depth_z)
+    data = utils.rechunk_for_depth(data, {'volume': 0, 'z': depth_z, 'y': depth_xy, 'x': depth_z})
 
     data_stain_base = data.where(data.coords['encoding'] == stain_base, drop=True)
 

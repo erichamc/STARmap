@@ -127,10 +127,10 @@ def test_register_to_analyze(models, tmp_path):
 
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
 
-    assert df_nucleus.shape == (32, 3)
-    assert df_nucleus_loc.shape == (8, 5)
-    assert df_cell_body.shape == (32, 3)
-    assert df_cell_body_loc.shape == (8, 1)
+    assert df_nucleus.shape == (28, 3)
+    assert df_nucleus_loc.shape == (7, 5)
+    assert df_cell_body.shape == (28, 3)
+    assert df_cell_body_loc.shape == (7, 1)
 
     reg_path = (models.Register & register).fetch1('register_path')
     reg_arr = storage.read_array(reg_path)

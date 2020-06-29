@@ -2,41 +2,35 @@ import dask.array as da
 import numpy as np
 
 
-def rechunk_for_depth(data, dim, depth):
+def rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
-    idx = data.dims.index(dim)
-    chunks = data.chunks[idx]
-    chunk_min = min(chunks)
-    if chunk_min < depth:
-        size = len(data.coords[dim])
-        num_chunks = len(chunks)
-        new_chunksize = int(np.ceil(size / num_chunks))
-        new_chunking = {dim: new_chunksize}
-        print('Re-chunking to avoid small chunks in registration: %s' % new_chunking)
-        data = data.chunk(new_chunking)
-        chunk_min = min(data.chunks[idx])
-        if chunk_min < depth:
-            # TODO: If this becomes an issue, can decrease the number of chunks.
-            raise ValueError('Depth (%s) is greater than a rechunked %s-dimension size (%s)' % (depth, dim, chunk_min))
-    return data
+    assert data.ndim == len(depth)
+    assert set(data.dims) == set(depth.keys())
+
+    chunks_final = {}
+    for dim, chunks_dim in zip(data.dims, data.chunks):
+        depth_dim = depth[dim]
+        if chunks_dim[-1] < depth_dim:
+            chunks_dim_final = chunks_dim[:-2] + (sum(chunks_dim[-2:]), )
+            chunks_final[dim] = chunks_dim_final
+        else:
+            chunks_final[dim] = chunks_dim
+    return data.chunk(chunks_final)
 
 
-def da_rechunk_for_depth(data, dim, depth):
+def da_rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
-    chunks = data.chunks[dim]
-    chunk_min = min(chunks)
-    if chunk_min < depth:
-        size = data.shape[dim]
-        num_chunks = len(chunks)
-        new_chunksize = int(np.ceil(size / num_chunks))
-        new_chunking = {dim: new_chunksize}
-        print('Re-chunking to avoid small chunks in registration: %s' % new_chunking)
-        data = data.rechunk(new_chunking)
-        chunk_min = min(data.chunks[dim])
-        if chunk_min < depth:
-            # TODO: If this becomes an issue, can decrease the number of chunks.
-            raise ValueError('Depth (%s) is greater than a rechunked %s-dimension size (%s)' % (depth, dim, chunk_min))
-    return data
+    depth = da.overlap.coerce_depth(data.ndim, depth)
+    assert data.ndim == len(depth)
+    chunks_final = []
+    for dim, chunks_dim in enumerate(data.chunks):
+        depth_dim = depth[dim]
+        if chunks_dim[-1] < depth_dim:
+            chunks_dim_final = chunks_dim[:-2] + (sum(chunks_dim[-2:]), )
+            chunks_final.append(chunks_dim_final)
+        else:
+            chunks_final.append(chunks_dim)
+    return data.rechunk(chunks_final)
 
 
 # Adapted from dask.array.map_overlap
