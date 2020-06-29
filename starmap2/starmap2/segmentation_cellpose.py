@@ -33,15 +33,14 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
 
     data_arr = da.asarray(data)
 
-    # TODO: This is ignoring the depth parameter above.  Figure out the best way to have
-    # this be parameterized, constrained by the cellpose requirements.
+    # TODO: The chunk/depth/boundary parameters are not using an passed in parameters, as they are tuned
+    # for cellpose. Figure out the best way to have this be parameterized, constrained by the cellpose requirements.
     data_arr = data_arr.rechunk((-1, 224, 224))
-
     y_depth = min(224, data_arr.shape[1])
-    x_depth = min(224, data_arr.shape[0])
+    x_depth = min(224, data_arr.shape[2])
     depth = (0, y_depth, x_depth)
-    depth_intermediate_trim = (0, y_depth // 2, x_depth // 2)
-    depth_final_trim = (0, y_depth - y_depth // 2, x_depth - x_depth // 2)  # Same as depth3 except for odd depths
+    depth_intermediate_trim = tuple(d // 2 for d in depth)
+    depth_final_trim = tuple(d - d // 2 for d in depth)  # Same as depth_intermediate_trim except for odd depths
     boundary = 'reflect'
 
     data_arr = utils.da_rechunk_for_depth(data_arr, depth)
@@ -58,8 +57,10 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
                                     cellprob_threshold=cellprob_threshold,
                                     orig_depth=depth)
 
-    segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary)
+    segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
     segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
+
+    segments = segments.rechunk((-1, 1024, 1024))
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
