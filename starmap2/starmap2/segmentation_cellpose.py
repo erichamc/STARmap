@@ -33,13 +33,20 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
 
     data_arr = da.asarray(data)
 
+    # TODO: This is ignoring the depth parameter above.  Figure out the best way to have
+    # this be parameterized, constrained by the cellpose requirements.
+    data_arr.rechunk((-1, 224, 224))
+    depth = (0, 224, 224)
+    depth2 = (0, 112, 112)
+    boundary = 'reflect'
+
     depth = da.overlap.coerce_depth(data.ndim, depth)
     for dim in range(3):
         data_arr = utils.da_rechunk_for_depth(data_arr, dim, depth[dim])
 
     segments = data_arr.map_overlap(segment_chunk,
                                     depth=depth,
-                                    boundary='reflect',
+                                    boundary=boundary,
                                     trim=False,
                                     dtype=np.int64,
                                     model_type=model_type,
@@ -49,7 +56,8 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
                                     cellprob_threshold=cellprob_threshold,
                                     orig_depth=depth)
 
-    segments = segmentation_utils.merge_segments(segments, depth, boundary='reflect')
+    segments = da.overlap.trim_overlap(segments, depth2, boundary)
+    segments = segmentation_utils.merge_segments(segments, depth2, boundary=boundary)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
