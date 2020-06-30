@@ -71,7 +71,7 @@ class ThickPipeline:
         data_detect = detection.detect_volume_slice(data_reg, **params)
         tasks = [
             storage.write_array(data_detect, detect_path, overwrite=overwrite),
-            storage.write_cloud_volume(data_detect, viz_path, layer_type='segmentation', overwrite=overwrite),
+            storage.write_cloud_volume(data_detect, viz_path, layer_type='image', overwrite=overwrite),
         ]
         return data_detect, tasks
 
@@ -219,8 +219,8 @@ class ThickPipeline:
         name = '-'.join(key[s] for s in ['stitch_params_name', 'register_params_name'])
 
         info = [
-            #(self.models.DetectVolumeViz, 'detect_volume'),
-            (self.models.NucleusDetectViz, 'nucleus_detect'),
+            (self.models.DetectVolumeViz, 'detect_volume'),
+            #(self.models.NucleusDetectViz, 'nucleus_detect'),
             (self.models.NucleusSegmentViz, 'nucleus_segment'),
             (self.models.CellBodySegmentViz, 'cell_body_segment'),
         ]
