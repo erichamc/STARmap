@@ -133,6 +133,8 @@ class ThickPipeline:
         del params['cell_body_segment_params_name']
 
         data_nuc_seg = storage.read_array(nucleus_segment_path)
+        # TODO: Make this a parameter
+        data_nuc_seg = data_nuc_seg.chunk({'z': -1, 'y': 512, 'x': 512})
         data = segmentation_dilation.segment_dilation(data_nuc_seg, **params)
 
         tasks = [
