@@ -79,7 +79,7 @@ cd STARmap
 ./release_starmap.sh
 ```
 
-### Jupyterhub and Dask Clusters
+### Jupyterhub and Dask Cluster
 
 Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles, to start cluster.
 Note that this is not the account the cluster runs under.
@@ -88,14 +88,7 @@ Note that this is not the account the cluster runs under.
 python cloud_cluster.py \
   --service_account_cred_file=... \
   --create_cluster \
-  --pools manager_large user_small user_large user_large_gpu worker worker_gpu worker_stitch
-```
-
-Create the namespace for jupyterhub workloads
-
-```bash
-kubectl create namespace jupyterhub
-kubectl create namespace dask-gateway
+  --pools MANAGER USER_SMALL USER_LARGE USER_LARGE_GPU DASK_WORKER DASK_WORKER_IO DASK_WORKER_GPU DASK_WORKER_STITCH
 ```
 
 Need to store a secret on the cluster with the starmap-{prod,dev} service account credentials.

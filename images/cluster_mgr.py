@@ -1,25 +1,29 @@
-"""Manage the starmap clusters and node pools."""
+"""Manage the starmap clusters and node pools.
+
+The dictionaries created in this module correspond to the proto objects in the container API:
+https://github.com/googleapis/python-container/blob/master/google/cloud/container_v1/proto/cluster_service.proto
+"""
 import argparse
+import enum
 import subprocess
 import tempfile
 import time
 
 from google.cloud import container
 
-MANAGER = 'manager'
-MANAGER_LARGE = 'manager_large'
-USER_SMALL = 'user_small'
-USER_LARGE = 'user_large'
-USER_LARGE_GPU = 'user_large_gpu'
-DASK_WORKER = 'worker'
-DASK_WORKER_IO = 'worker_io'
-DASK_WORKER_GPU = 'worker_gpu'
-DASK_WORKER_STITCH = 'worker_stitch'
-DOWNSAMPLE = 'downsample'
-POOLS = [
-    MANAGER, MANAGER_LARGE, USER_SMALL, USER_LARGE, USER_LARGE_GPU, DASK_WORKER, DASK_WORKER_IO, DASK_WORKER_GPU,
-    DASK_WORKER_STITCH, DOWNSAMPLE
-]
+
+class Pool(enum.Enum):
+    MANAGER = 0
+    USER_SMALL = 1
+    USER_LARGE = 2
+    USER_LARGE_GPU = 3
+    DASK_WORKER = 4
+    DASK_WORKER_IO = 5
+    DASK_WORKER_GPU = 6
+    DASK_WORKER_STITCH = 7
+    DOWNSAMPLE = 8
+
+
 NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
                     'nvidia-driver-installer/cos/daemonset-preloaded.yaml')
 
@@ -32,25 +36,23 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     """Manage the starmap clusters and node pools."""
 
     pool_configs = []
-    if MANAGER in pools:
-        pool_configs.append(create_manager_pool('manager-pool', 'n1-standard-2'))
-    if MANAGER_LARGE in pools:
-        pool_configs.append(create_manager_pool('manager-pool-large', 'n1-highmem-4'))
-    if USER_SMALL in pools:
+    if Pool.MANAGER in pools:
+        pool_configs.append(create_manager_pool('manager-pool'))
+    if Pool.USER_SMALL in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-small', 'n1-highmem-4'))
-    if USER_LARGE in pools:
+    if Pool.USER_LARGE in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-large', 'n1-highmem-32'))
-    if USER_LARGE in pools:
+    if Pool.USER_LARGE in pools:
         pool_configs.append(create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2))
-    if DASK_WORKER in pools:
+    if Pool.DASK_WORKER in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
-    if DASK_WORKER_GPU in pools:
+    if Pool.DASK_WORKER_GPU in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-8', accelerators=1, max_count=200))
-    if DASK_WORKER_IO in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-io-a', 'n1-highmem-4', purpose='io', max_count=200))
-    if DASK_WORKER_STITCH in pools:
-        pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch-a'))
-    if DOWNSAMPLE in pools:
+    if Pool.DASK_WORKER_IO in pools:
+        pool_configs.append(create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=200))
+    if Pool.DASK_WORKER_STITCH in pools:
+        pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
+    if Pool.DOWNSAMPLE in pools:
         pool_configs.append(create_downsample_pool('downsample'))
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
@@ -81,12 +83,15 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         else:
             raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
+        print()
         print('Fetching credentials')
         subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
 
+        print()
         print('Installing nvidia driver loader')
         subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
 
+        print()
         print('Installing node termination handler (to avoid problems with pre-emptibles and GPUs)')
         tmpdir = tempfile.mkdtemp()
         repo = 'https://github.com/GoogleCloudPlatform/k8s-node-termination-handler.git'
@@ -94,7 +99,12 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         subprocess.run(['kubectl', 'apply', '-k', f'{tmpdir}/deploy/'], check=True)
 
         print()
-        print('Cluster created')
+        print('Creating initial namespaces')
+        for namespace in ['jupyterhub', 'dask-gateway']:
+            subprocess.run(['kubectl', 'create', 'namespace', namespace], check=True)
+
+        print()
+        print('Done')
     else:
         for pool_config in pool_configs:
             node_pool_name = pool_config['name']
@@ -119,12 +129,12 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         print('Node pools created: %s' % pools)
 
 
-def create_manager_pool(name, machine_type):
+def create_manager_pool(name):
     return {
         'name': name,
         'initial_node_count': 1,
         'config': {
-            'machine_type': machine_type,
+            'machine_type': 'n1-highmem-4',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
         },
@@ -162,7 +172,7 @@ def create_user_pool(name, machine_type, accelerators=0):
     if accelerators:
         spec['config']['accelerators'] = [{
             'accelerator_count': accelerators,
-            'accelerator_type': 'nvidia-tesla-p100',
+            'accelerator_type': 'nvidia-tesla-t4',
         }]
     return spec
 
@@ -197,7 +207,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_cou
     if accelerators:
         spec['config']['accelerators'] = [{
             'accelerator_count': accelerators,
-            'accelerator_type': 'nvidia-tesla-p100',
+            'accelerator_type': 'nvidia-tesla-t4',
         }]
     return spec
 
@@ -220,10 +230,10 @@ def create_stitcher_pool(name):
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 1500,
             'disk_type': 'pd-ssd',
-            # 'accelerators': [{
-            #     'accelerator_count': 1,
-            #     'accelerator_type': 'nvidia-tesla-p100'
-            # }],
+            'accelerators': [{
+                'accelerator_count': 1,
+                'accelerator_type': 'nvidia-tesla-t4'
+            }],
             'preemptible': True,
             'taints': taints,
             'labels': {
@@ -277,11 +287,17 @@ if __name__ == '__main__':
     parser.add_argument('--project_id',
                         default='starmap-251322',
                         help='Google Cloud Project ID to run the cluster under')
-    parser.add_argument('--zone', default='us-central1-c', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--zone', default='us-central1-a', help='Google Cloud Zone to run the cluster within')
     parser.add_argument('--cluster_name', default='starmap', help='Name of K8s cluster')
 
     parser.add_argument('--create_cluster', action='store_true', help='If true, also start cluster from scratch')
-    parser.add_argument('--pools', nargs='+', choices=POOLS, required=True, help='List of node pools to start up')
+    parser.add_argument('--pools',
+                        nargs='+',
+                        choices=Pool.__members__,
+                        required=True,
+                        help='List of node pools to start up')
 
     args = parser.parse_args()  # pylint: disable=invalid-name
+    args.pools = [Pool[name] for name in args.pools]
+
     main(args.service_account_cred_file, args.project_id, args.zone, args.cluster_name, args.create_cluster, args.pools)
