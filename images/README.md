@@ -111,6 +111,17 @@ helm repo update
 ```
 
 ```bash
+helm upgrade \
+  --namespace dask-gateway \
+  --install dask-gateway dask-gateway/dask-gateway \
+  --version 0.7.1 \
+  --values cloud_dg_config.yml
+```
+
+Get the IP address from `traefik-dask-gateway` in the "Services & Ingress" tab of "Kubernetes Engine" and
+fill it into the value for  `STARMAP_DASK_GATEWAY` in the [jupyterhub config file](./cloud_jhub_config.yml).
+
+```bash
 # NOTE: fill in secrets
 helm upgrade \
     --namespace jupyterhub \
@@ -119,13 +130,7 @@ helm upgrade \
     --values cloud_jhub_config.yml
 ```
 
-```bash
-helm upgrade \
-  --namespace dask-gateway \
-  --install dask-gateway dask-gateway/dask-gateway \
-  --version 0.7.1 \
-  --values cloud_dg_config.yml
-```
+
 
 ### Viewer Cluster
 
