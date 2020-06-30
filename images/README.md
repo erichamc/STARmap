@@ -118,11 +118,22 @@ helm upgrade \
   --values cloud_dg_config.yml
 ```
 
-Get the IP address from `traefik-dask-gateway` in the "Services & Ingress" tab of "Kubernetes Engine" and
-fill it into the value for  `STARMAP_DASK_GATEWAY` in the [jupyterhub config file](./cloud_jhub_config.yml).
+Update values in the [jupyterhub config file](./cloud_jhub_config.yml):
+
+Changes whenever Dask Gatway cluster restarted
+
+- `STARMAP_DASK_GATEWAY`: from `traefik-dask-gateway` in the "Services & Ingress" tab of "Kubernetes Engine"
+
+Secrets that should not be in source control.
+
+- `proxy.secretToken`: random string
+- `auth.dummy.password`: common password for all users
+- `singleuser.extraEnv.AWS_ACCESS_KEY_ID`: same as in the `aws-secrets` above
+- `singleuser.extraEnv.AWS_SECRET_ACCESS_KEY`: same as in the `aws-secrets` above
+- `singleuser.extraEnv.DJ_PASS`: password to the database
+
 
 ```bash
-# NOTE: fill in secrets
 helm upgrade \
     --namespace jupyterhub \
     --install jupyterhub jupyterhub/jupyterhub  \
