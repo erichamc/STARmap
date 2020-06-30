@@ -215,12 +215,11 @@ class ThickPipeline:
     def segment_viz_paths(self, key, path_sub=None):
         rnd_base = (self.models.DetectVolumeParams & key).fetch1('round_base')
 
+        name = '-'.join(key[s] for s in ['acquisition_name', 'stitch_params_name', 'register_params_name'])
         paths = []
-        name = '-'.join(key[s] for s in ['stitch_params_name', 'register_params_name'])
 
         info = [
             (self.models.DetectVolumeViz, 'detect_volume'),
-            #(self.models.NucleusDetectViz, 'nucleus_detect'),
             (self.models.NucleusSegmentViz, 'nucleus_segment'),
             (self.models.CellBodySegmentViz, 'cell_body_segment'),
         ]
