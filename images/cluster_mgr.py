@@ -287,7 +287,7 @@ if __name__ == '__main__':
     parser.add_argument('--project_id',
                         default='starmap-251322',
                         help='Google Cloud Project ID to run the cluster under')
-    parser.add_argument('--zone', default='us-central1-a', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--zone', default='us-central1-f', help='Google Cloud Zone to run the cluster within')
     parser.add_argument('--cluster_name', default='starmap', help='Name of K8s cluster')
 
     parser.add_argument('--create_cluster', action='store_true', help='If true, also start cluster from scratch')
