@@ -35,7 +35,7 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
 
     # TODO: The chunk/depth/boundary parameters are not using an passed in parameters, as they are tuned
     # for cellpose. Figure out the best way to have this be parameterized, constrained by the cellpose requirements.
-    data_arr = data_arr.rechunk((-1, 224, 224))
+    data_arr = data_arr.rechunk((-1, 448, 448))
     y_depth = min(224, data_arr.shape[1])
     x_depth = min(224, data_arr.shape[2])
     depth = (0, y_depth, x_depth)
