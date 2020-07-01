@@ -85,6 +85,10 @@ singleuser:
     DJ_HOST: 10.122.144.3
     DJ_USER: starmap-prod
     DJ_PASS:
+  lifecycleHooks:
+    postStart:
+      exec:
+        command: ["gcloud", "auth", "activate-service-account", "--key-file", "$GOOGLE_APPLICATION_CREDENTIALS"]
   profileList:
     - display_name: "Small"
       description: "3 CPUs, 20GB RAM"
