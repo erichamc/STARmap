@@ -1,5 +1,6 @@
 """Module to create an manage dask clusers."""
 import os
+import time
 
 import dask_gateway
 from datajoint.errors import DataJointError
@@ -8,8 +9,37 @@ import distributed
 from starmap import shared_models
 
 
-class ClusterManagerError(Exception):
+class DaskClusterError(Exception):
     pass
+
+
+def create_cluster(kind, num_workers, wait_time_sec=600, min_worker_frac=0.9, iter_time_sec=10):
+    cluster_options = {
+        'cpu': dict(worker_cores=4, reserved_cores=3.6, worker_memory=20),
+        'gpu': dict(worker_cores=1, reserved_cores=7, worker_memory=40, num_gpus=1),
+        'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
+    }
+    if kind not in cluster_options:
+        raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
+                               (kind, list(cluster_options.keys())))
+    options = cluster_options[kind]
+
+    gateway_address = os.environ['STARMAP_DASK_GATEWAY']
+    gateway = dask_gateway.Gateway(gateway_address)
+    cluster = gateway.new_cluster(options)
+
+    cluster.scale(num_workers)
+
+    num_iters = wait_time_sec // iter_time_sec
+    min_workers = int(num_workers * min_worker_frac)
+    while num_iters > 0:
+        current_workers = len(cluster.scheduler_info['workers'])
+        if current_workers >= min_workers:
+            return distributed.Client(cluster)
+        time.sleep(iter_time_sec)
+        num_iters -= 1
+    print('Warning: cluster not fully populated: %s of %s' % (current_workers, num_workers))
+    return distributed.Client(cluster)
 
 
 class ClusterManager:
@@ -74,8 +104,8 @@ class ClusterManager:
         db_ids = set(query.fetch('cluster_id'))
         gw_ids = {c.name for c in self.gateway.list_clusters()}
         if db_ids != gw_ids:
-            raise ClusterManagerError('Database and Gateway differ (use .cull() to sync):\ndatabase: %s\ngateway: %s' %
-                                      (db_ids, gw_ids))
+            raise DaskClusterError('Database and Gateway differ (use .cull() to sync):\ndatabase: %s\ngateway: %s' %
+                                   (db_ids, gw_ids))
 
     def cull(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
