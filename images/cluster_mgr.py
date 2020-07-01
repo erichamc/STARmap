@@ -126,7 +126,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
             else:
                 raise GkeStartupError('Timed out waiting for node pool %s in state: %s' %
                                       (node_pool_name, node_pool.status))
-        print('Node pools created: %s' % pools)
+        print('Node pools created: %s' % [p.name for p in pools])
 
 
 def create_manager_pool(name):
@@ -237,7 +237,7 @@ def create_stitcher_pool(name):
             'preemptible': True,
             'taints': taints,
             'labels': {
-                'starmap.org/node-purpose': 'stitch',
+                'starmap.org/node-purpose': 'stitcher',
             },
         },
         'autoscaling': {
