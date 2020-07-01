@@ -1,7 +1,7 @@
 # TODO: Move secrets out of this file.
 
 proxy:
-  secretToken: 224cd72ed756f8600d103ec4fa9af5c90183ec31d83aea6f97f2134ee4424933
+  secretToken:
   service:
     loadBalancerIP: 35.224.124.93
 
@@ -40,7 +40,7 @@ cull:
 auth:
   type: dummy
   dummy:
-    password: St*rmaps4all
+    password:
   whitelist:
     users:
       - croat
@@ -80,11 +80,11 @@ singleuser:
     STARMAP_VIEWER: http://35.188.6.163
     STARMAP_DASK_GATEWAY: http://34.70.172.51 # Not static yet
     SQS_URL: https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous
-    AWS_ACCESS_KEY_ID: AKIAXYITMRQF5CDLZIOE
-    AWS_SECRET_ACCESS_KEY: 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
+    AWS_ACCESS_KEY_ID:
+    AWS_SECRET_ACCESS_KEY:
     DJ_HOST: 10.122.144.3
     DJ_USER: starmap-prod
-    DJ_PASS: MGU?sYq#CKmGIX0isZ
+    DJ_PASS:
   profileList:
     - display_name: "Small"
       description: "3 CPUs, 20GB RAM"
