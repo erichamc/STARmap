@@ -7,7 +7,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
-from starmap2 import thick_models
+from starmap import thick_models
 
 schema, models = thick_models.get_schema('dev_20200615', 'gs://starmap-dev/flask-test', 'gs://starmap-dev/flask-test')
 thick_bp = Blueprint('thick_pipeline', __name__)

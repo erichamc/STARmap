@@ -1524,9 +1524,9 @@
             ],
             "version": "==2.2.1"
         },
-        "starmap2": {
+        "starmap": {
             "editable": true,
-            "path": "./../starmap2"
+            "path": "./../starmap"
         },
         "tables": {
             "hashes": [

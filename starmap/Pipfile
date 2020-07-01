@@ -1,0 +1,28 @@
+# NOTE: Should be kept in sync with install_requires list in setup.py
+
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[dev-packages]
+google-cloud-container = "*"
+ipympl = "*"
+jupyterlab = "*"
+jupyter = "*"
+lz4 = "*"
+pyfakefs = "*"
+pylint = "*"
+pytest = "*"
+pytest-env = "*"
+rope = "*"
+seaborn = "*"
+yapf = "*"
+dask-gateway = "*"
+tox = "*"
+
+[packages]
+starmap = {extras = ["mysql", "gpu"], editable = true,path = "."}
+
+[requires]
+python_version = "3.7"

@@ -22,7 +22,7 @@ matplotlib = "*"
 prodict = "*"
 pygraphviz = "*"
 wtforms = "*"
-starmap2 = {editable = true,path = "./../starmap2"}
+starmap = {editable = true,path = "./../starmap"}
 flask-moment = "*"
 
 [requires]

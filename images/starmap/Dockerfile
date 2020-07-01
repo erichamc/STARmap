@@ -44,7 +44,7 @@ ENV PATH /usr/local/bin:$PATH
 
 WORKDIR ${HOMEDIR}
 
-# Installing starmap dependencies can be automatically done below as part of "pip install /starmap2".
+# Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
 # we take advantage of docker's caching of build steps, and install the dependencies early.
@@ -158,5 +158,5 @@ USER root
 RUN rm -rf ${HOMEDIR}/wheels
 USER $USER_INSTALL
 
-COPY starmap2 /starmap2/
-RUN pip install /starmap2[mysql,gpu]
+COPY starmap /starmap/
+RUN pip install /starmap[mysql,gpu]
