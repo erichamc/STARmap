@@ -22,8 +22,8 @@ matplotlib = "*"
 prodict = "*"
 pygraphviz = "*"
 wtforms = "*"
-starmap = {editable = true,path = "./../starmap"}
 flask-moment = "*"
+flask-breadcrumbs = "*"
 
 [requires]
 python_version = "3.7"

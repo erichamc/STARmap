@@ -4,17 +4,13 @@
 
 {% block content %}
 
-<p>
-    <a href="{{ url_for('thick_pipeline.acquisition_list') }}">&lt;-- Back to Image Collection List</a>
-</p>
-
 <div class="row">
     <div class="col-md-6">
         <dl>
             <dt>Name</dt>
             <dd>{{ acquistion.acquisition_name }}</dd>
 
-            <dt>Description</dt>
+            <td>Path</td>
             <dd>{{ acquistion.acquisition_path }}</dd>
 
             <dt>DB Initialization Time</dt>
@@ -22,5 +18,65 @@
         </dl>
     </div>
 </div>
+
+<hr>
+
+<h4>Processings</h4>
+
+{% if analyses %}
+<table class="table table-bordered">
+    <caption>List of Processings for {{ acquistion.acquisition_name }}</caption>
+    <thead class="thead-light">
+        <tr>
+            <th colspan="7">Parameters</th>
+            <th colspan="2">Visualization</th>
+        </tr>
+        <tr>
+            <th>Stitch</th>
+            <th>Register</th>
+            <th>Detect Volume</th>
+            <th>Nucleus Detect</th>
+            <th>Nucleus Segment</th>
+            <th>CellBody Segment</th>
+            <th>Analysis</th>
+            <th>Register</th>
+            <th>Segment</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for a in analyses %}
+        <tr>
+            <td>
+                <a href="{{ url_for('thick_pipeline.stitch_params', stitch_params_name=a.stitch_params_name)}}">
+                    {{ a.stitch_params_name }}
+                </a>
+            </td>
+            <td>
+                {{ a.register_params_name }}
+            </td>
+            <td>
+                {{ a.detect_volume_params_name }}
+            </td>
+            <td>
+                {{ a.nucleus_detect_params_name }}
+            </td>
+            <td>
+                {{ a.nucleus_segment_params_name }}
+            </td>
+            <td>
+                {{ a.cell_body_segment_params_name }}
+            </td>
+            <td>
+                {{ a.analyze_params_name }}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+
+No data available (processing make be on going)
+
+{% endif %}
 
 {% endblock %}

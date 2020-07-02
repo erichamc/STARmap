@@ -21,10 +21,6 @@ COPY frontend/Pipfile frontend/Pipfile.lock /deps/
 WORKDIR /deps
 RUN pipenv --python 3.7 install --deploy --system
 
-# Install starmap dependency.
-COPY starmap /starmap/
-RUN pipenv --python 3.7 install --deploy --system --dev
-
 # Put the application code where uwsgi-nginx-flask looks for it.
 COPY frontend/frontend /app/
 

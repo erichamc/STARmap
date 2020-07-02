@@ -3,12 +3,14 @@ import os
 
 from flask import Flask, render_template
 from flask.helpers import send_from_directory
-import flask_moment
+from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
+from flask_moment import Moment
 
 from thick_pipeline import thick_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
-moment = flask_moment.Moment(app)
+Breadcrumbs(app=app)
+Moment(app)
 
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
 app.config['MOMENT_DEFAULT_FORMAT'] = 'YYYY-MM-DD HH:mm:ss'
@@ -17,6 +19,7 @@ app.register_blueprint(thick_bp, url_prefix='/thick')
 
 
 @app.route('/')
+@register_breadcrumb(app, '.', 'Home')
 def index():
     """Endpoint for basic landing page."""
     return render_template('index.html')

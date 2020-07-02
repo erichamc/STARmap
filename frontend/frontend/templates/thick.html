@@ -1,7 +1,23 @@
-{% extends 'base_thick.html' %}
+{% extends 'base.html' %}
 
 {% block title %}Thick Section{% endblock %}
 
 {% block content %}
-
+<ul>
+    <li>
+        <a href="{{ url_for('thick_pipeline.pipeline') }}">
+            Pipeline Diagram
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('thick_pipeline.acquisition_list') }}">
+            Image Acquisitions
+        </a>
+    </li>
+    <li>
+        <a href="{{ url_for('thick_pipeline.stitch_params_list') }}">
+            Stitch Parameters
+        </a>
+    </li>
+</ul>
 {% endblock %}
