@@ -88,7 +88,10 @@ singleuser:
   lifecycleHooks:
     postStart:
       exec:
-        command: ["gcloud", "auth", "activate-service-account", "--key-file", "$GOOGLE_APPLICATION_CREDENTIALS"]
+        command:
+          - 'sh'
+          - '-c'
+          - "gcloud auth activate-service-account --key-file=${GOOGLE_APPLICATION_CREDENTIALS}"
   profileList:
     - display_name: "Small"
       description: "3 CPUs, 20GB RAM"
