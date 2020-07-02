@@ -10,11 +10,7 @@ def rechunk_for_depth(data, depth):
     chunks_final = {}
     for dim, chunks_dim in zip(data.dims, data.chunks):
         depth_dim = depth[dim]
-        if chunks_dim[-1] < depth_dim:
-            chunks_dim_final = chunks_dim[:-2] + (sum(chunks_dim[-2:]), )
-            chunks_final[dim] = chunks_dim_final
-        else:
-            chunks_final[dim] = chunks_dim
+        chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
     return data.chunk(chunks_final)
 
 
@@ -22,15 +18,43 @@ def da_rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
     depth = da.overlap.coerce_depth(data.ndim, depth)
     assert data.ndim == len(depth)
-    chunks_final = []
+    chunks_final = {}
     for dim, chunks_dim in enumerate(data.chunks):
         depth_dim = depth[dim]
-        if chunks_dim[-1] < depth_dim:
-            chunks_dim_final = chunks_dim[:-2] + (sum(chunks_dim[-2:]), )
-            chunks_final.append(chunks_dim_final)
-        else:
-            chunks_final.append(chunks_dim)
+        chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
     return data.rechunk(chunks_final)
+
+
+def _rechunk_for_depth(chunks, depth):
+    if len(chunks) == 1:
+        return chunks
+    if chunks[-1] >= depth:
+        return chunks
+
+    total = sum(chunks)
+    num_chunks = len(chunks)
+
+    excess = total - depth * num_chunks
+    if excess < 0:
+        raise RuntimeError('Number of chunks inadequate')
+
+    diff = chunks[0] - depth
+    num_full_chunks = excess // diff
+
+    leftover = excess - num_full_chunks * diff
+
+    chunks_new = (chunks[0], ) * num_full_chunks
+    if leftover:
+        chunks_new += (depth + leftover, )
+        chunks_new += (depth, ) * (num_chunks - num_full_chunks - 1)
+    else:
+        chunks_new += (depth, ) * (num_chunks - num_full_chunks)
+
+    # Put some basic checks in place
+    assert sum(chunks_new) == total
+    assert (np.array(chunks_new) >= depth).all()
+
+    return chunks_new
 
 
 # Adapted from dask.array.map_overlap
