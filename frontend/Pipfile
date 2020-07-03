@@ -1,5 +1,3 @@
-# NOTE: Should be kept in sync with install_requires list in setup.py
-
 [[source]]
 name = "pypi"
 url = "https://pypi.org/simple"

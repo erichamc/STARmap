@@ -61,6 +61,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         print('Creating cluster')
         cluster_config = {
             'name': cluster_name,
+            'initial_cluster_version': '1.16',
             'node_pools': pool_configs,
             'ip_allocation_policy': {
                 'use_ip_aliases': True,
@@ -88,6 +89,14 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
 
         print()
+        print('Updating release channel')
+        cmd = [
+            'gcloud', 'beta', 'container', 'clusters', 'update', '--zone', zone, cluster_name, '--release-channel',
+            'regular'
+        ]
+        subprocess.run(cmd, check=True)
+
+        print()
         print('Installing nvidia driver loader')
         subprocess.run(['kubectl', 'apply', '-f', NVIDIA_DAEMONSET], check=True)
 
@@ -100,7 +109,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
 
         print()
         print('Creating initial namespaces')
-        for namespace in ['jupyterhub', 'dask-gateway']:
+        for namespace in ['jupyterhub', 'dask-gateway', 'starmap']:
             subprocess.run(['kubectl', 'create', 'namespace', namespace], check=True)
 
         print()

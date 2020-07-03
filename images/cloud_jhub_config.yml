@@ -4,6 +4,11 @@ proxy:
   secretToken:
   service:
     loadBalancerIP: 35.224.124.93
+  https:
+    hosts:
+      - jhub.starmap.dlab.science
+    letsencrypt:
+      contactEmail: croat@stanford.edu
 
 hub:
   extraConfig:
@@ -38,18 +43,23 @@ cull:
   every: 3600  # Check every hour
 
 auth:
-  type: dummy
-  dummy:
-    password:
+  type: google
+  google:
+    clientId: "580111596307-immkebbeqr9rr31il90fsnp44lqttg4g.apps.googleusercontent.com"
+    clientSecret:
+    callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
+    hostedDomain:
+      - "stanford.edu"
+    loginService: "Stanford University"
   whitelist:
     users:
       - croat
-      - richman
-      - starmap
       - deissero
+      - richman
   admin:
     users:
       - croat
+      - richman
 
 singleuser:
   memory:

@@ -11,18 +11,20 @@ ENV LANG C.UTF-8
 # Install needed libraries
 RUN apt-get update && apt-get install -y \
     graphviz \
-    python3-pip
+    python3-pip \
+    libgraphviz-dev
 
 # Setup python environment.
 RUN python3.7 -m pip install --upgrade pip pipenv setuptools
 
 # Install python dependencies
-COPY frontend/Pipfile frontend/Pipfile.lock /deps/
+COPY Pipfile Pipfile.lock /deps/
 WORKDIR /deps
 RUN pipenv --python 3.7 install --deploy --system
+WORKDIR /app
 
 # Put the application code where uwsgi-nginx-flask looks for it.
-COPY frontend/frontend /app/
+COPY frontend /app/
 
 # Only allow 1 uswgi processes.  Otherwise, database connections may get stale and
 # provide different views of the database.
@@ -32,5 +34,5 @@ ENV UWSGI_CHEAPER 0
 ENV UWSGI_PROCESSES 1
 
 # Tweaks we need in the nginx configuration.
-COPY frontend/conf/buffer-size.conf /etc/nginx/conf.d/
-COPY frontend/conf/uwsgi.ini /app/
+COPY conf/buffer-size.conf /etc/nginx/conf.d/
+COPY conf/uwsgi.ini /app/

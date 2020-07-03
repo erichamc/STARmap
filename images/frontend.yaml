@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: starmap
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      volumes:
+        - name: frontend-secrets
+          secret:
+            secretName: frontend-secrets
+      containers:
+        - name: frontend
+          image: gcr.io/starmap-251322/starmap_frontend:v0.0.1
+          volumeMounts:
+          - name: frontend-secrets
+            mountPath: "/frontend-secrets"
+            readOnly: true
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 0.8
+              memory: 5G
+            limits:
+              cpu: 0.8
+              memory: 5G
+          env:
+            - name: DJ_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: DJ_HOST
+            - name: DJ_USER
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: DJ_USER
+            - name: DJ_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: DJ_PASS
+            - name: SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: SECRET_KEY
+            - name: STARMAP_DB_PREFIX
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: STARMAP_DB_PREFIX
+            - name: STARMAP_VIEWER
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: STARMAP_VIEWER
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-public
+  namespace: starmap
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 34.70.1.82
+  selector:
+    app: frontend
+  ports:
+  - name: http
+    port: 80
+    protocol: TCP
+    targetPort: 80

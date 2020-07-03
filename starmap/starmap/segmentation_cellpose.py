@@ -1,4 +1,6 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
+import gc
+
 import dask.array as da
 import numpy as np
 import xarray as xr
@@ -97,6 +99,11 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, ori
                                    net_avg=net_avg,
                                    tile=tile,
                                    cellprob_threshold=cellprob_threshold)
+
+    # Cellpose leaves a lot of garbage to be collected.  The original cellpose library did a lot of
+    # garbage collection within internal loops, which slowed things down a lot.  We use a version
+    # of cellpose with the internal gc removed, and we do the collection here.
+    gc.collect()
 
     # The upper 32 bits of the 64-bit segmentation space is reserved for identifying which chunk the
     # segmentation was done in.

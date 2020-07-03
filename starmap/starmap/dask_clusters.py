@@ -13,7 +13,7 @@ class DaskClusterError(Exception):
     pass
 
 
-def create_cluster(kind, num_workers, wait_time_sec=600, min_worker_frac=0.9, iter_time_sec=10):
+def create_cluster(kind, num_workers):
     cluster_options = {
         'cpu': dict(worker_cores=4, reserved_cores=3.6, worker_memory=20),
         'gpu': dict(worker_cores=1, reserved_cores=7, worker_memory=40, num_gpus=1),
@@ -22,24 +22,28 @@ def create_cluster(kind, num_workers, wait_time_sec=600, min_worker_frac=0.9, it
     if kind not in cluster_options:
         raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
                                (kind, list(cluster_options.keys())))
-    options = cluster_options[kind]
-
     gateway_address = os.environ['STARMAP_DASK_GATEWAY']
     gateway = dask_gateway.Gateway(gateway_address)
-    cluster = gateway.new_cluster(options)
 
+    options = gateway.cluster_options()
+    for key, value in cluster_options[kind].items():
+        options[key] = value
+
+    cluster = gateway.new_cluster(options, shutdown_on_close=False)
     cluster.scale(num_workers)
 
+    return cluster
+
+
+def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
     num_iters = wait_time_sec // iter_time_sec
-    min_workers = int(num_workers * min_worker_frac)
     while num_iters > 0:
         current_workers = len(cluster.scheduler_info['workers'])
         if current_workers >= min_workers:
-            return distributed.Client(cluster)
+            print('Ready')
         time.sleep(iter_time_sec)
         num_iters -= 1
-    print('Warning: cluster not fully populated: %s of %s' % (current_workers, num_workers))
-    return distributed.Client(cluster)
+    print('Warning: cluster not fully scaled in allotted time: %s of %s' % (current_workers, min_workers))
 
 
 class ClusterManager:

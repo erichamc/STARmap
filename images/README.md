@@ -98,6 +98,10 @@ kubectl create secret --namespace=jupyterhub generic starmap-prod-key --from-fil
 kubectl create secret --namespace=dask-gateway generic aws-secrets \
   --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
   --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
+
+# File .env.frontend should contain: DJ_HOST, DJ_USER, DJ_PASS, SECRET_KEY, STARMAP_DB_PREFIX,
+# STARMAP_VIEWER
+kubectl create secret --namespace=starmap generic frontend-secrets --from-env-file=../frontend/.env
 ```
 
 Setup a static IP, and add it to the cloud_jhub_config.yaml in proxy.service.loadBalancerIP

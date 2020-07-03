@@ -17,7 +17,7 @@ echo "Tagging starmap containers with ${VERSION_STARMAP}"
 docker tag ${REPO}/starmap_worker:${COMMIT} ${REPO}/starmap_worker:${VERSION_STARMAP}
 docker tag ${REPO}/starmap_notebook:${COMMIT} ${REPO}/starmap_notebook:${VERSION_STARMAP}
 
-echo "Pusing worker"
+echo "Pushing worker"
 
 docker push ${REPO}/starmap_worker:${VERSION_STARMAP}
 

@@ -9,8 +9,9 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
+# pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
+
 models = dj.create_virtual_module('thick_models.py', os.environ['STARMAP_DB_PREFIX'] + '_thick')
-# pylint: disable=no-member  # The virtual module has many runtime classes.
 
 thick_bp = Blueprint('thick_pipeline', __name__)
 default_breadcrumb_root(thick_bp, '.thick')
@@ -36,21 +37,20 @@ class AcquisitionForm(FlaskForm):
     acquisition_path = StringField('Acquisition Location', validators=[DataRequired(), Length(max=2048)])
 
 
-@thick_bp.route('/acquisition_list', methods=['GET', 'POST'])
+@thick_bp.route('/acquisition_list', methods=['GET'])
 @register_breadcrumb(thick_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
     form = AcquisitionForm()
-    if request.method == 'POST':
-        if not form.validate_on_submit():
-            # pylint: disable=no-member
-            logging.error('Form input errors: %s', form.errors)
-            return jsonify(errors=form.errors), 400
+    # if request.method == 'POST':
+    #     if not form.validate_on_submit():
+    #         logging.error('Form input errors: %s', form.errors)
+    #         return jsonify(errors=form.errors), 400
 
-        config = {'rounds': []}
-        models.add_acquisition(form.acquisition_name.data, form.acquisition_path.data, config)
+    #     config = {'rounds': []}
+    #     models.add_acquisition(form.acquisition_name.data, form.acquisition_path.data, config)
 
-        flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
+    #     flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 
     acqs = models.Acquisition.fetch(as_dict=True, order_by='acquisition_ts')
     print('hi')
@@ -86,26 +86,25 @@ class StitchParamsForm(FlaskForm):
     use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()])
 
 
-@thick_bp.route('/stitch_params_list', methods=['GET', 'POST'])
+@thick_bp.route('/stitch_params_list', methods=['GET'])
 @register_breadcrumb(thick_bp, '.stitch_params_list', 'Stitch Params')
 def stitch_params_list():
     """Endpoint for viewing and adding information on image collections."""
     form = StitchParamsForm()
-    if request.method == 'POST':
-        if not form.validate_on_submit():
-            # pylint: disable=no-member
-            logging.error('Form input errors: %s', form.errors)
-            return jsonify(errors=form.errors), 400
+    # if request.method == 'POST':
+    #     if not form.validate_on_submit():
+    #         logging.error('Form input errors: %s', form.errors)
+    #         return jsonify(errors=form.errors), 400
 
-        row = {k: v for k, v in form.data.items() if k != 'csrf_token'}  # pylint: disable=no-member
-        try:
-            models.StitchParams.insert1(row)
-        except dj.errors.DuplicateError:
-            msg = 'Error! Attempted to insert params with duplicate name: %s' % form.stitch_params_name.data
-            logging.error(msg)
-            return jsonify(msg), 400
+    #     row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+    #     try:
+    #         models.StitchParams.insert1(row)
+    #     except dj.errors.DuplicateError:
+    #         msg = 'Error! Attempted to insert params with duplicate name: %s' % form.stitch_params_name.data
+    #         logging.error(msg)
+    #         return jsonify(msg), 400
 
-        flash(f'Created new acquisition "{form.stitch_params_name.data}"', category='success')
+    #     flash(f'Created new acquisition "{form.stitch_params_name.data}"', category='success')
 
     sp_list = models.StitchParams.fetch(as_dict=True, order_by='stitch_params_name')
     return render_template('stitch_params_list.html', stitch_params_list=sp_list, form=form)
