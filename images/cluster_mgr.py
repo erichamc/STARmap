@@ -47,7 +47,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
     if Pool.DASK_WORKER in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100))
     if Pool.DASK_WORKER_GPU in pools:
-        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-8', accelerators=1, max_count=200))
+        pool_configs.append(create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-8', accelerators=1, max_count=1024))
     if Pool.DASK_WORKER_IO in pools:
         pool_configs.append(create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=200))
     if Pool.DASK_WORKER_STITCH in pools:
@@ -150,7 +150,7 @@ def create_manager_pool(name):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 5,
+            'max_node_count': 20,
         },
     }
 
