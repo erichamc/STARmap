@@ -1,7 +1,7 @@
 {
     "_meta": {
         "hash": {
-            "sha256": "b4e3458073d3e02309c26e0163df6f0ef267be3d551282f783a44536d9d7d61d"
+            "sha256": "c0cc7dafc44b2f6d56e1537982ded57c53615475476e689cd20bfdb93a52313e"
         },
         "pipfile-spec": 6,
         "requires": {
@@ -58,17 +58,17 @@
         },
         "boto3": {
             "hashes": [
-                "sha256:3c654c1b8f9708e0b457ea1d312ee53451368d09b571ce737dc1f46484112bc1",
-                "sha256:974a4a495fa876f4e8180e2690c840152f06cc3badbe865f05ed731efadcbf44"
+                "sha256:c2a223f4b48782e8b160b2130265e2a66081df111f630a5a384d6909e29a5aa9",
+                "sha256:ce5a4ab6af9e993d1864209cbbb6f4812f65fbc57ad6b95e5967d8bf38b1dcfb"
             ],
-            "version": "==1.14.15"
+            "version": "==1.14.16"
         },
         "botocore": {
             "hashes": [
-                "sha256:34ebc56471a75ea28bfd39f1665d58ee13229c75e8cd6c62b2e2abf1f3e75f0f",
-                "sha256:bb3d3e6aa1fb0caac5909421404218fa7fdcdfc5a1b597ec93cb3affb8326d26"
+                "sha256:99d995ef99cf77458a661f3fc64e0c3a4ce77ca30facfdf0472f44b2953dd856",
+                "sha256:fe0c4f7cd6b67eff3b7cb8dff6709a65d6fca10b7b7449a493b2036915e98b4c"
             ],
-            "version": "==1.17.15"
+            "version": "==1.17.16"
         },
         "brotlipy": {
             "hashes": [
@@ -331,11 +331,11 @@
                 "complete"
             ],
             "hashes": [
-                "sha256:a71db1cef556e9930a8da35f820dc73024102810f5670e1c258c706ff5076edc",
-                "sha256:e18035cebc2a32e9d483f76d7718f846e95a0f75e6b0fe192a21328c236a465b"
+                "sha256:170257ba29f5a898a4d01a21cd4f8d0e871e59c4ce7dccd254d15d1c679a0b66",
+                "sha256:2e6eea7bbc2eaaad8facd0ea748e5a3fee3a79a6e81c8a5445c84d737bd6efce"
             ],
             "markers": "python_version >= '3.6'",
-            "version": "==2.19.0"
+            "version": "==2.20.0"
         },
         "dask-image": {
             "hashes": [
@@ -387,10 +387,10 @@
         },
         "distributed": {
             "hashes": [
-                "sha256:296fc05cd786b027dd895bc1aabc3b11c7e72a7cc23588356c3d4785c180c7fe",
-                "sha256:ad8e939b48df8c786273dcd57c8a76c491f0d3c492b8a8eda1904a136162f837"
+                "sha256:3446bc357631867d00ef568d5f1ed513faba379e74abfab1a0c028a26bfa1e16",
+                "sha256:76cb6c32597a8bf42f070033ff587603954285310b1b60d99b2fcd77bddfc23a"
             ],
-            "version": "==2.19.0"
+            "version": "==2.20.0"
         },
         "docutils": {
             "hashes": [
@@ -2220,11 +2220,11 @@
                 "complete"
             ],
             "hashes": [
-                "sha256:a71db1cef556e9930a8da35f820dc73024102810f5670e1c258c706ff5076edc",
-                "sha256:e18035cebc2a32e9d483f76d7718f846e95a0f75e6b0fe192a21328c236a465b"
+                "sha256:170257ba29f5a898a4d01a21cd4f8d0e871e59c4ce7dccd254d15d1c679a0b66",
+                "sha256:2e6eea7bbc2eaaad8facd0ea748e5a3fee3a79a6e81c8a5445c84d737bd6efce"
             ],
             "markers": "python_version >= '3.6'",
-            "version": "==2.19.0"
+            "version": "==2.20.0"
         },
         "dask-gateway": {
             "hashes": [
@@ -2258,10 +2258,10 @@
         },
         "distributed": {
             "hashes": [
-                "sha256:296fc05cd786b027dd895bc1aabc3b11c7e72a7cc23588356c3d4785c180c7fe",
-                "sha256:ad8e939b48df8c786273dcd57c8a76c491f0d3c492b8a8eda1904a136162f837"
+                "sha256:3446bc357631867d00ef568d5f1ed513faba379e74abfab1a0c028a26bfa1e16",
+                "sha256:76cb6c32597a8bf42f070033ff587603954285310b1b60d99b2fcd77bddfc23a"
             ],
-            "version": "==2.19.0"
+            "version": "==2.20.0"
         },
         "entrypoints": {
             "hashes": [
@@ -2804,6 +2804,12 @@
             "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==1.9.0"
         },
+        "py-cpuinfo": {
+            "hashes": [
+                "sha256:7ffb31dea845b9f359b99bd5f7eea72dc70f852e0e34547d261a630f2b8c9c61"
+            ],
+            "version": "==6.0.0"
+        },
         "pyfakefs": {
             "hashes": [
                 "sha256:42cf165adc821fc9e205d3fc14033d45e0b8224e1d2fea4f67b487c6b7b3230e",
@@ -2849,6 +2855,14 @@
             ],
             "markers": "python_version >= '3.5'",
             "version": "==5.4.3"
+        },
+        "pytest-benchmark": {
+            "hashes": [
+                "sha256:01f79d38d506f5a3a0a9ada22ded714537bbdfc8147a881a35c1655db07289d9",
+                "sha256:ad4314d093a3089701b24c80a05121994c7765ce373478c8f4ba8d23c9ba9528"
+            ],
+            "index": "pypi",
+            "version": "==3.2.3"
         },
         "pytest-env": {
             "hashes": [

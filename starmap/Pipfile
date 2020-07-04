@@ -19,6 +19,7 @@ seaborn = "*"
 yapf = "*"
 dask-gateway = "*"
 tox = "*"
+pytest-benchmark = "*"
 
 [packages]
 starmap = {extras = ["mysql", "gpu"], editable = true,path = "."}
