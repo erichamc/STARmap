@@ -4,7 +4,7 @@
 # build, the files are built in an image containing all the Node build dependencies.  The final image is
 # a simple webserver image populated with the neuroglancer website.
 
-FROM node:10 AS builder
+FROM node:14.5.0 AS builder
 COPY ./neuroglancer /neuroglancer
 WORKDIR /neuroglancer
 RUN npm install

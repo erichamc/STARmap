@@ -11,7 +11,7 @@ echo "Creating container at commit=${COMMIT}"
 
 # Force skip the reading of .env file
 # https://github.com/docker/compose/issues/6741#issuecomment-596205657
-docker-compose --env-file /dev/null build --no-cache
+docker-compose --env-file /dev/null build
 
 echo "Tagging container with ${VERSION}"
 
