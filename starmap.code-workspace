@@ -1,0 +1,37 @@
+{
+    "folders": [
+        {
+            "name": "images",
+            "path": "images"
+        },
+        {
+            "name": "starmap",
+            "path": "starmap"
+        },
+        {
+            "path": "frontend"
+        },
+        {
+            "path": "."
+        }
+    ],
+    "settings": {
+        "files.trimTrailingWhitespace": true,
+        "files.watcherExclude": {
+            "**/.tox/**": true
+        },
+        "files.exclude": {
+            "**/.DS_Store": false,
+            "**/.tox": true,
+            "**/CVS": false
+        },
+        "files.insertFinalNewline": true,
+        "editor.formatOnSave": true,
+        "python.formatting.provider": "yapf",
+        "python.testing.pytestArgs": [
+            "--basetemp",
+            "/media/ssd/test/tmp"
+        ],
+        "python.testing.pytestEnabled": true
+    }
+}

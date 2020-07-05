@@ -104,13 +104,8 @@ venv.bak/
 # mypy
 .mypy_cache/
 
-# Virtual Studio
-*.code-workspace
-
 # Dask temp files
 dask-worker-space
 
 # Mac hidden files
 .DS_Store
-
-**/.vscode/
