@@ -158,5 +158,5 @@ USER root
 RUN rm -rf ${HOMEDIR}/wheels
 USER $USER_INSTALL
 
-COPY starmap /starmap/
+COPY . /starmap/
 RUN pip install /starmap[mysql,gpu]

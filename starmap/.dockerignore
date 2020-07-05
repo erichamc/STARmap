@@ -1,13 +1,12 @@
-# Context for build of starmap images.
-
-.git
-
-notebooks
+# Ignore scratch space, secrets, packaging artifacts, etc.
 
 **/dask-worker-space
-**/.env
-**/.env.*
+
+.env
+.env.*
+
 **/*test*
+
 **/*.egg-info/
 **/__pycache__/
 **/*.py[cod]

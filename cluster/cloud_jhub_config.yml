@@ -45,7 +45,7 @@ cull:
 auth:
   type: google
   google:
-    clientId: "580111596307-immkebbeqr9rr31il90fsnp44lqttg4g.apps.googleusercontent.com"
+    clientId:
     clientSecret:
     callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
     hostedDomain:
@@ -70,7 +70,7 @@ singleuser:
     guarantee: 3
   image:
     name: gcr.io/starmap-251322/starmap_notebook
-    tag: v0.0.18
+    tag: v0.0.1
     pullPolicy: Always
   startTimeout: 600
   storage:
