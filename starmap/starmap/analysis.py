@@ -7,6 +7,7 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 from scipy.ndimage import measurements
+import scipy.stats
 
 
 def analyze(data, mask_nucleus, mask_cell_body):
@@ -25,15 +26,18 @@ def analyze(data, mask_nucleus, mask_cell_body):
 
     for rnd, channel in data.volume.values:
         data_volume = data.sel(round=rnd, channel=channel)
-        df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'])
-        df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'])
+        stain = data_volume.coords['encoding'].item()
+
+        df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'], bg_subtract=True)
+        df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'], bg_subtract=True)
 
         df_nuc['round'] = rnd
         df_nuc['channel'] = channel
-        #df_nuc['encoding'] = stain
+        df_nuc['encoding'] = stain
+
         df_cb['round'] = rnd
         df_cb['channel'] = channel
-        #df_cb['encoding'] = stain
+        df_cb['encoding'] = stain
 
         df_nucleus.append(df_nuc)
         df_cell_body.append(df_cb)
@@ -41,9 +45,9 @@ def analyze(data, mask_nucleus, mask_cell_body):
     df_nucleus = dd.concat(df_nucleus)
     df_cell_body = dd.concat(df_cell_body)
 
-    ones = da.ones_like(mask_nucleus, dtype=np.int)
-    df_nucleus_loc = stats(ones, mask_nucleus, desired_stats=['count', 'com'])
-    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count'])
+    ones = da.ones_like(mask_nucleus, dtype=np.float)
+    df_nucleus_loc = stats(ones, mask_nucleus, desired_stats=['count', 'com'], bg_subtract=False)
+    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count'], bg_subtract=False)
 
     df_nucleus.name = 'signal_nucleus'
     df_cell_body.name = 'signal_cell_body'
@@ -53,7 +57,7 @@ def analyze(data, mask_nucleus, mask_cell_body):
     return df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc
 
 
-def stats(image, labels, desired_stats=None):
+def stats(image, labels, desired_stats, bg_subtract):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
     Parameters
@@ -62,8 +66,10 @@ def stats(image, labels, desired_stats=None):
         Data from which to extract statistics about sums and centers of mass
     labels : n-d array of integers with same shape as `image`
         Statistics are calculated for a set of pixels with the same non-zero label
-    desired_stats : sequence of strings:
+    desired_stats : sequence of strings
         Statistics to calculate.  One or more of: 'count', 'sum', 'com'
+    bg_subtract: bool
+        If true, estimate local background when calculating sum
 
     Returns
     -------
@@ -77,16 +83,13 @@ def stats(image, labels, desired_stats=None):
     assert image.chunksize == labels.chunksize
     assert image.shape == labels.shape
 
-    if desired_stats is None:
-        desired_stats = ['count', 'sum', 'com']
-
     image_chunks = image.to_delayed().ravel()
     labels_chunks = labels.to_delayed().ravel()
 
     results = []
     for image_chunk, labels_chunk in zip(image_chunks, labels_chunks):
         offsets = np.array(image_chunk.key[1:]) * np.array(image.chunksize)
-        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets)
+        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract)
         results.append(result)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
@@ -116,7 +119,7 @@ def stats(image, labels, desired_stats=None):
     return dask_df
 
 
-def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets):
+def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract):
     index = np.unique(labels_chunk)
     if index[0] == 0:
         index = index[1:]
@@ -124,6 +127,13 @@ def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets):
     data = {'label': index}
 
     count, total = measurements._stats(image_chunk, labels_chunk, index)
+
+    if bg_subtract:
+        # TODO: Use median sigma-clipping from astropy package?
+        clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
+        background = np.median(clipped)
+        total -= background * count
+
     if 'count' in desired_stats:
         data['count'] = count
     if 'sum' in desired_stats or 'com' in desired_stats:
