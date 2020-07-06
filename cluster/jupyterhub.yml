@@ -39,8 +39,8 @@ scheduling:
       matchNodePurpose: require
 
 cull:
-  timeout: 172800  # Cull server older than 48 hours
-  every: 3600  # Check every hour
+  timeout: 172800 # Cull server older than 48 hours
+  every: 3600 # Check every hour
 
 auth:
   type: google
@@ -88,7 +88,7 @@ singleuser:
     STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
     STARMAP_VIZ_DATA_PATH: gs://starmap-share/data
     STARMAP_VIEWER: http://35.188.6.163
-    STARMAP_DASK_GATEWAY: http://34.72.50.211 # Not static yet
+    STARMAP_DASK_GATEWAY: http://34.71.86.212 # Not static yet
     SQS_URL: https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous
     AWS_ACCESS_KEY_ID:
     AWS_SECRET_ACCESS_KEY:
@@ -99,8 +99,8 @@ singleuser:
     postStart:
       exec:
         command:
-          - 'sh'
-          - '-c'
+          - "sh"
+          - "-c"
           - "gcloud auth activate-service-account --key-file=${GOOGLE_APPLICATION_CREDENTIALS}"
   profileList:
     - display_name: "Small"
