@@ -110,6 +110,20 @@ def get_schema(prefix, processing_dir):
                 self.insert1({**key, 'stitch_round_path': self.path('stitch_round_path', key)})
 
         @schema
+        class StitchRoundViz(dj.Computed, PathTableMixin):
+            definition = """
+            -> StitchRound
+            ---
+            stitch_round_viz_path: varchar(2048)
+
+            stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            _dir = processing_dir
+
+            def make(self, key):
+                self.insert1({**key, 'stitch_round_viz_path': self.path('stitch_round_viz_path', key)})
+
+        @schema
         class PreprocessParams(dj.Manual):
             definition = """
             preprocess_params_name: varchar(32)
