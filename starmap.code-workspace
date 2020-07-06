@@ -1,45 +1,52 @@
 {
-    "folders": [
-        {
-            "name": "starmap",
-            "path": "starmap"
-        },
-        {
-            "path": "frontend"
-        },
-        {
-            "path": "."
-        },
-        {
-            "path": "viewer"
-        },
-        {
-            "path": "dask_gpu_images"
-        },
-        {
-            "path": "cluster"
-        },
-        {
-            "path": "downsample"
-        }
-    ],
-    "settings": {
-        "files.trimTrailingWhitespace": true,
-        "files.watcherExclude": {
-            "**/.tox/**": true
-        },
-        "files.exclude": {
-            "**/.DS_Store": false,
-            "**/.tox": true,
-            "**/CVS": false
-        },
-        "files.insertFinalNewline": true,
-        "editor.formatOnSave": true,
-        "python.formatting.provider": "yapf",
-        "python.testing.pytestArgs": [
-            "--basetemp",
-            "/media/ssd/test/tmp"
-        ],
-        "python.testing.pytestEnabled": true
+  "folders": [
+    {
+      "name": "STARmap",
+      "path": "."
+    },
+    {
+      "name": "cluster",
+      "path": "cluster"
+    },
+    {
+      "name": "dask_gpu_images",
+      "path": "dask_gpu_images"
+    },
+    {
+      "name": "downsample",
+      "path": "downsample"
+    },
+    {
+      "name": "frontend",
+      "path": "frontend"
+    },
+    {
+      "name": "starmap",
+      "path": "starmap"
+    },
+    {
+      "name": "viewer",
+      "path": "viewer"
     }
+  ],
+  "settings": {
+    "files.trimTrailingWhitespace": true,
+    "files.watcherExclude": {
+      "**/.tox/**": true
+    },
+    "files.exclude": {
+      "**/.DS_Store": false,
+      "**/.tox": true,
+      "**/CVS": false
+    },
+    "files.insertFinalNewline": true,
+    "editor.formatOnSave": true,
+    "python.formatting.provider": "yapf",
+    "python.testing.pytestArgs": ["--basetemp", "/media/ssd/test/tmp"],
+    "python.testing.pytestEnabled": true,
+    "files.trimFinalNewlines": true,
+    "pythonIndent.trimLinesWithOnlyWhitespace": true,
+    "prettier.printWidth": 120,
+    "prettier.proseWrap": "always"
+  }
 }
