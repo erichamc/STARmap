@@ -11,6 +11,7 @@ import xarray as xr
 
 from starmap import featurization
 from starmap import normalization as normalization_lib
+from starmap import pipeline_utils
 from starmap import preprocess as preprocess_lib
 from starmap import registration_dots
 from starmap import storage
@@ -22,7 +23,7 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
     prefix = 'dev_thin_' + uuid.uuid4().hex[:16]
-    schema, models = thin_models.get_schema(prefix, f'{tmp_path}/processed/', f'{tmp_path}/viz/')
+    schema, models = thin_models.get_schema(prefix, f'{tmp_path}/processed/')
     yield models
     schema.drop(force=True)
 
@@ -96,12 +97,12 @@ def test_register_to_analyze(models, tmp_path):
         }]
     }
 
-    models.add_acquisition(acq_name, acq_path, schema)
+    pipeline_utils.add_acquisition(models, acq_name, acq_path, schema)
 
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
 
     stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
-    models.Stitch.insert1(stitch)
+    models.Stitch.populate(stitch)
 
     data_stitch = create_dataset()
 
@@ -114,30 +115,28 @@ def test_register_to_analyze(models, tmp_path):
              filter_sigma=None,
              preprocess_params_name='test_psf'))
     preprocess = dict(**stitch, preprocess_params_name='test_psf')
-    models.Preprocess.insert1(preprocess)
+    models.Preprocess.populate(preprocess)
 
     models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
     normalize = dict(**preprocess, normalize_params_name='r0')
-    models.Normalize().insert1(normalize)
+    models.Normalize().populate(normalize)
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
         rnd = acq_round['acquisition_round']
         models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefixes[rnd]})
 
-        stitch_round_key = {**stitch, 'stitch_round': rnd}
-        models.StitchRound().make(stitch_round_key)
-        models.StitchRoundViz().make(stitch_round_key)
+        stitch_round_key = {**stitch, 'acquisition_round': rnd}
+        models.StitchRound().populate(stitch_round_key)
 
         stitch_round = (models.StitchRound & stitch_round_key).fetch1()
         dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
 
-        preprocess_rnd = {**preprocess, 'preprocess_round': rnd}
-        models.PreprocessRound().make(preprocess_rnd)
-        models.PreprocessRoundViz().make(preprocess_rnd)
+        preprocess_rnd = {**preprocess, 'acquisition_round': rnd}
+        models.PreprocessRound().populate(preprocess_rnd)
 
-        normalize_rnd = {**normalize, 'normalize_round': rnd}
-        models.NormalizeRound().make(normalize_rnd)
+        normalize_rnd = {**normalize, 'acquisition_round': rnd}
+        models.NormalizeRound().populate(normalize_rnd)
 
     models.RegisterParams.insert1(
         dict(register_params_name='r0-c0-d4',
@@ -147,8 +146,7 @@ def test_register_to_analyze(models, tmp_path):
              register_depth_z=0,
              register_upsample_factor=1))
     register = dict(**normalize, register_params_name='r0-c0-d4')
-    models.Register().make(register)
-    models.RegisterViz().make(register)
+    models.Register().populate(register)
 
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
@@ -159,7 +157,7 @@ def test_register_to_analyze(models, tmp_path):
              featurize_separation=(3, 5, 5),
              featurize_crop=[1, 3, 3]))
     featurize = dict(**register, featurize_params_name='r0-3/5/5')
-    models.Featurize().make(featurize)
+    models.Featurize().populate(featurize)
 
 
 def create_dataset():

@@ -15,11 +15,10 @@ class ThickModelsError(Exception):
 def get_schema_from_env():
     prefix = os.environ['STARMAP_DB_PREFIX']
     processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
-    viz_dir = os.environ['STARMAP_VIZ_DATA_PATH']
-    return get_schema(prefix, processing_dir, viz_dir)
+    return get_schema(prefix, processing_dir)
 
 
-def get_schema(prefix, processing_dir, viz_dir):
+def get_schema(prefix, processing_dir):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
 
@@ -81,7 +80,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Stitch(dj.Manual):
+        class Stitch(dj.Computed):
             definition = """
             -> Acquisition
             -> StitchParams
@@ -89,11 +88,14 @@ def get_schema(prefix, processing_dir, viz_dir):
             stitch_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            def make(self, key):
+                self.insert1(key)
+
         @schema
-        class StitchRound(dj.Manual, PathTableMixin):
+        class StitchRound(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
-            stitch_round: int
+            -> Acquisition.AcquisitionRound
             ---
             stitch_round_path: varchar(2048)
 
@@ -101,21 +103,14 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
             _dir = processing_dir
 
-            def make(self, key):
-                self.insert1({**key, 'stitch_round_path': self.path(key)})
-
-        @schema
-        class StitchRoundViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> StitchRound
-            ---
-            stitch_round_viz_path: varchar(2048)
-            stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Stitch * ThickModels.Acquisition.AcquisitionRound)
 
             def make(self, key):
-                self.insert1({**key, 'stitch_round_viz_path': self.path(key)})
+                for col in ['stitch_round_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class RegisterParams(dj.Manual):
@@ -129,39 +124,28 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Register(dj.Manual, PathTableMixin):
+        class Register(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
             -> RegisterParams
             ---
             register_path: varchar(2048)
+            register_viz_path: varchar(2048)
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
             def make(self, key):
-                stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='stitch_round')
+                stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
                 num_stitch_paths = len(stitch_paths)
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
                 if num_stitch_paths != num_acquisition_paths:
                     print('Registration setup without all rounds are stitched!  acquired: %d, stitched: %d' %
                           (num_acquisition_paths, num_stitch_paths))
-                self.insert1({**key, 'register_path': self.path(key)})
-
-        @schema
-        class RegisterViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> Register
-            ---
-            register_viz_path: varchar(2048)
-
-            register_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'register_viz_path': self.path(key)})
+                for col in ['register_path', 'register_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class DetectVolumeParams(dj.Manual):
@@ -173,32 +157,22 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class DetectVolume(dj.Manual, PathTableMixin):
+        class DetectVolume(dj.Computed, PathTableMixin):
             definition = """
             -> Register
             -> DetectVolumeParams
             ---
             detect_volume_path: varchar(2048)
+            detect_volume_viz_path: varchar(2048)
 
             detect_volume_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'detect_volume_path': self.path(key)})
-
-        @schema
-        class DetectVolumeViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> DetectVolume
-            ---
-            detect_volume_viz_path: varchar(2048)
-            detect_volume_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'detect_volume_viz_path': self.path(key)})
+                for col in ['detect_volume_path', 'detect_volume_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class NucleusDetectParams(dj.Manual):
@@ -214,33 +188,22 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class NucleusDetect(dj.Manual, PathTableMixin):
+        class NucleusDetect(dj.Computed, PathTableMixin):
             definition = """
             -> DetectVolume
             -> NucleusDetectParams
             ---
             nucleus_detect_path: varchar(2048)
+            nucleus_detect_viz_path: varchar(2048)
 
             nucleus_detect_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'nucleus_detect_path': self.path(key)})
-
-        @schema
-        class NucleusDetectViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> NucleusDetect
-            ---
-            nucleus_detect_viz_path: varchar(2048)
-
-            nucleus_detect_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'nucleus_detect_viz_path': self.path(key)})
+                for col in ['nucleus_detect_path', 'nucleus_detect_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -265,33 +228,22 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class NucleusSegment(dj.Manual, PathTableMixin):
+        class NucleusSegment(dj.Computed, PathTableMixin):
             definition = """
             -> NucleusDetect
             -> NucleusSegmentParams
             ---
             nucleus_segment_path: varchar(2048)
+            nucleus_segment_viz_path: varchar(2048)
 
             nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'nucleus_segment_path': self.path(key)})
-
-        @schema
-        class NucleusSegmentViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> NucleusSegment
-            ---
-            nucleus_segment_viz_path: varchar(2048)
-
-            nucleus_segment_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'nucleus_segment_viz_path': self.path(key)})
+                for col in ['nucleus_segment_path', 'nucleus_segment_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class CellBodySegmentParams(dj.Manual):
@@ -303,33 +255,22 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class CellBodySegment(dj.Manual, PathTableMixin):
+        class CellBodySegment(dj.Computed, PathTableMixin):
             definition = """
             -> NucleusSegment
             -> CellBodySegmentParams
             ---
             cell_body_segment_path: varchar(2048)
+            cell_body_segment_viz_path: varchar(2048)
 
             cell_body_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'cell_body_segment_path': self.path(key)})
-
-        @schema
-        class CellBodySegmentViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> CellBodySegment
-            ---
-            cell_body_segment_viz_path: varchar(2048)
-
-            cell_body_segment_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'cell_body_segment_viz_path': self.path(key)})
+                for col in ['cell_body_segment_path', 'cell_body_segment_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class AnalyzeParams(dj.Manual):
@@ -338,7 +279,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Analyze(dj.Manual, PathTableMixin):
+        class Analyze(dj.Computed, PathTableMixin):
             definition = """
             -> CellBodySegment
             -> AnalyzeParams
@@ -350,23 +291,6 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'analyze_path': self.path(key)})
-
-        @classmethod
-        def add_acquisition(self, name, path, schema):
-            self.Acquisition.insert1(
-                dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
-
-            for rnd, round_info in enumerate(schema['rounds']):
-                self.Acquisition.AcquisitionRound.insert1(
-                    dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
-                for channel, channel_info in enumerate(round_info['channels']):
-                    self.Acquisition.AcquisitionChannel.insert1(
-                        dict(acquisition_name=name,
-                             acquisition_round=rnd,
-                             acquisition_channel=channel,
-                             acquisition_channel_kind=channel_info.get('kind'),
-                             acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
-                             acquisition_channel_encoding=channel_info.get('encoding')))
+                self.insert1({**key, 'analyze_path': self.path('analyze_path', key)})
 
     return schema, ThickModels

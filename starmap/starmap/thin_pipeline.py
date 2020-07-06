@@ -1,7 +1,7 @@
 """Processing library for thin section pipeline."""
 import xarray as xr
 
-from starmap import featurization, normalization, preprocess, registration_dots, stitch_lib, storage, thin_models
+from starmap import featurization, normalization, pipeline_utils, preprocess, registration_dots, stitch_lib, storage, thin_models
 
 
 class ThinPipelineError(Exception):
@@ -13,6 +13,9 @@ class ThinPipeline:
         if models is None:
             _, models = thin_models.get_schema_from_env()
         self.models = models
+
+    def add_acquisition(self, name, path, schema):
+        return pipeline_utils.add_acquisition(self.models, name, path, schema)
 
     def process_stitch_round(self, key, overwrite=False):
         rnd = key['stitch_round']

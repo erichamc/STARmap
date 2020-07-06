@@ -10,15 +10,16 @@ from scipy import ndimage
 from trackpy import artificial
 import xarray as xr
 
-from starmap import thick_models
+from starmap import pipeline_utils
 from starmap import storage
+from starmap import thick_models
 from starmap import thick_pipeline
 
 
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
     prefix = 'dev_thick_' + uuid.uuid4().hex[:16]
-    schema, models = thick_models.get_schema(prefix, f'{tmp_path}/processed/', f'{tmp_path}/viz/')
+    schema, models = thick_models.get_schema(prefix, f'{tmp_path}/processed/')
     yield models
     schema.drop(force=True)
 
@@ -48,12 +49,12 @@ def test_register_to_analyze(models, tmp_path):
         }]
     }
 
-    models.add_acquisition(acq_name, acq_path, schema)
+    pipeline_utils.add_acquisition(models, acq_name, acq_path, schema)
 
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
 
     stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
-    models.Stitch.insert1(stitch)
+    models.Stitch.populate(stitch)
 
     data_stitch = create_dataset()
 
@@ -62,9 +63,8 @@ def test_register_to_analyze(models, tmp_path):
         rnd = acq_round['acquisition_round']
         models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefixes[rnd]})
 
-        stitch_round_key = {**stitch, 'stitch_round': rnd}
-        models.StitchRound().make(stitch_round_key)
-        models.StitchRoundViz().make(stitch_round_key)
+        stitch_round_key = {**stitch, 'acquisition_round': rnd}
+        models.StitchRound().populate(stitch_round_key)
 
         stitch_round = (models.StitchRound & stitch_round_key).fetch1()
         dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
@@ -137,40 +137,36 @@ def test_register_to_analyze(models, tmp_path):
     assert reg_arr.shape == (4, 50, 50, 50)
 
     # pylint: disable=no-member
-    reg_viz_path = (models.RegisterViz & register).fetch1('register_viz_path')
+    reg_viz_path = (models.Register & register).fetch1('register_viz_path')
     for rnd in [0, 1]:
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (50, 50, 50, 2), 'round %d' % rnd
 
-    det_vol_path = (models.DetectVolume & detect_volume).fetch1('detect_volume_path')
+    det_vol_path, det_vol_viz_path = (models.DetectVolume & detect_volume).fetch1('detect_volume_path',
+                                                                                  'detect_volume_viz_path')
     det_vol_arr = storage.read_array(det_vol_path)
     assert det_vol_arr.shape == (50, 50, 50)
-
-    det_vol_viz_path = (models.DetectVolumeViz & detect_volume).fetch1('detect_volume_viz_path')
     det_vol_viz_arr = storage.read_cloudvolume(det_vol_viz_path, rnd=0)
     assert det_vol_viz_arr.shape == (50, 50, 50, 1)
 
-    nuc_det_path = (models.NucleusDetect & nuc_det).fetch1('nucleus_detect_path')
+    nuc_det_path, nuc_det_viz_path = (models.NucleusDetect & nuc_det).fetch1('nucleus_detect_path',
+                                                                             'nucleus_detect_viz_path')
     nuc_det_arr = storage.read_array(nuc_det_path)
     assert nuc_det_arr.shape == (50, 50, 50)
-
-    nuc_det_viz_path = (models.NucleusDetectViz & nuc_det).fetch1('nucleus_detect_viz_path')
     nuc_det_viz_arr = storage.read_cloudvolume(nuc_det_viz_path, rnd=0)
     assert nuc_det_viz_arr.shape == (50, 50, 50, 1)
 
-    nuc_seg_path = (models.NucleusSegment & nuc_seg).fetch1('nucleus_segment_path')
+    nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & nuc_seg).fetch1('nucleus_segment_path',
+                                                                              'nucleus_segment_viz_path')
     nuc_seg_arr = storage.read_array(nuc_seg_path)
     assert nuc_seg_arr.shape == (50, 50, 50)
-
-    nuc_seg_viz_path = (models.NucleusSegmentViz & nuc_seg).fetch1('nucleus_segment_viz_path')
     nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
     assert nuc_seg_viz_arr.shape == (50, 50, 50, 1)
 
-    cb_seg_path = (models.CellBodySegment & cb_seg).fetch1('cell_body_segment_path')
+    cb_seg_path, cb_seg_viz_path = (models.CellBodySegment & cb_seg).fetch1('cell_body_segment_path',
+                                                                            'cell_body_segment_viz_path')
     cb_seg_arr = storage.read_array(cb_seg_path)
     assert cb_seg_arr.shape == (50, 50, 50)
-
-    cb_seg_viz_path = (models.CellBodySegmentViz & cb_seg).fetch1('cell_body_segment_viz_path')
     cb_seg_viz_arr = storage.read_cloudvolume(cb_seg_viz_path, rnd=0)
     assert cb_seg_viz_arr.shape == (50, 50, 50, 1)
 

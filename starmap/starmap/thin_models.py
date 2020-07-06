@@ -14,11 +14,10 @@ class ThinModelsError(Exception):
 def get_schema_from_env():
     prefix = os.environ['STARMAP_DB_PREFIX']
     processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
-    viz_dir = os.environ['STARMAP_VIZ_DATA_PATH']
-    return get_schema(prefix, processing_dir, viz_dir)
+    return get_schema(prefix, processing_dir)
 
 
-def get_schema(prefix, processing_dir, viz_dir):
+def get_schema(prefix, processing_dir):
     db_name = f'{prefix}_thin'
     schema = dj.schema(db_name)
 
@@ -80,7 +79,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Stitch(dj.Manual):
+        class Stitch(dj.Computed):
             definition = """
             -> Acquisition
             -> StitchParams
@@ -88,11 +87,14 @@ def get_schema(prefix, processing_dir, viz_dir):
             stitch_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            def make(self, key):
+                self.insert1(key)
+
         @schema
-        class StitchRound(dj.Manual, PathTableMixin):
+        class StitchRound(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
-            stitch_round: int
+            -> Acquisition.AcquisitionRound
             ---
             stitch_round_path: varchar(2048)
 
@@ -100,21 +102,12 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
             _dir = processing_dir
 
-            def make(self, key):
-                self.insert1({**key, 'stitch_round_path': self.path(key)})
-
-        @schema
-        class StitchRoundViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> StitchRound
-            ---
-            stitch_round_viz_path: varchar(2048)
-            stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Stitch * ThinModels.Acquisition.AcquisitionRound)
 
             def make(self, key):
-                self.insert1({**key, 'stitch_round_viz_path': self.path(key)})
+                self.insert1({**key, 'stitch_round_path': self.path('stitch_round_path', key)})
 
         @schema
         class PreprocessParams(dj.Manual):
@@ -130,7 +123,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Preprocess(dj.Manual):
+        class Preprocess(dj.Computed):
             definition = """
             -> Stitch
             -> PreprocessParams
@@ -138,33 +131,30 @@ def get_schema(prefix, processing_dir, viz_dir):
             prepreprocess_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            def make(self, key):
+                self.insert1(key)
+
         @schema
-        class PreprocessRound(dj.Manual, PathTableMixin):
+        class PreprocessRound(dj.Computed, PathTableMixin):
             definition = """
             -> Preprocess
-            preprocess_round: int
+            -> StitchRound
             ---
             preprocess_round_path: varchar(2048)
+            preprocess_round_viz_path: varchar(2048)
+
             preprocess_round_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
-            def make(self, key):
-                self.insert1({**key, 'preprocess_round_path': self.path(key)})
-
-        @schema
-        class PreprocessRoundViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> PreprocessRound
-            ---
-            preprocess_round_viz_path: varchar(2048)
-
-            preprocess_round_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Preprocess * ThinModels.StitchRound)
 
             def make(self, key):
-                self.insert1({**key, 'preprocess_round_viz_path': self.path(key)})
+                for col in ['preprocess_round_path', 'preprocess_round_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class NormalizeParams(dj.Manual):
@@ -175,25 +165,36 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Normalize(dj.Manual):
+        class Normalize(dj.Computed):
             definition = """
             -> Preprocess
             -> NormalizeParams
             """
 
+            def make(self, key):
+                self.insert1(key)
+
         @schema
-        class NormalizeRound(dj.Manual, PathTableMixin):
+        class NormalizeRound(dj.Computed, PathTableMixin):
             definition = """
             -> Normalize
-            normalize_round: int
+            -> PreprocessRound
             ---
             normalize_round_path: varchar(2048)
+            normalize_round_viz_path: varchar(2048)
+
             normalize_round_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Normalize * ThinModels.PreprocessRound)
+
             def make(self, key):
-                self.insert1({**key, 'normalize_round_path': self.path(key)})
+                for col in ['normalize_round_path', 'normalize_round_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class RegisterParams(dj.Manual):
@@ -209,12 +210,13 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Register(dj.Manual, PathTableMixin):
+        class Register(dj.Computed, PathTableMixin):
             definition = """
             -> Normalize
             -> RegisterParams
             ---
             register_path: varchar(2048)
+            register_viz_path: varchar(2048)
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -222,27 +224,15 @@ def get_schema(prefix, processing_dir, viz_dir):
 
             def make(self, key):
                 normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
-                                                                          order_by='normalize_round')
+                                                                          order_by='acquisition_round')
                 num_normalize_paths = len(normalize_paths)
                 num_acquisition_paths = len(ThinModels.Acquisition.AcquisitionRound & key)
                 if num_normalize_paths != num_acquisition_paths:
                     print('Registration setup without all rounds are normalize!  acquired: %d, normalized: %d' %
                           (num_acquisition_paths, num_normalize_paths))
-                self.insert1({**key, 'register_path': self.path(key)})
-
-        @schema
-        class RegisterViz(dj.Manual, PathTableMixin):
-            definition = """
-            -> Register
-            ---
-            register_viz_path: varchar(2048)
-
-            register_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-            _dir = viz_dir
-
-            def make(self, key):
-                self.insert1({**key, 'register_viz_path': self.path(key)})
+                for col in ['register_path', 'register_viz_path']:
+                    key[col] = self.path(col, key)
+                self.insert1(key)
 
         @schema
         class FeaturizeParams(dj.Manual):
@@ -258,7 +248,7 @@ def get_schema(prefix, processing_dir, viz_dir):
             """
 
         @schema
-        class Featurize(dj.Manual, PathTableMixin):
+        class Featurize(dj.Computed, PathTableMixin):
             definition = """
             -> Register
             -> FeaturizeParams
@@ -269,23 +259,6 @@ def get_schema(prefix, processing_dir, viz_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'featurize_path': self.path(key)})
-
-        @classmethod
-        def add_acquisition(self, name, path, schema):
-            self.Acquisition.insert1(
-                dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
-
-            for rnd, round_info in enumerate(schema['rounds']):
-                self.Acquisition.AcquisitionRound.insert1(
-                    dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
-                for channel, channel_info in enumerate(round_info['channels']):
-                    self.Acquisition.AcquisitionChannel.insert1(
-                        dict(acquisition_name=name,
-                             acquisition_round=rnd,
-                             acquisition_channel=channel,
-                             acquisition_channel_kind=channel_info.get('kind'),
-                             acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
-                             acquisition_channel_encoding=channel_info.get('encoding')))
+                self.insert1({**key, 'featurize_path': self.path('featurize_path', key)})
 
     return schema, ThinModels
