@@ -9,7 +9,7 @@ export VERSION=$(<version.txt)
 
 echo "Creating containers at commit=${COMMIT}"
 
-# Force skip the reading of .env file
+# Skip reading the .env file
 # https://github.com/docker/compose/issues/6741#issuecomment-596205657
 docker-compose --env-file /dev/null build --parallel
 

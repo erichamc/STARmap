@@ -21,7 +21,6 @@ class Pool(enum.Enum):
     DASK_WORKER_IO = 5
     DASK_WORKER_GPU = 6
     DASK_WORKER_STITCH = 7
-    DOWNSAMPLE = 8
 
 
 NVIDIA_DAEMONSET = ('https://raw.githubusercontent.com/GoogleCloudPlatform/container-engine-accelerators/master/'
@@ -52,8 +51,6 @@ def main(service_account_cred_file, project_id, zone, cluster_name, create_clust
         pool_configs.append(create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=200))
     if Pool.DASK_WORKER_STITCH in pools:
         pool_configs.append(create_stitcher_pool('dask-worker-pool-stitch'))
-    if Pool.DOWNSAMPLE in pools:
-        pool_configs.append(create_downsample_pool('downsample'))
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
@@ -253,35 +250,6 @@ def create_stitcher_pool(name):
             'enabled': True,
             'min_node_count': 0,
             'max_node_count': 50,
-        },
-    }
-
-
-def create_downsample_pool(name):
-    scopes = [
-        'https://www.googleapis.com/auth/compute', 'https://www.googleapis.com/auth/devstorage.full_control',
-        'https://www.googleapis.com/auth/taskqueue', 'https://www.googleapis.com/auth/logging.write',
-        'https://www.googleapis.com/auth/cloud-platform', 'https://www.googleapis.com/auth/servicecontrol',
-        'https://www.googleapis.com/auth/service.management.readonly', 'https://www.googleapis.com/auth/trace.append'
-    ]
-    taints = [{'key': 'starmap.org/role', 'value': 'igneous', 'effect': 'NO_SCHEDULE'}]
-    return {
-        'name': name,
-        'initial_node_count': 1,
-        'config': {
-            'machine_type': 'n1-highcpu-16',
-            'disk_size_gb': 10,
-            'oauth_scopes': scopes,
-            'preemptible': True,
-            'taints': taints,
-            'labels': {
-                'starmap.org/node-purpose': 'igneous',
-            },
-        },
-        'autoscaling': {
-            'enabled': True,
-            'min_node_count': 1,
-            'max_node_count': 800,
         },
     }
 

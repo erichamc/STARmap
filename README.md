@@ -2,350 +2,265 @@
 
 STARmap processing pipeline for at-scale data.
 
-## Viewer
-
-```bash
-docker-compose build viewer
-
-docker-compose push viewer
-
-gcloud compute instances create-with-container \
-    starmap-viewer \
-    --container-image=gcr.io/starmap-251322/viewer:v0.0.1 \
-    --machine-type=n1-standard-1 \
-    --tags=http-server,https-server \
-    --network-interface=address=35.188.6.163
-```
-
-## Most things below are out-dated.  It is slowly being updated with time.
-
 ## Overview
 
-### Pipeline
+Main directories:
 
-The [DataJoint](https://datajoint.io/) platform defines a pipeline, as
-a collection of steps arranged in a graph defined by a database
-schema: database tables are nodes, and foreign keys are directed
-edges.  Processing is done by a [Managed Instance
-Group](https://cloud.google.com/compute/docs/instance-groups/), which
-provides a scalable way to process data in parallel.  The deployed
-scripts are stateless: cluster machines greedily consume outstanding
-work by asking the database for a chunk of computation to perform.
-Intermediate and output data are stored in the database, maintaining a
-coherent picture of all parameters and processing steps that occur.
+1. `cluster`: Setup for main GKE cluster
+1. `downsample`: Setup for cluster that runs [Igneous](https://github.com/seung-lab/igneous) downsampling cluster.
+1. `dask_gpu_images`: Base images for StarMap containers, setup with NVIDIA GPU and [Dask](https://dask.org/) libraries.
+1. `starmap`: Main library code, [DataJoint](https://datajoint.io/) metadata tables, and worker+notebook containers.
+1. `frontend`: Website for access to data and metadata.
+1. `viewer`: [Neuroglancer](https://github.com/google/neuroglancer) container and deployment for viewing volumetric
+   data.
 
+## Setup
 
-### Data Viewer
+### Git Submodules
 
-The [Neuroglancer](https://github.com/google/neuroglancer) project is
-used to view data created in StarMap pipelines.  The neuroglancer repo
-is cloned and built into a Docker container for deployment.
-
-
-
-## Basic Setup
-
-### Code
-
-Make sure the neuroglancer code is checked out.  Git
-[submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules) are used.
+Make sure the neuroglancer code is checked out. Git [submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules)
+are used.
 
 ```bash
 git submodule init
 git submodule update
 ```
 
-
 ### Environment
 
-All code is written in python and can be easily run using virtual environments.  The code requires
-[python version 3.6](https://www.python.org/downloads/) to be installed, and uses
-[pipenv](https://pipenv.kennethreitz.org/en/latest/) for managing dependencies and setting up your
-environment.
+All code is written in python and development/testing can is done with virtual environments. The code requires
+[python version 3.7](https://www.python.org/downloads/) to be installed, and uses
+[pipenv](https://pipenv.kennethreitz.org/en/latest/) for managing dependencies and setting up your environment.
 
-To setup your environment, including the `starmap` package from the local repo in an editable state:
+To setup your environment in a given directory:
 
-```sh
-pipenv shell
+```bash
+cd <directory>
 pipenv install -dev
+pipenv shell
 ```
 
 ### Google Cloud
 
-Google Cloud is used to run our processes.  You need to install
-the [Google Cloud SDK](https://cloud.google.com/sdk/).  The
-application will be packaged using [Docker](https://www.docker.com/),
-so install it.
+Google Cloud is used to run our processes. You need to install the [Google Cloud SDK](https://cloud.google.com/sdk/).
+The application will be packaged using [Docker](https://www.docker.com/), so install it.
 
 Setting up environmental variables will be helpful below.
 
 ```sh
-export PROJECT_ID=starmap-251322
-export REGION=us-central-1  # Cheap region
-export ZONE=us-central-1c  # Zone with K80 GPUs that seem available
-```
-
-It is handy to setup your gcloud environment with variables command that will
-be used across all your commands for authentication, billing, and job placement.
-
-```sh
-gcloud config configurations create starmap-dev
+gcloud config configurations create starmap
 gcloud config set account <your-google-account>
-gcloud config set project ${PROJECT_ID}
-gcloud config set compute/zone ${ZONE}
+gcloud config set project <starmap-project-id>
+gcloud config set compute/zone us-central1-f
 gcloud auth configure-docker  # Sets up connection between docker/gcloud
 ```
 
-If you switch to another enviornment, you can always switch back with:
+### Cloud MySQL
 
-```sh
-gcloud config configurations activate starmap-dev
-```
-
-## Build
-
-Build the image with the commands below.
-
-```bash
-docker-compose build --pull
-docker-compose push
-```
-
-You can safely ignore warnings about asset size limits, or
-any of the following.
-- Missiong optional dependency on `fsevents`: these are special for MacOS environements (the build uses Linux)
-- Missing peer dependendency on `webpack`: we are not using webpack for serving
-- DeprecationWarning: these are not a problem now, but may need fixing at a future date.
-
-## One-time Configuration
-
-
-
-### Database
-
-First, setup a MySQL v5.7 database, either
-[locally](https://dev.mysql.com/doc/mysql-getting-started/en/) or on
-[Google Cloud](https://cloud.google.com/sql/docs/mysql/).
-
-With Google Cloud SQL, you will need to enable connections to the
-external IP in order to access the device.  You will want to find out
-the IP address (or IP address range) of any machines that will need
-access.  To find your current machine's IP address, you can [use
-Google](https://www.google.com/search?q=what%27s+my+ip) To enter IP
-addresses, to `Connections` > `Connectivity` and select `Add network`
-under the `Public IP` section.  Make sure to press the `Save` button.
-
-Also with Google Cloud SQL, access from Google resources will
-be necessary.  This is accomplished by created a private IP that
-can be used internal to Google's network.
-Go to `Connections` > `Connectivity` and setup a `Private IP`.
-It will take a few moments for the machine to be updated and
-ready.
+1. Create [Google MySQL](https://cloud.google.com/sql/docs/mysql/) instance
+   - MySQL 5.7
+   - us-central-1c (same region as data)
+   - Whitelist ip addresses for public connection: Home/Farallon
+1. Add MySQL user
+   - Use command-line (creating from cloud console gives root priveleges)
+   - user 'starmap-prod' can create any database starting with 'prod'
+   - `CREATE USER 'starmap-prod'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
+   - `GRANT ALL PRIVILEGES ON`prod\_%`.* TO 'starmap-prod'@'%';`
+   - user 'starmap-dev' can create any database starting with 'dev'
+   - `CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<SECRET-PASSWORD>';`
+   - `GRANT ALL PRIVILEGES ON`dev\_%`.* TO 'starmap-dev'@'%';`
+1. Enable external IP to access from work/home.
+   - Find the IP address (or IP address range) of any machines that will need access. To find your current machine's IP
+     address, you can [use Google](https://www.google.com/search?q=what%27s+my+ip)
+   - Enter IP addresses to `Connections` > `Connectivity` and select `Add network` under the `Public IP` section. Make
+     sure to press the `Save` button.
+1. Use private IP for intra-cluster communication
+   - Go to `Connections` > `Connectivity` and setup a `Private IP`.
+   - Add it to the [cluster/jupyterhub.yml](cluster/jupyterhub.yml) as the appropriate env var in singleuser.extraEnv
 
 TODO: Setup SSL certificates and required secure connections.
 
-In your new server, ceate a dev user and grant them privileges to
-create development databases, which we denote with a `dev_` prefix.
+### IP Addresses
 
-```sql
-CREATE USER 'starmap-dev'@'%' IDENTIFIED BY '<elided>';
-GRANT ALL PRIVILEGES ON `dev\_%`.* TO 'starmap-dev'@'%';
-```
+IP Addresses need to be created for the frontend and viewer. To reserve addresses or view the currently reserved
+addresses, go to the [External IP addresses](https://console.cloud.google.com/networking/addresses/) page.
 
-### Environments
+### CORS
 
-Create an env-file with the environmental variables needed for
-accessing the DataJoint database: `DJ_HOST` is the exteral IP address
-assigned to the database created above.  The `DJ_USER` and `DJ_PASS`
-variables should correspond to the user created and granted
-permissions.
+NB: This may not be necessary with newer version of Neuroglancer.
 
-Using the env-file, create an template for the workers that
-will process the data.  This specifies the kind of machine to use, the
-disk size, etc.  It does *not* actually start the machines (see the
-[Run](#Run) section below.)
+It is important that the `viewer` address match what is in the [CORS file](viewer/cors-json-file.json).
 
-### Pipeline Environment
-
-To setup the pipeline tables the first time, use a command like one
-of the following.  It will insert information about the environment
-you are running in.
-
-Example of setting up environment for local testing:
-
-```bash
-python starmap/datajoint/setup_env.py \
-    --worker_tmp_dir=/work \
-    --output_data_dir=/mnt/ssd/data \
-    --viewer_ip=http://localhost:8080
-```
-
-Setting up environment for cloud development:
-
-```bash
-python starmap/datajoint/setup_env.py \
-    --worker_tmp_dir=/work \
-    --output_data_dir=gs://starmap-dev/data/processed \
-    --viewer_ip=http://34.70.88.164
-```
-
-### Cloud Instance Templates
-
-Create a template for the workers.  The large bootdisk is to temporarily hold large
-datasets during processing.
-
-```bash
-gcloud compute instance-templates create-with-container starmap-dev-cpu-standard-32 \
-    --container-image=gcr.io/starmap-251322/starmap:v1 \
-    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
-    --scopes=storage-full,sql-admin \
-    --boot-disk-size=1TB \
-    --machine-type=n1-standard-32 \
-    --tags=worker \
-    --container-env-file=envs/internal_dev.env
-
-# TODO: Still working to setup GPUs.  Have to get NDVIDIA drivers installed.
-#    --accelerator type=nvidia-tesla-k80 \
-```
-
-Create a template for the frontend server.  The large boot disk is to handle the large
-image for the frontend.  TODO: Optimize frontend image to be smaller.
-```bash
-gcloud compute instance-templates create-with-container frontend-dev \
-    --container-image=gcr.io/starmap-251322/frontend:v1 \
-    --service-account=starmap-dev@starmap-251322.iam.gserviceaccount.com \
-    --scopes=storage-full,sql-admin \
-    --boot-disk-size=200GB \
-    --tags=http-server \
-    --address=35.223.53.39 \
-    --container-env-file=envs/internal_dev.env
-```
-
-And lastly, create a template for the data viewer.  The viewer does not need
-any special account/scope access, and does not need the env-file.
-
-```bash
-gcloud compute instance-templates create-with-container viewer \
-    --container-image=gcr.io/starmap-251322/viewer:v1 \
-    --tags=http-server \
-    --address=34.70.88.164
-```
-
-Setup a firewall rule that any server tagged with `http-server` will be allowed
-to serve web traffic.
-
-```bash
-gcloud compute firewall-rules create allow-http \
-    --allow=tcp:80 \
-    --target-tags=http-server
-```
-
-## Run
-
-Start the worker cluster using the types of machines defined above.
-
-```bash
-gcloud compute instance-groups managed create starmap-dev-cpu-standard-32 \
-    --template=starmap-dev-cpu-standard-32 \
-    --size=1
-
-gcloud compute instance-groups managed set-autoscaling starmap-dev-cpu-standard-32 \
-    --min-num-replicas=1 \
-    --max-num-replicas=20 \
-    --target-cpu-utilization 0.3
-```
-
-Start the frontend.
-(We need to specify address, though not sure why -- it is specified in the template.)
-
-```bash
-gcloud compute instances create frontend-dev \
-    --source-instance-template=frontend-dev \
-    --address=35.223.53.39
-```
-
-Start the data viewer.
-(We need to specify address, though not sure why -- it is specified in the template.)
-
-```bash
-gcloud compute instances create viewer \
-    --source-instance-template=viewer \
-    --address=34.70.88.164
-```
-
-## Sample data
-
-To see if the pipeline is running, you can load an intial thick section
-data sample.
-
-```bash
-python starmap/datajoint/pipeline_thick_load_testdata.py \
-    --collection_name=20190826OFC1 \
-    --collection_description='Thick section test sample' \
-    --num_rounds=2 --num_fovs=36
-```
-
-TODO: Show how to verify that the pipeline is running:
-
-- frontend
-- viewing logs
-- checking the database
-
-## Data Viewer Caveats
-
-Currently, neuroglancer only can view data stored in publicly readable objects.  Whenever
-new data is created in neuroglancer format (a "precomputed" cloud volume), the following
-should be run over the data, so that it can be viewed.  We will work to remove this
-restriction by making neuroglancer authentication-aware for precomputed volumes.
-
-```bash
-gsutil -mq acl set -r public-read gs://starmap-dev/data/processed
-```
+Currently, neuroglancer only can view data stored in publicly readable objects. Whenever new data is created in
+neuroglancer format (a "precomputed" cloud volume), the following should be run over the data, so that it can be viewed.
+We will work to remove this restriction by making neuroglancer authentication-aware for precomputed volumes.
 
 Additionally, due to browser security concerns when doing data fetches, we need to disable
-[CORS](http://performantcode.com/web/do-you-really-know-cors) checking.  Essentially,
-browsers have to be careful when fetching data from `www.some-other-site.com` if you
-are visiting `www.what-i-want-to-view.com`.  With this command, we allow our server
-and development hosts to access the data from within a browser.
+[CORS](http://performantcode.com/web/do-you-really-know-cors) checking. Essentially, browsers have to be careful when
+fetching data from `www.some-other-site.com` if you are visiting `www.what-i-want-to-view.com`. With this command, we
+allow our server and development hosts to access the data from within a browser.
 
 ```bash
-gsutil cors set cors-json-file.json gs://starmap-dev
+gsutil cors set viewer/cors-json-file.json gs://starmap-share
 ```
 
+## Docker Containers
 
-## How to run the notebook server directly.
+### Overview of Images
+
+There are two images built for the system: a worker and a notebook.
+
+- worker: Includes the starmap library and its dependencies, including dask installation. The worker is deployed by the
+  DaskGateway as worker containers in a dask cluster.
+- notebook: Includes a similar setup as the worker, plus a Jupyter installation and Dask Notebook extensions. The
+  notebook is deployed by JupyterHub for each user.
+
+The images are built in multuple layers, with each layer adapted from an open source project with small modifications.
+
+- NVIDIA. The base for all images is derived from Ubuntu images, including nvidia libaries, CUDA, and CUDNN.
+- Miniconda: Package manager. It is installed slightly differently between worker and notebook, because the installation
+  is done via Dockerfiles derived from Miniconda itself (worker) and Jupyter (notebook). I do not know why Jupyter rolls
+  its own.
+- JupyterLab/Hub: notebook server, including separate servers and persistent disks for each user.
+- Dask/Dask Notebook: Full dask installation, plus notebook extensions for notebook image
+- Starmap: Full starmap libaries, plus dependencies. Of note are non-package-based dependencies like Google Cloud
+  Command Line utilities and Terastitcher. Several python packages with C/C++ or GPU library dependencies are custom
+  built.
+
+### Creation of Images
+
+Containers are released for the `starmap`, `dask_gpu_images`, `viewer` and `frontend` directories. Each directory
+containes a `version.txt` file that sets the tag version of the container.
+
+The following will create, tag (twice: with git commit hash and with version), and push the versioned images for one of
+the directories. Normally it is the `starmap` and `frontend` directories that will be updated frequently.
 
 ```bash
-docker run \
-   -p 8888:8888 \
-   -p 8787:8787 \
-   -v /media/ssd/data:/media/ssd/data \
-   --device /dev/nvidia0 \
-   --device /dev/nvidiactl \
-   --device /dev/nvidia-uvm \
-   -it \
-   gcr.io/starmap-251322/starmap_notebook:v1
-
+cd <directory>
+./release.sh
 ```
 
+## Main Cluster
 
-## Other pipeline options
+Clusters are created via python. The [Dask Gateway](https://gateway.dask.org/) and
+[Jupyterhub](https://zero-to-jupyterhub.readthedocs.io/en/latest/) workloads are managed via Helm. The rest of the
+workloads are managed via `kubectl`.
 
+Make sure to use helm version 3.
 
-- [standalone](starmap/starmap/standalone): The pipeline is defined as a single script that can process one or more
-  entire fields of view. In order to scale, a compute cluster needs to be created and managed
-  separately. A large dataset can be embarassingly parallelized by deploying the script on each
-  cluster machine and assigning  each machine a subset of all the fields of view.
+Add the dask and jupyterhub repositories (one time only):
 
-- [apache_beam](starmap/starmap/apache_beam): With [Apache Beam](https://beam.apache.org/), The pipeline is designed
-  as a set of steps that are programmatically chained together to process a single field of fiew.
-  Scaling is built-in and accomplished by changing a command-line flag to point the processing to
-  the [DataFlow](https://cloud.google.com/dataflow/) service, which is a cluster created and managed
-  automagically (a big plus!). Multiple fields of view can be processed simultaneously, as the
-  framework will schedule all the steps optimally (handling sharding, merging, and load balancing).
-  **Note that DataFlow does not currently support GPUs** for cluster machines.  To use GPUs, cluster
-  management needs to be more hands on, likely using a
-  [DataProc](https://cloud.google.com/dataproc/) cluster with Beam's [Apache
-  Flink](https://flink.apache.org/) runner (not tested yet).
+```bash
+helm repo add jupyterhub https://jupyterhub.github.io/helm-chart/
+helm repo add dask-gateway https://dask.org/dask-gateway-helm-repo/
+helm repo update
+```
 
-- Airflow -- still needs investigation
+Start the cluster with several node pools. Each node pool represents a different machine setup with a certain number of
+cores, RAM, GPU, and disk. Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles,
+to start cluster. Note that this is not the account the cluster runs under.
+
+```bash
+cd cluster
+python cluster.py \
+  --service_account_cred_file=... \
+  --create_cluster \
+  --pools MANAGER USER_SMALL USER_LARGE USER_LARGE_GPU DASK_WORKER DASK_WORKER_IO DASK_WORKER_GPU DASK_WORKER_STITCH
+```
+
+Need to store some secrets on the cluster.
+
+```bash
+# This file is for the starmap-prod service account.
+kubectl create secret --namespace=jupyterhub generic starmap-prod-key --from-file=key.json=PATH-TO-KEY-FILE.json
+
+# This secret contains the AWS credentials. (TODO: Make an env file)
+kubectl create secret --namespace=dask-gateway generic aws-secrets \
+  --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
+  --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
+
+# File frontend/.env should contain: DJ_HOST, DJ_USER, DJ_PASS, SECRET_KEY, STARMAP_DB_PREFIX,
+# STARMAP_VIEWER
+kubectl create secret --namespace=starmap generic frontend-secrets --from-env-file=../frontend/.env
+```
+
+Start up the Dask Gateway servers.
+
+```bash
+helm upgrade \
+  --namespace dask-gateway \
+  --install dask-gateway dask-gateway/dask-gateway \
+  --version 0.7.1 \
+  --values dask_gateway.yml
+```
+
+Start up the JupyterHub servers. First, update values in the [jupyterhub config file](cluster/jupyterhub.yml):
+
+- `STARMAP_DASK_GATEWAY`: from `traefik-dask-gateway` in the "Services & Ingress" tab of "Kubernetes Engine"
+- `proxy.service.loadBalancerIP` from a static IP reserved for JupyterHub
+- `proxy.secretToken`: random string
+- `auth.google.clientId`: Google Oauth client id
+- `auth.google.clientSecret`: Google Oauth client secret
+- `singleuser.extraEnv.AWS_ACCESS_KEY_ID`: same as in the `aws-secrets` above
+- `singleuser.extraEnv.AWS_SECRET_ACCESS_KEY`: same as in the `aws-secrets` above
+- `singleuser.extraEnv.DJ_PASS`: password to the database
+
+```bash
+helm upgrade \
+    --namespace jupyterhub \
+    --install jupyterhub jupyterhub/jupyterhub  \
+    --version 0.9.0 \
+    --values jupyterhub.yml
+```
+
+## Viewer Cluster
+
+TODO: Move neuroglancer to this cluster.
+
+The following commands setup the viewing cluster, which has the workers to do downsampling of cloud volumes for display.
+
+Note that an Amazon SQS queue is setup to hold the downsampling tasks which the workers work on. It is located in the
+D-Lab AWS sandbox account with this endpoint:
+
+[https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous]
+
+```bash
+cd downsample
+python cluster.py \
+  --service_account_cred_file=PATH/TO/KEY.json \
+  --create_cluster \
+  --zone=us-west1-a \
+  --cluster_name=starmap-viewer
+```
+
+```bash
+kubectl create namespace downsample
+
+# This file below must be called google-secrets!
+kubectl create secret generic secrets \
+  --namespace=downsample \
+  --from-file=key.json=PATH/google-secrets.json
+
+# TODO: Use same env file used above!
+kubectl create secret generic aws-secrets \
+  --namespace=downsample \
+  --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
+  --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
+
+kubectl create -f deploy.yaml
+```
+
+## Tools Used
+
+### DataJoint
+
+The [DataJoint](https://datajoint.io/) platform defines a pipeline, as a collection of steps arranged in a graph defined
+by a database schema: database tables are nodes, and foreign keys are directed edges. The deployed workers are
+stateless: cluster machines greedily consume outstanding work by asking the database for a chunk of computation to
+perform. Intermediate and output data are stored in the database, maintaining a coherent picture of all parameters and
+processing steps that occur.
+
+### Neuroglancer
+
+The [Neuroglancer](https://github.com/google/neuroglancer) project is used to view data created in StarMap pipelines.
+The neuroglancer repo is cloned and built into a Docker container for deployment.

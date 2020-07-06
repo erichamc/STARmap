@@ -10,7 +10,7 @@ export VERSION_STARMAP=$(<version.txt)
 
 echo "Creating containers at commit=${COMMIT}, using dask_gpu containers ${VERSION_DASK_GPU}"
 
-# Force skip the reading of .env file
+# Skip reading the .env file
 # https://github.com/docker/compose/issues/6741#issuecomment-596205657
 docker-compose --env-file /dev/null build --parallel
 

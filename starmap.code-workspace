@@ -1,10 +1,6 @@
 {
     "folders": [
         {
-            "name": "images",
-            "path": "images"
-        },
-        {
             "name": "starmap",
             "path": "starmap"
         },
@@ -13,6 +9,18 @@
         },
         {
             "path": "."
+        },
+        {
+            "path": "viewer"
+        },
+        {
+            "path": "dask_gpu_images"
+        },
+        {
+            "path": "cluster"
+        },
+        {
+            "path": "downsample"
         }
     ],
     "settings": {
