@@ -162,6 +162,8 @@ to start cluster. Note that this is not the account the cluster runs under.
 
 ```bash
 cd cluster
+pipenv shell
+# pipenv install --dev  # One time
 python cluster.py \
   --service_account_cred_file=... \
   --create_cluster \
@@ -226,20 +228,18 @@ D-Lab AWS sandbox account with this endpoint:
 
 ```bash
 cd downsample
-python cluster.py \
-  --service_account_cred_file=PATH/TO/KEY.json \
-  --create_cluster \
-  --zone=us-west1-a \
-  --cluster_name=starmap-viewer
+pipenv shell
+# pipenv install --dev  # One time
+python cluster.py --service_account_cred_file=PATH/TO/KEY.json
 ```
 
 ```bash
 kubectl create namespace downsample
 
-# This file below must be called google-secrets!
+# This file below must be called `google-secret.json`!
 kubectl create secret generic secrets \
   --namespace=downsample \
-  --from-file=key.json=PATH/google-secrets.json
+  --from-file=key.json=PATH/google-secret.json
 
 # TODO: Use same env file used above!
 kubectl create secret generic aws-secrets \
@@ -247,7 +247,7 @@ kubectl create secret generic aws-secrets \
   --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
   --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
 
-kubectl create -f deploy.yaml
+kubectl create -f deploy.yml
 ```
 
 ## Tools Used

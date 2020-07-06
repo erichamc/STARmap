@@ -50,7 +50,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name):
 
     print('Creating cluster')
     cluster_config = {
-        'name': 'downsample',
+        'name': cluster_name,
         'initial_cluster_version': '1.16',
         'node_pools': [pool],
         'ip_allocation_policy': {
@@ -100,10 +100,8 @@ if __name__ == '__main__':
     parser.add_argument('--project_id',
                         default='starmap-251322',
                         help='Google Cloud Project ID to run the cluster under')
-    parser.add_argument('--zone', default='us-central1-f', help='Google Cloud Zone to run the cluster within')
-    parser.add_argument('--cluster_name', default='starmap', help='Name of K8s cluster')
-
-    parser.add_argument('--create_cluster', action='store_true', help='If true, also start cluster from scratch')
+    parser.add_argument('--zone', default='us-west1-a', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--cluster_name', default='starmap-viewer', help='Name of K8s cluster')
 
     args = parser.parse_args()  # pylint: disable=invalid-name
 

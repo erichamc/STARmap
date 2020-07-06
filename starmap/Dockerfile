@@ -80,18 +80,22 @@ USER $USER_INSTALL
 RUN mkdir ${HOMEDIR}/wheels
 WORKDIR ${HOMEDIR}/wheels
 
+# Do this as a separate layer, as it takes a long time to build.
+RUN pip wheel cupy==7.5.0
+
 # for some reason, cupy-cuda101 won't install directly with pip, as it thinks cuda is setup incorrectly.
 # kimimaro may not have had wheels built, so build here.
 RUN pip wheel \
     cloud-volume==1.18.1 \
-    cupy==7.5.0 \
     fast_upfirdn==0.4 \
     kimimaro==1.6.0 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \
     "git+https://github.com/deisseroth-lab/cupyimg.git@607bd8d6d569a4e4e22e2cd2885aeeeb23b51bda" \
-    "git+https://github.com/chrisroat/neuroglancer.git@a3a370343213a3b51b41845570c5d25571b82ad3#egg=neuroglancer&subdirectory=python" \
     "git+https://github.com/seung-lab/igneous.git@cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7#egg=igneous"
+
+RUN pip wheel \
+    "git+https://github.com/chrisroat/neuroglancer.git@8e8b124be635cab64ae015af25354afc15e8aef9#egg=neuroglancer&subdirectory=python"
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
@@ -143,9 +147,9 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     kimimaro==1.6.0 \
     mpi4py==3.0.3 \
     numcodecs==0.6.4 \
-    cupyimg \
-    neuroglancer \
-    igneous
+    cupyimg==0.1.dev0 \
+    neuroglancer==2.6 \
+    igneous==0.0.1.dev336
 
 RUN pip install \
     "git+https://github.com/deisseroth-lab/dask-gateway.git@21a71d612b647d45ccb5586fe5cb4755beb2c354#egg=dask-gateway&subdirectory=dask-gateway"
