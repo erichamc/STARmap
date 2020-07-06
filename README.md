@@ -230,7 +230,10 @@ D-Lab AWS sandbox account with this endpoint:
 cd downsample
 pipenv shell
 # pipenv install --dev  # One time
-python cluster.py --service_account_cred_file=PATH/TO/KEY.json
+python cluster.py \
+  --service_account_cred_file=PATH/TO/KEY.json \
+  --create_cluster \
+  --pools MANAGER DOWNSAMPLE
 ```
 
 ```bash
