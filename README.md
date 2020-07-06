@@ -215,6 +215,9 @@ helm upgrade \
     --values jupyterhub.yml
 ```
 
+Note that sometimes this does not work due to SSL problems. In that case, deploy with the `proxy.https` stanza removed,
+and they redeploy with it added back in.
+
 ## Viewer Cluster
 
 TODO: Move neuroglancer to this cluster.
