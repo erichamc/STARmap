@@ -13,20 +13,29 @@ class DaskClusterError(Exception):
     pass
 
 
-def create_cluster(kind, num_workers):
-    cluster_options = {
-        'cpu': dict(worker_cores=4, reserved_cores=3.6, worker_memory=20),
-        'gpu': dict(worker_cores=1, reserved_cores=7, worker_memory=40, num_gpus=1),
-        'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
-    }
-    if kind not in cluster_options:
-        raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
-                               (kind, list(cluster_options.keys())))
+def create_cluster(num_workers, kind=None, worker_options=None):
+    if kind is None and worker_options is None:
+        raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
+    if kind is not None and worker_options is not None:
+        raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
+
+    if kind:
+        cluster_options = {
+            'cpu': dict(worker_cores=4, reserved_cores=3.6, worker_memory=20),
+            'cpu-2': dict(worker_cores=4, reserved_cores=3.6, worker_memory=45),
+            'gpu': dict(worker_cores=1, reserved_cores=7, worker_memory=40, num_gpus=1),
+            'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
+        }
+        if kind not in cluster_options:
+            raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
+                                   (kind, list(cluster_options.keys())))
+        worker_options = cluster_options[kind]
+
     gateway_address = os.environ['STARMAP_DASK_GATEWAY']
     gateway = dask_gateway.Gateway(gateway_address)
-
     options = gateway.cluster_options()
-    for key, value in cluster_options[kind].items():
+
+    for key, value in worker_options.items():
         options[key] = value
 
     cluster = gateway.new_cluster(options, shutdown_on_close=False)
