@@ -11,18 +11,25 @@ import scipy.stats
 
 
 def analyze(data, mask_nucleus, mask_cell_body):
-    # TODO: This loop can likely be done via map_blocks.
     df_nucleus = []
     df_cell_body = []
 
     # Unify spatial chunking
-    chunks = {'z': 64, 'y': 512, 'x': 512}
+    # TODO: Have this chunking passed in as a parameter.
+    desired_chunks = {'z': 64, 'y': 512, 'x': 512}
+    chunks = {dim: desired_chunks[dim] for dim in desired_chunks if dim in data.dims}
     data = data.chunk(chunks)
     mask_nucleus = mask_nucleus.chunk(chunks)
     mask_cell_body = mask_cell_body.chunk(chunks)
 
     for rnd, channel in data.volume.values:
         data_volume = data.sel(round=rnd, channel=channel)
+
+        if isinstance(data_volume.coords['encoding'].data, da.Array):
+            # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
+            # https://github.com/pydata/xarray/issues/4205
+            data_volume.coords['encoding'] = data_volume.coords['encoding'].compute(scheduler='synchronous')
+
         stain = data_volume.coords['encoding'].item()
 
         df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'], bg_subtract=True)
