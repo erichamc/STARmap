@@ -15,12 +15,9 @@ def analyze(data, mask_nucleus, mask_cell_body):
     df_nucleus = []
     df_cell_body = []
 
-    # Unify spatial chunking of masks to data
-    assert len(data.dims) == len(data.chunks)
-    chunks = {}
-    for dim, chunks_dim in zip(data.dims, data.chunks):
-        if dim in {'z', 'y', 'x'}:
-            chunks[dim] = chunks_dim[0]
+    # Unify spatial chunking
+    chunks = {'z': 64, 'y': 512, 'x': 512}
+    data = data.chunk(chunks)
     mask_nucleus = mask_nucleus.chunk(chunks)
     mask_cell_body = mask_cell_body.chunk(chunks)
 
