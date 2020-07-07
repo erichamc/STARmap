@@ -41,6 +41,7 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
         current_workers = len(cluster.scheduler_info['workers'])
         if current_workers >= min_workers:
             print('Ready')
+            break
         time.sleep(iter_time_sec)
         num_iters -= 1
     print('Warning: cluster not fully scaled in allotted time: %s of %s' % (current_workers, min_workers))
