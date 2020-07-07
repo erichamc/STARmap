@@ -53,7 +53,7 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
             break
         time.sleep(iter_time_sec)
         num_iters -= 1
-    print('Warning: cluster not fully scaled in allotted time: %s of %s' % (current_workers, min_workers))
+    print('Cluster status at allotted wait time: %s of desired %s' % (current_workers, min_workers))
 
 
 class ClusterManager:
