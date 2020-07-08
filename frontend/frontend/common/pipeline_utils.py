@@ -74,7 +74,7 @@ def thick_segment_viz_paths(models, key, path_sub=None):
     for tbl, stub in info:
         name += '-' + key[stub + '_params_name']
         path_base = (tbl & key).fetch1(stub + '_viz_path')
-        path = f'{path_base}/{rnd_base}'
+        path = io.join(path_base, str(rnd_base))
         if path_sub:
             for patt, repl in path_sub.items():
                 path = path.replace(patt, repl)

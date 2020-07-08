@@ -6,7 +6,7 @@ from flask.helpers import send_from_directory
 from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
 from flask_moment import Moment
 
-from .thick_pipeline import thick_bp
+from thick_pipeline import thick_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
 Breadcrumbs(app=app)

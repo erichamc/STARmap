@@ -12,7 +12,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
-from . import pipeline_utils
+from common import pipeline_utils
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
