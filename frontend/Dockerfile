@@ -1,6 +1,6 @@
 # Container for serving the STARmap pipeline controller app.
 
-FROM tiangolo/uwsgi-nginx-flask:python3.7-2020-06-06
+FROM tiangolo/uwsgi-nginx-flask:python3.7-2020-06-08
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
