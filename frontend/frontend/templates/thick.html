@@ -3,21 +3,30 @@
 {% block title %}Thick Section{% endblock %}
 
 {% block content %}
-<ul>
-    <li>
-        <a href="{{ url_for('thick_pipeline.pipeline') }}">
-            Pipeline Diagram
-        </a>
-    </li>
-    <li>
-        <a href="{{ url_for('thick_pipeline.acquisition_list') }}">
-            Image Acquisitions
-        </a>
-    </li>
-    <li>
-        <a href="{{ url_for('thick_pipeline.stitch_params_list') }}">
-            Stitch Parameters
-        </a>
-    </li>
-</ul>
+<div class="mt-4">
+    <a href="{{ url_for('thick_pipeline.acquisition_list') }}">
+        Acquisitions
+    </a>
+</div>
+
+<div class="mt-4">
+    Parameters
+    <ul>
+        <li>
+            <a href="{{ url_for('thick_pipeline.stitch_params_list') }}">
+                Stitch Parameters
+            </a>
+        </li>
+        <li>
+            <a href="{{ url_for('thick_pipeline.register_params_list') }}">
+                Register Parameters
+            </a>
+        </li>
+    </ul>
+</div>
+<div class="mt-4">
+    <a href="{{ url_for('thick_pipeline.pipeline') }}">
+        Pipeline Diagram
+    </a>
+</div>
 {% endblock %}

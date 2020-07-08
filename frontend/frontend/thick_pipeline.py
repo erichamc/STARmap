@@ -1,13 +1,18 @@
 """Endpoints related to images."""
+import base64
 import logging
 import os
+import pickle
+import zlib
 
 import datajoint as dj
-from flask import Blueprint, Markup, flash, jsonify, render_template, request
+from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request, url_for
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
+
+from . import pipeline_utils
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -53,8 +58,6 @@ def acquisition_list():
     #     flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 
     acqs = models.Acquisition.fetch(as_dict=True, order_by='acquisition_ts')
-    print('hi')
-    print(len(acqs))
     return render_template('acquisition_list.html', acquisitions=acqs, form=form)
 
 
@@ -67,6 +70,13 @@ def acquisition(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
     acq = (models.Acquisition & {'acquisition_name': acquisition_name}).fetch1()
     analyses = (models.Analyze & {'acquisition_name': acquisition_name}).fetch(as_dict=True)
+
+    key_attrs = {a.name for a in models.Analyze.heading.attributes.values() if a.in_key}
+
+    for analysis in analyses:
+        key = {k: v for k, v in analysis.items() if k in key_attrs}
+        analysis['key'] = encode(key)
+
     return render_template('acquisition.html', acquistion=acq, analyses=analyses)
 
 
@@ -89,7 +99,7 @@ class StitchParamsForm(FlaskForm):
 @thick_bp.route('/stitch_params_list', methods=['GET'])
 @register_breadcrumb(thick_bp, '.stitch_params_list', 'Stitch Params')
 def stitch_params_list():
-    """Endpoint for viewing and adding information on image collections."""
+    """Endpoint for viewing and adding stitch parameters."""
     form = StitchParamsForm()
     # if request.method == 'POST':
     #     if not form.validate_on_submit():
@@ -110,12 +120,43 @@ def stitch_params_list():
     return render_template('stitch_params_list.html', stitch_params_list=sp_list, form=form)
 
 
-sp_breadcrumb = lambda: [{'text': request.view_args['stitch_params_name']}]
+class RegisterParamsForm(FlaskForm):
+    """Form used for creating a new stitch algorithm."""
+    register_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    round_base = IntegerField('Round to Register Against', validators=[NumberRange(0)])
+    stain_base = StringField('Stain to Use for Registration', validators=[DataRequired()])
+    upsample_factor = IntegerField('Upsample factor',
+                                   description='Images will be registered to 1/N pixels',
+                                   validators=[DataRequired()])
+    depth_xy = IntegerField('Maximum XY shift allowed for a chunk', validators=[DataRequired()])
 
 
-@thick_bp.route('/stitch_params/<string:stitch_params_name>', methods=['GET'])
-@register_breadcrumb(thick_bp, '.stitch_params_list.stitch_params', '', dynamic_list_constructor=sp_breadcrumb)
-def stitch_params(stitch_params_name):
-    """Endpoint for viewing details about a specific stitch parameterization."""
-    sp = (models.StitchParams & {'stitch_params_name': stitch_params_name}).fetch1()
-    return render_template('stitch_params.html', stitch_params=sp)
+@thick_bp.route('/register_params_list', methods=['GET'])
+@register_breadcrumb(thick_bp, '.register_params_list', 'Register Params')
+def register_params_list():
+    """Endpoint for viewing and adding registration parameters."""
+    form = RegisterParamsForm()
+    params_list = models.RegisterParams.fetch(as_dict=True, order_by='register_params_name')
+    return render_template('register_params_list.html', params_list=params_list, form=form)
+
+
+@thick_bp.route('/register_viz/<string:key>', methods=['GET'])
+def register_viz(key):
+    key = decode(key)
+    url = pipeline_utils.thick_register_viz_link(models, key)
+    return redirect(url)
+
+
+@thick_bp.route('/segment_viz/<string:key>', methods=['GET'])
+def segment_viz(key):
+    key = decode(key)
+    url = pipeline_utils.thick_segment_viz_link(models, key)
+    return redirect(url)
+
+
+def encode(key_encoded):
+    return base64.urlsafe_b64encode(zlib.compress(pickle.dumps(key_encoded)))
+
+
+def decode(key):
+    return pickle.loads(zlib.decompress(base64.urlsafe_b64decode(key)))

@@ -10,7 +10,7 @@
             <dt>Name</dt>
             <dd>{{ acquistion.acquisition_name }}</dd>
 
-            <td>Path</td>
+            <dt>Raw Data Path</dt>
             <dd>{{ acquistion.acquisition_path }}</dd>
 
             <dt>DB Initialization Time</dt>
@@ -27,8 +27,9 @@
 <table class="table table-bordered">
     <caption>List of Processings for {{ acquistion.acquisition_name }}</caption>
     <thead class="thead-light">
-        <tr>
+        <tr class="text-center">
             <th colspan="7">Parameters</th>
+            <th colspan="1">Analysis</th>
             <th colspan="2">Visualization</th>
         </tr>
         <tr>
@@ -39,17 +40,16 @@
             <th>Nucleus Segment</th>
             <th>CellBody Segment</th>
             <th>Analysis</th>
-            <th>Register</th>
-            <th>Segment</th>
+            <th>Analysis Path</th>
+            <th>Register Viz</th>
+            <th>Segment Viz</th>
         </tr>
     </thead>
     <tbody>
         {% for a in analyses %}
         <tr>
             <td>
-                <a href="{{ url_for('thick_pipeline.stitch_params', stitch_params_name=a.stitch_params_name)}}">
-                    {{ a.stitch_params_name }}
-                </a>
+                {{ a.stitch_params_name }}
             </td>
             <td>
                 {{ a.register_params_name }}
@@ -68,6 +68,19 @@
             </td>
             <td>
                 {{ a.analyze_params_name }}
+            </td>
+            <td>
+                {{ a.analyze_path }}
+            </td>
+            <td>
+                <a href="{{ url_for('thick_pipeline.register_viz', key=a.key) }}">
+                    Register Viz
+                </a>
+            </td>
+            <td>
+                <a href="{{ url_for('thick_pipeline.segment_viz', key=a.key) }}">
+                    Segment Viz
+                </a>
             </td>
         </tr>
         {% endfor %}

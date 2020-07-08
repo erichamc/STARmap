@@ -14,18 +14,34 @@
         <tr>
             <th>Name</th>
             <th>Algorithm</th>
+            <th>Field Of View<br>(single_fov)</th>
+            <th>FOV Layout<br>(adjacent)</th>
+            <th>X Trim (pixels)<br>(adjacent)</th>
+            <th>Y Trim (pixels)<br>(adjacent)</th>
+            <th>Z Trim (pixels)<br>(adjacent)</th>
+            <th>Stitch Channel<br>(terastitch)</th>
+            <th>Intermediate TIFF shape<br>(terastitch)</th>
+            <th># Threads<br>(terastitch)</th>
+            <th>GPU<br>(terastitch)</th>
         </tr>
     </thead>
     <tbody>
         {% for stitch_params in stitch_params_list %}
-        <tr>
-            <td>
-                <a
-                    href="{{ url_for('thick_pipeline.stitch_params', stitch_params_name=stitch_params.stitch_params_name)}}">
-                    {{ stitch_params.stitch_params_name }}
-                </a>
-            </td>
+
+        {% set tbl_cls = {"terastitch": "table-info", "adjacent": "table-warning"}[stitch_params.algorithm] %}
+
+        <tr class="{{ tbl_cls }}">
+            <td>{{ stitch_params.stitch_params_name}}</td>
             <td>{{ stitch_params.algorithm }}</td>
+            <td>{{ stitch_params.fov|skipnone }}</td>
+            <td>{{ stitch_params.layout or 'full' }}</td>
+            <td>{{ stitch_params.trim_x|skipnone }}</td>
+            <td>{{ stitch_params.trim_y|skipnone }}</td>
+            <td>{{ stitch_params.trim_z|skipnone }}</td>
+            <td>{{ stitch_params.stitch_channel|skipnone }}</td>
+            <td>{{ stitch_params.tiff_shape|skipnone }}</td>
+            <td>{{ stitch_params.num_threads|skipnone }}</td>
+            <td>{{ 'GPU' if stitch_params.use_gpu }}</td>
         </tr>
         {% endfor %}
     </tbody>

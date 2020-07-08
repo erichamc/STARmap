@@ -6,7 +6,7 @@ from flask.helpers import send_from_directory
 from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
 from flask_moment import Moment
 
-from thick_pipeline import thick_bp
+from .thick_pipeline import thick_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
 Breadcrumbs(app=app)
@@ -16,6 +16,13 @@ app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
 app.config['MOMENT_DEFAULT_FORMAT'] = 'YYYY-MM-DD HH:mm:ss'
 
 app.register_blueprint(thick_bp, url_prefix='/thick')
+
+
+@app.template_filter('skipnone')
+def skipnone_filter(val):
+    if val is None:
+        return ''
+    return val
 
 
 @app.route('/')
