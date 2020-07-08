@@ -11,6 +11,7 @@ rope = "*"
 yapf = "*"
 python-dotenv = "*"
 
+# TODO: Remove dask requirement
 [packages]
 datajoint = ">=0.12"
 flask = "*"
@@ -22,6 +23,11 @@ pygraphviz = "*"
 wtforms = "*"
 flask-moment = "*"
 flask-breadcrumbs = "*"
+gcsfs = "*"
+zarr = "*"
+dask = {extras = ["array"], version = "*"}
+numpy = "*"
+neuroglancer = "*"
 
 [requires]
 python_version = "3.7"
