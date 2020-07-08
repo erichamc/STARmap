@@ -176,6 +176,7 @@ RUN conda install --yes \
     nomkl \
     numpy==1.18.5 \
     pandas==1.0.5 \
+    seaborn==0.10.1 \
     ipywidgets \
     dask-labextension==2.0.2 \
     python-graphviz==0.8.4 \
