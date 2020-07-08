@@ -1,11 +1,9 @@
 {% extends 'base.html' %}
 
-{% block title %}Pipeline{% endblock %}
+{% block title %}Available Pipelines{% endblock %}
 
 {% block content %}
 
-<li>
-    <a href="{{ url_for('thick_pipeline.index') }}">Thick Pipeline</a>
-</li>
+<a href="{{ url_for('thick_pipeline.index') }}">Thick Section</a>
 
 {% endblock %}
