@@ -5,6 +5,7 @@ from flask import Flask, render_template
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
 from flask_moment import Moment
+import stringcase
 
 from thick_pipeline import thick_bp
 
@@ -23,6 +24,11 @@ def skipnone_filter(val):
     if val is None:
         return ''
     return val
+
+
+@app.template_filter('titlecase')
+def titlecase_filter(val):
+    return stringcase.titlecase(val)
 
 
 @app.route('/')

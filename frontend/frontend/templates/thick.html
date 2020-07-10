@@ -12,16 +12,13 @@
 <div class="mt-4">
     Parameters
     <ul>
+        {% for params_type in params_types %}
         <li>
-            <a href="{{ url_for('thick_pipeline.stitch_params_list') }}">
-                Stitch Parameters
+            <a href="{{ url_for('thick_pipeline.params_list', params_type=params_type) }}">
+                {{ params_type|titlecase }} Parameters
             </a>
         </li>
-        <li>
-            <a href="{{ url_for('thick_pipeline.register_params_list') }}">
-                Register Parameters
-            </a>
-        </li>
+        {% endfor %}
     </ul>
 </div>
 <div class="mt-4">

@@ -10,8 +10,8 @@ pytest-env = "*"
 rope = "*"
 yapf = "*"
 python-dotenv = "*"
-
 # TODO: Remove dask requirement
+
 [packages]
 datajoint = ">=0.12"
 flask = "*"
@@ -28,6 +28,7 @@ zarr = "*"
 dask = {extras = ["array"], version = "*"}
 numpy = "*"
 neuroglancer = "*"
+stringcase = "*"
 
 [requires]
 python_version = "3.7"

@@ -1,4 +1,5 @@
 """Endpoints related to images."""
+# TODO: Allow POST once security is setup.
 import base64
 import logging
 import os
@@ -6,13 +7,11 @@ import pickle
 import zlib
 
 import datajoint as dj
-from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request, url_for
+from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
-from flask_wtf import FlaskForm
-from wtforms import BooleanField, IntegerField, SelectField, StringField
-from wtforms.validators import DataRequired, Length, NumberRange, Optional
 
 from common import pipeline_utils
+from forms import AcquisitionForm, StitchParamsForm, RegisterParamsForm
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -21,11 +20,23 @@ models = dj.create_virtual_module('thick_models.py', os.environ['STARMAP_DB_PREF
 thick_bp = Blueprint('thick_pipeline', __name__)
 default_breadcrumb_root(thick_bp, '.thick')
 
+config_dct = {
+    'stitch': {
+        'form': StitchParamsForm,
+        'model': models.StitchParams
+    },
+    'register': {
+        'form': RegisterParamsForm,
+        'model': models.RegisterParams
+    },
+}
+
 
 @thick_bp.route('/', methods=['GET'])
 @register_breadcrumb(thick_bp, '.', 'Thick Section')
 def index():
-    return render_template('thick.html')
+    params_types = config_dct.keys()
+    return render_template('thick.html', params_types=params_types)
 
 
 @thick_bp.route('/pipeline')
@@ -36,26 +47,20 @@ def pipeline():
     return render_template('pipeline.html', svg=Markup(svg))
 
 
-class AcquisitionForm(FlaskForm):
-    """Form used for creating a new Acquisitions."""
-    acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=256)])
-    acquisition_path = StringField('Acquisition Location', validators=[DataRequired(), Length(max=2048)])
-
-
 @thick_bp.route('/acquisition_list', methods=['GET'])
 @register_breadcrumb(thick_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
     form = AcquisitionForm()
-    # if request.method == 'POST':
-    #     if not form.validate_on_submit():
-    #         logging.error('Form input errors: %s', form.errors)
-    #         return jsonify(errors=form.errors), 400
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logging.error('Form input errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
 
-    #     config = {'rounds': []}
-    #     models.add_acquisition(form.acquisition_name.data, form.acquisition_path.data, config)
+        config = {'rounds': []}  # TODO: Need to lookup schema somehow
+        pipeline_utils.add_acquisition(models, form.acquisition_name.data, form.acquisition_path.data, config)
 
-    #     flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
+        flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 
     acqs = models.Acquisition.fetch(as_dict=True, order_by='acquisition_ts')
     return render_template('acquisition_list.html', acquisitions=acqs, form=form)
@@ -80,64 +85,52 @@ def acquisition(acquisition_name):
     return render_template('acquisition.html', acquistion=acq, analyses=analyses)
 
 
-class StitchParamsForm(FlaskForm):
-    """Form used for creating a new stitch algorithm."""
-    stitch_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    algorithm = SelectField('Algorithm',
-                            validators=[DataRequired()],
-                            choices=[('terastitch', 'Terastitcher'),
-                                     ('adjacent', 'Stitch Tiles Adjacent w/ Optional Trim'),
-                                     ('single_fov', 'Extract single FOV')])
-    fov = IntegerField('Single-fov FOV', validators=[Optional(), NumberRange(0)])
-    stitch_channel = StringField('Stitch Channel', validators=[Optional()], filters=[lambda x: x or None])
-    trim_x = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    trim_y = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    trim_z = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()])
+def params_list_breadcrumb():
+    return [{'text': '%s Params' % request.view_args['params_type'].capitalize()}]
 
 
-@thick_bp.route('/stitch_params_list', methods=['GET'])
-@register_breadcrumb(thick_bp, '.stitch_params_list', 'Stitch Params')
-def stitch_params_list():
-    """Endpoint for viewing and adding stitch parameters."""
-    form = StitchParamsForm()
-    # if request.method == 'POST':
-    #     if not form.validate_on_submit():
-    #         logging.error('Form input errors: %s', form.errors)
-    #         return jsonify(errors=form.errors), 400
+@thick_bp.route('/params/<string:params_type>', methods=['GET'])
+@register_breadcrumb(thick_bp, '.params', '', dynamic_list_constructor=params_list_breadcrumb)
+def params_list(params_type):
+    config = config_dct[params_type]
+    form = config['form']()
+    model = config['model']
+    params_name = f'{params_type}_params_name'
 
-    #     row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
-    #     try:
-    #         models.StitchParams.insert1(row)
-    #     except dj.errors.DuplicateError:
-    #         msg = 'Error! Attempted to insert params with duplicate name: %s' % form.stitch_params_name.data
-    #         logging.error(msg)
-    #         return jsonify(msg), 400
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logging.error('Form input errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
 
-    #     flash(f'Created new acquisition "{form.stitch_params_name.data}"', category='success')
+        row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+        try:
+            model.insert1(row)
+        except dj.errors.DuplicateError:
+            msg = 'Error! Attempted to insert params with duplicate name: %s' % form[params_name].data
+            logging.error(msg)
+            return jsonify(msg), 400
 
-    sp_list = models.StitchParams.fetch(as_dict=True, order_by='stitch_params_name')
-    return render_template('stitch_params_list.html', stitch_params_list=sp_list, form=form)
+        flash(f'Created new acquisition "{form[params_name].data}"', category='success')
 
-
-class RegisterParamsForm(FlaskForm):
-    """Form used for creating a new stitch algorithm."""
-    register_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    round_base = IntegerField('Round to Register Against', validators=[NumberRange(0)])
-    stain_base = StringField('Stain to Use for Registration', validators=[DataRequired()])
-    upsample_factor = IntegerField('Upsample factor',
-                                   description='Images will be registered to 1/N pixels',
-                                   validators=[DataRequired()])
-    depth_xy = IntegerField('Maximum XY shift allowed for a chunk', validators=[DataRequired()])
+    pnames = list(model.heading.attributes.keys())
+    plist = model.fetch(as_dict=True, order_by=params_name)
+    return render_template('params_list.html', params_type=params_type, header=pnames, params_list=plist, form=form)
 
 
-@thick_bp.route('/register_params_list', methods=['GET'])
-@register_breadcrumb(thick_bp, '.register_params_list', 'Register Params')
-def register_params_list():
-    """Endpoint for viewing and adding registration parameters."""
-    form = RegisterParamsForm()
-    params_list = models.RegisterParams.fetch(as_dict=True, order_by='register_params_name')
-    return render_template('register_params_list.html', params_list=params_list, form=form)
+def params_get_breadcrumb():
+    params_type = request.view_args['params_type']
+    name = request.view_args['name']
+    return [{'text': '%s Params' % params_type.capitalize(), 'url': '../' + params_type}, {'text': name}]
+
+
+@thick_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
+@register_breadcrumb(thick_bp, '.params_get', '', dynamic_list_constructor=params_get_breadcrumb)
+def params_get(params_type, name):
+    config = config_dct[params_type]
+    model = config['model']
+    params_name = f'{params_type}_params_name'
+    params = (model & {params_name: name}).fetch1()
+    return render_template('params_get.html', params_type=params_type, name=name, params=params)
 
 
 @thick_bp.route('/register_viz/<string:key>', methods=['GET'])

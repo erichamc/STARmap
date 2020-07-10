@@ -1,0 +1,37 @@
+{% extends 'thick.html' %}
+
+{% block title %}{{ params_type|titlecase }} Params List{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'add' + params_type|titlecase + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
+
+<table class="table table-bordered">
+    <caption>List of {{ params_type|titlecase }} Params</caption>
+    <thead class="thead-light">
+        <tr>
+            {% for name in header %}
+            <th>{{ name|titlecase }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for params in params_list %}
+        <tr>
+            {% for name in header %}
+            {% if loop. first %}
+            <td>
+                <a href="{{ url_for('thick_pipeline.params_get', params_type=params_type, name=params[name]) }}">
+                    {{ params[name]|skipnone }}
+                </a>
+            </td>
+            {% else %}
+            <td>{{ params[name]|skipnone }}</td>
+            {% endif %}
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

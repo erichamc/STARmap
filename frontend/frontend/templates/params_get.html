@@ -1,0 +1,14 @@
+{% extends 'thick.html' %}
+
+{% block title %}{{ params_type|titlecase }} Params: {{ name }}{% endblock %}
+
+{% block content %}
+
+<dl>
+    {% for key, value in params.items() %}
+    <dt>{{ key|titlecase }}</dt>
+    <dd>{{ value|skipnone }}</dd>
+    {% endfor %}
+</dl>
+
+{% endblock %}
