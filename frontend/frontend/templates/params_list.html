@@ -21,12 +21,13 @@
             {% for name in header %}
             {% if loop. first %}
             <td>
-                <a href="{{ url_for('thick_pipeline.params_get', params_type=params_type, name=params[name]) }}">
-                    {{ params[name]|skipnone }}
+                <a
+                    href="{{ url_for('thick_pipeline.params_get', params_type=params_type, name=params[name]|quote_plus) }}">
+                    {{ params[name] }}
                 </a>
             </td>
             {% else %}
-            <td>{{ params[name]|skipnone }}</td>
+            <td>{{ params[name]|param_list|safe }}</td>
             {% endif %}
             {% endfor %}
         </tr>

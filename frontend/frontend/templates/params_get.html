@@ -7,7 +7,7 @@
 <dl>
     {% for key, value in params.items() %}
     <dt>{{ key|titlecase }}</dt>
-    <dd>{{ value|skipnone }}</dd>
+    <dd>{{ value|param_get|safe }}</dd>
     {% endfor %}
 </dl>
 

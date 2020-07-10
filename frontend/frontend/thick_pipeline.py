@@ -4,14 +4,16 @@ import base64
 import logging
 import os
 import pickle
+import urllib.parse
 import zlib
 
 import datajoint as dj
-from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request
+import stringcase
+from flask import (Blueprint, Markup, flash, jsonify, redirect, render_template, request)
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 
+import thick_forms
 from common import pipeline_utils
-from forms import AcquisitionForm, StitchParamsForm, RegisterParamsForm
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -22,12 +24,32 @@ default_breadcrumb_root(thick_bp, '.thick')
 
 config_dct = {
     'stitch': {
-        'form': StitchParamsForm,
+        'form': thick_forms.StitchForm,
         'model': models.StitchParams
     },
     'register': {
-        'form': RegisterParamsForm,
+        'form': thick_forms.RegisterForm,
         'model': models.RegisterParams
+    },
+    'detect_volume': {
+        'form': thick_forms.DetectVolumeForm,
+        'model': models.DetectVolumeParams,
+    },
+    'nucleus_detect': {
+        'form': thick_forms.NucleusDetectForm,
+        'model': models.NucleusDetectParams,
+    },
+    'nucleus_segment': {
+        'form': thick_forms.NucleusSegmentForm,
+        'model': models.NucleusSegmentParams,
+    },
+    'cell_body_segment': {
+        'form': thick_forms.CellBodySegmentForm,
+        'model': models.CellBodySegmentParams,
+    },
+    'analyze': {
+        'form': thick_forms.AnalyzeForm,
+        'model': models.AnalyzeParams,
     },
 }
 
@@ -51,7 +73,7 @@ def pipeline():
 @register_breadcrumb(thick_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
-    form = AcquisitionForm()
+    form = thick_forms.AcquisitionForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
             logging.error('Form input errors: %s', form.errors)
@@ -86,7 +108,9 @@ def acquisition(acquisition_name):
 
 
 def params_list_breadcrumb():
-    return [{'text': '%s Params' % request.view_args['params_type'].capitalize()}]
+    params_type = request.view_args['params_type']
+    params_type = stringcase.titlecase(params_type)
+    return [{'text': '%s Params' % params_type}]
 
 
 @thick_bp.route('/params/<string:params_type>', methods=['GET'])
@@ -119,13 +143,15 @@ def params_list(params_type):
 
 def params_get_breadcrumb():
     params_type = request.view_args['params_type']
-    name = request.view_args['name']
-    return [{'text': '%s Params' % params_type.capitalize(), 'url': '../' + params_type}, {'text': name}]
+    params_type_title = stringcase.titlecase(params_type)
+    name = urllib.parse.unquote_plus(request.view_args['name'])
+    return [{'text': '%s Params' % params_type_title, 'url': '../' + params_type}, {'text': name}]
 
 
 @thick_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
 @register_breadcrumb(thick_bp, '.params_get', '', dynamic_list_constructor=params_get_breadcrumb)
 def params_get(params_type, name):
+    name = urllib.parse.unquote_plus(name)
     config = config_dct[params_type]
     model = config['model']
     params_name = f'{params_type}_params_name'
