@@ -1,12 +1,17 @@
 """Common utilities for multiple piplines."""
 import os
 
-from . import io
-from . import viewer
+from starmap import io, raw_data, viewer
 
 
-def add_acquisition(models, name, path, schema):
+def add_acquisition(models, key):
     """Add an acquisition and its corresponding metadata from a schema dictionary."""
+    name = key['acquisition_name']
+    done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_done_file')
+
+    path = io.dirname(done_file)
+    schema = raw_data.get_config(path)
+
     models.Acquisition.insert1(
         dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
 

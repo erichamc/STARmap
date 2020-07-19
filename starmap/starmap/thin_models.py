@@ -3,6 +3,7 @@ import os
 
 import datajoint as dj
 from starmap.models_utils import PathTableMixin
+from starmap import pipeline_utils
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -23,9 +24,17 @@ def get_schema(prefix, processing_dir):
 
     class ThinModels:
         @schema
-        class Acquisition(dj.Manual):
+        class AcquisitionDoneFile(dj.Manual):
             definition = """
             acquisition_name: varchar(256)
+            ---
+            acquisition_done_file: varchar(2048)
+            """
+
+        @schema
+        class Acquisition(dj.Computed):
+            definition = """
+            -> AcquisitionDoneFile
             ---
             acquisition_path: varchar(2048)
             acquisition_barcode_map = NULL: blob
@@ -49,6 +58,9 @@ def get_schema(prefix, processing_dir):
                 acquisition_channel_kind = NULL: varchar(256)
                 acquisition_channel_wavelength_nm = NULL: int
                 """
+
+        def make(self, key):
+            pipeline_utils.add_acquisition(ThinModels, key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):

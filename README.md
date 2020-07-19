@@ -16,6 +16,32 @@ Main directories:
 
 ## Setup
 
+### Google Cloud APIs
+
+Enable the following APIs. (Many are automatically enabled.)
+
+- Cloud DNS
+- Cloud Functions
+- Cloud Monitoring
+- Cloud Logging
+- Cloud Resource Manager
+- Cloud SQL Admin API
+- Compute Engine
+- Identity and Access Management (IAM)
+- Kubernetes Engine
+- Secret Manager
+- Service Networking
+- Stackdriver
+
+### Secrets
+
+```
+echo -n $STARMAP_DB_PREFIX | gcloud secrets create starmap-db-prefix --replication-policy=automatic --data-file=-
+echo -n $DJ_HOST | gcloud secrets create dj-host --replication-policy=automatic --data-file=-
+echo -n $DJ_USER | gcloud secrets create dj-user --replication-policy=automatic --data-file=-
+echo -n $DJ_PASS | gcloud secrets create dj-pass --replication-policy=automatic --data-file=-
+```
+
 ### Git Submodules
 
 Make sure the neuroglancer code is checked out. Git [submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules)
