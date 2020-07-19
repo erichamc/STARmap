@@ -20,6 +20,7 @@ yapf = "*"
 dask-gateway = "*"
 tox = "*"
 pytest-benchmark = "*"
+napari = {extras = ["all"], version = "*"}
 
 [packages]
 starmap = {extras = ["mysql", "gpu"], editable = true,path = "."}
