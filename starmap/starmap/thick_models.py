@@ -15,7 +15,6 @@ from starmap import segmentation_dilation
 from starmap import segmentation_heurestic
 from starmap import stitch_lib
 from starmap import storage
-
 from starmap.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True

@@ -1,9 +1,19 @@
 """Database schema for thin pipline."""
 import os
 
+import dask
 import datajoint as dj
-from starmap.models_utils import PathTableMixin
+import xarray as xr
+
+from starmap import featurization
+from starmap import io
+from starmap import normalization
 from starmap import pipeline_utils
+from starmap import preprocess
+from starmap import registration_dots
+from starmap import stitch_lib
+from starmap import storage
+from starmap.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -21,6 +31,7 @@ def get_schema_from_env():
 def get_schema(prefix, processing_dir):
     db_name = f'{prefix}_thin'
     schema = dj.schema(db_name)
+    processing_dir = str(processing_dir)
 
     class ThinModels:
         @schema
@@ -59,8 +70,8 @@ def get_schema(prefix, processing_dir):
                 acquisition_channel_wavelength_nm = NULL: int
                 """
 
-        def make(self, key):
-            pipeline_utils.add_acquisition(ThinModels, key)
+            def make(self, key):
+                pipeline_utils.add_acquisition(ThinModels, key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
@@ -119,7 +130,20 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Stitch * ThinModels.AcquisitionRoundPrefix)
 
             def make(self, key):
-                self.insert1({**key, 'stitch_round_path': self.path('stitch_round_path', key)})
+                acq_path = (ThinModels.Acquisition & key).fetch1('acquisition_path')
+                prefix_query = ThinModels.AcquisitionRoundPrefix & key
+                prefix = prefix_query.fetch1('acquisition_round_prefix')
+                full_prefix = io.join(acq_path, prefix)
+                encoding_query = ThinModels.Acquisition.AcquisitionChannel & key
+                encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
+                path = self.path('stitch_round_path', key)
+                key['stich_round_path'] = path
+                params = (ThinModels.StitchParams & key).fetch1()
+                del params['stitch_params_name']
+                rnd = key['acquisition_round']
+                tasks = stitch_lib.stitch_round(full_prefix, rnd, encoding, path, overwrite=True, **params)
+                dask.compute(tasks)
+                self.insert1(key)
 
         @schema
         class StitchRoundViz(dj.Computed, PathTableMixin):
@@ -133,7 +157,13 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'stitch_round_viz_path': self.path('stitch_round_viz_path', key)})
+                in_path = (ThinModels.StitchRound & key).fetch1('stitch_round_path')
+                out_path = self.path('stitch_round_viz_path', key)
+                key['stitch_round_viz_path'] = out_path
+                data = storage.read_array(in_path)
+                tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
+                dask.compute(tasks)
+                self.insert1(key)
 
         @schema
         class PreprocessParams(dj.Manual):
@@ -178,8 +208,26 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Preprocess * ThinModels.StitchRound)
 
             def make(self, key):
-                for col in ['preprocess_round_path', 'preprocess_round_viz_path']:
-                    key[col] = self.path(col, key)
+                stitch_path = (ThinModels.StitchRound & key).fetch1('stitch_round_path')
+
+                path = self.path('preprocess_round_path', key)
+                viz_path = self.path('preprocess_round_viz_path', key)
+                key['preprocess_round_path'] = path
+                key['preprocess_round_viz_path'] = viz_path
+
+                params = (ThinModels.PreprocessParams & key).fetch1()
+                psf_dirname = params['deconv_psf_dirname']
+                del params['preprocess_params_name']
+                del params['deconv_psf_dirname']
+
+                data_stitch = storage.read_array(stitch_path)
+                data_psf = storage.read_psfs(psf_dirname)
+                data_preprocess = preprocess.preprocess(data_stitch, data_psf, **params)
+                tasks = [
+                    storage.write_array(data_preprocess, path, overwrite=True),
+                    storage.write_cloud_volume(data_preprocess, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -218,8 +266,24 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Normalize * ThinModels.PreprocessRound)
 
             def make(self, key):
-                for col in ['normalize_round_path', 'normalize_round_viz_path']:
-                    key[col] = self.path(col, key)
+                path_preprocess = (ThinModels.PreprocessRound & key).fetch1('preprocess_round_path')
+
+                norm_path = self.path('normalize_path', key)
+                viz_path = self.path('normalize_viz_path', key)
+
+                key['normalize_path'] = norm_path
+                key['normalize_viz_path'] = viz_path
+
+                params = (ThinModels.NormalizeParams & key).fetch1()
+                del params['normalize_params_name']
+                data_preprocess = storage.read_array(path_preprocess)
+                data_normalize = normalization.normalize(data_preprocess, **params)
+
+                tasks = [
+                    storage.write_array(data_normalize, norm_path, overwrite=True),
+                    storage.write_cloud_volume(data_normalize, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -256,8 +320,26 @@ def get_schema(prefix, processing_dir):
                 if num_normalize_paths != num_acquisition_paths:
                     print('Registration setup without all rounds are normalize!  acquired: %d, normalized: %d' %
                           (num_acquisition_paths, num_normalize_paths))
-                for col in ['register_path', 'register_viz_path']:
-                    key[col] = self.path(col, key)
+
+                normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
+                                                                          order_by='normalize_round')
+
+                reg_path = self.path('register_path', key)
+                viz_path = self.path('register_viz_path', key)
+
+                key['register_path'] = reg_path
+                key['register_viz_path'] = viz_path
+
+                params = (ThinModels.RegisterParams & key).fetch1()
+                del params['register_params_name']
+                data_preprocess = xr.concat([storage.read_array(p) for p in normalize_paths], dim='round')
+                data_registered = registration_dots.register(data_preprocess, **params)
+
+                tasks = [
+                    storage.write_array_all(data_registered, reg_path, overwrite=True),
+                    storage.write_cloud_volume(data_registered, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -285,6 +367,17 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'featurize_path': self.path('featurize_path', key)})
+                register_path = (ThinModels.Register & key).fetch1('register_path')
+
+                featurize_path = self.path('featurize_path', key)
+                key['featurize_path'] = featurize_path
+
+                params = (ThinModels.FeaturizeParams & key).fetch1()
+                del params['featurize_params_name']
+                data_register = storage.read_array(register_path)
+                data_featurize = featurization.extract_features(data_register, **params)
+                tasks = storage.write_df(data_featurize, featurize_path, overwrite=True)
+                dask.compute(tasks)
+                self.insert(key)
 
     return schema, ThinModels

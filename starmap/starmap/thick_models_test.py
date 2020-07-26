@@ -27,15 +27,14 @@ def fixture_models(tmp_path):
 
 
 @pytest.mark.db
-def test_register_to_analyze(models, tmp_path):
-    acq_name = 'reg2analyze'
+def test_thick_pipeline(models, tmp_path):
+    acq_name = 'thickpline'
     acq_path = tmp_path / 'raw' / acq_name
     acq_path.mkdir(parents=True)
 
-    json_file = TESTDATA / 'reg2analyze_test_config.json'
+    json_file = TESTDATA / 'thickpline_test_config.json'
     shutil.copy(json_file, acq_path)
-    done_file = (acq_path / 'reg2analyze_test.done')
-    done_file.touch()
+    done_file = (acq_path / 'thickpline_test.done')
 
     prefixes = [acq_path / 'round_0', acq_path / 'round_1']
 
