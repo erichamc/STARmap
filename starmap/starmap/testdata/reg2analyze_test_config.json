@@ -1,0 +1,19 @@
+{
+  "barcodes": {},
+  "rounds": {
+    "0": {
+      "type": "stain",
+      "encoding": {
+        "0": "DAPI",
+        "1": "RFP"
+      }
+    },
+    "1": {
+      "type": "sequential",
+      "encoding": {
+        "0": "DAPI",
+        "1": "Thalamus"
+      }
+    }
+  }
+}

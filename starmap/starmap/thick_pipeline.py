@@ -1,4 +1,7 @@
 """Processing library for thick section pipeline."""
+
+# TODO: Delete this module
+
 import os
 
 from starmap import io

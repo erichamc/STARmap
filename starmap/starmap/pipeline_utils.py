@@ -6,27 +6,35 @@ from starmap import io, raw_data, viewer
 
 def add_acquisition(models, key):
     """Add an acquisition and its corresponding metadata from a schema dictionary."""
-    name = key['acquisition_name']
-    done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_done_file')
 
+    done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_done_file')
     path = io.dirname(done_file)
+
     schema = raw_data.get_config(path)
     barcode_map = schema.get('barcode_map')
 
-    models.Acquisition.insert1(dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=barcode_map))
+    acq_key = key.copy()
+    acq_key['acquisition_path'] = path
+    acq_key['acquisition_barcode_map'] = barcode_map
+    models.Acquisition.insert1(acq_key)
 
     for rnd, round_info in enumerate(schema['rounds']):
-        models.Acquisition.AcquisitionRound.insert1(
-            dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
+        rnd_key = key.copy()
+        rnd_key['acquisition_round'] = rnd
+
+        chn_key = rnd_key.copy()
+
+        rnd_key['acquisition_round_kind'] = round_info['kind']
+        models.Acquisition.AcquisitionRound.insert1(rnd_key)
+
         for channel, channel_info in enumerate(round_info['channels']):
-            models.Acquisition.AcquisitionChannel.insert1(
-                dict(acquisition_name=name,
-                     acquisition_round=rnd,
-                     acquisition_channel=channel,
+            chn_key.update(
+                dict(acquisition_channel=channel,
                      acquisition_channel_kind=channel_info.get('kind'),
                      acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
                      acquisition_channel_encoding=channel_info.get('encoding')))
-    return path, barcode_map
+
+            models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 
 def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):

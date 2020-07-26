@@ -34,6 +34,7 @@ def get_schema_from_env():
 def get_schema(prefix, processing_dir):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
+    processing_dir = str(processing_dir)
 
     class ThickModels:
         @schema
@@ -73,10 +74,7 @@ def get_schema(prefix, processing_dir):
                 """
 
             def make(self, key):
-                path, barcode_map = pipeline_utils.add_acquisition(ThickModels, key)
-                key['acquisition_path'] = path
-                key['acquisition_barcode_map'] = barcode_map
-                self.insert1(key)
+                pipeline_utils.add_acquisition(ThickModels, key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
