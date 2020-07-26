@@ -106,7 +106,7 @@ def get_schema(prefix, processing_dir):
         class StitchRound(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
-            -> Acquisition.AcquisitionRound
+            -> AcquisitionRoundPrefix
             ---
             stitch_round_path: varchar(2048)
 
@@ -116,7 +116,7 @@ def get_schema(prefix, processing_dir):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Stitch * ThinModels.Acquisition.AcquisitionRound)
+                return super().key_source & (ThinModels.Stitch * ThinModels.AcquisitionRoundPrefix)
 
             def make(self, key):
                 self.insert1({**key, 'stitch_round_path': self.path('stitch_round_path', key)})

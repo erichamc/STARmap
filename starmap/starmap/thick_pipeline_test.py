@@ -10,7 +10,6 @@ from scipy import ndimage
 from trackpy import artificial
 import xarray as xr
 
-from starmap import pipeline_utils
 from starmap import storage
 from starmap import thick_models
 from starmap import thick_pipeline
@@ -31,25 +30,28 @@ def test_register_to_analyze(models, tmp_path):
     os.makedirs(acq_path)
 
     prefixes = [f'{acq_path}/round_0', f'{acq_path}/round_1']
-    schema = {
-        'rounds': [{
-            'kind': 'stain',
-            'channels': [{
-                'encoding': 'DAPI'
-            }, {
-                'encoding': 'RFP'
-            }]
-        }, {
-            'kind': 'sequential',
-            'channels': [{
-                'encoding': 'DAPI'
-            }, {
-                'encoding': 'Synpr'
-            }],
-        }]
-    }
 
-    pipeline_utils.add_acquisition(models, acq_name, acq_path, schema)
+    models.AcquisitionDoneFile.insert1(dict(acquisition_name=acq_name, acquisition_done_file='foo'))
+
+    models.Acquisition.insert1(dict(acquisition_name=acq_name, acquisition_path=acq_path), allow_direct_insert=True)
+    models.Acquisition.AcquisitionRound.insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_kind='stain'))
+    models.Acquisition.AcquisitionChannel.insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_channel=0,
+             acquisition_channel_encoding='DAPI'))
+    models.Acquisition.AcquisitionChannel.insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_channel=1, acquisition_channel_encoding='RFP'))
+
+    models.Acquisition.AcquisitionRound.insert1(
+        dict(acquisition_name=acq_name, acquisition_round=1, acquisition_round_kind='sequential'))
+    models.Acquisition.AcquisitionChannel.insert1(
+        dict(acquisition_name=acq_name, acquisition_round=1, acquisition_channel=0,
+             acquisition_channel_encoding='DAPI'))
+    models.Acquisition.AcquisitionChannel.insert1(
+        dict(acquisition_name=acq_name,
+             acquisition_round=1,
+             acquisition_channel=1,
+             acquisition_channel_encoding='Synpr'))
 
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
 
@@ -63,8 +65,8 @@ def test_register_to_analyze(models, tmp_path):
         rnd = acq_round['acquisition_round']
         models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefixes[rnd]})
 
-        stitch_round_key = {**stitch, 'acquisition_round': rnd}
-        models.StitchRound().populate(stitch_round_key)
+        stitch_round_key = {**stitch, 'acquisition_round': rnd, 'stitch_round_path': aaa}
+        models.StitchRound.insert1(stitch_round_key)
 
         stitch_round = (models.StitchRound & stitch_round_key).fetch1()
         dask.compute(storage.write_array(data_stitch[rnd], stitch_round['stitch_round_path']))
@@ -107,30 +109,12 @@ def test_register_to_analyze(models, tmp_path):
 
     pline = thick_pipeline.ThickPipeline(models)
 
-    _, tasks = pline.process_register(register)
-    dask.compute(tasks)
-
-    _, tasks = pline.process_detect_volume(detect_volume)
-    dask.compute(tasks)
-
-    _, tasks = pline.process_nucleus_detect(nuc_det)
-    dask.compute(tasks)
-
-    _, tasks = pline.process_nucleus_segment(nuc_seg)
-    dask.compute(tasks)
-
-    _, tasks = pline.process_cell_body_segment(cb_seg)
-    dask.compute(tasks)
-
-    dfs, tasks = pline.process_analyze(ana)
-    dfs, = dask.compute(dfs)
-
-    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dfs
-
-    assert df_nucleus.shape == (28, 4)
-    assert df_nucleus_loc.shape == (7, 5)
-    assert df_cell_body.shape == (28, 4)
-    assert df_cell_body_loc.shape == (7, 1)
+    pline.models.Register.populate()
+    pline.models.DetectVolume.populate()
+    pline.models.NucleusDetect.populate()
+    pline.models.NucleusSegment.populate()
+    pline.models.CellBodySegment.populate()
+    pline.models.Analyze.populate()
 
     reg_path = (models.Register & register).fetch1('register_path')
     reg_arr = storage.read_array(reg_path)
@@ -169,6 +153,17 @@ def test_register_to_analyze(models, tmp_path):
     assert cb_seg_arr.shape == (50, 50, 50)
     cb_seg_viz_arr = storage.read_cloudvolume(cb_seg_viz_path, rnd=0)
     assert cb_seg_viz_arr.shape == (50, 50, 50, 1)
+
+    ana_path = (models.Analyze & ana).fetch1('analyze_path')
+    df_nucleus = storage.read_df(ana_path, 'signal_nucleus')
+    df_cell_body = storage.read_df(ana_path, 'signal_cell_body')
+    df_nucleus_loc = storage.read_df(ana_path, 'stats_nucleus')
+    df_cell_body_loc = storage.read_df(ana_path, 'stats_cell_body')
+
+    assert df_nucleus.shape == (28, 4)
+    assert df_nucleus_loc.shape == (7, 5)
+    assert df_cell_body.shape == (28, 4)
+    assert df_cell_body_loc.shape == (7, 1)
 
 
 def create_dataset():

@@ -2,9 +2,21 @@
 
 import os
 
+import dask
 import datajoint as dj
-from starmap.models_utils import PathTableMixin
+
+from starmap import analysis
+from starmap import detection
+from starmap import io
 from starmap import pipeline_utils
+from starmap import registration_lib
+from starmap import segmentation_cellpose
+from starmap import segmentation_dilation
+from starmap import segmentation_heurestic
+from starmap import stitch_lib
+from starmap import storage
+
+from starmap.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -60,8 +72,11 @@ def get_schema(prefix, processing_dir):
                 acquisition_channel_wavelength_nm = NULL: int
                 """
 
-        def make(self, key):
-            pipeline_utils.add_acquisition(ThickModels, key)
+            def make(self, key):
+                path, barcode_map = pipeline_utils.add_acquisition(ThickModels, key)
+                key['acquisition_path'] = path
+                key['acquisition_barcode_map'] = barcode_map
+                self.insert1(key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
@@ -107,7 +122,7 @@ def get_schema(prefix, processing_dir):
         class StitchRound(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
-            -> Acquisition.AcquisitionRound
+            -> AcquisitionRoundPrefix
             ---
             stitch_round_path: varchar(2048)
 
@@ -117,11 +132,22 @@ def get_schema(prefix, processing_dir):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Stitch * ThickModels.Acquisition.AcquisitionRound)
+                return super().key_source & (ThickModels.Stitch * ThickModels.AcquisitionRoundPrefix)
 
             def make(self, key):
-                for col in ['stitch_round_path']:
-                    key[col] = self.path(col, key)
+                acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
+                prefix_query = ThickModels.AcquisitionRoundPrefix & key
+                prefix = prefix_query.fetch1('acquisition_round_prefix')
+                full_prefix = io.join(acq_path, prefix)
+                encoding_query = ThickModels.Acquisition.AcquisitionChannel & key
+                encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
+                path = self.path('stitch_round_path', key)
+                key['stich_round_path'] = path
+                params = (ThickModels.StitchParams & key).fetch1()
+                del params['stitch_params_name']
+                rnd = key['acquisition_round']
+                tasks = stitch_lib.stitch_round(full_prefix, rnd, encoding, path, overwrite=True, **params)
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -136,7 +162,13 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'stitch_round_viz_path': self.path('stitch_round_viz_path', key)})
+                in_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
+                out_path = self.path('stitch_round_viz_path', key)
+                key['stitch_round_viz_path'] = out_path
+                data = storage.read_array(in_path)
+                tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
+                dask.compute(tasks)
+                self.insert1(key)
 
         @schema
         class RegisterParams(dj.Manual):
@@ -169,8 +201,25 @@ def get_schema(prefix, processing_dir):
                 if num_stitch_paths != num_acquisition_paths:
                     print('Registration setup without all rounds are stitched!  acquired: %d, stitched: %d' %
                           (num_acquisition_paths, num_stitch_paths))
-                for col in ['register_path', 'register_viz_path']:
-                    key[col] = self.path(col, key)
+
+                reg_path = self.path('register_path', key)
+                viz_path = self.path('register_viz_path', key)
+
+                key['register_path'] = reg_path
+                key['register_viz_path'] = viz_path
+
+                params = (ThickModels.RegisterParams & key).fetch1()
+                del params['register_params_name']
+
+                data_stitch = storage.read_stitch(stitch_paths)
+                data_stitch = data_stitch.chunk({'z': -1})
+                data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
+
+                tasks = [
+                    storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True),
+                    storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -196,8 +245,24 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                for col in ['detect_volume_path', 'detect_volume_viz_path']:
-                    key[col] = self.path(col, key)
+                reg_path = (ThickModels.Register & key).fetch1('register_path')
+
+                detect_path = self.path('detect_volume_path', key)
+                viz_path = self.path('detect_volume_viz_path', key)
+
+                key['detect_volume_path'] = detect_path
+                key['detect_volume_viz_path'] = viz_path
+
+                params = (ThickModels.DetectVolumeParams & key).fetch1()
+                del params['detect_volume_params_name']
+
+                data_reg = storage.read_array(reg_path)
+                data_detect = detection.detect_volume_slice(data_reg, **params)
+                tasks = [
+                    storage.write_array(data_detect, detect_path, overwrite=True),
+                    storage.write_cloud_volume(data_detect, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -227,8 +292,24 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                for col in ['nucleus_detect_path', 'nucleus_detect_viz_path']:
-                    key[col] = self.path(col, key)
+                detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
+
+                nuc_path = self.path('nucleus_detect_path', key)
+                viz_path = self.path('nucleus_detect_viz_path', key)
+
+                key['nucleus_detect_path'] = nuc_path
+                key['nucleus_detect_viz_path'] = viz_path
+
+                params = (ThickModels.NucleusDetectParams & key).fetch1()
+                del params['nucleus_detect_params_name']
+                detect_volume = storage.read_array(detect_path)
+                data = detection.detect(detect_volume, **params)
+
+                tasks = [
+                    storage.write_array(data, nuc_path, overwrite=True),
+                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -267,8 +348,33 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                for col in ['nucleus_segment_path', 'nucleus_segment_viz_path']:
-                    key[col] = self.path(col, key)
+
+                detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
+
+                nuc_path = self.path('nucleus_segment_path', key)
+                viz_path = self.path('nucleus_segment_viz_path', key)
+
+                key['nucleus_segment_path'] = nuc_path
+                key['nucleus_segment_viz_path'] = viz_path
+
+                params = (ThickModels.NucleusSegmentParams & key).fetch1()
+                algorithm = params['nucleus_segment_algorithm']
+                del params['nucleus_segment_params_name']
+                del params['nucleus_segment_algorithm']
+
+                data_detect = storage.read_array(detect_path)
+                if algorithm == 'cellpose':
+                    data = segmentation_cellpose.segment_cellpose(data_detect, **params)
+                else:
+                    nucleus_mask_path = (ThickModels.NucleusDetect & key).fetch1('nucleus_detect_path')
+                    data_mask = storage.read_array(nucleus_mask_path)
+                    data = segmentation_heurestic.segment_heurestic(data_detect, data_mask, **params)
+
+                tasks = [
+                    storage.write_array(data, nuc_path, overwrite=True),
+                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -294,8 +400,27 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                for col in ['cell_body_segment_path', 'cell_body_segment_viz_path']:
-                    key[col] = self.path(col, key)
+                nucleus_segment_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
+
+                cb_path = self.path('cell_body_segment_path', key)
+                viz_path = self.path('cell_body_segment_viz_path', key)
+
+                key['cell_body_segment_path'] = cb_path
+                key['cell_body_segment_viz_path'] = viz_path
+
+                params = (ThickModels.CellBodySegmentParams & key).fetch1()
+                del params['cell_body_segment_params_name']
+
+                data_nuc_seg = storage.read_array(nucleus_segment_path)
+                # TODO: Make this a parameter
+                data_nuc_seg = data_nuc_seg.chunk({'z': -1, 'y': 512, 'x': 512})
+                data = segmentation_dilation.segment_dilation(data_nuc_seg, **params)
+
+                tasks = [
+                    storage.write_array(data, cb_path, overwrite=True),
+                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -317,6 +442,23 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
-                self.insert1({**key, 'analyze_path': self.path('analyze_path', key)})
+                reg_path = (ThickModels.Register & key).fetch1('register_path')
+                nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
+                cb_seg_path = (ThickModels.CellBodySegment & key).fetch1('cell_body_segment_path')
+
+                path = self.path('analyze_path', key)
+                key['analyze_path'] = path
+
+                params = (ThickModels.AnalyzeParams & key).fetch1()
+                del params['analyze_params_name']
+
+                data_reg = storage.read_array(reg_path)
+                data_nuc_seg = storage.read_array(nuc_seg_path)
+                data_cb_seg = storage.read_array(cb_seg_path)
+
+                dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg, **params)
+                tasks = storage.write_df_all(dfs_analysis, path, overwrite=True)
+                dask.compute(tasks)
+                self.insert1(key)
 
     return schema, ThickModels

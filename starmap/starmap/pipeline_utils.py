@@ -11,9 +11,9 @@ def add_acquisition(models, key):
 
     path = io.dirname(done_file)
     schema = raw_data.get_config(path)
+    barcode_map = schema.get('barcode_map')
 
-    models.Acquisition.insert1(
-        dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
+    models.Acquisition.insert1(dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=barcode_map))
 
     for rnd, round_info in enumerate(schema['rounds']):
         models.Acquisition.AcquisitionRound.insert1(
@@ -26,6 +26,7 @@ def add_acquisition(models, key):
                      acquisition_channel_kind=channel_info.get('kind'),
                      acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
                      acquisition_channel_encoding=channel_info.get('encoding')))
+    return path, barcode_map
 
 
 def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
