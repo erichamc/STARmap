@@ -46,6 +46,21 @@ def test_thin_pipeline(models, tmp_path):
 
     data_stitch = create_dataset()
 
+    models.PreprocessParams.insert1(
+        dict(deconv_psf_dirname='test_psf',
+             deconv_chunk_xy=200,
+             deconv_depth_psf_multiplier=2,
+             deconv_iters=20,
+             tophat_selem=None,
+             filter_sigma=None,
+             preprocess_params_name='test_psf'))
+    preprocess = dict(**stitch, preprocess_params_name='test_psf')
+    models.Preprocess.populate()
+
+    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
+    normalize = dict(**preprocess, normalize_params_name='r0')
+    models.Normalize().populate()
+
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
         rnd = acq_round['acquisition_round']
@@ -57,22 +72,19 @@ def test_thin_pipeline(models, tmp_path):
 
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
-    models.PreprocessParams.insert1(
-        dict(deconv_psf_dirname='test_psf',
-             deconv_chunk_xy=200,
-             deconv_depth_psf_multiplier=2,
-             deconv_iters=20,
-             tophat_selem=None,
-             filter_sigma=None,
-             preprocess_params_name='test_psf'))
-    preprocess = dict(**stitch, preprocess_params_name='test_psf')
-    models.Preprocess.populate()
-    models.PreprocessRound().populate()
+        preprocess_rnd = {
+            **preprocess, 'acquisition_round': rnd,
+            'preprocess_round_path': '/tmp',
+            'preprocess_round_viz_path': '/tmp'
+        }
+        models.PreprocessRound().insert1(preprocess_rnd, allow_direct_insert=True)
 
-    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
-    normalize = dict(**preprocess, normalize_params_name='r0')
-    models.Normalize().populate()
-    models.NormalizeRound().populate()
+        normalize_rnd = {
+            **normalize, 'acquisition_round': rnd,
+            'normalize_round_path': '/tmp',
+            'normalize_round_viz_path': '/tmp'
+        }
+        models.NormalizeRound().insert1(normalize_rnd, allow_direct_insert=True)
 
     models.RegisterParams.insert1(
         dict(register_params_name='r0-c0-d4',
@@ -81,8 +93,8 @@ def test_thin_pipeline(models, tmp_path):
              register_depth_xy=200,
              register_depth_z=0,
              register_upsample_factor=1))
-    register = dict(**normalize, register_params_name='r0-c0-d4')
-    models.Register().populate(register)
+    register = dict(**normalize, register_params_name='r0-c0-d4', register_path='/tmp', register_viz_path='/tmp')
+    models.Register().insert1(register, allow_direct_insert=True)
 
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
@@ -92,8 +104,11 @@ def test_thin_pipeline(models, tmp_path):
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
              featurize_crop=[1, 3, 3]))
-    featurize = dict(**register, featurize_params_name='r0-3/5/5')
-    models.Featurize().populate(featurize)
+    featurize = dict(**normalize,
+                     register_params_name='r0-c0-d4',
+                     featurize_params_name='r0-3/5/5',
+                     featurize_path='/tmp')
+    models.Featurize().insert1(featurize, allow_direct_insert=True)
 
 
 def create_dataset():
