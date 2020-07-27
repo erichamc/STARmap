@@ -5,22 +5,23 @@ from . import io
 from . import viewer
 
 
-def add_acquisition(models, name, path, schema):
-    """Add an acquisition and its corresponding metadata from a schema dictionary."""
-    models.Acquisition.insert1(
-        dict(acquisition_name=name, acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map')))
+def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
+    if viewer_url is None:
+        viewer_url = os.environ['STARMAP_VIEWER']
 
-    for rnd, round_info in enumerate(schema['rounds']):
-        models.Acquisition.AcquisitionRound.insert1(
-            dict(acquisition_name=name, acquisition_round=rnd, acquisition_round_kind=round_info['kind']))
-        for channel, channel_info in enumerate(round_info['channels']):
-            models.Acquisition.AcquisitionChannel.insert1(
-                dict(acquisition_name=name,
-                     acquisition_round=rnd,
-                     acquisition_channel=channel,
-                     acquisition_channel_kind=channel_info.get('kind'),
-                     acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
-                     acquisition_channel_encoding=channel_info.get('encoding')))
+    paths = []
+    for key_rnd in (models.StitchRound & key).fetch(as_dict=True, order_by='acquisition_round'):
+        name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
+        path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
+        if path_sub:
+            for patt, repl in path_sub.items():
+                path = path.replace(patt, repl)
+        paths.append((name, path))
+    if nb_display:
+        text = '%(acquisition_name)s-%(stitch_params_name)s' % key
+        viewer.nb_display_link(viewer_url, paths, text=text)
+    else:
+        viewer.get_url(viewer_url, paths)
 
 
 def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
