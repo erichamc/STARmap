@@ -135,7 +135,13 @@ def read_psfs(path):
     path = io.join(path, 'xarray')
     if io.is_gcs(path):
         path = io.gcs().get_mapper(path)
-    return xr.open_zarr(path)[DATA_NAME]
+
+    try:
+        obj = xr.open_zarr(path)
+    except ValueError as err:
+        raise ValueError('Failed attempt to read data psf array via zarr at path: %s' % path) from err
+
+    return obj[DATA_NAME]
 
 
 def write_cloud_volume(data, path, layer_type, overwrite=False):
