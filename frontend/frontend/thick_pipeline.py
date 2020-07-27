@@ -79,8 +79,17 @@ def acquisition_list():
             logging.error('Form input errors: %s', form.errors)
             return jsonify(errors=form.errors), 400
 
-        config = {'rounds': []}  # TODO: Need to lookup schema somehow
-        pipeline_utils.add_acquisition(models, form.acquisition_name.data, form.acquisition_path.data, config)
+        data = {
+            'acquisition_name': form.acquisition_name.data,
+            'acquisition_done_file': form.acquisition_done_file.data,
+        }
+
+        try:
+            models.AcquisitionDoneFile.insert1(data)
+        except dj.errors.DuplicateError as err:
+            msg = 'Error! Attempted to insert duplicate acquisition: %s' % err
+            logging.error(msg)
+            return jsonify(msg), 400
 
         flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 

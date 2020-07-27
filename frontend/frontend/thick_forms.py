@@ -8,7 +8,7 @@ from wtforms.validators import DataRequired, Length, NumberRange, Optional
 class AcquisitionForm(FlaskForm):
     """Form used for creating a new Acquisitions."""
     acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=256)])
-    acquisition_path = StringField('Acquisition Location', validators=[DataRequired(), Length(max=2048)])
+    acquisition_done_file = StringField('Acquisition Done File', validators=[DataRequired(), Length(max=2048)])
 
 
 class StitchForm(FlaskForm):
