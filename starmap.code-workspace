@@ -27,6 +27,9 @@
     {
       "name": "viewer",
       "path": "viewer"
+    },
+    {
+      "path": "cloud_functions"
     }
   ],
   "settings": {

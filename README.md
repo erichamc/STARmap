@@ -33,13 +33,36 @@ Enable the following APIs. (Many are automatically enabled.)
 - Service Networking
 - Stackdriver
 
-### Secrets
+### Service Accounts
+
+- `starmap-done-file-monitor`
+  - Secret Manager Secret Accessor
+  - Storage Object Viewer
+
+### Cloud Functions
+
+The following code is based on following the (instructions for connecting Cloud Functions to Cloud SQL instances)
+[https://cloud.google.com/sql/docs/mysql/connect-functions#private-ip].
 
 ```
-echo -n $STARMAP_DB_PREFIX | gcloud secrets create starmap-db-prefix --replication-policy=automatic --data-file=-
-echo -n $DJ_HOST | gcloud secrets create dj-host --replication-policy=automatic --data-file=-
-echo -n $DJ_USER | gcloud secrets create dj-user --replication-policy=automatic --data-file=-
-echo -n $DJ_PASS | gcloud secrets create dj-pass --replication-policy=automatic --data-file=-
+gcloud services enable vpcaccess.googleapis.com
+
+gcloud compute networks vpc-access connectors create cloud-function-sql \
+  --network default \
+  --region us-central1 \
+  --range 10.8.0.0/28
+```
+
+### Secrets
+
+Use the following to create common data and secrets to be used by all frontends and backends. If this is the first time
+creating a secret substitute `create` for `versions add`, and add `--replication-policy=automatic`.
+
+```bash
+echo -n $STARMAP_DB_PREFIX | gcloud secrets versions add starmap-db-prefix --data-file=-
+echo -n $DJ_HOST | gcloud secrets versions add dj-host --data-file=-
+echo -n $DJ_USER | gcloud secrets versions add dj-user --data-file=-
+echo -n $DJ_PASS | gcloud secrets versions add dj-pass --data-file=-
 ```
 
 ### Git Submodules

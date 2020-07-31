@@ -1,0 +1,16 @@
+[[source]]
+name = "pypi"
+url = "https://pypi.org/simple"
+verify_ssl = true
+
+[dev-packages]
+yapf = "*"
+pylint = "*"
+
+[packages]
+datajoint = ">=0.12.6"
+gcsfs = ">=0.6.2"
+google-cloud-secret-manager = ">=1.0.0"
+
+[requires]
+python_version = "3.7"
