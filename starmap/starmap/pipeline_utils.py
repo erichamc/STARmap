@@ -7,10 +7,10 @@ from starmap import io, raw_data, viewer
 def add_acquisition(models, key):
     """Add an acquisition and its corresponding metadata from a schema dictionary."""
 
-    done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_done_file')
+    acquisition_name, done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_name', 'acquisition_done_file')
     path = io.dirname(done_file)
 
-    schema = raw_data.get_config(path)
+    schema = raw_data.get_config(path, acquisition_name)
     barcode_map = schema.get('barcode_map')
 
     acq_key = key.copy()

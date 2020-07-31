@@ -20,13 +20,12 @@ class RawDataError(Exception):
     """Error occurred accessing raw dataset."""
 
 
-def get_config(data_dir):
-    basename = io.basename(data_dir)
-    fname_pattern = f'{basename}_*_config.json'
+def get_config(data_dir, acquisition_name):
+    fname_pattern = f'{acquisition_name}_*_config.json'
     pattern = io.join(data_dir, fname_pattern)
     files = io.glob(pattern)
     if len(files) != 1:
-        raise RawDataError('Could not locate unique config json with pattern %s' % pattern)
+        raise RawDataError('Could not locate unique config json with pattern %s. Got: %s' % (pattern, files))
     raw_schema = json.load(io.fopen(files[0], 'r'))
     return barcode.normalize_schema(raw_schema)
 
