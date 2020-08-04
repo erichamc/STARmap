@@ -34,7 +34,7 @@ def test_smooth_shifts():
     shifts_expected = load_data_array('smooth_shifts_expected.json')
     shifts_expected.name = 'shifts_smooth'
     shifts_expected.attrs = {'abc': 123, 'smooth': 0.2}
-    xr.testing.assert_identical(shifts_smooth, shifts_expected)
+    xr.testing.assert_allclose(shifts_smooth, shifts_expected)
 
 
 def load_data_array(fname):
