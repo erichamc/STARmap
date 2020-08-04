@@ -77,8 +77,13 @@ def get_schema(prefix, processing_dir):
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
+            # NOTE: Same key as Acquisition.AcquisitionRound, but not a ForeignKey which would be
+            #       "-> Acquisition.AcquisitionRound".  When setting up a dataset outside a normal
+            #       pipeline, it is possible for a round done file to appear before an acquisition
+            #       done file, so table might be populated prior to AcquisitionDoneFile/Acquisition.
             definition = """
-            -> Acquisition.AcquisitionRound
+            acquisition_name: varchar(32)
+            acquisition_round: int
             ---
             acquisition_round_prefix: varchar(2048)
             acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
