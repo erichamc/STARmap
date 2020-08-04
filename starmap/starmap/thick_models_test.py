@@ -13,7 +13,6 @@ import xarray as xr
 
 from starmap import storage
 from starmap import thick_models
-from starmap import thick_pipeline
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
@@ -95,14 +94,12 @@ def test_thick_pipeline(models, tmp_path):
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
     ana = {**cb_seg, 'analyze_params_name': 'none'}
 
-    pline = thick_pipeline.ThickPipeline(models)
-
-    pline.models.Register.populate()
-    pline.models.DetectVolume.populate()
-    pline.models.NucleusDetect.populate()
-    pline.models.NucleusSegment.populate()
-    pline.models.CellBodySegment.populate()
-    pline.models.Analyze.populate()
+    models.Register.populate()
+    models.DetectVolume.populate()
+    models.NucleusDetect.populate()
+    models.NucleusSegment.populate()
+    models.CellBodySegment.populate()
+    models.Analyze.populate()
 
     reg_path = (models.Register & register).fetch1('register_path')
     reg_arr = storage.read_array(reg_path)
