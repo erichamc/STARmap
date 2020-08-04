@@ -128,7 +128,7 @@ def test_analyze():
     data_nucleus_expected = {
         'round': [0, 0, 0, 1, 1, 1],
         'channel': [0, 1, 2, 0, 1, 2],
-        'encoding': encoding,
+        #    'encoding': encoding,
         'sum': [4., 2., 1., 6., 3., 5.],
     }
     df_nucleus_expected = pd.DataFrame(data_nucleus_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
@@ -137,7 +137,7 @@ def test_analyze():
     data_cell_body_expected = {
         'round': [0, 0, 0, 1, 1, 1],
         'channel': [0, 1, 2, 0, 1, 2],
-        'encoding': encoding,
+        #    'encoding': encoding,
         'sum': [8., 5., 4., 7., 3., 5.],
     }
     df_cell_body_expected = pd.DataFrame(data_cell_body_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
