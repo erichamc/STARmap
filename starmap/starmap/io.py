@@ -5,7 +5,7 @@ import os
 import shutil
 from urllib import request
 
-from . import cmd
+from starmap import command
 
 _GCS = None
 
@@ -59,7 +59,7 @@ def makedirs(path, exist_ok=False):
 
 def rmtree(path, ignore_errors):
     if is_gcs(path):
-        cmd.execute(['gsutil', '-mq', 'rm', '-r', path])
+        command.execute(['gsutil', '-mq', 'rm', '-r', path])
     else:
         shutil.rmtree(path, ignore_errors)
 

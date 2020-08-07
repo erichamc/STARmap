@@ -12,7 +12,7 @@ import h5py
 import numpy as np
 from distributed.worker import logger
 
-from . import cmd, io, io_lib, raw_data, storage, terastitcher_xml
+from starmap import command, io, io_lib, raw_data, storage, terastitcher_xml
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
@@ -198,7 +198,7 @@ class Stitcher:
                         str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher3.2.2.py'
                     ] + cmd_list[2:]
 
-            cmd.execute(cmd_list, env=env)
+            command.execute(cmd_list, env=env)
             prev_xml = stage_xml
 
         depth, height, width = self.tiff_shape
@@ -211,7 +211,7 @@ class Stitcher:
         else:
             fname_xml_convert = prev_xml
 
-        cmd.execute([
+        command.execute([
             'mpirun',
             '-n',
             str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
@@ -283,7 +283,7 @@ class RemoteStitcher(Stitcher):
             dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
             io.makedirs(dirname_dataset)
-            cmd.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
+            command.execute(['gsutil', '-mq', 'cp'] + transfer_list + [dirname_dataset])
 
             data_prefix = io.join(dirname_dataset, round_prefix)
             result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
@@ -293,7 +293,7 @@ class RemoteStitcher(Stitcher):
             dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
             glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
             io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-            cmd.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
+            command.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
 
         return result
 
