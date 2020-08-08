@@ -23,6 +23,8 @@ app.register_blueprint(thick_bp, url_prefix='/thick')
 
 @app.template_filter('param_get')
 def param_get_filter(val):
+    if isinstance(val, tuple):
+        return ', '.join(str(v) for v in val)
     if isinstance(val, np.ndarray):
         text = f'array of shape {val.shape}'
         if val.size < 100_000:
@@ -35,6 +37,8 @@ def param_get_filter(val):
 def param_list_filter(val):
     if val is None:
         return ''
+    if isinstance(val, tuple):
+        return ', '.join(str(v) for v in val)
     if isinstance(val, np.ndarray):
         return f'array of shape {val.shape}'
     return val

@@ -130,21 +130,27 @@ def params_list(params_type):
     form = config['form']()
     model = config['model']
     params_name = f'{params_type}_params_name'
+    params_title = stringcase.titlecase(model.table_name)
 
     if request.method == 'POST':
         if not form.validate_on_submit():
-            logging.error('Form input errors: %s', form.errors)
-            return jsonify(errors=form.errors), 400
+            logging.error('Error creating %s: %s', params_title, str(form.errors))
 
-        row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
-        try:
-            model.insert1(row)
-        except dj.errors.DuplicateError:
-            msg = 'Error! Attempted to insert params with duplicate name: %s' % form[params_name].data
-            logging.error(msg)
-            return jsonify(msg), 400
-        params_title = stringcase.titlecase(model.table_name)
-        flash(f'Created new {params_title} "{form[params_name].data}"', category='success')
+            error_dct = {form[name].label.text: ' '.join(msgs) for name, msgs in form.errors.items()}
+
+            errors = [f'Error! {params_title} not created.']
+            errors.extend([f'{k}: {v}' for k, v in error_dct.items()])
+            flash('<br/>'.join(errors), category='danger')
+        else:
+            row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+            try:
+                model.insert1(row)
+            except dj.errors.DuplicateError:
+                msg = f'Error! {params_title} not created. Attempted to use duplicate name: {form[params_name].data}'
+                logging.error(msg)
+                flash(msg, category='danger')
+            else:
+                flash(f'Created new {params_title} "{form[params_name].data}"', category='success')
 
     pnames = list(model.heading.attributes.keys())
     plist = model.fetch(as_dict=True, order_by=params_name)

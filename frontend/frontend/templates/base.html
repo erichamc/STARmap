@@ -15,12 +15,16 @@
 <body>
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
-    <div class="container-fluid text-center" style="height:2em;">
+    <div style="padding: 0; border: 0" class="container-fluid alert alert-dismissible fade show" role="alert">
         {% for category, message in messages %}
-        <div class="alert alert-{{ category }}">{{ message }}</div>
+        <div class="alert alert-{{ category }} alert-dismissible fade show">{{ message|safe }}
+        </div>
         {% endfor %}
+        <button type="button" class="close" data-dismiss="alert" aria-label="Close">
+            <span aria-hidden="true">&times;</span>
+        </button>
+        <hr>
     </div>
-    <hr>
     {% endif %}
     {% endwith %}
 
