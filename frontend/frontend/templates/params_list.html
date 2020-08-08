@@ -4,7 +4,7 @@
 
 {% block content %}
 
-{{ dialog_form(form, 'add' + params_type|titlecase + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
+{{ dialog_form(form, 'add' + params_type|titlecasens + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
 
 <table class="table table-bordered">
     <caption>List of {{ params_type|titlecase }} Params</caption>

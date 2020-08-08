@@ -17,6 +17,7 @@ from common import pipeline_utils
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
+dj.config['enable_python_native_blobs'] = True
 models = dj.create_virtual_module('thick_models.py', os.environ['STARMAP_DB_PREFIX'] + '_thick')
 
 thick_bp = Blueprint('thick_pipeline', __name__)
@@ -122,7 +123,7 @@ def params_list_breadcrumb():
     return [{'text': '%s Params' % params_type}]
 
 
-@thick_bp.route('/params/<string:params_type>', methods=['GET'])
+@thick_bp.route('/params/<string:params_type>', methods=['GET', 'POST'])
 @register_breadcrumb(thick_bp, '.params', '', dynamic_list_constructor=params_list_breadcrumb)
 def params_list(params_type):
     config = config_dct[params_type]
@@ -142,8 +143,8 @@ def params_list(params_type):
             msg = 'Error! Attempted to insert params with duplicate name: %s' % form[params_name].data
             logging.error(msg)
             return jsonify(msg), 400
-
-        flash(f'Created new acquisition "{form[params_name].data}"', category='success')
+        params_title = stringcase.titlecase(model.table_name)
+        flash(f'Created new {params_title} "{form[params_name].data}"', category='success')
 
     pnames = list(model.heading.attributes.keys())
     plist = model.fetch(as_dict=True, order_by=params_name)

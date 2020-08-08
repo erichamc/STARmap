@@ -1,8 +1,9 @@
 """StarMap frontend Forms for entering metadata."""
 
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField, TextField
+from wtforms import BooleanField, Field, FloatField, IntegerField, SelectField, StringField, TextField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
+from wtforms.widgets import TextInput
 
 
 class AcquisitionForm(FlaskForm):
@@ -22,8 +23,8 @@ class StitchForm(FlaskForm):
     fov = IntegerField('Single-fov FOV', validators=[Optional(), NumberRange(0)])
     stitch_channel = StringField('Stitch Channel', validators=[Optional()], filters=[lambda x: x or None])
     trim_x = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    trim_y = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    trim_z = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
+    trim_y = IntegerField('Adjacent-Stitch Trim y-direction', validators=[Optional()])
+    trim_z = IntegerField('Adjacent-Stitch Trim z-direction', validators=[Optional()])
     use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()])
 
 
@@ -45,29 +46,47 @@ class DetectVolumeForm(FlaskForm):
     stain_base = StringField('Stain to use for registrnucleus and cell detectionation', validators=[DataRequired()])
 
 
+class TupleOrInt(Field):
+    widget = TextInput()
+
+    def _value(self):
+        if self.data:
+            print(type(self.data))
+            return self.data
+        return ''
+
+    def process_formdata(self, valuelist):
+        result = valuelist
+        if valuelist:
+            result = tuple(int(v) for v in valuelist[0].split(','))
+            if len(result) == 1:
+                result = result[0]
+        self.data = result
+
+
 class NucleusDetectForm(FlaskForm):
     """Form for specifying heuristic parameters for nucleus detection."""
-    nucleus_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    filter_size = TextField()
-    gaussian_sigma = TextField()
-    clip_sigma = TextField()
-    hysteresis_sigma = TextField()
-    fill_volume = IntegerField()
-    depth = TextField()
+    nucleus_detect_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    filter_size = TupleOrInt('Preprocessing Median Filter Size', validators=[DataRequired()])
+    gaussian_sigma = TupleOrInt('Preprocessing Gaussian Filter Sigma', validators=[DataRequired()])
+    clip_sigma = TupleOrInt('Heurestic Clipping Sigma', validators=[DataRequired()])
+    hysteresis_sigma = TupleOrInt('Heurestic Lo/Hi Sigma', validators=[DataRequired()])
+    fill_volume = IntegerField('Postprocessing Hole Filling Maximum Volume', validators=[DataRequired()])
+    depth = TupleOrInt('# Neighboring Pixels to include in parallel chunking', validators=[DataRequired()])
 
 
 class NucleusSegmentForm(FlaskForm):
     """Form for specifying parameters for nucleus segmentation."""
     nucleus_segment_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    segment_filter_size = TextField()
-    segment_gaussian_sigma = TextField()
+    segment_filter_size = TupleOrInt()
+    segment_gaussian_sigma = TupleOrInt()
     maxima_method = SelectField()
     maxima_footprint = TextField()
     watershed_connectivity = TextField()
     watershed_metric = SelectField()
 
     model_type = SelectField()
-    depth = TextField()
+    depth = TupleOrInt()
     gpu = SelectField()
     net_avg = SelectField()
     tile = SelectField()

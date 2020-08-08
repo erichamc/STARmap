@@ -50,6 +50,11 @@ def titlecase_filter(val):
     return stringcase.titlecase(val)
 
 
+@app.template_filter('titlecasens')
+def titlecasens_filter(val):
+    return stringcase.titlecase(val).replace(' ', '')
+
+
 @app.route('/')
 @register_breadcrumb(app, '.', 'Home')
 def index():
