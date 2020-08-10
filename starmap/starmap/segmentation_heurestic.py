@@ -25,10 +25,12 @@ def segment_heurestic(data, mask, segment_filter_size, segment_gaussian_sigma, m
     maxima_method : str, either 'region_max' or 'local_max'
         Method used in determining maxima.  'region_max' runs slower as it takes whole object
         into account.  See `mahotas.regmax`.
-    footprint : scalar or boolean array with same dims as `data`
+    maxima_   footprint : scalar or boolean array with same dims as `data`
         Structuring element to define a local region during maxima finding.
-    watershed_connectivity : scalar or boolean array with same dims as `data`
-        Structuring element to define neighors during watershed.
+    watershed_metric: str, either 'data' or 'distance'
+        Metric to use in forming watershed basins.  'data' means raw data, 'distance' means distance to area boundary.
+    watershed_connectivity : positive integer tuple of size 3
+        The (z, y, x) radii of ellipsoid footprint for watershed.
     depth : int or tuple of int with length 3 or dictionary from dimension to int
         Number of neighboring pixels to include when computaions on individual chunks
     """
@@ -76,7 +78,8 @@ def segment_heurestic(data, mask, segment_filter_size, segment_gaussian_sigma, m
             'segment_gaussian_sigma': segment_gaussian_sigma,
             'maxima_method': maxima_method,
             'maxima_footprint': np.array(maxima_footprint).tolist(),
-            'watershed_connectivity': np.array(watershed_connectivity).tolist(),
+            'watershed_metric': watershed_metric,
+            'watershed_connectivity': np.array(maxima_footprint).tolist(),
         })
     if isinstance(data, np.ndarray):
         segments = segments.compute()
