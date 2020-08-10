@@ -88,7 +88,7 @@ def test_thick_pipeline(models, tmp_path):
     nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'cellpose'}
 
     models.CellBodySegmentParams.insert1(
-        dict(cell_body_segment_params_name='baseline', footprint=ndimage.generate_binary_structure(3, 1), iterations=2))
+        dict(cell_body_segment_params_name='baseline', footprint=(1, 1, 1), iterations=2))
     cb_seg = {**nuc_seg, 'cell_body_segment_params_name': 'baseline'}
 
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))

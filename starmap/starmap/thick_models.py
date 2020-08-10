@@ -15,6 +15,7 @@ from starmap import segmentation_dilation
 from starmap import segmentation_heurestic
 from starmap import stitch_lib
 from starmap import storage
+from starmap import utils
 from starmap.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True
@@ -370,6 +371,8 @@ def get_schema(prefix, processing_dir):
                 else:
                     nucleus_mask_path = (ThickModels.NucleusDetect & key).fetch1('nucleus_detect_path')
                     data_mask = storage.read_array(nucleus_mask_path)
+                    params['maxima_footprint'] = utils.ellipsoid(*params['maxima_footprint'])
+                    params['watershed_connectivity'] = utils.ellipsoid(*params['watershed_connectivity'])
                     data = segmentation_heurestic.segment_heurestic(data_detect, data_mask, **params)
 
                 tasks = [
@@ -412,6 +415,7 @@ def get_schema(prefix, processing_dir):
 
                 params = (ThickModels.CellBodySegmentParams & key).fetch1()
                 del params['cell_body_segment_params_name']
+                params['footprint'] = utils.ellipsoid(*params['footprint'])
 
                 data_nuc_seg = storage.read_array(nucleus_segment_path)
                 # TODO: Make this a parameter
