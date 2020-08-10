@@ -10,6 +10,7 @@ from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
 from flask_moment import Moment
 
 from thick_pipeline import thick_bp
+from thin_pipeline import thin_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
 Breadcrumbs(app=app)
@@ -19,6 +20,7 @@ app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
 app.config['MOMENT_DEFAULT_FORMAT'] = 'YYYY-MM-DD HH:mm:ss'
 
 app.register_blueprint(thick_bp, url_prefix='/thick')
+app.register_blueprint(thin_bp, url_prefix='/thin')
 
 
 @app.template_filter('param_get')

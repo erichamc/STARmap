@@ -13,6 +13,7 @@ from starmap import preprocess
 from starmap import registration_dots
 from starmap import stitch_lib
 from starmap import storage
+from starmap import utils
 from starmap.models_utils import PathTableMixin
 
 dj.config['enable_python_native_blobs'] = True
@@ -224,6 +225,7 @@ def get_schema(prefix, processing_dir):
                 psf_dirname = params['deconv_psf_dirname']
                 del params['preprocess_params_name']
                 del params['deconv_psf_dirname']
+                params['tophat_selem'] = utils.ellipsoid(*params['tophat_selem'])
 
                 data_stitch = storage.read_array(stitch_path)
                 data_psf = storage.read_psfs(psf_dirname)
@@ -298,8 +300,7 @@ def get_schema(prefix, processing_dir):
             ---
             register_round_base: int
             register_channel_base: int
-            register_depth_xy: int
-            register_depth_z: int
+            register_depth: int
             register_smooth_factor = NULL: float
             register_upsample_factor: int
             """
@@ -353,7 +354,7 @@ def get_schema(prefix, processing_dir):
             featurize_params_name: varchar(32)
             ---
             featurize_round_base: int
-            featurize_xy_depth: int
+            featurize_depth: blob
             featurize_minmass: int
             featurize_diameter: blob
             featurize_separation: blob

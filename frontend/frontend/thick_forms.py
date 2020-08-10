@@ -1,9 +1,10 @@
 """StarMap frontend Forms for entering metadata."""
 
 from flask_wtf import FlaskForm
-from wtforms import BooleanField, Field, FloatField, IntegerField, SelectField, StringField
-from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
-from wtforms.widgets import TextInput
+from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
+from wtforms.validators import DataRequired, Length, NumberRange, Optional
+
+from form_utils import TupleField, TupleSize
 
 
 class AcquisitionForm(FlaskForm):
@@ -25,7 +26,7 @@ class StitchForm(FlaskForm):
     trim_x = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
     trim_y = IntegerField('Adjacent-Stitch Trim y-direction', validators=[Optional()])
     trim_z = IntegerField('Adjacent-Stitch Trim z-direction', validators=[Optional()])
-    use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()])
+    use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()], default=True)
 
 
 class RegisterForm(FlaskForm):
@@ -44,31 +45,6 @@ class DetectVolumeForm(FlaskForm):
     detect_volume_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
     round_base = IntegerField('Base round for nucleus and cell detection', validators=[NumberRange(0)])
     stain_base = StringField('Stain to use for registrnucleus and cell detectionation', validators=[DataRequired()])
-
-
-class TupleField(Field):
-    widget = TextInput()
-
-    def _value(self):
-        if self.data:
-            return ', '.join(str(d) for d in self.data)
-        return ''
-
-    def process_formdata(self, valuelist):
-        if valuelist:
-            self.data = tuple(int(v) for v in valuelist[0].split(','))
-
-
-class TupleSize:
-    def __init__(self, size):
-        self.size = size
-        self.size_message = f'Must be length {size}'
-
-    def __call__(self, unused_form, field):
-        if not isinstance(field.data, tuple):
-            raise ValidationError('Must be a tuple')
-        if len(field.data) != self.size:
-            raise ValidationError(self.size_message)
 
 
 class NucleusDetectForm(FlaskForm):

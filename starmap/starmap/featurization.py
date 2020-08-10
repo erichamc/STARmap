@@ -10,7 +10,7 @@ import trackpy as tp
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data, featurize_round_base, featurize_xy_depth, featurize_minmass, featurize_diameter,
+def extract_features(data, featurize_round_base, featurize_depth, featurize_minmass, featurize_diameter,
                      featurize_separation, featurize_crop):
     """Perform dot-finding on a StarMap dataset.
 
@@ -20,7 +20,7 @@ def extract_features(data, featurize_round_base, featurize_xy_depth, featurize_m
         Data array to extract dot information from.
     featurize_round_base : int
         The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
-    featurize_xy_depth : int
+    featurize_depth : 3-tuple of int
         Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
         chunk boundaries.
     featurize_minmass : int
@@ -40,7 +40,7 @@ def extract_features(data, featurize_round_base, featurize_xy_depth, featurize_m
     data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
 
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
-    depth = (0, 0, 0, featurize_xy_depth, featurize_xy_depth)
+    depth = (0, 0) + featurize_depth
     data_arr = da.asarray(data)
     data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 

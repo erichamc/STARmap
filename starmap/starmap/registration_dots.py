@@ -16,8 +16,8 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def register(data, register_round_base, register_channel_base, register_depth_xy, register_depth_z,
-             register_smooth_factor, register_upsample_factor):
+def register(data, register_round_base, register_channel_base, register_depth, register_smooth_factor,
+             register_upsample_factor):
     """Apply dot-based registration a dataset.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -30,10 +30,8 @@ def register(data, register_round_base, register_channel_base, register_depth_xy
         Round to register all other rounds against
     register_channel_base :
         Channel to register all other channels against
-    register_depth_xy : int
+    register_depth : tuple of size 3
         Number of pixels each parallel block should share with its neighbors when applying shifts.
-    register_depth_z : int
-        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
     register_smooth_factor: float (between 0 and 1)
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
     register_upsample_factor : int
@@ -57,7 +55,7 @@ def register(data, register_round_base, register_channel_base, register_depth_xy
     # Select the 3-d vector of shifts (dropping the error and diffphase).
     shifts = shifts_smoothed.sel(kind=2, shift=[0, 1, 2])
 
-    data_registered = apply_shifts(data, shifts, register_depth_xy, register_depth_z)
+    data_registered = apply_shifts(data, shifts, register_depth)
 
     return data_registered, shifts_orig, shifts_smoothed
 
@@ -274,17 +272,15 @@ def full_reg(ds_intra, ds_inter):
     return shift_info
 
 
-def apply_shifts(data, shifts, depth_xy, depth_z):
+def apply_shifts(data, shifts, depth):
     """Apply chunked shifts to each (round, channel) combination of the data.
 
     Parameters
     ----------
     data: xarray.DataArray of shape (rounds, channels, z, y, x)
     shifts: nd.array of shape (rounds, channels, z_chunks, y_chunks, x_chunks, 3)
-    depth_xy : int
-        Number of pixels each parallel chunk should share with its xy neighbors when applying shifts.
-    depth_z : int
-        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
+    depth : int
+        Number of pixels each parallel chunk should share with its neighbors when applying shifts.
 
     Returns
     -------
@@ -295,7 +291,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     data = data.chunk({'round': 1, 'channel': 1})
     shifts = shifts.chunk({'round': 1, 'channel': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
-    depth = (0, 0, depth_z, depth_xy, depth_xy)
+    depth = (0, 0) + tuple(depth)
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
