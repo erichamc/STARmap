@@ -17,15 +17,19 @@ class StitchForm(FlaskForm):
     stitch_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
     algorithm = SelectField('Algorithm',
                             validators=[DataRequired()],
-                            choices=[('terastitch', 'Terastitcher'),
-                                     ('adjacent', 'Stitch Tiles Adjacent w/ Optional Trim'),
-                                     ('single_fov', 'Extract single FOV')])
-    fov = IntegerField('Single-fov FOV', validators=[Optional(), NumberRange(0)])
-    stitch_channel = StringField('Stitch Channel', validators=[Optional()], filters=[lambda x: x or None])
-    trim_x = IntegerField('Adjacent-Stitch Trim x-direction', validators=[Optional()])
-    trim_y = IntegerField('Adjacent-Stitch Trim y-direction', validators=[Optional()])
-    trim_z = IntegerField('Adjacent-Stitch Trim z-direction', validators=[Optional()])
-    use_gpu = BooleanField('Use GPU for Terastitch', validators=[Optional()], default=True)
+                            choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent: concatenate tiles'),
+                                     ('single_fov', 'Single FOB: extract one FOV')])
+    chunks = TupleField('Output chunk size',
+                        validators=[TupleSize(3)],
+                        description='Comma-separated list of length 3: z, y, x')
+    stitch_channel = StringField('Stitch Channel [Terastitcher]',
+                                 validators=[Optional()],
+                                 filters=[lambda x: x or None])
+    use_gpu = BooleanField('Use GPU [Terastitch]', validators=[Optional()])
+    trim = TupleField('FOV size [Adjacent]',
+                      validators=[Optional(), TupleSize(3)],
+                      description='Comma-separated list of length 3: z, y, x')
+    fov = IntegerField('FOV # [Single FOV]', validators=[Optional(), NumberRange(0)])
 
 
 class PreprocessForm(FlaskForm):

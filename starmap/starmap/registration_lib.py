@@ -63,7 +63,7 @@ class RegistrationError(Exception):
 #     return np.expand_dims(result)  # Add back in round dimension
 
 
-def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=None, upsample_factor=1):
+def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -76,10 +76,8 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         Round to register other data against.
     stain_base : str
         Name of the stain to use for registering rounds
-    depth_xy : int
-        Number of pixels each parallel block should share with its neighbors when applying shifts.
-    depth_z : int
-        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
+    depth : tuple of int of size 3
+        Number of pixels each parallel block should share with its neighbors when applying shifts (z, y, x).
     smooth_factor: float (between 0 and 1)
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
     upsample_factor : int
@@ -92,9 +90,13 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         shifts_orig: array - see `calculate_shifts` for details on its contents
         shifts_smooth: array - shifts_orig after smoothing spatially across dataset
     """
+    if depth[0] != 0:
+        raise ValueError('Registration not configured for using non-zero z-depth: %s' % str(depth))
+    data = data.rechunk({'z': -1})
+
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
-    data = utils.rechunk_for_depth(data, {'volume': 0, 'z': depth_z, 'y': depth_xy, 'x': depth_z})
+    data = utils.rechunk_for_depth(data, {'volume': 0, 'z': depth[0], 'y': depth[1], 'x': depth[2]})
 
     data_stain_base = data.where(data.coords['encoding'] == stain_base, drop=True)
 
@@ -111,7 +113,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
     shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
-    data_registered = apply_shifts(data, shifts, depth_xy, depth_z)
+    data_registered = apply_shifts(data, shifts, depth)
 
     results = data_registered, shifts_orig, shifts_smoothed
 
@@ -119,8 +121,7 @@ def register(data, round_base, stain_base, depth_xy, depth_z=0, smooth_factor=No
         'name': 'register',
         'round_base': round_base,
         'stain_base': stain_base,
-        'depth_xy': depth_xy,
-        'depth_z': depth_z,
+        'depth': depth,
         'shift_smooth': smooth_factor,
         'upsample_factor': upsample_factor
     }
@@ -177,7 +178,7 @@ def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     return np.expand_dims(result, (0, 1, 2, 3))  # shape = (1, 1, 1, 1, 5)
 
 
-def apply_shifts(data, shifts, depth_xy, depth_z):
+def apply_shifts(data, shifts, depth):
     """Apply chunked shifts to each channel of the data.
 
     Parameters
@@ -185,10 +186,8 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     data: xarray.DataArray of shape (channels, z, y, x)
        Needs to have 3-d chunking that matches the z_chunk, y_chunks, x_chunks dimensions of `shifts`
     shifts: nd.array of shape (channels, z_chunks, y_chunks, x_chunks, 3)
-    depth_xy : int
-        Number of pixels each parallel chunk should share with its xy neighbors when applying shifts.
-    depth_z : int
-        Number of pixels each parallel chunk should share with its z neighbors when applying shifts.
+    depth : tuple of int of size 3
+        Number of pixels each parallel block should share with its neighbors when applying shifts (z, y, x).
 
     Returns
     -------
@@ -206,7 +205,7 @@ def apply_shifts(data, shifts, depth_xy, depth_z):
     # Chunk to do each chunk of each volume indepedently.
     shifts = shifts.chunk({'volume_chunk': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
-    depth = (0, depth_z, depth_xy, depth_xy)
+    depth = (0, ) + tuple(depth)
     assert data.dims == ('volume', 'z', 'y', 'x'), 'Data dimensions are %s' % (data.dims, )
 
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support

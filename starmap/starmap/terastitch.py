@@ -26,11 +26,9 @@ def stitch_round(raw_data_prefix,
                  stitch_channel,
                  chunks,
                  threshold=0.6,
-                 tiff_shape=(128, 512, 512),
                  num_threads=7,
                  debug=False,
                  force_remote=False,
-                 worker_tmp=None,
                  overwrite=False,
                  use_gpu=False):
     """Stitch fov tiles for all rounds of a dataset.
@@ -52,8 +50,8 @@ def stitch_round(raw_data_prefix,
     threshold : float between 0 and 1
         Terastitcher threshold level on the quality of the overlap calculations.  Multiple calculations are done
         per boundary, and those with threshold lower than this level are not used.
-    tiff_shape : tuple of size 3
-        Shape of intermediate TIFF files created by terastitcher.
+    chunks : tuple of size 3
+        Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
     num_threads: int
         Number of threads terastitcher should use to stitch IMS files to TIFF files during
         final step of stitching.  This is a mostly I/O-bound operation, so this number should
@@ -62,9 +60,6 @@ def stitch_round(raw_data_prefix,
         When true, do not delete data from remote workers.  Useful for remote development.
     force_remote : bool
         Force the remote pathway to run, even locally (i.e. gsutil data to/from worker tmpdir)
-    worker_tmp : str
-        If data is remote or force_remote is True, where to write data on worker.  Parameter is passed
-        in calls to tempfile module, which interprets None as a /tmp.
     overwrite : bool
         Whether to overwrite existing stitched data
     use_gpu: bool
@@ -79,26 +74,27 @@ def stitch_round(raw_data_prefix,
         raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
                          (raw_data_prefix, processed_dir))
 
+    worker_tmp = '/workdir' if io.exists('/workdir') else None
+
     if force_remote or not io.is_local(raw_data_prefix):
-        stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                  worker_tmp, overwrite, use_gpu)
+        stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp,
+                                  overwrite, use_gpu)
     else:
-        stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug,
-                                 worker_tmp, overwrite, use_gpu)
+        stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp,
+                                 overwrite, use_gpu)
 
     return stitcher.stitch(rnd, encoding, stitch_channel)
 
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, raw_data_prefix, processed_dir, threshold, tiff_shape, num_threads, chunks, debug, worker_tmp,
-                 overwrite, use_gpu):
+    def __init__(self, raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp, overwrite,
+                 use_gpu):
         self.raw_data_prefix = raw_data_prefix
         self.processed_dir = processed_dir
         self.threshold = threshold
-        self.tiff_shape = tiff_shape
-        self.num_threads = num_threads
         self.chunks = chunks
+        self.num_threads = num_threads
         self.debug = debug
         self.worker_tmp = worker_tmp
         self.overwrite = overwrite
@@ -201,7 +197,7 @@ class Stitcher:
             command.execute(cmd_list, env=env)
             prev_xml = stage_xml
 
-        depth, height, width = self.tiff_shape
+        depth, height, width = self.chunks
 
         if stitch_channel == 'max':
             xml_stitched_solve = io.fopen(prev_xml, 'r').read()
@@ -240,7 +236,7 @@ class Stitcher:
 
         resolution, _, _, dtype, _ = raw_data.ims_metadata(data_prefix)
 
-        arr = tiff_round(dirname_stitched_tiff, self.tiff_shape, dtype)
+        arr = tiff_round(dirname_stitched_tiff, self.chunks, dtype)
         arr = raw_data.create_xarray(arr, rnd, encoding, resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',
@@ -248,7 +244,6 @@ class Stitcher:
             'stitch_channel': stitch_channel,
             'threshold': self.threshold
         }]
-        arr = arr.chunk(self.chunks)
         task = storage.write_array(arr, self.processed_dir, self.overwrite)
 
         logger.info('Writing out stitched tiff stacks to zarr array')
@@ -342,7 +337,7 @@ def max_project(src, dst):
     return chn
 
 
-def tiff_round(dirname, tiff_shape, dtype):
+def tiff_round(dirname, chunks, dtype):
     """Create xarray.DataArray backed by terastitcher tiff files.
 
     The walking of the directory tree was empirically deduced by examination of data.
@@ -351,7 +346,7 @@ def tiff_round(dirname, tiff_shape, dtype):
     ----------
     dirname : str
         Directory containing hierarchy of tiff files output by terastitcher.
-    tiff_shape : tuple of length 3
+    chunks : tuple of length 3
         The shape of tiff files.
     dtype : numpy dtype
         Type of data stored in tiff files.
@@ -368,30 +363,30 @@ def tiff_round(dirname, tiff_shape, dtype):
     if channels != expected:
         raise RuntimeError('Unexpected set of channel directories found in %s: %s' % (res_dir, channels))
 
-    remainders = shape_zyx % tiff_shape
+    remainders = shape_zyx % chunks
 
     ch_arrays = []
     for chn_name in channels:
         ch_dir = io.join(res_dir, chn_name)
-        curr_shape = list(tiff_shape)
+        curr_shape = list(chunks)
         y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != 'mdata.bin']
         y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
         y_arrays = []
         for y_index, y_dir in enumerate(y_dirs):
             is_y_last = y_index == len(y_dirs) - 1
-            curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else tiff_shape[1]
+            curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else chunks[1]
             x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
             x_dirs = terastitcher_order(x_dirs)
             x_arrays = []
             for x_index, x_dir in enumerate(x_dirs):
                 is_x_last = (x_index == len(x_dirs) - 1)
-                curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else tiff_shape[2]
+                curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else chunks[2]
                 z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):
                     is_z_last = (z_index == len(z_files) - 1)
-                    curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else tiff_shape[0]
+                    curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else chunks[0]
                     logger.debug('Expecting shape=%s from filename=%s', curr_shape, filename)
                     delayed_image = dask.delayed(io_lib.read_tiff)(filename)
                     z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
