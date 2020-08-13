@@ -97,7 +97,7 @@ def get_schema(prefix, processing_dir):
             fov = NULL: int
             layout = NULL: blob
             stitch_channel = NULL: blob
-            chunks = blob
+            chunks: blob
             num_threads = NULL: int
             trim = NULL: blob
             use_gpu = NULL: tinyint
@@ -173,7 +173,7 @@ def get_schema(prefix, processing_dir):
             preprocess_params_name: varchar(32)
             ---
             deconv_psf_dirname: varchar(32)
-            deconv_chunk_xy: int
+            deconv_chunk: blob
             deconv_depth_psf_multiplier: float
             deconv_iters: int
             tophat_selem = NULL: blob
@@ -296,7 +296,7 @@ def get_schema(prefix, processing_dir):
             ---
             register_round_base: int
             register_channel_base: int
-            register_depth: int
+            register_depth: blob
             register_smooth_factor = NULL: float
             register_upsample_factor: int
             """

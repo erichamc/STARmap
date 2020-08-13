@@ -7,7 +7,6 @@ import dask
 import dask.array as da
 import numpy as np
 import pytest
-from scipy import ndimage
 from trackpy import artificial
 import xarray as xr
 
@@ -15,6 +14,7 @@ from starmap import storage
 from starmap import thick_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+CHUNKS = (128, 512, 512)
 
 
 @pytest.fixture(name='models')
@@ -40,7 +40,7 @@ def test_thick_pipeline(models, tmp_path):
     models.AcquisitionDoneFile.insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
     models.Acquisition.populate()
 
-    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
+    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
     models.Stitch.populate(stitch)
@@ -59,7 +59,8 @@ def test_thick_pipeline(models, tmp_path):
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
     models.RegisterParams.insert1(
-        dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1, depth_xy=4))
+        dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1,
+             depth=(0, 4, 4)))
     register = {**stitch, 'register_params_name': 'r0-DAPI-up1-d4'}
 
     models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
@@ -72,7 +73,7 @@ def test_thick_pipeline(models, tmp_path):
              clip_sigma=(4, 4),
              hysteresis_sigma=(1, 3),
              fill_volume=8,
-             depth=1))
+             depth=(1, 1, 1)))
     nuc_det = {**detect_volume, 'nucleus_detect_params_name': 'baseline'}
 
     models.NucleusSegmentParams.insert1(

@@ -47,9 +47,8 @@ def vol_fixture(raw_img):
 def test_register(vol):
     round_base = 0
     stain_base = 'stain0'
-    depth_xy = 3
-    depth_z = 1
-    result, _, _ = registration_lib.register(vol, round_base, stain_base, depth_xy, depth_z)
+    depth = (0, 3, 3)
+    result, _, _ = registration_lib.register(vol, round_base, stain_base, depth)
     actual = result.fillna(0)
 
     data0 = vol.sel(round=0)
@@ -66,9 +65,8 @@ def test_register(vol):
 # def test_register_smooth(vol):
 #     round_base = 0
 #     stain_base = 'stain0'
-#     depth_xy = 3
-#     depth_z = 1
-#     result, _, _ = registration_lib.register(vol, round_base, stain_base, depth_xy, depth_z, smooth_factor=0)
+#     depth = (1, 3, 3)
+#     result, _, _ = registration_lib.register(vol, round_base, stain_base, depth, smooth_factor=0)
 #     actual = result.fillna(0)
 
 #     data0 = vol.sel(round=0)

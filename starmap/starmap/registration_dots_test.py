@@ -43,12 +43,11 @@ def test_register(vol):
     """Test parallel registration for all base rounds and channels."""
     rounds = list(vol.coords['round'].values)
     channels = list(vol.coords['channel'].values)
-    depth_xy = 3
-    depth_z = 1
+    depth = (1, 3, 3)
 
     for rnd_base in rounds:
         for chn_base in channels:
-            registered, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, None, 1)
+            registered, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth, None, 1)
 
             # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
             # these are set to 0.
@@ -67,10 +66,9 @@ def test_register_smooth(vol):
     vol = vol.chunk({'x': 25, 'y': 25})
     rnd_base = 0
     chn_base = 0
-    depth_xy = 3
-    depth_z = 1
+    depth = (1, 3, 3)
 
-    registration, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth_xy, depth_z, 0, 1)
+    registration, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth, 0, 1)
 
     # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
     # these are set to 0.

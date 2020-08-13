@@ -37,7 +37,7 @@ def test_extract_features(img):
     arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
     df_actual = featurization.extract_features(arr,
                                                featurize_round_base=0,
-                                               featurize_xy_depth=5,
+                                               featurize_depth=(0, 5, 5),
                                                featurize_minmass=100,
                                                featurize_diameter=(3, 5, 5),
                                                featurize_separation=(2, 4, 4),

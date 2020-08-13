@@ -5,7 +5,10 @@ from starmap import storage
 from starmap import terastitch
 
 
-def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
+def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, chunks, **kwargs):
+    if not (isinstance(chunks, tuple) and len(chunks) == 3):
+        raise ValueError('chunks must be a tuple of length 3')
+
     # There are 3 different algorithms that use different parameters
     # The convention used here is that a 'None' argument implies that use of the default,
     # so it is safe to remove keys with values of 'None'.
@@ -14,18 +17,20 @@ def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, **kwargs):
         del kwargs[key]
 
     if algorithm == 'single_fov':
-        return stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, **kwargs)
+        chunks = {'volume': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
+        return stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, chunks, **kwargs)
     if algorithm == 'adjacent':
-        return stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, **kwargs)
+        chunks = {'volume': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
+        return stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, chunks, **kwargs)
     if algorithm == 'terastitch':
         stitch_channel = kwargs['stitch_channel']
         if isinstance(stitch_channel, dict):
             kwargs['stitch_channel'] = stitch_channel[str(rnd)]
-        return terastitch.stitch_round(rnd_prefix, rnd, encoding, processed_dir, **kwargs)
+        return terastitch.stitch_round(rnd_prefix, rnd, encoding, processed_dir, chunks, **kwargs)
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
 
 
-def stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, fov, chunks, overwrite=False):
+def stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, chunks, fov, overwrite=False):
     arr = raw_data.read_fov(rnd_prefix, rnd, encoding, fov)
     arr = arr.chunk(chunks)
     arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'single_fov', 'fov': fov}]
@@ -35,6 +40,8 @@ def stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, fov, chunk
 def stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, chunks, layout=None, trim=None, overwrite=False):
     """Create dataset by abutting image tiles directly next to each other (no stitching)."""
     if trim:
+        if not (isinstance(trim, tuple) and len(trim) == 3):
+            raise ValueError('If specified, trim must be a tuple of length 3')
         trim = {'z': trim[0], 'y': trim[1], 'x': trim[2]}
 
     arr = raw_data.read_round_adjacent(rnd_prefix, rnd, encoding, layout, trim)

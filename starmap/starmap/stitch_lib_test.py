@@ -11,6 +11,7 @@ from . import storage
 from . import stitch_lib
 
 DEBUG = False
+CHUNKS = (128, 512, 512)
 
 
 def test_none_args_ignored(tmp_path):
@@ -20,7 +21,14 @@ def test_none_args_ignored(tmp_path):
     processed_dir = str(tmp_path / 'processed')
     stains = ['stain%i' % s for s in range(2)]
     # Extra unneeded argument (layout) should be ignored.  This used to raise an assertion.
-    stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='single_fov', fov=1, layout=None)
+    stitch_lib.stitch_round(raw_prefix,
+                            1,
+                            stains,
+                            processed_dir,
+                            algorithm='single_fov',
+                            chunks=CHUNKS,
+                            fov=1,
+                            layout=None)
 
 
 def test_single_fov(tmp_path):
@@ -32,7 +40,7 @@ def test_single_fov(tmp_path):
     processed_dir = str(tmp_path / 'processed')
 
     stains = ['stain%i' % s for s in range(2)]
-    task = stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='single_fov', fov=1)
+    task = stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='single_fov', chunks=CHUNKS, fov=1)
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
@@ -53,7 +61,13 @@ def test_adjacent(tmp_path):
         [1, 6],
     ]])
     stains = ['stain%i' % s for s in range(2)]
-    task = stitch_lib.stitch_round(raw_prefix, 1, stains, processed_dir, algorithm='adjacent', layout=layout)
+    task = stitch_lib.stitch_round(raw_prefix,
+                                   1,
+                                   stains,
+                                   processed_dir,
+                                   algorithm='adjacent',
+                                   chunks=CHUNKS,
+                                   layout=layout)
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
@@ -79,10 +93,9 @@ def test_adjacent_trim(tmp_path):
                                    stains,
                                    processed_dir,
                                    algorithm='adjacent',
+                                   chunks=CHUNKS,
                                    layout=layout,
-                                   trim_z=(10, 45),
-                                   trim_y=2028,
-                                   trim_x=(10, 2000))
+                                   trim=((10, 45), 2028, (10, 2000)))
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
@@ -119,6 +132,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                      encoding=stains,
                                      processed_dir=processed_dir,
                                      algorithm='terastitch',
+                                     chunks=CHUNKS,
                                      stitch_channel=stitch_chn,
                                      debug=DEBUG,
                                      force_remote=force_remote,

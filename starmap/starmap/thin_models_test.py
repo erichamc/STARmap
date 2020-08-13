@@ -14,6 +14,7 @@ from starmap import storage
 from starmap import thin_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+CHUNKS = (128, 512, 512)
 
 
 @pytest.fixture(name='models')
@@ -39,7 +40,7 @@ def test_thin_pipeline(models, tmp_path):
     models.AcquisitionDoneFile.insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
     models.Acquisition.populate()
 
-    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent'))
+    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
     models.Stitch.populate(stitch)
@@ -48,7 +49,7 @@ def test_thin_pipeline(models, tmp_path):
 
     models.PreprocessParams.insert1(
         dict(deconv_psf_dirname='test_psf',
-             deconv_chunk_xy=200,
+             deconv_chunk=(-1, 200, 200),
              deconv_depth_psf_multiplier=2,
              deconv_iters=20,
              tophat_selem=None,
@@ -90,8 +91,7 @@ def test_thin_pipeline(models, tmp_path):
         dict(register_params_name='r0-c0-d4',
              register_round_base=0,
              register_channel_base=0,
-             register_depth_xy=200,
-             register_depth_z=0,
+             register_depth=(0, 200, 200),
              register_upsample_factor=1))
     register = dict(**normalize, register_params_name='r0-c0-d4', register_path='/tmp', register_viz_path='/tmp')
     models.Register().insert1(register, allow_direct_insert=True)
@@ -99,7 +99,7 @@ def test_thin_pipeline(models, tmp_path):
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
              featurize_round_base=0,
-             featurize_xy_depth=10,
+             featurize_depth=(0, 10, 10),
              featurize_minmass=100,
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),

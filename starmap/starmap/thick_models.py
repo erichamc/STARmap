@@ -99,7 +99,7 @@ def get_schema(prefix, processing_dir):
             fov = NULL: int
             layout = NULL: blob
             stitch_channel = NULL: blob
-            chunks = blob
+            chunks: blob
             num_threads = NULL: int
             trim = NULL: blob
             use_gpu = NULL: tinyint

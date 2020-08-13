@@ -12,12 +12,14 @@ class RegistrationError(Exception):
     """Error during registration of data rounds to each other."""
 
 
-# def register_simple(data, round_base, stain_base, depth_xy, depth_z=0, upsample_factor=1):
-#     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
-#     # is smaller than the requested depth.
-#     data = rechunk(data, 'x', depth_xy)
-#     data = rechunk(data, 'y', depth_xy)
-#     data = rechunk(data, 'z', depth_z)
+# def register_simple(data, round_base, stain_base, depth, upsample_factor=1):
+# if depth[0] != 0:
+#     raise ValueError('Registration not configured for using non-zero z-depth: %s' % str(depth))
+# data = data.chunk({'z': -1})
+
+# # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
+# # is smaller than the requested depth.
+# data = utils.rechunk_for_depth(data, {'volume': 0, 'z': depth[0], 'y': depth[1], 'x': depth[2]})
 
 #     data_stain_base = data.where(data.coords['encoding'] == stain_base, drop=True)
 
@@ -27,14 +29,13 @@ class RegistrationError(Exception):
 
 #     data_base = data_stain_base.sel(round=round_base).squeeze('channel')
 
-#     data_registered = register_simple2(data_base, data, stain_base, upsample_factor, depth_xy, depth_z)
+#     data_registered = register_simple2(data_base, data, stain_base, upsample_factor, depth)
 
 #     processing = {
 #         'name': 'register',
 #         'round_base': round_base,
 #         'stain_base': stain_base,
-#         'depth_xy': depth_xy,
-#         'depth_z': depth_z,
+#         'depth': depth,
 #         'shift_smooth': -1,
 #         'upsample_factor': upsample_factor,
 #     }
@@ -44,13 +45,12 @@ class RegistrationError(Exception):
 
 #     return data_registered, None, None
 
-# def register_simple2(data_base, data, stain_base, upsample_factor, depth_xy, depth_z):
-#     depth = (depth_z, depth_xy, depth_xy)
+# def register_simple2(data_base, data, stain_base, upsample_factor, depth):
 #     depth_full = (0, 0) + depth
 #     result = da.overlap(calc_and_do_shift,
 #                         data_base.data,
 #                         data.data,
-#                         depth=[depth, depth_full],
+#                         depth=depth_full,
 #                         dtype=data_base.dtype,
 #                         chn_base=chn_base,
 #                         upsample_factor=upsample_factor)
@@ -92,7 +92,7 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
     """
     if depth[0] != 0:
         raise ValueError('Registration not configured for using non-zero z-depth: %s' % str(depth))
-    data = data.rechunk({'z': -1})
+    data = data.chunk({'z': -1})
 
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.

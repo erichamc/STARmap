@@ -22,8 +22,7 @@ class PreprocessError(Exception):
 ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
-def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, deconv_iters, tophat_selem,
-               filter_sigma):
+def preprocess(data, deconv_psf, deconv_chunk, deconv_depth_psf_multiplier, deconv_iters, tophat_selem, filter_sigma):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Parameters
@@ -32,8 +31,8 @@ def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, d
         Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `psfs`.
       deconv_psf : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
         Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
-      deconv_chunk_xy : int
-        Size in x and y to make chunks for parallelization (size constrained by GPU memory)
+      deconv_chunk : tuple of size 3
+        Size (z, y, x) to make chunks for parallelization (size constrained by GPU memory).  A -1 means no chunking in a dimension.
       deconv_depth_psf_multiplier : int
         Number of PSF widths to include around a chunk's edges during deconvolution.
       deconv_iters : int
@@ -52,7 +51,7 @@ def preprocess(data, deconv_psf, deconv_chunk_xy, deconv_depth_psf_multiplier, d
 
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
-    data = data.chunk({'round': 1, 'channel': 1, 'z': -1, 'y': deconv_chunk_xy, 'x': deconv_chunk_xy})
+    data = data.chunk({'round': 1, 'channel': 1, 'z': deconv_chunk[0], 'y': deconv_chunk[1], 'x': deconv_chunk[2]})
     psf = deconv_psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
 
     # The deconvolution is an iterative algorithm using a PSF, which means a pixel

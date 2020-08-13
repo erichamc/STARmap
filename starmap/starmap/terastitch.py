@@ -23,11 +23,12 @@ def stitch_round(raw_data_prefix,
                  rnd,
                  encoding,
                  processed_dir,
-                 stitch_channel,
                  chunks,
+                 stitch_channel,
                  threshold=0.6,
                  num_threads=7,
                  debug=False,
+                 worker_tmp='/workdir',
                  force_remote=False,
                  overwrite=False,
                  use_gpu=False):
@@ -43,15 +44,13 @@ def stitch_round(raw_data_prefix,
         The encoding of each channel (e.g. names of nucleotides, dyes, stains)
     processed_dir: str
         Top-level directory to store processed data files.
+    chunks : tuple of size 3
+        Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
     stitch_channel : int or 'all'
         Channel to use for stitching, or 'all' to merge all available channels.
-    chunks : dct from string to int
-        Chunking to use for each dimension while writing final zarr output
     threshold : float between 0 and 1
         Terastitcher threshold level on the quality of the overlap calculations.  Multiple calculations are done
         per boundary, and those with threshold lower than this level are not used.
-    chunks : tuple of size 3
-        Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
     num_threads: int
         Number of threads terastitcher should use to stitch IMS files to TIFF files during
         final step of stitching.  This is a mostly I/O-bound operation, so this number should
@@ -73,8 +72,6 @@ def stitch_round(raw_data_prefix,
     if io.is_local(raw_data_prefix) != io.is_local(processed_dir):
         raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
                          (raw_data_prefix, processed_dir))
-
-    worker_tmp = '/workdir' if io.exists('/workdir') else None
 
     if force_remote or not io.is_local(raw_data_prefix):
         stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp,
