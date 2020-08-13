@@ -185,10 +185,10 @@ def ims_metadata(prefix):
             shape = []
             metadata = h5f['DataSetInfo/Image']
             for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
-                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tostring())
-                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tostring())
+                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tobytes())
+                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tobytes())
                 extent = ext_max - ext_min
-                pixels = int(metadata.attrs[dim_name].tostring())
+                pixels = int(metadata.attrs[dim_name].tobytes())
                 shape.append(pixels)
                 resolution.append(round(1000 * extent / pixels))
 
