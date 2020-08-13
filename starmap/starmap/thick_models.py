@@ -211,7 +211,6 @@ def get_schema(prefix, processing_dir):
                 del params['register_params_name']
 
                 data_stitch = storage.read_stitch(stitch_paths)
-                data_stitch = data_stitch.chunk({'z': -1})
                 data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
 
                 tasks = [
@@ -414,8 +413,6 @@ def get_schema(prefix, processing_dir):
                 params['footprint'] = utils.ellipsoid(*params['footprint'])
 
                 data_nuc_seg = storage.read_array(nucleus_segment_path)
-                # TODO: Make this a parameter
-                data_nuc_seg = data_nuc_seg.chunk({'z': -1, 'y': 512, 'x': 512})
                 data = segmentation_dilation.segment_dilation(data_nuc_seg, **params)
 
                 tasks = [

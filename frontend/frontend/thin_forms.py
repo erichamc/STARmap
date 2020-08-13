@@ -36,7 +36,6 @@ class PreprocessForm(FlaskForm):
     """Form used for creating a new set or preprocessing parameters."""
     preprocess_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
     deconv_psf_dirname = StringField('Deconvolution PSF Name', validators=[DataRequired(), Length(max=32)])
-    deconv_chunk = TupleField('Size of Deconvolution Parallel Chunks', validators=[TupleSize(3)], description='pixels')
     deconv_depth_psf_multiplier = FloatField(
         'Amount of neighboring chunks (in PSF widths) to include when deconvolving', validators=[NumberRange(0)])
     deconv_iters = IntegerField('Number of Richardson-Lucy Deconvolution Iterations', validators=[NumberRange(1)])

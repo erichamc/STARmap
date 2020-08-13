@@ -173,7 +173,6 @@ def get_schema(prefix, processing_dir):
             preprocess_params_name: varchar(32)
             ---
             deconv_psf_dirname: varchar(32)
-            deconv_chunk: blob
             deconv_depth_psf_multiplier: float
             deconv_iters: int
             tophat_selem = NULL: blob
