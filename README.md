@@ -59,7 +59,10 @@ Use the following to create common data and secrets to be used by all frontends 
 creating a secret substitute `create` for `versions add`, and add `--replication-policy=automatic`.
 
 ```bash
-echo -n $STARMAP_DB_PREFIX | gcloud secrets versions add starmap-db-prefix --data-file=-
+gcloud secrets versions add starmap-prod-key --data-file=/PATH/TO/KEY.json
+echo "STARMAP_DB_PREFIX" | gcloud secrets versions add starmap-db-prefix --data-file=-
+echo "AWS_ACCESS_KEY_ID" | gcloud secrets versions add aws-access-key-id --data-file=-
+echo "AWS_SECRET_ACCESS_KEY" | gcloud secrets versions add aws-secret-access-key --data-file=-
 echo -n $DJ_HOST | gcloud secrets versions add dj-host --data-file=-
 echo -n $DJ_USER | gcloud secrets versions add dj-user --data-file=-
 echo -n $DJ_PASS | gcloud secrets versions add dj-pass --data-file=-
@@ -219,20 +222,12 @@ python cluster.py \
   --pools MANAGER USER_SMALL USER_LARGE USER_LARGE_GPU DASK_WORKER DASK_WORKER_IO DASK_WORKER_GPU DASK_WORKER_STITCH
 ```
 
-Need to store some secrets on the cluster.
+Each namespace needs a different set of private information for credentialing, access, or secret tokens.
+The single source of truth for this information is in the Google Secrets created above.  The following 
+script sets up Kubernetes secrets for all of the namespaces.
 
 ```bash
-# This file is for the starmap-prod service account.
-kubectl create secret --namespace=jupyterhub generic starmap-prod-key --from-file=key.json=PATH-TO-KEY-FILE.json
-
-# This secret contains the AWS credentials. (TODO: Make an env file)
-kubectl create secret --namespace=dask-gateway generic aws-secrets \
-  --from-literal="AWS_ACCESS_KEY_ID=XXXXX" \
-  --from-literal="AWS_SECRET_ACCESS_KEY=YYYYYY"
-
-# File frontend/.env should contain: DJ_HOST, DJ_USER, DJ_PASS, SECRET_KEY, STARMAP_DB_PREFIX,
-# STARMAP_VIEWER
-kubectl create secret --namespace=starmap generic frontend-secrets --from-env-file=../frontend/.env
+cluster/secrets.sh
 ```
 
 Start up the Dask Gateway servers.
@@ -241,7 +236,7 @@ Start up the Dask Gateway servers.
 helm upgrade \
   --namespace dask-gateway \
   --install dask-gateway dask-gateway/dask-gateway \
-  --version 0.8.0 \
+  --version 0.7.1 \
   --values dask_gateway.yml
 ```
 
