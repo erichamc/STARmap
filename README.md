@@ -241,7 +241,7 @@ Start up the Dask Gateway servers.
 helm upgrade \
   --namespace dask-gateway \
   --install dask-gateway dask-gateway/dask-gateway \
-  --version 0.7.1 \
+  --version 0.8.0 \
   --values dask_gateway.yml
 ```
 

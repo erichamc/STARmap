@@ -174,7 +174,7 @@ RUN conda install --yes \
     distributed==2.22.0 \
     lz4 \
     nomkl \
-    numpy==1.19.1 \
+    numpy==1.18.5 \
     pandas==1.1.0 \
     seaborn==0.10.1 \
     ipywidgets \

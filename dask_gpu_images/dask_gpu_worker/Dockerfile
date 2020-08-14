@@ -39,7 +39,7 @@ RUN conda install --yes \
     distributed==2.22.0 \
     lz4 \
     nomkl \
-    numpy==1.19.1 \
+    numpy==1.18.5 \
     pandas==1.1.0 \
     tini==0.18.0 \
     jupyter-server-proxy=1.5.0 \

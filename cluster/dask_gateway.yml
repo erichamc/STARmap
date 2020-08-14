@@ -1,6 +1,6 @@
 controller:
   image:
-    name: gcr.io/starmap-251322/dask-gateway-server
+    name: daskgateway/dask-gateway-server
     tag: no-nanny
 
 gateway:
@@ -20,7 +20,7 @@ gateway:
 
   # prefix: /services/dask-gateway
   image:
-    name: gcr.io/starmap-251322/dask-gateway-server
+    name: daskgateway/dask-gateway-server
     tag: no-nanny
 
   backend:
@@ -41,8 +41,8 @@ gateway:
             requiredDuringSchedulingIgnoredDuringExecution:
               nodeSelectorTerms:
                 - matchExpressions:
-                  - key: cloud.google.com/gke-preemptible
-                    operator: DoesNotExist
+                    - key: cloud.google.com/gke-preemptible
+                      operator: DoesNotExist
 
   extraConfig: |
     from dask_gateway_server.options import Options, Integer, Float, Select
