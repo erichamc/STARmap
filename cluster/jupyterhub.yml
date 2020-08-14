@@ -14,6 +14,29 @@ hub:
   extraConfig:
     jupyterlab: |
       c.Spawner.default_url = "/lab"
+    # The following vars need to be in the hub-secrets secret in secrets.sh
+    10-secretToEnv: |
+      from kubernetes import client
+      def modify_pod_hook(spawner, pod):
+          vars = ['DJ_HOST', 'DJ_USER', 'DJ_PASS', 'STARMAP_DB_PREFIX', 'STARMAP_VIEWER',
+                  'STARMAP_PROCESSED_DATA_PATH', 'STARMAP_VIZ_DATA_PATH',
+                  'STARMAP_DASK_GATEWAY', 'SQS_QUEUE', 'SQS_REGION',
+                  'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
+          for var in vars:
+            pod.spec.containers[0].env.append(
+                client.V1EnvVar(
+                    name=var,
+                    value_from=client.V1EnvVarSource(
+                        secret_key_ref=client.V1SecretKeySelector(
+                            name='hub-secrets',
+                            key=var,
+                        )
+                    )
+                )
+            )
+          return pod
+      c.KubeSpawner.modify_pod_hook = modify_pod_hook
+
   services:
     dask-gateway:
       # url will make jupyterhub configure its own proxy to route
@@ -84,17 +107,6 @@ singleuser:
         mountPath: /var/secrets/google
   extraEnv:
     GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
-    STARMAP_DB_PREFIX: prod_20200608
-    STARMAP_PROCESSED_DATA_PATH: gs://starmap-processing/data
-    STARMAP_VIZ_DATA_PATH: gs://starmap-share/data
-    STARMAP_VIEWER: http://35.188.6.163
-    STARMAP_DASK_GATEWAY: http://34.71.86.212 # Not static yet
-    SQS_URL: https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous
-    AWS_ACCESS_KEY_ID:
-    AWS_SECRET_ACCESS_KEY:
-    DJ_HOST: 10.122.144.3
-    DJ_USER: starmap-prod
-    DJ_PASS:
   lifecycleHooks:
     postStart:
       exec:
