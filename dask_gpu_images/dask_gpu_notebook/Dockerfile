@@ -119,9 +119,9 @@ RUN conda install --quiet --yes 'tini=0.18.0' && \
 # Do all this in a single RUN command to avoid duplicating all of the
 # files across image layers when the permissions change
 RUN conda install --quiet --yes \
-    'notebook=6.0.3' \
+    'notebook=6.1.3' \
     'jupyterhub=1.1.0' \
-    'jupyterlab=2.1.3' \
+    'jupyterlab=2.2.4' \
     'jupyter-server-proxy=1.5.0' && \
     conda clean --all -f -y && \
     npm cache clean --force && \
@@ -170,17 +170,17 @@ RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
-    dask==2.19.0 \
-    distributed==2.19.0 \
+    dask==2.22.0 \
+    distributed==2.22.0 \
     lz4 \
     nomkl \
-    numpy==1.18.5 \
-    pandas==1.0.5 \
+    numpy==1.19.1 \
+    pandas==1.1.0 \
     seaborn==0.10.1 \
     ipywidgets \
-    dask-labextension==2.0.2 \
+    dask-labextension==3.0.0 \
     python-graphviz==0.8.4 \
-    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@2.0.2 \
+    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@3.0.0 \
     && conda clean -tipsy \
     && jupyter lab clean \
     && jlpm cache clean \

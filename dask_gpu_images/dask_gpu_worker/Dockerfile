@@ -32,15 +32,15 @@ FROM miniconda AS dask_worker
 
 RUN conda install --yes \
     -c conda-forge \
-    python=3.7.6 \
+    python=3.7.8 \
     python-blosc \
     cytoolz \
-    dask==2.19.0 \
-    distributed==2.19.0 \
+    dask==2.22.0 \
+    distributed==2.22.0 \
     lz4 \
     nomkl \
-    numpy==1.18.5 \
-    pandas==1.0.5 \
+    numpy==1.19.1 \
+    pandas==1.1.0 \
     tini==0.18.0 \
     jupyter-server-proxy=1.5.0 \
     && conda clean -tipsy \
