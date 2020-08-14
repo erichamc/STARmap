@@ -13,17 +13,17 @@ TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 def test_thin_e2e():
     data_stitch = xr.open_zarr(str(TESTDATA / 'thin_chunk'))['image']
+    data_stitch = data_stitch.chunk({'z': -1, 'y': -1, 'x': -1})
 
     psf = xr.open_zarr(str(TESTDATA / 'thin_psf'))['counts']
     psf = psf.sel(wavelength_nm=[405, 775, 617, 665])
 
-    deconv_chunk = (-1, -1, -1)
     deconv_depth_psf_multiplier = 0
     deconv_iters = 2
     tophat_selem = None  #utils.ellipsoid(3, 9, 9)
     filter_sigma = None  #(1, 3, 3)
-    data_preprocess = preprocess_lib.preprocess(data_stitch, psf, deconv_chunk, deconv_depth_psf_multiplier,
-                                                deconv_iters, tophat_selem, filter_sigma)
+    data_preprocess = preprocess_lib.preprocess(data_stitch, psf, deconv_depth_psf_multiplier, deconv_iters,
+                                                tophat_selem, filter_sigma)
 
     normalize_channel_base = 1
     data_normalize = normalization_lib.normalize(data_preprocess, normalize_channel_base)

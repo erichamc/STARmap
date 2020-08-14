@@ -49,7 +49,6 @@ def test_thin_pipeline(models, tmp_path):
 
     models.PreprocessParams.insert1(
         dict(deconv_psf_dirname='test_psf',
-             deconv_chunk=(-1, 200, 200),
              deconv_depth_psf_multiplier=2,
              deconv_iters=20,
              tophat_selem=None,
