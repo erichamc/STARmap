@@ -209,7 +209,8 @@ def write_stats(arr, path, overwrite):
 
 def transfer(src, dst, dep_task, overwrite):
     # The underlying taskqueue library requires AWS credentials and the SQS queue to save tasks to.
-    if 'AWS_ACCESS_KEY_ID' not in os.environ or 'AWS_SECRET_ACCESS_KEY' not in os.environ or 'SQS_URL' not in os.environ:
+    required_vars = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'SQS_QUEUE', 'SQS_REGION']
+    if not all(var in os.environ for var in required_vars):
         raise ValueError('CloudVolume on cloud is missing transfer credentials')
     if overwrite and io.exists(dst):
         io.rmtree(dst, ignore_errors=False)
@@ -253,11 +254,12 @@ def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argumen
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the data in the cloudvolume.
     """
-    queue_url = os.environ['SQS_URL']
-    with taskqueue.TaskQueue(queue_server='sqs', qurl=queue_url) as queue:
-        # log2(2048/128)=4 xy downsamples
-        tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
-        queue.insert_all(tq_tasks)
+    sqs_queue = os.environ['SQS_QUEUE']
+    sqs_region = os.environ['SQS_REGION']
+    queue = taskqueue.TaskQueue(f'sqs://{sqs_queue}', region=sqs_region)
+    # log2(2048/128)=4 xy downsamples
+    tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
+    queue.insert(tq_tasks)
 
 
 def to_cloudvolume(arr,
