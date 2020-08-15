@@ -25,12 +25,15 @@ setuptools.setup(
         'cloudpickle>=1.3',
         'cloud-volume>=1.17',
         'csaps>=0.11',
+        'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
+        'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@aed7f7cb5d6284bcbd5e7758b1a4f9a1f2741d5a',
         'cython>=0.29',
         'dask[complete]>=2.18',
         'distributed>=2.18',
         'dask_image>=0.2',
         'datajoint>=0.12',
         'fast_upfirdn>=0.2',
+        'flowdec[tf_gpu]>=1.1',
         'fsspec>=0.7',
         'gcsfs>=0.6',
         'h5py>=2.10',
@@ -47,19 +50,12 @@ setuptools.setup(
         'scikit-image>=0.17',
         'scipy>=1.4',
         'tables>=3.6',
-        'task-queue>=1.0',
+        'task-queue>=2.0',
+        'tensorflow-gpu>=2.1',
         'tifffile>=2020.2.16',
         'tornado',
         'trackpy>=0.4',
         'xarray>=0.15',
         'zarr>=2.4',
     ],
-    extras_require={
-        'mysql': ['pymysql'],
-        'gpu': [
-            'cupy>=7.3',
-            'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@aed7f7cb5d6284bcbd5e7758b1a4f9a1f2741d5a',
-            'flowdec[tf_gpu]>=1.1',
-            'tensorflow-gpu>=2.1',
-        ],
-    })
+)

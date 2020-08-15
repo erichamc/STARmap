@@ -23,7 +23,7 @@ pytest-benchmark = "*"
 napari = {extras = ["all"], version = "*"}
 
 [packages]
-starmap = {extras = ["mysql", "gpu"], editable = true,path = "."}
+starmap = {editable = true,path = "."}
 
 [requires]
 python_version = "3.7"

@@ -57,21 +57,10 @@ FROM base AS wheel_builder
 
 USER root
 
-# Build dependencies located from Dockerfiles in the nvidia devel area:
-# https://gitlab.com/nvidia/container-images/cuda/-/tree/master/dist/ubuntu18.04/10.1/devel
-# cublas version and cuda version must be the same as in
-# https://gitlab.com/nvidia/container-images/cuda/-/tree/master/dist/ubuntu18.04/10.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
     g++ \
     libopenmpi-dev \
-    cuda-nvml-dev-$CUDA_PKG_VERSION \
-    cuda-command-line-tools-$CUDA_PKG_VERSION \
-    cuda-libraries-dev-$CUDA_PKG_VERSION \
-    cuda-minimal-build-$CUDA_PKG_VERSION \
-    libnccl-dev=$NCCL_VERSION-1+cuda10.1 \
-    libcublas-dev=10.2.1.243-1 \
-    libcudnn7-dev=$CUDNN_VERSION-1+cuda10.1 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 ENV LIBRARY_PATH /usr/local/cuda/lib64/stubs
@@ -80,19 +69,13 @@ USER $USER_INSTALL
 RUN mkdir ${HOMEDIR}/wheels
 WORKDIR ${HOMEDIR}/wheels
 
-# Do this as a separate layer, as it takes a long time to build.
-RUN pip wheel cupy==7.7.0
-
-# for some reason, cupy-cuda101 won't install directly with pip, as it thinks cuda is setup incorrectly.
-# kimimaro may not have had wheels built, so build here.
 RUN pip wheel \
-    cloud-volume==2.0.0 \
     fast_upfirdn==0.4 \
     kimimaro==1.7.0 \
     mpi4py==3.0.3 \
+    neuroglancer==2.10 \
     numcodecs==0.6.4 \
-    "git+https://github.com/deisseroth-lab/cupyimg.git@aed7f7cb5d6284bcbd5e7758b1a4f9a1f2741d5a" \
-    "git+https://github.com/seung-lab/igneous.git@4922a9ded70fe6a3690a9c54f5fd97b822153c9c#egg=igneous"
+    psutil==5.4.3
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
@@ -104,57 +87,9 @@ COPY --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
 USER $USER_INSTALL
 
+COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
-
-# The following matches and should be kept in sync with `install_requires` in
-# starmap's setup.py, except for the following packages which were installed in
-# earlier build stages: dask, numpy, pandas.
-
-RUN pip install tensorflow-gpu==2.3.0
-
-RUN pip install --find-links ${HOMEDIR}/wheels \
-    csaps==0.11.0 \
-    cython==0.29.21 \
-    dask-gateway==0.8.0 \
-    dask-image==0.3.0 \
-    datajoint==0.12.6 \
-    flowdec[tf_gpu]==1.1.0 \
-    fsspec==0.8.0 \
-    gcsfs==0.6.2 \
-    h5py==2.10.0 \
-    imagecodecs==2020.5.30 \
-    mahotas==1.4.10 \
-    mxnet-cu101mkl==1.6.0.post0 \
-    natsort==7.0.1 \
-    neuroglancer==2.10 \
-    numba==0.50.1 \
-    pyarrow===1.0.0 \
-    pymysql==0.10.0 \
-    scikit-image==0.17.2 \
-    scipy==1.4.1 \
-    tables==3.6.1 \
-    task-queue==2.0.0 \
-    tifffile==2020.8.13 \
-    tornado==6.0.4 \
-    trackpy==0.4.2 \
-    xarray==0.16.0 \
-    zarr==2.4.0 \
-    cupy==7.7.0 \
-    cloud-volume==2.0.0 \
-    fast_upfirdn==0.4 \
-    kimimaro==1.7.0 \
-    mpi4py==3.0.3 \
-    numcodecs==0.6.4 \
-    cupyimg==0.1.dev0 \
-    igneous==0.0.1.dev336
-
-RUN pip install \
-    "git+https://github.com/deisseroth-lab/cellpose.git@a7cf7d3291b8291eed7e34c8825df5bb2ff0205f"
-
-
-USER root
-RUN rm -rf ${HOMEDIR}/wheels
-USER $USER_INSTALL
+RUN pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt
 
 COPY . /starmap/
-RUN pip install /starmap[mysql,gpu]
+RUN pip install /starmap
