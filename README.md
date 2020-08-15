@@ -184,8 +184,11 @@ The images are built in multuple layers, with each layer adapted from an open so
 Containers are released for the `starmap`, `dask_gpu_images`, `viewer` and `frontend` directories. Each directory
 containes a `version.txt` file that sets the tag version of the container.
 
+Make sure the `starmap` dependencies are up to date before creating the `starmap` image (See Development section below).
+
 The following will create, tag (twice: with git commit hash and with version), and push the versioned images for one of
-the directories. Normally it is the `starmap` and `frontend` directories that will be updated frequently.
+the directories. When dask is updated, the `dask_gpu_images` will need updating. More frequently, it is the `starmap`
+and `frontend` directories that will be updated as `starmap` development proceeds.
 
 ```bash
 cd <directory>
@@ -222,9 +225,9 @@ python cluster.py \
   --pools MANAGER USER_SMALL USER_LARGE USER_LARGE_GPU DASK_WORKER DASK_WORKER_IO DASK_WORKER_GPU DASK_WORKER_STITCH
 ```
 
-Each namespace needs a different set of private information for credentialing, access, or secret tokens.
-The single source of truth for this information is in the Google Secrets created above.  The following 
-script sets up Kubernetes secrets for all of the namespaces.
+Each namespace needs a different set of private information for credentialing, access, or secret tokens. The single
+source of truth for this information is in the Google Secrets created above. The following script sets up Kubernetes
+secrets for all of the namespaces.
 
 ```bash
 cluster/secrets.sh
@@ -300,7 +303,25 @@ kubectl create secret generic aws-secrets \
 kubectl create -f deploy.yml
 ```
 
+## Development
+
+If the `starmap` dependencies are updated/upgraded, the [python setup](starmap/setup.py) file should be updated. If the
+developer dependencies are updated, they should be added to the [Pipfile](starmap/Pipfile) in the `[dev]` section. After
+dependencies are changed, or you want to pick up the most recent versions of all the dependencies, run the following
+command to update the [lockfile](starmap/Pipfile.lock) and [requirements file](starmap/requirements.txt) files:
+
+```bash
+cd starmap
+./upgrade_deps.sh
+```
+
 ## Tools Used
+
+### Dask
+
+The [Dask](https://dask.org/) library is create for scalable analysis of large multi-dimensional arrays, integrating
+well with numpy, pandas, and scikit-learn. Dask allows analysis of data to seemlessly scale between a single core (small
+data), a multi-core machine (medium data), or a cluster of machines (large data).
 
 ### DataJoint
 
