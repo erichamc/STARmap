@@ -253,9 +253,6 @@ python gke_cluster.py --schema prod_20200806 --service_account_cred_file /path/t
 
 # Configure the K8s cluster
 ./k8s_cluster.sh
-
-# Add secrets to K8s cluster
-
 ```
 
 Each namespace needs a different set of private information for credentialing, access, or secret tokens. The single
@@ -270,6 +267,15 @@ Launch the Dask and JupyterHub applications on the K8s cluster.
 
 ```bash
 ./k8s_apps.sh
+```
+
+## Frontend
+
+To launch the frontend. Be sure the service's `spec.loadBalancerIp` is set correctly to your external IP.
+
+```bash
+cd frontend
+kubectl create -f deploy.yml
 ```
 
 ## MySQL Database Init
