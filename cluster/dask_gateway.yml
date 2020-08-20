@@ -1,8 +1,3 @@
-controller:
-  image:
-    name: daskgateway/dask-gateway-server
-    tag: no-nanny
-
 gateway:
   # These addresses need to be set for correct jhub<-->dask-gateway communication. See:
   # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
@@ -19,10 +14,6 @@ gateway:
   #     apiUrl: http://hub.jupyterhub:8081/hub/api
 
   # prefix: /services/dask-gateway
-  image:
-    name: daskgateway/dask-gateway-server
-    tag: no-nanny
-
   backend:
     image:
       name: gcr.io/starmap-251322/starmap_worker
