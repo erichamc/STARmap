@@ -272,6 +272,21 @@ Launch the Dask and JupyterHub applications on the K8s cluster.
 ./k8s_apps.sh
 ```
 
+## MySQL Database Init
+
+To initialize the schema for the DataJoint databases, execute the following from the `starmap` directory. The DJ_HOST,
+DJ_USER, DJ_PASS environmental variables will need to be set for the db connection.
+
+```bash
+cd starmap
+pipenv shell
+```
+
+```bash
+python starmap/db_create.py --schema=prod_20200806 --section=thin
+python starmap/db_create.py --schema=prod_20200806 --section=thick
+```
+
 ## Viewer Cluster
 
 TODO: Move neuroglancer to this cluster.
