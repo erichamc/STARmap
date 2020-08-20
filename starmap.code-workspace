@@ -50,6 +50,9 @@
     "files.trimFinalNewlines": true,
     "pythonIndent.trimLinesWithOnlyWhitespace": true,
     "prettier.printWidth": 120,
-    "prettier.proseWrap": "always"
+    "prettier.proseWrap": "always",
+    "search.exclude": {
+      "**/build": true
+    }
   }
 }
