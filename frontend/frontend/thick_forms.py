@@ -1,36 +1,10 @@
-"""StarMap frontend Forms for entering metadata."""
+"""StarMap frontend Forms for entering metadata for thick section pipelines."""
 
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
 from form_utils import TupleField, TupleSize
-
-
-class AcquisitionForm(FlaskForm):
-    """Form used for creating a new Acquisitions."""
-    acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=256)])
-    acquisition_done_file = StringField('Acquisition Done File', validators=[DataRequired(), Length(max=2048)])
-
-
-class StitchForm(FlaskForm):
-    """Form used for creating a new stitch algorithm."""
-    stitch_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    algorithm = SelectField('Algorithm',
-                            validators=[DataRequired()],
-                            choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent: concatenate tiles'),
-                                     ('single_fov', 'Single FOB: extract one FOV')])
-    chunks = TupleField('Output chunk size',
-                        validators=[TupleSize(3)],
-                        description='Comma-separated list of length 3: z, y, x')
-    stitch_channel = StringField('Stitch Channel [Terastitcher]',
-                                 validators=[Optional()],
-                                 filters=[lambda x: x or None])
-    use_gpu = BooleanField('Use GPU [Terastitch]', validators=[Optional()])
-    trim = TupleField('FOV size [Adjacent]',
-                      validators=[Optional(), TupleSize(3)],
-                      description='Comma-separated list of length 3: z, y, x')
-    fov = IntegerField('FOV # [Single FOV]', validators=[Optional(), NumberRange(0)])
 
 
 class RegisterForm(FlaskForm):
@@ -61,10 +35,10 @@ class NucleusDetectForm(FlaskForm):
     """Form for specifying heuristic parameters for nucleus detection."""
     nucleus_detect_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
     filter_size = TupleField('Preprocessing Median Filter Size',
-                             validators=[TupleSize(3)],
+                             validators=[Optional(), TupleSize(3)],
                              description='Comma-separated list of length 3: z, y, x')
     gaussian_sigma = TupleField('Preprocessing Gaussian Filter Sigma',
-                                validators=[TupleSize(3)],
+                                validators=[Optional(), TupleSize(3)],
                                 description='Comma-separated list of length 3: z, y, x')
     clip_sigma = TupleField('Heurestic Clipping Sigma',
                             validators=[TupleSize(2)],

@@ -1,6 +1,6 @@
 {% extends 'thick.html' %}
 
-{% block title %}Acquisition: {{ acquistion.acquisition_name }}{% endblock %}
+{% block title %}Acquisition: {{ acquisition_info.acquisition_name }}{% endblock %}
 
 {% block content %}
 
@@ -8,16 +8,16 @@
     <div class="col-md-6">
         <dl>
             <dt>Name</dt>
-            <dd>{{ acquistion.acquisition_name }}</dd>
+            <dd>{{ acquisition_info.acquisition_name }}</dd>
 
             <dt>Raw Data Path</dt>
-            <dd>{{ acquistion.acquisition_path }}</dd>
+            <dd>{{ acquisition_info.acquisition_path }}</dd>
 
             <dt>Done File</dt>
-            <dd>{{ acquistion.acquisition_done_file }}</dd>
+            <dd>{{ acquisition_info.acquisition_done_file }}</dd>
 
             <dt>DB Initialization Time</dt>
-            <dd>{{ moment(acquistion.acquisition_ts).format() }}</dd>
+            <dd>{{ moment(acquisition_info.acquisition_done_file_ts).format() }}</dd>
         </dl>
     </div>
 </div>
@@ -28,7 +28,7 @@
 
 {% if analyses %}
 <table class="table table-bordered">
-    <caption>List of Processings for {{ acquistion.acquisition_name }}</caption>
+    <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
     <thead class="thead-light">
         <tr class="text-center">
             <th colspan="7">Parameters</th>

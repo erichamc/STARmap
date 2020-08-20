@@ -17,7 +17,7 @@
         </tr>
     </thead>
     <tbody>
-        {% for a in acquisitions %}
+        {% for a in acquisition_infos %}
         <tr>
             <td>
                 <a href="{{ url_for('thick_pipeline.acquisition', acquisition_name=a.acquisition_name)}}">
@@ -26,7 +26,7 @@
             </td>
             <td>{{ a.acquisition_path }}</td>
             <td>{{ a.acquisition_done_file }}</td>
-            <td>{{ moment(a.acquisition_ts).format() }}</td>
+            <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
         </tr>
         {% endfor %}
     </tbody>
