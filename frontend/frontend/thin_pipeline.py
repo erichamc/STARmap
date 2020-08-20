@@ -58,7 +58,7 @@ def pipeline():
     return render_template('pipeline.html', svg=Markup(svg))
 
 
-@thin_bp.route('/acquisition_list', methods=['GET'])
+@thin_bp.route('/acquisition_list', methods=['GET', 'POST'])
 @register_breadcrumb(thin_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""

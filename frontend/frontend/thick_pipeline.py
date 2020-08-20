@@ -70,7 +70,7 @@ def pipeline():
     return render_template('pipeline.html', svg=Markup(svg))
 
 
-@thick_bp.route('/acquisition_list', methods=['GET'])
+@thick_bp.route('/acquisition_list', methods=['GET', 'POST'])
 @register_breadcrumb(thick_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
