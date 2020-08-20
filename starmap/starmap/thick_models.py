@@ -1,19 +1,12 @@
 """Datajoint schema for thick section starmap pipeline."""
+# pylint: disable=import-outside-toplevel
 
 import os
 
 import dask
 import datajoint as dj
 
-from starmap import analysis
-from starmap import detection
 from starmap import io
-from starmap import pipeline_utils
-from starmap import registration_lib
-from starmap import segmentation_cellpose
-from starmap import segmentation_dilation
-from starmap import segmentation_heurestic
-from starmap import stitch_lib
 from starmap import storage
 from starmap import utils
 from starmap.models_utils import PathTableMixin
@@ -74,6 +67,7 @@ def get_schema(prefix, processing_dir):
                 """
 
             def make(self, key):
+                from starmap import pipeline_utils
                 pipeline_utils.add_acquisition(ThickModels, key)
 
         @schema
@@ -134,6 +128,8 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThickModels.Stitch * ThickModels.AcquisitionRoundPrefix)
 
             def make(self, key):
+                from starmap import stitch_lib
+
                 acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
                 prefix_query = ThickModels.AcquisitionRoundPrefix & key
                 prefix = prefix_query.fetch1('acquisition_round_prefix')
@@ -194,6 +190,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import registration_lib
+
                 stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
                 num_stitch_paths = len(stitch_paths)
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
@@ -243,6 +241,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import detection
+
                 reg_path = (ThickModels.Register & key).fetch1('register_path')
 
                 detect_path = self.path('detect_volume_path', key)
@@ -290,6 +290,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import detection
+
                 detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
 
                 nuc_path = self.path('nucleus_detect_path', key)
@@ -346,6 +348,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import segmentation_cellpose
+                from starmap import segmentation_heurestic
 
                 detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
 
@@ -400,6 +404,7 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import segmentation_dilation
                 nucleus_segment_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
 
                 cb_path = self.path('cell_body_segment_path', key)
@@ -441,6 +446,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import analysis
+
                 reg_path = (ThickModels.Register & key).fetch1('register_path')
                 nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
                 cb_seg_path = (ThickModels.CellBodySegment & key).fetch1('cell_body_segment_path')

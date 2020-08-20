@@ -1,17 +1,13 @@
-"""Database schema for thin pipline."""
+"""Database schema for thin section StarMap pipline."""
+# pylint: disable=import-outside-toplevel
+
 import os
 
 import dask
 import datajoint as dj
 import xarray as xr
 
-from starmap import featurization
 from starmap import io
-from starmap import normalization
-from starmap import pipeline_utils
-from starmap import preprocess
-from starmap import registration_dots
-from starmap import stitch_lib
 from starmap import storage
 from starmap import utils
 from starmap.models_utils import PathTableMixin
@@ -72,6 +68,7 @@ def get_schema(prefix, processing_dir):
                 """
 
             def make(self, key):
+                from starmap import pipeline_utils
                 pipeline_utils.add_acquisition(ThinModels, key)
 
         @schema
@@ -132,6 +129,7 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Stitch * ThinModels.AcquisitionRoundPrefix)
 
             def make(self, key):
+                from starmap import stitch_lib
                 acq_path = (ThinModels.Acquisition & key).fetch1('acquisition_path')
                 prefix_query = ThinModels.AcquisitionRoundPrefix & key
                 prefix = prefix_query.fetch1('acquisition_round_prefix')
@@ -209,6 +207,8 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Preprocess * ThinModels.StitchRound)
 
             def make(self, key):
+                from starmap import preprocess
+
                 stitch_path = (ThinModels.StitchRound & key).fetch1('stitch_round_path')
 
                 path = self.path('preprocess_round_path', key)
@@ -268,6 +268,8 @@ def get_schema(prefix, processing_dir):
                 return super().key_source & (ThinModels.Normalize * ThinModels.PreprocessRound)
 
             def make(self, key):
+                from starmap import normalization
+
                 path_preprocess = (ThinModels.PreprocessRound & key).fetch1('preprocess_round_path')
 
                 norm_path = self.path('normalize_path', key)
@@ -314,6 +316,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import registration_dots
+
                 normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
                                                                           order_by='acquisition_round')
                 num_normalize_paths = len(normalize_paths)
@@ -368,6 +372,8 @@ def get_schema(prefix, processing_dir):
             _dir = processing_dir
 
             def make(self, key):
+                from starmap import featurization
+
                 register_path = (ThinModels.Register & key).fetch1('register_path')
 
                 featurize_path = self.path('featurize_path', key)
