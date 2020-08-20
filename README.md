@@ -16,6 +16,19 @@ Main directories:
 
 ## Setup
 
+### Cloud Buckets
+
+The following three separate buckets are used to fully separate different types of data.
+
+- Raw data: microscope data and experiment metadata
+  - Write-only (no delete, no overwrite) by data acquisition
+  - Read-only by data pipelines
+- Processed data: intermediate data, qa plots, and final data products
+  - Read-write by data pipelines
+- Shared data: visualizations, possibly for sharing with collaborators
+  - Write-only by data pipelines
+  - World Readable, but restricted by IP address
+
 ### Google Cloud APIs
 
 Enable the following APIs. (Many are automatically enabled.)
@@ -38,6 +51,8 @@ Enable the following APIs. (Many are automatically enabled.)
 - `starmap-done-file-monitor`
   - Secret Manager Secret Accessor
   - Storage Object Viewer
+- `starmap-prod`
+  - Storage Object Viewer on all three data buckets
 
 ### Cloud Functions
 
@@ -55,17 +70,29 @@ gcloud compute networks vpc-access connectors create cloud-function-sql \
 
 ### Secrets
 
-Use the following to create common data and secrets to be used by all frontends and backends. If this is the first time
-creating a secret substitute `create` for `versions add`, and add `--replication-policy=automatic`.
+Use the following to create common data and secrets to be used by all frontends and backends. Substitute the real
+secrets into the `echo` commands. <strong>If this is the first time</strong> creating a secret substitute
+`create --replication-policy=automatic` for `versions add`.
 
 ```bash
 gcloud secrets versions add starmap-prod-key --data-file=/PATH/TO/KEY.json
-echo "STARMAP_DB_PREFIX" | gcloud secrets versions add starmap-db-prefix --data-file=-
-echo "AWS_ACCESS_KEY_ID" | gcloud secrets versions add aws-access-key-id --data-file=-
-echo "AWS_SECRET_ACCESS_KEY" | gcloud secrets versions add aws-secret-access-key --data-file=-
-echo -n $DJ_HOST | gcloud secrets versions add dj-host --data-file=-
-echo -n $DJ_USER | gcloud secrets versions add dj-user --data-file=-
-echo -n $DJ_PASS | gcloud secrets versions add dj-pass --data-file=-
+echo -n "AWS_ACCESS_KEY_ID" | gcloud secrets versions add aws-access-key-id --data-file=-
+echo -n "AWS_SECRET_ACCESS_KEY" | gcloud secrets versions add aws-secret-access-key --data-file=-
+echo -n "DJ_HOST" | gcloud secrets versions add dj-host --data-file=-
+echo -n "DJ_USER" | gcloud secrets versions add dj-user --data-file=-
+echo -n "DJ_PASS" | gcloud secrets versions add dj-pass --data-file=-
+echo -n "$(openssl rand -hex 32)" | gcloud secrets versions add jhub-token --data-file=-
+```
+
+For sign-in to the JupyterHub cluster via Stanford OAuth, one needs to follow instructions for getting a client id and
+client secret similar the
+[ZeroToJupyterHub Google Auth example](https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/authentication.html#full-example-of-google-oauth2).
+You will need to be using a domain name for the hub and set the appropriate value for the `auth.google.callbackUrl` of
+`jupyterhub.yml`.
+
+```bash
+echo -n "GOOGLE_CLIENT_ID" | gcloud secrets versions add google-client-id --data-file=-
+echo -n "GOOGLE_CLIENT_SECRET" | gcloud secrets versions add google-client-secret --data-file=-
 ```
 
 ### Git Submodules
@@ -211,18 +238,24 @@ helm repo add dask-gateway https://dask.org/dask-gateway-helm-repo/
 helm repo update
 ```
 
+```bash
+cd cluster
+pipenv shell
+```
+
 Start the cluster with several node pools. Each node pool represents a different machine setup with a certain number of
 cores, RAM, GPU, and disk. Need have credentials associted with the "Kubernetes Admin" and "Service Account User" Roles,
 to start cluster. Note that this is not the account the cluster runs under.
 
 ```bash
-cd cluster
-pipenv shell
-# pipenv install --dev  # One time
-python cluster.py \
-  --service_account_cred_file=... \
-  --create_cluster \
-  --pools MANAGER USER_SMALL USER_LARGE USER_LARGE_GPU DASK_WORKER DASK_WORKER_IO DASK_WORKER_GPU DASK_WORKER_STITCH
+# Setup the Google K8s Engine nodes
+python gke_cluster.py --schema prod_20200806 --service_account_cred_file /path/to/file.json
+
+# Configure the K8s cluster
+./k8s_cluster.sh
+
+# Add secrets to K8s cluster
+
 ```
 
 Each namespace needs a different set of private information for credentialing, access, or secret tokens. The single
@@ -230,40 +263,14 @@ source of truth for this information is in the Google Secrets created above. The
 secrets for all of the namespaces.
 
 ```bash
-cluster/secrets.sh
+./k8s_secrets.sh --schema prod_20200806
 ```
 
-Start up the Dask Gateway servers.
+Launch the Dask and JupyterHub applications on the K8s cluster.
 
 ```bash
-helm upgrade \
-  --namespace dask-gateway \
-  --install dask-gateway dask-gateway/dask-gateway \
-  --version 0.7.1 \
-  --values dask_gateway.yml
+./k8s_apps.sh
 ```
-
-Start up the JupyterHub servers. First, update values in the [jupyterhub config file](cluster/jupyterhub.yml):
-
-- `STARMAP_DASK_GATEWAY`: from `traefik-dask-gateway` in the "Services & Ingress" tab of "Kubernetes Engine"
-- `proxy.service.loadBalancerIP` from a static IP reserved for JupyterHub
-- `proxy.secretToken`: random string
-- `auth.google.clientId`: Google Oauth client id
-- `auth.google.clientSecret`: Google Oauth client secret
-- `singleuser.extraEnv.AWS_ACCESS_KEY_ID`: same as in the `aws-secrets` above
-- `singleuser.extraEnv.AWS_SECRET_ACCESS_KEY`: same as in the `aws-secrets` above
-- `singleuser.extraEnv.DJ_PASS`: password to the database
-
-```bash
-helm upgrade \
-    --namespace jupyterhub \
-    --install jupyterhub jupyterhub/jupyterhub  \
-    --version 0.9.0 \
-    --values jupyterhub.yml
-```
-
-Note that sometimes this does not work due to SSL problems. In that case, deploy with the `proxy.https` stanza removed,
-and they redeploy with it added back in.
 
 ## Viewer Cluster
 
