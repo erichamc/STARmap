@@ -37,6 +37,7 @@ def get_schema(prefix, processing_dir):
             acquisition_name: varchar(256)
             ---
             acquisition_done_file: varchar(2048)
+            acquisition_done_file_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
