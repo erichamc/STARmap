@@ -94,7 +94,7 @@ def acquisition_list():
 
         flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 
-    acqs = models.Acquisition.fetch(as_dict=True, order_by='acquisition_ts')
+    acqs = (models.Acquisition * models.AcquisitionDoneFile).fetch(as_dict=True, order_by='acquisition_ts')
     return render_template('acquisition_list.html', acquisitions=acqs, form=form)
 
 
@@ -105,7 +105,7 @@ acq_breadcrumb = lambda: [{'text': request.view_args['acquisition_name']}]
 @register_breadcrumb(thick_bp, '.acquisition_list.acquisition', '', dynamic_list_constructor=acq_breadcrumb)
 def acquisition(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
-    acq = (models.Acquisition & {'acquisition_name': acquisition_name}).fetch1()
+    acq = ((models.Acquisition * models.AcquisitionDoneFile) & {'acquisition_name': acquisition_name}).fetch1()
     analyses = (models.Analyze & {'acquisition_name': acquisition_name}).fetch(as_dict=True)
 
     key_attrs = {a.name for a in models.Analyze.heading.attributes.values() if a.in_key}

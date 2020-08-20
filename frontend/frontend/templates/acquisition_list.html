@@ -12,6 +12,7 @@
         <tr>
             <th>Acquisition</th>
             <th>Path</th>
+            <th>Done File</th>
             <th>DB Initialization Time</th>
         </tr>
     </thead>
@@ -24,6 +25,7 @@
                 </a>
             </td>
             <td>{{ a.acquisition_path }}</td>
+            <td>{{ a.acquisition_done_file }}</td>
             <td>{{ moment(a.acquisition_ts).format() }}</td>
         </tr>
         {% endfor %}
