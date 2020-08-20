@@ -1,7 +1,6 @@
-# TODO: Move secrets out of this file.
-
+# Override values for the jupyterhub deployment.  Secrets which are UNSET need to be given on the command-line.
 proxy:
-  secretToken:
+  secretToken: UNSET
   service:
     loadBalancerIP: 35.224.124.93
   https:
@@ -9,11 +8,16 @@ proxy:
       - jhub.starmap.dlab.science
     letsencrypt:
       contactEmail: croat@stanford.edu
+  traefik:
+    image:
+      tag: v2.2.4
 
 hub:
   extraConfig:
     jupyterlab: |
       c.Spawner.default_url = "/lab"
+    # The following config sets environmental variables from a K8s secret.
+    # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103
     # The following vars need to be in the hub-secrets secret in secrets.sh
     10-secretToEnv: |
       from kubernetes import client
@@ -23,17 +27,17 @@ hub:
                   'STARMAP_DASK_GATEWAY', 'SQS_QUEUE', 'SQS_REGION',
                   'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
           for var in vars:
-            pod.spec.containers[0].env.append(
-                client.V1EnvVar(
-                    name=var,
-                    value_from=client.V1EnvVarSource(
-                        secret_key_ref=client.V1SecretKeySelector(
-                            name='hub-secrets',
-                            key=var,
-                        )
-                    )
-                )
-            )
+              pod.spec.containers[0].env.append(
+                  client.V1EnvVar(
+                      name=var,
+                      value_from=client.V1EnvVarSource(
+                          secret_key_ref=client.V1SecretKeySelector(
+                              name='hub-secrets',
+                              key=var,
+                          )
+                      )
+                  )
+              )
           return pod
       c.KubeSpawner.modify_pod_hook = modify_pod_hook
 
@@ -68,8 +72,8 @@ cull:
 auth:
   type: google
   google:
-    clientId:
-    clientSecret:
+    clientId: UNSET
+    clientSecret: UNSET
     callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
     hostedDomain:
       - "stanford.edu"
