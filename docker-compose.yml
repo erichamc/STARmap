@@ -2,31 +2,49 @@ version: "3.7"
 
 services:
   dask_gpu_worker:
-    image: gcr.io/starmap-251322/dask_gpu_worker:v0.0.1
+    image: gcr.io/starmap-251322/dask_gpu_worker:${TAG}
     build: ./dask_gpu_worker
 
   dask_gpu_notebook:
-    image: gcr.io/starmap-251322/dask_gpu_notebook:v0.0.1
+    image: gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
     build: ./dask_gpu_notebook
 
   starmap_worker:
-    image: gcr.io/starmap-251322/starmap_worker:v0.0.1
+    image: gcr.io/starmap-251322/starmap_worker:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v0.0.1
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:${TAG}
+    environment:
+      - DJ_HOST=datajoint_db
+      - DJ_USER
+      - DJ_PASS
+      - STARMAP_DB_PREFIX
+      - STARMAP_PROCESSED_DATA_PATH=/data/processed
+      - STARMAP_VIZ_DATA_PATH=/data/viz
+      - SQS_QUEUE
+      - SQS_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+    volumes:
+      - ${DATA_DIR}/processed:/data/processed
+      - ${DATA_DIR}/viz:/data/viz
+    device_requests:
+      - capabilities:
+          - "gpu"
 
   starmap_notebook:
-    image: gcr.io/starmap-251322/starmap_notebook:v0.0.1
+    image: gcr.io/starmap-251322/starmap_notebook:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v0.0.1
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
     environment:
       - JHUB_PASS
       - DJ_HOST=datajoint_db
       - DJ_USER
       - DJ_PASS
+      - STARMAP_DB_PREFIX
       - STARMAP_PROCESSED_DATA_PATH=/data/processed
       - STARMAP_VIZ_DATA_PATH=/data/viz
       - SQS_QUEUE
@@ -34,21 +52,36 @@ services:
       - AWS_ACCESS_KEY_ID
       - AWS_SECRET_ACCESS_KEY
     ports:
-      - "8888:8888"
+      - 8888:8888
     volumes:
-      - ${STARMAP_PROCESSED_DATA_PATH}:/data/processed
-      - ${STARMAP_VIZ_DATA_PATH}:/data/viz
+      - ${DATA_DIR}/processed:/data/processed
+      - ${DATA_DIR}/viz:/data/viz
+    device_requests:
+      - capabilities:
+          - "gpu"
 
-  viewer:
-    image: gcr.io/starmap-251322/starmap_viewer:v0.0.1
+  starmap_frontend:
+    image: gcr.io/starmap-251322/starmap_frontend:${TAG}
+    build: ./frontend
+    ports:
+      - 8080:80
+    environment:
+      - DJ_HOST=datajoint_db
+      - DJ_USER
+      - DJ_PASS
+      - STARMAP_DB_PREFIX
+      - FRONTEND_SECRET_KEY
+
+  starmap_viewer:
+    image: gcr.io/starmap-251322/starmap_viewer:${TAG}
     build: ./viewer
     ports:
-      - "80:8181"
+      - 8181:80
 
   datajoint_db:
     image: datajoint/mysql:5.7
     volumes:
-      - ${DJ_DATA}:/var/lib/mysql
+      - ${DATA_DIR}/db:/var/lib/mysql
     environment:
       - MYSQL_ROOT_PASSWORD
     ports:
