@@ -83,13 +83,14 @@ RUN pip wheel \
 
 FROM base AS starmap
 
-COPY --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
+ENV GROUP_INSTALL=${NB_GID:-root}
+COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
 USER $USER_INSTALL
-
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
-RUN pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt
+RUN pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
+    && rm -rf ${HOMEDIR}/wheels
 
 COPY . /starmap/
 RUN pip install /starmap

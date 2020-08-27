@@ -9,10 +9,6 @@
       "path": "cluster"
     },
     {
-      "name": "dask_gpu_images",
-      "path": "dask_gpu_images"
-    },
-    {
       "name": "downsample",
       "path": "downsample"
     },
@@ -30,6 +26,12 @@
     },
     {
       "path": "cloud_functions"
+    },
+    {
+      "path": "dask_gpu_notebook"
+    },
+    {
+      "path": "dask_gpu_worker"
     }
   ],
   "settings": {

@@ -138,7 +138,7 @@ gcloud auth configure-docker  # Sets up connection between docker/gcloud
 
 1. Create [Google MySQL](https://cloud.google.com/sql/docs/mysql/) instance
    - MySQL 5.7
-   - us-central-1c (same region as data)
+   - us-central1-f (same region as data)
    - Whitelist ip addresses for public connection: Home/Farallon
 1. Add MySQL user
    - Use command-line (creating from cloud console gives root priveleges)

@@ -14,6 +14,7 @@ DEBUG = False
 CHUNKS = (128, 512, 512)
 
 
+@pytest.mark.bigdata
 def test_none_args_ignored(tmp_path):
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
     testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
@@ -31,6 +32,7 @@ def test_none_args_ignored(tmp_path):
                             layout=None)
 
 
+@pytest.mark.bigdata
 def test_single_fov(tmp_path):
     """Test "stitch" of a single_fov."""
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
@@ -48,6 +50,7 @@ def test_single_fov(tmp_path):
     check_metadata(actual)
 
 
+@pytest.mark.bigdata
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
@@ -75,6 +78,7 @@ def test_adjacent(tmp_path):
     check_metadata(actual)
 
 
+@pytest.mark.bigdata
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
@@ -111,6 +115,7 @@ TERASTITCH_TEST_CASES = [
 ]
 
 
+@pytest.mark.bigdata
 @pytest.mark.gpu
 @pytest.mark.slow
 @pytest.mark.parametrize('force_remote,stitch_chn,use_gpu,expected_shape', TERASTITCH_TEST_CASES)

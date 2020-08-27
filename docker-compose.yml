@@ -1,0 +1,55 @@
+version: "3.7"
+
+services:
+  dask_gpu_worker:
+    image: gcr.io/starmap-251322/dask_gpu_worker:v0.0.1
+    build: ./dask_gpu_worker
+
+  dask_gpu_notebook:
+    image: gcr.io/starmap-251322/dask_gpu_notebook:v0.0.1
+    build: ./dask_gpu_notebook
+
+  starmap_worker:
+    image: gcr.io/starmap-251322/starmap_worker:v0.0.1
+    build:
+      context: ./starmap
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:v0.0.1
+
+  starmap_notebook:
+    image: gcr.io/starmap-251322/starmap_notebook:v0.0.1
+    build:
+      context: ./starmap
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:v0.0.1
+    environment:
+      - JHUB_PASS
+      - DJ_HOST=datajoint_db
+      - DJ_USER
+      - DJ_PASS
+      - STARMAP_PROCESSED_DATA_PATH=/data/processed
+      - STARMAP_VIZ_DATA_PATH=/data/viz
+      - SQS_QUEUE
+      - SQS_REGION
+      - AWS_ACCESS_KEY_ID
+      - AWS_SECRET_ACCESS_KEY
+    ports:
+      - "8888:8888"
+    volumes:
+      - ${STARMAP_PROCESSED_DATA_PATH}:/data/processed
+      - ${STARMAP_VIZ_DATA_PATH}:/data/viz
+
+  viewer:
+    image: gcr.io/starmap-251322/starmap_viewer:v0.0.1
+    build: ./viewer
+    ports:
+      - "80:8181"
+
+  datajoint_db:
+    image: datajoint/mysql:5.7
+    volumes:
+      - ${DJ_DATA}:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD
+    ports:
+      - 3306:3306

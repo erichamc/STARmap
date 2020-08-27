@@ -56,3 +56,6 @@ if 'NB_UMASK' in os.environ:
 
 # Allow multiple servers per user
 c.JupyterHub.allow_named_servers = True
+
+if 'JHUB_PASS' in os.environ:
+    c.NotebookApp.password = os.environ['JHUB_PASS']
