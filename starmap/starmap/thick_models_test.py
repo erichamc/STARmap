@@ -37,35 +37,16 @@ def test_thick_pipeline(models, tmp_path):
 
     prefixes = [acq_path / 'round_0', acq_path / 'round_1']
 
+    # Insert acquisition into database.
     models.AcquisitionDoneFile.insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
     models.Acquisition.populate()
 
+    # Set parameters for each pipeline stage
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
-
-    stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
-    models.Stitch.populate(stitch)
-
-    data_stitch = create_dataset()
-
-    acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
-    for acq_round in acq_rounds.fetch('KEY'):
-        rnd = acq_round['acquisition_round']
-        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': str(prefixes[rnd])})
-
-        stitch_path = str(tmp_path / 'stitch' / str(rnd))
-        stitch_round_key = {**stitch, 'acquisition_round': rnd, 'stitch_round_path': stitch_path}
-        models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
-
-        dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
-
     models.RegisterParams.insert1(
         dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1,
              depth=(0, 4, 4)))
-    register = {**stitch, 'register_params_name': 'r0-DAPI-up1-d4'}
-
     models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
-    detect_volume = {**register, 'detect_volume_params_name': 'r0-DAPI'}
-
     models.NucleusDetectParams.insert1(
         dict(nucleus_detect_params_name='baseline',
              filter_size=1,
@@ -74,8 +55,6 @@ def test_thick_pipeline(models, tmp_path):
              hysteresis_sigma=(1, 3),
              fill_volume=8,
              depth=(1, 1, 1)))
-    nuc_det = {**detect_volume, 'nucleus_detect_params_name': 'baseline'}
-
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose',
              nucleus_segment_algorithm='cellpose',
@@ -86,15 +65,44 @@ def test_thick_pipeline(models, tmp_path):
              tile=0,
              model_dir='/tmp',
              cellprob_threshold=0))
-    nuc_seg = {**nuc_det, 'nucleus_segment_params_name': 'cellpose'}
-
     models.CellBodySegmentParams.insert1(
         dict(cell_body_segment_params_name='baseline', footprint=(1, 1, 1), iterations=2))
-    cb_seg = {**nuc_seg, 'cell_body_segment_params_name': 'baseline'}
-
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
-    ana = {**cb_seg, 'analyze_params_name': 'none'}
 
+    # Insert a set of desired processing parameters for this acquisition.
+    params = {
+        'stitch_params_name': 'adjacent',
+        'register_params_name': 'r0-DAPI-up1-d4',
+        'detect_volume_params_name': 'r0-DAPI',
+        'nucleus_detect_params_name': 'baseline',
+        'nucleus_segment_params_name': 'cellpose',
+        'cell_body_segment_params_name': 'baseline',
+        'analyze_params_name': 'none',
+    }
+    models.Params.insert1(params)
+    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+
+    # Create the fake data.
+    data_stitch = create_dataset()
+
+    # Populate the expected per-round processings.  (This does not do any calculations.)
+    models.Stitch.populate()
+
+    stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
+
+    acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
+    for acq_round in acq_rounds.fetch('KEY'):
+        # Acquisition round inserted.
+        rnd = acq_round['acquisition_round']
+        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': str(prefixes[rnd])})
+
+        # Stitch is fake data from above.
+        stitch_path = str(tmp_path / 'stitch' / str(rnd))
+        stitch_round_key = {**stitch, 'acquisition_round': rnd, 'stitch_round_path': stitch_path}
+        models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
+        dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
+
+    # Run the pipeline.
     models.Register.populate()
     models.DetectVolume.populate()
     models.NucleusDetect.populate()
@@ -102,45 +110,45 @@ def test_thick_pipeline(models, tmp_path):
     models.CellBodySegment.populate()
     models.Analyze.populate()
 
-    reg_path = (models.Register & register).fetch1('register_path')
+    reg_path = (models.Register & params).fetch1('register_path')
     reg_arr = storage.read_array(reg_path)
     assert reg_arr.shape == (4, 50, 50, 50)
 
     # pylint: disable=no-member
-    reg_viz_path = (models.Register & register).fetch1('register_viz_path')
+    reg_viz_path = (models.Register & params).fetch1('register_viz_path')
     for rnd in [0, 1]:
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (50, 50, 50, 2), 'round %d' % rnd
 
-    det_vol_path, det_vol_viz_path = (models.DetectVolume & detect_volume).fetch1('detect_volume_path',
-                                                                                  'detect_volume_viz_path')
+    det_vol_path, det_vol_viz_path = (models.DetectVolume & params).fetch1('detect_volume_path',
+                                                                           'detect_volume_viz_path')
     det_vol_arr = storage.read_array(det_vol_path)
     assert det_vol_arr.shape == (50, 50, 50)
     det_vol_viz_arr = storage.read_cloudvolume(det_vol_viz_path, rnd=0)
     assert det_vol_viz_arr.shape == (50, 50, 50, 1)
 
-    nuc_det_path, nuc_det_viz_path = (models.NucleusDetect & nuc_det).fetch1('nucleus_detect_path',
-                                                                             'nucleus_detect_viz_path')
+    nuc_det_path, nuc_det_viz_path = (models.NucleusDetect & params).fetch1('nucleus_detect_path',
+                                                                            'nucleus_detect_viz_path')
     nuc_det_arr = storage.read_array(nuc_det_path)
     assert nuc_det_arr.shape == (50, 50, 50)
     nuc_det_viz_arr = storage.read_cloudvolume(nuc_det_viz_path, rnd=0)
     assert nuc_det_viz_arr.shape == (50, 50, 50, 1)
 
-    nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & nuc_seg).fetch1('nucleus_segment_path',
-                                                                              'nucleus_segment_viz_path')
+    nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
+                                                                             'nucleus_segment_viz_path')
     nuc_seg_arr = storage.read_array(nuc_seg_path)
     assert nuc_seg_arr.shape == (50, 50, 50)
     nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
     assert nuc_seg_viz_arr.shape == (50, 50, 50, 1)
 
-    cb_seg_path, cb_seg_viz_path = (models.CellBodySegment & cb_seg).fetch1('cell_body_segment_path',
+    cb_seg_path, cb_seg_viz_path = (models.CellBodySegment & params).fetch1('cell_body_segment_path',
                                                                             'cell_body_segment_viz_path')
     cb_seg_arr = storage.read_array(cb_seg_path)
     assert cb_seg_arr.shape == (50, 50, 50)
     cb_seg_viz_arr = storage.read_cloudvolume(cb_seg_viz_path, rnd=0)
     assert cb_seg_viz_arr.shape == (50, 50, 50, 1)
 
-    ana_path = (models.Analyze & ana).fetch1('analyze_path')
+    ana_path = (models.Analyze & params).fetch1('analyze_path')
     df_names = ['signal_nucleus', 'signal_cell_body', 'stats_nucleus', 'stats_cell_body']
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(df_tasks)[0]

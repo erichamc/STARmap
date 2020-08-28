@@ -26,7 +26,7 @@ def vol_fixture():
         (25, 25, 25),
     ]
 
-    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
+    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.uint16)
     data01 = ndimage.shift(data00, (2, 1, -1))
     data10 = ndimage.shift(data00, (1, 0, 1))
     data11 = ndimage.shift(data00, (0, -1, 1))

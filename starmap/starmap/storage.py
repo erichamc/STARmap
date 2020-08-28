@@ -24,8 +24,6 @@ import xarray as xr
 
 from starmap import io
 
-DATA_NAME = 'data'  # Common name give to all single-dataarray datasets.
-
 logger = logging.getLogger(__name__)
 
 
@@ -129,19 +127,6 @@ def read_array(path, name='image'):
 def read_df(path, name='image'):
     obj_path = io.join(path, name)
     return dd.read_parquet(obj_path)
-
-
-def read_psfs(path):
-    path = io.join(path, 'xarray')
-    if io.is_gcs(path):
-        path = io.gcs().get_mapper(path)
-
-    try:
-        obj = xr.open_zarr(path)
-    except ValueError as err:
-        raise ValueError('Failed attempt to read data psf array via zarr at path: %s' % path) from err
-
-    return obj[DATA_NAME]
 
 
 def write_cloud_volume(data, path, layer_type, overwrite=False):

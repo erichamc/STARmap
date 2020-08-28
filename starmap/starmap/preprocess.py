@@ -27,8 +27,8 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
 
     Parameters
     ----------
-      data : xarray.DataArray with dimensions: `round`, `channel`, z, y, x.
-        Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `psfs`.
+      data : xarray.DataArray with dimensions: round, channel, z, y, x.
+        Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `deconv_psf`.
       deconv_psf : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
         Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
       deconv_depth_psf_multiplier : int
@@ -111,6 +111,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=N
         chunk_to_deconv = chunk
 
     result = deconv(chunk_to_deconv, psf, deconv_iters)
+    result = result.astype(chunk.dtype)
     return result.reshape(orig_shape)
 
 

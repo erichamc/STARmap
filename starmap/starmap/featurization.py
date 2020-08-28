@@ -72,7 +72,9 @@ def extract_features(data, featurize_round_base, featurize_depth, featurize_minm
     df_meta = df_meta.astype({'chn_detected': np.int64})
     df_meta.index.name = 'feature'
 
-    return dd.from_delayed(dfs, meta=df_meta)
+    result = dd.from_delayed(dfs, meta=df_meta)
+    result.name = 'features'
+    return result
 
 
 def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, separation, crop, clipping_bound=4):
@@ -115,6 +117,21 @@ def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, se
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
     )
+
+    # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
+    # Remove all but the first.exists
+    frame_dups = [i for i, e in enumerate(df_features.columns) if e == 'frame']
+    if len(frame_dups) > 1:
+        keep = list(range(len(df_features.columns)))
+        for frame_dup in frame_dups[1:]:
+            keep.remove(frame_dup)
+        df_features = df_features.iloc[:, keep]
+
+    # Need to update column types in case this is an empty dataframe, which trackpy returns with `object` type columns.
+    if df_features.shape[0] == 0:
+        df_features = df_features.astype({'x': np.float64, 'y': np.float64, 'z': np.float64, 'mass': np.float64})
+        df_features = df_features.astype({'frame': np.int64})
+
     # Set index and column names to be descriptive.
     df_features.index.name = 'feature'
     df_features = df_features.rename(columns={'frame': 'chn_detected'})
@@ -126,10 +143,6 @@ def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, se
     df_coords = df_features[['z', 'y', 'x']]
     keep = (df_coords >= depth_zyx) & (df_coords < (shape_zyx - depth_zyx))
     df_features = df_features[keep.all(axis=1)]
-
-    # Need to update column types in case this is an empty dataframe, which trackpy returns with `object` type columns.
-    if df_features.shape[0] == 0:
-        df_features = df_features.astype({'x': np.float64, 'y': np.float64, 'z': np.float64, 'mass': np.float64})
 
     # Calculate mean and variance for each round and channel combination.
     bg_mean = np.zeros(data.shape[:2])

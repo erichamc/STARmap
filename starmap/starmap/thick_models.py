@@ -109,6 +109,10 @@ def get_schema(prefix, processing_dir):
             stitch_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
             def make(self, key):
                 self.insert1(key)
 
@@ -190,6 +194,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
             def make(self, key):
                 from starmap import registration_lib
 
@@ -197,8 +205,10 @@ def get_schema(prefix, processing_dir):
                 num_stitch_paths = len(stitch_paths)
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
                 if num_stitch_paths != num_acquisition_paths:
-                    print('Registration setup without all rounds are stitched!  acquired: %d, stitched: %d' %
-                          (num_acquisition_paths, num_stitch_paths))
+                    print(
+                        'Registration not proceeding until all rounds are stitched for %s - acquired: %d, stitched: %d'
+                        % (key, num_acquisition_paths, num_stitch_paths))
+                    return
 
                 reg_path = self.path('register_path', key)
                 viz_path = self.path('register_viz_path', key)
@@ -240,6 +250,10 @@ def get_schema(prefix, processing_dir):
             detect_volume_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
 
             def make(self, key):
                 from starmap import detection
@@ -289,6 +303,10 @@ def get_schema(prefix, processing_dir):
             nucleus_detect_ts = CURRENT_TIMESTAMP : timestamp
             """
             _dir = processing_dir
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
 
             def make(self, key):
                 from starmap import detection
@@ -348,6 +366,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
             def make(self, key):
                 from starmap import segmentation_cellpose
                 from starmap import segmentation_heurestic
@@ -404,6 +426,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
             def make(self, key):
                 from starmap import segmentation_dilation
                 nucleus_segment_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
@@ -446,6 +472,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
             def make(self, key):
                 from starmap import analysis
 
@@ -467,5 +497,24 @@ def get_schema(prefix, processing_dir):
                 tasks = storage.write_df_all(dfs_analysis, path, overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
+
+        @schema
+        class Params(dj.Manual):
+            definition = """
+            -> StitchParams
+            -> RegisterParams
+            -> DetectVolumeParams
+            -> NucleusDetectParams
+            -> NucleusSegmentParams
+            -> CellBodySegmentParams
+            -> AnalyzeParams
+            """
+
+        @schema
+        class Processing(dj.Manual):
+            definition = """
+            -> Acquisition
+            -> Params
+            """
 
     return schema, ThickModels

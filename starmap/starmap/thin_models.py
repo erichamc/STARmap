@@ -110,6 +110,10 @@ def get_schema(prefix, processing_dir):
             stitch_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+
             def make(self, key):
                 self.insert1(key)
 
@@ -171,7 +175,7 @@ def get_schema(prefix, processing_dir):
             definition = """
             preprocess_params_name: varchar(32)
             ---
-            deconv_psf_dirname: varchar(32)
+            deconv_psf_dirname: varchar(2048)
             deconv_depth_psf_multiplier: float
             deconv_iters: int
             tophat_selem = NULL: blob
@@ -186,6 +190,10 @@ def get_schema(prefix, processing_dir):
             ---
             prepreprocess_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Processing * ThinModels.Params)
 
             def make(self, key):
                 self.insert1(key)
@@ -224,7 +232,8 @@ def get_schema(prefix, processing_dir):
                 params['tophat_selem'] = utils.ellipsoid(*params['tophat_selem'])
 
                 data_stitch = storage.read_array(stitch_path)
-                data_psf = storage.read_psfs(psf_dirname)
+                data_stitch = data_stitch.unstack('volume').transpose('round', 'channel', ...)
+                data_psf = storage.read_array(psf_dirname, name='psf')
                 data_preprocess = preprocess.preprocess(data_stitch, data_psf, **params)
                 tasks = [
                     storage.write_array(data_preprocess, path, overwrite=True),
@@ -247,6 +256,10 @@ def get_schema(prefix, processing_dir):
             -> Preprocess
             -> NormalizeParams
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Processing * ThinModels.Params)
 
             def make(self, key):
                 self.insert1(key)
@@ -273,11 +286,11 @@ def get_schema(prefix, processing_dir):
 
                 path_preprocess = (ThinModels.PreprocessRound & key).fetch1('preprocess_round_path')
 
-                norm_path = self.path('normalize_path', key)
-                viz_path = self.path('normalize_viz_path', key)
+                norm_path = self.path('normalize_round_path', key)
+                viz_path = self.path('normalize_round_viz_path', key)
 
-                key['normalize_path'] = norm_path
-                key['normalize_viz_path'] = viz_path
+                key['normalize_round_path'] = norm_path
+                key['normalize_round_viz_path'] = viz_path
 
                 params = (ThinModels.NormalizeParams & key).fetch1()
                 del params['normalize_params_name']
@@ -316,6 +329,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+
             def make(self, key):
                 from starmap import registration_dots
 
@@ -326,9 +343,10 @@ def get_schema(prefix, processing_dir):
                 if num_normalize_paths != num_acquisition_paths:
                     print('Registration setup without all rounds are normalize!  acquired: %d, normalized: %d' %
                           (num_acquisition_paths, num_normalize_paths))
+                    return
 
                 normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
-                                                                          order_by='normalize_round')
+                                                                          order_by='acquisition_round')
 
                 reg_path = self.path('register_path', key)
                 viz_path = self.path('register_viz_path', key)
@@ -339,10 +357,10 @@ def get_schema(prefix, processing_dir):
                 params = (ThinModels.RegisterParams & key).fetch1()
                 del params['register_params_name']
                 data_preprocess = xr.concat([storage.read_array(p) for p in normalize_paths], dim='round')
-                data_registered = registration_dots.register(data_preprocess, **params)
+                data_registered, shifts_orig, shifts_smoothed = registration_dots.register(data_preprocess, **params)
 
                 tasks = [
-                    storage.write_array_all(data_registered, reg_path, overwrite=True),
+                    storage.write_array_all([data_registered, shifts_orig, shifts_smoothed], reg_path, overwrite=True),
                     storage.write_cloud_volume(data_registered, viz_path, layer_type='image', overwrite=True),
                 ]
                 dask.compute(tasks)
@@ -372,6 +390,10 @@ def get_schema(prefix, processing_dir):
             """
             _dir = processing_dir
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+
             def make(self, key):
                 from starmap import featurization
 
@@ -386,6 +408,23 @@ def get_schema(prefix, processing_dir):
                 data_featurize = featurization.extract_features(data_register, **params)
                 tasks = storage.write_df(data_featurize, featurize_path, overwrite=True)
                 dask.compute(tasks)
-                self.insert(key)
+                self.insert1(key)
+
+        @schema
+        class Params(dj.Manual):
+            definition = """
+            -> StitchParams
+            -> PreprocessParams
+            -> NormalizeParams
+            -> RegisterParams
+            -> FeaturizeParams
+            """
+
+        @schema
+        class Processing(dj.Manual):
+            definition = """
+            -> Acquisition
+            -> Params
+            """
 
     return schema, ThinModels

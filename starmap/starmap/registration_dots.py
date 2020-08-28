@@ -57,6 +57,12 @@ def register(data, register_round_base, register_channel_base, register_depth, r
 
     data_registered = apply_shifts(data, shifts, register_depth)
 
+    # No need for the attr copying after astype after this fix is released:
+    # https://github.com/pydata/xarray/pull/4314
+    attrs = data_registered.attrs
+    data_registered = data_registered.astype(np.uint16)
+    data_registered.attrs = attrs
+
     return data_registered, shifts_orig, shifts_smoothed
 
 
