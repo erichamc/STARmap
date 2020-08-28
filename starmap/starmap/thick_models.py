@@ -18,13 +18,14 @@ class ThickModelsError(Exception):
     pass
 
 
-def get_schema_from_env():
+def get_models():
     prefix = os.environ['STARMAP_DB_PREFIX']
     processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
-    return get_schema(prefix, processing_dir)
+    _, models = get_schema_and_models_from_args(prefix, processing_dir)
+    return models
 
 
-def get_schema(prefix, processing_dir):
+def get_schema_and_models_from_args(prefix, processing_dir):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
     processing_dir = str(processing_dir)

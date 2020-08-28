@@ -7,6 +7,5 @@ from starmap import thin_models
 
 print('Setting up databases with prefix %(STARMAP_DB_PREFIX)s using %(DJ_USER)s@%(DJ_HOST)s' % os.environ)
 
-schema = os.environ['STARMAP_DB_PREFIX']
-thick_models.get_schema(schema, '')
-thin_models.get_schema(schema, '')
+thick_models.get_models()
+thin_models.get_models()

@@ -61,7 +61,7 @@ class ClusterManager:
         if gateway_address is None:
             gateway_address = os.environ['STARMAP_DASK_GATEWAY']
         if models is None:
-            _, models = shared_models.get_schema_from_env()
+            models = shared_models.get_models()
         self.models = models
         self.gateway = dask_gateway.Gateway(gateway_address)
 

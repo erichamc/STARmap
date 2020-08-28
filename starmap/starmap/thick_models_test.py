@@ -20,7 +20,7 @@ CHUNKS = (128, 512, 512)
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
     prefix = 'dev_thick_' + uuid.uuid4().hex[:16]
-    schema, models = thick_models.get_schema(prefix, tmp_path / 'processed')
+    schema, models = thick_models.get_schema_and_models_from_args(prefix, tmp_path / 'processed')
     yield models
     schema.drop(force=True)
 

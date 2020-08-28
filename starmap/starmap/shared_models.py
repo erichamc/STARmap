@@ -6,12 +6,13 @@ import datajoint as dj
 dj.config['enable_python_native_blobs'] = True
 
 
-def get_schema_from_env():
+def get_models():
     prefix = os.environ['STARMAP_DB_PREFIX']
-    return get_schema(prefix)
+    _, models = get_schema_and_models_from_args(prefix)
+    return models
 
 
-def get_schema(prefix):
+def get_schema_and_models_from_args(prefix):
     db_name = f'{prefix}_shared'
     schema = dj.schema(db_name)
 
