@@ -21,7 +21,7 @@ init_db:
 	@./init_db.sh
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
-test:
+test: build_base build_starmap
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap/starmap -m "not (slow or db or bigdata)"
 
 stop:
@@ -32,7 +32,7 @@ restart:
 	@make -s start
 
 push:
-	@docker push starmap_worker:$(TAG) starmap_notebook:$(TAG) starmap_viewer:$(TAG) starmap_viewer:$(TAG)
+	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_viewer
 
 clean:
 	@docker system prune --volumes --force
