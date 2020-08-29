@@ -194,9 +194,6 @@ def write_stats(arr, path, overwrite):
 
 def transfer(src, dst, dep_task, overwrite):
     # The underlying taskqueue library requires AWS credentials and the SQS queue to save tasks to.
-    required_vars = ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'SQS_QUEUE', 'SQS_REGION']
-    if not all(var in os.environ for var in required_vars):
-        raise ValueError('CloudVolume on cloud is missing transfer credentials')
     if overwrite and io.exists(dst):
         io.rmtree(dst, ignore_errors=False)
     io.makedirs(dst)
@@ -231,20 +228,27 @@ def _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=None):
 def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
-    The following environmental variables must be set:
-      SQS_URL: AWS SWS Queue that hold downsampling work
-      AWS_ACCESS_KEY_ID: AWS Key to authenticate with SQS_URL
-      AWS_SECRET_ACCESS_KEY: AWS Secret to authenticate with SQS_URL
+    The following environmental variable must be set:
+      SQS_QUEUE: AWS SWS Queue that hold downsampling work
+
+    If SQS queue is on AWS, the following environmental variables must be set:
+      AWS_REGION_NAME: The AWS region where the queue resides.
+      AWS_ACCESS_KEY_ID: AWS authentication key
+      AWS_SECRET_ACCESS_KEY: AWS authentication secret
+
+    If the SQS queue is custom, the following environmental variable must be set:
+      SQS_ENDPOINT_URL: The endpoint of the SQS service (not the QUEUE endpoint!)
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the data in the cloudvolume.
     """
-    sqs_queue = os.environ['SQS_QUEUE']
-    sqs_region = os.environ['SQS_REGION']
-    queue = taskqueue.TaskQueue(f'sqs://{sqs_queue}', region=sqs_region)
+    queue = os.environ['SQS_QUEUE']
+    region_name = os.environ.get('SQS_REGION_NAME')  # AWS SQS
+    endpoint_url = os.environ.get('SQS_ENDPOINT_URL')  # Custom SQS
+    tqueue = taskqueue.TaskQueue(f'sqs://{queue}', region_name=region_name, endpoint_url=endpoint_url)
     # log2(2048/128)=4 xy downsamples
     tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
-    queue.insert(tq_tasks)
+    tqueue.insert(tq_tasks)
 
 
 def to_cloudvolume(arr,

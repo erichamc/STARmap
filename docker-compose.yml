@@ -22,10 +22,8 @@ services:
       - STARMAP_DB_PREFIX
       - STARMAP_PROCESSED_DATA_PATH=/data/processed
       - STARMAP_VIZ_DATA_PATH=/data/viz
-      - SQS_QUEUE
-      - SQS_REGION
-      - AWS_ACCESS_KEY_ID
-      - AWS_SECRET_ACCESS_KEY
+      - SQS_QUEUE=default
+      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
     volumes:
       - ${DATA_DIR}/processed:/data/processed
       - ${DATA_DIR}/viz:/data/viz
@@ -47,10 +45,9 @@ services:
       - STARMAP_DB_PREFIX
       - STARMAP_PROCESSED_DATA_PATH=/data/processed
       - STARMAP_VIZ_DATA_PATH=/data/viz
-      - SQS_QUEUE
-      - SQS_REGION
-      - AWS_ACCESS_KEY_ID
-      - AWS_SECRET_ACCESS_KEY
+      - STARMAP_VIEWER=http://localhost:8181
+      - SQS_QUEUE=default
+      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
     ports:
       - 8888:8888
     volumes:
@@ -59,6 +56,9 @@ services:
     device_requests:
       - capabilities:
           - "gpu"
+    depends_on:
+      - datajoint_db
+      - amazon_sqs
 
   starmap_frontend:
     image: gcr.io/starmap-251322/starmap_frontend:${TAG}
@@ -70,7 +70,10 @@ services:
       - DJ_USER
       - DJ_PASS
       - STARMAP_DB_PREFIX
+      - STARMAP_VIEWER=http://localhost:8181
       - FRONTEND_SECRET_KEY
+    depends_on:
+      - datajoint_db
 
   starmap_viewer:
     image: gcr.io/starmap-251322/starmap_viewer:${TAG}
@@ -86,3 +89,15 @@ services:
       - MYSQL_ROOT_PASSWORD
     ports:
       - 3306:3306
+
+  amazon_sqs:
+    image: roribio16/alpine-sqs
+    ports:
+      - "9324:9324"
+      - "9325:9325"
+
+  downsample:
+    image: seunglab/igneous
+    environment:
+      - SQS_URL=sqs://default
+      - SQS_ENDPOINT_URL=http://amazon_sqs:9324

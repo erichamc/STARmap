@@ -6,15 +6,60 @@ STARmap processing pipeline for at-scale data.
 
 Main directories:
 
+1. `cloud_functions`: Google Cloud function definitions, for monitoring _done_ files.
 1. `cluster`: Setup for main GKE cluster
 1. `downsample`: Setup for cluster that runs [Igneous](https://github.com/seung-lab/igneous) downsampling cluster.
-1. `dask_gpu_images`: Base images for StarMap containers, setup with NVIDIA GPU and [Dask](https://dask.org/) libraries.
-1. `starmap`: Main library code, [DataJoint](https://datajoint.io/) metadata tables, and worker+notebook containers.
+1. `dask_gpu_notebook`: Base images for StarMap jupyter notebook, setup with NVIDIA GPU and [Dask](https://dask.org/)
+   libraries.
+1. `dask_gpu_worker`: Base images for StarMap worker node, setup with NVIDIA GPU and [Dask](https://dask.org/)
+   libraries.
+1. `downsample`: Deployment details for downsampling cluster, which creates cloud-volumes amenable to viewing with the
+   `viewer`.
 1. `frontend`: Website for access to data and metadata.
+1. `psf`: Code for generating synthetic PSFs (using FIJI, installed separately)
+1. `starmap`: Main library code, [DataJoint](https://datajoint.io/) metadata tables, and worker+notebook containers.
 1. `viewer`: [Neuroglancer](https://github.com/google/neuroglancer) container and deployment for viewing volumetric
    data.
 
-## Setup
+## Local Running
+
+A local cluster can be started, which brings up containers for:
+
+- [jupyterhub notebook server](http://localhost:8888) with starmap installed at
+- [frontend](http://localhost:8080) for viewing metadata and linking to data visualization
+- [neuroglancer viewer](http://localhost:8181)
+- [downsampling queue](http://localhost:9325) and a worker
+- mysql metadata database available at localhost:3306
+
+```bash
+make build
+make start
+```
+
+## Testing
+
+Unit tests cover much of the codebase, but likely not all. The goal was to strike a balance in spending time between
+being nimble, being novel, and writing tests. There is good coverage of core algorithms, and decent end-to-end and
+integration tests.
+
+Some unit tests have labels ("marks"):
+
+- `bigdata`: requires external depency to large files (i.e., full-size image files)
+- `db`: requires external depdency to a mysql db
+- `slow`: Test that may take several minutes or longer to complete.
+
+Tests can be run via containers (which can take a long time to build the first time):
+
+```bash
+pytest starmap -m "not (db or slow of bigdata)"  # Faster tests
+```
+
+```bash
+make test  # Should finish in under 1 minute.  Does fast tests without external depdencies.
+make test_slow  # Could take ~10 minutes.  Does slower tests without external dependencies.
+```
+
+## Cloud Setup
 
 ### Cloud Buckets
 
@@ -208,18 +253,11 @@ The images are built in multuple layers, with each layer adapted from an open so
 
 ### Creation of Images
 
-Containers are released for the `starmap`, `dask_gpu_images`, `viewer` and `frontend` directories. Each directory
-containes a `version.txt` file that sets the tag version of the container.
-
-Make sure the `starmap` dependencies are up to date before creating the `starmap` image (See Development section below).
-
-The following will create, tag (twice: with git commit hash and with version), and push the versioned images for one of
-the directories. When dask is updated, the `dask_gpu_images` will need updating. More frequently, it is the `starmap`
-and `frontend` directories that will be updated as `starmap` development proceeds.
+Containers are released for the `starmap`, `dask_gpu_images`, `viewer` and `frontend` directories.
 
 ```bash
-cd <directory>
-./release.sh
+make build_base
+make build_startmap
 ```
 
 ## Main Cluster

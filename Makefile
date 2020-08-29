@@ -15,14 +15,17 @@ build_starmap:
 	@TAG=$(TAG) docker-compose build --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
 start:
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d datajoint_db starmap_notebook starmap_viewer starmap_frontend
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d datajoint_db amazon_sqs downsample starmap_notebook starmap_viewer starmap_frontend
 
 init_db:
 	@./init_db.sh
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
 test: build_base build_starmap
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap/starmap -m "not (slow or db or bigdata)"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap/starmap -m "not (db or slow or bigdata)"
+
+test_slow: build_base build_starmap
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap/starmap -m "slow"
 
 stop:
 	@TAG=$(TAG) docker-compose stop
