@@ -22,29 +22,25 @@ def analyze(data, mask_nucleus, mask_cell_body):
     mask_nucleus = mask_nucleus.chunk(chunks)
     mask_cell_body = mask_cell_body.chunk(chunks)
 
-    for rnd, channel in data.volume.values:
-        data_volume = data.sel(round=rnd, channel=channel)
+    for rnd in data['round']:
+        for channel in data['channel']:
+            data_volume = data.sel(round=rnd, channel=channel)
 
-        # if isinstance(data_volume.coords['encoding'].data, da.Array):
-        #     # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-        #     # https://github.com/pydata/xarray/issues/4205
-        #     data_volume.coords['encoding'] = data_volume.coords['encoding'].compute(scheduler='synchronous')
+            # TODO: Avoid the compute here
+            encoding = data_volume['encoding'].compute(scheduler='synchronous').item()
+            df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'], bg_subtract=True)
+            df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'], bg_subtract=True)
 
-        # stain = data_volume.coords['encoding'].item()
+            df_nuc['round'] = rnd.item()
+            df_nuc['channel'] = channel.item()
+            df_nuc['encoding'] = encoding
 
-        df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'], bg_subtract=True)
-        df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'], bg_subtract=True)
+            df_cb['round'] = rnd.item()
+            df_cb['channel'] = channel.item()
+            df_cb['encoding'] = encoding
 
-        df_nuc['round'] = rnd
-        df_nuc['channel'] = channel
-        # df_nuc['encoding'] = stain
-
-        df_cb['round'] = rnd
-        df_cb['channel'] = channel
-        # df_cb['encoding'] = stain
-
-        df_nucleus.append(df_nuc)
-        df_cell_body.append(df_cb)
+            df_nucleus.append(df_nuc)
+            df_cell_body.append(df_cb)
 
     df_nucleus = dd.concat(df_nucleus)
     df_cell_body = dd.concat(df_cell_body)

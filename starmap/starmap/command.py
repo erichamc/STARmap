@@ -1,7 +1,8 @@
 """Wrapper for running shell commands."""
+import logging
 import subprocess
 
-from distributed.worker import logger
+logger = logging.getLogger(__name__)
 
 
 def execute(cmd, env=None):

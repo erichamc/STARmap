@@ -30,18 +30,22 @@ def raw_img_fixture():
 @pytest.fixture(name='vol')
 def vol_fixture(raw_img):
     """Test volume is of set of spheres, shifted slightly in each of 2 rounds x 2 channels."""
-    data00 = raw_img
+    data00 = raw_img  # stain0
     data01 = ndimage.shift(data00, (2, 1, -1))
-    data0 = np.stack([data00, data01])
-    data0 = create_xarray(data0, 0, ['stain0', 'stain1'])
+    data02 = ndimage.shift(data00, (0, 1, 0))
 
     data10 = ndimage.shift(data00, (1, 0, 1))
-    data11 = ndimage.shift(data00, (0, -1, 1))
+    data11 = ndimage.shift(data00, (0, -1, 1))  # stain0
     data12 = ndimage.shift(data00, (1, 2, 1))
-    data1 = np.stack([data10, data11, data12])
-    data1 = create_xarray(data1, 1, ['stain2', 'stain0', 'stain3'])
 
-    return xr.concat([data0, data1], dim='volume').chunk({'x': 25, 'y': 25})
+    data = np.stack([[data00, data01, data02], [data10, data11, data12]])
+    coords = {
+        'round': range(2),
+        'channel': range(3),
+        'encoding': (('round', 'channel'), [['stain0', 'stain1', 'stain4'], ['stain2', 'stain0', 'stain3']])
+    }
+    data = xr.DataArray(data, dims=['round', 'channel', 'z', 'y', 'x'], coords=coords)
+    return data.chunk({'x': 25, 'y': 25})
 
 
 def test_register(vol):
@@ -52,12 +56,9 @@ def test_register(vol):
     actual = result.fillna(0)
 
     data0 = vol.sel(round=0)
-    data0 = expand_round(data0, 0)
-
     data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
-    data1 = expand_round(data1, 1)
+    expected = xr.concat([data0, data1], dim='round')
 
-    expected = xr.concat([data0, data1], dim='volume')
     xr.testing.assert_allclose(actual, expected, atol=1e-7)
 
 
@@ -70,20 +71,6 @@ def test_register(vol):
 #     actual = result.fillna(0)
 
 #     data0 = vol.sel(round=0)
-#     data0 = expand_round(data0, 0)
-
 #     data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
-#     data1 = expand_round(data1, 1)
-
-#     expected = xr.concat([data0, data1], dim='volume')
+#     expected = xr.concat([data0, data1], dim='round')
 #     xr.testing.assert_allclose(actual, expected, atol=1e-7)
-
-
-def create_xarray(arr, rnd, stains):
-    data = xr.DataArray(arr, dims=['channel', 'z', 'y', 'x'], coords={'encoding': ('channel', stains)})
-    return expand_round(data, rnd)
-
-
-def expand_round(data, rnd):
-    data = data.expand_dims(round=[rnd])
-    return data.stack(volume=('round', 'channel')).transpose('volume', ...)

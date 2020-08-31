@@ -48,31 +48,23 @@ def test_detect(with_hole, fill_volume, expected_nonzero):
 
 
 def test_detect_volume_slice():
-    data0 = xr.DataArray(da.arange(3 * 16 * 32 * 32).reshape(1, 3, 16, 32, 32),
-                         dims=['round', 'channel', 'z', 'y', 'x'],
-                         coords={'encoding': ('channel', ['DAPI', 'blue', 'yellow'])})
-    data0 = data0.stack(volume=('round', 'channel'))
-
-    data1 = xr.DataArray(da.arange(1 * 16 * 32 * 32).reshape(1, 1, 16, 32, 32),
-                         dims=['round', 'channel', 'z', 'y', 'x'],
-                         coords={
-                             'round': [1],
-                             'encoding': ('channel', ['DAPI'])
-                         })
-    data1 = data1.stack(volume=('round', 'channel'))
-
-    data = xr.concat([data0, data1], dim='volume')
-    data.name = 'image'
-    data.attrs = {'resolution': [1, 1, 1]}
+    coords = {
+        'round': range(2),
+        'channel': range(3),
+        'encoding': (('round', 'channel'), [['blue', 'DAPI', 'yellow'], ['DAPI', 'red', 'green']])
+    }
+    data = xr.DataArray(da.arange(2 * 3 * 16 * 32 * 32).reshape(2, 3, 16, 32, 32),
+                        dims=['round', 'channel', 'z', 'y', 'x'],
+                        coords=coords,
+                        name='image',
+                        attrs={'resolution': [1, 1, 1]})
 
     actual = detection.detect_volume_slice(data, 0, 'DAPI')
-    expected = xr.DataArray(da.arange(16 * 32 * 32).reshape(16, 32, 32),
+    expected_coords = {'encoding': 'DAPI', 'round': 0, 'channel': 1}
+    size = 16 * 32 * 32
+    expected = xr.DataArray(da.arange(size, 2 * size).reshape(16, 32, 32),
                             dims=['z', 'y', 'x'],
-                            coords={
-                                'encoding': 'DAPI',
-                                'round': 0,
-                                'channel': 0
-                            },
+                            coords=expected_coords,
                             name='image',
                             attrs={'resolution': [1, 1, 1]})
     xr.testing.assert_identical(actual, expected)

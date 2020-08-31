@@ -20,18 +20,17 @@ def test_thick_e2e():
     data_stitch = []
     for rnd in range(6):
         encoding = ['DAPI'] + [f'r{rnd}c{chn}' for chn in range(1, 4)]
-        data_rnd = da.zeros((1, 4, 64, 128, 128), chunks=(1, 1, 64, 64, 64))
-        coords = {'round': [rnd], 'encoding': ('channel', encoding)}
-        data_rnd = xr.DataArray(data_rnd, dims=['round', 'channel', 'z', 'y', 'x'], coords=coords)
-        data_rnd = data_rnd.stack(volume=('round', 'channel')).transpose('volume', ...)
+        data_rnd = da.zeros((4, 64, 128, 128), chunks=(1, 64, 64, 64))
+        coords = {'encoding': ('channel', encoding)}
+        data_rnd = xr.DataArray(data_rnd, dims=['channel', 'z', 'y', 'x'], coords=coords)
         data_stitch.append(data_rnd)
-    data_stitch = xr.concat(data_stitch, dim='volume')
+    data_stitch = xr.concat(data_stitch, dim='round')
 
     round_base = 0
     stain_base = 'DAPI'
     depth = (0, 10, 10)
     data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, round_base, stain_base, depth)
-    assert data_reg.shape == (24, 64, 128, 128)
+    assert data_reg.shape == (6, 4, 64, 128, 128)
     assert data_reg.dtype == np.float
     assert shift_orig.shape == (6, 1, 2, 2, 5)
     assert shift_smooth.shape == (6, 1, 2, 2, 5)
@@ -67,7 +66,7 @@ def test_thick_e2e():
     assert data_cb_seg.dtype == np.int64
 
     df_nuc, df_cb, df_nuc_loc, df_cb_loc = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
-    assert df_nuc.shape[1] == 3
-    assert df_cb.shape[1] == 3
+    assert df_nuc.shape[1] == 4
+    assert df_cb.shape[1] == 4
     assert df_nuc_loc.shape[1] == 5
     assert df_cb_loc.shape[1] == 1

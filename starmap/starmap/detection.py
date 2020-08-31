@@ -15,23 +15,12 @@ class DetectionError(Exception):
 
 
 def detect_volume_slice(data, round_base, stain_base):
-    round_select = (data.coords['round'] == round_base)
-    channel_select = (data.coords['encoding'] == stain_base)
-    data_detect_vol = data.where(round_select & channel_select, drop=True)
-
-    # By default a `where` call returns float64, so we need to cast back to original dtype.
-    data_detect_vol = data_detect_vol.astype(data.dtype)
-
-    try:
-        # Should select only one volume (i.e. round/channel combination)
-        data_detect_vol = data_detect_vol.reset_index('volume').squeeze('volume')
-    except IndexError:
-        raise DetectionError('Detection volume is not present or not unique.')
-
-    data_detect_vol.name = data.name
-    data_detect_vol.attrs = data.attrs
-
-    return data_detect_vol
+    # Cannot select directly on encoding since it is based on a multi-index, so must do these gymnastics to selection on channel:
+    # return data.sel(round=round_base, encoding=stain_base)
+    data_rnd = data.sel(round=round_base)
+    encoding = data_rnd['encoding'].where(data_rnd['encoding'] == stain_base, drop=True)
+    channel_base = encoding['channel'].item()
+    return data_rnd.sel(channel=channel_base)
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.

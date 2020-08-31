@@ -132,7 +132,7 @@ def create_dataset():
     data11 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
 
     def make_arr(d_list, rnd):
-        data = da.from_array(np.stack(d_list))
+        data = da.from_array(np.stack(d_list)).astype(np.uint16)
         dims = ['channel', 'z', 'y', 'x']
         arr = xr.DataArray(data,
                            dims=dims,
@@ -140,10 +140,9 @@ def create_dataset():
                            name='image',
                            attrs={'resolution': [1, 1, 1]})
         arr = arr.expand_dims({'round': [rnd]})
-        result = arr.stack(volume=('round', 'channel')).transpose('volume', ...).astype(np.uint16)
-        result.attrs['resolution'] = [1, 1, 1]
-        result.attrs['processing'] = [{'origin': 'thin_models_test.create_dataset'}]
-        return result
+        arr.attrs['resolution'] = [1, 1, 1]
+        arr.attrs['processing'] = [{'origin': 'thin_models_test.create_dataset'}]
+        return arr
 
     rnd0 = make_arr([data00, data01], 0)
     rnd1 = make_arr([data10, data11], 1)

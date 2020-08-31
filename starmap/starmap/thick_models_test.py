@@ -112,7 +112,7 @@ def test_thick_pipeline(models, tmp_path):
 
     reg_path = (models.Register & params).fetch1('register_path')
     reg_arr = storage.read_array(reg_path)
-    assert reg_arr.shape == (4, 50, 50, 50)
+    assert reg_arr.shape == (2, 2, 50, 50, 50)
 
     # pylint: disable=no-member
     reg_viz_path = (models.Register & params).fetch1('register_viz_path')
@@ -153,9 +153,9 @@ def test_thick_pipeline(models, tmp_path):
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
 
-    assert df_nucleus.shape == (28, 3)
+    assert df_nucleus.shape == (28, 4)
     assert df_nucleus_loc.shape == (7, 5)
-    assert df_cell_body.shape == (28, 3)
+    assert df_cell_body.shape == (28, 4)
     assert df_cell_body_loc.shape == (7, 1)
 
 
@@ -174,10 +174,12 @@ def create_dataset():
         dims = ['channel', 'z', 'y', 'x']
         arr = xr.DataArray(data,
                            dims=dims,
-                           coords={'encoding': ('channel', ['DAPI', 'other'])},
+                           coords={
+                               'channel': range(2),
+                               'encoding': ('channel', ['DAPI', 'other'])
+                           },
                            name='image',
                            attrs={'resolution': [1, 1, 1]})
-        arr = arr.expand_dims({'round': [rnd]})
-        return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
+        return arr.expand_dims({'round': [rnd]})
 
     return make_arr([data00, data01], 0), make_arr([data10, data11], 1)

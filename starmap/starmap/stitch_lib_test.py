@@ -46,7 +46,7 @@ def test_single_fov(tmp_path):
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
-    assert actual.shape == (2, 55, 2048, 2048)
+    assert actual.shape == (1, 2, 55, 2048, 2048)
     check_metadata(actual)
 
 
@@ -74,7 +74,7 @@ def test_adjacent(tmp_path):
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
-    assert actual.shape == (2, 55, 4096, 4096)
+    assert actual.shape == (1, 2, 55, 4096, 4096)
     check_metadata(actual)
 
 
@@ -103,15 +103,15 @@ def test_adjacent_trim(tmp_path):
     dask.compute(task, scheduler='threads')
 
     actual = storage.read_array(processed_dir)
-    assert actual.shape == (2, 35, 4056, 3980)
+    assert actual.shape == (1, 2, 35, 4056, 3980)
     check_metadata(actual)
 
 
 TERASTITCH_TEST_CASES = [
-    (False, 0, False, (2, 55, 3973, 3964)),  # Single-channel stitching locally
-    (False, 0, True, (2, 55, 3973, 3964)),  # Single-channel stitching locally with GPU
-    (True, 0, False, (2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copies files)
-    (False, 'max', False, (2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
+    (False, 0, False, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally
+    (False, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally with GPU
+    (True, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copies files)
+    (False, 'max', True, (1, 2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
 ]
 
 
@@ -152,8 +152,8 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
 
 def check_metadata(actual):
     assert actual.name == 'image'
-    assert actual.dims == ('volume', 'z', 'y', 'x')
+    assert actual.dims == ('round', 'channel', 'z', 'y', 'x')
     assert actual.attrs['resolution'] == [1964, 301, 301]
     assert actual.attrs['processing'][0]['name'] == 'stitch'
-    np.testing.assert_equal(actual.coords['round'].values, [1, 1])
+    np.testing.assert_equal(actual.coords['round'].values, [1])
     np.testing.assert_equal(actual.coords['channel'].values, [0, 1])

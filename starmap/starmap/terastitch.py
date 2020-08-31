@@ -1,6 +1,7 @@
 """Library orchestrating StarMap terastitcher usage."""
 
 import contextlib
+import logging
 import multiprocessing
 import os
 import re
@@ -10,9 +11,10 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
-from distributed.worker import logger
 
 from starmap import command, io, io_lib, raw_data, storage, terastitcher_xml
+
+logger = logging.getLogger(__name__)
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
@@ -234,6 +236,7 @@ class Stitcher:
         resolution, _, _, dtype, _ = raw_data.ims_metadata(data_prefix)
 
         arr = tiff_round(dirname_stitched_tiff, self.chunks, dtype)
+        arr = arr[np.newaxis]  # Add round dimension
         arr = raw_data.create_xarray(arr, rnd, encoding, resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',

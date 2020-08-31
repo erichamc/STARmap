@@ -145,17 +145,27 @@ def _read_fov(filename, shape, num_channels, dtype, rnd, encoding, resolution):
     lazily loaded.
     """
     arr = da.stack([read_channel(filename, shape, chn, dtype) for chn in range(num_channels)])
+    arr = arr[np.newaxis]  # Add round dimension at start
     return create_xarray(arr, rnd, encoding, resolution)
 
 
 def create_xarray(arr, rnd, encoding, resolution):
-    assert len(encoding) == arr.shape[0], 'Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[0])
-    dims = ['channel', 'z', 'y', 'x']
-    coords = {name: range(size) for name, size in zip(dims, arr.shape)}
-    coords['encoding'] = ('channel', encoding)
-    arr = xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution}, name='image')
-    arr = arr.expand_dims({'round': [rnd]})
-    return arr.stack(volume=('round', 'channel')).transpose('volume', ...)
+    if arr.ndim != 5:
+        raise ValueError('Array should be 5-d, but has shape %s' % str(arr.shape))
+    if arr.shape[0] != 1:
+        raise ValueError('Array should have single round as first dimension, but has shape: %s' % str(arr.shape))
+    if len(encoding) != arr.shape[1]:
+        raise ValueError('Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[0]))
+    dims = ['round', 'channel', 'z', 'y', 'x']
+    coords = {
+        'round': [rnd],
+        'channel': range(arr.shape[1]),
+        'z': range(arr.shape[2]),
+        'y': range(arr.shape[3]),
+        'x': range(arr.shape[4]),
+        'encoding': ('channel', encoding)
+    }
+    return xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution}, name='image')
 
 
 def read_channel(filename, shape, channel, dtype):

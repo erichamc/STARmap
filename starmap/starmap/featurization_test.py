@@ -25,10 +25,7 @@ def img_fixture():  # pylint: disable=unused-argument
     img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
     img10 = draw_spots(shape, pos[np.array([0, 2])], size=4, noise_level=3, bitdepth=16)
     img11 = draw_spots(shape, pos[np.array([1, 3])], size=5, noise_level=3, bitdepth=16)
-
-    img0 = np.stack([img00, img01])  # Round 0
-    img1 = np.stack([img10, img11])  # Round 1
-    return np.stack([img0, img1]) + 100
+    return np.stack([[img00, img01], [img10, img11]]) + 100
 
 
 def test_extract_features(img):

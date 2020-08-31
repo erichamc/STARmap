@@ -4,24 +4,26 @@ import numpy as np
 
 def rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
-    assert data.ndim == len(depth)
-    assert set(data.dims) == set(depth.keys())
+    diff = set(depth.keys()) - set(data.dims)
+    if diff:
+        raise ValueError('Depth has keys not in dataset: %s' % str(diff))
 
     chunks_final = {}
     for dim, chunks_dim in zip(data.dims, data.chunks):
-        depth_dim = depth[dim]
-        chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
+        if dim in depth:
+            depth_dim = depth[dim]
+            chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
     return data.chunk(chunks_final)
 
 
 def da_rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
     depth = da.overlap.coerce_depth(data.ndim, depth)
-    assert data.ndim == len(depth)
     chunks_final = {}
     for dim, chunks_dim in enumerate(data.chunks):
-        depth_dim = depth[dim]
-        chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
+        if dim in depth:
+            depth_dim = depth[dim]
+            chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
     return data.rechunk(chunks_final)
 
 

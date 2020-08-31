@@ -32,12 +32,17 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
-def apply_shift_chunk_vzyx(data, shift):
-    """Apply zyx shift to vzyx data, for use within blockwise context."""
-    shift = shift.squeeze()
-    assert shift.shape == (3, )
-    assert data.ndim == 4
-    return np.stack([nd_shift(data_rnd, shift, cval=np.nan) for data_rnd in data])
+def apply_shift_chunk_rczyx(data, shift):
+    """Apply zyx shift to rczyx data, for use within blockwise context."""
+    assert shift.shape == (1, 1, 1, 1, 3)  # Expand to be a single 3-d shift chunk.
+    assert data.ndim == 5
+    assert data.shape[0] == 1  # Expand to be a single round
+
+    shift = shift.squeeze((0, 1, 2, 3))
+    data = data.squeeze(0)
+
+    result = np.stack([nd_shift(data_chn, shift, cval=np.nan) for data_chn in data])
+    return np.expand_dims(result, 0)  # Add back the squeezed out round dimension.
 
 
 def apply_shift_chunk(data, shift):

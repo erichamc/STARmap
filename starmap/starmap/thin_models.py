@@ -233,7 +233,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 params['tophat_selem'] = utils.ellipsoid(*params['tophat_selem'])
 
                 data_stitch = storage.read_array(stitch_path)
-                data_stitch = data_stitch.unstack('volume').transpose('round', 'channel', ...)
                 data_psf = storage.read_array(psf_dirname, name='psf')
                 data_preprocess = preprocess.preprocess(data_stitch, data_psf, **params)
                 tasks = [

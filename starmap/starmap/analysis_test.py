@@ -97,6 +97,13 @@ def test_stats_2d():
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
 
+COORDS = {
+    'round': range(2),
+    'channel': range(3),
+    'encoding': (('round', 'channel'), [['stain0', 'stain1', 'stain2'], ['stain3', 'stain4', 'stain5']])
+}
+
+
 def test_analyze():
     image = np.zeros((2, 3, 12))
     image[0, 0, 1:4] = (3, 4, 5)
@@ -116,11 +123,7 @@ def test_analyze():
     mask_cell_body[3:4] = 1
     mask_cell_body = xr.DataArray(mask_cell_body, dims=['z'])
 
-    dims = ['round', 'channel', 'z']
-    encoding = [f'stain{s}' for s in range(6)]
-
-    data = xr.DataArray(image, dims=dims).stack(volume=('round', 'channel'))
-    data.coords['encoding'] = ('volume', encoding)
+    data = xr.DataArray(image, dims=['round', 'channel', 'z'], coords=COORDS)
 
     results = analysis.analyze(data, mask_nucleus, mask_cell_body)
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(*results)
@@ -128,7 +131,7 @@ def test_analyze():
     data_nucleus_expected = {
         'round': [0, 0, 0, 1, 1, 1],
         'channel': [0, 1, 2, 0, 1, 2],
-        #    'encoding': encoding,
+        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
         'sum': [4., 2., 1., 6., 3., 5.],
     }
     df_nucleus_expected = pd.DataFrame(data_nucleus_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
@@ -137,7 +140,7 @@ def test_analyze():
     data_cell_body_expected = {
         'round': [0, 0, 0, 1, 1, 1],
         'channel': [0, 1, 2, 0, 1, 2],
-        #    'encoding': encoding,
+        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
         'sum': [8., 5., 4., 7., 3., 5.],
     }
     df_cell_body_expected = pd.DataFrame(data_cell_body_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
@@ -158,9 +161,7 @@ def test_analyze():
 
 def test_analyze_different_chunking():
     """Verify that analysis can handle different chunkings."""
-    dims = ['round', 'channel', 'z']
-    data = xr.DataArray(da.zeros((2, 3, 12), dtype=np.float, chunks=12), dims=dims).stack(volume=('round', 'channel'))
-    data.coords['encoding'] = ('volume', [f'stain{s}' for s in range(6)])
+    data = xr.DataArray(da.zeros((2, 3, 12), chunks=12), dims=['round', 'channel', 'z'], coords=COORDS)
 
     mask_nucleus = xr.DataArray(da.zeros(12, dtype=np.int, chunks=3), dims=['z'])
     mask_cell_body = xr.DataArray(da.zeros(12, dtype=np.int, chunks=2), dims=['z'])

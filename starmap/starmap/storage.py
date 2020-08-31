@@ -43,7 +43,7 @@ def read_stitch(paths, name='image'):
     slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
     data = [d[slices] for d in data]
-    return xr.concat(data, dim='volume')
+    return xr.concat(data, dim='round')
 
 
 def write_array_all(objs, path, overwrite=False):
@@ -53,10 +53,6 @@ def write_array_all(objs, path, overwrite=False):
 def write_array(obj, path, overwrite=False):
     obj_path = io.join(path, obj.name)
     mode = 'w' if overwrite else None
-    # TODO: When multi-indices are supported in I/O, remove this and its complement in `read_array`
-    if 'volume' in obj.dims:
-        obj = obj.reset_index('volume')
-        obj = obj.chunk({'volume': 1})  # ** See below
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
@@ -102,10 +98,6 @@ def read_array(path, name='image'):
     except ValueError as err:
         raise ValueError('Failed attempt to read data array from zarr at path: %s' % obj_path) from err
     obj = obj[name]
-    # TODO: When multi-indices are supported in I/O, remove this and its complement in `write_array`
-    if 'volume' in obj.dims:
-        with dask.config.set(scheduler='synchronous'):
-            obj = obj.set_index({'volume': ('round', 'channel')})
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084

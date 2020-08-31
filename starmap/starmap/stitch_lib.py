@@ -17,10 +17,10 @@ def stitch_round(rnd_prefix, rnd, encoding, processed_dir, algorithm, chunks, **
         del kwargs[key]
 
     if algorithm == 'single_fov':
-        chunks = {'volume': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
+        chunks = {'round': 1, 'channel': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
         return stitch_single_fov_round(rnd_prefix, rnd, encoding, processed_dir, chunks, **kwargs)
     if algorithm == 'adjacent':
-        chunks = {'volume': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
+        chunks = {'round': 1, 'channel': 1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
         return stitch_adjacent_round(rnd_prefix, rnd, encoding, processed_dir, chunks, **kwargs)
     if algorithm == 'terastitch':
         stitch_channel = kwargs['stitch_channel']

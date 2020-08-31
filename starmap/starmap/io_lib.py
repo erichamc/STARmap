@@ -2,14 +2,16 @@
 
 from io import BytesIO
 import json
+import logging
 
-from distributed.worker import logger
 import h5py
 import imageio
 import numpy as np
 import tifffile
 
 from starmap import io
+
+logger = logging.getLogger(__name__)
 
 
 def read_json(path):
