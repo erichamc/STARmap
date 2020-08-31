@@ -1,10 +1,11 @@
 #!/bin/bash
 
-# Runs pipenv lock to regenerate Pipfile.lock
+# Creates a requirements.txt file from a Pipfile.lock file.
 #
 # Uses '-r' flag to output pip requirements.txt file, but removes the
 # line "-e .", which corresponds to the editable starmap install.  Thus,
 # the requirements file specifies only the starmap dependencies, and
 # not starmap itself.
 
-pipenv lock -r | grep -v "-e ." > requirements.sh
+# Dumps lock file in requirements format.
+pipenv lock -r | grep -v "-e \." > requirements.txt
