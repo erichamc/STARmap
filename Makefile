@@ -34,7 +34,7 @@ restart:
 	@make -s stop
 	@make -s start
 
-push:
+push: build_base build_starmap
 	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_viewer
 
 clean:
