@@ -97,7 +97,7 @@ services:
       - "9325:9325"
 
   downsample:
-    image: seunglab/igneous
+    image: seunglab/igneous@sha256:b359fce8e5b3e5061d6b4800fd61cd2b9b9c8c10e2b5f87f11984d1a3ee7cdfb
     environment:
       - SQS_URL=sqs://default
       - SQS_ENDPOINT_URL=http://amazon_sqs:9324

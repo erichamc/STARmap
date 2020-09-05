@@ -18,17 +18,17 @@ spec:
       dnsPolicy: Default
       containers:
         - name: igneous
-          image: seunglab/igneous@sha256:56d5e6c92af2ba8088b213875abe63058ff985218d18f0d1f8adb00a4a9c9523
+          image: seunglab/igneous@sha256:b359fce8e5b3e5061d6b4800fd61cd2b9b9c8c10e2b5f87f11984d1a3ee7cdfb
           volumeMounts:
-          - name: secrets
-            mountPath: "/secrets"
-            readOnly: true
-          - name: tmp
-            mountPath: "/tmp"
-            readOnly: false
-          - mountPath: /dev/shm
-            name: dshm
-            readOnly: false
+            - name: secrets
+              mountPath: "/secrets"
+              readOnly: true
+            - name: tmp
+              mountPath: "/tmp"
+              readOnly: false
+            - mountPath: /dev/shm
+              name: dshm
+              readOnly: false
           imagePullPolicy: Always
           resources:
             requests:
@@ -41,7 +41,7 @@ spec:
             - name: QUEUE_TYPE
               value: aws
             - name: SQS_URL
-              value: 'https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous'
+              value: "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
             - name: LEASE_SECONDS
               value: "3600"
             - name: AWS_ACCESS_KEY_ID
@@ -55,34 +55,33 @@ spec:
                   name: aws-secrets
                   key: AWS_SECRET_ACCESS_KEY
       volumes:
-      - name: secrets
-        secret:
-          secretName: secrets
-      - name: aws-secrets
-        secret:
-          secretName: aws-secrets
-      - name: tmp
-        emptyDir: { medium: "Memory" }
-      - name: dshm
-        emptyDir:
-          medium: Memory
+        - name: secrets
+          secret:
+            secretName: secrets
+        - name: aws-secrets
+          secret:
+            secretName: aws-secrets
+        - name: tmp
+          emptyDir: { medium: "Memory" }
+        - name: dshm
+          emptyDir:
+            medium: Memory
       tolerations:
-      - key: starmap.org/role
-        value: igneous
-        operator: Equal
-        effect: NoSchedule
+        - key: starmap.org/role
+          value: igneous
+          operator: Equal
+          effect: NoSchedule
       affinity:
         nodeAffinity:
           requiredDuringSchedulingIgnoredDuringExecution:
             nodeSelectorTerms:
               - matchExpressions:
-                - key: starmap.org/node-purpose
-                  operator: In
-                  values:
-                  - igneous
+                  - key: starmap.org/node-purpose
+                    operator: In
+                    values:
+                      - igneous
 
 ---
-
 apiVersion: autoscaling/v1
 kind: HorizontalPodAutoscaler
 metadata:
