@@ -38,12 +38,12 @@ RUN conda install --yes \
     python=3.7.8 \
     python-blosc \
     cytoolz \
-    dask==2.23.0 \
-    distributed==2.23.0 \
+    dask==2.25.0 \
+    distributed==2.25.0 \
     lz4 \
     nomkl \
     numpy==1.18.5 \
-    pandas==1.1.0 \
+    pandas==1.1.1 \
     pyyaml==5.3.1 \
     tini==0.18.0 \
     jupyter-server-proxy=1.5.0 \

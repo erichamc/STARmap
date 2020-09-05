@@ -173,12 +173,12 @@ RUN conda install --yes \
     -c conda-forge \
     python-blosc \
     cytoolz \
-    dask==2.23.0 \
-    distributed==2.23.0 \
+    dask==2.25.0 \
+    distributed==2.25.0 \
     lz4 \
     nomkl \
     numpy==1.18.5 \
-    pandas==1.1.0 \
+    pandas==1.1.1 \
     pyyaml==5.3.1 \
     seaborn==0.10.1 \
     ipywidgets \
