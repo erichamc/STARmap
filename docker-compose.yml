@@ -71,7 +71,7 @@ services:
       - DJ_PASS
       - STARMAP_DB_PREFIX
       - STARMAP_VIEWER=http://localhost:8181
-      - FRONTEND_SECRET_KEY
+      - SECRET_KEY=${FRONTEND_SECRET_KEY}
     depends_on:
       - datajoint_db
 
@@ -88,7 +88,7 @@ services:
     environment:
       - MYSQL_ROOT_PASSWORD
     ports:
-      - 3306:3306
+      - "3307:3306"
 
   amazon_sqs:
     image: roribio16/alpine-sqs
@@ -101,3 +101,5 @@ services:
     environment:
       - SQS_URL=sqs://default
       - SQS_ENDPOINT_URL=http://amazon_sqs:9324
+    depends_on:
+      - amazon_sqs

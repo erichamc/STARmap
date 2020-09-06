@@ -1,4 +1,5 @@
 """Tests for thick_pipeline_test.py"""
+import os
 import pathlib
 import shutil
 import uuid
@@ -19,7 +20,7 @@ CHUNKS = (128, 512, 512)
 
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
-    prefix = 'dev_thick_' + uuid.uuid4().hex[:16]
+    prefix = os.environ['STARMAP_DB_PREFIX'] + '_test_' + uuid.uuid4().hex[:16]
     schema, models = thick_models.get_schema_and_models_from_args(prefix, tmp_path / 'processed')
     yield models
     schema.drop(force=True)
@@ -153,10 +154,10 @@ def test_thick_pipeline(models, tmp_path):
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
 
-    assert df_nucleus.shape == (28, 4)
-    assert df_nucleus_loc.shape == (7, 5)
-    assert df_cell_body.shape == (28, 4)
-    assert df_cell_body_loc.shape == (7, 1)
+    assert df_nucleus.shape == (24, 4)
+    assert df_nucleus_loc.shape == (6, 5)
+    assert df_cell_body.shape == (24, 4)
+    assert df_cell_body_loc.shape == (6, 1)
 
 
 def create_dataset():

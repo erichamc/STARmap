@@ -1,4 +1,5 @@
 """Tests for pipeline_thin.py"""
+import os
 import pathlib
 import shutil
 import uuid
@@ -19,7 +20,7 @@ CHUNKS = (128, 512, 512)
 
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
-    prefix = 'dev_thin_' + uuid.uuid4().hex[:16]
+    prefix = os.environ['STARMAP_DB_PREFIX'] + '_test_' + uuid.uuid4().hex[:16]
     schema, models = thin_models.get_schema_and_models_from_args(prefix, f'{tmp_path}/processed/')
     yield models
     schema.drop(force=True)

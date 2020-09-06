@@ -1,0 +1,34 @@
+version: "3.7"
+
+services:
+  starmap_worker:
+    image: gcr.io/starmap-251322/starmap_worker:${TAG}
+    build:
+      context: ./starmap
+      args:
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:${TAG}
+    command: ["pytest", "/starmap/starmap", "-m", "db"]
+    environment:
+      - DJ_HOST=datajoint_db
+      - DJ_USER
+      - DJ_PASS
+      - STARMAP_DB_PREFIX
+      - STARMAP_PROCESSED_DATA_PATH=/data/processed
+      - STARMAP_VIZ_DATA_PATH=/data/viz
+      - SQS_QUEUE=default
+      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
+    volumes:
+      - ${DATA_DIR}/processed:/data/processed
+      - ${DATA_DIR}/viz:/data/viz
+    device_requests:
+      - capabilities:
+          - "gpu"
+
+  datajoint_db:
+    image: datajoint/mysql:5.7
+    volumes:
+      - ${DATA_DIR}/db:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD
+    ports:
+      - "3307:3306"
