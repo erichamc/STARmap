@@ -11,6 +11,7 @@ import pytest
 from trackpy import artificial
 import xarray as xr
 
+from starmap import aws_queue
 from starmap import constants
 from starmap import storage
 from starmap import thick_models
@@ -105,7 +106,7 @@ def test_thick_pipeline(models, tmp_path):
         models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
-    # Run the pipeline.
+    models.StitchRoundViz.populate()
     models.Register.populate()
     models.DetectVolume.populate()
     models.NucleusDetect.populate()
@@ -175,6 +176,7 @@ def create_dataset():
     def make_arr(d_list, rnd):
         data = da.from_array(np.stack(d_list))
         dims = ['channel', 'z', 'y', 'x']
+        processing = [{'unittest': 'thick_models_test'}]
         arr = xr.DataArray(data,
                            dims=dims,
                            coords={
@@ -182,7 +184,10 @@ def create_dataset():
                                'encoding': ('channel', ['DAPI', 'other'])
                            },
                            name='image',
-                           attrs={'resolution': [1, 1, 1]})
+                           attrs={
+                               'resolution': [1, 1, 1],
+                               'processing': processing
+                           })
         return arr.expand_dims({'round': [rnd]})
 
     return make_arr([data00, data01], 0), make_arr([data10, data11], 1)

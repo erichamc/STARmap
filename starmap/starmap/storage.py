@@ -19,10 +19,10 @@ import dask.array as da
 import dask.dataframe as dd
 from igneous import task_creation
 import numpy as np
-import taskqueue
 import xarray as xr
 
 from starmap import io
+from starmap import aws_queue
 
 logger = logging.getLogger(__name__)
 
@@ -210,29 +210,10 @@ def _write_cloud_volume_round(arr, path, layer_type, compress=None):
 def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
-    The following environmental variable must be set:
-      SQS_QUEUE: AWS SWS Queue that hold downsampling work
-
-    If SQS queue is on AWS, the following environmental variables must be set:
-      AWS_REGION_NAME: The AWS region where the queue resides.
-      AWS_ACCESS_KEY_ID: AWS authentication key
-      AWS_SECRET_ACCESS_KEY: AWS authentication secret
-
-    If the SQS queue is custom, the following environmental variable must be set:
-      SQS_ENDPOINT_URL: The endpoint of the SQS service (not the QUEUE endpoint!)
-
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the data in the cloudvolume.
     """
-    queue = os.environ['SQS_QUEUE']
-    logger.info('Adding downsample task to %s', queue)
-    region_name = os.environ.get('SQS_REGION_NAME')  # AWS SQS
-    endpoint_url = os.environ.get('SQS_ENDPOINT_URL')  # Custom SQS
-    if endpoint_url:
-        if region_name:
-            raise ValueError('Should not set SQS_REGION_NAME if SQS_ENDPOINT_URL is set.')
-        region_name = 'us-east-1'  # Set a default underneath the hood, though one is not supposed to be set.
-    tqueue = taskqueue.TaskQueue(f'sqs://{queue}', region_name=region_name, endpoint_url=endpoint_url)
+    tqueue = aws_queue.create()
     # log2(2048/128)=4 xy downsamples
     tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
     tqueue.insert(tq_tasks)

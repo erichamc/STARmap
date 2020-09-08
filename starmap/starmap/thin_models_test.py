@@ -107,6 +107,7 @@ def test_thin_pipeline(models, tmp_path):
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
         # Run the per-round preprocessing and normalization.
+        models.StitchRoundViz.populate()
         models.PreprocessRound.populate()
         models.NormalizeRound.populate()
 
@@ -139,11 +140,15 @@ def create_dataset():
     def make_arr(d_list, rnd):
         data = da.from_array(np.stack(d_list)).astype(np.uint16)
         dims = ['channel', 'z', 'y', 'x']
+        processing = [{'unittest': 'thick_models_test'}]
         arr = xr.DataArray(data,
                            dims=dims,
                            coords={'encoding': ('channel', ['A', 'G'])},
                            name='image',
-                           attrs={'resolution': [1, 1, 1]})
+                           attrs={
+                               'resolution': [1, 1, 1],
+                               'processing': processing
+                           })
         arr = arr.expand_dims({'round': [rnd]})
         arr.attrs['resolution'] = [1, 1, 1]
         arr.attrs['processing'] = [{'origin': 'thin_models_test.create_dataset'}]
