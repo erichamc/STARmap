@@ -7,10 +7,11 @@ import dask
 import datajoint as dj
 import xarray as xr
 
+from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
 from starmap import storage
 from starmap import utils
-from starmap.models_utils import PathTableMixin
+from starmap import models_utils
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -21,15 +22,16 @@ class ThinModelsError(Exception):
 
 def get_models():
     prefix = os.environ['STARMAP_DB_PREFIX']
-    processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
-    _, models = get_schema_and_models_from_args(prefix, processing_dir)
+    _, models = get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
     return models
 
 
-def get_schema_and_models_from_args(prefix, processing_dir):
+def get_schema_and_models_from_args(prefix, dirs):
     db_name = f'{prefix}_thin'
     schema = dj.schema(db_name)
-    processing_dir = str(processing_dir)
+
+    class ThinModelMixin(models_utils.PathTableMixin):
+        _dirs = dirs
 
     class ThinModels:
         @schema
@@ -119,7 +121,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class StitchRound(dj.Computed, PathTableMixin):
+        class StitchRound(dj.Computed, ThinModelMixin):
             definition = """
             -> Stitch
             -> AcquisitionRoundPrefix
@@ -128,7 +130,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             @property
             def key_source(self):
@@ -142,7 +143,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 full_prefix = io.join(acq_path, prefix)
                 encoding_query = ThinModels.Acquisition.AcquisitionChannel & key
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
-                path = self.path('stitch_round_path', key)
+                path = self.path('stitch_round_path', key, PROCESSED)
                 key['stich_round_path'] = path
                 params = (ThinModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
@@ -152,7 +153,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class StitchRoundViz(dj.Computed, PathTableMixin):
+        class StitchRoundViz(dj.Computed, ThinModelMixin):
             definition = """
             -> StitchRound
             ---
@@ -160,11 +161,10 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             def make(self, key):
                 in_path = (ThinModels.StitchRound & key).fetch1('stitch_round_path')
-                out_path = self.path('stitch_round_viz_path', key)
+                out_path = self.path('stitch_round_viz_path', key, VIZ)
                 key['stitch_round_viz_path'] = out_path
                 data = storage.read_array(in_path)
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
@@ -200,7 +200,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class PreprocessRound(dj.Computed, PathTableMixin):
+        class PreprocessRound(dj.Computed, ThinModelMixin):
             definition = """
             -> Preprocess
             -> StitchRound
@@ -210,7 +210,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             preprocess_round_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             @property
             def key_source(self):
@@ -221,8 +220,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 stitch_path = (ThinModels.StitchRound & key).fetch1('stitch_round_path')
 
-                path = self.path('preprocess_round_path', key)
-                viz_path = self.path('preprocess_round_viz_path', key)
+                path = self.path('preprocess_round_path', key, PROCESSED)
+                viz_path = self.path('preprocess_round_viz_path', key, VIZ)
                 key['preprocess_round_path'] = path
                 key['preprocess_round_viz_path'] = viz_path
 
@@ -265,7 +264,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class NormalizeRound(dj.Computed, PathTableMixin):
+        class NormalizeRound(dj.Computed, ThinModelMixin):
             definition = """
             -> Normalize
             -> PreprocessRound
@@ -275,7 +274,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             normalize_round_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             @property
             def key_source(self):
@@ -286,8 +284,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 path_preprocess = (ThinModels.PreprocessRound & key).fetch1('preprocess_round_path')
 
-                norm_path = self.path('normalize_round_path', key)
-                viz_path = self.path('normalize_round_viz_path', key)
+                norm_path = self.path('normalize_round_path', key, PROCESSED)
+                viz_path = self.path('normalize_round_viz_path', key, VIZ)
 
                 key['normalize_round_path'] = norm_path
                 key['normalize_round_viz_path'] = viz_path
@@ -317,7 +315,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class Register(dj.Computed, PathTableMixin):
+        class Register(dj.Computed, ThinModelMixin):
             definition = """
             -> Normalize
             -> RegisterParams
@@ -327,7 +325,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             @property
             def key_source(self):
@@ -348,8 +345,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 normalize_paths = (ThinModels.NormalizeRound & key).fetch('normalize_round_path',
                                                                           order_by='acquisition_round')
 
-                reg_path = self.path('register_path', key)
-                viz_path = self.path('register_viz_path', key)
+                reg_path = self.path('register_path', key, PROCESSED)
+                viz_path = self.path('register_viz_path', key, VIZ)
 
                 key['register_path'] = reg_path
                 key['register_viz_path'] = viz_path
@@ -380,7 +377,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class Featurize(dj.Computed, PathTableMixin):
+        class Featurize(dj.Computed, ThinModelMixin):
             definition = """
             -> Register
             -> FeaturizeParams
@@ -388,7 +385,6 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             featurize_path: varchar(2048)
             featurize_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
 
             @property
             def key_source(self):
@@ -399,7 +395,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 register_path = (ThinModels.Register & key).fetch1('register_path')
 
-                featurize_path = self.path('featurize_path', key)
+                featurize_path = self.path('featurize_path', key, PROCESSED)
                 key['featurize_path'] = featurize_path
 
                 params = (ThinModels.FeaturizeParams & key).fetch1()

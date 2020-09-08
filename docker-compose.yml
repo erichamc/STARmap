@@ -16,6 +16,8 @@ services:
       args:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:${TAG}
     environment:
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-NOTSET}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-NOTSET}
       - DJ_HOST=datajoint_db
       - DJ_USER
       - DJ_PASS
@@ -23,13 +25,16 @@ services:
       - STARMAP_PROCESSED_DATA_PATH=/data/processed
       - STARMAP_VIZ_DATA_PATH=/data/viz
       - SQS_QUEUE=default
-      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
+      - SQS_ENDPOINT_URL=http://sqs:9324
     volumes:
       - ${DATA_DIR}/processed:/data/processed
       - ${DATA_DIR}/viz:/data/viz
     device_requests:
       - capabilities:
           - "gpu"
+    depends_on:
+      - datajoint_db
+      - sqs
 
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:${TAG}
@@ -38,6 +43,8 @@ services:
       args:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
     environment:
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-NOTSET}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-NOTSET}
       - JHUB_PASS
       - DJ_HOST=datajoint_db
       - DJ_USER
@@ -47,7 +54,7 @@ services:
       - STARMAP_VIZ_DATA_PATH=/data/viz
       - STARMAP_VIEWER=http://localhost:8181
       - SQS_QUEUE=default
-      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
+      - SQS_ENDPOINT_URL=http://sqs:9324
     ports:
       - 8888:8888
     volumes:
@@ -58,7 +65,7 @@ services:
           - "gpu"
     depends_on:
       - datajoint_db
-      - amazon_sqs
+      - sqs
 
   starmap_frontend:
     image: gcr.io/starmap-251322/starmap_frontend:${TAG}
@@ -90,7 +97,7 @@ services:
     ports:
       - "3307:3306"
 
-  amazon_sqs:
+  sqs:
     image: roribio16/alpine-sqs
     ports:
       - "9324:9324"
@@ -100,6 +107,6 @@ services:
     image: seunglab/igneous@sha256:b359fce8e5b3e5061d6b4800fd61cd2b9b9c8c10e2b5f87f11984d1a3ee7cdfb
     environment:
       - SQS_URL=sqs://default
-      - SQS_ENDPOINT_URL=http://amazon_sqs:9324
+      - SQS_ENDPOINT_URL=http://sqs:9324
     depends_on:
-      - amazon_sqs
+      - sqs

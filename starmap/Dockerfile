@@ -86,4 +86,4 @@ RUN pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requiremen
     && rm -rf ${HOMEDIR}/wheels
 
 COPY . /starmap/
-RUN pip install /starmap
+RUN pip install --no-deps /starmap

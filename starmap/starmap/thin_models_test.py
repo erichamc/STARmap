@@ -11,6 +11,7 @@ import pytest
 from trackpy import artificial
 import xarray as xr
 
+from starmap import constants
 from starmap import storage
 from starmap import thin_models
 
@@ -21,7 +22,8 @@ CHUNKS = (128, 512, 512)
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
     prefix = os.environ['STARMAP_DB_PREFIX'] + '_test_' + uuid.uuid4().hex[:16]
-    schema, models = thin_models.get_schema_and_models_from_args(prefix, f'{tmp_path}/processed/')
+    dirs = {constants.PROCESSED: str(tmp_path / 'processed'), constants.VIZ: str(tmp_path / 'viz')}
+    schema, models = thin_models.get_schema_and_models_from_args(prefix, dirs)
     yield models
     schema.drop(force=True)
 
@@ -112,9 +114,11 @@ def test_thin_pipeline(models, tmp_path):
     models.Register.populate()
     models.Featurize.populate()
 
-    reg_path = (models.Register & params).fetch1('register_path')
+    reg_path, reg_viz_path = (models.Register & params).fetch1('register_path', 'register_viz_path')
     reg_arr = storage.read_array(reg_path)
     assert reg_arr.shape == (2, 2, 50, 50, 50)
+    reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd=0)
+    assert reg_viz_arr.shape == (50, 50, 50, 2)
 
     featurize_path = (models.Featurize & params).fetch1('featurize_path')
     df_features = storage.read_df(featurize_path, 'features')

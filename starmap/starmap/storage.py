@@ -146,70 +146,60 @@ def write_cloud_volume(data, path, layer_type, overwrite=False):
     for rnd in np.unique(data.coords['round']):
         path_rnd = io.join(path, f'{rnd}')
         counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round_and_share(counts, path_rnd, layer_type, overwrite))
+        tasks.append(_write_cloud_volume_round_and_downsample(counts, path_rnd, layer_type, overwrite))
     return tasks
 
 
-def _write_cloud_volume_round_and_share(arr, path, layer_type, overwrite):
+def _write_cloud_volume_round_and_downsample(arr, path, layer_type, overwrite):
     # TODO: Get rid of this substitution hack
     tasks = []
 
     if layer_type == 'image':
         path_stats = io.join(path, 'stats')
-        tasks.append(write_stats(arr, path_stats, overwrite))
+        tasks.append(write_stats(arr, path_stats))
 
-    path_cv = io.join(path, 'cv')
+    if overwrite and io.exists(path):
+        io.rmtree(path, ignore_errors=False)
+
+    path_cv = io.join(path, 'viz')
+    path_cv_downsample = io.join(path, 'cv')
+    io.makedirs(path_cv)
+    io.makedirs(path_cv_downsample)
+
+    arr = arr.chunk({'channel': -1, 'z': 64, 'y': 512, 'x': 512})
 
     if io.is_local(path_cv):
-        arr = arr.chunk({'channel': -1, 'z': 16, 'y': 128, 'x': 128})
-        task_write = _write_cloud_volume_round(arr, path_cv, layer_type, overwrite, compress=False)
-        tasks.append(task_write)
-    else:
-        arr = arr.chunk({'channel': -1, 'z': 64, 'y': 512, 'x': 512})
-        # TODO: Get rid of this substitution hack
-        path_cv_processing = path_cv.replace('gs://starmap-processing/', 'gs://starmap-share/')
-        task_write = _write_cloud_volume_round(arr, path_cv_processing, layer_type, overwrite, compress=False)
-        task_transfer = transfer(path_cv_processing, path_cv, task_write, overwrite)
-        tasks.append(task_transfer)
+        path_cv = 'file://' + path_cv
+        path_cv_downsample = 'file://' + path_cv_downsample
+
+    task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
+    tasks.append(task_write)
+
+    if 'SQS_QUEUE' in os.environ:
+        task_downsample = dask.delayed(downsample_cloud_volume)(path_cv, path_cv_downsample, dep_task=task_write)
+        tasks.append(task_downsample)
+
     return tasks
 
 
-def write_stats(arr, path, overwrite):
+def write_stats(arr, path):
     if arr.dtype not in [np.uint16, np.int16]:
         raise ValueError('Not implemented for dtype %s' % arr.dtype)
     bins = list(range(65536 + 1))  # +1 for upper edge of bin
     hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-    task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), overwrite=overwrite, compute=False)
-    task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), overwrite=overwrite, compute=False)
+    task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), compute=False)
+    task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), compute=False)
     return [task_hist, task_bins]
 
 
-def transfer(src, dst, dep_task, overwrite):
-    # The underlying taskqueue library requires AWS credentials and the SQS queue to save tasks to.
-    if overwrite and io.exists(dst):
-        io.rmtree(dst, ignore_errors=False)
-    io.makedirs(dst)
-    # Note that the default is to write compressed data
-    return dask.delayed(transfer_cloud_volume)(src, dst, dep_task=dep_task)
-
-
 # compress=None means default compression of (gzip)
-def _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=None):
+def _write_cloud_volume_round(arr, path, layer_type, compress=None):
     assert arr.dims == ('channel', 'z', 'y', 'x')
-
-    if overwrite and io.exists(path):
-        io.rmtree(path, ignore_errors=False)
-    io.makedirs(path)
-
-    if io.is_local(path):
-        cv_path = 'file://' + path
-    else:
-        cv_path = path
 
     resolution = arr.attrs['resolution']
     processing = arr.attrs['processing']
     return to_cloudvolume(arr.data.T,
-                          cv_path,
+                          path,
                           resolution=np.flip(resolution),
                           layer_type=layer_type,
                           compute=False,
@@ -217,7 +207,7 @@ def _write_cloud_volume_round(arr, path, layer_type, overwrite, compress=None):
                           compress=compress)
 
 
-def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
+def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
     The following environmental variable must be set:
@@ -235,8 +225,13 @@ def transfer_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argumen
     of a dask task which is storing the data in the cloudvolume.
     """
     queue = os.environ['SQS_QUEUE']
+    logger.info('Adding downsample task to %s', queue)
     region_name = os.environ.get('SQS_REGION_NAME')  # AWS SQS
     endpoint_url = os.environ.get('SQS_ENDPOINT_URL')  # Custom SQS
+    if endpoint_url:
+        if region_name:
+            raise ValueError('Should not set SQS_REGION_NAME if SQS_ENDPOINT_URL is set.')
+        region_name = 'us-east-1'  # Set a default underneath the hood, though one is not supposed to be set.
     tqueue = taskqueue.TaskQueue(f'sqs://{queue}', region_name=region_name, endpoint_url=endpoint_url)
     # log2(2048/128)=4 xy downsamples
     tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
@@ -295,7 +290,7 @@ def to_cloudvolume(arr,
 
 
 def read_cloudvolume(path, rnd, **kwargs):
-    cloudpath = io.join(path, str(rnd), 'cv')
+    cloudpath = io.join(path, str(rnd), 'viz')
     if io.is_local(path):
         cloudpath = 'file://' + cloudpath
     return cloudvolume.CloudVolume(cloudpath, progress=False, **kwargs)

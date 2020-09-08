@@ -4,20 +4,18 @@
 
 TAG=v0.0.1
 
-build:
-	@make -s build_base
-	@make -s build_starmap
+build: build_starmap
 
 build_base:
 	@TAG=$(TAG) docker-compose build --quiet --parallel dask_gpu_worker dask_gpu_notebook
 
-build_starmap:
+build_starmap: build_base
 	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
-build_starmap_worker:
-	@TAG=$(TAG) docker-compose build --quiet starmap_worker
+build_starmap_worker: build_base
+	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker
 
-start:
+start: build
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d starmap_notebook starmap_viewer starmap_frontend downsample
 	$(info Endpoints)
 	$(info notebook: http://127.0.0.1:8888)
@@ -31,17 +29,13 @@ init_db:
 	@./init_db.sh
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
-test_db: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose -f docker-compose.test.yml up --abort-on-container-exit
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose -f docker-compose.test.yml down --volumes
-
-test_smoke: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose -f docker-compose.test.yml run starmap_worker pytest /starmap/starmap -m "not (db or bigdata or slow)"
+test: build_starmap_worker
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
 test_slow: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose -f docker-compose.test.yml run starmap_worker pytest /starmap/starmap -m "slow and not bigdata"
-
-test: test_smoke test_slow test_db
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
 stop:
 	@TAG=$(TAG) docker-compose stop

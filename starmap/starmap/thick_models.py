@@ -6,10 +6,11 @@ import os
 import dask
 import datajoint as dj
 
+from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
 from starmap import storage
 from starmap import utils
-from starmap.models_utils import PathTableMixin
+from starmap import models_utils
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -20,15 +21,16 @@ class ThickModelsError(Exception):
 
 def get_models():
     prefix = os.environ['STARMAP_DB_PREFIX']
-    processing_dir = os.environ['STARMAP_PROCESSED_DATA_PATH']
-    _, models = get_schema_and_models_from_args(prefix, processing_dir)
+    _, models = get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
     return models
 
 
-def get_schema_and_models_from_args(prefix, processing_dir):
+def get_schema_and_models_from_args(prefix, dirs):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
-    processing_dir = str(processing_dir)
+
+    class ThinModelMixin(models_utils.PathTableMixin):
+        _dirs = dirs
 
     class ThickModels:
         @schema
@@ -118,7 +120,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class StitchRound(dj.Computed, PathTableMixin):
+        class StitchRound(dj.Computed, ThinModelMixin):
             definition = """
             -> Stitch
             -> AcquisitionRoundPrefix
@@ -127,7 +129,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -142,7 +144,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 full_prefix = io.join(acq_path, prefix)
                 encoding_query = ThickModels.Acquisition.AcquisitionChannel & key
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
-                path = self.path('stitch_round_path', key)
+                path = self.path('stitch_round_path', key, PROCESSED)
                 key['stich_round_path'] = path
                 params = (ThickModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
@@ -152,7 +154,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 self.insert1(key)
 
         @schema
-        class StitchRoundViz(dj.Computed, PathTableMixin):
+        class StitchRoundViz(dj.Computed, ThinModelMixin):
             definition = """
             -> StitchRound
             ---
@@ -160,11 +162,11 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             def make(self, key):
                 in_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
-                out_path = self.path('stitch_round_viz_path', key)
+                out_path = self.path('stitch_round_viz_path', key, VIZ)
                 key['stitch_round_viz_path'] = out_path
                 data = storage.read_array(in_path)
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
@@ -183,7 +185,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class Register(dj.Computed, PathTableMixin):
+        class Register(dj.Computed, ThinModelMixin):
             definition = """
             -> Stitch
             -> RegisterParams
@@ -193,7 +195,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -211,8 +213,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                         % (key, num_acquisition_paths, num_stitch_paths))
                     return
 
-                reg_path = self.path('register_path', key)
-                viz_path = self.path('register_viz_path', key)
+                reg_path = self.path('register_path', key, PROCESSED)
+                viz_path = self.path('register_viz_path', key, VIZ)
 
                 key['register_path'] = reg_path
                 key['register_viz_path'] = viz_path
@@ -240,7 +242,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class DetectVolume(dj.Computed, PathTableMixin):
+        class DetectVolume(dj.Computed, ThinModelMixin):
             definition = """
             -> Register
             -> DetectVolumeParams
@@ -250,7 +252,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             detect_volume_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -261,8 +263,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 reg_path = (ThickModels.Register & key).fetch1('register_path')
 
-                detect_path = self.path('detect_volume_path', key)
-                viz_path = self.path('detect_volume_viz_path', key)
+                detect_path = self.path('detect_volume_path', key, PROCESSED)
+                viz_path = self.path('detect_volume_viz_path', key, VIZ)
 
                 key['detect_volume_path'] = detect_path
                 key['detect_volume_viz_path'] = viz_path
@@ -293,7 +295,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class NucleusDetect(dj.Computed, PathTableMixin):
+        class NucleusDetect(dj.Computed, ThinModelMixin):
             definition = """
             -> DetectVolume
             -> NucleusDetectParams
@@ -303,7 +305,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             nucleus_detect_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -314,8 +316,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
 
-                nuc_path = self.path('nucleus_detect_path', key)
-                viz_path = self.path('nucleus_detect_viz_path', key)
+                nuc_path = self.path('nucleus_detect_path', key, PROCESSED)
+                viz_path = self.path('nucleus_detect_viz_path', key, VIZ)
 
                 key['nucleus_detect_path'] = nuc_path
                 key['nucleus_detect_viz_path'] = viz_path
@@ -355,7 +357,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class NucleusSegment(dj.Computed, PathTableMixin):
+        class NucleusSegment(dj.Computed, ThinModelMixin):
             definition = """
             -> NucleusDetect
             -> NucleusSegmentParams
@@ -365,7 +367,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -377,8 +379,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
                 detect_path = (ThickModels.DetectVolume & key).fetch1('detect_volume_path')
 
-                nuc_path = self.path('nucleus_segment_path', key)
-                viz_path = self.path('nucleus_segment_viz_path', key)
+                nuc_path = self.path('nucleus_segment_path', key, PROCESSED)
+                viz_path = self.path('nucleus_segment_viz_path', key, VIZ)
 
                 key['nucleus_segment_path'] = nuc_path
                 key['nucleus_segment_viz_path'] = viz_path
@@ -415,7 +417,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class CellBodySegment(dj.Computed, PathTableMixin):
+        class CellBodySegment(dj.Computed, ThinModelMixin):
             definition = """
             -> NucleusSegment
             -> CellBodySegmentParams
@@ -425,7 +427,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             cell_body_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -435,8 +437,8 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 from starmap import segmentation_dilation
                 nucleus_segment_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
 
-                cb_path = self.path('cell_body_segment_path', key)
-                viz_path = self.path('cell_body_segment_viz_path', key)
+                cb_path = self.path('cell_body_segment_path', key, PROCESSED)
+                viz_path = self.path('cell_body_segment_viz_path', key, VIZ)
 
                 key['cell_body_segment_path'] = cb_path
                 key['cell_body_segment_viz_path'] = viz_path
@@ -462,7 +464,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
             """
 
         @schema
-        class Analyze(dj.Computed, PathTableMixin):
+        class Analyze(dj.Computed, ThinModelMixin):
             definition = """
             -> CellBodySegment
             -> AnalyzeParams
@@ -471,7 +473,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
 
             analyze_ts = CURRENT_TIMESTAMP : timestamp
             """
-            _dir = processing_dir
+            _dirs = dirs
 
             @property
             def key_source(self):
@@ -484,7 +486,7 @@ def get_schema_and_models_from_args(prefix, processing_dir):
                 nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
                 cb_seg_path = (ThickModels.CellBodySegment & key).fetch1('cell_body_segment_path')
 
-                path = self.path('analyze_path', key)
+                path = self.path('analyze_path', key, PROCESSED)
                 key['analyze_path'] = path
 
                 params = (ThickModels.AnalyzeParams & key).fetch1()

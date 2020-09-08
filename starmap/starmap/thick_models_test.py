@@ -11,6 +11,7 @@ import pytest
 from trackpy import artificial
 import xarray as xr
 
+from starmap import constants
 from starmap import storage
 from starmap import thick_models
 
@@ -21,7 +22,8 @@ CHUNKS = (128, 512, 512)
 @pytest.fixture(name='models')
 def fixture_models(tmp_path):
     prefix = os.environ['STARMAP_DB_PREFIX'] + '_test_' + uuid.uuid4().hex[:16]
-    schema, models = thick_models.get_schema_and_models_from_args(prefix, tmp_path / 'processed')
+    dirs = {constants.PROCESSED: str(tmp_path / 'processed'), constants.VIZ: str(tmp_path / 'viz')}
+    schema, models = thick_models.get_schema_and_models_from_args(prefix, dirs)
     yield models
     schema.drop(force=True)
 
