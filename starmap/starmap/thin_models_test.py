@@ -151,4 +151,6 @@ def create_dataset():
 
 
 def create_psf():
-    return xr.DataArray(np.zeros((2, 3, 3, 3), np.uint16), dims=['wavelength_nm', 'z', 'y', 'x'], name='psf')
+    psf = np.zeros((2, 3, 3, 3), np.uint16)
+    psf[:, 1, 1, 1] = 1
+    return xr.DataArray(psf, dims=['wavelength_nm', 'z', 'y', 'x'], name='psf')

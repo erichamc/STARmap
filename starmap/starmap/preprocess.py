@@ -90,8 +90,8 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=N
       filter_sigma: Size of the Gaussian fiter to run on post-top-hat background estimation, prior
                     to subtraction.
     """
-    chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)))
-    psf_cp = cp.asarray(psf.squeeze(axis=0))
+    chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float)
+    psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float)
 
     if tophat_selem is not None:
         chunk_to_deconv = signal_filter(chunk_cp, tophat_selem, filter_sigma)
@@ -99,7 +99,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=N
         chunk_to_deconv = chunk_cp
 
     result = deconv(chunk_to_deconv, psf_cp, deconv_iters)
-    result = result[None, None]  # Add back in the round and channel dimensions.
+    result = result[None, None].astype(chunk.dtype)  # Add back in the round and channel dimensions.
     return cp.asnumpy(result)
 
 
