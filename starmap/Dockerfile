@@ -8,16 +8,9 @@ USER root
 ENV USER_INSTALL=${NB_USER:-root}
 ENV HOMEDIR=${HOME:-/root}
 
-# TODO: Do we need to pin cublas or other cuda libaries?
-# Pin cublas libraries as mentioned in this issues, which avoids a memory error.
-#   https://github.com/tensorflow/tensorflow/issues/30602
-#   https://github.com/tensorflow/tensorflow/issues/9489#issuecomment-562394257
-
 RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
     curl \
-    libnvinfer6=6.0.1-1+cuda10.1 \
-    libnvinfer-plugin6=6.0.1-1+cuda10.1 \
     openmpi-bin \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*

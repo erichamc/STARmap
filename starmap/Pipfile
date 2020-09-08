@@ -8,8 +8,6 @@ verify_ssl = true
 [dev-packages]
 ipympl = "*"
 jupyterlab = "*"
-jupyter = "*"
-lz4 = "*"
 pyfakefs = "*"
 pylint = "*"
 pytest = "*"
@@ -17,9 +15,6 @@ pytest-env = "*"
 rope = "*"
 seaborn = "*"
 yapf = "*"
-dask-gateway = "*"
-tox = "*"
-pytest-benchmark = "*"
 napari = {extras = ["all"], version = "*"}
 
 [packages]

@@ -1,25 +1,15 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
-
 import cupy as cp
-import tensorflow as tf
+from cupyx.scipy import fft
+from cupyimg.scipy import ndimage
+import numpy as np
 import xarray as xr
-from cupyimg.scipy import ndimage as cu_ndi
-from flowdec import data as fd_data
-from flowdec import restoration as fd_restoration
 
 from starmap import utils
 
 
 class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
-
-
-# Setup the deconvolver once, as it is expensive.
-# TODO: try pad_mode='2357' as recommended in following issue.  First time trying it gave a problem:
-# "Invalid argument: Paddings must be non-negative: -4 -4"
-# https://github.com/hammerlab/flowdec/issues/29
-#ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, pad_mode='2357').initialize()
-ALGO = fd_restoration.RichardsonLucyDeconvolver(n_dims=3, start_mode='input').initialize()
 
 
 def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, tophat_selem, filter_sigma):
@@ -100,19 +90,17 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=N
       filter_sigma: Size of the Gaussian fiter to run on post-top-hat background estimation, prior
                     to subtraction.
     """
-    orig_shape = chunk.shape
-
-    chunk = chunk.squeeze(axis=(0, 1))
-    psf = psf.squeeze(axis=0)
+    chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)))
+    psf_cp = cp.asarray(psf.squeeze(axis=0))
 
     if tophat_selem is not None:
-        chunk_to_deconv = signal_filter(chunk, tophat_selem, filter_sigma)
+        chunk_to_deconv = signal_filter(chunk_cp, tophat_selem, filter_sigma)
     else:
-        chunk_to_deconv = chunk
+        chunk_to_deconv = chunk_cp
 
-    result = deconv(chunk_to_deconv, psf, deconv_iters)
-    result = result.astype(chunk.dtype)
-    return result.reshape(orig_shape)
+    result = deconv(chunk_to_deconv, psf_cp, deconv_iters)
+    result = result[None, None]  # Add back in the round and channel dimensions.
+    return cp.asnumpy(result)
 
 
 def signal_filter(chunk, tophat_selem, filter_sigma=None):
@@ -125,29 +113,64 @@ def signal_filter(chunk, tophat_selem, filter_sigma=None):
     If the structuring elements is small, it can leave jagged edges, so an optional Gaussian blur
     can be applied to the background estimate.
     """
-    data_gpu = cp.asarray(chunk)
-    tmp = cu_ndi.grey_erosion(data_gpu, footprint=tophat_selem)
-    tmp = cu_ndi.grey_dilation(tmp, footprint=tophat_selem)
+    img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
+    img = ndimage.grey_dilation(img, footprint=tophat_selem)
     if filter_sigma:
-        tmp = cu_ndi.gaussian_filter(tmp, sigma=filter_sigma)
-    cp.subtract(data_gpu, tmp, out=tmp)
-
-    # Have to convert back to numpy, as there is no way to handoff from cupy to tensorflow.
-    return cp.asnumpy(tmp)
+        img = ndimage.gaussian_filter(img, sigma=filter_sigma)
+    cp.subtract(chunk, img, out=img)
+    return img
 
 
-def deconv(image, psf, iters, gpu_memory_fraction=0.5):
-    """Run iterative Richardson-Lucy deconvolution on 3-d image and PSF.
+def deconv(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constant=True):
+    psf /= psf.sum()
 
-    Runs on GPU via Tensorflow.
-    """
-    # Setup Tensorflow so that it will not grab all available GPU memory.
-    session_config = tf.compat.v1.ConfigProto()
-    # allow_growth=True will allocate memory as needed rather than preemptively
-    # pylint: disable=no-member
-    session_config.gpu_options.allow_growth = True
-    session_config.gpu_options.per_process_gpu_memory_fraction = gpu_memory_fraction
+    target_shape = pad_pow2(data.shape)
+    data_padded = pad_around_center(data, target_shape, mode='reflect')
+    kern_padded = pad_around_center(psf, target_shape)
+    kern_padded = fft.ifftshift(kern_padded).astype(cp.complex64)
 
-    acq = fd_data.Acquisition(data=image, kernel=psf)
-    res = ALGO.run(acq, niter=iters, session_config=session_config)
-    return res.data
+    kern_fft = fft.fftn(kern_padded)
+    kern_fft_conj = cp.conj(kern_fft)
+
+    if start_constant:
+        decon = cp.full(data_padded.shape, 0.5)  # 0.5 seems arbitrary?
+    else:
+        decon = data_padded
+
+    for _ in range(iters):
+        conv1 = conv(decon, kern_fft)
+        blur1 = data_padded / conv1
+        if epsilon:
+            blur1 = cp.where(conv1 < epsilon, cp.zeros_like(data_padded), blur1)
+        conv2 = conv(blur1, kern_fft_conj)
+        decon *= conv2
+        if clip_negative:
+            decon = cp.maximum(decon, 0.)
+
+    return unpad_around_center(decon, data.shape)
+
+
+def conv(data, kernel_fft):
+    return cp.real(fft.ifftn(fft.fftn(data.astype(cp.complex64)) * kernel_fft))
+
+
+def pad_pow2(shape):
+    shape = np.array(shape, dtype=np.float)
+    bases = np.ceil(np.log2(shape)).astype(np.int)
+    return tuple(2**bases)
+
+
+def pad_around_center(arr, target_shape, mode='constant'):
+    arr_shape = np.asarray(arr.shape)
+    target_shape = np.asarray(target_shape)
+
+    lopad = (target_shape - arr_shape + 1) // 2
+    hipad = target_shape - arr_shape - lopad
+    padding = np.stack([lopad, hipad], axis=1)
+    return cp.pad(arr, padding, mode=mode)
+
+
+def unpad_around_center(arr, source_shape):
+    begin = (np.array(arr.shape) - np.asarray(source_shape) + 1) // 2
+    slices = tuple(slice(b, b + s) for b, s in zip(begin, source_shape))
+    return arr[slices]
