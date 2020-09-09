@@ -21,6 +21,9 @@ def create():
     If the SQS queue is custom, the following environmental variable must be set:
       SQS_ENDPOINT_URL: The endpoint of the SQS service (not the QUEUE endpoint!)
     """
+    if 'SQS_QUEUE' not in os.environ:
+        return None
+
     queue = os.environ['SQS_QUEUE']
     logger.info('Adding downsample task to %s', queue)
     region_name = os.environ.get('SQS_REGION_NAME')  # AWS SQS

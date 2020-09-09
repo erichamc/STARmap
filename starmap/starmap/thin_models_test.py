@@ -29,7 +29,7 @@ def fixture_models(tmp_path):
 
 
 @pytest.mark.db
-def test_thin_pipeline(models, tmp_path):
+def test_thin_pipeline(models, testqueue, tmp_path):
     acq_name = 'thinpline'
     acq_path = tmp_path / 'raw' / acq_name
     acq_path.mkdir(parents=True)
@@ -106,13 +106,19 @@ def test_thin_pipeline(models, tmp_path):
         models.StitchRound().insert1(stitch_round_key, allow_direct_insert=True)
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
-        # Run the per-round preprocessing and normalization.
-        models.StitchRoundViz.populate()
+    # Run the per-round preprocessing and normalization.
+    models.StitchRoundViz.populate()
+    testqueue.check_and_purge(2)
+    with dask.config.set(scheduler='synchronous'):
+        # Need to run preprocessing in single thread to avoid GPU issues.
         models.PreprocessRound.populate()
-        models.NormalizeRound.populate()
+    testqueue.check_and_purge(2)
+    models.NormalizeRound.populate()
+    testqueue.check_and_purge(2)
 
     # Run the full dataset registration and featurization.
     models.Register.populate()
+    testqueue.check_and_purge(2)
     models.Featurize.populate()
 
     reg_path, reg_viz_path = (models.Register & params).fetch1('register_path', 'register_viz_path')

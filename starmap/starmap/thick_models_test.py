@@ -11,7 +11,6 @@ import pytest
 from trackpy import artificial
 import xarray as xr
 
-from starmap import aws_queue
 from starmap import constants
 from starmap import storage
 from starmap import thick_models
@@ -30,7 +29,7 @@ def fixture_models(tmp_path):
 
 
 @pytest.mark.db
-def test_thick_pipeline(models, tmp_path):
+def test_thick_pipeline(models, testqueue, tmp_path):
     acq_name = 'thickpline'
     acq_path = tmp_path / 'raw' / acq_name
     acq_path.mkdir(parents=True)
@@ -107,11 +106,17 @@ def test_thick_pipeline(models, tmp_path):
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
     models.StitchRoundViz.populate()
+    testqueue.check_and_purge(2)
     models.Register.populate()
+    testqueue.check_and_purge(2)
     models.DetectVolume.populate()
+    testqueue.check_and_purge(1)
     models.NucleusDetect.populate()
+    testqueue.check_and_purge(1)
     models.NucleusSegment.populate()
+    testqueue.check_and_purge(1)
     models.CellBodySegment.populate()
+    testqueue.check_and_purge(1)
     models.Analyze.populate()
 
     reg_path = (models.Register & params).fetch1('register_path')
