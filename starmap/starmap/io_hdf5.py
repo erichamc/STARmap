@@ -46,7 +46,7 @@ def read_hdf5(filename, groups, shape, scales_xy=None):
 
 def shape_and_scale(arr, shape, scale_xy=None):
     arr = arr[:shape[0], :shape[1], :shape[2]]
-    if scale_xy:
+    if scale_xy and scale_xy != 1:
         scale = (1, scale_xy, scale_xy)
         arr = rescale_and_recrop(arr, scale)
     return arr

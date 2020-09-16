@@ -5,12 +5,10 @@ import logging
 import multiprocessing
 import os
 import re
-from starmap.io import exists
 import tempfile
 
 import dask
 import dask.array as da
-import h5py
 import numpy as np
 
 from starmap import command, io, io_lib, raw_data, storage, terastitcher_xml
@@ -28,6 +26,7 @@ def stitch_round(raw_data_prefix,
                  processed_dir,
                  chunks,
                  stitch_channel,
+                 scales_xy=None,
                  threshold=0.6,
                  num_threads=7,
                  debug=False,
@@ -51,6 +50,8 @@ def stitch_round(raw_data_prefix,
         Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
     stitch_channel : int or 'all'
         Channel to use for stitching, or 'all' to merge all available channels.
+    scales_xy: list of int
+        List of images scalings, one for each channel.  Should all be >=1.
     threshold : float between 0 and 1
         Terastitcher threshold level on the quality of the overlap calculations.  Multiple calculations are done
         per boundary, and those with threshold lower than this level are not used.
@@ -77,21 +78,22 @@ def stitch_round(raw_data_prefix,
                          (raw_data_prefix, processed_dir))
 
     if force_remote or not io.is_local(raw_data_prefix):
-        stitcher = RemoteStitcher(raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp,
-                                  overwrite, use_gpu)
+        stitcher = RemoteStitcher(raw_data_prefix, processed_dir, scales_xy, threshold, chunks, num_threads, debug,
+                                  worker_tmp, overwrite, use_gpu)
     else:
-        stitcher = LocalStitcher(raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp,
-                                 overwrite, use_gpu)
+        stitcher = LocalStitcher(raw_data_prefix, processed_dir, scales_xy, threshold, chunks, num_threads, debug,
+                                 worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch(rnd, encoding, stitch_channel)
 
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, raw_data_prefix, processed_dir, threshold, chunks, num_threads, debug, worker_tmp, overwrite,
-                 use_gpu):
+    def __init__(self, raw_data_prefix, processed_dir, scales_xy, threshold, chunks, num_threads, debug, worker_tmp,
+                 overwrite, use_gpu):
         self.raw_data_prefix = raw_data_prefix
         self.processed_dir = processed_dir
+        self.scales_xy = scales_xy
         self.threshold = threshold
         self.chunks = chunks
         self.num_threads = num_threads
@@ -126,7 +128,7 @@ class Stitcher:
         if io.exists(dirname_solve):
             io.rmtree(dirname_solve, ignore_errors=False)
         io.makedirs(dirname_solve)
-        xml_orig_fnames, tasks = raw_data.ims2tiff(data_prefix, dirname_solve)
+        xml_orig_fnames, tasks = raw_data.ims2tiff(data_prefix, dirname_solve, self.scales_xy)
         dask.compute(tasks, scheduler='processes')
 
         # Each channel is imported, and the `stitch_channel` is used to calculate the stitching
