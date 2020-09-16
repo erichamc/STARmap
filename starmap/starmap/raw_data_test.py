@@ -1,0 +1,57 @@
+"""Tests for raw_data.py module."""
+import pathlib
+
+import dask
+import numpy as np
+import tifffile
+
+from starmap import command
+from starmap import raw_data
+
+PREFIX = pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'terastitch'
+ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
+PREFIX_INPUT = str(PREFIX / 'input' / ROUND_NAME)
+
+
+def test_ims_metadata():
+    metadata = raw_data.ims_metadata(PREFIX_INPUT)
+    assert metadata == raw_data.ImsMetadata(resolution=(1964, 302, 302),
+                                            shape=(55, 2048, 2048),
+                                            num_channels=2,
+                                            dtype=np.uint16,
+                                            fov_len=2)
+
+
+def test_ims2tiff(tmp_path):
+    tasks = raw_data.ims2tiff(PREFIX_INPUT, str(tmp_path))
+    dask.compute(tasks)
+
+    actual_tiffs = {str(f.relative_to(tmp_path)) for f in tmp_path.rglob('*.tif')}
+    expected_tiffs = {
+        'CH_0/F00.tif', 'CH_0/F01.tif', 'CH_1/F00.tif', 'CH_1/F06.tif', 'CH_0/F06.tif', 'CH_1/F01.tif', 'CH_0/F07.tif',
+        'CH_1/F07.tif'
+    }
+    assert actual_tiffs == expected_tiffs
+
+    for fname in actual_tiffs:
+        data = tifffile.imread(tmp_path / fname)
+        assert data.shape == (55, 2048, 2048), fname
+
+    for chn in [0, 1]:
+        chn_path = tmp_path / f'CH_{chn}'
+        xml_in_path = chn_path / f'CH_{chn}_tiffstack.xml'
+        xml_out_path = chn_path / 'out.xml'
+        cmd_list = [
+            'terastitcher',
+            '--test',
+            '--volin_plugin=TiledXY|3Dseries',
+            f'--projin={xml_in_path}',
+            f'--projout={xml_out_path}',
+            '--imout_depth=16',
+        ]
+        command.execute(cmd_list)
+
+        actual_data = tifffile.imread(chn_path / 'test_middle_slice.tif')
+        test_file = PREFIX / 'output' / f'test_CH{chn}.tif'
+        expected_data = tifffile.imread(str(test_file))
+        np.testing.assert_equal(actual_data, expected_data)

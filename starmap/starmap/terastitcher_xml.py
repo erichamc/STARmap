@@ -4,6 +4,8 @@ from xml.etree import ElementTree
 
 import numpy as np
 
+from starmap import io
+
 
 def flip(data):
     """Alter layout from microscope-output to what terastitcher expects.
@@ -27,19 +29,34 @@ def flip(data):
     return update_fields(data, mapping)
 
 
-def extract_layout(terastitcher_xml, output_data=False):
+def extract_coords(data):
+    """Return the signed reference coordinate system and voxel dimensions."""
+    root = ElementTree.fromstring(data)
+
+    ref_sys_el = root.find('ref_sys')
+    ref_sys = [int(ref_sys_el.attrib[f'ref{k}']) for k in [1, 2, 3]]
+
+    vxl_dims_el = root.find('voxel_dims')
+    vxl_dims_dct = {k: float(vxl_dims_el.attrib[k]) for k in ['V', 'H', 'D']}
+
+    dim_map = {1: 'H', 2: 'V', 3: 'D'}
+    vxl_dims = []
+    for ref in ref_sys:
+        key = dim_map[abs(ref)]
+        vxl_dims.append(vxl_dims_dct[key])
+    return ref_sys, vxl_dims
+
+
+def extract_layout(data):
     """Return the layout of the fields as a 2d numpy matrix"""
-    root = ElementTree.fromstring(terastitcher_xml)
+    root = ElementTree.fromstring(data)
     dims = root.find('dimensions')
     ncols = int(dims.attrib['stack_columns'])
     nrows = int(dims.attrib['stack_rows'])
     nslices = int(dims.attrib['stack_slices'])
     assert nslices == -1
 
-    if output_data:
-        matrix = np.full((nrows, ncols), None, dtype=object)
-    else:
-        matrix = np.full((nrows, ncols), -1, dtype=np.int)
+    matrix = np.full((nrows, ncols), -1, dtype=np.int)
 
     stacks = root.find('STACKS')
     for stack in stacks:
@@ -47,22 +64,27 @@ def extract_layout(terastitcher_xml, output_data=False):
         field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
         col = int(stack.attrib['COL'])
         row = int(stack.attrib['ROW'])
-        if output_data:
-            abs_h = int(stack.attrib['ABS_H'])
-            abs_v = int(stack.attrib['ABS_V'])
-            data = {
-                'filename': img,
-                'x_offset': abs_h,
-                'y_offset': abs_v,
-            }
-            matrix[row, col] = data
-        else:
-            field = int(field_search.group('field'))
-            matrix[row, col] = field
+        field = int(field_search.group('field'))
+        matrix[row, col] = field
     return matrix
 
 
-def update_fields(terastitcher_xml, mapping):
+def extract_spacing(data):
+    """Return the 3-d origin of and 3-d displacment between images in a round."""
+    root = ElementTree.fromstring(data)
+
+    origin = root.find('origin')
+    origin = [origin.attrib[v] for v in ['D', 'V', 'H']]
+    origin = tuple(map(float, origin))
+
+    displacement = root.find('mechanical_displacements')
+    displacement = [0] + [displacement.attrib[v] for v in ['V', 'H']]
+    displacement = tuple(map(float, displacement))
+
+    return origin, displacement
+
+
+def update_fields(terastitcher_xml, mapping, mapvalue_is_filename=False):
     """Remap the image field names."""
     root = ElementTree.fromstring(terastitcher_xml)
     stacks = root.find('STACKS')
@@ -79,7 +101,10 @@ def update_fields(terastitcher_xml, mapping):
                 (format_len, img))
         field = int(field_str)
         new_field = mapping[field]
-        stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
+        if mapvalue_is_filename:
+            stack.attrib['IMG_REGEX'] = new_field
+        else:
+            stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
     return ElementTree.tostring(root).decode('utf-8')
 
 

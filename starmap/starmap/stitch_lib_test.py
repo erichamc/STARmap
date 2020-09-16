@@ -7,18 +7,19 @@ import pytest
 import dask
 import numpy as np
 
-from . import storage
-from . import stitch_lib
+from starmap import io
+from starmap import stitch_lib
+from starmap import storage
 
-DEBUG = False
+DEBUG = True
 CHUNKS = (128, 512, 512)
+TESTDATA = pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'terastitch' / 'input'
+ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 
 
 @pytest.mark.bigdata
 def test_none_args_ignored(tmp_path):
-    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
-    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = str(testdata / round_name)
+    raw_prefix = str(TESTDATA / ROUND_NAME)
     processed_dir = str(tmp_path / 'processed')
     stains = ['stain%i' % s for s in range(2)]
     # Extra unneeded argument (layout) should be ignored.  This used to raise an assertion.
@@ -35,10 +36,7 @@ def test_none_args_ignored(tmp_path):
 @pytest.mark.bigdata
 def test_single_fov(tmp_path):
     """Test "stitch" of a single_fov."""
-    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
-
-    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = str(testdata / round_name)
+    raw_prefix = str(TESTDATA / ROUND_NAME)
     processed_dir = str(tmp_path / 'processed')
 
     stains = ['stain%i' % s for s in range(2)]
@@ -53,10 +51,7 @@ def test_single_fov(tmp_path):
 @pytest.mark.bigdata
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
-
-    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = str(testdata / round_name)
+    raw_prefix = str(TESTDATA / ROUND_NAME)
     processed_dir = str(tmp_path / 'processed')
 
     layout = np.array([[
@@ -81,10 +76,7 @@ def test_adjacent(tmp_path):
 @pytest.mark.bigdata
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
-
-    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
-    raw_prefix = str(testdata / round_name)
+    raw_prefix = str(TESTDATA / ROUND_NAME)
     processed_dir = str(tmp_path / 'processed')
 
     layout = np.array([[
@@ -111,7 +103,6 @@ TERASTITCH_TEST_CASES = [
     (False, 0, False, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally
     (False, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally with GPU
     (True, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copies files)
-    (False, 'max', True, (1, 2, 55, 3983, 3977)),  # Stitch based on max-project. Gives slightly different final size.
 ]
 
 
@@ -123,16 +114,14 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
     """Test terastitcher processing."""
     if DEBUG:
         logging.info('Debug is on and temporary directory is %s', tmp_path)
-    round_name = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 
-    testdata = pathlib.Path(__file__).parent.absolute() / 'testdata' / 'terastitch'
     dirname_raw = tmp_path / 'raw_data'
-    shutil.copytree(testdata, dirname_raw)
-    raw_prefix = dirname_raw / round_name
+    shutil.copytree(TESTDATA, dirname_raw)
+    raw_prefix = str(dirname_raw / ROUND_NAME)
     processed_dir = str(tmp_path / 'processed')
 
     stains = ['stain%i' % s for s in range(2)]
-    result = stitch_lib.stitch_round(str(raw_prefix),
+    result = stitch_lib.stitch_round(raw_prefix,
                                      rnd=1,
                                      encoding=stains,
                                      processed_dir=processed_dir,
@@ -153,7 +142,9 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
 def check_metadata(actual):
     assert actual.name == 'image'
     assert actual.dims == ('round', 'channel', 'z', 'y', 'x')
-    assert actual.attrs['resolution'] == [1964, 301, 301]
+    # Depending on which FOV is accessed for the round, there is a tiny difference in the calculated
+    # resolution.
+    assert (actual.attrs['resolution'] == [1964, 301, 301]) or (actual.attrs['resolution'] == [1964, 302, 302])
     assert actual.attrs['processing'][0]['name'] == 'stitch'
     np.testing.assert_equal(actual.coords['round'].values, [1])
     np.testing.assert_equal(actual.coords['channel'].values, [0, 1])

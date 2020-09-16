@@ -5,6 +5,7 @@ import logging
 import multiprocessing
 import os
 import re
+from starmap.io import exists
 import tempfile
 
 import dask
@@ -121,123 +122,39 @@ class Stitcher:
         stitch_channel : int or 'all'
             Channel to use for tile cross-correlation, or 'all' to merge all available channels.
         """
-        # Remove metadata file written, possibly by earlier runs.  It may confuse Terastitcher if re-running with
-        # different parameters.
+        # Extract IMS files into TIFF stacks in `dirname_solve`
         if io.exists(dirname_solve):
             io.rmtree(dirname_solve, ignore_errors=False)
         io.makedirs(dirname_solve)
+        xml_orig_fnames, tasks = raw_data.ims2tiff(data_prefix, dirname_solve)
+        dask.compute(tasks, scheduler='processes')
 
+        # Each channel is imported, and the `stitch_channel` is used to calculate the stitching
+        # solution.  Each channel's final xml file is stored in lexographic order within
+        # `dirname_stitched_tiff`.
         if io.exists(dirname_stitched_tiff):
             io.rmtree(dirname_stitched_tiff, ignore_errors=False)
         io.makedirs(dirname_stitched_tiff)
-
-        dirname_data = io.dirname(data_prefix)
-        round_name = io.basename(data_prefix)
-
-        mdata_bin = io.join(dirname_data, 'mdata.bin')
-        if io.exists(mdata_bin):
-            io.remove(mdata_bin)
-
         fname_bat = data_prefix + '.bat'
-        alignment_params = raw_data.stitch_params(fname_bat)
+        alignment_params = raw_data.stitch_params(fname_bat)  # Search distance in each dimension.
+        for channel, xml_orig_fname in enumerate(xml_orig_fnames):
+            compute = (channel == stitch_channel)  # Only do full computation on one channel.
+            fname_channel_xml = self.initial_processing(xml_orig_fname, alignment_params, compute)
+            io.copy(fname_channel_xml, dirname_stitched_tiff)
 
-        # IMPORTANT: corrects XML file written by microscope, which has the FOV's flipped compared to what
-        # terastitcher requires.
-        fname_xml_orig = data_prefix + '.xml'
-        xml_orig = io.fopen(fname_xml_orig, 'r').read()
-
-        xml_flipped = terastitcher_xml.flip(xml_orig)
-        if stitch_channel == 'max':
-            # Each FOV is merged across channels, with new data present in dirname_solve
-            num_channels = max_project_round(data_prefix, dirname_solve)
-            xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_solve)
-            solve_channel = 0
-        else:
-            # Terastitcher will operate on original data files.
-            xml_flipped = terastitcher_xml.update_dir(xml_flipped, dirname_data)
-            solve_channel = stitch_channel
-            num_channels = None
-
-        fname_xml = write_xml(dirname_solve, round_name, xml_flipped)
-        logger.info('Running terastitcher: %s', fname_xml)
-
-        imin_channel = f'--imin_channel={solve_channel}'
-        base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
-        commands = [
-            ('import', ['--imin_plugin=IMS_HDF5', imin_channel, '--volin_plugin=TiledXY|3Dseries', '--imout_depth=16']),
-            ('displcompute',
-             ['--imin_plugin=IMS_HDF5', imin_channel, '--volin_plugin=TiledXY|3Dseries'] + alignment_params),
-            ('displproj', []),
-            ('displthres', [f'--threshold={self.threshold}']),
-            ('placetiles', []),
-        ]
-
-        prev_xml = fname_xml
-        for stage, args in commands:
-            stage_xml = fname_xml[:-4] + f'_{stage}.xml'
-
-            cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
-            env = None
-
-            if stage == 'displcompute':
-                if self.use_gpu:
-                    # Use standard command with USECUDA_X_NCC set.
-                    env = os.environ.copy()
-                    env['USECUDA_X_NCC'] = '1'
-                else:
-                    # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
-                    # Use all available CPUs
-                    num_cpus = multiprocessing.cpu_count()
-                    cmd_list = [
-                        'mpirun', '-n',
-                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher3.2.2.py'
-                    ] + cmd_list[2:]
-
-            command.execute(cmd_list, env=env)
-            prev_xml = stage_xml
-
-        depth, height, width = self.chunks
-
-        if stitch_channel == 'max':
-            xml_stitched_solve = io.fopen(prev_xml, 'r').read()
-            xml_stitched_tiff = terastitcher_xml.update_dir(xml_stitched_solve, dirname_data)
-            xml_stitched_tiff = terastitcher_xml.update_num_channels(xml_stitched_tiff, num_channels)
-            fname_xml_convert = write_xml(dirname_stitched_tiff, round_name, xml_stitched_tiff)
-        else:
-            fname_xml_convert = prev_xml
-
-        command.execute([
-            'mpirun',
-            '-n',
-            str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
-            '--allow-run-as-root',
-            'python',
-            '/usr/local/bin/paraconverter2_3_4.py',
-            '--mdata_fname=/dev/null',
-            '--sfmt=TIFF (unstitched, 3D)',
-            '--dfmt=TIFF (tiled, 4D)',
-            '--fixed_tiling',
-            f'-s={fname_xml_convert}',
-            f'-d={dirname_stitched_tiff}',
-            f'--height={height}',
-            f'--width={width}',
-            f'--depth={depth}',
-        ])
-
-        # Delete the mdata.bin -- it really can confuse future runs of terastitcher.
-        if io.exists(mdata_bin):
-            io.remove(mdata_bin)
+        # Ingest each channel's XML files and do final conversion to a stitched TIFF stack.
+        self.full_stitch(dirname_stitched_tiff, stitch_channel)
 
         # Output file format is RES<resolution>/CH_<c>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
-        tiffs = io.glob(io.join(dirname_stitched_tiff, '*', '*', '*', '*', '*.tif'))
+        tiffs = io.glob(io.join(dirname_stitched_tiff, 'RES*', 'CH_*', '*', '*_*', '*_*_*.tif'))
         if not tiffs:
             raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
-        resolution, _, _, dtype, _ = raw_data.ims_metadata(data_prefix)
-
-        arr = tiff_round(dirname_stitched_tiff, self.chunks, dtype)
+        # Convert TIFF stacks to xarray in final destination.
+        metadata = raw_data.ims_metadata(data_prefix)
+        arr = tiff_round(dirname_stitched_tiff, self.chunks, metadata.dtype)
         arr = arr[np.newaxis]  # Add round dimension
-        arr = raw_data.create_xarray(arr, rnd, encoding, resolution)
+        arr = raw_data.create_xarray(arr, rnd, encoding, metadata.resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',
             'algorithm': 'terastitch',
@@ -248,6 +165,80 @@ class Stitcher:
 
         logger.info('Writing out stitched tiff stacks to zarr array')
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
+
+    def initial_processing(self, fname_xml, alignment_params, compute):
+        logger.info('Running terastitcher: %s', fname_xml)
+
+        base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
+        commands = [('import', ['--volin_plugin=TiledXY|3Dseries', '--imout_depth=16'])]
+        if compute:
+            commands.extend([
+                ('displcompute', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries'] + alignment_params),
+                ('displproj', []),
+                ('displthres', [f'--threshold={self.threshold}']),
+                ('placetiles', []),
+            ])
+
+        prev_xml = fname_xml
+        for stage, args in commands:
+            stage_xml = fname_xml[:-4] + f'_{stage}.xml'
+
+            cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
+            env = None
+            if stage == 'displcompute':
+                if self.use_gpu:
+                    # Use standard command with USECUDA_X_NCC set.
+                    env = os.environ.copy()
+                    env['USECUDA_X_NCC'] = '1'
+                else:
+                    # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
+                    # Use all available CPUs
+                    num_cpus = multiprocessing.cpu_count()
+                    cmd_list = [
+                        'mpirun', '--use-hwthread-cpus', '-n',
+                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher3.2.2.py'
+                    ] + cmd_list[2:]
+            command.execute(cmd_list, env=env)
+            prev_xml = stage_xml
+        return prev_xml
+
+    def full_stitch(self, dirname_stitched_tiff, stitch_channel):
+        xml_glob = io.join(dirname_stitched_tiff, '*xml')
+        xml_file = list(io.glob(xml_glob))[0]  # All XML files should give equivalent results.
+        ref_sys, voxel_dims = terastitcher_xml.extract_coords(io.fopen(xml_file, 'r').read())
+
+        fname_stitch_import_xml = io.join(dirname_stitched_tiff, 'xml_import.xml')
+        command.execute([
+            'terastitcher',
+            '--import',
+            '--volin_plugin=MultiVolume',
+            f'--volin={dirname_stitched_tiff}',
+            f'--ref1={ref_sys[0]}',
+            f'--ref2={ref_sys[1]}',
+            f'--ref3={ref_sys[2]}',
+            f'--vxl1={voxel_dims[0]}',
+            f'--vxl2={voxel_dims[1]}',
+            f'--vxl3={voxel_dims[2]}',
+            f'--imin_channel={stitch_channel}',
+        ])
+
+        depth, height, width = self.chunks
+        command.execute([
+            'mpirun',
+            '-n',
+            str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
+            '--allow-run-as-root',
+            'python',
+            '/usr/local/bin/paraconverter2_3_4.py',
+            '--sfmt=TIFF (unstitched, 3D)',
+            '--dfmt=TIFF (tiled, 4D)',
+            '--fixed_tiling',
+            f'-s={fname_stitch_import_xml}',
+            f'-d={dirname_stitched_tiff}',
+            f'--height={height}',
+            f'--width={width}',
+            f'--depth={depth}',
+        ])
 
 
 class LocalStitcher(Stitcher):
@@ -284,57 +275,13 @@ class RemoteStitcher(Stitcher):
             result = self.stitch_common(data_prefix, dirname_stitched_solve, dirname_stitched_tiff, rnd, encoding,
                                         stitch_chn)
 
-            # Copy XML solution files (including intermediate results)  to remote destination.
+            # Copy XML solution files (including intermediate results) to remote destination.
             dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
-            glob_xml_solve = io.join(dirname_stitched_solve, '*.xml')
+            glob_xml_solve = io.join(dirname_stitched_solve, '*', '*.xml')
             io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             command.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
 
         return result
-
-
-def max_project_round(round_prefix, output_dir):
-    pattern = round_prefix + '_F*.ims'
-    src_files = [f for f in io.glob(pattern) if 'Fusion' not in f]
-    num_channels = None
-    for src_file in src_files:
-        dst_file = io.join(output_dir, io.basename(src_file))
-        logger.info('  Max project %s to %s', src_file, dst_file)
-        with h5py.File(src_file, 'r') as src, h5py.File(dst_file, 'w') as dst:
-            num_channels = max_project(src, dst)
-        del src
-        del dst
-    return num_channels
-
-
-def max_project(src, dst):
-    # Copy over dataset metadata
-    src.copy('DataSetInfo', dst)
-    src.copy('DataSetTimes', dst)
-
-    timepoint = 'DataSet/ResolutionLevel 0/TimePoint 0'
-
-    # Copy over image metadata
-    dst.create_group(f'{timepoint}/Channel 0')
-    for dim in ['X', 'Y', 'Z']:
-        name = f'ImageSize{dim}'
-        data = src[f'{timepoint}/Channel 0'].attrs[name]
-        dst[f'{timepoint}/Channel 0'].attrs.create(name, data)
-
-    chn = 0
-    arr_list = []
-    while True:  # Loop over channels until we get them all.
-        try:
-            arr_h5 = src[f'{timepoint}/Channel %d/Data' % chn]
-        except KeyError:
-            break
-        arr = da.from_array(arr_h5, chunks=arr_h5.shape)
-        arr_list.append(arr)
-        chn += 1
-    result = da.max(da.stack(arr_list), axis=0)
-    dataset = dst.require_dataset(f'{timepoint}/Channel 0/Data', shape=result.shape, dtype=result.dtype)
-    da.store(result, dataset, scheduler='threads')
-    return chn
 
 
 def tiff_round(dirname, chunks, dtype):
