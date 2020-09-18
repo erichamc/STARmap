@@ -12,11 +12,6 @@ import time
 from google.cloud import container
 
 
-class Pool(enum.Enum):
-    MANAGER = 0
-    DOWNSAMPLE = 1
-
-
 class DownsampleStartupError(Exception):
     """Exception raised when cluster does not start up."""
 
@@ -24,78 +19,48 @@ class DownsampleStartupError(Exception):
 def main(service_account_cred_file, project_id, zone, cluster_name, create_cluster, pools):
     """Manage the starmap clusters and node pools."""
 
-    pool_configs = []
-    if Pool.MANAGER in pools:
-        pool_configs.append(create_manager_pool())
-    if Pool.DOWNSAMPLE in pools:
-        pool_configs.append(create_downsample_pool())
+    pool_configs = [create_manager_pool() create_downsample_pool()]
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
-    if create_cluster:
-        print('Creating cluster')
-        cluster_config = {
-            'name': cluster_name,
-            'initial_cluster_version': '1.16',
-            'node_pools': pool_configs,
-            'ip_allocation_policy': {
-                'use_ip_aliases': True,
-                'create_subnetwork': True,
-            },
-        }
+    print('Creating cluster')
+    cluster_config = {
+        'name': cluster_name,
+        'initial_cluster_version': '1.16',
+        'node_pools': pool_configs,
+        'ip_allocation_policy': {
+            'use_ip_aliases': True,
+            'create_subnetwork': True,
+        },
+    }
+    client.create_cluster(cluster_config, project_id=project_id, zone=zone)
 
-        # parent=f'/projects/{project_id}/locations/{zone}'
-        client.create_cluster(cluster_config, project_id=project_id, zone=zone)
-
-        for i in range(60):
-            if i:
-                time.sleep(10)
-                print('...waiting')
-            # name=f'/projects/{project_id}/locations/{zone}/clusters/{cluster_name}'
-            cluster = client.get_cluster(project_id=project_id, zone=zone, cluster_id=cluster_name)
-            if cluster.status == container.enums.Cluster.Status.RUNNING:
-                print('...created successfully')
-                break
-        else:
-            raise DownsampleStartupError('Timed out waiting for cluster %s in state: %s' %
-                                         (cluster_name, cluster.status))
-
-        print()
-        print('Fetching credentials')
-        subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
-
-        print()
-        print('Updating release channel')
-        cmd = [
-            'gcloud', 'beta', 'container', 'clusters', 'update', '--zone', zone, cluster_name, '--release-channel',
-            'regular'
-        ]
-        subprocess.run(cmd, check=True)
-
-        print()
-        print('Done')
+    for i in range(60):
+        if i:
+            time.sleep(10)
+            print('...waiting')
+        cluster = client.get_cluster(project_id=project_id, zone=zone, cluster_id=cluster_name)
+        if cluster.status == container.enums.Cluster.Status.RUNNING:
+            print('...created successfully')
+            break
     else:
-        for pool_config in pool_configs:
-            node_pool_name = pool_config['name']
-            print('Creating node pool: %s' % node_pool_name)
-            client.create_node_pool(pool_config, project_id=project_id, zone=zone, cluster_id=cluster_name)
+        raise DownsampleStartupError('Timed out waiting for cluster %s in state: %s' %
+                                        (cluster_name, cluster.status))
 
-            for i in range(60):
-                if i:
-                    time.sleep(10)
-                    print('...waiting')
-                # name=f'/projects/{project_id}/locations/{zone}/clusters/{cluster_name}'
-                node_pool = client.get_node_pool(project_id=project_id,
-                                                 zone=zone,
-                                                 cluster_id=cluster_name,
-                                                 node_pool_id=node_pool_name)
-                if node_pool.status == container.enums.NodePool.Status.RUNNING:
-                    print('...created successfully')
-                    break
-            else:
-                raise DownsampleStartupError('Timed out waiting for node pool %s in state: %s' %
-                                             (node_pool_name, node_pool.status))
-        print('Node pools created: %s' % [p.name for p in pools])
+    print()
+    print('Fetching credentials')
+    subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
+
+    print()
+    print('Updating release channel')
+    cmd = [
+        'gcloud', 'beta', 'container', 'clusters', 'update', '--zone', zone, cluster_name, '--release-channel',
+        'regular'
+    ]
+    subprocess.run(cmd, check=True)
+
+    print()
+    print('Done')
 
 
 def create_manager_pool():
