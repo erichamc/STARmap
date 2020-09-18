@@ -40,7 +40,7 @@ DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 STARMAP_VIEWER="http://35.188.6.163"
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
-STARMAP_DASK_GATEWAY="http://34.71.86.212"  # Not static yet
+STARMAP_DASK_GATEWAY="http://34.68.164.147"  # Not static yet
 
 SQS_QUEUE="starmap-igneous"
 SQS_REGION="us-west-1"

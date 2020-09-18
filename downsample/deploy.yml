@@ -47,20 +47,20 @@ spec:
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: aws-secrets
+                  name: backend-secrets
                   key: AWS_ACCESS_KEY_ID
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: aws-secrets
+                  name: backend-secrets
                   key: AWS_SECRET_ACCESS_KEY
       volumes:
         - name: secrets
           secret:
             secretName: secrets
-        - name: aws-secrets
+        - name: backend-secrets
           secret:
-            secretName: aws-secrets
+            secretName: backend-secrets
         - name: tmp
           emptyDir: { medium: "Memory" }
         - name: dshm

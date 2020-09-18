@@ -445,7 +445,7 @@
                 "sha256:e57acb89bd55943c8d8bf813763d20b9099cc7165c0f16b707631a7654be9cad",
                 "sha256:e93acd1f603a0c1786e0841f066ae7cef014cf4750e3cd06fd03cfdf46361419"
             ],
-            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==0.29.21"
         },
         "dask": {
@@ -459,6 +459,13 @@
             ],
             "markers": "python_version >= '3.6'",
             "version": "==2.25.0"
+        },
+        "dask-gateway": {
+            "hashes": [
+                "sha256:519818f3598ddd726882c5a6bf7053941613d8517b80e8a2c28467e30d57da9b",
+                "sha256:d2bad9a0c16f6f25cdaf36fc1fb976597e681f47379143e110b1dabfb1bd6d69"
+            ],
+            "version": "==0.8.0"
         },
         "dask-image": {
             "hashes": [
@@ -536,21 +543,27 @@
         },
         "dracopy": {
             "hashes": [
-                "sha256:037be8a24e2edda0b555bda6725266d28d0bb46bbd4c19e0fc4ba316e14192fd",
-                "sha256:26316e7ebdb60c1ba749e7f58776dd5ea2f494ff44e68a8ce28258d95abd3858",
-                "sha256:4630fa221016d5e320d47f1a188b32cdf26038439f731827b2f0d42b02be3dc8",
-                "sha256:4c091237d3986777705c50b6959e7d163107e133193b6f83658c9e461081fa0e",
-                "sha256:8161865cf2d0ea617c4222b5b3b269a705a9435e0609fbe1ea921972e98d5bc5",
-                "sha256:9c39664c047032405b29e5ffd8f48fb3df9466cd5686aa4a51376d3f3e5b8f1f",
                 "sha256:a5aaf7fb6f12c6265f1e5f75487c05addaad75610138b102f2d4d1ac26ad5678",
-                "sha256:a95c46f88e1101540bc1a9a617a981ff058d612cd07edf85903e1e2a543cb4f9",
+                "sha256:f48be0616f88392de3f380aca76dcb524a1ae8f8aaaaa02dc55938fdff67efcf",
+                "sha256:8161865cf2d0ea617c4222b5b3b269a705a9435e0609fbe1ea921972e98d5bc5",
+                "sha256:7e769a0ff47cc7b307865082f0dc46ed17461ab779efb01e978d4e21ad92471d",
+                "sha256:2b698123c3c7ffd4dbe32d28b989fdf3f43ab9fce1b61d9e3e4898e55650b843",
                 "sha256:aef8d7719db7292560b6f24b0f6faad3197001c35849931b66a5045f000b59eb",
+                "sha256:037be8a24e2edda0b555bda6725266d28d0bb46bbd4c19e0fc4ba316e14192fd",
+                "sha256:6eb3e4e7f2b14689fce8668dd0655cc9152050516cc65071d54f2500ee53b548",
+                "sha256:619af554f2f7b69f1ebda9012dc60bb3e2893f3db96013412def17009e67868c",
+                "sha256:26316e7ebdb60c1ba749e7f58776dd5ea2f494ff44e68a8ce28258d95abd3858",
                 "sha256:cf5b48e314de760c062e04ee415f01dcd16c4267e326c4f286845d90286d1832",
+                "sha256:7632d91195f4ae7a4171f3eb3f7ee7d2155cd1ba17d8c2977faff7bdcfc33dc1",
                 "sha256:d2b452f31589556aecb1e38b2c1550bca833a2acc23a30a7517c944bf17323e6",
-                "sha256:e8ea494036bc46d6c69642bcc4757a69bc566b6f3d90f1865791f0ec1c785e21",
-                "sha256:f48be0616f88392de3f380aca76dcb524a1ae8f8aaaaa02dc55938fdff67efcf"
+                "sha256:9c39664c047032405b29e5ffd8f48fb3df9466cd5686aa4a51376d3f3e5b8f1f",
+                "sha256:e05df59b608060d5b0c83304aae1e88ee660032fdfd19dc139fa20672b1deef8",
+                "sha256:4c091237d3986777705c50b6959e7d163107e133193b6f83658c9e461081fa0e",
+                "sha256:a95c46f88e1101540bc1a9a617a981ff058d612cd07edf85903e1e2a543cb4f9",
+                "sha256:4630fa221016d5e320d47f1a188b32cdf26038439f731827b2f0d42b02be3dc8",
+                "sha256:e8ea494036bc46d6c69642bcc4757a69bc566b6f3d90f1865791f0ec1c785e21"
             ],
-            "markers": "sys_platform != 'win32' and python_version >= '3.0'",
+            "markers": "python_version >= '3.0' and sys_platform != 'win32'",
             "version": "==0.0.15"
         },
         "edt": {
@@ -996,7 +1009,7 @@
                 "sha256:90bb658cdbbf6d1735b6341ce708fc7024a3e14e99ffdc5783edea9f9b077f83",
                 "sha256:dc15b2969b4ce36305c51eebe62d418ac7791e9a157911d58bfb1f9ccd8e2070"
             ],
-            "markers": "python_version < '3.8' and python_version < '3.8'",
+            "markers": "python_version < '3.8'",
             "version": "==1.7.0"
         },
         "inflection": {
@@ -1050,7 +1063,7 @@
                 "sha256:b85d0567b8666149a93172712e68920734333c0ce7e89b78b3e987f71e5ed4f9",
                 "sha256:cdf6525904cc597730141d61b36f2e4b8ecc257c420fa2f4549bac2c2d0cb72f"
             ],
-            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==0.10.0"
         },
         "json5": {
@@ -1818,7 +1831,7 @@
                 "sha256:c203ec8783bf771a155b207279b9bccb8dea02d8f0c9e5f8ead507bc3246ecc1",
                 "sha256:ef9d7589ef3c200abe66653d3f1ab1033c3c419ae9b9bdb1240a85b024efc88b"
             ],
-            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==2.4.7"
         },
         "pyrsistent": {
@@ -1840,7 +1853,7 @@
                 "sha256:73ebfe9dbf22e832286dafa60473e4cd239f8592f699aa5adaf10050e6e1823c",
                 "sha256:75bb3f31ea686f1197762692a9ee6a7550b59fc6ca3a1f4b5d7e32fb98e2da2a"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==2.8.1"
         },
         "python-jsonschema-objects": {
@@ -2011,7 +2024,7 @@
                 "sha256:30639c035cdb23534cd4aa2dd52c3bf48f06e5f4a941509c8bafd8ce11080259",
                 "sha256:8b74bedcbbbaca38ff6d7491d76f2b06b3592611af620f8426e82dddb04a5ced"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==1.15.0"
         },
         "slicerator": {
@@ -2150,7 +2163,7 @@
                 "sha256:1a336d2b829be50e46b84668691e0a2719f26c97c62846298dd5ae2937e4d5cf",
                 "sha256:564d632ea2b9cb52979f7956e093e831c28d441c11751682f84c86fc46e4fd21"
             ],
-            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1'",
+            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==4.48.2"
         },
         "trackpy": {
@@ -2185,7 +2198,7 @@
                 "sha256:91056c15fa70756691db97756772bb1eb9678fa585d9184f24534b100dc60f4a",
                 "sha256:e7983572181f5e1522d9c98453462384ee92a0be7fac5f1413a1e35c56cc0461"
             ],
-            "markers": "python_version != '3.4'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4' and python_version < '4'",
             "version": "==1.25.10"
         },
         "wcwidth": {
@@ -2449,11 +2462,11 @@
         },
         "bleach": {
             "hashes": [
-                "sha256:2bce3d8fab545a6528c8fa5d9f9ae8ebc85a56da365c7f85180bfe96a35ef22f",
-                "sha256:3c4c520fdb9db59ef139915a5db79f8b51bc2a7257ea0389f30c846883430a4b"
+                "sha256:769483204d247465c0b001ead257fb86bba6944bce6fe1b6759c812cceb54e3d",
+                "sha256:f9e0205cc57b558c21bdfc11034f9d96b14c4052c25be60885d94f4277c792e0"
             ],
             "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'",
-            "version": "==3.1.5"
+            "version": "==3.2.0"
         },
         "cachey": {
             "hashes": [
@@ -2605,7 +2618,7 @@
                 "sha256:90bb658cdbbf6d1735b6341ce708fc7024a3e14e99ffdc5783edea9f9b077f83",
                 "sha256:dc15b2969b4ce36305c51eebe62d418ac7791e9a157911d58bfb1f9ccd8e2070"
             ],
-            "markers": "python_version < '3.8' and python_version < '3.8'",
+            "markers": "python_version < '3.8'",
             "version": "==1.7.0"
         },
         "iniconfig": {
@@ -2889,11 +2902,11 @@
         },
         "napari-plugin-engine": {
             "hashes": [
-                "sha256:48239476b13a21a31bb08e4fe21cb192afba717464bdce9e21ac2fbafed20e96",
-                "sha256:9979a739ebcab865097c060a5a29f83baa02e4b75277b72615444cc4d83fabf9"
+                "sha256:772631cf61cd0a0570e7e7277f90ad599303aa209e6cbeb62088e6cb2b9cd4d8",
+                "sha256:b285ec4cd428cdd95460fe5e3a16a96a22e7b703750279acca361a69593e7639"
             ],
             "markers": "python_version >= '3.6'",
-            "version": "==0.1.7"
+            "version": "==0.1.8"
         },
         "napari-svg": {
             "hashes": [
@@ -2912,11 +2925,11 @@
         },
         "nbconvert": {
             "hashes": [
-                "sha256:970122eaf3a3ddcfe4e03514b219df4be4af09e70c748faf6ba96f51a25fd09b",
-                "sha256:db94117fbac29153834447e31b30cda337d4450e46e0bdb1a36eafbbf4435156"
+                "sha256:06c64fd45d4b6424e88eb3bf7e5eb205a0fc8a4c0a69666f0b9a2262c76f59e1",
+                "sha256:d8490f40368a1324521f8e740a0e341dc40bcd6e6926da64fa64b3a8801f16a3"
             ],
             "markers": "python_version >= '3.6'",
-            "version": "==6.0.1"
+            "version": "==6.0.3"
         },
         "nbformat": {
             "hashes": [
@@ -3171,7 +3184,7 @@
                 "sha256:c203ec8783bf771a155b207279b9bccb8dea02d8f0c9e5f8ead507bc3246ecc1",
                 "sha256:ef9d7589ef3c200abe66653d3f1ab1033c3c419ae9b9bdb1240a85b024efc88b"
             ],
-            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==2.4.7"
         },
         "pyqt5": {
@@ -3237,7 +3250,7 @@
                 "sha256:73ebfe9dbf22e832286dafa60473e4cd239f8592f699aa5adaf10050e6e1823c",
                 "sha256:75bb3f31ea686f1197762692a9ee6a7550b59fc6ca3a1f4b5d7e32fb98e2da2a"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==2.8.1"
         },
         "pytz": {
@@ -3294,7 +3307,7 @@
                 "sha256:f1a25a61495b6f7bb986accc5b597a3541d9bd3ef0016f50be16dbb32025b302",
                 "sha256:fa411b1d8f371d3a49d31b0789eb6da2537dadbb2aef74a43aa99a78195c3f76"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==19.0.2"
         },
         "qtconsole": {
@@ -3368,7 +3381,7 @@
                 "sha256:30639c035cdb23534cd4aa2dd52c3bf48f06e5f4a941509c8bafd8ce11080259",
                 "sha256:8b74bedcbbbaca38ff6d7491d76f2b06b3592611af620f8426e82dddb04a5ced"
             ],
-            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'",
             "version": "==1.15.0"
         },
         "snowballstemmer": {
@@ -3517,7 +3530,7 @@
                 "sha256:fc0fea399acb12edbf8a628ba8d2312f583bdbdb3335635db062fa98cf71fca4",
                 "sha256:fe460b922ec15dd205595c9b5b99e2f056fd98ae8f9f56b888e7a17dc2b757e7"
             ],
-            "markers": "implementation_name == 'cpython' and python_version < '3.8'",
+            "markers": "python_version < '3.8' and implementation_name == 'cpython'",
             "version": "==1.4.1"
         },
         "typing-extensions": {
@@ -3538,7 +3551,7 @@
                 "sha256:91056c15fa70756691db97756772bb1eb9678fa585d9184f24534b100dc60f4a",
                 "sha256:e7983572181f5e1522d9c98453462384ee92a0be7fac5f1413a1e35c56cc0461"
             ],
-            "markers": "python_version != '3.4'",
+            "markers": "python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4' and python_version < '4'",
             "version": "==1.25.10"
         },
         "vispy": {

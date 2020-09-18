@@ -21,9 +21,9 @@ spec:
         - name: frontend
           image: gcr.io/starmap-251322/starmap_frontend:v0.0.1
           volumeMounts:
-          - name: frontend-secrets
-            mountPath: "/frontend-secrets"
-            readOnly: true
+            - name: frontend-secrets
+              mountPath: "/frontend-secrets"
+              readOnly: true
           imagePullPolicy: Always
           ports:
             - name: http
@@ -78,7 +78,7 @@ spec:
   selector:
     app: frontend
   ports:
-  - name: http
-    port: 80
-    protocol: TCP
-    targetPort: 80
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 80

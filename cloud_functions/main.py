@@ -27,7 +27,7 @@ def done_file_monitor(data, context):
     bucket = data['bucket']
     blob_name = data['name']
     filename = f'gs://{bucket}/{blob_name}'
-    print('File notification for %s' % filename)
+    print('File notification for "%s"' % filename)
 
     if not filename.endswith('.done'):
         return
