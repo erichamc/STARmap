@@ -33,9 +33,9 @@ def done_file_monitor(data, context):
         return
 
     print('Found done file')
-    prefix = filename[:-5]
+    file_prefix = filename[:-5]
 
-    json_filename = prefix + '.json'
+    json_filename = file_prefix + '.json'
     if gcs().exists(json_filename):
         print('Schema done file')
         acquisition_name = get_acquisition_name_from_schema(filename)
@@ -43,11 +43,12 @@ def done_file_monitor(data, context):
         insert_acquisition(acquisition_name, filename, db_kind)
     else:
         print('Round done file')
+        base_prefix = os.path.basename(file_prefix)
         acquisition_name, rnd = get_round_details(filename)
         # Real json_filename needs to be constructed.
         json_filename = get_json_filename_from_round_done_file(acquisition_name, filename)
         db_kind = get_acquisition_kind(json_filename)
-        insert_round(acquisition_name, rnd, prefix, db_kind)
+        insert_round(acquisition_name, rnd, base_prefix, db_kind)
 
 
 def get_acquisition_name_from_schema(done_filename):
