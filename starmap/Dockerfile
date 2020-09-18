@@ -25,10 +25,11 @@ RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
 WORKDIR /terastitcher
 RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.10-Linux.tar.gz . \
     && tar -zxvf TeraStitcher-portable-1.11.10-Linux.tar.gz \
-    && mv TeraStitcher-portable-1.11.10-Linux/terastitcher \
-    TeraStitcher-portable-1.11.10-Linux/teraconverter \
-    TeraStitcher-portable-1.11.10-Linux/mergedisplacements \
-    /usr/local/bin \
+    && mv TeraStitcher-portable-1.11.10-Linux/mergedisplacements /usr/local/bin \
+    && gsutil cp gs://starmap-prod/source_code/teratools-1.11.10_executables_szbuf-1.tar.gz . \
+    && mkdir teratools_patched \
+    && tar -zxvf teratools-1.11.10_executables_szbuf-1.tar.gz -C teratools_patched \
+    && mv teratools_patched/terastitcher teratools_patched/teraconverter /usr/local/bin \
     && gsutil cp \
     gs://starmap-prod/source_code/paraconverter2_3_4.py \
     gs://starmap-prod/source_code/parastitcher3.2.2.py \
