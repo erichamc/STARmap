@@ -54,6 +54,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
     g++ \
     libopenmpi-dev \
+    gcc python3-dev python3-setuptools \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 ENV LIBRARY_PATH /usr/local/cuda/lib64/stubs
@@ -63,6 +64,7 @@ RUN mkdir ${HOMEDIR}/wheels
 WORKDIR ${HOMEDIR}/wheels
 
 RUN pip wheel \
+    crcmod==1.7 \
     fast_upfirdn==0.4 \
     kimimaro==1.7.0 \
     mpi4py==3.0.3 \
@@ -83,6 +85,7 @@ USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
 RUN pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
+    && pip install --find-links ${HOMEDIR}/wheels crcmod==1.7 \
     && rm -rf ${HOMEDIR}/wheels
 
 COPY . /starmap/
