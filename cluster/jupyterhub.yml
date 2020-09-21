@@ -91,7 +91,7 @@ auth:
 singleuser:
   memory:
     limit: 30G
-    guarantee: 8G
+    guarantee: 30G
   cpu:
     limit: 3
     guarantee: 3
@@ -126,13 +126,13 @@ singleuser:
       description: "30 CPUs, 160GB RAM"
       kubespawner_override:
         mem_limit: 160G
-        mem_guarantee: 32G
+        mem_guarantee: 64G
         cpu_limit: 30
         cpu_guarantee: 4
     - display_name: "Large with GPU (experimental)"
       description: "30 CPUs, 160GB RAM, 2 GPUs"
       mem_limit: 160G
-      mem_guarantee: 32G
+      mem_guarantee: 64G
       cpu_limit: 30
       cpu_guarantee: 4
       kubespawner_override:

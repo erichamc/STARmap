@@ -8,6 +8,7 @@ import datajoint as dj
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
+from starmap import raw_data
 from starmap import storage
 from starmap import utils
 from starmap import models_utils
@@ -29,7 +30,7 @@ def get_schema_and_models_from_args(prefix, dirs):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
 
-    class ThinModelMixin(models_utils.PathTableMixin):
+    class ThickModelMixin(models_utils.PathTableMixin):
         _dirs = dirs
 
     class ThickModels:
@@ -76,17 +77,73 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
-            # NOTE: Same key as Acquisition.AcquisitionRound, but not a ForeignKey which would be
-            #       "-> Acquisition.AcquisitionRound".  When setting up a dataset outside a normal
-            #       pipeline, it is possible for a round done file to appear before an acquisition
-            #       done file, so table might be populated prior to AcquisitionDoneFile/Acquisition.
             definition = """
-            acquisition_name: varchar(32)
-            acquisition_round: int
+            -> Acquisition.AcquisitionRound
             ---
             acquisition_round_prefix: varchar(2048)
+            acquisition_round_stitch_params: blob
+            acquisition_round_metadata: blob
             acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            def add_round(self, acquisition_name, rnd, round_prefix):
+                from starmap import pipeline_utils
+                pipeline_utils.add_acquisition_round(ThickModels, acquisition_name, rnd, round_prefix)
+
+        @schema
+        class TiffStackParams(dj.Manual):
+            definition = """
+            tiff_stack_params_name: varchar(32)
+            ---
+            scales_xy = NULL : blob
+            """
+
+        @schema
+        class TiffStack(dj.Computed):
+            definition = """
+            -> Acquisition
+            -> TiffStackParams
+            ---
+            tiff_stack_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
+        class TiffStackRound(dj.Computed, ThickModelMixin):
+            definition = """
+            -> TiffStack
+            -> AcquisitionRoundPrefix
+            ---
+            tiff_stack_round_path: varchar(2048)
+
+            tiff_stack_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.TiffStack * ThickModels.AcquisitionRoundPrefix)
+
+            def make(self, key):
+                acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
+
+                arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
+                round_prefix = arp['acquisition_round_prefix']
+
+                full_prefix = io.join(acq_path, round_prefix)
+
+                metadata = raw_data.ImsMetadata(*arp['acquisition_round_metadata'])
+
+                path = self.path('tiff_stack_round_path', key, PROCESSED)
+                tasks = raw_data.ims2tiff(full_prefix, metadata, path)
+                dask.compute(tasks)
+                key['tiff_stack_round_path'] = path
+                self.insert1(key)
 
         @schema
         class StitchParams(dj.Manual):
@@ -106,7 +163,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Stitch(dj.Computed):
             definition = """
-            -> Acquisition
+            -> TiffStack
             -> StitchParams
             ---
             stitch_ts = CURRENT_TIMESTAMP : timestamp
@@ -120,10 +177,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class StitchRound(dj.Computed, ThinModelMixin):
+        class StitchRound(dj.Computed, ThickModelMixin):
             definition = """
             -> Stitch
-            -> AcquisitionRoundPrefix
+            -> TiffStackRound
             ---
             stitch_round_path: varchar(2048)
 
@@ -133,28 +190,41 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Stitch * ThickModels.AcquisitionRoundPrefix)
+                return super().key_source & (ThickModels.Stitch * ThickModels.TiffStackRound)
 
             def make(self, key):
                 from starmap import stitch_lib
 
-                acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
-                prefix_query = ThickModels.AcquisitionRoundPrefix & key
-                prefix = prefix_query.fetch1('acquisition_round_prefix')
-                full_prefix = io.join(acq_path, prefix)
+                rnd = key['acquisition_round']
+
+                tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
+
+                arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
+                stitch_params = arp['acquisition_round_stitch_params']
+                metadata = raw_data.ImsMetadata(*arp['acquisition_round_metadata'])
+
                 encoding_query = ThickModels.Acquisition.AcquisitionChannel & key
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
+
                 path = self.path('stitch_round_path', key, PROCESSED)
-                key['stich_round_path'] = path
+                key['stitch_round_path'] = path
+
                 params = (ThickModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
-                rnd = key['acquisition_round']
-                tasks = stitch_lib.stitch_round(full_prefix, rnd, encoding, path, overwrite=True, **params)
+
+                tasks = stitch_lib.stitch_round(tiff_path,
+                                                metadata,
+                                                rnd,
+                                                encoding,
+                                                path,
+                                                stitch_params=stitch_params,
+                                                overwrite=True,
+                                                **params)
                 dask.compute(tasks)
                 self.insert1(key)
 
         @schema
-        class StitchRoundViz(dj.Computed, ThinModelMixin):
+        class StitchRoundViz(dj.Computed, ThickModelMixin):
             definition = """
             -> StitchRound
             ---
@@ -185,7 +255,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Register(dj.Computed, ThinModelMixin):
+        class Register(dj.Computed, ThickModelMixin):
             definition = """
             -> Stitch
             -> RegisterParams
@@ -242,7 +312,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class DetectVolume(dj.Computed, ThinModelMixin):
+        class DetectVolume(dj.Computed, ThickModelMixin):
             definition = """
             -> Register
             -> DetectVolumeParams
@@ -295,7 +365,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class NucleusDetect(dj.Computed, ThinModelMixin):
+        class NucleusDetect(dj.Computed, ThickModelMixin):
             definition = """
             -> DetectVolume
             -> NucleusDetectParams
@@ -357,7 +427,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class NucleusSegment(dj.Computed, ThinModelMixin):
+        class NucleusSegment(dj.Computed, ThickModelMixin):
             definition = """
             -> NucleusDetect
             -> NucleusSegmentParams
@@ -417,7 +487,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class CellBodySegment(dj.Computed, ThinModelMixin):
+        class CellBodySegment(dj.Computed, ThickModelMixin):
             definition = """
             -> NucleusSegment
             -> CellBodySegmentParams
@@ -464,7 +534,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Analyze(dj.Computed, ThinModelMixin):
+        class Analyze(dj.Computed, ThickModelMixin):
             definition = """
             -> CellBodySegment
             -> AnalyzeParams
@@ -504,6 +574,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Params(dj.Manual):
             definition = """
+            -> TiffStackParams
             -> StitchParams
             -> RegisterParams
             -> DetectVolumeParams

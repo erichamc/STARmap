@@ -21,8 +21,8 @@ def create_cluster(num_workers, kind=None, worker_options=None):
 
     if kind:
         cluster_options = {
-            'cpu': dict(worker_cores=4, reserved_cores=3.6, worker_memory=20),
-            'cpu-2': dict(worker_cores=4, reserved_cores=3.6, worker_memory=45),
+            'cpu': dict(worker_cores=4, reserved_cores=3.2, worker_memory=20),
+            'cpu-2': dict(worker_cores=4, reserved_cores=3.2, worker_memory=45),
             'gpu': dict(worker_cores=1, reserved_cores=7, worker_memory=40, num_gpus=1),
             'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
         }

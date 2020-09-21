@@ -7,15 +7,13 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
-import tifffile
 import xarray as xr
 
 from starmap import barcode
 from starmap import io
 from starmap import io_hdf5
+from starmap import io_lib
 from starmap import terastitcher_xml
-
-ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
 
 ImsMetadata = collections.namedtuple('ImsMetadata', ['resolution', 'shape', 'num_channels', 'dtype', 'fov_len'])
 
@@ -72,7 +70,24 @@ def extract_spacing(round_prefix):
     return terastitcher_xml.extract_spacing(data)
 
 
-def read_round_adjacent(round_prefix, rnd, encoding, layout=None, trim=None):
+def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, layout, trim=None):
+    trim_sel = {}
+    if trim:
+        for dim, val in trim.items():
+            trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
+
+    def read_one(fov):
+        data = read_fov_tiff(tiff_path, fov, metadata, rnd, encoding)
+        if trim_sel:
+            data = data[trim_sel]
+        return data
+
+    # TODO: Avoid going from xarray to dask array here.
+    arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
+    return create_xarray(arr, rnd, encoding, metadata.resolution)
+
+
+def read_round_adjacent(round_prefix, rnd, encoding, layout, trim=None):
     """Read IMS files for a single round, returning data and metadata.
 
     Parameters
@@ -115,11 +130,12 @@ def read_round_adjacent(round_prefix, rnd, encoding, layout=None, trim=None):
             data = data[trim_sel]
         return data
 
+    # TODO: Avoid going from xarray to dask array here.
     arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
     return create_xarray(arr, rnd, encoding, metadata.resolution)
 
 
-def ims2tiff(round_prefix, directory, scales_xy=None):
+def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
     """Convert a round of IMS files to a TIFF stack, with optional XY rescaling.
 
     Returns
@@ -130,25 +146,24 @@ def ims2tiff(round_prefix, directory, scales_xy=None):
         Each task writes one channel from the IMS file to a 3d TIFF
     """
     tasks = []
-    metadata = ims_metadata(round_prefix)
     layout = extract_layout(round_prefix)
 
     mapping = collections.defaultdict(dict)
     for z_slice in layout:
         for y_slice in z_slice:
             for fov in y_slice:
-                arr = read_fov_raw(round_prefix, fov, metadata, scales_xy)
-                for channel, arr_chn in enumerate(arr):
+                for channel in range(metadata.num_channels):
+                    scale_xy = scales_xy[channel] if scales_xy else None
+                    arr_chn = read_fov_channel(round_prefix, fov, metadata, channel, scale_xy)
                     fov_str = str(fov).zfill(metadata.fov_len)
                     basename = f'F{fov_str}.tif'
                     mapping[channel][fov] = basename
                     fname = io.join(directory, f'CH_{channel}', basename)
                     io.makedirs(io.dirname(fname), exist_ok=True)
-                    task = dask.delayed(tifffile.imwrite)(fname, arr_chn)
+                    task = dask.delayed(io_lib.write_tiff)(fname, arr_chn, compress=1)
                     tasks.append(task)
 
     xml_ims = io.fopen(round_prefix + '.xml', 'r').read()
-    xml_fnames = []
     for channel in range(metadata.num_channels):
         # Update the original IMS XML from the scope to point to single-channel
         # TIFF stacks, with the orientation flipped (due to some mismatch between
@@ -157,10 +172,26 @@ def ims2tiff(round_prefix, directory, scales_xy=None):
         xml_channel = terastitcher_xml.update_dir(xml_channel, io.join(directory, f'CH_{channel}'))
         xml_channel = terastitcher_xml.update_num_channels(xml_channel, 1)
         xml_tiff = terastitcher_xml.update_fields(xml_channel, mapping[channel], mapvalue_is_filename=True)
-        xml_fname = io.join(directory, f'CH_{channel}', f'CH_{channel}_tiffstack.xml')
-        xml_fnames.append(xml_fname)
+        xml_fname = io.join(directory, f'CH_{channel}', f'CH_{channel}.xml')
         io.fopen(xml_fname, 'w').write(xml_tiff)
-    return xml_fnames, tasks
+
+    return tasks
+
+
+def read_fov_tiff(tiff_path, fov, metadata, rnd, encoding):
+    arr = da.stack([read_fov_channel_tiff(tiff_path, fov, metadata, chn) for chn in range(metadata.num_channels)])
+    arr = arr[np.newaxis]  # Add round dimension
+    return create_xarray(arr, rnd, encoding, metadata.resolution)
+
+
+def read_fov_channel_tiff(tiff_path, fov, metadata, channel):
+    if metadata.fov_len == 0:
+        fov_str = ''
+    else:
+        fov_str = 'F' + str(fov).zfill(metadata.fov_len)
+    filename = io.join(tiff_path, f'CH_{channel}', f'{fov_str}.tif')
+    delayed = dask.delayed(io_lib.read_tiff)(filename)
+    return da.from_delayed(delayed, shape=metadata.shape, dtype=metadata.dtype)
 
 
 def read_fov(round_prefix, rnd, encoding, fov):
@@ -179,21 +210,20 @@ def _read_fov(round_prefix, rnd, encoding, fov, metadata):
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
-    arr = read_fov_raw(round_prefix, fov, metadata)
-    arr = arr[np.newaxis]  # Add round dimension at start
+    arr = da.stack([read_fov_channel(round_prefix, fov, metadata, chn) for chn in range(metadata.num_channels)])
+    arr = arr[np.newaxis]  # Add round dimension
     return create_xarray(arr, rnd, encoding, metadata.resolution)
 
 
-def read_fov_raw(round_prefix, fov, metadata, scales_xy=None):
+def read_fov_channel(round_prefix, fov, metadata, channel, scales_xy=None):
     if metadata.fov_len == 0:
         fov_str = ''
     else:
         fov_str = '_F' + str(fov).zfill(metadata.fov_len)
     filename = f'{round_prefix}{fov_str}.ims'
-    groups = [f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {chn}/Data' for chn in range(metadata.num_channels)]
-    delayed = dask.delayed(io_hdf5.read_hdf5)(filename, groups, metadata.shape, scales_xy)
-    full_shape = (metadata.num_channels, ) + tuple(metadata.shape)
-    return da.from_delayed(delayed, shape=full_shape, dtype=metadata.dtype)
+    group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
+    delayed = dask.delayed(io_hdf5.read_hdf5)(filename, group, metadata.shape, scales_xy)
+    return da.from_delayed(delayed, shape=metadata.shape, dtype=metadata.dtype)
 
 
 def create_xarray(arr, rnd, encoding, resolution):
@@ -202,7 +232,7 @@ def create_xarray(arr, rnd, encoding, resolution):
     if arr.shape[0] != 1:
         raise ValueError('Array should have single round as first dimension, but has shape: %s' % str(arr.shape))
     if len(encoding) != arr.shape[1]:
-        raise ValueError('Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[0]))
+        raise ValueError('Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[1]))
     dims = ['round', 'channel', 'z', 'y', 'x']
     coords = {
         'round': [rnd],
@@ -250,15 +280,18 @@ def ims_metadata(prefix):
             return ImsMetadata(resolution=tuple(resolution),
                                shape=tuple(shape),
                                num_channels=num_channels,
-                               dtype=dtype,
+                               dtype=dtype.str,
                                fov_len=fov_len)
 
 
-def stitch_params(fname):
+ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
+
+
+def stitch_params(round_prefix):
     """Parses the BAT file produced by the microscope to find the expected stitching overlap in pixels."""
-    with io.fopen(fname, 'r') as bat_file:
+    with io.fopen(round_prefix + '.bat', 'r') as bat_file:
         for line in bat_file:
             match = ALIGN_PARAMS_RE.search(line)
             if match:
                 return list(match.groups())
-    raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % fname)
+    raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % round_prefix)

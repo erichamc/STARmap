@@ -16,6 +16,7 @@ from starmap import storage
 from starmap import thin_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 CHUNKS = (128, 512, 512)
 
 
@@ -29,7 +30,7 @@ def fixture_models(tmp_path):
 
 
 @pytest.mark.db
-def test_thin_pipeline(models, testqueue, tmp_path):
+def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     acq_name = 'thinpline'
     acq_path = tmp_path / 'raw' / acq_name
     acq_path.mkdir(parents=True)
@@ -46,6 +47,7 @@ def test_thin_pipeline(models, testqueue, tmp_path):
     models.Acquisition.populate()
 
     # Set parameters for each pipeline stage
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
     models.PreprocessParams.insert1(
         dict(deconv_psf_dirname=psf_path,
@@ -72,6 +74,7 @@ def test_thin_pipeline(models, testqueue, tmp_path):
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
+        'tiff_stack_params_name': 'no_correction',
         'stitch_params_name': 'adjacent',
         'preprocess_params_name': 'test_psf',
         'normalize_params_name': 'r0',
@@ -89,16 +92,26 @@ def test_thin_pipeline(models, testqueue, tmp_path):
     dask.compute(storage.write_array(data_psf, psf_path))
 
     # Populate the expected per-round processings.
+    models.TiffStack().populate()
     models.Stitch.populate()
     models.Preprocess.populate()
     models.Normalize.populate()
 
-    stitch = dict(acquisition_name=acq_name, stitch_params_name='adjacent')
+    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no_correction')
+    stitch = {**tiff_stack, 'stitch_params_name': 'adjacent'}
+
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
         # Acquisition round inserted.
         rnd = acq_round['acquisition_round']
-        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': str(prefixes[rnd])})
+        models.AcquisitionRoundPrefix.insert1({
+            **acq_round, 'acquisition_round_prefix': str(prefixes[rnd]),
+            'acquisition_round_stitch_params': [],
+            'acquisition_round_metadata': 0
+        })
+
+        tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
+        models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
         # Stitch is fake data from above.
         stitch_path = str(tmp_path / 'stitch' / str(rnd))
@@ -169,3 +182,73 @@ def create_psf():
     psf = np.zeros((2, 3, 3, 3), np.uint16)
     psf[:, 1, 1, 1] = 1
     return xr.DataArray(psf, dims=['wavelength_nm', 'z', 'y', 'x'], name='psf')
+
+
+@pytest.mark.db
+@pytest.mark.bigdata
+@pytest.mark.slow
+def test_thin_pipeline_stitch(models, testqueue, tmp_path):
+
+    psf_path = str(tmp_path / 'test_psf')
+
+    # Insert a set of desired processing parameters
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
+    models.StitchParams().insert1(
+        dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
+    models.PreprocessParams.insert1(
+        dict(deconv_psf_dirname=psf_path,
+             deconv_depth_psf_multiplier=2,
+             deconv_iters=20,
+             tophat_selem=(3, 5, 5),
+             filter_sigma=(1, 1, 1),
+             preprocess_params_name='test_psf'))
+    models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
+    models.RegisterParams.insert1(
+        dict(register_params_name='r0-c0-d4',
+             register_round_base=0,
+             register_channel_base=0,
+             register_depth=(0, 10, 10),
+             register_upsample_factor=1))
+    models.FeaturizeParams.insert1(
+        dict(featurize_params_name='r0-3/5/5',
+             featurize_round_base=0,
+             featurize_depth=(0, 10, 10),
+             featurize_minmass=100,
+             featurize_diameter=(3, 5, 5),
+             featurize_separation=(3, 5, 5),
+             featurize_crop=[1, 3, 3]))
+
+    params = {
+        'tiff_stack_params_name': 'no_correction',
+        'stitch_params_name': 'tstitch',
+        'preprocess_params_name': 'test_psf',
+        'normalize_params_name': 'r0',
+        'register_params_name': 'r0-c0-d4',
+        'featurize_params_name': 'r0-3/5/5',
+    }
+    models.Params.insert1(params)
+
+    # Insert the acquisition done file.
+    acq_name = 'testacq'
+    prefix = 'testacq_round0_2020-02-03_14.16.23'
+    done_file = TESTDATA_BIG / acq_name / (prefix + '.done')
+
+    models.AcquisitionDoneFile().insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
+    models.Acquisition().populate()
+    models.AcquisitionRoundPrefix().add_round(acq_name, 0, prefix)
+
+    # Indicate that the acquisition should be processed with the parameters above.
+    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+
+    models.TiffStack().populate()
+    models.TiffStackRound().populate()
+
+    models.Stitch().populate()
+    models.StitchRound().populate()
+
+    stitch_path = (models.StitchRound & params).fetch1('stitch_round_path')
+    stitch_arr = storage.read_array(stitch_path)
+    assert stitch_arr.shape == (1, 2, 55, 3973, 3964)
+
+    models.StitchRoundViz().populate()
+    testqueue.check_and_purge(2)
