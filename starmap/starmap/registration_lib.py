@@ -12,6 +12,43 @@ class RegistrationError(Exception):
     """Error during registration of data rounds to each other."""
 
 
+# def register_two_pass(data,
+#                       round_base,
+#                       stain_base,
+#                       z_slice,
+#                       chunks0,
+#                       chunks1,
+#                       depth0,
+#                       depth1,
+#                       smooth_factor=None,
+#                       upsample_factor=1):
+#     """Register using an approximate 1st pass on a thin z-slice, followed by a detailed 2nd pass on the full dataset."""
+#     if chunks0[0] != -1 or chunks1[0] != -1:
+#         raise ValueError('Registration not configured for using >1 z-chunks: 1st pass = %s, 2nd pass = %s' %
+#                          (chunks0, chunks1))
+
+#     data = data.chunk({'z': chunks0[0], 'y': chunks0[1], 'x': chunks0[2]})
+#     data_init, so_init, ss_init = register(data,
+#                                            round_base,
+#                                            stain_base,
+#                                            depth0,
+#                                            smooth_factor,
+#                                            upsample_factor=1,
+#                                            z_slice=z_slice)
+
+#     data_init = data_init.fillna(100)
+
+#     data_init = data_init.chunk({'z': chunks1[0], 'y': chunks1[1], 'x': chunks1[2]})
+#     data_reg, so_final, ss_final = register(data_init, round_base, stain_base, depth1, smooth_factor, upsample_factor)
+
+#     so_init.name = 'shifts_orig_init'
+#     so_final.name = 'shifts_orig_final'
+#     ss_init.name = 'shifts_smoot_init'
+#     ss_final.name = 'shifts_smooth_final'
+
+#     return [data_init, data_reg], [so_init, so_final], [ss_init, ss_final]
+
+
 def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 

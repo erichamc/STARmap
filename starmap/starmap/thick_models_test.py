@@ -1,5 +1,4 @@
 """Tests for thick_pipeline_test.py"""
-import logging
 import os
 import pathlib
 import shutil
@@ -17,7 +16,7 @@ from starmap import storage
 from starmap import thick_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
-TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
+TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big' / 'models_test'
 CHUNKS = (128, 512, 512)
 
 
@@ -47,47 +46,48 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Acquisition.populate()
 
     # Set parameters for each pipeline stage
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
     models.RegisterParams.insert1(
         dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1,
              depth=(0, 4, 4)))
-    models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
-    models.NucleusDetectParams.insert1(
-        dict(nucleus_detect_params_name='baseline',
-             filter_size=1,
-             gaussian_sigma=None,
-             clip_sigma=(4, 4),
-             hysteresis_sigma=(1, 3),
-             fill_volume=8,
-             depth=(1, 1, 1)))
     models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='cellpose',
-             nucleus_segment_algorithm='cellpose',
+        dict(nucleus_segment_params_name='cellpose-50',
+             nucleus_round_base=0,
+             nucleus_stain_base='DAPI',
              model_type='cyto',
-             depth=0,
+             diameter=50,
+             depth=(0, 0, 0),
              gpu=1,
              net_avg=0,
              tile=0,
-             model_dir='/tmp',
              cellprob_threshold=0))
-    models.CellBodySegmentParams.insert1(
-        dict(cell_body_segment_params_name='baseline', footprint=(1, 1, 1), iterations=2))
+    # TODO: Get a test set with RNA stain.
+    models.CellSegmentParams.insert1(
+        dict(cell_segment_params_name='cellpose-50',
+             cell_round_base=0,
+             cell_stain_base='DAPI',
+             model_type='cyto',
+             diameter=50,
+             depth=(0, 0, 0),
+             gpu=1,
+             net_avg=0,
+             tile=0,
+             cellprob_threshold=0))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
-        'tiff_stack_params_name': 'no_correction',
+        'params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'adjacent',
         'register_params_name': 'r0-DAPI-up1-d4',
-        'detect_volume_params_name': 'r0-DAPI',
-        'nucleus_detect_params_name': 'baseline',
-        'nucleus_segment_params_name': 'cellpose',
-        'cell_body_segment_params_name': 'baseline',
+        'nucleus_segment_params_name': 'cellpose-50',
+        'cell_segment_params_name': 'cellpose-50',
         'analyze_params_name': 'none',
     }
     models.Params.insert1(params)
-    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
 
     # Create the fake data.
     data_stitch = create_dataset()
@@ -96,7 +96,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.TiffStack().populate()
     models.Stitch.populate()
 
-    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no_correction')
+    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
     stitch = {**tiff_stack, 'stitch_params_name': 'adjacent'}
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
@@ -122,13 +122,9 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     testqueue.check_and_purge(2)
     models.Register.populate()
     testqueue.check_and_purge(2)
-    models.DetectVolume.populate()
-    testqueue.check_and_purge(1)
-    models.NucleusDetect.populate()
-    testqueue.check_and_purge(1)
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
-    models.CellBodySegment.populate()
+    models.CellSegment.populate()
     testqueue.check_and_purge(1)
     models.Analyze.populate()
 
@@ -142,20 +138,6 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (50, 50, 50, 2), 'round %d' % rnd
 
-    det_vol_path, det_vol_viz_path = (models.DetectVolume & params).fetch1('detect_volume_path',
-                                                                           'detect_volume_viz_path')
-    det_vol_arr = storage.read_array(det_vol_path)
-    assert det_vol_arr.shape == (50, 50, 50)
-    det_vol_viz_arr = storage.read_cloudvolume(det_vol_viz_path, rnd=0)
-    assert det_vol_viz_arr.shape == (50, 50, 50, 1)
-
-    nuc_det_path, nuc_det_viz_path = (models.NucleusDetect & params).fetch1('nucleus_detect_path',
-                                                                            'nucleus_detect_viz_path')
-    nuc_det_arr = storage.read_array(nuc_det_path)
-    assert nuc_det_arr.shape == (50, 50, 50)
-    nuc_det_viz_arr = storage.read_cloudvolume(nuc_det_viz_path, rnd=0)
-    assert nuc_det_viz_arr.shape == (50, 50, 50, 1)
-
     nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
                                                                              'nucleus_segment_viz_path')
     nuc_seg_arr = storage.read_array(nuc_seg_path)
@@ -163,22 +145,24 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
     assert nuc_seg_viz_arr.shape == (50, 50, 50, 1)
 
-    cb_seg_path, cb_seg_viz_path = (models.CellBodySegment & params).fetch1('cell_body_segment_path',
-                                                                            'cell_body_segment_viz_path')
-    cb_seg_arr = storage.read_array(cb_seg_path)
-    assert cb_seg_arr.shape == (50, 50, 50)
-    cb_seg_viz_arr = storage.read_cloudvolume(cb_seg_viz_path, rnd=0)
-    assert cb_seg_viz_arr.shape == (50, 50, 50, 1)
+    cell_seg_path, cell_seg_viz_path = (models.CellSegment & params).fetch1('cell_segment_path',
+                                                                            'cell_segment_viz_path')
+    cell_seg_arr = storage.read_array(cell_seg_path)
+    assert cell_seg_arr.shape == (50, 50, 50)
+    cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=0)
+    assert cell_seg_viz_arr.shape == (50, 50, 50, 1)
 
     ana_path = (models.Analyze & params).fetch1('analyze_path')
     df_names = ['signal_nucleus', 'signal_cell_body', 'stats_nucleus', 'stats_cell_body']
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
     df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
 
-    assert df_nucleus.shape == (24, 4)
-    assert df_nucleus_loc.shape == (6, 5)
-    assert df_cell_body.shape == (24, 4)
-    assert df_cell_body_loc.shape == (6, 1)
+    print(df_nucleus_loc.shape, df_cell_body_loc.shape)
+
+    assert df_nucleus.shape == (52, 4)
+    assert df_nucleus_loc.shape == (13, 5)
+    assert df_cell_body.shape == (52, 4)
+    assert df_cell_body_loc.shape == (13, 1)
 
 
 def create_dataset():
@@ -215,60 +199,29 @@ def create_dataset():
 @pytest.mark.bigdata
 @pytest.mark.slow
 def test_thick_pipeline_stitch(models, testqueue):
+    acq_name = 'testacq'
+    prefix = 'testacq_round0_2020-02-03_14.16.23'
+    done_file = TESTDATA_BIG / acq_name / (prefix + '.done')
 
     # Insert a set of desired processing parameters
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
-    models.RegisterParams.insert1(
-        dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1,
-             depth=(0, 4, 4)))
-    models.DetectVolumeParams.insert1(dict(detect_volume_params_name='r0-DAPI', round_base=0, stain_base='DAPI'))
-    models.NucleusDetectParams.insert1(
-        dict(nucleus_detect_params_name='baseline',
-             filter_size=1,
-             gaussian_sigma=None,
-             clip_sigma=(4, 4),
-             hysteresis_sigma=(1, 3),
-             fill_volume=8,
-             depth=(1, 1, 1)))
-    models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='cellpose',
-             nucleus_segment_algorithm='cellpose',
-             model_type='cyto',
-             depth=0,
-             gpu=1,
-             net_avg=0,
-             tile=0,
-             model_dir='/tmp',
-             cellprob_threshold=0))
-    models.CellBodySegmentParams.insert1(
-        dict(cell_body_segment_params_name='baseline', footprint=(1, 1, 1), iterations=2))
-    models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
 
     params = {
-        'tiff_stack_params_name': 'no_correction',
+        'params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'tstitch',
-        'register_params_name': 'r0-DAPI-up1-d4',
-        'detect_volume_params_name': 'r0-DAPI',
-        'nucleus_detect_params_name': 'baseline',
-        'nucleus_segment_params_name': 'cellpose',
-        'cell_body_segment_params_name': 'baseline',
-        'analyze_params_name': 'none',
     }
     models.Params.insert1(params)
 
     # Insert the acquisition done file.
-    acq_name = 'testacq'
-    prefix = 'testacq_round0_2020-02-03_14.16.23'
-    done_file = TESTDATA_BIG / acq_name / (prefix + '.done')
 
     models.AcquisitionDoneFile().insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
     models.Acquisition().populate()
     models.AcquisitionRoundPrefix().add_round(acq_name, 0, prefix)
 
-    # Indicate that the acquisition should be processed with the parameters above.
-    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()

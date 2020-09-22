@@ -16,7 +16,7 @@ from starmap import storage
 from starmap import thin_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
-TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
+TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big' / 'models_test'
 CHUNKS = (128, 512, 512)
 
 
@@ -47,7 +47,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Acquisition.populate()
 
     # Set parameters for each pipeline stage
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
     models.PreprocessParams.insert1(
         dict(deconv_psf_dirname=psf_path,
@@ -74,7 +74,8 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
-        'tiff_stack_params_name': 'no_correction',
+        'params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'adjacent',
         'preprocess_params_name': 'test_psf',
         'normalize_params_name': 'r0',
@@ -82,7 +83,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
         'featurize_params_name': 'r0-3/5/5',
     }
     models.Params.insert1(params)
-    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
 
     # Create the fake data
     data_stitch = create_dataset()
@@ -97,7 +98,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Preprocess.populate()
     models.Normalize.populate()
 
-    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no_correction')
+    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
     stitch = {**tiff_stack, 'stitch_params_name': 'adjacent'}
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
@@ -138,7 +139,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     reg_arr = storage.read_array(reg_path)
     assert reg_arr.shape == (2, 2, 50, 50, 50)
     reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd=0)
-    assert reg_viz_arr.shape == (50, 50, 50, 2)
+    assert reg_viz_arr.shape == (50, 50, 50, 2)  # pylint: disable=no-member
 
     featurize_path = (models.Featurize & params).fetch1('featurize_path')
     df_features = storage.read_df(featurize_path, 'features')
@@ -192,7 +193,7 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
     psf_path = str(tmp_path / 'test_psf')
 
     # Insert a set of desired processing parameters
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no_correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
     models.PreprocessParams.insert1(
@@ -201,7 +202,7 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
              deconv_iters=20,
              tophat_selem=(3, 5, 5),
              filter_sigma=(1, 1, 1),
-             preprocess_params_name='test_psf'))
+             preprocess_params_name='test-psf'))
     models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
     models.RegisterParams.insert1(
         dict(register_params_name='r0-c0-d4',
@@ -219,12 +220,9 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
              featurize_crop=[1, 3, 3]))
 
     params = {
-        'tiff_stack_params_name': 'no_correction',
+        'params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'tstitch',
-        'preprocess_params_name': 'test_psf',
-        'normalize_params_name': 'r0',
-        'register_params_name': 'r0-c0-d4',
-        'featurize_params_name': 'r0-3/5/5',
     }
     models.Params.insert1(params)
 
@@ -238,7 +236,7 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
     models.AcquisitionRoundPrefix().add_round(acq_name, 0, prefix)
 
     # Indicate that the acquisition should be processed with the parameters above.
-    models.Processing.insert1({**params, 'acquisition_name': acq_name})
+    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()

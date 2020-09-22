@@ -80,7 +80,15 @@ def spline_smooth(chunk, smooth_factor):
     chunk_np = chunk.data
     orig_shape = chunk_np.shape
     chunk_np = chunk_np.squeeze()
-    assert chunk_np.ndim == 3, 'Smoothing implemented only for 2-d (chunks 2 spatial dimensions, plus 1 shift dimension)'
+
+    # TODO: Handle 0-d, 1-3, and 3-d fits
+
+    if chunk_np.ndim == 1:
+        # No smoothing dimensions
+        return chunk
+
+    if chunk_np.ndim != 3:
+        raise ValueError('Smoothing implemented only for 2-d (chunks 2 spatial dimensions, plus 1 shift dimension)')
 
     pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
 

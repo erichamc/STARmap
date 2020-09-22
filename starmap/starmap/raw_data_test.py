@@ -8,7 +8,7 @@ import tifffile
 from starmap import command
 from starmap import raw_data
 
-PREFIX = pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'terastitch'
+PREFIX = pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'raw_data_test'
 ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 PREFIX_INPUT = str(PREFIX / 'ims' / ROUND_NAME)
 

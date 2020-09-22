@@ -480,12 +480,14 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Params(dj.Manual):
             definition = """
-            -> TiffStackParams
-            -> StitchParams
-            -> PreprocessParams
-            -> NormalizeParams
-            -> RegisterParams
-            -> FeaturizeParams
+            params_name: varchar(32)
+            ---
+            -> [nullable] TiffStackParams
+            -> [nullable] StitchParams
+            -> [nullable] PreprocessParams
+            -> [nullable] NormalizeParams
+            -> [nullable] RegisterParams
+            -> [nullable] FeaturizeParams
             """
 
         @schema

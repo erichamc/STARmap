@@ -38,7 +38,8 @@ def _rechunk_for_depth(chunks, depth):
 
     excess = total - depth * num_chunks
     if excess < 0:
-        raise RuntimeError('Number of chunks inadequate')
+        raise RuntimeError('Number of chunks inadequate.  Total=%d, depth=%d, num_chunks=%d' %
+                           (total, depth, num_chunks))
 
     diff = chunks[0] - depth
     num_full_chunks = excess // diff

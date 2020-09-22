@@ -8,7 +8,7 @@ import xarray as xr
 from starmap import segmentation_utils, utils
 
 
-def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, depth, **unused_kwargs):
+def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, depth, **unused_kwargs):
     """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
@@ -17,6 +17,8 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
         Image used for detection of maxima and running watershed
     model_type : str
         "cyto" or "nuclei"
+    diameter : int
+        Approximate diameter (in pixels) of a segmented region, i.e. cell width
     gpu : bool
         Whether to use a GPU to do the computation (will not give back the memory!)
     net_avg: bool
@@ -25,22 +27,12 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
         Whether to rotate the image and average all the scores together (more accurate, but slower)
     cellprob_threshold : float
         Pixels with prob above threshold kept for masks.
-    depth : int or tuple of int with length 3 or dictionary from dimension to int
-        Number of neighboring pixels to include when computaions on individual chunks
 
     Returns:
         segments : array of int64 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-
     data_arr = da.asarray(data)
-
-    # TODO: The chunk/depth/boundary parameters are not using an passed in parameters, as they are tuned
-    # for cellpose. Figure out the best way to have this be parameterized, constrained by the cellpose requirements.
-    data_arr = data_arr.rechunk((-1, 448, 448))
-    y_depth = min(224, data_arr.shape[1])
-    x_depth = min(224, data_arr.shape[2])
-    depth = (0, y_depth, x_depth)
     depth_intermediate_trim = tuple(d // 2 for d in depth)
     depth_final_trim = tuple(d - d // 2 for d in depth)  # Same as depth_intermediate_trim except for odd depths
     boundary = 'reflect'
@@ -53,6 +45,7 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
                                     trim=False,
                                     dtype=np.int64,
                                     model_type=model_type,
+                                    diameter=diameter,
                                     gpu=gpu,
                                     net_avg=net_avg,
                                     tile=tile,
@@ -61,8 +54,6 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
 
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
     segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
-
-    segments = segments.rechunk((-1, 1024, 1024))
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
@@ -82,7 +73,7 @@ def segment_cellpose(data, model_type, gpu, net_avg, tile, cellprob_threshold, d
     return segments
 
 
-def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, orig_depth, block_info=None):
+def segment_chunk(chunk, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, orig_depth, block_info=None):
     """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
     # Until templates are allowed in map_blocks, use this hack.
     # https://github.com/pydata/xarray/pull/3816
@@ -94,7 +85,7 @@ def segment_chunk(chunk, model_type, gpu, net_avg, tile, cellprob_threshold, ori
     model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg)
     segments, _, _, _ = model.eval(chunk,
                                    channels=[0, 0],
-                                   diameter=None,
+                                   diameter=diameter,
                                    do_3D=True,
                                    net_avg=net_avg,
                                    tile=tile,

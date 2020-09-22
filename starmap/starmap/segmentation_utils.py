@@ -1,4 +1,5 @@
 """Methods common to segmentation algorithms."""
+import logging
 
 import dask.array as da
 import numpy as np
@@ -23,13 +24,20 @@ def remove_oob_and_offset(segments, depth, block_info=None):
     maxes = [segments.shape[d] - depth[d] for d in range(segments.ndim)]
 
     object_slices = ndimage.find_objects(segments)
+    missing_labels = []
     for label, oslice in enumerate(object_slices, 1):
+        if oslice is None:
+            missing_labels.append(label)
+            continue
         inside = True
         for dim in range(segments.ndim):
             mid = (oslice[dim].start + oslice[dim].stop) // 2
             inside &= (mid >= depth[dim]) & (mid < maxes[dim])
         value = label + offset if inside else 0
         segments[oslice][segments[oslice] == label] = value
+    if missing_labels:
+        logging.warning('Found %d missing labels for block_info=%s:\n%s', len(missing_labels), block_info,
+                        missing_labels)
 
 
 def merge_segments(segments, depth, boundary):
