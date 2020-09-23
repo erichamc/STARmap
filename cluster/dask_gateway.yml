@@ -1,137 +1,134 @@
 gateway:
-    # These addresses need to be set for correct jhub<-->dask-gateway communication. See:
-    # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
-    address: http://traefik-dask-gateway.dask-gateway/services/dask-gateway
-    public-address: https://jupyter.example.com/services/dask-gateway
+  # These addresses need to be set for correct jhub<-->dask-gateway communication. See:
+  # https://github.com/pangeo-data/pangeo-cloud-federation/issues/584#issuecomment-621471832
+  address: http://traefik-dask-gateway.dask-gateway/services/dask-gateway
+  public-address: https://jupyter.example.com/services/dask-gateway
 
-    # auth:
-    #   type: jupyterhub
-    #   jupyterhub:
-    #     # A JupyterHub api token for dask-gateway to use. See
-    #     # https://gateway.dask.org/install-kube.html#authenticating-with-jupyterhub.
-    #     # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
-    #     apiToken: <sekrit>
-    #     apiUrl: http://hub.jupyterhub:8081/hub/api
+  # auth:
+  #   type: jupyterhub
+  #   jupyterhub:
+  #     # A JupyterHub api token for dask-gateway to use. See
+  #     # https://gateway.dask.org/install-kube.html#authenticating-with-jupyterhub.
+  #     # Same token as in jupyterhub's hub.services.dask-gateway.apiToken
+  #     apiToken: <sekrit>
+  #     apiUrl: http://hub.jupyterhub:8081/hub/api
 
-    # prefix: /services/dask-gateway
-    backend:
-        image:
-            name: gcr.io/starmap-251322/starmap_worker
-            tag: v0.0.1
-            pullPolicy: Always
-        scheduler:
-            cores:
-                request: 1.8
-                limit: 1.8
-            memory:
-                request: 15G
-                limit: 15G
-            extraPodConfig:
-                affinity:
-                    nodeAffinity:
-                        requiredDuringSchedulingIgnoredDuringExecution:
-                            nodeSelectorTerms:
-                                - matchExpressions:
-                                      - key: cloud.google.com/gke-preemptible
-                                        operator: DoesNotExist
+  # prefix: /services/dask-gateway
+  backend:
+    image:
+      name: gcr.io/starmap-251322/starmap_worker
+      tag: v0.0.1
+      pullPolicy: Always
+    scheduler:
+      cores:
+        request: 1.8
+        limit: 1.8
+      memory:
+        request: 15G
+        limit: 15G
+      extraPodConfig:
+        affinity:
+          nodeAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              nodeSelectorTerms:
+                - matchExpressions:
+                    - key: cloud.google.com/gke-preemptible
+                      operator: DoesNotExist
 
-    extraConfig: |
-        from dask_gateway_server.options import Options, Integer, Float, Select
-        def options_handler(options):
-            opts = {
-                "worker_cores": options.worker_cores,
-                "worker_memory": int(options.worker_memory * 2**30),
-                "worker_extra_container_config": {
-                    "resources": {
-                        "limits": {"cpu": options.reserved_cores },
-                        "requests": {"cpu": options.reserved_cores }
-                    },
-                    "volumeMounts": [{
-                        "mountPath": "/workdir",
-                        "name": "workdir"
-                    }],
-                    "env": [{
-                        "name": "DASK_DISTRIBUTED__WORKER__MEMORY__TARGET",
-                        "value": "0.3"
-                    }, {
-                        "name": "SQS_URL",
-                        "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
-                    }, {
-                        "name": "AWS_ACCESS_KEY_ID",
-                        "valueFrom": {
-                            "secretKeyRef": {
-                                "name": "backend-secrets",
-                                "key": "AWS_ACCESS_KEY_ID"
-                            }
-                        }
-                    }, {
-                        "name": "AWS_SECRET_ACCESS_KEY",
-                        "valueFrom": {
-                            "secretKeyRef": {
-                                "name": "backend-secrets",
-                                "key": "AWS_SECRET_ACCESS_KEY"
-                            }
-                        }
-                    }]
+  extraConfig: |
+    from dask_gateway_server.options import Options, Integer, Float, Select
+    def options_handler(options):
+        opts = {
+            "worker_cores": options.worker_cores,
+            "worker_memory": int(options.worker_memory * 2**30),
+            "worker_extra_container_config": {
+                "resources": {
+                    "limits": {"cpu": options.reserved_cores },
+                    "requests": {"cpu": options.reserved_cores }
                 },
-                "worker_extra_pod_config": {
-                    "tolerations": [{
-                        "key": "k8s.dask.org/dedicated",
-                        "operator": "Equal",
-                        "value": "worker",
-                        "effect": "NoSchedule"
-                    }],
-                    "volumes": [{
-                        "name": "workdir",
-                        "emptyDir": {}
-                    }, {
-                        "name": "backend-secrets",
-                        "secret": {
-                            "secretName": "backend-secrets"
+                "volumeMounts": [{
+                    "mountPath": "/workdir",
+                    "name": "workdir"
+                }],
+                "env": [{
+                    "name": "SQS_URL",
+                    "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
+                }, {
+                    "name": "AWS_ACCESS_KEY_ID",
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "backend-secrets",
+                            "key": "AWS_ACCESS_KEY_ID"
                         }
-                    }]
+                    }
+                }, {
+                    "name": "AWS_SECRET_ACCESS_KEY",
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "backend-secrets",
+                            "key": "AWS_SECRET_ACCESS_KEY"
+                        }
+                    }
+                }]
+            },
+            "worker_extra_pod_config": {
+                "tolerations": [{
+                    "key": "k8s.dask.org/dedicated",
+                    "operator": "Equal",
+                    "value": "worker",
+                    "effect": "NoSchedule"
+                }],
+                "volumes": [{
+                    "name": "workdir",
+                    "emptyDir": {}
+                }, {
+                    "name": "backend-secrets",
+                    "secret": {
+                        "secretName": "backend-secrets"
+                    }
+                }]
+            }
+        }
+
+
+        if options.affinity_label != "none":
+            opts["worker_extra_pod_config"]["affinity"] = {
+                "nodeAffinity": {
+                    "requiredDuringSchedulingIgnoredDuringExecution": {
+                        "nodeSelectorTerms": [{
+                            "matchExpressions": [{
+                                "key": "starmap.org/node-purpose",
+                                "operator": "In",
+                                "values": [options.affinity_label]
+                            }]
+                        }]
+                    }
                 }
             }
 
-
-            if options.affinity_label != "none":
-                opts["worker_extra_pod_config"]["affinity"] = {
-                    "nodeAffinity": {
-                        "requiredDuringSchedulingIgnoredDuringExecution": {
-                            "nodeSelectorTerms": [{
-                                "matchExpressions": [{
-                                    "key": "starmap.org/node-purpose",
-                                    "operator": "In",
-                                    "values": [options.affinity_label]
-                                }]
-                            }]
-                        }
-                    }
-                }
-
-            if options.affinity_label == "stitcher":
-                opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
-                opts["worker_extra_pod_config"]["tolerations"].append({
-                    "key": "starmap.org/role",
-                    "operator": "Equal",
-                    "value": "stitcher",
-                    "effect": "NoSchedule"
-                })
+        if options.affinity_label == "stitcher":
+            opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
+            opts["worker_extra_pod_config"]["tolerations"].append({
+                "key": "starmap.org/role",
+                "operator": "Equal",
+                "value": "stitcher",
+                "effect": "NoSchedule"
+            })
 
 
-            if options.num_gpus > 0:
-                if "resources" not in opts["worker_extra_container_config"]:
-                    opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
-                opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
-                opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
-            return opts
+        if options.num_gpus > 0:
+            if "resources" not in opts["worker_extra_container_config"]:
+                opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
+            opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
+            opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
+        return opts
 
 
-        c.Backend.cluster_options = Options(
-            Integer("worker_cores", default=6, label="Worker Cores"),
-            Float("reserved_cores", default=6, label="Reserved Cores"),
-            Integer("worker_memory", default=48, label="Worker Memory"),
-            Integer("num_gpus", default=0, label="Worker GPUs"),
-            Select("affinity_label", ["none", "stitcher", "io"], default="none"),
-            handler=options_handler,
-        )
+    c.Backend.cluster_options = Options(
+        Integer("worker_cores", default=6, label="Worker Cores"),
+        Float("reserved_cores", default=6, label="Reserved Cores"),
+        Integer("worker_memory", default=48, label="Worker Memory"),
+        Integer("num_gpus", default=0, label="Worker GPUs"),
+        Select("affinity_label", ["none", "stitcher", "io"], default="none"),
+        handler=options_handler,
+    )
