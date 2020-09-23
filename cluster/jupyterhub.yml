@@ -50,8 +50,6 @@ hub:
       url: http://traefik-dask-gateway.dask-gateway
       # Same token as in dask-gateway's gateway.auth.jupyterhub.apiToken
       # apiToken: <sekrit>
-  allowNamedServers: true
-  namedServerLimitPerUser: 10
 
 scheduling:
   userScheduler:
@@ -60,7 +58,7 @@ scheduling:
     enabled: true
   userPlaceholder:
     enabled: true
-    replicase: 1
+    replicas: 1
   userPods:
     nodeAffinity:
       matchNodePurpose: require
