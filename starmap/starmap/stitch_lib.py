@@ -30,7 +30,15 @@ def stitch_round(tiff_path, metadata, rnd, encoding, processed_dir, algorithm, c
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
 
 
-def stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_dir, chunks, fov, overwrite=False):
+def stitch_single_fov_round(tiff_path,
+                            metadata,
+                            rnd,
+                            encoding,
+                            processed_dir,
+                            chunks,
+                            fov,
+                            stitch_params=None,
+                            overwrite=False):
     arr = raw_data.read_fov_tiff(tiff_path, fov, metadata, rnd, encoding)
     arr = arr.chunk(chunks)
     arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'single_fov', 'fov': fov}]
@@ -45,6 +53,7 @@ def stitch_adjacent_round(tiff_path,
                           chunks,
                           layout=None,
                           trim=None,
+                          stitch_params=None,
                           overwrite=False):
     """Create dataset by abutting image tiles directly next to each other (no stitching)."""
     if trim:

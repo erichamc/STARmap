@@ -10,7 +10,7 @@ def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=Fals
         viewer_url = os.environ['STARMAP_VIEWER']
 
     paths = []
-    for key_rnd in (models.StitchRound & key).fetch(as_dict=True, order_by='acquisition_round'):
+    for key_rnd in (models.StitchRoundViz & key).fetch(as_dict=True, order_by='acquisition_round'):
         name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
         path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
         if path_sub:

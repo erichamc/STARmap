@@ -211,6 +211,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (ThickModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
 
+                if not params.get('layout'):
+                    acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
+                    round_prefix = arp['acquisition_round_prefix']
+                    full_prefix = io.join(acq_path, round_prefix)
+                    params['layout'] = raw_data.extract_layout(full_prefix)
+
                 tasks = stitch_lib.stitch_round(tiff_path,
                                                 metadata,
                                                 rnd,
