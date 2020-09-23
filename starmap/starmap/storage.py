@@ -25,6 +25,7 @@ from starmap import io
 from starmap import aws_queue
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 class StorageError(Exception):
@@ -151,15 +152,14 @@ def write_cloud_volume(data, path, layer_type, overwrite=False):
 
 
 def _write_cloud_volume_round_and_downsample(arr, path, layer_type, overwrite):
-    # TODO: Get rid of this substitution hack
+    if overwrite and io.exists(path):
+        io.rmtree(path, ignore_errors=False)
+
     tasks = []
 
     if layer_type == 'image':
         path_stats = io.join(path, 'stats')
         tasks.append(write_stats(arr, path_stats))
-
-    if overwrite and io.exists(path):
-        io.rmtree(path, ignore_errors=False)
 
     path_cv = io.join(path, 'viz')
     path_cv_downsample = io.join(path, 'cv')
