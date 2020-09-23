@@ -24,7 +24,7 @@ hub:
       def modify_pod_hook(spawner, pod):
           vars = ['DJ_HOST', 'DJ_USER', 'DJ_PASS', 'STARMAP_DB_PREFIX', 'STARMAP_VIEWER',
                   'STARMAP_PROCESSED_DATA_PATH', 'STARMAP_VIZ_DATA_PATH',
-                  'STARMAP_DASK_GATEWAY', 'SQS_QUEUE', 'SQS_REGION',
+                  'STARMAP_DASK_GATEWAY', 'SQS_QUEUE', 'SQS_REGION_NAME',
                   'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
           for var in vars:
               pod.spec.containers[0].env.append(

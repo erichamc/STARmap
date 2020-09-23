@@ -20,8 +20,8 @@ spec:
         - name: igneous
           image: seunglab/igneous@sha256:b359fce8e5b3e5061d6b4800fd61cd2b9b9c8c10e2b5f87f11984d1a3ee7cdfb
           volumeMounts:
-            - name: secrets
-              mountPath: "/secrets"
+            - name: backend-secrets
+              mountPath: "/backend-secrets"
               readOnly: true
             - name: tmp
               mountPath: "/tmp"
@@ -40,10 +40,18 @@ spec:
           env:
             - name: QUEUE_TYPE
               value: aws
-            - name: SQS_URL
-              value: "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
             - name: LEASE_SECONDS
               value: "3600"
+            - name: SQS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: SQS_URL
+            - name: SQS_REGION_NAME
+              valueFrom:
+                secretKeyRef:
+                  name: backend-secrets
+                  key: SQS_REGION_NAME
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
@@ -55,9 +63,6 @@ spec:
                   name: backend-secrets
                   key: AWS_SECRET_ACCESS_KEY
       volumes:
-        - name: secrets
-          secret:
-            secretName: secrets
         - name: backend-secrets
           secret:
             secretName: backend-secrets

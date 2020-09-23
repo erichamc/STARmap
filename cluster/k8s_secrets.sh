@@ -43,7 +43,7 @@ STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
 STARMAP_DASK_GATEWAY="http://35.226.38.92"  # Not static yet
 
 SQS_QUEUE="starmap-igneous"
-SQS_REGION="us-west-1"
+SQS_REGION_NAME="us-west-1"
 
 AWS_ACCESS_KEY_ID="$(gcloud secrets versions access 1 --secret=aws-access-key-id)"
 AWS_SECRET_ACCESS_KEY="$(gcloud secrets versions access 1 --secret=aws-secret-access-key)"
@@ -74,13 +74,15 @@ kubectl create secret --namespace=jupyterhub generic hub-secrets \
     --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
     --from-literal="STARMAP_DASK_GATEWAY=${STARMAP_DASK_GATEWAY}" \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
-    --from-literal="SQS_REGION=${SQS_REGION}" \
+    --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}" \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
     --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
 
 kubectl create secret --namespace=dask-gateway generic backend-secrets \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
-    --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+    --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
+    --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
+    --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}"
 
 kubectl create secret --namespace=starmap generic frontend-secrets \
     --from-literal="DJ_HOST=${DJ_HOST}" \

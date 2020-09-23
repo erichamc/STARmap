@@ -51,8 +51,21 @@ gateway:
                     "name": "workdir"
                 }],
                 "env": [{
-                    "name": "SQS_URL",
-                    "value": "https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
+                    "name": "SQS_QUEUE",
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "backend-secrets",
+                            "key": "SQS_QUEUE"
+                        }
+                    }
+                }, {
+                    "name": "SQS_REGION_NAME",
+                    "valueFrom": {
+                        "secretKeyRef": {
+                            "name": "backend-secrets",
+                            "key": "SQS_REGION_NAME"
+                        }
+                    }
                 }, {
                     "name": "AWS_ACCESS_KEY_ID",
                     "valueFrom": {
