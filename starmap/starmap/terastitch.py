@@ -150,10 +150,16 @@ class Stitcher:
             io.rmtree(dirname_stitched_tiff, ignore_errors=False)
         io.makedirs(dirname_stitched_tiff)
 
+        logger.warning('Limiting to 3 channels to deal with terastitcher problem.')
+        max_channel = 3
+
         for channel_dir in io.listdir(data_directory):
             if not channel_dir.startswith('CH_'):
                 raise ValueError('Bad channel directory: %s' % channel_dir)
             channel = int(channel_dir[3:])
+
+            if channel >= max_channel:
+                continue
 
             xml_fname_orig = io.join(data_directory, channel_dir, channel_dir + '.xml')
             dirname_solve_channel = io.join(dirname_solve, channel_dir)
@@ -180,7 +186,7 @@ class Stitcher:
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.metadata.dtype)
         arr = arr[np.newaxis]  # Add round dimension
-        arr = raw_data.create_xarray(arr, self.rnd, self.encoding, self.metadata.resolution)
+        arr = raw_data.create_xarray(arr, self.rnd, self.encoding[:max_channel], self.metadata.resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',
             'algorithm': 'terastitch',
