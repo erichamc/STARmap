@@ -107,7 +107,8 @@ def copy(src, dst):
     src_gcs = is_gcs(src)
     dst_gcs = is_gcs(dst)
     if src_gcs ^ dst_gcs:  # XOR
-        raise ValueError('Files must be on same filesystem: src=%s, dst=%s')
+        command.execute(['gsutil', '-mq', 'cp', src, dst])
+        # TODO: handle recursive directories.
     if src_gcs:
         return gcs().copy(src, dst)
     return shutil.copy2(src, dst)
