@@ -287,10 +287,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                     return
 
                 reg_path = self.path('register_path', key, PROCESSED)
-                viz_path = self.path('register_viz_path', key, VIZ)
 
                 key['register_path'] = reg_path
-                key['register_viz_path'] = viz_path
+                key['register_viz_path'] = 'Moved to RegisterViz table'
 
                 params = (ThickModels.RegisterParams & key).fetch1()
                 del params['register_params_name']
@@ -298,10 +297,26 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_stitch = storage.read_stitch(stitch_paths)
                 data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
 
-                tasks = [
-                    storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True),
-                    storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
-                ]
+                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True)
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class RegisterViz(dj.Computed, ThickModelMixin):
+            definition = """
+            -> Register
+            ---
+            register_viz_path: varchar(2048)
+
+            register_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                in_path = (ThickModels.Register & key).fetch1('register_path')
+                out_path = self.path('register_viz_path', key, VIZ)
+                key['register_viz_path'] = out_path
+                data = storage.read_array(in_path)
+                tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
 

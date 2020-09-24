@@ -120,12 +120,19 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     models.StitchRoundViz.populate()
     testqueue.check_and_purge(2)
+
     models.Register.populate()
+    testqueue.check_and_purge(0)
+
+    models.RegisterViz.populate()
     testqueue.check_and_purge(2)
+
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
+
     models.CellSegment.populate()
     testqueue.check_and_purge(1)
+
     models.Analyze.populate()
 
     reg_path = (models.Register & params).fetch1('register_path')
@@ -133,7 +140,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     assert reg_arr.shape == (10, 5, 40, 100, 100)
 
     # pylint: disable=no-member
-    reg_viz_path = (models.Register & params).fetch1('register_viz_path')
+    reg_viz_path = (models.RegisterViz & params).fetch1('register_viz_path')
     for rnd in [0, 1]:
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (100, 100, 40, 5), 'round %d' % rnd
