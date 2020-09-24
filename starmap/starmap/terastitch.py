@@ -306,9 +306,12 @@ class RemoteStitcher(Stitcher):
 
             # Copy XML solution files (including intermediate results) to remote destination.
             dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
-            glob_xml_solve = io.join(dirname_stitched_solve, '*', '*.xml')
+            glob_xml_channels_solve = io.join(dirname_stitched_solve, '*', '*.xml')
+            glob_xml_solve = io.join(dirname_stitched_tiff, '*.xml')
+
             io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
             command.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
+            command.execute(['gsutil', '-mq', 'cp', glob_xml_channels_solve, dirname_stitched_solve_remote])
 
         return result
 
