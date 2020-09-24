@@ -106,6 +106,8 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
     data_registered = apply_shifts(data, shifts, depth)
 
+    data_registered = data_registered.chunk({'round': 1, 'channel': 1, 'z': -1})
+
     results = data_registered, shifts_orig, shifts_smoothed
 
     processing = {
@@ -164,7 +166,10 @@ def calculate_shifts(base, data, upsample_factor=1):
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
     chunk = chunk.squeeze(axis=0)
-    shift, error, diffphase = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor)
+    # TODO: re-enable error once it is understood why the error calculation can fail
+    shift = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor, return_error=False)
+    error = 0
+    diffphase = 0
     result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
     # Add the round_chunk, z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
     return np.expand_dims(result, (0, 1, 2, 3))  # shape = (1, 1, 1, 1, 5)
