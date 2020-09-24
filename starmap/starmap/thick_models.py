@@ -265,7 +265,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterParams
             ---
             register_path: varchar(2048)
-            register_viz_path: varchar(2048)
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -289,15 +288,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 reg_path = self.path('register_path', key, PROCESSED)
 
                 key['register_path'] = reg_path
-                key['register_viz_path'] = 'Moved to RegisterViz table'
 
                 params = (ThickModels.RegisterParams & key).fetch1()
                 del params['register_params_name']
 
                 data_stitch = storage.read_stitch(stitch_paths)
+                data_stitch = data_stitch.sel(round=[0, 1], channel=[0, 1], z=range(100), x=range(1000), y=range(1000))
                 data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
 
-                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True)
+                # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
+                # an overwrite.
+                if io.exists(reg_path):
+                    io.rmtree(reg_path, ignore_errors=False)
+                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
                 dask.compute(tasks)
                 self.insert1(key)
 
