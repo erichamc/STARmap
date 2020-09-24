@@ -293,7 +293,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['register_params_name']
 
                 data_stitch = storage.read_stitch(stitch_paths)
-                data_stitch = data_stitch.sel(round=[0, 1], channel=[0, 1], z=range(100), x=range(1000), y=range(1000))
                 data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
 
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
