@@ -35,7 +35,8 @@ def stitch_round(tiff_directory,
                  worker_tmp='/workdir',
                  overwrite=False,
                  use_gpu=False,
-                 force_remote=False):
+                 force_remote=False,
+                 **kwargs):
     """Stitch fov tiles for all rounds of a dataset.
 
     Parameters
