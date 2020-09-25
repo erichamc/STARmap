@@ -1,16 +1,15 @@
 """Datajoint schema for thick section starmap pipeline."""
 # pylint: disable=import-outside-toplevel
-
 import os
 
 import dask
 import datajoint as dj
+import xarray as xr
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
 from starmap import raw_data
 from starmap import storage
-from starmap import utils
 from starmap import models_utils
 
 dj.config['enable_python_native_blobs'] = True
@@ -297,13 +296,25 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
                 data_reg = registration_lib.register_simple(data_stitch, **params)
 
+                data_reg = data_reg.chunk({'channel': 1})
+
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
                 # an overwrite.
                 if io.exists(reg_path):
                     io.rmtree(reg_path, ignore_errors=False)
+
+                # Original registration:
                 # tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
-                tasks = storage.write_array(data_reg, reg_path, overwrite=False)
-                dask.compute(tasks)
+
+                # New registration written in one go.
+                # tasks = storage.write_array(data_reg, reg_path, overwrite=False)
+                # dask.compute(tasks)
+
+                # New registration written by round.
+                for rnd in range(10):
+                    data_rnd = data_reg.sel(round=[rnd])
+                    tasks = storage.write_array(data_rnd, reg_path + f'/{rnd}', overwrite=False)
+                    dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -320,7 +331,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 in_path = (ThickModels.Register & key).fetch1('register_path')
                 out_path = self.path('register_viz_path', key, VIZ)
                 key['register_viz_path'] = out_path
-                data = storage.read_array(in_path)
+
+                # data = storage.read_array(in_path)
+
+                data = []
+                for rnd in range(10):
+                    data.append(storage.read_array(in_path + f'/{rnd}'))
+                data = xr.concat(data, dim='round')
+
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -376,7 +394,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['nucleus_round_base']
                 del params['nucleus_stain_base']
 
-                data_reg = storage.read_array(register_path)
+                # data_reg = storage.read_array(register_path)
+
+                data_reg = []
+                for rnd in range(10):
+                    data_reg.append(storage.read_array(register_path + f'/{rnd}'))
+                data_reg = xr.concat(data_reg, dim='round')
+
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
@@ -440,7 +464,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['cell_round_base']
                 del params['cell_stain_base']
 
-                data_reg = storage.read_array(register_path)
+                # data_reg = storage.read_array(register_path)
+
+                data_reg = []
+                for rnd in range(10):
+                    data_reg.append(storage.read_array(register_path + f'/{rnd}'))
+                data_reg = xr.concat(data_reg, dim='round')
+
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
@@ -537,7 +567,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (ThickModels.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
 
-                data_reg = storage.read_array(reg_path)
+                # data_reg = storage.read_array(reg_path)
+
+                data_reg = []
+                for rnd in range(10):
+                    data_reg.append(storage.read_array(reg_path + f'/{rnd}'))
+                data_reg = xr.concat(data_reg, dim='round')
+
                 data_nuc_seg = storage.read_array(nuc_seg_path)
                 data_cell_seg = storage.read_array(cell_seg_path)
 
