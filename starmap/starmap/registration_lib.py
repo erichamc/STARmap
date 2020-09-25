@@ -58,7 +58,7 @@ def get_chn(channel_base, rnd):
 def register_simple(data, round_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
     if depth[0] != 0:
         raise ValueError('Registration not configured for using non-zero z-depth: %s' % str(depth))
-    data = data.chunk({'round': 1, 'channel': -1, 'z': -1, 'y': 512, 'x': 512})
+    data = data.chunk({'round': 1, 'channel': -1, 'z': -1})
 
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
@@ -79,6 +79,7 @@ def register_simple(data, round_base, stain_base, depth, smooth_factor=None, ups
                             channel_base=channel_base,
                             upsample_factor=1)
     result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+    result = result.chunk({'channel': 1})
 
     processing = {
         'name': 'register',
