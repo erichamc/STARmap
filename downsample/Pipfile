@@ -7,9 +7,11 @@ verify_ssl = true
 yapf = "*"
 
 [packages]
-google-cloud-container = "*"
-igneous = {git = "https://github.com/seung-lab/igneous.git", ref = "cf4a5c64e70ec1f5c05adac62f037219f8d0e9b7"}
+cloud-volume = "*"
+google-cloud-secret-manager = "*"
+igneous = {git = "https://github.com/seung-lab/igneous.git", ref = "e2e1db31f60331420f72c958cedb7932a84fe6ef"}
 task-queue = "*"
+zmesh = "*"
 
 [requires]
 python_version = "3.7"
