@@ -8,11 +8,16 @@ import numpy as np
 import pandas as pd
 from scipy.ndimage import measurements
 import scipy.stats
+import xarray as xr
 
 
-def analyze(data, mask_nucleus, mask_cell_body):
-    df_nucleus = []
-    df_cell_body = []
+def analyze(data, mask_nucleus, mask_cell):
+    mask_cell_body_da = mask_cell.data.copy()
+    mask_cell_body_da[mask_nucleus.data > 0] = 0
+    mask_cell_body = xr.DataArray(mask_cell_body_da,
+                                  dims=mask_cell.dims,
+                                  coords=mask_cell.coords,
+                                  attrs=mask_cell.attrs)
 
     chunks = {}
     for dim, chunks_dim in zip(data.dims, data.chunks):
@@ -20,7 +25,12 @@ def analyze(data, mask_nucleus, mask_cell_body):
             chunks[dim] = chunks_dim[0]
 
     mask_nucleus = mask_nucleus.chunk(chunks)
+    mask_cell = mask_cell.chunk(chunks)
     mask_cell_body = mask_cell_body.chunk(chunks)
+
+    masks = {'nucleus': mask_nucleus, 'cell': mask_cell, 'cell_body': mask_cell_body}
+
+    frames = {'signal': {'nucleus': [], 'cell': [], 'cell_body': []}, 'stats': {}}
 
     for rnd in data['round']:
         for channel in data['channel']:
@@ -28,33 +38,24 @@ def analyze(data, mask_nucleus, mask_cell_body):
 
             # TODO: Avoid the compute here
             encoding = data_volume['encoding'].compute(scheduler='synchronous').item()
-            df_nuc = stats(data_volume, mask_nucleus, desired_stats=['sum'], bg_subtract=True)
-            df_cb = stats(data_volume, mask_cell_body, desired_stats=['sum'], bg_subtract=True)
 
-            df_nuc['round'] = rnd.item()
-            df_nuc['channel'] = channel.item()
-            df_nuc['encoding'] = encoding
-
-            df_cb['round'] = rnd.item()
-            df_cb['channel'] = channel.item()
-            df_cb['encoding'] = encoding
-
-            df_nucleus.append(df_nuc)
-            df_cell_body.append(df_cb)
-
-    df_nucleus = dd.concat(df_nucleus)
-    df_cell_body = dd.concat(df_cell_body)
+            for kind, mask in masks.items():
+                frame = stats(data_volume, mask, desired_stats=['sum'], bg_subtract=True)
+                frame['round'] = rnd.item()
+                frame['channel'] = channel.item()
+                frame['encoding'] = encoding
+                frames['signal'][kind].append(frame)
 
     ones = da.ones_like(mask_nucleus, dtype=np.float)
-    df_nucleus_loc = stats(ones, mask_nucleus, desired_stats=['count', 'com'], bg_subtract=False)
-    df_cell_body_loc = stats(ones, mask_cell_body, desired_stats=['count'], bg_subtract=False)
 
-    df_nucleus.name = 'signal_nucleus'
-    df_cell_body.name = 'signal_cell_body'
-    df_nucleus_loc.name = 'stats_nucleus'
-    df_cell_body_loc.name = 'stats_cell_body'
+    for kind, mask in masks.items():
+        frames['signal'][kind] = dd.concat(frames['signal'][kind])
+        frames['signal'][kind].name = f'signal_{kind}'
 
-    return df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc
+        frames['stats'][kind] = stats(ones, mask, desired_stats=['count', 'com'], bg_subtract=False)
+        frames['stats'][kind].name = f'stats_{kind}'
+
+    return list(frames['signal'].values()) + list(frames['stats'].values())
 
 
 def stats(image, labels, desired_stats, bg_subtract):

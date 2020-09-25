@@ -297,8 +297,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
                 data_reg = registration_lib.register_simple(data_stitch, **params)
 
-                data_reg = data_reg.chunk({'round': 1, 'channel': 1, 'z': 128, 'y': 256, 'x': 256})
-
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
                 # an overwrite.
                 if io.exists(reg_path):

@@ -160,14 +160,25 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
 
     ana_path = (models.Analyze & params).fetch1('analyze_path')
-    df_names = ['signal_nucleus', 'signal_cell_body', 'stats_nucleus', 'stats_cell_body']
+    df_names = [
+        'signal_nucleus',
+        'signal_cell',
+        'signal_cell_body',
+        'stats_nucleus',
+        'stats_cell',
+        'stats_cell_body',
+    ]
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
-    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
+    df_nucleus, df_cell, df_cell_body, df_nucleus_loc, df_cell_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
 
     assert df_nucleus.shape == (350, 4)
     assert df_nucleus_loc.shape == (7, 5)
-    assert df_cell_body.shape == (4050, 4)
-    assert df_cell_body_loc.shape == (81, 1)
+
+    assert df_cell.shape == (4050, 4)
+    assert df_cell_loc.shape == (81, 5)
+
+    assert df_cell_body.shape == (3550, 4)
+    assert df_cell_body_loc.shape == (71, 5)
 
 
 @pytest.mark.db
