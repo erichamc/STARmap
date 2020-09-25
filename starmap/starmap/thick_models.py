@@ -293,13 +293,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['register_params_name']
 
                 data_stitch = storage.read_stitch(stitch_paths)
-                data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
+
+                # data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
+                data_reg = registration_lib.register_simple(data_stitch, **params)
+
+                data_reg = data_reg.chunk({'round': 1, 'channel': 1, 'z': 128, 'y': 256, 'x': 256})
 
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
                 # an overwrite.
                 if io.exists(reg_path):
                     io.rmtree(reg_path, ignore_errors=False)
-                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
+                # tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
+                tasks = storage.write_array(data_reg, reg_path, overwrite=False)
                 dask.compute(tasks)
                 self.insert1(key)
 

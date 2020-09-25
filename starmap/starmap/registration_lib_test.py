@@ -62,6 +62,20 @@ def test_register(vol):
     xr.testing.assert_allclose(actual, expected, atol=1e-7)
 
 
+def test_register_simple(vol):
+    round_base = 0
+    stain_base = 'stain0'
+    depth = (0, 3, 3)
+    result = registration_lib.register_simple(vol, round_base, stain_base, depth)
+    actual = result.fillna(0).compute(schedule='synchronous')
+
+    data0 = vol.sel(round=0)
+    data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
+    expected = xr.concat([data0, data1], dim='round')
+
+    xr.testing.assert_allclose(actual, expected, atol=1e-7)
+
+
 # TODO: Create test for stitching
 # def test_register_smooth(vol):
 #     round_base = 0

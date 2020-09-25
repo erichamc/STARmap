@@ -49,6 +49,73 @@ class RegistrationError(Exception):
 #     return [data_init, data_reg], [so_init, so_final], [ss_init, ss_final]
 
 
+def get_chn(channel_base, rnd):
+    if len(channel_base) == 1:
+        return channel_base[0]
+    return channel_base[rnd]
+
+
+def register_simple(data, round_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
+    if depth[0] != 0:
+        raise ValueError('Registration not configured for using non-zero z-depth: %s' % str(depth))
+    data = data.chunk({'round': 1, 'channel': -1, 'z': -1, 'y': 512, 'x': 512})
+
+    # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
+    # is smaller than the requested depth.
+    data = utils.rechunk_for_depth(data, {'z': depth[0], 'y': depth[1], 'x': depth[2]})
+
+    encoding = data['encoding'].where(data['encoding'] == stain_base, drop=True)
+    channel_base = encoding['channel'].values
+
+    data_base = data.sel(round=round_base, channel=get_chn(channel_base, round_base))
+
+    depth_full = (0, 0) + tuple(depth)
+
+    result = da.map_overlap(align_chunk,
+                            data.data,
+                            data_base.data,
+                            dtype=data.dtype,
+                            depth=[depth_full, depth],
+                            channel_base=channel_base,
+                            upsample_factor=1)
+    result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+
+    processing = {
+        'name': 'register',
+        'round_base': round_base,
+        'stain_base': stain_base,
+        'depth': depth,
+        'shift_smooth': smooth_factor,
+        'upsample_factor': upsample_factor
+    }
+
+    if 'processing' not in result.attrs:
+        result.attrs['processing'] = []
+    result.attrs['processing'].append(processing)
+    return result
+
+
+def align_chunk(chunk, template, channel_base, upsample_factor, block_info=None):
+    location = block_info[0]['array-location']
+
+    # The round slice should be size 1.
+    rnd_start, rnd_end = location[0]
+    assert rnd_end - rnd_start == 1
+
+    channel_base = get_chn(channel_base, rnd_start)
+
+    chunk = chunk.squeeze(axis=0)
+    chunk_base = chunk[channel_base]
+    assert chunk_base.ndim == 3, chunk_base.ndim
+
+    shift = registration.phase_cross_correlation(template,
+                                                 chunk_base,
+                                                 upsample_factor=upsample_factor,
+                                                 return_error=False)
+    result = np.stack([registration_utils.nd_shift(chunk_chn, shift, cval=np.nan) for chunk_chn in chunk])
+    return np.expand_dims(result, 0)  # Add back the squeezed out round dimension.
+
+
 def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
