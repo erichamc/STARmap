@@ -118,15 +118,14 @@ def test_analyze():
     mask_nucleus[2:3] = 1
     mask_nucleus = xr.DataArray(mask_nucleus, dims=['z'])
 
-    mask_cell_body = np.zeros(12, dtype=np.int)
-    mask_cell_body[1:2] = 1
-    mask_cell_body[3:4] = 1
-    mask_cell_body = xr.DataArray(mask_cell_body, dims=['z'])
+    mask_cell = np.zeros(12, dtype=np.int)
+    mask_cell[1:4] = 1
+    mask_cell = xr.DataArray(mask_cell, dims=['z'])
 
     data = xr.DataArray(image, dims=['round', 'channel', 'z'], coords=COORDS)
 
-    results = analysis.analyze(data, mask_nucleus, mask_cell_body)
-    df_nucleus, df_cell_body, df_nucleus_loc, df_cell_body_loc = dask.compute(*results)
+    results = analysis.analyze(data, mask_nucleus, mask_cell)
+    df_nucleus, df_cell, df_cell_body, df_nucleus_loc, df_cell_loc, df_cell_body_loc = dask.compute(*results)
 
     data_nucleus_expected = {
         'round': [0, 0, 0, 1, 1, 1],
@@ -136,6 +135,15 @@ def test_analyze():
     }
     df_nucleus_expected = pd.DataFrame(data_nucleus_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
     pd.testing.assert_frame_equal(df_nucleus, df_nucleus_expected, check_like=True)
+
+    data_cell_expected = {
+        'round': [0, 0, 0, 1, 1, 1],
+        'channel': [0, 1, 2, 0, 1, 2],
+        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
+        'sum': [12., 7., 5., 13., 6., 10.],
+    }
+    df_cell_expected = pd.DataFrame(data_cell_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
+    pd.testing.assert_frame_equal(df_cell, df_cell_expected, check_like=True)
 
     data_cell_body_expected = {
         'round': [0, 0, 0, 1, 1, 1],
@@ -154,7 +162,11 @@ def test_analyze():
     df_nucleus_loc_expected = pd.DataFrame(data_nucleus_loc_expected, index=pd.Index([1], name='label'))
     pd.testing.assert_frame_equal(df_nucleus_loc, df_nucleus_loc_expected, check_like=True)
 
-    data_cell_body_loc_expected = {'count': [2]}
+    data_cell_loc_expected = {'count': [3], 'sum': [3.], 'com_0': [2.]}
+    df_cell_loc_expected = pd.DataFrame(data_cell_loc_expected, index=pd.Index([1], name='label'))
+    pd.testing.assert_frame_equal(df_cell_loc, df_cell_loc_expected, check_like=True)
+
+    data_cell_body_loc_expected = {'count': [2], 'sum': [2.], 'com_0': [2.]}
     df_cell_body_loc_expected = pd.DataFrame(data_cell_body_loc_expected, index=pd.Index([1], name='label'))
     pd.testing.assert_frame_equal(df_cell_body_loc, df_cell_body_loc_expected, check_like=True)
 
