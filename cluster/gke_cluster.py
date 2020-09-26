@@ -30,7 +30,7 @@ def main(service_account_cred_file, project_id, zone, schema):
         create_user_pool('jhub-user-pool-large', 'n1-highmem-32'),
         create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2),
         create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=100),
-        create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-8', accelerators=1, max_count=1000),
+        create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-16', accelerators=1, max_count=1000),
         create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=200),
         create_stitcher_pool('dask-worker-pool-stitch'),
     ]
