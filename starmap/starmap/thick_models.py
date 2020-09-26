@@ -398,6 +398,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
 
+                # TODO: Find a way to expand encoding along with round
+                data.coords['encoding'] = ('round', [data['encoding'].item()])
+
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
                     storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
@@ -465,6 +468,9 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
+
+                # TODO: Find a way to expand encoding along with round
+                data.coords['encoding'] = ('round', [data['encoding'].item()])
 
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
