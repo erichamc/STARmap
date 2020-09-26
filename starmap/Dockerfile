@@ -94,7 +94,7 @@ RUN pip install --no-deps /starmap
 
 # Apply a patch so that async file systems write in chunks (pipe_file)
 # https://github.com/dask/gcsfs/issues/288
-USER root
-RUN apt-get install -y patch
-USER $USER_INSTALL
-RUN patch /opt/conda/lib/python3.7/site-packages/fsspec/mapping.py /starmap/fsspec.mapping.patch
+# USER root
+# RUN apt-get install -y patch
+# USER $USER_INSTALL
+# RUN patch /opt/conda/lib/python3.7/site-packages/fsspec/mapping.py /starmap/fsspec.mapping.patch
