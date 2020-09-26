@@ -357,6 +357,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             net_avg = 1 : tinyint
             tile = 1 : tinyint
             cellprob_threshold = 0 : float
+            augment = 0 : tinyint
             """
 
         @schema
@@ -426,6 +427,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             net_avg = 1 : tinyint
             tile = 1 : tinyint
             cellprob_threshold = 0 : float
+            augment = 0 : tinyint
             """
 
         # TODO: Have this go in parallel with NucleusSegment, instead of serially.

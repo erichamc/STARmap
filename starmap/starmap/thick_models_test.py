@@ -62,6 +62,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
              depth=(0, 0, 0),
              gpu=1,
              net_avg=0,
+             augment=0,
              tile=0,
              cellprob_threshold=0))
     # TODO: Get a test set with RNA stain.
@@ -74,6 +75,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
              depth=(0, 0, 0),
              gpu=1,
              net_avg=0,
+             augment=0,
              tile=0,
              cellprob_threshold=0))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
@@ -178,11 +180,11 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     assert df_nucleus.shape == (350, 4)
     assert df_nucleus_loc.shape == (7, 5)
 
-    assert df_cell.shape == (4050, 4)
-    assert df_cell_loc.shape == (81, 5)
+    assert df_cell.shape == (2150, 4)
+    assert df_cell_loc.shape == (43, 5)
 
-    assert df_cell_body.shape == (3550, 4)
-    assert df_cell_body_loc.shape == (71, 5)
+    assert df_cell_body.shape == (1700, 4)
+    assert df_cell_body_loc.shape == (34, 5)
 
 
 @pytest.mark.db

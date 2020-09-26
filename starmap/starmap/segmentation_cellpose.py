@@ -8,7 +8,8 @@ import xarray as xr
 from starmap import segmentation_utils, utils
 
 
-def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, depth, **unused_kwargs):
+def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment, depth,
+                     **unused_kwargs):
     """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
@@ -27,6 +28,8 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
         Whether to rotate the image and average all the scores together (more accurate, but slower)
     cellprob_threshold : float
         Pixels with prob above threshold kept for masks.
+    augment : bool
+        Whether to augment by flipping and rotating tiles
 
     Returns:
         segments : array of int64 with same shape as input
@@ -51,6 +54,7 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
                                     net_avg=net_avg,
                                     tile=tile,
                                     cellprob_threshold=cellprob_threshold,
+                                    augment=augment,
                                     orig_depth=depth)
 
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
@@ -75,7 +79,16 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
     return segments
 
 
-def segment_chunk(chunk, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, orig_depth, block_info=None):
+def segment_chunk(chunk,
+                  model_type,
+                  diameter,
+                  gpu,
+                  net_avg,
+                  tile,
+                  cellprob_threshold,
+                  augment,
+                  orig_depth,
+                  block_info=None):
     """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
     # Until templates are allowed in map_blocks, use this hack.
     # https://github.com/pydata/xarray/pull/3816
@@ -90,6 +103,7 @@ def segment_chunk(chunk, model_type, diameter, gpu, net_avg, tile, cellprob_thre
                                    diameter=diameter,
                                    do_3D=True,
                                    net_avg=net_avg,
+                                   augment=augment,
                                    tile=tile,
                                    cellprob_threshold=cellprob_threshold)
 
