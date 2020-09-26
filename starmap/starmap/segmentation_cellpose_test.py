@@ -14,11 +14,11 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 def read(prefix):
     img = tifffile.imread(os.path.join(TESTDATA, f'{prefix}_input.tiff'))
     expected = tifffile.imread(os.path.join(TESTDATA, f'{prefix}_expected.tiff'))
-    return wrap_xr(img), wrap_xr(expected)
+    return wrap_xr(img.squeeze()), wrap_xr(expected.squeeze())
 
 
 def wrap_xr(img):
-    return xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
+    return xr.DataArray(img, dims=['z', 'y', 'x'])
 
 
 @pytest.mark.gpu
