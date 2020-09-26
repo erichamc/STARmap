@@ -35,7 +35,7 @@ def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_disp
 
 
 def thick_register_viz_paths(models, key, path_sub):
-    register = (models.Register & key).fetch1()
+    register = (models.RegisterViz & key).fetch1()
     text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s' % key
     paths = []
     rounds = (models.StitchRound & key).fetch('acquisition_round', order_by='acquisition_round')
@@ -67,9 +67,8 @@ def thick_segment_viz_paths(models, key, path_sub=None):
     paths = []
 
     info = [
-        (models.DetectVolume, 'detect_volume'),
         (models.NucleusSegment, 'nucleus_segment'),
-        (models.CellBodySegment, 'cell_body_segment'),
+        (models.CellSegment, 'cell_segment'),
     ]
 
     for tbl, stub in info:
