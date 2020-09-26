@@ -12,9 +12,6 @@ import xarray as xr
 
 
 def analyze(data, mask_nucleus, mask_cell):
-    mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
-    mask_cell = mask_cell.squeeze(['round', 'channel'])
-
     mask_cell_body_da = mask_cell.data.copy()
     mask_cell_body_da[mask_nucleus.data > 0] = 0
     mask_cell_body = xr.DataArray(mask_cell_body_da,

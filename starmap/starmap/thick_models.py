@@ -403,8 +403,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # data_reg = xr.concat(data_reg, dim='round')
 
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
+                data_detect = data_detect.squeeze(['round', 'channel'])
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
+                data = data.expand_dims(['round', 'channel'])
 
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
@@ -474,8 +476,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # data_reg = xr.concat(data_reg, dim='round')
 
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
+                data_detect = data_detect.squeeze(['round', 'channel'])
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
+                data = data.expand_dims(['round', 'channel'])
 
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
@@ -577,7 +581,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # data_reg = xr.concat(data_reg, dim='round')
 
                 data_nuc_seg = storage.read_array(nuc_seg_path)
+                data_nuc_seg = data_nuc_seg.squeeze(['round', 'channel'])
                 data_cell_seg = storage.read_array(cell_seg_path)
+                data_cell_seg = data_cell_seg.squeeze(['round', 'channel'])
 
                 dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, **params)
                 tasks = storage.write_df_all(dfs_analysis, path, overwrite=True)

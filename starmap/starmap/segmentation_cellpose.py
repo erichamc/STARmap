@@ -42,8 +42,6 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
 
     data_arr = da.asarray(data)
 
-    data_arr = data_arr.squeeze((0, 1))  # Remove singleton round/channel dimensions
-
     orig_chunks = data_arr.chunks
     data_arr = utils.da_rechunk_for_depth(data_arr, depth)
 
@@ -64,8 +62,6 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
     segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
     segments = segments.rechunk(orig_chunks)
-
-    segments = segments[None, None]  # Add back in the round/channel dimensions
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
