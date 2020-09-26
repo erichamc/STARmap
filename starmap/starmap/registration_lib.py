@@ -62,6 +62,7 @@ def register_simple(data, round_base, stain_base, depth, smooth_factor=None, ups
 
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
+    orig_chunks = data.chunks
     data = utils.rechunk_for_depth(data, {'z': depth[0], 'y': depth[1], 'x': depth[2]})
 
     encoding = data['encoding'].where(data['encoding'] == stain_base, drop=True)
@@ -79,7 +80,8 @@ def register_simple(data, round_base, stain_base, depth, smooth_factor=None, ups
                             channel_base=channel_base,
                             upsample_factor=1)
     result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
-    result = result.chunk({'channel': 1})
+    result = result.chunk(orig_chunks)
+    result = result.chunk({'channel': 1})  # May not be necessary
 
     processing = {
         'name': 'register',
