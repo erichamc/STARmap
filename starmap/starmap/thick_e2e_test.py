@@ -30,7 +30,9 @@ def test_thick_e2e():
                                                                    smooth_factor=0)
 
     data_dapi = detection.detect_volume_slice(data_reg, round_base=9, stain_base='DAPI')
+    data_dapi = data_dapi.squeeze(['round', 'channel'])
     data_rna = detection.detect_volume_slice(data_reg, round_base=9, stain_base='RNA')
+    data_rna = data_rna.squeeze(['round', 'channel'])
 
     model_type = 'cyto'
     diameter = 50
