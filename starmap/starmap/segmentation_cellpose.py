@@ -73,7 +73,8 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
             'gpu': gpu,
             'net_avg': net_avg,
             'tile': tile,
-            'cellprob_threshold': cellprob_threshold
+            'augment': augment,
+            'cellprob_threshold': cellprob_threshold,
         })
     if isinstance(data, np.ndarray):
         segments = segments.compute()
