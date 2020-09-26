@@ -37,6 +37,7 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
     depth_final_trim = tuple(d - d // 2 for d in depth)  # Same as depth_intermediate_trim except for odd depths
     boundary = 'reflect'
 
+    orig_chunks = data_arr.chunks
     data_arr = utils.da_rechunk_for_depth(data_arr, depth)
 
     segments = data_arr.map_overlap(segment_chunk,
@@ -54,6 +55,7 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
 
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
     segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
+    segments = segments.rechunk(orig_chunks)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)

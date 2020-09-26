@@ -1,7 +1,6 @@
 """Tests for segmentation.py module."""
 import os
 
-import dask.array as da
 import numpy as np
 import pytest
 import tifffile
@@ -22,11 +21,12 @@ def test_segment_cellpose(random):  # pylint: disable=unused-argument
     # Set net_avg and tile to False just for testing -- considerable speed-up, but worse accuracy
     actual = segmentation_cellpose.segment_cellpose(image,
                                                     'cyto',
+                                                    diameter=30,
                                                     gpu=True,
                                                     net_avg=False,
                                                     tile=False,
                                                     cellprob_threshold=0,
-                                                    depth=None)
+                                                    depth=(0, 0, 0))
 
     # Check some basic info.  Something random is happening that does not respect setting
     # of the random seed.
@@ -48,11 +48,12 @@ def test_segment_cellpose_2blocks(random):  # pylint: disable=unused-argument
     # Set net_avg and tile to False just for testing -- considerable speed-up, but worse accuracy
     actual = segmentation_cellpose.segment_cellpose(image,
                                                     'cyto',
+                                                    diameter=30,
                                                     gpu=True,
                                                     net_avg=False,
                                                     tile=False,
                                                     cellprob_threshold=0,
-                                                    depth=None)
+                                                    depth=(0, 0, 0))
 
     # Check some basic info.  Something random is happening that does not respect setting
     # of the random seed, so detailed comparison fails.
