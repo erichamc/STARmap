@@ -4,19 +4,17 @@ import pytest
 
 import dask
 import numpy as np
-from scipy import ndimage
 import xarray as xr
 
 from starmap import analysis
 from starmap import detection
 from starmap import registration_lib
 from starmap import segmentation_cellpose
-from starmap import segmentation_dilation
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata.big' / 'thick_e2e_test'
 
 
-@pytest.mark.slow
+@pytest.mark.slow  # about 2 minutes
 @pytest.mark.gpu
 @pytest.mark.bigdata
 def test_thick_e2e():
@@ -39,18 +37,19 @@ def test_thick_e2e():
     gpu = True
     net_avg = False  # Testing only: less accurate, but faster.
     tile = False  # Testing only: less accurate, but faster.
+    augment = False  # Default (less accurage, but faster)
     cellprob_threshold = 0
     depth_seg = (0, 50, 50)
 
     data_nuc_seg = segmentation_cellpose.segment_cellpose(data_dapi, model_type, diameter, gpu, net_avg, tile,
-                                                          cellprob_threshold, depth_seg)
+                                                          cellprob_threshold, augment, depth_seg)
     data_cb_seg = segmentation_cellpose.segment_cellpose(data_rna, model_type, diameter, gpu, net_avg, tile,
-                                                         cellprob_threshold, depth_seg)
+                                                         cellprob_threshold, augment, depth_seg)
 
-    df_nuc, df_cb, df_nuc_loc, df_cb_loc = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
+    df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
 
-    shift_orig, shift_smooth, df_nuc, df_cb, df_nuc_loc, df_cb_loc = dask.compute(shift_orig, shift_smooth, df_nuc,
-                                                                                  df_cb, df_nuc_loc, df_cb_loc)
+    shift_orig, shift_smooth, df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc = dask.compute(
+        shift_orig, shift_smooth, df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc)
 
     shift_orig_expected = [[[[0, 0, 0], [0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
                             [[0, 0, 0], [0, 0, 0], [0, 0, 0]]],
@@ -110,7 +109,9 @@ def test_thick_e2e():
     np.testing.assert_array_equal(shift_orig, shift_orig_expected)
     np.testing.assert_array_almost_equal(shift_smooth, shift_smooth_expected, decimal=1)
 
-    assert df_nuc.shape == (4200, 4)
-    assert df_cb.shape == (1100, 4)
-    assert df_nuc_loc.shape == (84, 5)
-    assert df_cb_loc.shape == (22, 1)
+    assert df_nuc.shape == (3350, 4)
+    assert df_cell.shape == (800, 4)
+    assert df_cb.shape == (800, 4)
+    assert df_nuc_loc.shape == (67, 5)
+    assert df_cell_loc.shape == (16, 5)
+    assert df_cb_loc.shape == (16, 5)

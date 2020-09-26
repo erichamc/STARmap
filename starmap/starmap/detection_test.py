@@ -60,10 +60,10 @@ def test_detect_volume_slice():
                         attrs={'resolution': [1, 1, 1]})
 
     actual = detection.detect_volume_slice(data, 0, 'DAPI')
-    expected_coords = {'encoding': 'DAPI', 'round': 0, 'channel': 1}
+    expected_coords = {'encoding': (('round', 'channel'), [['DAPI']]), 'round': [0], 'channel': [1]}
     size = 16 * 32 * 32
-    expected = xr.DataArray(da.arange(size, 2 * size).reshape(16, 32, 32),
-                            dims=['z', 'y', 'x'],
+    expected = xr.DataArray(da.arange(size, 2 * size).reshape(1, 1, 16, 32, 32),
+                            dims=['round', 'channel', 'z', 'y', 'x'],
                             coords=expected_coords,
                             name='image',
                             attrs={'resolution': [1, 1, 1]})

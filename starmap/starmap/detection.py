@@ -15,12 +15,13 @@ class DetectionError(Exception):
 
 
 def detect_volume_slice(data, round_base, stain_base):
+    # NOTE: Some I/O does not work with zero-dimensional arrays, so select using lists, e.g. [round_base]
     # Cannot select directly on encoding since it is based on a multi-index, so must do these gymnastics to selection on channel:
-    # return data.sel(round=round_base, encoding=stain_base)
-    data_rnd = data.sel(round=round_base)
+    # return data.sel(round=[round_base], encoding=[stain_base])
+    data_rnd = data.sel(round=[round_base])
     encoding = data_rnd['encoding'].where(data_rnd['encoding'] == stain_base, drop=True)
     channel_base = encoding['channel'].item()
-    return data_rnd.sel(channel=channel_base)
+    return data_rnd.sel(channel=[channel_base])
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.

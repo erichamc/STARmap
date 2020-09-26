@@ -154,14 +154,14 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
                                                                              'nucleus_segment_viz_path')
     nuc_seg_arr = storage.read_array(nuc_seg_path)
-    assert nuc_seg_arr.shape == (40, 100, 100)
+    assert nuc_seg_arr.shape == (1, 1, 40, 100, 100)
     nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
     assert nuc_seg_viz_arr.shape == (100, 100, 40, 1)
 
     cell_seg_path, cell_seg_viz_path = (models.CellSegment & params).fetch1('cell_segment_path',
                                                                             'cell_segment_viz_path')
     cell_seg_arr = storage.read_array(cell_seg_path)
-    assert cell_seg_arr.shape == (40, 100, 100)
+    assert cell_seg_arr.shape == (1, 1, 40, 100, 100)
     cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=9)
     assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
 

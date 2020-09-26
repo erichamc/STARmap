@@ -12,6 +12,9 @@ import xarray as xr
 
 
 def analyze(data, mask_nucleus, mask_cell):
+    mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
+    mask_cell = mask_cell.squeeze(['round', 'channel'])
+
     mask_cell_body_da = mask_cell.data.copy()
     mask_cell_body_da[mask_nucleus.data > 0] = 0
     mask_cell_body = xr.DataArray(mask_cell_body_da,
@@ -55,7 +58,11 @@ def analyze(data, mask_nucleus, mask_cell):
         frames['stats'][kind] = stats(ones, mask, desired_stats=['count', 'com'], bg_subtract=False)
         frames['stats'][kind].name = f'stats_{kind}'
 
-    return list(frames['signal'].values()) + list(frames['stats'].values())
+    results = []
+    for ana in ['signal', 'stats']:
+        for kind in ['nucleus', 'cell', 'cell_body']:
+            results.append(frames[ana][kind])
+    return results
 
 
 def stats(image, labels, desired_stats, bg_subtract):
