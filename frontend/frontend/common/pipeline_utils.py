@@ -61,23 +61,32 @@ def thick_segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_displ
 
 
 def thick_segment_viz_paths(models, key, path_sub=None):
-    rnd_base = (models.DetectVolumeParams & key).fetch1('round_base')
-
-    name = '-'.join(key[s] for s in ['acquisition_name', 'stitch_params_name', 'register_params_name'])
     paths = []
 
-    info = [
-        (models.NucleusSegment, 'nucleus_segment'),
-        (models.CellSegment, 'cell_segment'),
-    ]
+    register = (models.RegisterViz & key).fetch1()
 
-    for tbl, stub in info:
-        name += '-' + key[stub + '_params_name']
-        path_base = (tbl & key).fetch1(stub + '_viz_path')
-        path = io.join(path_base, str(rnd_base))
-        if path_sub:
-            for patt, repl in path_sub.items():
-                path = path.replace(patt, repl)
-        paths.append((name, path))
+    text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s-%(nucleus_segment_params_name)s' % key
 
-    return name, paths
+    def tbl_paths(params_table, table, name):
+        rnd = (params_table & key).fetch1(f'{name}_round_base')
+        reg_path = io.join(register['register_viz_path'], str(rnd))
+        reg_text = text + f'-R{rnd}'
+        seg_path = (table & key).fetch1(f'{name}_segment_viz_path')
+        seg_path = io.join(seg_path, str(rnd))
+        seg_text = text + f'-{name}'
+        return [(reg_text, reg_path), (seg_text, seg_path)]
+
+    paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus')
+    paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell')
+    return text, sub_paths(paths, path_sub)
+
+
+def sub_paths(paths, path_sub):
+    if not path_sub:
+        return paths
+    final_paths = []
+    for text, path in paths:
+        for patt, repl in path_sub.items():
+            path = path.replace(patt, repl)
+        final_paths.append((text, path))
+    return final_paths
