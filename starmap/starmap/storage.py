@@ -79,6 +79,25 @@ def write_array(obj, path, overwrite=False):
         raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path) from err
 
 
+def write_array_by_rnd(obj, path, overwrite=False):
+    tasks = []
+    for rnd in obj['round']:
+        rnd = rnd.item()
+        data_rnd = obj.sel(round=[rnd])
+        tasks_rnd = write_array(data_rnd, path + f'/{rnd}', overwrite=overwrite)
+        tasks.append(tasks_rnd)
+    return tasks
+
+
+def read_array_by_rnd(path, name='image'):
+    data = []
+    for rnd in io.listdir(path):
+        path_rnd = io.join(path, rnd)
+        arr_rnd = read_array(path_rnd, name)
+        data.append(arr_rnd)
+    return xr.concat(data, dim='round')
+
+
 def write_df_all(objs, path, overwrite=False):
     return [write_df(obj, path, overwrite=overwrite) for obj in objs]
 

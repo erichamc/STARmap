@@ -138,11 +138,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Analyze.populate()
 
     reg_path = (models.Register & params).fetch1('register_path')
-    # reg_arr = []
-    # for rnd in range(10):
-    #     reg_arr.append(storage.read_array(reg_path + f'/{rnd}'))
-    # reg_arr = xr.concat(reg_arr, dim='round')
-    reg_arr = storage.read_array(reg_path)
+    reg_arr = storage.read_array_by_rnd(reg_path)
     assert reg_arr.shape == (10, 5, 40, 100, 100)
 
     # pylint: disable=no-member
