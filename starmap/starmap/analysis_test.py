@@ -53,6 +53,44 @@ def test_stats_1d():
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
 
+def test_stats_1d_levels():
+    image = np.full(40, 100, dtype=np.float)
+
+    image[8:12] += 5
+    image[9:11] += 1
+
+    image[17:24] += 3
+    image[19:21] += 1
+
+    image = da.asarray(image, chunks=20)
+
+    # Chunking on labels is such that label=2 is present in multiple chunks
+    labels = np.zeros(40, dtype=np.int16)
+    labels[8:12] = 1
+    labels[17:23] = 2
+    labels = da.asarray(labels, chunks=20)
+
+    levels = [102, 104, 106]
+
+    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=True,
+                            levels=levels).compute()
+
+    data_expected = {
+        'count': [4, 6],
+        'sum': [22., 20.],
+        'count_102': [4, 6],
+        'sum_102': [22., 20.],
+        'count_104': [4, 2],
+        'sum_104': [22., 8.],
+        'count_106': [2, 0],
+        'sum_106': [12., 0.],
+        'com_0': [9.5, 19.5],
+    }
+    expected = pd.DataFrame(data_expected, index=pd.Index([1, 2], name='label'))
+
+    pd.testing.assert_frame_equal(actual, expected, check_like=True, atol=0.1)
+
+
 def test_stats_1d_sum_only():
     image = np.full(40, 100, dtype=np.float)
     image[8:12] += 5

@@ -62,7 +62,7 @@ def analyze(data, mask_nucleus, mask_cell):
     return results
 
 
-def stats(image, labels, desired_stats, bg_subtract):
+def stats(image, labels, desired_stats, bg_subtract, levels=None):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
     Parameters
@@ -94,7 +94,7 @@ def stats(image, labels, desired_stats, bg_subtract):
     results = []
     for image_chunk, labels_chunk in zip(image_chunks, labels_chunks):
         offsets = np.array(image_chunk.key[1:]) * np.array(image.chunksize)
-        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract)
+        result = dask.delayed(stats_chunk)(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract, levels)
         results.append(result)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
@@ -107,6 +107,11 @@ def stats(image, labels, desired_stats, bg_subtract):
         int_types.append('count')
     if 'sum' in desired_stats:
         columns.append('sum')
+        if levels:
+            for level in levels:
+                columns.append(f'count_{level}')
+                int_types.append(f'count_{level}')
+                columns.append(f'sum_{level}')
     if 'com' in desired_stats:
         if 'sum' not in columns:
             columns.append('sum')
@@ -124,7 +129,7 @@ def stats(image, labels, desired_stats, bg_subtract):
     return dask_df
 
 
-def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract):
+def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract, levels=None):
     index = np.unique(labels_chunk)
     if index[0] == 0:
         index = index[1:]
@@ -137,12 +142,23 @@ def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract):
         # TODO: Use median sigma-clipping from astropy package?
         clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
         background = np.median(clipped)
+        print(background)
         total -= background * count
 
     if 'count' in desired_stats:
         data['count'] = count
     if 'sum' in desired_stats or 'com' in desired_stats:
         data['sum'] = total
+
+    if 'sum' in desired_stats and levels:
+        labels_level = labels_chunk.copy()
+        for level in levels:
+            labels_level[image_chunk < level] = 0
+            count_level, total_level = measurements._stats(image_chunk, labels_level, index)
+            if bg_subtract:
+                total_level -= background * count_level
+            data[f'count_{level}'] = count_level
+            data[f'sum_{level}'] = total_level
 
     if 'com' in desired_stats:
         com = measurements.center_of_mass(image_chunk, labels_chunk, index)
