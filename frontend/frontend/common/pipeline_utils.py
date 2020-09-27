@@ -65,7 +65,7 @@ def thick_segment_viz_paths(models, key, path_sub=None):
 
     register = (models.RegisterViz & key).fetch1()
 
-    text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s-%(nucleus_segment_params_name)s' % key
+    text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s' % key
 
     def tbl_paths(params_table, table, name):
         rnd = (params_table & key).fetch1(f'{name}_round_base')
