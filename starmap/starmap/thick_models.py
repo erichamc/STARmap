@@ -561,6 +561,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path = self.path('analyze_path', key, PROCESSED)
                 key['analyze_path'] = path
 
+                # Overwrite below was causing issues, so just delete everything here.
+                if io.exists(path):
+                    io.rmtree(path, ignore_errors=False)
+
                 params = (ThickModels.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
 
@@ -572,7 +576,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_cell_seg = data_cell_seg.squeeze(['round', 'channel'])
 
                 dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, **params)
-                tasks = storage.write_df_all(dfs_analysis, path, overwrite=True)
+                tasks = storage.write_df_all(dfs_analysis, path, overwrite=False)
                 dask.compute(tasks)
                 self.insert1(key)
 
