@@ -11,7 +11,7 @@ import scipy.stats
 import xarray as xr
 
 
-def analyze(data, mask_nucleus, mask_cell):
+def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
     mask_cell_body_da = mask_cell.data.copy()
     mask_cell_body_da[mask_nucleus.data > 0] = 0
     mask_cell_body = xr.DataArray(mask_cell_body_da,
@@ -40,7 +40,7 @@ def analyze(data, mask_nucleus, mask_cell):
             encoding = data_volume['encoding'].compute(scheduler='synchronous').item()
 
             for kind, mask in masks.items():
-                frame = stats(data_volume, mask, desired_stats=['sum'], bg_subtract=True)
+                frame = stats(data_volume, mask, desired_stats=['sum'], bg_subtract=True, levels=analyze_levels)
                 frame['round'] = rnd.item()
                 frame['channel'] = channel.item()
                 frame['encoding'] = encoding

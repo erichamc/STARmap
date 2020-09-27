@@ -532,6 +532,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         class AnalyzeParams(dj.Manual):
             definition = """
             analyze_params_name: varchar(32)
+            ---
+            analyze_levels: blob
             """
 
         @schema

@@ -78,7 +78,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
              augment=0,
              tile=0,
              cellprob_threshold=0))
-    models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
+    models.AnalyzeParams.insert1(dict(analyze_params_name='none', analyze_levels=[150, 200]))
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
@@ -173,13 +173,13 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     df_tasks = [storage.read_df(ana_path, name) for name in df_names]
     df_nucleus, df_cell, df_cell_body, df_nucleus_loc, df_cell_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
 
-    assert df_nucleus.shape == (350, 4)
+    assert df_nucleus.shape == (350, 8)
     assert df_nucleus_loc.shape == (7, 5)
 
-    assert df_cell.shape == (2150, 4)
+    assert df_cell.shape == (2150, 8)
     assert df_cell_loc.shape == (43, 5)
 
-    assert df_cell_body.shape == (1700, 4)
+    assert df_cell_body.shape == (1700, 8)
     assert df_cell_body_loc.shape == (34, 5)
 
 
