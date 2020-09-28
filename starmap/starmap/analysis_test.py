@@ -9,48 +9,54 @@ import xarray as xr
 from starmap import analysis
 
 
-def test_stats_labels_zero():
-    image = da.arange(10, dtype=np.float, chunks=5)
-    labels = da.zeros(10, dtype=np.int16, chunks=5)
-    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=False).compute()
-    expected = pd.DataFrame(columns=['count', 'sum', 'com_0'], dtype=np.float, index=pd.Index([], name='label'))
-    expected = expected.astype({'count': np.int64})
-    pd.testing.assert_frame_equal(actual, expected, check_like=True)
-
-
 def test_stats_image_zero():
     image = da.zeros(10, dtype=np.float, chunks=5)
 
-    labels = np.zeros(10, dtype=np.int16)
-    labels[1:3] = 1
+    labels = np.zeros((1, 10), dtype=np.int16)
+    labels[0, 1:3] = 1
     labels = da.asarray(labels, chunks=5)
 
-    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=False).compute()
+    actual = analysis.stats(image, labels, kinds=['nucleus'], desired_stats=['com', 'sum', 'count'],
+                            bg_subtract=False).compute()
 
     data_expected = {'count': [2], 'sum': [0.], 'com_0': [np.nan]}
-    expected = pd.DataFrame(data_expected, dtype=np.float, index=pd.Index([1], name='label'))
+    index = pd.MultiIndex.from_tuples([(1, 'nucleus')], names=('label', 'kind'))
+    expected = pd.DataFrame(data_expected, dtype=np.float, index=index)
     expected = expected.astype({'count': np.int64})
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
 
-def test_stats_1d():
+def test_stats_1d_kinds():
     image = np.full(40, 100, dtype=np.float)
     image[8:12] += 5
     image[17:24] += 3
     image = da.asarray(image, chunks=20)
 
     # Chunking on labels is such that label=2 is present in multiple chunks
-    labels = np.zeros(40, dtype=np.int16)
-    labels[8:12] = 1
-    labels[17:24] = 2
+    labels = np.zeros((2, 40), dtype=np.int16)
+    labels[0, 8:12] = 1
+    labels[0, 17:24] = 2
+
+    labels[1, 4:9] = 1
+
     labels = da.asarray(labels, chunks=20)
 
-    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=True).compute()
+    actual = analysis.stats(image,
+                            labels,
+                            kinds=['mask1', 'mask2'],
+                            desired_stats=['com', 'sum', 'count'],
+                            bg_subtract=True).compute()
 
-    data_expected = {'count': [4, 7], 'sum': [20., 21.], 'com_0': [9.5, 20.]}
-    expected = pd.DataFrame(data_expected, index=pd.Index([1, 2], name='label'))
+    data_expected = {
+        'count': [4, 7, 5],
+        'sum': [20., 21., 5.],
+        'com_0': [9.5, 20., 6.],
+    }
 
-    pd.testing.assert_frame_equal(actual, expected, check_like=True)
+    index = pd.MultiIndex.from_tuples([(1, 'mask1'), (2, 'mask1'), (1, 'mask2')], names=('label', 'kind'))
+    expected = pd.DataFrame(data_expected, index=index)
+
+    pd.testing.assert_frame_equal(actual, expected, check_like=True, atol=0.1)
 
 
 def test_stats_1d_levels():
@@ -65,14 +71,18 @@ def test_stats_1d_levels():
     image = da.asarray(image, chunks=20)
 
     # Chunking on labels is such that label=2 is present in multiple chunks
-    labels = np.zeros(40, dtype=np.int16)
-    labels[8:12] = 1
-    labels[17:23] = 2
+    labels = np.zeros((1, 40), dtype=np.int16)
+    labels[0, 8:12] = 1
+    labels[0, 17:23] = 2
     labels = da.asarray(labels, chunks=20)
 
     levels = [102, 104, 106]
 
-    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=True,
+    actual = analysis.stats(image,
+                            labels,
+                            kinds=['mask'],
+                            desired_stats=['com', 'sum', 'count'],
+                            bg_subtract=True,
                             levels=levels).compute()
 
     data_expected = {
@@ -86,7 +96,8 @@ def test_stats_1d_levels():
         'sum_106': [12., 0.],
         'com_0': [9.5, 19.5],
     }
-    expected = pd.DataFrame(data_expected, index=pd.Index([1, 2], name='label'))
+    index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))
+    expected = pd.DataFrame(data_expected, index=index)
 
     pd.testing.assert_frame_equal(actual, expected, check_like=True, atol=0.1)
 
@@ -98,15 +109,16 @@ def test_stats_1d_sum_only():
     image = da.asarray(image, chunks=20)
 
     # Chunking on labels is such that label=2 is present in multiple chunks
-    labels = np.zeros(40, dtype=np.int16)
-    labels[8:12] = 1
-    labels[17:24] = 2
+    labels = np.zeros((1, 40), dtype=np.int16)
+    labels[0, 8:12] = 1
+    labels[0, 17:24] = 2
     labels = da.asarray(labels, chunks=20)
 
-    actual = analysis.stats(image, labels, desired_stats=['sum'], bg_subtract=True).compute()
+    actual = analysis.stats(image, labels, kinds=['mask'], desired_stats=['sum'], bg_subtract=True).compute()
 
     data_expected = {'sum': [20., 21.]}
-    expected = pd.DataFrame(data_expected, index=pd.Index([1, 2], name='label'))
+    index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))
+    expected = pd.DataFrame(data_expected, index=index)
 
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
@@ -117,12 +129,13 @@ def test_stats_2d():
     image[8:12, 8:12] += 3
     image = da.asarray(image, chunks=10)
 
-    labels = np.zeros((20, 20), dtype=np.int16)
-    labels[12:14, 11:15] = 1
-    labels[8:12, 8:12] = 2
+    labels = np.zeros((1, 20, 20), dtype=np.int16)
+    labels[0, 12:14, 11:15] = 1
+    labels[0, 8:12, 8:12] = 2
     labels = da.asarray(labels, chunks=10)
 
-    actual = analysis.stats(image, labels, desired_stats=['com', 'sum', 'count'], bg_subtract=True).compute()
+    actual = analysis.stats(image, labels, kinds=['mask'], desired_stats=['com', 'sum', 'count'],
+                            bg_subtract=True).compute()
 
     data_expected = {
         'count': [8, 16],
@@ -130,7 +143,8 @@ def test_stats_2d():
         'com_0': [12.5, 9.5],
         'com_1': [12.5, 9.5],
     }
-    expected = pd.DataFrame(data_expected, index=pd.Index([1, 2], name='label'))
+    index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))
+    expected = pd.DataFrame(data_expected, index=index)
 
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
@@ -162,51 +176,46 @@ def test_analyze():
 
     data = xr.DataArray(image, dims=['round', 'channel', 'z'], coords=COORDS)
 
-    results = analysis.analyze(data, mask_nucleus, mask_cell)
-    df_nucleus, df_cell, df_cell_body, df_nucleus_loc, df_cell_loc, df_cell_body_loc = dask.compute(*results)
+    frame_signal, frame_stats = analysis.analyze(data, mask_nucleus, mask_cell)
+    frame_signal, frame_stats = dask.compute(frame_signal, frame_stats)
 
-    data_nucleus_expected = {
-        'round': [0, 0, 0, 1, 1, 1],
-        'channel': [0, 1, 2, 0, 1, 2],
-        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
-        'sum': [4., 2., 1., 6., 3., 5.],
-    }
-    df_nucleus_expected = pd.DataFrame(data_nucleus_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
-    pd.testing.assert_frame_equal(df_nucleus, df_nucleus_expected, check_like=True)
+    frame_signal = frame_signal.reset_index().set_index(['label', 'kind', 'round', 'channel'])
 
-    data_cell_expected = {
-        'round': [0, 0, 0, 1, 1, 1],
-        'channel': [0, 1, 2, 0, 1, 2],
-        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
-        'sum': [12., 7., 5., 13., 6., 10.],
-    }
-    df_cell_expected = pd.DataFrame(data_cell_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
-    pd.testing.assert_frame_equal(df_cell, df_cell_expected, check_like=True)
+    def make_df(data, kind):
+        tuples = [(1, kind, rnd, chn) for rnd in range(2) for chn in range(3)]
+        index = pd.MultiIndex.from_tuples(tuples, names=('label', 'kind', 'round', 'channel'))
+        data['encoding'] = ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5']
+        return pd.DataFrame(data, index)
 
-    data_cell_body_expected = {
-        'round': [0, 0, 0, 1, 1, 1],
-        'channel': [0, 1, 2, 0, 1, 2],
-        'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
-        'sum': [8., 5., 4., 7., 3., 5.],
-    }
-    df_cell_body_expected = pd.DataFrame(data_cell_body_expected, index=pd.Index([1, 1, 1, 1, 1, 1], name='label'))
-    pd.testing.assert_frame_equal(df_cell_body, df_cell_body_expected, check_like=True)
+    frame_signal_expected = pd.concat([
+        make_df({'sum': [4., 2., 1., 6., 3., 5.]}, 'nucleus'),
+        make_df({'sum': [12., 7., 5., 13., 6., 10.]}, 'cell'),
+        make_df({'sum': [8., 5., 4., 7., 3., 5.]}, 'cell_body'),
+    ])
+    pd.testing.assert_frame_equal(frame_signal, frame_signal_expected, check_like=True)
 
-    data_nucleus_loc_expected = {
-        'count': [1],
-        'sum': [1.],
-        'com_0': [2.],
-    }
-    df_nucleus_loc_expected = pd.DataFrame(data_nucleus_loc_expected, index=pd.Index([1], name='label'))
-    pd.testing.assert_frame_equal(df_nucleus_loc, df_nucleus_loc_expected, check_like=True)
+    def make_df2(data, kind):
+        index = pd.MultiIndex.from_tuples([(1, kind)], names=('label', 'kind'))
+        return pd.DataFrame(data, index)
 
-    data_cell_loc_expected = {'count': [3], 'sum': [3.], 'com_0': [2.]}
-    df_cell_loc_expected = pd.DataFrame(data_cell_loc_expected, index=pd.Index([1], name='label'))
-    pd.testing.assert_frame_equal(df_cell_loc, df_cell_loc_expected, check_like=True)
-
-    data_cell_body_loc_expected = {'count': [2], 'sum': [2.], 'com_0': [2.]}
-    df_cell_body_loc_expected = pd.DataFrame(data_cell_body_loc_expected, index=pd.Index([1], name='label'))
-    pd.testing.assert_frame_equal(df_cell_body_loc, df_cell_body_loc_expected, check_like=True)
+    frame_stats_expected = pd.concat([
+        make_df2({
+            'count': [1],
+            'sum': [1.],
+            'com_0': [2.]
+        }, 'nucleus'),
+        make_df2({
+            'count': [3],
+            'sum': [3.],
+            'com_0': [2.]
+        }, 'cell'),
+        make_df2({
+            'count': [2],
+            'sum': [2.],
+            'com_0': [2.]
+        }, 'cell_body')
+    ])
+    pd.testing.assert_frame_equal(frame_stats, frame_stats_expected, check_like=True)
 
 
 def test_analyze_different_chunking():
