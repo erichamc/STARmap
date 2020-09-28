@@ -142,7 +142,6 @@ def stats_chunk(image_chunk, labels_chunk, desired_stats, offsets, bg_subtract, 
         # TODO: Use median sigma-clipping from astropy package?
         clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
         background = np.median(clipped)
-        print(background)
         total -= background * count
 
     if 'count' in desired_stats:
