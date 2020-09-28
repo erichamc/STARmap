@@ -186,6 +186,7 @@ class Stitcher:
 
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.metadata.dtype)
+        arr = arr.chunk({'channel': -1})
         arr = arr[np.newaxis]  # Add round dimension
         arr = raw_data.create_xarray(arr, self.rnd, self.encoding[:max_channel], self.metadata.resolution)
         arr.attrs['processing'] = [{
