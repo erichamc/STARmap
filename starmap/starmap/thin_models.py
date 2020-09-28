@@ -82,14 +82,23 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Acquisition.AcquisitionRound
             ---
             acquisition_round_prefix: varchar(2048)
-            acquisition_round_stitch_params: blob
-            acquisition_round_metadata: blob
             acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            def add_round(self, acquisition_name, rnd, round_prefix):
+        @schema
+        class AcquisitionRoundMetadata(dj.Computed):
+            definition = """
+            -> AcquisitionRoundPrefix
+            ---
+            acquisition_round_stitch_params: blob
+            acquisition_round_metadata: blob
+            acquisition_round_metadata_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
                 from starmap import pipeline_utils
-                pipeline_utils.add_acquisition_round(ThinModels, acquisition_name, rnd, round_prefix)
+                pipeline_utils.update_metadata_key(ThinModels, key)
+                self.insert1(key)
 
         @schema
         class TiffStackParams(dj.Manual):
@@ -119,7 +128,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class TiffStackRound(dj.Computed, ThinModelMixin):
             definition = """
             -> TiffStack
-            -> AcquisitionRoundPrefix
+            -> AcquisitionRoundMetadata
             ---
             tiff_stack_round_path: varchar(2048)
 
@@ -128,7 +137,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.TiffStack * ThinModels.AcquisitionRoundPrefix)
+                return super().key_source & (ThinModels.TiffStack * ThinModels.AcquisitionRoundMetadata)
 
             def make(self, key):
                 acq_path = (ThinModels.Acquisition & key).fetch1('acquisition_path')
@@ -138,7 +147,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 full_prefix = io.join(acq_path, round_prefix)
 
-                metadata = raw_data.ImsMetadata(*arp['acquisition_round_metadata'])
+                arm = (ThinModels.AcquisitionRoundMetadata & key).fetch1()
+                metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
                 tasks = raw_data.ims2tiff(full_prefix, metadata, path)
@@ -200,8 +210,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 tiff_path = (ThinModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
 
                 arp = (ThinModels.AcquisitionRoundPrefix & key).fetch1()
-                stitch_params = arp['acquisition_round_stitch_params']
-                metadata = raw_data.ImsMetadata(*arp['acquisition_round_metadata'])
+                arm = (ThinModels.AcquisitionRoundMetadata & key).fetch1()
+
+                stitch_params = arm['acquisition_round_stitch_params']
+                metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
                 encoding_query = ThinModels.Acquisition.AcquisitionChannel & key
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
@@ -211,6 +223,12 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 params = (ThinModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
+
+                if not params.get('layout'):
+                    acq_path = (ThinModels.Acquisition & key).fetch1('acquisition_path')
+                    round_prefix = arp['acquisition_round_prefix']
+                    full_prefix = io.join(acq_path, round_prefix)
+                    params['layout'] = raw_data.extract_layout(full_prefix)
 
                 tasks = stitch_lib.stitch_round(tiff_path,
                                                 metadata,

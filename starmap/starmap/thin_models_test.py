@@ -105,11 +105,9 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     for acq_round in acq_rounds.fetch('KEY'):
         # Acquisition round inserted.
         rnd = acq_round['acquisition_round']
-        models.AcquisitionRoundPrefix.insert1({
-            **acq_round, 'acquisition_round_prefix': str(prefixes[rnd]),
-            'acquisition_round_stitch_params': [],
-            'acquisition_round_metadata': 0
-        })
+        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': str(prefixes[rnd])})
+        md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': 0}
+        models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
         tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
@@ -233,7 +231,9 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
 
     models.AcquisitionDoneFile().insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
     models.Acquisition().populate()
-    models.AcquisitionRoundPrefix().add_round(acq_name, 0, prefix)
+    models.AcquisitionRoundPrefix().insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_prefix=prefix))
+    models.AcquisitionRoundMetadata.populate()
 
     # Indicate that the acquisition should be processed with the parameters above.
     models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})

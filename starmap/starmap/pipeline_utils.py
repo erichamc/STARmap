@@ -37,19 +37,17 @@ def add_acquisition(models, key):
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 
-def add_acquisition_round(models, acquisition_name, rnd, prefix):
-    acquisition_path = (models.Acquisition & {'acquisition_name': acquisition_name}).fetch1('acquisition_path')
-    full_prefix = io.join(acquisition_path, prefix)
+def update_metadata_key(models, key):
+    path = (models.Acquisition & key).fetch1('acquisition_path')
+    prefix = (models.AcquisitionRoundPrefix & key).fetch1('acquisition_round_prefix')
+
+    full_prefix = io.join(path, prefix)
     metadata = raw_data.ims_metadata(full_prefix)
     stitch_params = raw_data.stitch_params(full_prefix)
-    data = {
-        'acquisition_name': acquisition_name,
-        'acquisition_round': rnd,
-        'acquisition_round_prefix': prefix,
-        'acquisition_round_stitch_params': stitch_params,
-        'acquisition_round_metadata': metadata,
-    }
-    models.AcquisitionRoundPrefix.insert1(data)
+
+    key['acquisition_round_stitch_params'] = stitch_params
+    key['acquisition_round_metadata'] = metadata
+    return key
 
 
 def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
