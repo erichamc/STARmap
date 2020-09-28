@@ -230,7 +230,7 @@ class Stitcher:
                     num_cpus = multiprocessing.cpu_count()
                     cmd_list = [
                         'mpirun', '--use-hwthread-cpus', '-n',
-                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher3.2.2.py'
+                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher.py'
                     ] + cmd_list[2:]
             command.execute(cmd_list, env=env)
             prev_xml = stage_xml
@@ -263,7 +263,7 @@ class Stitcher:
             str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
             '--allow-run-as-root',
             'python',
-            '/usr/local/bin/paraconverter2_3_4.py',
+            '/usr/local/bin/paraconverter.py',
             '--sfmt=TIFF (unstitched, 3D)',
             '--dfmt=TIFF (tiled, 4D)',
             '--fixed_tiling',
