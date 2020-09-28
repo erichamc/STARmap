@@ -48,10 +48,9 @@ def test_thick_e2e():
     data_cb_seg = segmentation_cellpose.segment_cellpose(data_rna, model_type, diameter, gpu, net_avg, tile,
                                                          cellprob_threshold, augment, depth_seg)
 
-    df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
+    df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
 
-    shift_orig, shift_smooth, df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc = dask.compute(
-        shift_orig, shift_smooth, df_nuc, df_cell, df_cb, df_nuc_loc, df_cell_loc, df_cb_loc)
+    shift_orig, shift_smooth, df_signal, df_stats = dask.compute(shift_orig, shift_smooth, df_signal, df_stats)
 
     shift_orig_expected = [[[[0, 0, 0], [0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0], [0, 0, 0]],
                             [[0, 0, 0], [0, 0, 0], [0, 0, 0]]],
@@ -111,9 +110,5 @@ def test_thick_e2e():
     np.testing.assert_array_equal(shift_orig, shift_orig_expected)
     np.testing.assert_array_almost_equal(shift_smooth, shift_smooth_expected, decimal=1)
 
-    assert df_nuc.shape == (3350, 4)
-    assert df_cell.shape == (800, 4)
-    assert df_cb.shape == (800, 4)
-    assert df_nuc_loc.shape == (67, 5)
-    assert df_cell_loc.shape == (16, 5)
-    assert df_cb_loc.shape == (16, 5)
+    assert df_signal.shape == (4950, 4)
+    assert df_stats.shape == (99, 5)

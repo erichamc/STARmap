@@ -473,7 +473,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['featurize_params_name']
                 data_register = storage.read_array(register_path)
                 data_featurize = featurization.extract_features(data_register, **params)
-                tasks = storage.write_df(data_featurize, featurize_path, overwrite=True)
+                tasks = storage.write_df(data_featurize, featurize_path)
                 dask.compute(tasks)
                 self.insert1(key)
 

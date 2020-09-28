@@ -161,26 +161,14 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=9)
     assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
 
-    ana_path = (models.Analyze & params).fetch1('analyze_path')
-    df_names = [
-        'signal_nucleus',
-        'signal_cell',
-        'signal_cell_body',
-        'stats_nucleus',
-        'stats_cell',
-        'stats_cell_body',
-    ]
-    df_tasks = [storage.read_df(ana_path, name) for name in df_names]
-    df_nucleus, df_cell, df_cell_body, df_nucleus_loc, df_cell_loc, df_cell_body_loc = dask.compute(df_tasks)[0]
+    ana_signal_path = (models.Analyze & params).fetch1('analyze_signal_path')
+    df_signal = storage.read_df(ana_signal_path).compute()
 
-    assert df_nucleus.shape == (350, 8)
-    assert df_nucleus_loc.shape == (7, 5)
+    ana_stats_path = (models.Analyze & params).fetch1('analyze_stats_path')
+    df_stats = storage.read_df(ana_stats_path).compute()
 
-    assert df_cell.shape == (2150, 8)
-    assert df_cell_loc.shape == (43, 5)
-
-    assert df_cell_body.shape == (1700, 8)
-    assert df_cell_body_loc.shape == (34, 5)
+    assert df_signal.shape == (4200, 8)
+    assert df_stats.shape == (84, 5)
 
 
 @pytest.mark.db

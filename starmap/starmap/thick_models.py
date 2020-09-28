@@ -543,7 +543,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellSegment
             -> AnalyzeParams
             ---
-            analyze_path: varchar(2048)
+            analyze_signal_path: varchar(2048)
+            analyze_stats_path: varchar(2048)
 
             analyze_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -560,12 +561,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
                 cell_seg_path = (ThickModels.CellSegment & key).fetch1('cell_segment_path')
 
-                path = self.path('analyze_path', key, PROCESSED)
-                key['analyze_path'] = path
-
-                # Overwrite below was causing issues, so just delete everything here.
-                if io.exists(path):
-                    io.rmtree(path, ignore_errors=False)
+                signal_path = self.path('analyze_signal_path', key, PROCESSED)
+                key['analyze_signal_path'] = signal_path
+                stats_path = self.path('analyze_stats_path', key, PROCESSED)
+                key['analyze_stats_path'] = stats_path
 
                 params = (ThickModels.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
@@ -577,8 +576,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_cell_seg = storage.read_array(cell_seg_path)
                 data_cell_seg = data_cell_seg.squeeze(['round', 'channel'])
 
-                dfs_analysis = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, **params)
-                tasks = storage.write_df_all(dfs_analysis, path, overwrite=False)
+                df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, **params)
+                tasks = [
+                    storage.write_df(df_signal, signal_path),
+                    storage.write_df(df_stats, stats_path),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 

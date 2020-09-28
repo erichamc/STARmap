@@ -142,7 +142,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     assert reg_viz_arr.shape == (50, 50, 50, 2)  # pylint: disable=no-member
 
     featurize_path = (models.Featurize & params).fetch1('featurize_path')
-    df_features = storage.read_df(featurize_path, 'features')
+    df_features = storage.read_df(featurize_path)
     df_features = dask.compute(df_features)[0]
     assert df_features.shape == (0, 13)
 

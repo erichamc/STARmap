@@ -98,17 +98,6 @@ def read_array_by_rnd(path, name='image'):
     return xr.concat(data, dim='round')
 
 
-def write_df_all(objs, path, overwrite=False):
-    return [write_df(obj, path, overwrite=overwrite) for obj in objs]
-
-
-def write_df(obj, path, overwrite=False):
-    obj_path = io.join(path, obj.name)
-    if overwrite and io.exists(obj_path):
-        io.rmtree(obj_path, ignore_errors=True)
-    return obj.to_parquet(obj_path, compute=False)
-
-
 def read_array(path, name='image'):
     obj_path = io.join(path, name)
     if io.is_gcs(obj_path):
@@ -136,9 +125,12 @@ def read_array(path, name='image'):
     return obj
 
 
-def read_df(path, name='image'):
-    obj_path = io.join(path, name)
-    return dd.read_parquet(obj_path)
+def write_df(df, path):
+    return df.to_parquet(path, compute=False)
+
+
+def read_df(path):
+    return dd.read_parquet(path)
 
 
 def write_cloud_volume(data, path, layer_type, overwrite=False):
