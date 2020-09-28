@@ -19,6 +19,7 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
                                   coords=mask_cell.coords,
                                   attrs=mask_cell.attrs)
 
+    data = data.chunk({'x': 256, 'y': 256})
     chunks = {}
     for dim, chunks_dim in zip(data.dims, data.chunks):
         if dim in {'z', 'y', 'x'}:
