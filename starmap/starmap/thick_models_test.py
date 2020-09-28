@@ -78,6 +78,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
              augment=0,
              tile=0,
              cellprob_threshold=0))
+    models.CellExpandParams.insert1(dict(cell_expand_params_name='311-3', footprint=(3, 1, 1), iterations=3))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none', analyze_levels=[150, 200]))
 
     # Insert a set of desired processing parameters for this acquisition.
@@ -88,6 +89,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
         'register_params_name': 'r0-DAPI-up1-d4',
         'nucleus_segment_params_name': 'cellpose-50',
         'cell_segment_params_name': 'cellpose-50',
+        'cell_expand_params_name': '311-3',
         'analyze_params_name': 'none',
     }
     models.Params.insert1(params)
@@ -135,6 +137,9 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.CellSegment.populate()
     testqueue.check_and_purge(1)
 
+    models.CellExpand.populate()
+    testqueue.check_and_purge(1)
+
     models.Analyze.populate()
 
     reg_path = (models.Register & params).fetch1('register_path')
@@ -161,14 +166,21 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=9)
     assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
 
+    cell_expand_path, cell_expand_viz_path = (models.CellExpand & params).fetch1('cell_expand_path',
+                                                                                 'cell_expand_viz_path')
+    cell_expand_arr = storage.read_array(cell_expand_path)
+    assert cell_expand_arr.shape == (1, 1, 40, 100, 100)
+    cell_expand_viz_arr = storage.read_cloudvolume(cell_expand_viz_path, rnd=9)
+    assert cell_expand_viz_arr.shape == (100, 100, 40, 1)
+
     ana_signal_path = (models.Analyze & params).fetch1('analyze_signal_path')
     df_signal = storage.read_df(ana_signal_path).compute()
 
     ana_stats_path = (models.Analyze & params).fetch1('analyze_stats_path')
     df_stats = storage.read_df(ana_stats_path).compute()
 
-    assert df_signal.shape == (4200, 8)
-    assert df_stats.shape == (84, 5)
+    assert df_signal.shape == (4450, 8)
+    assert df_stats.shape == (89, 5)
 
 
 @pytest.mark.db

@@ -4,13 +4,13 @@ import os
 
 import dask
 import datajoint as dj
-import xarray as xr
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
 from starmap import raw_data
 from starmap import storage
 from starmap import models_utils
+from starmap import utils
 
 dj.config['enable_python_native_blobs'] = True
 
@@ -479,54 +479,56 @@ def get_schema_and_models_from_args(prefix, dirs):
                 dask.compute(tasks)
                 self.insert1(key)
 
-        # @schema
-        # class CellBodySegmentParams(dj.Manual):
-        #     definition = """
-        #     cell_body_segment_params_name: varchar(32)
-        #     ---
-        #     footprint: blob
-        #     iterations: int
-        #     """
-        #
-        # @schema
-        # class CellBodySegment(dj.Computed, ThickModelMixin):
-        #     definition = """
-        #     -> NucleusSegment
-        #     -> CellBodySegmentParams
-        #     ---
-        #     cell_body_segment_path: varchar(2048)
-        #     cell_body_segment_viz_path: varchar(2048)
-        #
-        #     cell_body_segment_ts = CURRENT_TIMESTAMP : timestamp
-        #     """
-        #
-        #     @property
-        #     def key_source(self):
-        #         return super().key_source & (ThickModels.Processing * ThickModels.Params)
-        #
-        #     def make(self, key):
-        #         from starmap import segmentation_dilation
-        #         nucleus_segment_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
-        #
-        #         cb_path = self.path('cell_body_segment_path', key, PROCESSED)
-        #         viz_path = self.path('cell_body_segment_viz_path', key, VIZ)
-        #
-        #         key['cell_body_segment_path'] = cb_path
-        #         key['cell_body_segment_viz_path'] = viz_path
-        #
-        #         params = (ThickModels.CellBodySegmentParams & key).fetch1()
-        #         del params['cell_body_segment_params_name']
-        #         params['footprint'] = utils.ellipsoid(*params['footprint'])
-        #
-        #         data_nuc_seg = storage.read_array(nucleus_segment_path)
-        #         data = segmentation_dilation.segment_dilation(data_nuc_seg, **params)
-        #
-        #         tasks = [
-        #             storage.write_array(data, cb_path, overwrite=True),
-        #             storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
-        #         ]
-        #         dask.compute(tasks)
-        #         self.insert1(key)
+        @schema
+        class CellExpandParams(dj.Manual):
+            definition = """
+            cell_expand_params_name: varchar(32)
+            ---
+            footprint: blob
+            iterations: int
+            """
+
+        @schema
+        class CellExpand(dj.Computed, ThickModelMixin):
+            definition = """
+            -> CellSegment
+            -> CellExpandParams
+            ---
+            cell_expand_path: varchar(2048)
+            cell_expand_viz_path: varchar(2048)
+
+            cell_expand_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
+            def make(self, key):
+                from starmap import segmentation_dilation
+                segment_path = (ThickModels.CellSegment & key).fetch1('cell_segment_path')
+
+                expand_path = self.path('cell_expand_path', key, PROCESSED)
+                viz_path = self.path('cell_expand_viz_path', key, VIZ)
+
+                key['cell_expand_path'] = expand_path
+                key['cell_expand_viz_path'] = viz_path
+
+                params = (ThickModels.CellExpandParams & key).fetch1()
+                del params['cell_expand_params_name']
+                params['footprint'] = utils.ellipsoid(*params['footprint'])
+
+                data_seg = storage.read_array(segment_path)
+                data_seg = data_seg.squeeze(['round', 'channel'])
+                data = segmentation_dilation.segment_dilation(data_seg, **params)
+                data = data.expand_dims(['round', 'channel'])
+
+                tasks = [
+                    storage.write_array(data, expand_path, overwrite=True),
+                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                ]
+                dask.compute(tasks)
+                self.insert1(key)
 
         @schema
         class AnalyzeParams(dj.Manual):
@@ -540,7 +542,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class Analyze(dj.Computed, ThickModelMixin):
             definition = """
             -> NucleusSegment
-            -> CellSegment
+            -> CellExpand
             -> AnalyzeParams
             ---
             analyze_signal_path: varchar(2048)
@@ -552,14 +554,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             @property
             def key_source(self):
                 return super().key_source & (ThickModels.NucleusSegment *
-                                             ThickModels.CellSegment) & (ThickModels.Processing * ThickModels.Params)
+                                             ThickModels.CellExpand) & (ThickModels.Processing * ThickModels.Params)
 
             def make(self, key):
                 from starmap import analysis
 
                 reg_path = (ThickModels.Register & key).fetch1('register_path')
                 nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
-                cell_seg_path = (ThickModels.CellSegment & key).fetch1('cell_segment_path')
+                cell_seg_path = (ThickModels.CellExpand & key).fetch1('cell_expand_path')
 
                 signal_path = self.path('analyze_signal_path', key, PROCESSED)
                 key['analyze_signal_path'] = signal_path
@@ -594,6 +596,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams
+            -> [nullable] CellExpandParams
             -> [nullable] AnalyzeParams
             """
 

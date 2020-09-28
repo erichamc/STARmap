@@ -10,6 +10,8 @@ from starmap import analysis
 from starmap import detection
 from starmap import registration_lib
 from starmap import segmentation_cellpose
+from starmap import segmentation_dilation
+from starmap import utils
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata.big' / 'thick_e2e_test'
 
@@ -45,10 +47,15 @@ def test_thick_e2e():
 
     data_nuc_seg = segmentation_cellpose.segment_cellpose(data_dapi, model_type, diameter, gpu, net_avg, tile,
                                                           cellprob_threshold, augment, depth_seg)
-    data_cb_seg = segmentation_cellpose.segment_cellpose(data_rna, model_type, diameter, gpu, net_avg, tile,
-                                                         cellprob_threshold, augment, depth_seg)
+    data_cell_seg = segmentation_cellpose.segment_cellpose(data_rna, model_type, diameter, gpu, net_avg, tile,
+                                                           cellprob_threshold, augment, depth_seg)
 
-    df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cb_seg)
+    expand_fp = utils.ellipsoid(3, 1, 1)
+    expand_iters = 3
+
+    data_cell_expand_seg = segmentation_dilation.segment_dilation(data_cell_seg, expand_fp, expand_iters)
+
+    df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
 
     shift_orig, shift_smooth, df_signal, df_stats = dask.compute(shift_orig, shift_smooth, df_signal, df_stats)
 
