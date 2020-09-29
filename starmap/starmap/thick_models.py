@@ -155,6 +155,76 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class DeconvolveParams(dj.Manual):
+            definition = """
+            deconvolve_params_name: varchar(32)
+            ---
+            deconvolve_psf_dirname = NULL: varchar(2048)
+            deconvolve_iters = NULL: int
+            """
+
+        @schema
+        class Deconvolve(dj.Computed):
+            definition = """
+            -> TiffStack
+            -> DeconvolveParams
+            ---
+            deconvolve_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
+        class DeconvolveRound(dj.Computed, ThickModelMixin):
+            definition = """
+            -> Deconvolve
+            -> TiffStackRound
+            ---
+            deconvolve_round_path: varchar(2048)
+
+            deconvolve_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+
+            def make(self, key):
+                from starmap import deconvolution
+
+                tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
+                params = (ThickModels.DeconvolveParams & key).fetch1()
+
+                psf_path = params['deconvolve_psf_dirname']
+                if psf_path:
+                    path = self.path('deconvolve_round_path', key, PROCESSED)
+                    key['deconvolve_round_path'] = path
+                    del params['deconvolve_params_name']
+                    del params['deconvolve_psf_dirname']
+                    data_psf = storage.read_array(psf_path, name='psf')
+
+                    # TODO: Find a better way to parameterize this.
+                    channels = []
+                    acq_channels = (ThickModels.Acquisition.AcquisitionChannel
+                                    & key).fetch(order_by='acquisition_channel')
+                    for acq_channel in acq_channels:
+                        encoding = acq_channel['acquisition_channel_encoding']
+                        if encoding is not None and encoding not in {'null', 'DAPI'}:
+                            channels.append(acq_channel['acquisition_channel'])
+
+                    tasks = deconvolution.deconvolve_tiff_stack(tiff_path, channels, data_psf, path, **params)
+                    dask.compute(tasks)
+                else:
+                    key['deconvolve_round_path'] = tiff_path
+
+                self.insert1(key)
+
+        @schema
         class StitchParams(dj.Manual):
             definition = """
             stitch_params_name: varchar(32)
@@ -172,7 +242,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Stitch(dj.Computed):
             definition = """
-            -> TiffStack
+            -> Deconvolve
             -> StitchParams
             ---
             stitch_ts = CURRENT_TIMESTAMP : timestamp
@@ -189,7 +259,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class StitchRound(dj.Computed, ThickModelMixin):
             definition = """
             -> Stitch
-            -> TiffStackRound
+            -> DeconvolveRound
             ---
             stitch_round_path: varchar(2048)
 
@@ -198,14 +268,14 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Stitch * ThickModels.TiffStackRound)
+                return super().key_source & (ThickModels.Stitch * ThickModels.DeconvolveRound)
 
             def make(self, key):
                 from starmap import stitch_lib
 
                 rnd = key['acquisition_round']
 
-                tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
+                tiff_path = (ThickModels.DeconvolveRound & key).fetch1('deconvolve_round_path')
 
                 arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
                 arm = (ThickModels.AcquisitionRoundMetadata & key).fetch1()
@@ -305,10 +375,10 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 data_stitch = storage.read_stitch(stitch_paths)
 
-                # data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
-                data_reg = registration_lib.register_simple(data_stitch, **params)
+                data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
+                # data_reg = registration_lib.register_simple(data_stitch, **params)
 
-                data_reg = data_reg.chunk({'channel': 1})
+                # data_reg = data_reg.chunk({'channel': 1})
 
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
                 # an overwrite.
@@ -316,16 +386,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                     io.rmtree(reg_path, ignore_errors=False)
 
                 # Original registration:
-                # tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
+                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
+                dask.compute(tasks)
 
                 # New registration written in one go.
                 # tasks = storage.write_array(data_reg, reg_path, overwrite=False)
                 # dask.compute(tasks)
 
                 # New registration written by round.
-                tasks = storage.write_array_by_rnd(data_reg, reg_path, overwrite=False)
-                for tasks_rnd in tasks:
-                    dask.compute(tasks_rnd)
+                #tasks = storage.write_array_by_rnd(data_reg, reg_path, overwrite=False)
+                #for tasks_rnd in tasks:
+                #    dask.compute(tasks_rnd)
                 self.insert1(key)
 
         @schema
@@ -343,8 +414,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 out_path = self.path('register_viz_path', key, VIZ)
                 key['register_viz_path'] = out_path
 
-                # data = storage.read_array(in_path)
-                data = storage.read_array_by_rnd(in_path)
+                # data = storage.read_array_by_rnd(in_path)
+                data = storage.read_array(in_path)
 
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
                 dask.compute(tasks)
@@ -402,7 +473,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['nucleus_round_base']
                 del params['nucleus_stain_base']
 
-                data_reg = storage.read_array_by_rnd(register_path)
+                #data_reg = storage.read_array_by_rnd(register_path)
+                data_reg = storage.read_array(register_path)
 
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
                 data_detect = data_detect.squeeze(['round', 'channel'])
@@ -473,7 +545,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['cell_round_base']
                 del params['cell_stain_base']
 
-                data_reg = storage.read_array_by_rnd(register_path)
+                # data_reg = storage.read_array_by_rnd(register_path)
+                data_reg = storage.read_array(register_path)
 
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
                 data_detect = data_detect.squeeze(['round', 'channel'])
@@ -583,7 +656,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (ThickModels.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
 
-                data_reg = storage.read_array_by_rnd(reg_path)
+                # data_reg = storage.read_array_by_rnd(reg_path)
+                data_reg = storage.read_array(reg_path)
 
                 data_nuc_seg = storage.read_array(nuc_seg_path)
                 data_nuc_seg = data_nuc_seg.squeeze(['round', 'channel'])
@@ -604,6 +678,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             params_name: varchar(32)
             ---
             -> [nullable] TiffStackParams
+            -> [nullable] DeconvolveParams
             -> [nullable] StitchParams
             -> [nullable] RegisterParams
             -> [nullable] NucleusSegmentParams

@@ -5,10 +5,12 @@ import shutil
 import uuid
 
 import dask
+import numpy as np
 import pytest
 import xarray as xr
 
 from starmap import constants
+from starmap import io_lib
 from starmap import storage
 from starmap import thick_models
 
@@ -48,6 +50,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Set parameters for each pipeline stage
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.DeconvolveParams().insert1(dict(deconvolve_params_name='passthrough'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     models.RegisterParams.insert1(
@@ -85,6 +88,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     params = {
         'params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
+        'deconvolve_params_name': 'passthrough',
         'stitch_params_name': 'adjacent',
         'register_params_name': 'r0-DAPI-up1-d4',
         'nucleus_segment_params_name': 'cellpose-50',
@@ -97,10 +101,12 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Populate the expected per-round processings.  (This does not do any calculations.)
     models.TiffStack().populate()
+    models.Deconvolve().populate()
     models.Stitch.populate()
 
     tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
-    stitch = {**tiff_stack, 'stitch_params_name': 'adjacent'}
+    deconv = {**tiff_stack, 'deconvolve_params_name': 'passthrough'}
+    stitch = {**deconv, 'stitch_params_name': 'adjacent'}
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
@@ -113,6 +119,8 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
         tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
+
+        models.DeconvolveRound().populate()
 
         # Stitch is fake data from above.
         stitch_path = str(tmp_path / 'stitch' / str(rnd))
@@ -141,7 +149,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Analyze.populate()
 
     reg_path = (models.Register & params).fetch1('register_path')
-    reg_arr = storage.read_array_by_rnd(reg_path)
+    reg_arr = storage.read_array(reg_path)
     assert reg_arr.shape == (10, 5, 40, 100, 100)
 
     # pylint: disable=no-member
@@ -184,19 +192,21 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_thick_pipeline_stitch(models, testqueue):
+def test_thick_pipeline_stitch_nodeconv(models, testqueue):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
     done_file = TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done')
 
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.DeconvolveParams().insert1(dict(deconvolve_params_name='passthrough'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
 
     params = {
         'params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
+        'deconvolve_params_name': 'passthrough',
         'stitch_params_name': 'tstitch',
     }
     models.Params.insert1(params)
@@ -214,6 +224,9 @@ def test_thick_pipeline_stitch(models, testqueue):
     models.TiffStack().populate()
     models.TiffStackRound().populate()
 
+    models.Deconvolve().populate()
+    models.DeconvolveRound().populate()
+
     models.Stitch().populate()
     models.StitchRound().populate()
 
@@ -223,3 +236,56 @@ def test_thick_pipeline_stitch(models, testqueue):
 
     models.StitchRoundViz().populate()
     testqueue.check_and_purge(2)
+
+
+@pytest.mark.db
+@pytest.mark.bigdata
+@pytest.mark.slow
+def test_thick_pipeline_deconvolve(models):
+    acq_name = 'testacq'
+    prefix = 'testacq_round0_2020-02-03_14.16.23'
+    done_file = str(TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done'))
+
+    psf_dir = str(TESTDATA / 'psf_2channel')
+
+    # Insert a set of desired processing parameters
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.DeconvolveParams().insert1(
+        dict(deconvolve_params_name='testpsf', deconvolve_psf_dirname=psf_dir, deconvolve_iters=1))
+
+    params = {
+        'params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
+        'deconvolve_params_name': 'testpsf',
+    }
+    models.Params.insert1(params)
+
+    # Insert the acquisition done file.
+
+    models.AcquisitionDoneFile().insert1(dict(acquisition_name=acq_name, acquisition_done_file=done_file))
+    models.Acquisition().populate()
+    models.AcquisitionRoundPrefix().insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_prefix=prefix))
+    models.AcquisitionRoundMetadata().populate()
+
+    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+
+    models.TiffStack().populate()
+    models.TiffStackRound().populate()
+
+    models.Deconvolve().populate()
+    with dask.config.set(scheduler='synchronous'):
+        models.DeconvolveRound().populate()
+
+    tiff_path = models.TiffStackRound().fetch1('tiff_stack_round_path')
+    deconv_path = models.DeconvolveRound().fetch1('deconvolve_round_path')
+
+    # Round 0 (DAPI) should not be changed.
+    tiff_0 = io_lib.read_tiff(tiff_path + '/CH_0/F00.tif')
+    deconv_0 = io_lib.read_tiff(deconv_path + '/CH_0/F00.tif')
+    np.testing.assert_equal(tiff_0, deconv_0)
+
+    # Round 1 should have been deconvolved, and so be different.
+    tiff_1 = io_lib.read_tiff(tiff_path + '/CH_1/F00.tif')
+    deconv_1 = io_lib.read_tiff(deconv_path + '/CH_1/F00.tif')
+    assert not np.array_equal(tiff_1, deconv_1)

@@ -176,7 +176,7 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
     data_registered = apply_shifts(data, shifts, depth)
 
-    data_registered = data_registered.chunk({'round': 1, 'channel': 1, 'z': -1})
+    data_registered = data_registered.chunk({'round': 1, 'channel': -1, 'z': -1})
 
     results = data_registered, shifts_orig, shifts_smoothed
 
