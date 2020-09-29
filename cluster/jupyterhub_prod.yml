@@ -1,0 +1,29 @@
+# Override values for the prod deployment.
+# Secrets which are UNSET need to be given on the command-line.
+proxy:
+  service:
+    loadBalancerIP: 35.224.124.93
+  https:
+    hosts:
+      - jhub.starmap.dlab.science
+    letsencrypt:
+      contactEmail: croat@stanford.edu
+
+auth:
+  type: google
+  google:
+    clientId: UNSET
+    clientSecret: UNSET
+    callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
+    hostedDomain:
+      - "stanford.edu"
+    loginService: "Stanford University"
+  whitelist:
+    users:
+      - croat
+      - deissero
+      - richman
+  admin:
+    users:
+      - croat
+      - richman

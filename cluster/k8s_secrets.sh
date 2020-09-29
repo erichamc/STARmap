@@ -37,10 +37,13 @@ DJ_HOST="$(gcloud secrets versions access 1 --secret=dj-host)"
 DJ_USER="$(gcloud secrets versions access 1 --secret=dj-user)"
 DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 
-STARMAP_VIEWER="http://35.188.6.163"
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
-STARMAP_DASK_GATEWAY="http://35.226.38.92"  # Not static yet
+
+# TODO: Find best way to automatically setup and communicate the following 3 IPs.
+STARMAP_VIEWER="http://35.188.6.163"  # Used by all clusters.
+# STARMAP_DASK_GATEWAY="http://35.226.38.92"  # prod_20200806
+STARMAP_DASK_GATEWAY="http://35.226.37.85"  # prod_20200929
 
 SQS_QUEUE="starmap-igneous"
 SQS_REGION_NAME="us-west-1"

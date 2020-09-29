@@ -74,31 +74,6 @@ The following three separate buckets are used to fully separate different types 
   - Write-only by data pipelines
   - World Readable, but restricted by IP address
 
-### Google Cloud APIs
-
-Enable the following APIs. (Many are automatically enabled.)
-
-- Cloud DNS
-- Cloud Functions
-- Cloud Monitoring
-- Cloud Logging
-- Cloud Resource Manager
-- Cloud SQL Admin API
-- Compute Engine
-- Identity and Access Management (IAM)
-- Kubernetes Engine
-- Secret Manager
-- Service Networking
-- Stackdriver
-
-### Service Accounts
-
-- `starmap-done-file-monitor`
-  - Secret Manager Secret Accessor
-  - Storage Object Viewer
-- `starmap-prod`
-  - Storage Object Viewer on all three data buckets
-
 ### Cloud Functions
 
 The following code is based on following the (instructions for connecting Cloud Functions to Cloud SQL instances)
@@ -111,33 +86,6 @@ gcloud compute networks vpc-access connectors create cloud-function-sql \
   --network default \
   --region us-central1 \
   --range 10.8.0.0/28
-```
-
-### Secrets
-
-Use the following to create common data and secrets to be used by all frontends and backends. Substitute the real
-secrets into the `echo` commands. <strong>If this is the first time</strong> creating a secret substitute
-`create --replication-policy=automatic` for `versions add`.
-
-```bash
-gcloud secrets versions add starmap-prod-key --data-file=/PATH/TO/KEY.json
-echo -n "AWS_ACCESS_KEY_ID" | gcloud secrets versions add aws-access-key-id --data-file=-
-echo -n "AWS_SECRET_ACCESS_KEY" | gcloud secrets versions add aws-secret-access-key --data-file=-
-echo -n "DJ_HOST" | gcloud secrets versions add dj-host --data-file=-
-echo -n "DJ_USER" | gcloud secrets versions add dj-user --data-file=-
-echo -n "DJ_PASS" | gcloud secrets versions add dj-pass --data-file=-
-echo -n "$(openssl rand -hex 32)" | gcloud secrets versions add jhub-token --data-file=-
-```
-
-For sign-in to the JupyterHub cluster via Stanford OAuth, one needs to follow instructions for getting a client id and
-client secret similar the
-[ZeroToJupyterHub Google Auth example](https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/authentication.html#full-example-of-google-oauth2).
-You will need to be using a domain name for the hub and set the appropriate value for the `auth.google.callbackUrl` of
-`jupyterhub.yml`.
-
-```bash
-echo -n "GOOGLE_CLIENT_ID" | gcloud secrets versions add google-client-id --data-file=-
-echo -n "GOOGLE_CLIENT_SECRET" | gcloud secrets versions add google-client-secret --data-file=-
 ```
 
 ### Git Submodules
@@ -162,21 +110,6 @@ To setup your environment in a given directory:
 cd <directory>
 pipenv install -dev
 pipenv shell
-```
-
-### Google Cloud
-
-Google Cloud is used to run our processes. You need to install the [Google Cloud SDK](https://cloud.google.com/sdk/).
-The application will be packaged using [Docker](https://www.docker.com/), so install it.
-
-Setting up environmental variables will be helpful below.
-
-```sh
-gcloud config configurations create starmap
-gcloud config set account <your-google-account>
-gcloud config set project <starmap-project-id>
-gcloud config set compute/zone us-central1-f
-gcloud auth configure-docker  # Sets up connection between docker/gcloud
 ```
 
 ### Cloud MySQL

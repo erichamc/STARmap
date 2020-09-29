@@ -118,7 +118,7 @@ def get_models(kind):
     from google.cloud import secretmanager
     client = secretmanager.SecretManagerServiceClient()
 
-    starmap_db_prefix = get_secret(client, 'starmap-db-prefix')
+    starmap_db_prefix = os.environ['STARMAP_DB_PREFIX']
     os.environ['DJ_HOST'] = get_secret(client, 'dj-host')
     os.environ['DJ_USER'] = get_secret(client, 'dj-user')
     os.environ['DJ_PASS'] = get_secret(client, 'dj-pass')

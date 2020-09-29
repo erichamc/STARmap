@@ -1,0 +1,14 @@
+# Override values for the test deployment.
+# Secrets which are UNSET need to be given on the command-line.
+auth:
+  type: dummy
+  password: UNSET
+  whitelist:
+    users:
+      - croat
+      - deissero
+      - richman
+  admin:
+    users:
+      - croat
+      - richman
