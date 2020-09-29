@@ -15,8 +15,8 @@ def test_thin_e2e():
     data_stitch = xr.open_zarr(str(TESTDATA / 'thin_chunk'))['image']
     data_stitch = data_stitch.chunk({'z': -1, 'y': -1, 'x': -1})
 
-    psf = xr.open_zarr(str(TESTDATA / 'thin_psf'))['counts']
-    psf = psf.sel(wavelength_nm=[405, 775, 617, 665])
+    psf = xr.open_zarr(str(TESTDATA / 'thin_psf'))['psf']
+    psf = psf.sel(channel=range(4))
 
     deconv_depth_psf_multiplier = 0
     deconv_iters = 2

@@ -1,6 +1,6 @@
 {
     "_ARRAY_DIMENSIONS": [
-        "wavelength_nm",
+        "channel",
         "z",
         "y",
         "x"

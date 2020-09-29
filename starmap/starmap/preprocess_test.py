@@ -12,7 +12,7 @@ from starmap import utils
 
 SPHERE = utils.ellipsoid(10, 10, 10)
 IMG_COORDS = ('round', 'channel', 'z', 'y', 'x')
-PSF_COORDS = ('wavelength_nm', 'z', 'y', 'x')
+PSF_COORDS = ('channel', 'z', 'y', 'x')
 
 
 def wrap_xr(arr, coords):

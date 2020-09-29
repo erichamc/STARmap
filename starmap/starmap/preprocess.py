@@ -19,7 +19,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     ----------
       data : xarray.DataArray with dimensions: round, channel, z, y, x.
         Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `deconv_psf`.
-      deconv_psf : xarray.DataArray with dimensions: wavelength_nm, z, y, x.
+      deconv_psf : xarray.DataArray with dimensions: channel, z, y, x.
         Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
       deconv_depth_psf_multiplier : int
         Number of PSF widths to include around a chunk's edges during deconvolution.
@@ -33,14 +33,14 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     -------
       data_preprocessed: xarray.DataArray shaped like `data`
     """
-    if data.sizes['channel'] != deconv_psf.sizes['wavelength_nm']:
+    if data.sizes['channel'] != deconv_psf.sizes['channel']:
         raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %
-                         (data.coords['channel'], deconv_psf.coords['wavelength_nm']))
+                         (data.coords['channel'], deconv_psf.coords['channel']))
 
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
     data = data.chunk({'round': 1, 'channel': 1})
-    psf = deconv_psf.chunk({'wavelength_nm': 1, 'z': -1, 'y': -1, 'x': -1})
+    psf = deconv_psf.chunk({'channel': 1, 'z': -1, 'y': -1, 'x': -1})
 
     # The deconvolution is an iterative algorithm using a PSF, which means a pixel
     # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
@@ -65,7 +65,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     # for overlapping computations, so dask is used instead.  To use the dask algorithm,
     # verify the dimensions are in the correct order.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
-    assert psf.dims == ('wavelength_nm', 'z', 'y', 'x')
+    assert psf.dims == ('channel', 'z', 'y', 'x')
 
     result = utils.map_overlap_multi(func=preprocess_chunk,
                                      arr=data.data,
