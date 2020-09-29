@@ -140,8 +140,6 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
 
     Returns
     -------
-    xml_fnames: list of str
-        A list of terastitcher-compatible XML files, one for each channel
     tasks: list of dask tasks
         Each task writes one channel from the IMS file to a 3d TIFF
     """

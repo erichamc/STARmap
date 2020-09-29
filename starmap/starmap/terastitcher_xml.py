@@ -4,8 +4,6 @@ from xml.etree import ElementTree
 
 import numpy as np
 
-from starmap import io
-
 
 def flip(data):
     """Alter layout from microscope-output to what terastitcher expects.
