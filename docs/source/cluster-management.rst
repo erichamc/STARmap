@@ -92,6 +92,7 @@ information with the following.
 .. code-block:: bash
 
     echo -n "[DJ_HOST]" | gcloud secrets versions add dj-host --data-file=-
+    echo -n "[DJ_HOST_PUBLIC]" | gcloud secrets versions add dj-host-public --data-file=-
     echo -n "[DJ_USER]" | gcloud secrets versions add dj-user --data-file=-
     echo -n "[DJ_PASS]" | gcloud secrets versions add dj-pass --data-file=-
 
@@ -146,8 +147,29 @@ Creating a StarMap Computational Cluster
 
 A computational cluster is used for running all the image processing and analysis of a
 StarMap dataset.  It also hosts a JupyterHub for interactive inspection of the data
-and pipelines.  Multiple computational clusters can be run, and are usually versioned --
-each version corresponding to an update to the underlying pipeline.
+and pipelines.
+
+Multiple computational clusters can be run, and are usually versioned --
+each version corresponding to an update to the underlying pipeline.  Each version will
+have its own database schema.  The ``schema`` is used to name the cluster.  This should
+correspond to a name that defines the StarMap pipeline (a.k.a. schema), which usually
+contains a mode (``prod`` or ``test``) and a date. An example is ``--schema=prod_20200929``.
+
+Database Initialization
+-----------------------
+
+The database initialization needs to be done with the ``starmap``` directory, using the
+following command.
+
+.. code-block:: bash
+
+    cd starmap
+    pipenv shell
+    python starmap/db_create.py --schema=[pipeline-schema]
+
+
+GKE Cluster
+-----------
 
 The commands for creating a new cluster are in the ``cluster`` subdirectory.  In order to run
 them, go to that directory and enable its environment with the following:
@@ -157,18 +179,11 @@ them, go to that directory and enable its environment with the following:
     cd cluster
     pipenv shell
 
-Next, we will walk through creating a GKE cluster and then deploying Kubernetes.
-
-GKE Cluster
------------
-
 The first step in creating a StarMap cluster is to start a Google Kubernetes Engine cluster, which
 create pools of machines that can be used the various pieces of software.  Note that this does not
 deploy or run anything -- it simply brings up the initial machines.
 
-The ``schema`` is used to name the cluster.  This should correspond to a name that defines the
-StarMap pipeline (a.k.a. schema), which usually contains a mode (``prod`` or ``test``) and a date.
-An example is ``--schema=prod_20200929``.
+
 
 .. code-block:: bash
 
@@ -211,11 +226,18 @@ and Dask Gateway deployments.  This command can also be re-run should any config
 needed in the yaml files within the cluster subdirectory.
 
 **IMPORTANT**: The cluster is not yet fully functional, as various IP addresses for the
-JupyterHub and Dask Gateway need to be bootstrapped.
+JupyterHub and Dask Gateway need to be bootstrapped and the apps redeployed.
 
 .. code-block:: bash
 
     ./k8s_apps.sh
+
+
+
+
+python /starmap/starmap/db_create.py
+
+
 
 .. _Google Cloud SDK: https://cloud.google.com/sdk/
 .. _Docker: https://www.docker.com/
