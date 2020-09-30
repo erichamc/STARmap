@@ -1,11 +1,11 @@
 """Library for doing cuda-based deconvolution of cupy arrarys."""
-
-import cupy as cp
-from cupyx.scipy import fft
+# pylint: disable=import-outside-toplevel
 import numpy as np
 
 
 def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constant=True):
+    import cupy as cp
+    from cupyx.scipy import fft
     psf /= psf.sum()
 
     target_shape = pad_pow2(data.shape)
@@ -35,6 +35,8 @@ def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constan
 
 
 def conv(data, kernel_fft):
+    import cupy as cp
+    from cupyx.scipy import fft
     return cp.real(fft.ifftn(fft.fftn(data.astype(cp.complex64)) * kernel_fft))
 
 
@@ -45,6 +47,7 @@ def pad_pow2(shape):
 
 
 def pad_around_center(arr, target_shape, mode='constant'):
+    import cupy as cp
     arr_shape = np.asarray(arr.shape)
     target_shape = np.asarray(target_shape)
 

@@ -1,8 +1,7 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
+# pylint: disable=import-outside-toplevel
 import logging
 
-import cupy as cp
-from cupyimg.scipy import ndimage
 import numpy as np
 import xarray as xr
 
@@ -100,6 +99,8 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
 
     See `preprocess` for parameter descriptions.
     """
+    import cupy as cp
+
     chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float)
     psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float)
 
@@ -126,6 +127,8 @@ def signal_filter(chunk, tophat_selem, filter_sigma=None):
     If the structuring elements is small, it can leave jagged edges, so an optional Gaussian blur
     can be applied to the background estimate.
     """
+    import cupy as cp
+    from cupyimg.scipy import ndimage
     img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
     img = ndimage.grey_dilation(img, footprint=tophat_selem)
     if filter_sigma:
