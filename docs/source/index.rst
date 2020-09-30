@@ -3,15 +3,26 @@
    You can adapt this file completely to your liking, but it should at least
    contain the root `toctree` directive.
 
-Welcome to starmap's documentation!
-===================================
+StarMap
+=======
 
 .. toctree::
    :maxdepth: 2
-   :caption: Contents:
+   :hidden:
 
-   cluster-management
+   cluster
+   tools
+   development
 
+*StarMap is a processing pipeline for processing spatial transcriptomics at scale.*
+
+The StarMap project consists for the following:
+
+#. Libraries of image processing routines for analysis of StarMap datasets.
+#. A predefined pipeline for running image analysis of StarMap datasets.
+#. Backend and frontend cloud deployments for running the pipeline in Google Cloud.
+
+Documentation is incomplete.
 
 Indices and tables
 ==================

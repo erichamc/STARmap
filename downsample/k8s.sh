@@ -1,6 +1,12 @@
 #!/bin/bash
 
 echo
+echo 'Creating namespace'
+echo
+
+kubectl create namespace downsample
+
+echo
 echo "Accessing secrets from Google Cloud"
 
 SQS_URL="https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
@@ -25,3 +31,8 @@ kubectl create secret --namespace=downsample generic backend-secrets \
 
 echo
 echo "You likely need to restart your jobs"
+
+echo
+echo 'Installing Downsample Cluster'
+echo
+kubectl create -f deploy.yml

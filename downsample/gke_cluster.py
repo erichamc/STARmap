@@ -16,10 +16,10 @@ class DownsampleStartupError(Exception):
     """Exception raised when cluster does not start up."""
 
 
-def main(service_account_cred_file, project_id, zone, cluster_name, create_cluster, pools):
+def main(service_account_cred_file, project_id, zone, cluster_name):
     """Manage the starmap clusters and node pools."""
 
-    pool_configs = [create_manager_pool() create_downsample_pool()]
+    pool_configs = [create_manager_pool(), create_downsample_pool()]
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
@@ -122,14 +122,7 @@ if __name__ == '__main__':
     parser.add_argument('--zone', default='us-west1-a', help='Google Cloud Zone to run the cluster within')
     parser.add_argument('--cluster_name', default='starmap-viewer', help='Name of K8s cluster')
 
-    parser.add_argument('--create_cluster', action='store_true', help='If true, also start cluster from scratch')
-    parser.add_argument('--pools',
-                        nargs='+',
-                        choices=Pool.__members__,
-                        required=True,
-                        help='List of node pools to start up')
-
     args = parser.parse_args()  # pylint: disable=invalid-name
     args.pools = [Pool[name] for name in args.pools]
 
-    main(args.service_account_cred_file, args.project_id, args.zone, args.cluster_name, args.create_cluster, args.pools)
+    main(args.service_account_cred_file, args.project_id, args.zone, args.cluster_name)
