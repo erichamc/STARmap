@@ -1,11 +1,15 @@
 """Low level filesystem calls, usable for both local and cloud filesystem."""
 
 import glob as _glob
+import logging
 import os
 import shutil
 from urllib import request
 
 from starmap import command
+
+logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 def gcs():
@@ -22,6 +26,7 @@ def is_gcs(fname):
 
 
 def fopen(fname, mode):
+    logger.warning('Opening file %s', fname)
     if is_gcs(fname):
         try:
             return gcs().open(fname, mode)
@@ -102,8 +107,11 @@ def copy(src, dst):
     src_gcs = is_gcs(src)
     dst_gcs = is_gcs(dst)
     if src_gcs ^ dst_gcs:  # XOR
+        logger.warning('gsutil copying %s %s', src, dst)
         command.execute(['gsutil', '-mq', 'cp', src, dst])
         # TODO: handle recursive directories.
-    if src_gcs:
-        return gcs().copy(src, dst)
-    return shutil.copy2(src, dst)
+    elif src_gcs:
+        logger.warning('gcs <--> gcs copying %s %s', src, dst)
+        gcs().copy(src, dst)
+    else:
+        shutil.copy2(src, dst)

@@ -9,6 +9,7 @@ from scipy import ndimage
 from starmap import io
 
 logger = logging.getLogger(__name__)
+logger.setLevel(logging.INFO)
 
 
 def read_hdf5(filename, group, shape=None, scale_xy=None):
@@ -48,6 +49,7 @@ def read_hdf5(filename, group, shape=None, scale_xy=None):
 
 
 def get_array(filename, group, shape):
+    logger.warning('Getting array from hdf5 file %s', filename)
     h5f = h5py.File(io.fopen(filename, 'rb'), 'r')
     arr = h5f.get(group)
     if shape:
