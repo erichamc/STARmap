@@ -155,19 +155,21 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class DeconvolveParams(dj.Manual):
+        class PreprocessParams(dj.Manual):
             definition = """
             deconvolve_params_name: varchar(32)
             ---
-            deconvolve_psf_dirname = NULL: varchar(2048)
-            deconvolve_iters = NULL: int
+            deconv_psf_dirname = NULL: varchar(2048)
+            deconv_depth_psf_multiplier = NULL: float
+            deconv_iters = NULL: int
+            bg_subtract = NULL: float
             """
 
         @schema
-        class Deconvolve(dj.Computed):
+        class Preprocess(dj.Computed):
             definition = """
             -> TiffStack
-            -> DeconvolveParams
+            -> PreprocessParams
             ---
             deconvolve_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -180,9 +182,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class DeconvolveRound(dj.Computed, ThickModelMixin):
+        class PreprocessRound(dj.Computed, ThickModelMixin):
             definition = """
-            -> Deconvolve
+            -> Preprocess
             -> TiffStackRound
             ---
             deconvolve_round_path: varchar(2048)
@@ -195,18 +197,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.Processing * ThickModels.Params)
 
             def make(self, key):
-                from starmap import deconvolution
+                from starmap import preprocess_tiff
 
                 tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
-                params = (ThickModels.DeconvolveParams & key).fetch1()
+                params = (ThickModels.PreprocessParams & key).fetch1()
 
-                psf_path = params['deconvolve_psf_dirname']
+                psf_path = params['deconv_psf_dirname']
                 if psf_path:
                     path = self.path('deconvolve_round_path', key, PROCESSED)
                     key['deconvolve_round_path'] = path
+
                     del params['deconvolve_params_name']
-                    del params['deconvolve_psf_dirname']
-                    data_psf = storage.read_array(psf_path, name='psf')
 
                     # TODO: Find a better way to parameterize this.
                     channels = []
@@ -214,10 +215,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                                     & key).fetch(order_by='acquisition_channel')
                     for acq_channel in acq_channels:
                         encoding = acq_channel['acquisition_channel_encoding']
-                        if encoding is not None and encoding not in {'null', 'DAPI'}:
+                        if encoding is not None and encoding not in {'null', 'DAPI', 'RNA'}:
                             channels.append(acq_channel['acquisition_channel'])
 
-                    tasks = deconvolution.deconvolve_tiff_stack(tiff_path, channels, data_psf, path, **params)
+                    tasks = preprocess_tiff.preprocess_stack(tiff_path, channels, path, **params)
                     dask.compute(tasks)
                 else:
                     key['deconvolve_round_path'] = tiff_path
@@ -242,7 +243,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Stitch(dj.Computed):
             definition = """
-            -> Deconvolve
+            -> Preprocess
             -> StitchParams
             ---
             stitch_ts = CURRENT_TIMESTAMP : timestamp
@@ -259,7 +260,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class StitchRound(dj.Computed, ThickModelMixin):
             definition = """
             -> Stitch
-            -> DeconvolveRound
+            -> PreprocessRound
             ---
             stitch_round_path: varchar(2048)
 
@@ -268,14 +269,14 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Stitch * ThickModels.DeconvolveRound)
+                return super().key_source & (ThickModels.Stitch * ThickModels.PreprocessRound)
 
             def make(self, key):
                 from starmap import stitch_lib
 
                 rnd = key['acquisition_round']
 
-                tiff_path = (ThickModels.DeconvolveRound & key).fetch1('deconvolve_round_path')
+                tiff_path = (ThickModels.PreprocessRound & key).fetch1('deconvolve_round_path')
 
                 arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
                 arm = (ThickModels.AcquisitionRoundMetadata & key).fetch1()
@@ -678,7 +679,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             params_name: varchar(32)
             ---
             -> [nullable] TiffStackParams
-            -> [nullable] DeconvolveParams
+            -> [nullable] PreprocessParams
             -> [nullable] StitchParams
             -> [nullable] RegisterParams
             -> [nullable] NucleusSegmentParams

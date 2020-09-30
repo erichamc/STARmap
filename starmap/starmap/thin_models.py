@@ -270,6 +270,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             deconv_iters: int
             tophat_selem = NULL: blob
             filter_sigma = NULL: blob
+            bg_subtract = NULL: float
             """
 
         @schema

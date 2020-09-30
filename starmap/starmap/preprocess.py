@@ -1,6 +1,7 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
-import cupy as cp
+import logging
 
+import cupy as cp
 from cupyimg.scipy import ndimage
 import numpy as np
 import xarray as xr
@@ -8,31 +9,36 @@ import xarray as xr
 from starmap import deconvolution
 from starmap import utils
 
+logger = logging.getLogger(__name__)
+
 
 class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
 
 
-def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, tophat_selem, filter_sigma):
+def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, tophat_selem, filter_sigma, bg_subtract):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Parameters
     ----------
-      data : xarray.DataArray with dimensions: round, channel, z, y, x.
+    data : xarray.DataArray with dimensions: round, channel, z, y, x.
         Data to filter and deconvolve.  The number of channels must equal the number of wavelengths in `deconv_psf`.
-      deconv_psf : xarray.DataArray with dimensions: channel, z, y, x.
+    deconv_psf : xarray.DataArray with dimensions: channel, z, y, x.
         Data for deconvolve multi-channel data.  The number of wavelengths must equal the number of channels in `data`.
-      deconv_depth_psf_multiplier : int
+    deconv_depth_psf_multiplier : int
         Number of PSF widths to include around a chunk's edges during deconvolution.
-      deconv_iters : int
+    deconv_iters : int
         Number of iterations to perform of the Richardson-Lucy deconvolution step.
-      tophat_selem : 3d numpy.array
+    tophat_selem : 3d numpy.array
         Structuring element of the top-hat transform used in background estimation.
-      filter_sigma : int or tuple of int
+    filter_sigma : int or tuple of int
         Size of the Gaussian fiter to run on background estimate post-top-hat transform.
+    bg_subtract: float
+        Number to subtract from the image.  Used for camera noise.
 
+    Returns
     -------
-      data_preprocessed: xarray.DataArray shaped like `data`
+    data_preprocessed: xarray.DataArray shaped like `data`
     """
     if data.sizes['channel'] != deconv_psf.sizes['channel']:
         raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %
@@ -62,6 +68,13 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
             depth_y = max(depth_y, filter_sigma[1])
             depth_x = max(depth_x, filter_sigma[2])
 
+    depth = (0, 0, 0, depth_y, depth_x)
+    logger.info('preprocessing depth is set to %s', depth)
+
+    data_da = data.data
+    orig_chunks = data_da.chunks
+    data_da = utils.da_rechunk_for_depth(data_da, depth)
+
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.  To use the dask algorithm,
     # verify the dimensions are in the correct order.
@@ -69,30 +82,29 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     assert psf.dims == ('channel', 'z', 'y', 'x')
 
     result = utils.map_overlap_multi(func=preprocess_chunk,
-                                     arr=data.data,
+                                     arr=data_da,
                                      aux=psf.data,
-                                     depth=(0, 0, 0, depth_y, depth_x),
+                                     depth=depth,
                                      boundary='reflect',
                                      dtype=data.dtype,
                                      deconv_iters=deconv_iters,
                                      tophat_selem=tophat_selem,
-                                     filter_sigma=filter_sigma)
+                                     filter_sigma=filter_sigma,
+                                     bg_subtract=bg_subtract)
+    result = result.rechunk(orig_chunks)
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
-def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem=None, filter_sigma=None):
-    """Apply background removal followed by deconvolution.
+def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract):
+    """Apply background removal followed by deconvolution for a single chunk.
 
-    Args:
-      chunk: numpy.array of data.  Must squeeze to same dimensions as `psf` squeezes to.
-      psf: dask.array of PSF to use for deconvolution.  Must squeeze to same dimensions as `chunk` squeezes to.
-      deconv_iters: Number of iterations to perform of the Richardson-Lucy deconvolution step.
-      tophat_selem: Structuring element of the top-hat transform used in background estimation.
-      filter_sigma: Size of the Gaussian fiter to run on post-top-hat background estimation, prior
-                    to subtraction.
+    See `preprocess` for parameter descriptions.
     """
     chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float)
     psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float)
+
+    if bg_subtract:
+        chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
 
     if tophat_selem is not None:
         chunk_to_deconv = signal_filter(chunk_cp, tophat_selem, filter_sigma)

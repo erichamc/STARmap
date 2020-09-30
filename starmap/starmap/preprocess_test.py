@@ -64,7 +64,22 @@ def test_preprocess_chunk(orig, psf, img):
     """Verify the processing of one single chunk of the dataset."""
     img = img[0:1, 0:1]
     psf = psf[0:1]
-    actual = preprocess.preprocess_chunk(img, psf, deconv_iters=35)
+    actual = preprocess.preprocess_chunk(img,
+                                         psf,
+                                         deconv_iters=35,
+                                         tophat_selem=None,
+                                         filter_sigma=None,
+                                         bg_subtract=None)
+    np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
+
+
+@pytest.mark.gpu
+def test_preprocess_chunk_subtract(orig, psf, img):
+    """Verify the tophat transform removes background."""
+    img += 100  # Add background, which tophat will remove
+    img = img[0:1, 0:1]
+    psf = psf[0:1]
+    actual = preprocess.preprocess_chunk(img, psf, deconv_iters=35, tophat_selem=None, filter_sigma=1, bg_subtract=100)
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
@@ -74,7 +89,12 @@ def test_preprocess_chunk_tophat(orig, psf, img):
     img += 100  # Add background, which tophat will remove
     img = img[0:1, 0:1]
     psf = psf[0:1]
-    actual = preprocess.preprocess_chunk(img, psf, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=1)
+    actual = preprocess.preprocess_chunk(img,
+                                         psf,
+                                         deconv_iters=35,
+                                         tophat_selem=SPHERE,
+                                         filter_sigma=1,
+                                         bg_subtract=None)
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
@@ -87,7 +107,8 @@ def test_preprocess(orig, psf, img):
                                    deconv_iters=35,
                                    deconv_depth_psf_multiplier=1,
                                    tophat_selem=None,
-                                   filter_sigma=None)
+                                   filter_sigma=None,
+                                   bg_subtract=None)
     np.testing.assert_allclose(actual, orig, atol=3)
 
 
@@ -101,5 +122,6 @@ def test_preprocess_tophat_and_3dfilter(orig, psf, img):
                                    deconv_iters=35,
                                    deconv_depth_psf_multiplier=1,
                                    tophat_selem=SPHERE,
-                                   filter_sigma=(1, 1, 1))
+                                   filter_sigma=(1, 1, 1),
+                                   bg_subtract=None)
     np.testing.assert_allclose(actual, orig, atol=3)

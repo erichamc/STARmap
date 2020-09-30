@@ -22,8 +22,9 @@ def test_thin_e2e():
     deconv_iters = 2
     tophat_selem = None  #utils.ellipsoid(3, 9, 9)
     filter_sigma = None  #(1, 3, 3)
+    bg_subtract = None
     data_preprocess = preprocess_lib.preprocess(data_stitch, psf, deconv_depth_psf_multiplier, deconv_iters,
-                                                tophat_selem, filter_sigma)
+                                                tophat_selem, filter_sigma, bg_subtract)
 
     normalize_channel_base = 1
     data_normalize = normalization_lib.normalize(data_preprocess, normalize_channel_base)

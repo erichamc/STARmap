@@ -2,57 +2,7 @@
 
 import cupy as cp
 from cupyx.scipy import fft
-import dask
 import numpy as np
-
-from starmap import io
-from starmap import io_lib
-from starmap import terastitcher_xml
-
-
-def deconvolve_tiff_stack(in_path, channels, data_psf, out_path, deconvolve_iters):
-    """Copies over updated terastitcher XML files and returns dasks tasks to deconvolve a tiff stack."""
-    tasks = []
-    for channel_dir in io.listdir(in_path):
-
-        channel = int(channel_dir[3:])  # e.g., CH_1
-
-        in_subdir = io.join(in_path, channel_dir)
-        out_subdir = io.join(out_path, channel_dir)
-        io.makedirs(out_subdir, exist_ok=True)
-
-        for filename in io.listdir(in_subdir):
-            in_file = io.join(in_subdir, filename)
-            out_file = io.join(out_subdir, filename)
-
-            if in_file.endswith('.xml'):
-                xml_data = io.fopen(in_file, 'r').read()
-                xml_data = terastitcher_xml.update_dir(xml_data, out_subdir)
-                io.fopen(out_file, 'w').write(xml_data)
-            else:
-                if channel in channels:
-                    # TODO: be careful that data_psf does not become too large here.
-                    task = dask.delayed(deconvolve_tiff_file)(in_file, out_file, data_psf.sel(channel=channel),
-                                                              deconvolve_iters)
-                else:
-                    task = dask.delayed(io.copy)(in_file, out_file)
-                tasks.append(task)
-
-    return tasks
-
-
-def deconvolve_tiff_file(in_file, out_file, data_psf, deconvolve_iters):
-    tiff_data = io_lib.read_tiff(in_file)
-
-    tiff_data = cp.asarray(tiff_data, dtype=np.float)
-    data_psf = cp.asarray(data_psf, dtype=np.float)
-
-    deconv_data = deconvolve(tiff_data, data_psf, deconvolve_iters)
-
-    deconv_data = cp.asnumpy(deconv_data)
-    deconv_data = deconv_data.astype(np.uint16)
-
-    io_lib.write_tiff(out_file, deconv_data, compress=1)
 
 
 def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constant=True):

@@ -50,7 +50,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Set parameters for each pipeline stage
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.DeconvolveParams().insert1(dict(deconvolve_params_name='passthrough'))
+    models.PreprocessParams().insert1(dict(deconvolve_params_name='passthrough'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     models.RegisterParams.insert1(
@@ -101,7 +101,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Populate the expected per-round processings.  (This does not do any calculations.)
     models.TiffStack().populate()
-    models.Deconvolve().populate()
+    models.Preprocess().populate()
     models.Stitch.populate()
 
     tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
@@ -120,7 +120,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
         tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
-        models.DeconvolveRound().populate()
+        models.PreprocessRound().populate()
 
         # Stitch is fake data from above.
         stitch_path = str(tmp_path / 'stitch' / str(rnd))
@@ -199,7 +199,7 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
 
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.DeconvolveParams().insert1(dict(deconvolve_params_name='passthrough'))
+    models.PreprocessParams().insert1(dict(deconvolve_params_name='passthrough'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
 
@@ -224,8 +224,8 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
     models.TiffStack().populate()
     models.TiffStackRound().populate()
 
-    models.Deconvolve().populate()
-    models.DeconvolveRound().populate()
+    models.Preprocess().populate()
+    models.PreprocessRound().populate()
 
     models.Stitch().populate()
     models.StitchRound().populate()
@@ -250,8 +250,12 @@ def test_thick_pipeline_deconvolve(models):
 
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.DeconvolveParams().insert1(
-        dict(deconvolve_params_name='testpsf', deconvolve_psf_dirname=psf_dir, deconvolve_iters=1))
+    models.PreprocessParams().insert1(
+        dict(deconvolve_params_name='testpsf',
+             deconv_psf_dirname=psf_dir,
+             deconv_depth_psf_multiplier=1,
+             deconv_iters=1,
+             bg_subtract=110))
 
     params = {
         'params_name': 'test-params',
@@ -273,12 +277,12 @@ def test_thick_pipeline_deconvolve(models):
     models.TiffStack().populate()
     models.TiffStackRound().populate()
 
-    models.Deconvolve().populate()
+    models.Preprocess().populate()
     with dask.config.set(scheduler='synchronous'):
-        models.DeconvolveRound().populate()
+        models.PreprocessRound().populate()
 
     tiff_path = models.TiffStackRound().fetch1('tiff_stack_round_path')
-    deconv_path = models.DeconvolveRound().fetch1('deconvolve_round_path')
+    deconv_path = models.PreprocessRound().fetch1('deconvolve_round_path')
 
     # Round 0 (DAPI) should not be changed.
     tiff_0 = io_lib.read_tiff(tiff_path + '/CH_0/F00.tif')
