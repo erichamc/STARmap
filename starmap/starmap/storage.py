@@ -63,6 +63,7 @@ def write_array(obj, path, overwrite=False):
             obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
             obj.coords[name].encoding = {}  # ** See below
 
+    obj_path_orig = obj_path
     if io.is_gcs(obj_path):
         obj_path = io.gcs().get_mapper(obj_path)
 
@@ -76,7 +77,7 @@ def write_array(obj, path, overwrite=False):
     try:
         return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
     except ValueError as err:
-        raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path) from err
+        raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path_orig) from err
 
 
 def write_array_by_rnd(obj, path, overwrite=False):
@@ -100,12 +101,13 @@ def read_array_by_rnd(path, name='image'):
 
 def read_array(path, name='image'):
     obj_path = io.join(path, name)
+    obj_path_orig = obj_path
     if io.is_gcs(obj_path):
         obj_path = io.gcs().get_mapper(obj_path)
     try:
         obj = xr.open_zarr(obj_path)
     except ValueError as err:
-        raise ValueError('Failed attempt to read data array from zarr at path: %s' % obj_path) from err
+        raise ValueError('Failed attempt to read data array from zarr at path: %s' % obj_path_orig) from err
     obj = obj[name]
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
