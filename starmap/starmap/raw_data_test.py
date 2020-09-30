@@ -27,14 +27,14 @@ def test_ims2tiff(tmp_path):
     tasks = raw_data.ims2tiff(PREFIX_INPUT, metadata, str(tmp_path))
     dask.compute(tasks)
 
-    actual_tiffs = {str(f.relative_to(tmp_path)) for f in tmp_path.rglob('*.tif')}
-    expected_tiffs = {
-        'CH_0/F00.tif', 'CH_0/F01.tif', 'CH_1/F00.tif', 'CH_1/F06.tif', 'CH_0/F06.tif', 'CH_1/F01.tif', 'CH_0/F07.tif',
-        'CH_1/F07.tif'
+    actual_files = {str(f.relative_to(tmp_path)) for f in tmp_path.rglob('*')}
+    expected_files = {
+        'CH_0', 'CH_0/CH_0.xml', 'CH_0/F00.tif', 'CH_0/F01.tif', 'CH_1/F00.tif', 'CH_1/F06.tif', 'CH_0/F06.tif', 'CH_1',
+        'CH_1/CH_1.xml', 'CH_1/F01.tif', 'CH_0/F07.tif', 'CH_1/F07.tif'
     }
-    assert actual_tiffs == expected_tiffs
+    assert actual_files == expected_files
 
-    for fname in actual_tiffs:
+    for fname in filter(lambda x: x.endswith('.tif'), actual_files):
         data = tifffile.imread(tmp_path / fname)
         assert data.shape == (55, 2048, 2048), fname
 

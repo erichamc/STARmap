@@ -2,6 +2,7 @@
 import collections
 import json
 import re
+import tempfile
 
 import dask
 import dask.array as da
@@ -145,21 +146,16 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
     """
     tasks = []
     layout = extract_layout(round_prefix)
-
-    mapping = collections.defaultdict(dict)
+    mapping = {}
     for z_slice in layout:
         for y_slice in z_slice:
             for fov in y_slice:
-                for channel in range(metadata.num_channels):
-                    scale_xy = scales_xy[channel] if scales_xy else None
-                    arr_chn = read_fov_channel(round_prefix, fov, metadata, channel, scale_xy)
-                    fov_str = str(fov).zfill(metadata.fov_len)
-                    basename = f'F{fov_str}.tif'
-                    mapping[channel][fov] = basename
-                    fname = io.join(directory, f'CH_{channel}', basename)
-                    io.makedirs(io.dirname(fname), exist_ok=True)
-                    task = dask.delayed(io_lib.write_tiff)(fname, arr_chn, compress=1)
-                    tasks.append(task)
+                fov_str = str(fov).zfill(metadata.fov_len)
+                basename = f'F{fov_str}.tif'
+                mapping[fov] = basename
+                hdf5_fname = round_prefix + f'_F{fov_str}.ims'
+                task = dask.delayed(convert_hdf5)(hdf5_fname, metadata, scales_xy, directory, basename)
+                tasks.append(task)
 
     xml_ims = io.fopen(round_prefix + '.xml', 'r').read()
     for channel in range(metadata.num_channels):
@@ -169,11 +165,23 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
         xml_channel = terastitcher_xml.flip(xml_ims)
         xml_channel = terastitcher_xml.update_dir(xml_channel, io.join(directory, f'CH_{channel}'))
         xml_channel = terastitcher_xml.update_num_channels(xml_channel, 1)
-        xml_tiff = terastitcher_xml.update_fields(xml_channel, mapping[channel], mapvalue_is_filename=True)
+        xml_tiff = terastitcher_xml.update_fields(xml_channel, mapping, mapvalue_is_filename=True)
         xml_fname = io.join(directory, f'CH_{channel}', f'CH_{channel}.xml')
+        io.makedirs(io.dirname(xml_fname), exist_ok=True)
         io.fopen(xml_fname, 'w').write(xml_tiff)
 
     return tasks
+
+
+def convert_hdf5(fname, metadata, scales_xy, directory, basename):
+    with tempfile.TemporaryDirectory(dir='/workdir') as tmpdir:
+        local_fname = io.join(tmpdir, 'local.hdf5')
+        io.copy(fname, local_fname)
+        for channel in range(metadata.num_channels):
+            group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
+            data = io_hdf5.read_hdf5(local_fname, group, metadata.shape, scales_xy)
+            tiff_fname = io.join(directory, f'CH_{channel}', basename)
+            io_lib.write_tiff(tiff_fname, data, compress=1)
 
 
 def read_fov_tiff(tiff_path, fov, metadata, rnd, encoding):
