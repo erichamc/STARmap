@@ -101,6 +101,7 @@ def create_user_pool(name, machine_type, accelerators=0):
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 200,
+            'disk_type': 'pd-ssd',
             'labels': {
                 'hub.jupyter.org/node-purpose': 'user',
             },
@@ -132,6 +133,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_cou
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 100,
+            'disk_type': 'pd-ssd',
             'preemptible': True,
             'taints': [{
                 'key': 'k8s.dask.org/dedicated',
