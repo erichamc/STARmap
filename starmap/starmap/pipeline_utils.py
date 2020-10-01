@@ -123,6 +123,7 @@ def thick_segment_viz_paths(models, key, path_sub=None):
 
     paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus')
     paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell')
+    paths += tbl_paths(models.CellExpandParams, models.CellExpand, 'cell')
     return text, sub_paths(paths, path_sub)
 
 
