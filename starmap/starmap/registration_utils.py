@@ -41,6 +41,9 @@ def apply_shift_chunk_rczyx(data, shift):
     shift = shift.squeeze((0, 1, 2, 3))
     data = data.squeeze(0)
 
+    if np.count_nonzero(shift) == 3:  # No shift to do.
+        return data
+
     result = np.stack([nd_shift(data_chn, shift, cval=np.nan) for data_chn in data])
     return np.expand_dims(result, 0)  # Add back the squeezed out round dimension.
 
