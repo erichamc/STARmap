@@ -338,6 +338,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             stain_base: varchar(256)
             upsample_factor: int
             depth: blob
+            smooth_factor: float
             """
 
         @schema
