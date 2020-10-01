@@ -378,6 +378,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchRound
             ---
             register_round_path: varchar(2048)
+            register_round_viz_path: varchar(2048)
 
             register_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -388,11 +389,14 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 stitch_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
+
                 params = (ThickModels.RegisterParams & key).fetch1()
                 round_base = params['round_base']
                 stain_base = params['stain_base']
                 if round_base == key['acquisition_round']:
                     key['register_round_path'] = stitch_path
+                    stitch_viz_path = (ThickModels.StitchRoundViz & key).fetch1('stitch_round_viz_path')
+                    key['register_round_viz_path'] = stitch_viz_path
                     self.insert1(key)
                     return
 
@@ -407,11 +411,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stitch_path_rnd_base = (ThickModels.StitchRound & rnd_base_key).fetch1('stitch_round_path')
 
                 reg_path = self.path('register_round_path', key, PROCESSED)
+                viz_path = self.path('register_round_viz_path', key, PROCESSED)
                 key['register_round_path'] = reg_path
-                # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
-                # an overwrite.
-                if io.exists(reg_path):
-                    io.rmtree(reg_path, ignore_errors=False)
+                key['register_round_viz_path'] = viz_path
 
                 z_min, y_min, x_min = (ThickModels.Register & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
@@ -431,38 +433,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import registration_lib
                 data_reg, shift_orig, shift_smooth = registration_lib.register_round(data_stitch, data_base, **params)
 
-                tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
+                tasks = [
+                    storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True),
+                    storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
+                ]
                 dask.compute(tasks)
 
-                self.insert1(key)
-
-        @schema
-        class RegisterRoundViz(dj.Computed, ThickModelMixin):
-            definition = """
-            -> RegisterRound
-            ---
-            register_round_viz_path: varchar(2048)
-
-            register_round_viz_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-                params = (ThickModels.RegisterParams & key).fetch1()
-                round_base = params['round_base']
-                if round_base == key['acquisition_round']:
-                    stitch_viz_path = (ThickModels.StitchRoundViz & key).fetch1('stitch_round_viz_path')
-                    key['register_round_viz_path'] = stitch_viz_path
-                    self.insert1(key)
-                    return
-
-                in_path = (ThickModels.RegisterRound & key).fetch1('register_round_path')
-                out_path = self.path('register_round_viz_path', key, VIZ)
-                key['register_round_viz_path'] = out_path
-
-                data = storage.read_array(in_path)
-
-                tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
-                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
