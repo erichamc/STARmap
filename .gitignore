@@ -110,3 +110,5 @@ dask-worker-space
 
 # Mac hidden files
 .DS_Store
+
+.vscode/
