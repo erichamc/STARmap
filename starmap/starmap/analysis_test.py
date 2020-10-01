@@ -1,4 +1,5 @@
 """Tests for analysis.py"""
+import pytest
 
 import dask
 import dask.array as da
@@ -227,3 +228,23 @@ def test_analyze_different_chunking():
 
     # Used to throw an error when chunks were different
     analysis.analyze(data, mask_nucleus, mask_cell_body)
+
+
+@pytest.mark.parametrize('shape', [(10, 10, 10), (100, 100, 100), (300, 512, 512)])
+@pytest.mark.parametrize('label', [1, 2**60])
+def test_stats_chunk_benchmark(benchmark, shape, label):
+    half_shape = tuple(a // 2 for a in shape)
+    image = np.ones(shape, dtype=np.uint16)
+    labels = np.zeros(shape, dtype=np.uint64)
+    labels[half_shape] = label
+
+    actual = benchmark(analysis.stats_chunk, image, labels, 'mask', ['count', 'sum'], (0, 0, 0), 0)
+
+    data_expected = {
+        'label': np.array([label], np.uint64),
+        'kind': ['mask'],
+        'count': [1],
+        'sum': [1.],
+    }
+    expected = pd.DataFrame(data_expected)
+    pd.testing.assert_frame_equal(actual, expected, check_like=True)

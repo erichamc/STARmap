@@ -16,6 +16,7 @@ rope = "*"
 seaborn = "*"
 yapf = "*"
 napari = {extras = ["all"], version = "*"}
+pytest-benchmark = "*"
 
 [packages]
 starmap = {editable = true,path = "."}
