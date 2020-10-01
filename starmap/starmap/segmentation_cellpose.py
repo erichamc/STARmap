@@ -102,6 +102,7 @@ def segment_chunk(chunk,
     from cellpose import models  # pylint: disable=import-outside-toplevel
     model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg)
     segments, _, _, _ = model.eval(chunk,
+                                   batch_size=16,
                                    channels=[0, 0],
                                    diameter=diameter,
                                    do_3D=True,
