@@ -6,6 +6,7 @@ import numpy as np
 import tifffile
 
 from starmap import preprocess_tiff
+from starmap import storage
 
 TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 
@@ -18,10 +19,11 @@ def test_preprocess_file(tmp_path):
     out_file = tmp_path / 'CH_1_F14_deconv.tif'
     expected_file = TESTDATA_BIG / 'CH_1_F14_deconv_expected.tif'
 
+    psf_arr = storage.read_array(str(psf_file), 'psf').compute()
+
     preprocess_tiff.preprocess_file(str(in_file),
                                     str(out_file),
-                                    str(psf_file),
-                                    channel=1,
+                                    psf_arr.sel(channel=[1]),
                                     deconv_depth_psf_multiplier=1.3,
                                     deconv_iters=15,
                                     bg_subtract=110)

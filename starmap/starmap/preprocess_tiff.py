@@ -14,6 +14,11 @@ from starmap import terastitcher_xml
 def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_depth_psf_multiplier, deconv_iters,
                      bg_subtract):
     """Copies over updated terastitcher XML files and returns dasks tasks to deconvolve a tiff stack."""
+
+    # Read PSF once into memory and send to workers.
+    # If each worker tries to read this, it overwhelms GCS.
+    psf_arr = storage.read_array(deconv_psf_dirname, 'psf').compute()
+
     tasks = []
     for channel_dir in io.listdir(in_path):
 
@@ -33,7 +38,7 @@ def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_dep
                 io.fopen(out_file, 'w').write(xml_data)
             else:
                 if channel in channels:
-                    task = dask.delayed(preprocess_file)(in_file, out_file, deconv_psf_dirname, channel,
+                    task = dask.delayed(preprocess_file)(in_file, out_file, psf_arr.sel(channel=[channel]),
                                                          deconv_depth_psf_multiplier, deconv_iters, bg_subtract)
                 else:
                     task = dask.delayed(io.copy)(in_file, out_file)
@@ -42,7 +47,9 @@ def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_dep
     return tasks
 
 
-def preprocess_file(in_file, out_file, psf_path, channel, deconv_depth_psf_multiplier, deconv_iters, bg_subtract):
+def preprocess_file(in_file, out_file, psf_arr, deconv_depth_psf_multiplier, deconv_iters, bg_subtract):
+    channel = psf_arr['channel'].item()
+
     tiff_data = io_lib.read_tiff(in_file)
 
     tiff_arr = xr.DataArray(tiff_data[None, None],
@@ -50,8 +57,6 @@ def preprocess_file(in_file, out_file, psf_path, channel, deconv_depth_psf_multi
                             coords={'channel': [channel]})
     # With ~300 z-slices and a PSF 32x96x96 with multiplier of 1.3 (depth=124), this takes up 12GB on GPU.
     tiff_arr = tiff_arr.chunk({'y': 256, 'x': 256})
-
-    psf_arr = storage.read_array(psf_path, 'psf').sel(channel=[channel]).compute()
 
     deconv_arr = preprocess.preprocess(tiff_arr,
                                        psf_arr,
