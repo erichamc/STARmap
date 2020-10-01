@@ -1,0 +1,286 @@
+{
+    "machine_info": {
+        "node": "hoosierdaddy",
+        "processor": "x86_64",
+        "machine": "x86_64",
+        "python_compiler": "GCC 9.3.0",
+        "python_implementation": "CPython",
+        "python_implementation_version": "3.7.9",
+        "python_version": "3.7.9",
+        "python_build": [
+            "default",
+            "Aug 18 2020 02:07:21"
+        ],
+        "release": "5.4.0-48-generic",
+        "system": "Linux",
+        "cpu": {
+            "vendor_id": "unknown",
+            "hardware": "unknown",
+            "brand": "unknown"
+        }
+    },
+    "commit_info": {
+        "id": "ca39ab87e2a3175d2f0bbb1d4ec6cc6231f3ee99",
+        "time": "2020-10-01T14:13:33-07:00",
+        "author_time": "2020-10-01T14:13:33-07:00",
+        "dirty": false,
+        "project": "STARmap",
+        "branch": "master"
+    },
+    "benchmarks": [
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1-shape0]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1-shape0]",
+            "params": {
+                "label": 1,
+                "shape": [
+                    10,
+                    10,
+                    10
+                ]
+            },
+            "param": "1-shape0",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.0004178260005573975,
+                "max": 0.0005647739999403711,
+                "mean": 0.00044208423627583964,
+                "stddev": 2.2624228311746494e-05,
+                "rounds": 910,
+                "median": 0.00044021450048603583,
+                "iqr": 3.289599953859579e-05,
+                "q1": 0.0004216620000079274,
+                "q3": 0.0004545579995465232,
+                "iqr_outliers": 10,
+                "stddev_outliers": 167,
+                "outliers": "167;10",
+                "ld15iqr": 0.0004178260005573975,
+                "hd15iqr": 0.0005123169994476484,
+                "ops": 2262.012345032016,
+                "total": 0.4022966550110141,
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1-shape1]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1-shape1]",
+            "params": {
+                "label": 1,
+                "shape": [
+                    100,
+                    100,
+                    100
+                ]
+            },
+            "param": "1-shape1",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.04382707900003879,
+                "max": 0.049143628999445355,
+                "mean": 0.04579122680973212,
+                "stddev": 0.0014664108854625549,
+                "rounds": 21,
+                "median": 0.04517761800161679,
+                "iqr": 0.002290923750933871,
+                "q1": 0.04480552799986981,
+                "q3": 0.04709645175080368,
+                "iqr_outliers": 0,
+                "stddev_outliers": 7,
+                "outliers": "7;0",
+                "ld15iqr": 0.04382707900003879,
+                "hd15iqr": 0.049143628999445355,
+                "ops": 21.83824434656701,
+                "total": 0.9616157630043745,
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1-shape2]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1-shape2]",
+            "params": {
+                "label": 1,
+                "shape": [
+                    300,
+                    512,
+                    512
+                ]
+            },
+            "param": "1-shape2",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 5.2654553259999375,
+                "max": 5.289425586999641,
+                "mean": 5.275625896799829,
+                "stddev": 0.009181796604821733,
+                "rounds": 5,
+                "median": 5.272878354999193,
+                "iqr": 0.01230434175067785,
+                "q1": 5.269596774249749,
+                "q3": 5.2819011160004266,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 5.2654553259999375,
+                "hd15iqr": 5.289425586999641,
+                "ops": 0.18955096884458686,
+                "total": 26.378129483999146,
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1152921504606846976-shape0]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1152921504606846976-shape0]",
+            "params": {
+                "label": 1152921504606846976,
+                "shape": [
+                    10,
+                    10,
+                    10
+                ]
+            },
+            "param": "1152921504606846976-shape0",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.0004172330009168945,
+                "max": 0.0006789350009057671,
+                "mean": 0.00045780338435681326,
+                "stddev": 3.754809632072958e-05,
+                "rounds": 1371,
+                "median": 0.0004493550004553981,
+                "iqr": 4.0573249862063676e-05,
+                "q1": 0.00043600875051197363,
+                "q3": 0.0004765820003740373,
+                "iqr_outliers": 88,
+                "stddev_outliers": 330,
+                "outliers": "330;88",
+                "ld15iqr": 0.0004172330009168945,
+                "hd15iqr": 0.0005374920001486316,
+                "ops": 2184.343834427832,
+                "total": 0.627648439953191,
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1152921504606846976-shape1]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1152921504606846976-shape1]",
+            "params": {
+                "label": 1152921504606846976,
+                "shape": [
+                    100,
+                    100,
+                    100
+                ]
+            },
+            "param": "1152921504606846976-shape1",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 0.04264276499998232,
+                "max": 0.05662923199997749,
+                "mean": 0.045914454090961954,
+                "stddev": 0.0033452367246961548,
+                "rounds": 22,
+                "median": 0.044503873999929056,
+                "iqr": 0.0018223770002805395,
+                "q1": 0.04426319300000614,
+                "q3": 0.04608557000028668,
+                "iqr_outliers": 2,
+                "stddev_outliers": 2,
+                "outliers": "2;2",
+                "ld15iqr": 0.04264276499998232,
+                "hd15iqr": 0.053793881999808946,
+                "ops": 21.7796338821514,
+                "total": 1.010117990001163,
+                "iterations": 1
+            }
+        },
+        {
+            "group": null,
+            "name": "test_stats_chunk_benchmark[1152921504606846976-shape2]",
+            "fullname": "starmap/analysis_test.py::test_stats_chunk_benchmark[1152921504606846976-shape2]",
+            "params": {
+                "label": 1152921504606846976,
+                "shape": [
+                    300,
+                    512,
+                    512
+                ]
+            },
+            "param": "1152921504606846976-shape2",
+            "extra_info": {},
+            "options": {
+                "disable_gc": false,
+                "timer": "perf_counter",
+                "min_rounds": 5,
+                "max_time": 1.0,
+                "min_time": 5e-06,
+                "warmup": false
+            },
+            "stats": {
+                "min": 5.260116871000719,
+                "max": 5.294277029001023,
+                "mean": 5.2752262342004546,
+                "stddev": 0.013932923183382557,
+                "rounds": 5,
+                "median": 5.269255421999333,
+                "iqr": 0.021424767251119192,
+                "q1": 5.265767547250107,
+                "q3": 5.287192314501226,
+                "iqr_outliers": 0,
+                "stddev_outliers": 2,
+                "outliers": "2;0",
+                "ld15iqr": 5.260116871000719,
+                "hd15iqr": 5.294277029001023,
+                "ops": 0.18956532963776598,
+                "total": 26.37613117100227,
+                "iterations": 1
+            }
+        }
+    ],
+    "datetime": "2020-10-01T21:16:56.574906",
+    "version": "3.2.3"
+}
