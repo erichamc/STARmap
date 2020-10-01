@@ -31,7 +31,6 @@ def populate_tables_loop(pool, table_list, cluster_name=None):
         for _ in range(nkeys):
             logger.info('Adding populate to pool for table %s', table.table_name)
             pool.apply_async(populate_table, (table, cluster_name), callback=success, error_callback=error)
-            time.sleep(0.5)
 
 
 def populate_table(table, cluster_name):
@@ -41,7 +40,7 @@ def populate_table(table, cluster_name):
         cluster = mgr.get_cluster(cluster_name)
         cluster.get_client()  # Makes client the default in the environment.
 
-    error_list = table.populate(max_calls=1)
+    error_list = table.populate(max_calls=1, reserve_jobs=True)
     return table.table_name, error_list
 
 
