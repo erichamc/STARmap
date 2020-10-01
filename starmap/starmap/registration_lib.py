@@ -152,6 +152,7 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
 
     # Work around a problem when the minimum chunk size (usually the last chunk along a dimension)
     # is smaller than the requested depth.
+    orig_chunks = data.chunks
     data = utils.rechunk_for_depth(data, {'z': depth[0], 'y': depth[1], 'x': depth[2]})
 
     data_stain_base = []
@@ -175,6 +176,7 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
 
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
     data_registered = apply_shifts(data, shifts, depth)
+    data_registered = data_registered.chunk(orig_chunks)
 
     data_registered = data_registered.chunk({'round': 1, 'channel': -1, 'z': -1})
 
