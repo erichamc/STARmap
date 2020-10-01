@@ -81,7 +81,7 @@ def register_simple(data, round_base, stain_base, depth, smooth_factor=None, ups
                             upsample_factor=1)
     result = xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
     result = result.chunk(orig_chunks)
-    result = result.chunk({'channel': 1})  # May not be necessary
+    result = result.chunk({'channel': 1})
 
     processing = {
         'name': 'register',
@@ -178,7 +178,7 @@ def register(data, round_base, stain_base, depth, smooth_factor=None, upsample_f
     data_registered = apply_shifts(data, shifts, depth)
     data_registered = data_registered.chunk(orig_chunks)
 
-    data_registered = data_registered.chunk({'round': 1, 'channel': -1, 'z': -1})
+    data_registered = data_registered.chunk({'round': 1, 'channel': 1, 'z': -1})
 
     results = data_registered, shifts_orig, shifts_smoothed
 
