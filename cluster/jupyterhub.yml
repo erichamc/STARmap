@@ -101,13 +101,13 @@ singleuser:
         mem_limit: 160G
         mem_guarantee: 64G
         cpu_limit: 30
-        cpu_guarantee: 4
+        cpu_guarantee: 30
     - display_name: "Large with GPU (experimental)"
       description: "30 CPUs, 160GB RAM, 2 GPUs"
       mem_limit: 160G
       mem_guarantee: 64G
       cpu_limit: 30
-      cpu_guarantee: 4
+      cpu_guarantee: 30
       kubespawner_override:
         extra_resource_guarantees:
           nvidia.com/gpu: 2
