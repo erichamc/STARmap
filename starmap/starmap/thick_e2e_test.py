@@ -25,11 +25,20 @@ def test_thick_e2e():
 
     data_stitch = data_stitch.chunk({'y': 60, 'x': 60})
 
-    data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch,
-                                                                   round_base=0,
-                                                                   stain_base='DAPI',
-                                                                   depth=(0, 25, 25),
-                                                                   smooth_factor=0)
+    data_base = detection.detect_volume_slice(data_stitch, round_base=0, stain_base='DAPI').squeeze()
+
+    reg_all = []
+    for rnd in range(data_stitch.shape[0]):
+        data_rnd = data_stitch.sel(round=rnd)
+        reg_rnd = registration_lib.register_round(data_rnd,
+                                                  data_base,
+                                                  stain_base='DAPI',
+                                                  depth=(0, 25, 25),
+                                                  smooth_factor=0)
+        reg_all.append(reg_rnd)
+
+    reg_all = zip(*reg_all)  # Change grouped-by-round to grouped-by-item
+    data_reg, shift_orig, shift_smooth = [xr.concat(d, 'round') for d in reg_all]
 
     data_dapi = detection.detect_volume_slice(data_reg, round_base=9, stain_base='DAPI')
     data_dapi = data_dapi.squeeze(['round', 'channel'])

@@ -28,6 +28,8 @@ def fixture_models(tmp_path):
     schema.drop(force=True)
 
 
+@pytest.mark.slow
+@pytest.mark.bigdata
 @pytest.mark.gpu
 @pytest.mark.db
 def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
@@ -132,9 +134,11 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     testqueue.check_and_purge(2)
 
     models.Register.populate()
+    models.RegisterRound.populate()
+    models.RegisterDone.populate()
     testqueue.check_and_purge(0)
 
-    models.RegisterViz.populate()
+    models.RegisterRoundViz.populate()
     testqueue.check_and_purge(2)
 
     models.NucleusSegment.populate()
@@ -148,15 +152,17 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     models.Analyze.populate()
 
-    reg_path = (models.Register & params).fetch1('register_path')
-    reg_arr = storage.read_array(reg_path)
+    register_paths = (models.RegisterRound & params).fetch('register_round_path', order_by='acquisition_round')
+    reg_arr = storage.read_rounds(register_paths)
     assert reg_arr.shape == (10, 5, 40, 100, 100)
 
     # pylint: disable=no-member
-    reg_viz_path = (models.RegisterViz & params).fetch1('register_viz_path')
     for rnd in [0, 1]:
+        reg_viz_path = (models.RegisterRoundViz & params & {'acquisition_round': rnd}).fetch1('register_round_viz_path')
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (100, 100, 40, 5), 'round %d' % rnd
+
+    assert len(models.RegisterDone & params) == 1
 
     nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
                                                                              'nucleus_segment_viz_path')
@@ -241,6 +247,7 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
+@pytest.mark.gpu
 def test_thick_pipeline_deconvolve(models):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'

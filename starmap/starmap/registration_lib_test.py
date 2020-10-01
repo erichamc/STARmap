@@ -6,7 +6,8 @@ from scipy import ndimage
 import xarray as xr
 from trackpy import artificial
 
-from . import registration_lib
+from starmap import detection
+from starmap import registration_lib
 
 
 @pytest.fixture(name='raw_img')
@@ -24,7 +25,7 @@ def raw_img_fixture():
         (37, 37, 37),
         (25, 25, 25),
     ]
-    return artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.float)
+    return artificial.draw_spots(shape, pos, size=3, bitdepth=8)
 
 
 @pytest.fixture(name='vol')
@@ -52,31 +53,21 @@ def test_register(vol):
     round_base = 0
     stain_base = 'stain0'
     depth = (0, 3, 3)
-    result, _, _ = registration_lib.register(vol, round_base, stain_base, depth)
-    actual = result.fillna(0)
+    data_base = detection.detect_volume_slice(vol, round_base, stain_base).squeeze(['round', 'channel'])
 
-    data0 = vol.sel(round=0)
-    data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
-    expected = xr.concat([data0, data1], dim='round')
+    actual0, _, _ = registration_lib.register_round(vol[0], data_base, stain_base, depth)
+    actual1, _, _ = registration_lib.register_round(vol[1], data_base, stain_base, depth)
 
-    xr.testing.assert_allclose(actual, expected, atol=1e-7)
+    actual1 = actual1.fillna(0)
 
+    expect0 = vol[0]
+    expect1 = vol[1].shift(y=1, x=-1, fill_value=0)
 
-def test_register_simple(vol):
-    round_base = 0
-    stain_base = 'stain0'
-    depth = (0, 3, 3)
-    result = registration_lib.register_simple(vol, round_base, stain_base, depth)
-    actual = result.fillna(0).compute(schedule='synchronous')
-
-    data0 = vol.sel(round=0)
-    data1 = vol.sel(round=1).shift(y=1, x=-1, fill_value=0)
-    expected = xr.concat([data0, data1], dim='round')
-
-    xr.testing.assert_allclose(actual, expected, atol=1e-7)
+    xr.testing.assert_allclose(actual0, expect0)
+    xr.testing.assert_allclose(actual1, expect1)
 
 
-# TODO: Create test for stitching
+# TODO: Create test for smoothing
 # def test_register_smooth(vol):
 #     round_base = 0
 #     stain_base = 'stain0'

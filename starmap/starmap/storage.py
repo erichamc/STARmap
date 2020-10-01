@@ -32,7 +32,7 @@ class StorageError(Exception):
     """Error occurred while access dataset storage."""
 
 
-def read_stitch(paths, name='image'):
+def stitch_limits(paths, name='image'):
     data = [read_array(p, name) for p in paths]
 
     # Trim all rounds to be the same size in zyx to create a uniform
@@ -41,9 +41,11 @@ def read_stitch(paths, name='image'):
     z_min = min(len(data_rnd.z) for data_rnd in data)
     y_min = min(len(data_rnd.y) for data_rnd in data)
     x_min = min(len(data_rnd.x) for data_rnd in data)
-    slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+    return z_min, y_min, x_min
 
-    data = [d[slices] for d in data]
+
+def read_rounds(paths, name='image'):
+    data = [read_array(p, name) for p in paths]
     return xr.concat(data, dim='round')
 
 
@@ -78,31 +80,6 @@ def write_array(obj, path, overwrite=False):
         return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
     except ValueError as err:
         raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path_orig) from err
-
-
-def write_array_all_by_rnd(objs, path, overwrite=False):
-    tasks_by_obj = [write_array_all(obj, path, overwrite=overwrite) for obj in objs]
-    tasks_by_rnd = list(zip(*tasks_by_obj))
-    return tasks_by_rnd
-
-
-def write_array_by_rnd(obj, path, overwrite=False):
-    tasks = []
-    for rnd in obj['round']:
-        rnd = rnd.item()
-        data_rnd = obj.sel(round=[rnd])
-        tasks_rnd = write_array(data_rnd, path + f'/{rnd}', overwrite=overwrite)
-        tasks.append(tasks_rnd)
-    return tasks
-
-
-def read_array_by_rnd(path, name='image'):
-    data = []
-    for rnd in io.listdir(path):
-        path_rnd = io.join(path, rnd)
-        arr_rnd = read_array(path_rnd, name)
-        data.append(arr_rnd)
-    return xr.concat(data, dim='round')
 
 
 def read_array(path, name='image'):

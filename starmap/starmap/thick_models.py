@@ -29,6 +29,10 @@ def get_schema_and_models_from_args(prefix, dirs):
     db_name = f'{prefix}_thick'
     schema = dj.schema(db_name)
 
+    def read_register(key):
+        register_paths = (ThickModels.RegisterRound & key).fetch('register_round_path', order_by='acquisition_round')
+        return storage.read_rounds(register_paths)
+
     class ThickModelMixin(models_utils.PathTableMixin):
         _dirs = dirs
 
@@ -338,18 +342,17 @@ def get_schema_and_models_from_args(prefix, dirs):
             stain_base: varchar(256)
             upsample_factor: int
             depth: blob
-            smooth_factor: float
+            smooth_factor = NULL: float
             """
 
         @schema
-        class Register(dj.Computed, ThickModelMixin):
+        class Register(dj.Computed):
             definition = """
             -> Stitch
             -> RegisterParams
             ---
-            register_path: varchar(2048)
-
-            register_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_limits: blob
+            regsiter_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -357,8 +360,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.Processing * ThickModels.Params)
 
             def make(self, key):
-                from starmap import registration_lib
-
                 stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
                 num_stitch_paths = len(stitch_paths)
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
@@ -367,61 +368,118 @@ def get_schema_and_models_from_args(prefix, dirs):
                         'Registration not proceeding until all rounds are stitched for %s - acquired: %d, stitched: %d'
                         % (key, num_acquisition_paths, num_stitch_paths))
                     return
+                key['stitch_limits'] = storage.stitch_limits(stitch_paths)
+                self.insert1(key)
 
-                reg_path = self.path('register_path', key, PROCESSED)
+        @schema
+        class RegisterRound(dj.Computed, ThickModelMixin):
+            definition = """
+            -> Register
+            -> StitchRound
+            ---
+            register_round_path: varchar(2048)
 
-                key['register_path'] = reg_path
+            register_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
 
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Register * ThickModels.StitchRound)
+
+            def make(self, key):
+                stitch_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
                 params = (ThickModels.RegisterParams & key).fetch1()
-                del params['register_params_name']
+                round_base = params['round_base']
+                stain_base = params['stain_base']
+                if round_base == key['acquisition_round']:
+                    key['register_round_path'] = stitch_path
+                    self.insert1(key)
+                    return
 
-                data_stitch = storage.read_stitch(stitch_paths)
+                # TODO: Add test that this works.
+                rnd_base_key = {**key, 'acquisition_round': round_base}
+                rnd_base_exists = len(ThickModels.StitchRound & rnd_base_key)
+                if not rnd_base_exists:
+                    print('Waiting for base round (%d) to stitch before registering round (%d)' %
+                          (round_base, key['acquisition_round']))
+                    return
 
-                data_reg, shift_orig, shift_smooth = registration_lib.register(data_stitch, **params)
-                # data_reg = registration_lib.register_simple(data_stitch, **params)
+                stitch_path_rnd_base = (ThickModels.StitchRound & rnd_base_key).fetch1('stitch_round_path')
 
-                # data_reg = data_reg.chunk({'channel': 1})
-
+                reg_path = self.path('register_round_path', key, PROCESSED)
+                key['register_round_path'] = reg_path
                 # On GCS, it's much faster to do the deletion this way, then have the zarr array writer do
                 # an overwrite.
                 if io.exists(reg_path):
                     io.rmtree(reg_path, ignore_errors=False)
 
-                # Original registration:
+                z_min, y_min, x_min = (ThickModels.Register & key).fetch1('stitch_limits')
+                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+
+                del params['register_params_name']
+                del params['round_base']
+
+                data_base = storage.read_array(stitch_path_rnd_base)
+                encoding = data_base['encoding'].where(data_base['encoding'] == stain_base, drop=True)
+                channel_base = encoding['channel'].item()
+                data_base = data_base.sel(channel=channel_base)
+                data_base = data_base[stitch_slices]
+
+                data_stitch = storage.read_array(stitch_path)
+                data_stitch = data_stitch[stitch_slices]
+
+                from starmap import registration_lib
+                data_reg, shift_orig, shift_smooth = registration_lib.register_round(data_stitch, data_base, **params)
+
                 tasks = storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=False)
                 dask.compute(tasks)
 
-                # New registration written in one go.
-                # tasks = storage.write_array(data_reg, reg_path, overwrite=False)
-                # dask.compute(tasks)
-
-                # New registration written by round.
-                #tasks = storage.write_array_by_rnd(data_reg, reg_path, overwrite=False)
-                #for tasks_rnd in tasks:
-                #    dask.compute(tasks_rnd)
                 self.insert1(key)
 
         @schema
-        class RegisterViz(dj.Computed, ThickModelMixin):
+        class RegisterRoundViz(dj.Computed, ThickModelMixin):
             definition = """
-            -> Register
+            -> RegisterRound
             ---
-            register_viz_path: varchar(2048)
+            register_round_viz_path: varchar(2048)
 
-            register_viz_ts = CURRENT_TIMESTAMP : timestamp
+            register_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
-                in_path = (ThickModels.Register & key).fetch1('register_path')
-                out_path = self.path('register_viz_path', key, VIZ)
-                key['register_viz_path'] = out_path
+                params = (ThickModels.RegisterParams & key).fetch1()
+                round_base = params['round_base']
+                if round_base == key['acquisition_round']:
+                    stitch_viz_path = (ThickModels.StitchRoundViz & key).fetch1('stitch_round_viz_path')
+                    key['register_round_viz_path'] = stitch_viz_path
+                    self.insert1(key)
+                    return
 
-                # data = storage.read_array_by_rnd(in_path)
+                in_path = (ThickModels.RegisterRound & key).fetch1('register_round_path')
+                out_path = self.path('register_round_viz_path', key, VIZ)
+                key['register_round_viz_path'] = out_path
+
                 data = storage.read_array(in_path)
 
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
+
+        @schema
+        class RegisterDone(dj.Computed):
+            definition = """
+            -> Register
+            ---
+            register_done_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                num_register_paths = len(ThickModels.RegisterRound & key)
+                num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
+                if num_register_paths == num_acquisition_paths:
+                    self.insert1(key)
+                print('Not proceeding until all rounds are registered: acquired: %d, registered: %d, key=%s' %
+                      (num_acquisition_paths, num_register_paths, key))
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -443,7 +501,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class NucleusSegment(dj.Computed, ThickModelMixin):
             definition = """
-            -> Register
+            -> RegisterDone
             -> NucleusSegmentParams
             ---
             nucleus_segment_path: varchar(2048)
@@ -460,8 +518,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import detection
                 from starmap import segmentation_cellpose
 
-                register_path = (ThickModels.Register & key).fetch1('register_path')
-
                 seg_path = self.path('nucleus_segment_path', key, PROCESSED)
                 viz_path = self.path('nucleus_segment_viz_path', key, VIZ)
 
@@ -475,9 +531,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['nucleus_round_base']
                 del params['nucleus_stain_base']
 
-                #data_reg = storage.read_array_by_rnd(register_path)
-                data_reg = storage.read_array(register_path)
-
+                data_reg = read_register(key)
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
                 data_detect = data_detect.squeeze(['round', 'channel'])
 
@@ -532,8 +586,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import detection
                 from starmap import segmentation_cellpose
 
-                register_path = (ThickModels.Register & key).fetch1('register_path')
-
                 seg_path = self.path('cell_segment_path', key, PROCESSED)
                 viz_path = self.path('cell_segment_viz_path', key, VIZ)
 
@@ -547,9 +599,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['cell_round_base']
                 del params['cell_stain_base']
 
-                # data_reg = storage.read_array_by_rnd(register_path)
-                data_reg = storage.read_array(register_path)
-
+                data_reg = read_register(key)
                 data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
                 data_detect = data_detect.squeeze(['round', 'channel'])
 
@@ -646,7 +696,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import analysis
 
-                reg_path = (ThickModels.Register & key).fetch1('register_path')
                 nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
                 cell_seg_path = (ThickModels.CellExpand & key).fetch1('cell_expand_path')
 
@@ -658,9 +707,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (ThickModels.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
 
-                # data_reg = storage.read_array_by_rnd(reg_path)
-                data_reg = storage.read_array(reg_path)
-
+                data_reg = read_register(key)
                 data_nuc_seg = storage.read_array(nuc_seg_path)
                 data_nuc_seg = data_nuc_seg.squeeze(['round', 'channel'])
                 data_cell_seg = storage.read_array(cell_seg_path)
