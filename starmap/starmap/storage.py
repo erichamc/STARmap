@@ -80,6 +80,12 @@ def write_array(obj, path, overwrite=False):
         raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path_orig) from err
 
 
+def write_array_all_by_rnd(objs, path, overwrite=False):
+    tasks_by_obj = [write_array_all(obj, path, overwrite=overwrite) for obj in objs]
+    tasks_by_rnd = list(zip(*tasks_by_obj))
+    return tasks_by_rnd
+
+
 def write_array_by_rnd(obj, path, overwrite=False):
     tasks = []
     for rnd in obj['round']:
