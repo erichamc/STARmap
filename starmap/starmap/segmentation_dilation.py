@@ -55,8 +55,6 @@ def segment_dilation(nucleus_labels, footprint, iterations=1):
 
 
 def constant_dilation_chunk(labels, footprint, iterations):
-    orig_mask = labels != 0
-
     dtype_max = np.iinfo(labels.dtype).max
 
     for _ in range(iterations):
@@ -72,5 +70,4 @@ def constant_dilation_chunk(labels, footprint, iterations):
         labels_fall_back = np.where(labels == 0, labels_max, labels)
         labels = np.where(labels_max == labels_min, labels_max, labels_fall_back)
 
-    # Zero out the regions of the original labels (nuclei), leaving only the cell body.
-    return np.where(orig_mask, 0, labels)
+    return labels
