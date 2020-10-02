@@ -26,7 +26,7 @@ setuptools.setup(
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
-        'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@aed7f7cb5d6284bcbd5e7758b1a4f9a1f2741d5a',
+        'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@0f5d50f404e2c8417208f4e09255a8057b27a583',
         'cython>=0.29',
         'dask[complete]>=2.18',
         'dask_gateway>=0.8',

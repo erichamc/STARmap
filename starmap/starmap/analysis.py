@@ -1,12 +1,10 @@
 """Parallel computation of measurements over a labelled image."""
 # pylint: disable=protected-access, unbalanced-tuple-unpacking
-
 import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-from scipy.ndimage import measurements
 import scipy.stats
 import xarray as xr
 
@@ -36,12 +34,7 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
             # TODO: Avoid the compute here
             encoding = data_volume['encoding'].compute(scheduler='synchronous').item()
 
-            frame = stats(data_volume,
-                          masks,
-                          kinds=kinds,
-                          desired_stats=['sum'],
-                          bg_subtract=True,
-                          levels=analyze_levels)
+            frame = stats(data_volume, masks, kinds=kinds, desired_stats=['sum'], levels=analyze_levels)
             frame['round'] = rnd.item()
             frame['channel'] = channel.item()
             frame['encoding'] = encoding
@@ -51,13 +44,13 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
 
     ones = xr.ones_like(masks[0], dtype=np.float)
 
-    frames_stats = stats(ones, masks, kinds, desired_stats=['count', 'com'], bg_subtract=False)
+    frames_stats = stats(ones, masks, kinds, desired_stats=['count', 'com'])
     frames_stats.name = 'stats'
 
     return frames_signal, frames_stats
 
 
-def stats(image, multi_labels, kinds, desired_stats, bg_subtract, levels=None):
+def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=None):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
     Parameters
@@ -73,6 +66,8 @@ def stats(image, multi_labels, kinds, desired_stats, bg_subtract, levels=None):
         Statistics to calculate.  One or more of: 'count', 'sum', 'com'
     bg_subtract: bool
         If true, estimate local background when calculating sum
+    levels: optional list of floats
+        List of levels above which to count and sum pixels.
 
     Returns
     -------
@@ -139,20 +134,27 @@ def stats_chunk_multi(image_chunk, multi_labels_chunk, kinds, desired_stats, off
 
 
 def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subtract, levels=None):
+    import cupy as cp
+    from cupyimg.scipy.ndimage import measurements
 
-    index = np.unique(labels_chunk)
+    image_chunk = cp.asarray(image_chunk)
+    labels_chunk = cp.asarray(labels_chunk)
+
+    index = cp.unique(labels_chunk)
     if index[0] == 0:
         index = index[1:]
 
-    data = {'label': index, 'kind': kind}
+    data = {'label': cp.asnumpy(index), 'kind': kind}
 
     count, total = measurements._stats(image_chunk, labels_chunk, index)
+    count = cp.asnumpy(count)
+    total = cp.asnumpy(total)
 
-    if bg_subtract:
-        # TODO: Use median sigma-clipping from astropy package?
-        clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
-        background = np.median(clipped)
-        total -= background * count
+    # if bg_subtract:
+    #     # TODO: Use median sigma-clipping from astropy package?
+    #     clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
+    #     background = np.median(clipped)
+    #     total -= background * count
 
     if 'count' in desired_stats:
         data['count'] = count
@@ -164,10 +166,10 @@ def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subt
         for level in levels:
             labels_level[image_chunk < level] = 0
             count_level, total_level = measurements._stats(image_chunk, labels_level, index)
-            if bg_subtract:
-                total_level -= background * count_level
-            data[f'count_{level}'] = count_level
-            data[f'sum_{level}'] = total_level
+            #            if bg_subtract:
+            #                total_level -= background * count_level
+            data[f'count_{level}'] = cp.asnumpy(count_level)
+            data[f'sum_{level}'] = cp.asnumpy(total_level)
 
     if 'com' in desired_stats:
         com = measurements.center_of_mass(image_chunk, labels_chunk, index)
