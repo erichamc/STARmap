@@ -16,7 +16,7 @@ def test_constant_dilation_no_dilation():
     data[1:2, 1:2, 1:2] = 1
     footprint = np.array([[[1]]])
     actual = segmentation_dilation.segment_dilation(data, footprint)
-    expected = np.zeros_like(data)
+    expected = data
     np.testing.assert_array_equal(actual, expected)
 
 
@@ -30,9 +30,9 @@ def test_constant_dilation_no_overlap():
     actual = segmentation_dilation.segment_dilation(data, footprint)
     expected = np.array([
         [0, 1, 0, 0, 0],
-        [1, 0, 1, 0, 0],
+        [1, 1, 1, 0, 0],
         [0, 1, 0, 2, 0],
-        [0, 0, 2, 0, 2],
+        [0, 0, 2, 2, 2],
         [0, 0, 0, 2, 0],
     ])
     np.testing.assert_array_equal(actual, expected)
@@ -49,8 +49,8 @@ def test_constant_dilation_overlap():
     expected = np.array([
         [0, 0, 0, 0, 0],
         [0, 0, 1, 0, 0],
-        [0, 1, 0, 2, 0],
-        [0, 0, 2, 0, 2],
+        [0, 1, 1, 2, 0],
+        [0, 0, 2, 2, 2],
         [0, 0, 0, 2, 0],
     ])
     np.testing.assert_array_equal(actual, expected)
@@ -67,7 +67,7 @@ def test_constant_dilation_overlap_neighbors():
     expected = np.array([
         [0, 0, 0, 0, 0],
         [0, 0, 1, 2, 0],
-        [0, 1, 0, 0, 2],
+        [0, 1, 1, 2, 2],
         [0, 0, 1, 2, 0],
         [0, 0, 0, 0, 0],
     ])
@@ -92,7 +92,7 @@ def test_constant_dilation_overlap_iterations_2():
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
         [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
-        [0, 1, 1, 0, 1, 2, 0, 2, 2, 0],
+        [0, 1, 1, 1, 1, 2, 2, 2, 2, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
         [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
         [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -129,7 +129,7 @@ def test_constant_dilation_overlap_iterations_2_asym_chunked():
         [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
-        [0, 1, 1, 0, 1, 2, 0, 2, 2, 0],
+        [0, 1, 1, 1, 1, 2, 2, 2, 2, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
         [0, 0, 1, 1, 1, 2, 2, 2, 0, 0],
         [0, 0, 0, 1, 0, 0, 2, 0, 0, 0],
