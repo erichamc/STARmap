@@ -608,6 +608,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_seg = data_seg.squeeze(['round', 'channel'])
                 data = segmentation_dilation.segment_dilation(data_seg, **params)
                 data = data.expand_dims(['round', 'channel'])
+                data.coords['encoding'] = ('round', [data['encoding'].item()])
 
                 tasks = [
                     storage.write_array(data, expand_path, overwrite=True),
