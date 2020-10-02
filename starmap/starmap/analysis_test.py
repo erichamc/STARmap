@@ -1,13 +1,19 @@
 """Tests for analysis.py"""
-import pytest
 
 import dask
 import dask.array as da
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
 
 from starmap import analysis
+
+
+@pytest.fixture(autouse=True)
+def dask_synchronous():
+    with dask.config.set(scheduler='synchronous'):
+        yield
 
 
 def test_stats_image_zero():
@@ -28,7 +34,7 @@ def test_stats_image_zero():
 
 
 def test_stats_1d_kinds():
-    image = np.full(40, 100, dtype=np.float)
+    image = np.zeros(40, dtype=np.float)
     image[8:12] += 5
     image[17:24] += 3
     image = da.asarray(image, chunks=20)
@@ -46,12 +52,12 @@ def test_stats_1d_kinds():
                             labels,
                             kinds=['mask1', 'mask2'],
                             desired_stats=['com', 'sum', 'count'],
-                            bg_subtract=True).compute()
+                            bg_subtract=False).compute()
 
     data_expected = {
         'count': [4, 7, 5],
         'sum': [20., 21., 5.],
-        'com_0': [9.5, 20., 6.],
+        'com_0': [9.5, 20., 8.],
     }
 
     index = pd.MultiIndex.from_tuples([(1, 'mask1'), (2, 'mask1'), (1, 'mask2')], names=('label', 'kind'))
@@ -61,7 +67,7 @@ def test_stats_1d_kinds():
 
 
 def test_stats_1d_levels():
-    image = np.full(40, 100, dtype=np.float)
+    image = np.zeros(40, dtype=np.float)
 
     image[8:12] += 5
     image[9:11] += 1
@@ -77,24 +83,24 @@ def test_stats_1d_levels():
     labels[0, 17:23] = 2
     labels = da.asarray(labels, chunks=20)
 
-    levels = [102, 104, 106]
+    levels = [2, 4, 6]
 
     actual = analysis.stats(image,
                             labels,
                             kinds=['mask'],
                             desired_stats=['com', 'sum', 'count'],
-                            bg_subtract=True,
+                            bg_subtract=False,
                             levels=levels).compute()
 
     data_expected = {
         'count': [4, 6],
         'sum': [22., 20.],
-        'count_102': [4, 6],
-        'sum_102': [22., 20.],
-        'count_104': [4, 2],
-        'sum_104': [22., 8.],
-        'count_106': [2, 0],
-        'sum_106': [12., 0.],
+        'count_2': [4, 6],
+        'sum_2': [22., 20.],
+        'count_4': [4, 2],
+        'sum_4': [22., 8.],
+        'count_6': [2, 0],
+        'sum_6': [12., 0.],
         'com_0': [9.5, 19.5],
     }
     index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))
@@ -104,7 +110,7 @@ def test_stats_1d_levels():
 
 
 def test_stats_1d_sum_only():
-    image = np.full(40, 100, dtype=np.float)
+    image = np.zeros(40, dtype=np.float)
     image[8:12] += 5
     image[17:24] += 3
     image = da.asarray(image, chunks=20)
@@ -115,7 +121,7 @@ def test_stats_1d_sum_only():
     labels[0, 17:24] = 2
     labels = da.asarray(labels, chunks=20)
 
-    actual = analysis.stats(image, labels, kinds=['mask'], desired_stats=['sum'], bg_subtract=True).compute()
+    actual = analysis.stats(image, labels, kinds=['mask'], desired_stats=['sum'], bg_subtract=False).compute()
 
     data_expected = {'sum': [20., 21.]}
     index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))
@@ -125,7 +131,7 @@ def test_stats_1d_sum_only():
 
 
 def test_stats_2d():
-    image = np.full((20, 20), 100, dtype=np.float)
+    image = np.zeros((20, 20), dtype=np.float)
     image[12:14, 11:15] += 5
     image[8:12, 8:12] += 3
     image = da.asarray(image, chunks=10)
@@ -136,7 +142,7 @@ def test_stats_2d():
     labels = da.asarray(labels, chunks=10)
 
     actual = analysis.stats(image, labels, kinds=['mask'], desired_stats=['com', 'sum', 'count'],
-                            bg_subtract=True).compute()
+                            bg_subtract=False).compute()
 
     data_expected = {
         'count': [8, 16],

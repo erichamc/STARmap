@@ -400,7 +400,7 @@
         },
         "cupyimg": {
             "git": "https://github.com/deisseroth-lab/cupyimg.git",
-            "ref": "aed7f7cb5d6284bcbd5e7758b1a4f9a1f2741d5a"
+            "ref": "0f5d50f404e2c8417208f4e09255a8057b27a583"
         },
         "cycler": {
             "hashes": [
