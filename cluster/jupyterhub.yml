@@ -99,13 +99,13 @@ singleuser:
       description: "30 CPUs, 160GB RAM"
       kubespawner_override:
         mem_limit: 160G
-        mem_guarantee: 64G
+        mem_guarantee: 160G
         cpu_limit: 30
         cpu_guarantee: 30
     - display_name: "Large with GPU"
-      description: "30 CPUs, 160GB RAM, 1 GPUs"
+      description: "30 CPUs, 160GB RAM, 1 GPU"
       mem_limit: 160G
-      mem_guarantee: 64G
+      mem_guarantee: 160G
       cpu_limit: 30
       cpu_guarantee: 30
       kubespawner_override:
