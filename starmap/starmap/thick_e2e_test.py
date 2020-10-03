@@ -126,5 +126,5 @@ def test_thick_e2e():
     np.testing.assert_array_equal(shift_orig, shift_orig_expected)
     np.testing.assert_array_almost_equal(shift_smooth, shift_smooth_expected, decimal=1)
 
-    assert df_signal.shape == (4950, 4)
-    assert df_stats.shape == (99, 5)
+    assert df_signal.shape == (4750, 4)
+    assert df_stats.shape == (95, 5)

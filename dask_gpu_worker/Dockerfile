@@ -25,7 +25,7 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86
 CMD [ "/bin/bash" ]
 
 ##########################################################################################################
-# From https://github.com/dask/dask-docker/blob/f38420e78f4e58788ac355d4b37bc49b963160f1/base/Dockerfile #
+# From https://github.com/dask/dask-docker/blob/52488547e0d145325637a65b75b6b09608184fb2/base/Dockerfile #
 ##########################################################################################################
 
 FROM miniconda AS dask_worker
@@ -35,11 +35,11 @@ FROM miniconda AS dask_worker
 # https://github.com/yaml/pyyaml/issues/349
 RUN conda install --yes \
     -c conda-forge \
-    python=3.7.8 \
+    python=3.8 \
     python-blosc \
     cytoolz \
-    dask==2.25.0 \
-    distributed==2.25.0 \
+    dask==2.28.0 \
+    distributed==2.28.0 \
     lz4 \
     nomkl \
     numpy==1.18.5 \

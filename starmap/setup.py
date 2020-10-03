@@ -21,40 +21,50 @@ setuptools.setup(
     ],
     python_requires='>=3.7',
     install_requires=[
-        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@cbce0b4339e9d2fb1a0a96eaf74e60970a74a0fc',
-        'cloudpickle>=1.3',
+        # Direct dependencies
+        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@a604d6d21625220ed2e44de91d8ab91fb21f484a',
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
         'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@0f5d50f404e2c8417208f4e09255a8057b27a583',
-        'cython>=0.29',
         'dask[complete]>=2.18',
         'dask_gateway>=0.8',
-        'dask_image>=0.2',
         'datajoint>=0.12',
         'distributed>=2.18',
-        'fast_upfirdn>=0.2',
-        'fsspec>=0.7',
-        'gcsfs>=0.6',
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
-        'imagecodecs>=2020.2.18',
         'mahotas>=1.4',
         'mpi4py>=3',
         'neuroglancer>=2.10',
-        'numba>=0.48',
         'numpy>=1.18',
         'pandas>=1.0',
-        'pyarrow>=0.16',
         'pymysql>=0.9',
         'scikit-image>=0.17',
         'scipy>=1.4',
-        'tables>=3.6',
         'task-queue>=2.1.0',
         'tifffile>=2020.2.16',
-        'tornado',
         'trackpy>=0.4',
         'xarray>=0.15',
         'zarr>=2.4',
+
+        # Underlying technologies not always listed as direct dependencies.
+        'cloudpickle>=1.3',
+        'cython>=0.29',
+        'imagecodecs>=2020.2.18',
+        'fsspec>=0.7',
+        'gcsfs>=0.6',
+        'numba>=0.48',
+        'pyarrow>=0.16',
+        'tables>=3.6',
+
+        # Dependencies of git repos that are not setup to correctly get their deps.
+        # These are the packages not already pulled in by other dependencies.
+        # cupyimg
+        'fast_upfirdn>=0.2',
+        # igneous
+        'google-cloud-logging',
+        'kimimaro>=0.5.0',  # igneous NEEDS numpy in your env first!  BAD!!!!
+        'tinybrain',
+        'zmesh>=0.3.0',
     ],
 )
