@@ -179,7 +179,8 @@ def convert_hdf5(fname, metadata, scales_xy, directory, basename):
         io.copy(fname, local_fname)
         for channel in range(metadata.num_channels):
             group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
-            data = io_hdf5.read_hdf5(local_fname, group, metadata.shape, scales_xy)
+            scale_xy = scales_xy[channel] if scales_xy else None
+            data = io_hdf5.read_hdf5(local_fname, group, metadata.shape, scale_xy)
             tiff_fname = io.join(directory, f'CH_{channel}', basename)
             io_lib.write_tiff(tiff_fname, data, compress=1)
 
