@@ -29,6 +29,7 @@ dask = {extras = ["array"], version = "*"}
 numpy = "*"
 neuroglancer = "*"
 stringcase = "*"
+flask-dance = "*"
 
 [requires]
 python_version = "3.7"

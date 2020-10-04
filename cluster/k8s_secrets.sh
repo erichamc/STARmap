@@ -33,6 +33,9 @@ echo "Accessing secrets from Google Cloud"
 
 STARMAP_PROD_KEY="$(gcloud secrets versions access 1 --secret=starmap-prod-key)"
 
+GOOGLE_CLIENT_ID="$(gcloud secrets versions access 1 --secret=google-client-id)"
+GOOGLE_SECRET_SECRET="$(gcloud secrets versions access 1 --secret=google-client-secret)"
+
 DJ_HOST="$(gcloud secrets versions access 1 --secret=dj-host)"
 DJ_USER="$(gcloud secrets versions access 1 --secret=dj-user)"
 DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
@@ -93,7 +96,9 @@ kubectl create secret --namespace=frontend generic frontend-secrets \
     --from-literal="DJ_PASS=${DJ_PASS}" \
     --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
-    --from-literal="SECRET_KEY=${FRONTEND_SECRET_KEY}"
+    --from-literal="SECRET_KEY=${FRONTEND_SECRET_KEY}" \
+    --from-literal="GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}" \
+    --from-literal="GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}"
 
 echo
 echo "You likely need to restart your jobs"
