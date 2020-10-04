@@ -49,6 +49,7 @@ now run.  To change clusters, use
 
 .. code-block:: bash
 
+    # Only needed if changing between clusters (i.e viewer and computational)
     gcloud container clusters get-credentials --zone [cluster-zone] [cluster-name]
 
 

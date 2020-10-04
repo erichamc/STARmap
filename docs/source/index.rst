@@ -13,6 +13,7 @@ StarMap
    cluster
    tools
    development
+   docker-containers
 
 *StarMap is a processing pipeline for processing spatial transcriptomics at scale.*
 
