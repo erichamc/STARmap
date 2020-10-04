@@ -17,6 +17,6 @@ kubectl apply -k ${TEMPDIR}/deploy
 echo
 echo 'Creating namespaces'
 echo
-for namespace in jupyterhub dask-gateway starmap; do
+for namespace in jupyterhub dask-gateway frontend; do
     kubectl create namespace ${namespace}
 done

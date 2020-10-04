@@ -40,9 +40,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class AcquisitionDoneFile(dj.Manual):
             definition = """
-            acquisition_name: varchar(32)
+            acquisition_name: varchar(30)
             ---
-            acquisition_done_file: varchar(2048)
+            acquisition_done_file: varchar(2000)
             acquisition_done_file_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -51,7 +51,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> AcquisitionDoneFile
             ---
-            acquisition_path: varchar(2048)
+            acquisition_path: varchar(2000)
             acquisition_barcode_map = NULL: blob
             acquisition_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -61,7 +61,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> master
                 acquisition_round: int
                 ---
-                acquisition_round_kind: varchar(256)
+                acquisition_round_kind: varchar(200)
                 """
 
             class AcquisitionChannel(dj.Part):
@@ -69,8 +69,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> Acquisition.AcquisitionRound
                 acquisition_channel: int
                 ---
-                acquisition_channel_encoding: varchar(256)
-                acquisition_channel_kind = NULL: varchar(256)
+                acquisition_channel_encoding: varchar(200)
+                acquisition_channel_kind = NULL: varchar(200)
                 acquisition_channel_wavelength_nm = NULL: int
                 """
 
@@ -83,7 +83,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> Acquisition.AcquisitionRound
             ---
-            acquisition_round_prefix: varchar(2048)
+            acquisition_round_prefix: varchar(2000)
             acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -105,7 +105,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class TiffStackParams(dj.Manual):
             definition = """
-            tiff_stack_params_name: varchar(32)
+            tiff_stack_params_name: varchar(30)
             ---
             scales_xy = NULL : blob
             """
@@ -121,7 +121,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -132,7 +132,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> TiffStack
             -> AcquisitionRoundMetadata
             ---
-            tiff_stack_round_path: varchar(2048)
+            tiff_stack_round_path: varchar(2000)
 
             tiff_stack_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -161,9 +161,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class PreprocessParams(dj.Manual):
             definition = """
-            deconvolve_params_name: varchar(32)
+            preprocess_params_name: varchar(30)
             ---
-            deconv_psf_dirname = NULL: varchar(2048)
+            deconv_psf_dirname = NULL: varchar(2000)
             deconv_depth_psf_multiplier = NULL: float
             deconv_iters = NULL: int
             bg_subtract = NULL: float
@@ -180,7 +180,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -191,14 +191,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Preprocess
             -> TiffStackRound
             ---
-            deconvolve_round_path: varchar(2048)
+            deconvolve_round_path: varchar(2000)
 
             deconvolve_round_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 from starmap import preprocess_tiff
@@ -211,7 +211,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     path = self.path('deconvolve_round_path', key, PROCESSED)
                     key['deconvolve_round_path'] = path
 
-                    del params['deconvolve_params_name']
+                    del params['preprocess_params_name']
 
                     # TODO: Find a better way to parameterize this.
                     channels = []
@@ -232,9 +232,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class StitchParams(dj.Manual):
             definition = """
-            stitch_params_name: varchar(32)
+            stitch_params_name: varchar(30)
             ---
-            algorithm: varchar(256)
+            algorithm: varchar(200)
             fov = NULL: int
             layout = NULL: blob
             stitch_channel = NULL: blob
@@ -255,7 +255,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -266,7 +266,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Stitch
             -> PreprocessRound
             ---
-            stitch_round_path: varchar(2048)
+            stitch_round_path: varchar(2000)
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -319,7 +319,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> StitchRound
             ---
-            stitch_round_viz_path: varchar(2048)
+            stitch_round_viz_path: varchar(2000)
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -336,10 +336,10 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterParams(dj.Manual):
             definition = """
-            register_params_name: varchar(32)
+            register_params_name: varchar(30)
             ---
             round_base: int
-            stain_base: varchar(256)
+            stain_base: varchar(200)
             upsample_factor: int
             depth: blob
             smooth_factor = NULL: float
@@ -357,7 +357,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
@@ -377,8 +377,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Register
             -> StitchRound
             ---
-            register_round_path: varchar(2048)
-            register_round_viz_path: varchar(2048)
+            register_round_path: varchar(2000)
+            register_round_viz_path: varchar(2000)
 
             register_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -460,12 +460,12 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class NucleusSegmentParams(dj.Manual):
             definition = """
-            nucleus_segment_params_name: varchar(32)
+            nucleus_segment_params_name: varchar(30)
             ---
             nucleus_round_base: int
-            nucleus_stain_base: varchar(256)
+            nucleus_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
-            diameter: int
+            diameter: float
             depth: blob
             gpu = 1 : tinyint
             net_avg = 1 : tinyint
@@ -480,15 +480,15 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterDone
             -> NucleusSegmentParams
             ---
-            nucleus_segment_path: varchar(2048)
-            nucleus_segment_viz_path: varchar(2048)
+            nucleus_segment_path: varchar(2000)
+            nucleus_segment_viz_path: varchar(2000)
 
             nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 from starmap import detection
@@ -527,12 +527,12 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class CellSegmentParams(dj.Manual):
             definition = """
-            cell_segment_params_name: varchar(32)
+            cell_segment_params_name: varchar(30)
             ---
             cell_round_base: int
-            cell_stain_base: varchar(256)
+            cell_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
-            diameter: int
+            diameter: float
             depth: blob
             gpu = 1 : tinyint
             net_avg = 1 : tinyint
@@ -548,15 +548,15 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> NucleusSegment
             -> CellSegmentParams
             ---
-            cell_segment_path: varchar(2048)
-            cell_segment_viz_path: varchar(2048)
+            cell_segment_path: varchar(2000)
+            cell_segment_viz_path: varchar(2000)
 
             cell_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 from starmap import detection
@@ -595,7 +595,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class CellExpandParams(dj.Manual):
             definition = """
-            cell_expand_params_name: varchar(32)
+            cell_expand_params_name: varchar(30)
             ---
             footprint: blob
             iterations: int
@@ -607,15 +607,15 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellSegment
             -> CellExpandParams
             ---
-            cell_expand_path: varchar(2048)
-            cell_expand_viz_path: varchar(2048)
+            cell_expand_path: varchar(2000)
+            cell_expand_viz_path: varchar(2000)
 
             cell_expand_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 from starmap import segmentation_dilation
@@ -648,7 +648,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class AnalyzeParams(dj.Manual):
             definition = """
-            analyze_params_name: varchar(32)
+            analyze_params_name: varchar(30)
             ---
             analyze_levels: blob
             """
@@ -660,16 +660,16 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellExpand
             -> AnalyzeParams
             ---
-            analyze_signal_path: varchar(2048)
-            analyze_stats_path: varchar(2048)
+            analyze_signal_path: varchar(2000)
+            analyze_stats_path: varchar(2000)
 
             analyze_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.NucleusSegment *
-                                             ThickModels.CellExpand) & (ThickModels.Processing * ThickModels.Params)
+                return super().key_source & (ThickModels.NucleusSegment * ThickModels.CellExpand) & (
+                    ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
                 from starmap import analysis
@@ -700,9 +700,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class Params(dj.Manual):
+        class Specification(dj.Manual):
             definition = """
-            params_name: varchar(32)
+            specification_params_name: varchar(30)
             ---
             -> [nullable] TiffStackParams
             -> [nullable] PreprocessParams
@@ -718,7 +718,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class Processing(dj.Manual):
             definition = """
             -> Acquisition
-            -> Params
+            -> Specification
             """
 
     return schema, ThickModels

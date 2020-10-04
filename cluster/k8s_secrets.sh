@@ -87,7 +87,7 @@ kubectl create secret --namespace=dask-gateway generic backend-secrets \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
     --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}"
 
-kubectl create secret --namespace=starmap generic frontend-secrets \
+kubectl create secret --namespace=frontend generic frontend-secrets \
     --from-literal="DJ_HOST=${DJ_HOST}" \
     --from-literal="DJ_USER=${DJ_USER}" \
     --from-literal="DJ_PASS=${DJ_PASS}" \

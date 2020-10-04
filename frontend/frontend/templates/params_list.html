@@ -1,4 +1,4 @@
-{% extends 'thick.html' %}
+{% extends 'base.html' %}
 
 {% block title %}{{ params_type|titlecase }} Params List{% endblock %}
 
@@ -6,12 +6,13 @@
 
 {{ dialog_form(form, 'add' + params_type|titlecasens + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
 
-<table class="table table-bordered">
+{% if params_list %}
+<table class="table table-bordered table-responsive">
     <caption>List of {{ params_type|titlecase }} Params</caption>
     <thead class="thead-light">
         <tr>
             {% for name in header %}
-            <th>{{ name|titlecase }}</th>
+            <th>{{ name }}</th>
             {% endfor %}
         </tr>
     </thead>
@@ -19,10 +20,10 @@
         {% for params in params_list %}
         <tr>
             {% for name in header %}
-            {% if loop. first %}
+            {% if loop.first %}
             <td>
                 <a
-                    href="{{ url_for('thick_pipeline.params_get', params_type=params_type, name=params[name]|quote_plus) }}">
+                    href="{{ url_for(kind + '.params_get', params_type=params_type, name=params[name]) }}">
                     {{ params[name] }}
                 </a>
             </td>
@@ -34,5 +35,8 @@
         {% endfor %}
     </tbody>
 </table>
+{% else %}
+No {{ params_type|titlecase }} parameter sets created yet.
+{% endif %}
 
 {% endblock %}

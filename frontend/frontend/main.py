@@ -9,8 +9,8 @@ from flask.helpers import send_from_directory
 from flask_breadcrumbs import Breadcrumbs, register_breadcrumb
 from flask_moment import Moment
 
-from thick_pipeline import thick_bp
-from thin_pipeline import thin_bp
+from frontend.thick_pipeline import thick_bp
+from frontend.thin_pipeline import thin_bp
 
 app = Flask(__name__)  # pylint: disable=invalid-name
 Breadcrumbs(app=app)
@@ -25,6 +25,8 @@ app.register_blueprint(thin_bp, url_prefix='/thin')
 
 @app.template_filter('param_get')
 def param_get_filter(val):
+    if val is None:
+        return ''
     if isinstance(val, tuple):
         return ', '.join(str(v) for v in val)
     if isinstance(val, np.ndarray):
@@ -43,6 +45,16 @@ def param_list_filter(val):
         return ', '.join(str(v) for v in val)
     if isinstance(val, np.ndarray):
         return f'array of shape {val.shape}'
+    return val
+
+
+@app.template_filter('param_name')
+def param_name_filter(val):
+    if val is None:
+        return ''
+    suffix = '_params_name'
+    if val.endswith(suffix):
+        return val[:-len(suffix)]
     return val
 
 

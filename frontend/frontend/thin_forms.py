@@ -3,7 +3,8 @@
 from flask_wtf import FlaskForm
 from wtforms import FloatField, IntegerField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, ValidationError
-from form_utils import TupleField, TupleSize
+
+from frontend.form_utils import TupleField, TupleSize
 
 
 class PreprocessForm(FlaskForm):

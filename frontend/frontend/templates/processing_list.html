@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+
+{% block title %}Pipeline Processings{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'createProcessing', 'Create Processing') }}
+
+<table class="table table-bordered">
+    <caption>List of Pipeline Processings</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Acquisition</th>
+            <th>Specification</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for proc in proc_list %}
+        <tr>
+            <td>
+                <a href="{{ url_for(kind + '.acquisition_get', acquisition_name=proc['acquisition_name']) }}">
+                    {{ proc['acquisition_name'] }}
+                </a>
+            </td>
+            <td>
+                <a href="{{ url_for(kind + '.specification_get', specification_params_name=proc['specification_params_name']) }}">
+                    {{ proc['specification_params_name'] }}
+                </a>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

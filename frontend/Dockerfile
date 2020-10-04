@@ -14,6 +14,13 @@ RUN apt-get update && apt-get install -y \
     python3-pip \
     libgraphviz-dev
 
+# Only allow 1 uswgi processes.  Otherwise, database connections may get stale and
+# provide different views of the database.
+# UWSGI_CHEAPER is the starting number of processes (default 2)
+# UWSGI_PROCESSES is the maximum number of processes (default 16)
+ENV UWSGI_CHEAPER 0
+ENV UWSGI_PROCESSES 1
+
 # Setup python environment.
 RUN python3.7 -m pip install --upgrade pip pipenv setuptools
 
@@ -23,16 +30,9 @@ WORKDIR /deps
 RUN pipenv --python 3.7 install --deploy --system
 WORKDIR /app
 
-# Put the application code where uwsgi-nginx-flask looks for it.
-COPY frontend /app/
-
-# Only allow 1 uswgi processes.  Otherwise, database connections may get stale and
-# provide different views of the database.
-# UWSGI_CHEAPER is the starting number of processes (default 2)
-# UWSGI_PROCESSES is the maximum number of processes (default 16)
-ENV UWSGI_CHEAPER 0
-ENV UWSGI_PROCESSES 1
-
 # Tweaks we need in the nginx configuration.
 COPY conf/buffer-size.conf /etc/nginx/conf.d/
 COPY conf/uwsgi.ini /app/
+
+# Put the application code where uwsgi-nginx-flask looks for it.
+COPY frontend /app/

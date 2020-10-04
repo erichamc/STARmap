@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block title %}Pipeline Specification: {{ specification_params_name }}{% endblock %}
+
+{% block content %}
+
+<table class="table table-bordered table-responsive">
+    {% for key, value in spec.items() %}
+    {# The first loop is the spec key itself, which is not a parameter table #}
+    {% if not loop.first %}
+    <thead class="thead-light">
+        <tr>
+            <th colspan="2" class="text-xs-center">
+                {{ key|param_name }}
+            </th>
+        </tr>
+    </thead>
+    <tbody>
+    {% for param_name, param_value in params[key].items() %}
+    <tr>
+        <td>{{ param_name }}</td>
+        <td>{{ param_value }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+
+    {% endif %}
+    {% endfor %}
+</table>
+
+{% endblock %}

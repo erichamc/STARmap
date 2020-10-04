@@ -9,12 +9,16 @@ import zlib
 import datajoint as dj
 from flask import flash, jsonify, render_template, request
 import stringcase
+from wtforms import SelectField
 
-import shared_forms
+from frontend import shared_forms
+
+logger = logging.getLogger(__name__)
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
 acq_bc = lambda: [{'text': request.view_args['acquisition_name']}]
+spec_bc = lambda: [{'text': request.view_args['specification_params_name']}]
 
 
 def plist_bc():
@@ -38,11 +42,11 @@ def decode(key):
     return pickle.loads(zlib.decompress(base64.urlsafe_b64decode(key)))
 
 
-def acquisition_list(models):
+def acquisition_list(models, kind):
     form = shared_forms.AcquisitionForm()
     if request.method == 'POST':
         if not form.validate_on_submit():
-            logging.error('Form input errors: %s', form.errors)
+            logger.error('Form input errors: %s', form.errors)
             return jsonify(errors=form.errors), 400
 
         data = {
@@ -54,7 +58,7 @@ def acquisition_list(models):
             models.AcquisitionDoneFile.insert1(data)
         except dj.errors.DuplicateError as err:
             msg = 'Error! Attempted to insert duplicate acquisition: %s' % err
-            logging.error(msg)
+            logger.error(msg)
             return jsonify(msg), 400
 
         flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
@@ -66,21 +70,17 @@ def acquisition_list(models):
     for acq_info in acq_infos:
         acq_info.update(acqs.get(acq_info['acquisition_name'], {}))
 
-    return render_template('acquisition_list.html', acquisition_infos=acq_infos, form=form)
+    return render_template('acquisition_list.html', acquisition_infos=acq_infos, form=form, kind=kind)
 
 
 def acquisition_info(acquisition_name, models):
     restrict = {'acquisition_name': acquisition_name}
-    acq_info = (models.AcquisitionDoneFile & restrict).fetch1()
-    try:
-        acq = (models.Acquisition & restrict).fetch1()
-        acq_info.update(acq)
-    except dj.errors.DataJointError:
-        pass
-    return acq_info
+    acquisition = ((models.AcquisitionDoneFile * models.Acquisition) & restrict).fetch1()
+    processings = ((models.Processing * models.Specification) & restrict).fetch(as_dict=True)
+    return acquisition, processings
 
 
-def params_list(params_type, config):
+def params_list(params_type, config, kind):
     form = config['form']()
     model = config['model']
     params_name = f'{params_type}_params_name'
@@ -88,7 +88,7 @@ def params_list(params_type, config):
 
     if request.method == 'POST':
         if not form.validate_on_submit():
-            logging.error('Error creating %s: %s', params_title, str(form.errors))
+            logger.error('Error creating %s: %s', params_title, str(form.errors))
 
             error_dct = {form[name].label.text: ' '.join(msgs) for name, msgs in form.errors.items()}
 
@@ -101,14 +101,19 @@ def params_list(params_type, config):
                 model.insert1(row)
             except dj.errors.DuplicateError:
                 msg = f'Error! {params_title} not created. Attempted to use duplicate name: {form[params_name].data}'
-                logging.error(msg)
+                logger.error(msg)
                 flash(msg, category='danger')
             else:
                 flash(f'Created new {params_title} "{form[params_name].data}"', category='success')
 
     pnames = list(model.heading.attributes.keys())
     plist = model.fetch(as_dict=True, order_by=params_name)
-    return render_template('params_list.html', params_type=params_type, header=pnames, params_list=plist, form=form)
+    return render_template('params_list.html',
+                           params_type=params_type,
+                           header=pnames,
+                           params_list=plist,
+                           form=form,
+                           kind=kind)
 
 
 def params_get(params_type, name, model):
@@ -116,3 +121,103 @@ def params_get(params_type, name, model):
     params_name = f'{params_type}_params_name'
     params = (model & {params_name: name}).fetch1()
     return render_template('params_get.html', params_type=params_type, name=name, params=params)
+
+
+def specification_list(config_dct, models, kind):
+    form = shared_forms.SpecificationForm
+    has_params = False
+
+    for data in config_dct.values():
+        model = data['model']
+        # TODO: Is there anyway to do this as a single query and avoid all these queries?
+        primary_kvs = model.fetch('KEY')
+
+        if primary_kvs:
+            has_params = True
+            key_val = primary_kvs[0]
+            assert len(key_val) == 1, 'Params table %s has more than one key field %s' % (model.table_name, key_val)
+            field_name = list(key_val.keys())[0]
+
+            choices = []
+            for key_val in primary_kvs:
+                val = list(key_val.values())[0]
+                choices.append((val, val))
+            field = SelectField(field_name, choices=choices)
+            setattr(form, field_name, field)
+
+    if has_params:
+        form = form()
+    else:
+        form = None
+
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logger.error('Error creating specification %s', str(form.errors))
+
+            error_dct = {form[name].label.text: ' '.join(msgs) for name, msgs in form.errors.items()}
+
+            errors = ['Error! Specification not created.']
+            errors.extend([f'{k}: {v}' for k, v in error_dct.items()])
+            flash('<br/>'.join(errors), category='danger')
+        else:
+            row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+            try:
+                models.Specification.insert1(row)
+            except dj.errors.DuplicateError:
+                msg = f'Error! Specification not created. Attempted to use duplicate name: {form.params_name.data}'
+                logger.error(msg)
+                flash(msg, category='danger')
+            else:
+                flash(f'Created new specification "{form.params_name.data}"', category='success')
+
+    header = list(models.Specification.heading.attributes.keys())
+    spec_list = models.Specification.fetch(as_dict=True)
+    return render_template('specification_list.html', form=form, header=header, spec_list=spec_list, kind=kind)
+
+
+# TODO: Do a single join query once all fields are unique
+def specification_get(specification_params_name, config_dct, models):
+    spec = (models.Specification & {'specification_params-name': specification_params_name}).fetch1()
+    params = {}
+    for config in config_dct.values():
+        model = config['model']
+        name = list(model.heading.attributes.keys())[0]
+        params[name] = (model & spec).fetch1()
+    return render_template('specification_get.html',
+                           specification_params_name=specification_params_name,
+                           spec=spec,
+                           params=params)
+
+
+def processing_list(models, kind):
+    acq_choices = [k['acquisition_name'] for k in models.Acquisition.fetch('KEY')]
+    spec_choices = [k['specification_params_name'] for k in models.Specification.fetch('KEY')]
+
+    if acq_choices and spec_choices:
+        form = shared_forms.ProcessingForm()
+        form.acquisition_name.choices = acq_choices
+        form.specification_params_name.choices = spec_choices
+    else:
+        form = None
+
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logger.error('Error creating processing %s', str(form.errors))
+            error_dct = {form[name].label.text: ' '.join(msgs) for name, msgs in form.errors.items()}
+            errors = ['Error! Processing not created.']
+            errors.extend([f'{k}: {v}' for k, v in error_dct.items()])
+            flash('<br/>'.join(errors), category='danger')
+        else:
+            row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+            try:
+                models.Processing.insert1(row)
+            except dj.errors.DuplicateError:
+                msg = 'Error! Processing not created -- it was a duplicate'
+                logger.error(msg)
+                flash(msg, category='danger')
+            else:
+                flash(f'Created new processing "{form.acquisition_name.data}" - "{form.specification_params_name.data}',
+                      category='success')
+
+    proc_list = models.Processing.fetch(as_dict=True)
+    return render_template('processing_list.html', form=form, proc_list=proc_list, kind=kind)

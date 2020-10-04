@@ -3,7 +3,12 @@
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional
-from form_utils import TupleField, TupleSize
+
+from frontend.form_utils import TupleField, TupleSize
+
+NAME_MAX_LEN = 30
+PATH_MAX_LEN = 2000
+STRING_MAX_LEN = 200
 
 
 class AcquisitionForm(FlaskForm):
@@ -13,21 +18,33 @@ class AcquisitionForm(FlaskForm):
 
 
 class StitchForm(FlaskForm):
-    """Form used for creating a new stitch algorithm."""
-    stitch_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    algorithm = SelectField('Algorithm',
-                            validators=[DataRequired()],
-                            choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent: concatenate tiles'),
-                                     ('single_fov', 'Single FOV')])
-    chunks = TupleField('Output chunk size',
+    """Form used to specify how to stitch fields-of-view together."""
+    stitch_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    algorithm = SelectField('Stitching algorithm',
+                            choices=[('Terastitcher', 'terastitch'), ('Adjacent', 'adjacent'),
+                                     ('Single Field of View', 'single_fov')])
+    chunks = TupleField('[All] Chunk-size of final output data',
                         validators=[TupleSize(3)],
-                        description='Comma-separated list of length 3: z, y, x')
-    stitch_channel = StringField('Stitch Channel [Terastitcher]',
-                                 validators=[Optional()],
-                                 filters=[lambda x: x or None])
-    num_threads = IntegerField('Number of threads [Terastitcher]', validators=[Optional()])
-    use_gpu = BooleanField('Use GPU [Terastitch]', validators=[Optional()])
-    trim = TupleField('FOV size [Adjacent]',
+                        description='Comma-separated list of length 3: z, y, x',
+                        default=(512, 512, 512))
+    # TODO: Make this the stain?  Allow it to be different per round?
+    stitch_channel = IntegerField('[Terastitch] Channel to use for stitching', validators=[Optional(), NumberRange(0)])
+    num_threads = IntegerField('[Terastitcher] Number of threads', validators=[Optional()])
+    use_gpu = BooleanField('[Terastitcher] Use GPU', validators=[Optional()])
+    # TODO: Allow trim to be a tuple of tuples to specify min/max on each tile.
+    trim = TupleField('[Adjacent] Size pixels to make each field of view ',
                       validators=[Optional(), TupleSize(3)],
                       description='Comma-separated list of length 3: z, y, x')
-    fov = IntegerField('FOV # [Single FOV]', validators=[Optional(), NumberRange(0)])
+    #    layout = TextField('[Adjacent] Layout of Fields of View ',
+    #                       description='3-d array, e.g., [[[1,2],[3,4]]]',
+    #                       validators=[Optional()])  # TODO: validate
+    fov = IntegerField('[Single Field of View] Field of View', validators=[Optional()])
+
+
+class SpecificationForm(FlaskForm):
+    params_name = StringField('Specification Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+
+
+class ProcessingForm(FlaskForm):
+    acquisition_name = SelectField('Acquisition Name', validators=[DataRequired()])
+    specification_params_name = SelectField('Specification Name', validators=[DataRequired()])

@@ -4,91 +4,107 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
-from form_utils import TupleField, TupleSize
+from frontend import shared_forms
+from frontend.form_utils import TupleField, TupleSize
+
+NAME_MAX_LEN = shared_forms.NAME_MAX_LEN
+PATH_MAX_LEN = shared_forms.PATH_MAX_LEN
+STRING_MAX_LEN = shared_forms.STRING_MAX_LEN
+
+
+class TiffStackForm(FlaskForm):
+    """Form used to specify how to create initial tiff stacks."""
+    tiff_stack_params_name = StringField('Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    scales_xy = TupleField('Chromatic scaling (>1) for each channel (Empty if no scaling)',
+                           validators=[Optional()])  # TODO: Develop validator
+
+
+class PreprocessForm(FlaskForm):
+    """Form used to specify initial preprocessing via background subtraction and deconvolution."""
+    preprocess_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    deconv_psf_dirname = StringField('Directory of PSF in xarray-zarr format',
+                                     validators=[DataRequired(), Length(max=PATH_MAX_LEN)])
+    deconv_depth_psf_multiplier = FloatField(
+        'Multiplier (# of PSF diameters) to extend chunk edges during deconvolution', validators=[DataRequired()])
+    deconv_iters = IntegerField('Number of Richardson-Lucy deconvolution iterations to perform',
+                                validators=[DataRequired()])
+    bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution', validators=[DataRequired()])
 
 
 class RegisterForm(FlaskForm):
     """Form used for creating a new stitch algorithm."""
-    register_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    register_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
     round_base = IntegerField('Base round for registration', validators=[NumberRange(0)])
     stain_base = StringField('Stain to use for registration', validators=[DataRequired()])
-    upsample_factor = IntegerField('Upsample factor',
+    upsample_factor = IntegerField('Factor to upsample',
                                    description='Images will be registered to 1/N pixels',
-                                   validators=[DataRequired()])
+                                   validators=[DataRequired()],
+                                   default=1)
     depth = TupleField('# Neighboring Pixels to include in parallel chunking',
                        validators=[TupleSize(3)],
                        description='Comma-separated list of length 3: z, y, x')
+    smooth_factor = FloatField('Smoothing for registration shifts across image (optional)',
+                               description='Between 0 and 1: 0 is linear fit, 1 is spline (None is no smoothing)',
+                               validators=[Optional()])
 
     def validate_depth(self, field):
         if field.data[0] != 0:
-            raise ValidationError('Registration depth does not support non-zero z yet.')
-
-
-class DetectVolumeForm(FlaskForm):
-    """Form used for specifying which image to use for nucelus detection."""
-    detect_volume_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    round_base = IntegerField('Base round for nucleus and cell detection', validators=[NumberRange(0)])
-    stain_base = StringField('Stain to use for registrnucleus and cell detectionation', validators=[DataRequired()])
-
-
-class NucleusDetectForm(FlaskForm):
-    """Form for specifying heuristic parameters for nucleus detection."""
-    nucleus_detect_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    filter_size = TupleField('Preprocessing Median Filter Size',
-                             validators=[Optional(), TupleSize(3)],
-                             description='Comma-separated list of length 3: z, y, x')
-    gaussian_sigma = TupleField('Preprocessing Gaussian Filter Sigma',
-                                validators=[Optional(), TupleSize(3)],
-                                description='Comma-separated list of length 3: z, y, x')
-    clip_sigma = TupleField('Heurestic Clipping Sigma',
-                            validators=[TupleSize(2)],
-                            description='Comma-separated list of length 2: lo, hi')
-    hysteresis_sigma = TupleField('Heurestic Lo/Hi Sigma',
-                                  validators=[TupleSize(2)],
-                                  description='Comma-separated list of length 2: lo, hi')
-    fill_volume = IntegerField('Postprocessing Hole Filling Maximum Volume', validators=[DataRequired()])
-    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
-                       validators=[TupleSize(3)],
-                       description='Comma-separated list of length 3: z, y, x')
+            raise ValidationError('Registration depth does not support non-zero z yet')
 
 
 class NucleusSegmentForm(FlaskForm):
-    """Form for specifying parameters for nucleus segmentation."""
-    nucleus_segment_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-
-    nucleus_segment_algorithm = SelectField(choices=[('cellpose', 'Cellpose'), ('heurestic', 'Heurestic')])
-    depth = TupleField('Parallel chunking overlap',
-                       validators=[DataRequired(), TupleSize(3)],
+    """Form for specifying how to run cellpose to segment nuclei."""
+    nucleus_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    nucleus_round_base = IntegerField('Round to use for nucleus detection', validators=[NumberRange(0)])
+    nucleus_stain_base = StringField('Stain to use for nucleus detection',
+                                     validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
+    model_type = SelectField('Cellpose model type',
+                             choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nuclear')],
+                             description='Cytoplasm is often good for nuclei',
+                             default='cyto')
+    diameter = FloatField('Approximate diameter of nuclei (pixels)',
+                          validators=[DataRequired(), NumberRange(0)],
+                          default=50)
+    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
+                       validators=[TupleSize(3)],
                        description='Comma-separated list of length 3: z, y, x')
-
-    segment_filter_size = TupleField('Heurestic - Preprocessing Median Filter Size',
-                                     validators=[TupleSize(3)],
-                                     description='Comma-separated list of length 3: z, y, x')
-    segment_gaussian_sigma = TupleField('Heurestic - Preprocessing Gaussian Filter Sigma',
-                                        validators=[TupleSize(3)],
-                                        description='Comma-separated list of length 3: z, y, x')
-    maxima_method = SelectField('Heurestic - Method for maxima detection',
-                                choices=[('local_max', 'Local (faster, less accurate)'),
-                                         ('region_max', 'Region (slower, more accurate)')])
-    maxima_footprint = TupleField('Heurestic - Maxima footprint (ellipse radii)',
-                                  validators=[TupleSize(3)],
-                                  description='Comma-separated list of length 3: z, y, x')
-    watershed_connectivity = TupleField('Heurestic - Watershed connectivity (ellipse radii)',
-                                        validators=[TupleSize(3)],
-                                        description='Comma-separated list of length 3: z, y, x')
-    watershed_metric = SelectField('Heurestic - Watershed Metric',
-                                   choices=[('data', 'Raw data values'), ('distance', 'Distance from boundary')])
-
-    model_type = SelectField('Cellpose - model type', choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nucleus')])
-    gpu = BooleanField('Cellpose - GPU acceleration', default=True)
-    net_avg = BooleanField('Cellpose - multi-model averaging', default=True)
-    tile = BooleanField('Cellpose - Use tile-averaging', default=True)
-    cellprob_threshold = FloatField('Cellpose - cell probability threshold')
+    gpu = BooleanField('Use GPU', validators=[Optional()], default=True)
+    net_avg = BooleanField('Average 4 independent models for final result', validators=[Optional()], default=True)
+    augment = BooleanField('Augment training by rotating images', validators=[Optional()], default=True)
+    cellprob_threshold = FloatField('Threshold for keeping a cell',
+                                    description='Distibution is roughly -6 to 6, centered at zero',
+                                    validators=[Optional(), NumberRange(-6, 6)],
+                                    default=0)
 
 
-class CellBodySegmentForm(FlaskForm):
+class CellSegmentForm(FlaskForm):
+    """Form for specifying how to run cellpose to segment nuclei."""
+    cell_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    cell_round_base = IntegerField('Round to use for cell detection', validators=[DataRequired(), NumberRange(0)])
+    cell_stain_base = StringField('Stain to use for cell detection',
+                                  validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
+    model_type = SelectField('Cellpose model type',
+                             choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nuclear')],
+                             description='Cytoplasm is often good for nuclei',
+                             default='cyto')
+    diameter = FloatField('Approximate diameter of nuclei (pixels)',
+                          validators=[DataRequired(), NumberRange(0)],
+                          default=50)
+    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
+                       validators=[TupleSize(3)],
+                       description='Comma-separated list of length 3: z, y, x')
+    gpu = BooleanField('Use GPU', validators=[Optional()], default=True)
+    net_avg = BooleanField('Average 4 independent models for final result', validators=[Optional()], default=True)
+    augment = BooleanField('Augment training by rotating images', validators=[Optional()], default=True)
+    cellprob_threshold = FloatField('Threshold for keeping a cell',
+                                    description='Distibution is roughly -6 to 6, centered at zero',
+                                    validators=[Optional(), NumberRange(-6, 6)],
+                                    default=0)
+
+
+class CellExpandForm(FlaskForm):
     """Form for specifying parameters for cell body segmentation."""
-    cell_body_segment_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    cell_expand_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
     footprint = TupleField('Footprint for iterative expansion (ellipse radii)',
                            validators=[TupleSize(3)],
                            description='Comma-separated list of length 3: z, y, x')
@@ -97,4 +113,6 @@ class CellBodySegmentForm(FlaskForm):
 
 class AnalyzeForm(FlaskForm):
     """Form for specifying parameters for analysis."""
-    analyze_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    analyze_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    analyze_levels = TupleField('Comma-separated list of signal levels to do sum and count analysis',
+                                validators=[Optional()])

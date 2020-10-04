@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+
+{% block title %}Acquisition: {{ acquisition.acquisition_name }}{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col-md-6">
+        <dl>
+            <dt>Name</dt>
+            <dd>{{ acquisition.acquisition_name }}</dd>
+
+            <dt>Raw Data Path</dt>
+            <dd>{{ acquisition.acquisition_path }}</dd>
+
+            <dt>Done File</dt>
+            <dd>{{ acquisition.acquisition_done_file }}</dd>
+
+            <dt>DB Initialization Time</dt>
+            <dd>{{ moment(acquisition.acquisition_done_file_ts).format() }}</dd>
+        </dl>
+    </div>
+</div>
+
+<hr>
+
+<h4>Processings</h4>
+
+{% if processings %}
+<table class="table table-bordered table-responsive">
+    <caption>List of Processings for {{ acquisition.acquisition_name }}</caption>
+    <thead>
+        <tr>
+            {# Skip the first item, which just the acquisition name #}
+            {% for key in (processings[0].keys() | list)[1:] %}
+            <th>{{ key }}</th>
+            {% endfor %}
+        </tr>
+    </thead>
+    <tbody>
+        {% for proc in processings %}
+        <tr>
+            {% for value in (proc.values() | list)[1:] %}
+
+            {% if loop.first %}
+            <td>
+                <a href="{{ url_for(kind + '.specification_get', specification_params_name=value) }}">
+                    {{ value }}
+                </a>
+            </td>
+            {% else %}
+            <td>{{ value }}</td>
+            {% endif %}
+
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% else %}
+
+No processings created for this acquisition.
+
+{% endif %}
+
+<p>
+<a href="{{ url_for(kind + '.processing_list') }}" class="btn btn-primary btn-lg" role="button">
+    Go to Processing Page
+</a>
+</p>
+
+{% endblock %}

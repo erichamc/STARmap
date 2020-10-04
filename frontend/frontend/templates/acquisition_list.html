@@ -1,4 +1,4 @@
-{% extends 'thick.html' %}
+{% extends 'base.html' %}
 
 {% block title %}Acquisition List{% endblock %}
 
@@ -6,6 +6,7 @@
 
 {{ dialog_form(form, 'addAcquisition', 'Create Acquisition') }}
 
+{% if acquisition_infos %}
 <table class="table table-bordered">
     <caption>List of Acquisitions</caption>
     <thead class="thead-light">
@@ -20,7 +21,7 @@
         {% for a in acquisition_infos %}
         <tr>
             <td>
-                <a href="{{ url_for('thick_pipeline.acquisition', acquisition_name=a.acquisition_name)}}">
+                <a href="{{ url_for(kind + '.acquisition_get', acquisition_name=a.acquisition_name)}}">
                     {{ a.acquisition_name }}
                 </a>
             </td>
@@ -31,5 +32,9 @@
         {% endfor %}
     </tbody>
 </table>
+{% else %}
+No Acquistions created yet.
+{% endif %}
+
 
 {% endblock %}

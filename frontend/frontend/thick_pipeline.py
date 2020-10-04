@@ -1,14 +1,15 @@
 """Endpoints related to images."""
+import collections
 import os
 
 import datajoint as dj
 from flask import Blueprint, Markup, redirect, render_template
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 
-import shared_forms
-import shared_pipeline
-import thick_forms
-from common import pipeline_utils
+from frontend import shared_forms
+from frontend import shared_pipeline
+from frontend import thick_forms
+from frontend.common import pipeline_utils
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -18,7 +19,15 @@ models = dj.create_virtual_module('thick_models.py', os.environ['STARMAP_DB_PREF
 thick_bp = Blueprint('thick_pipeline', __name__)
 default_breadcrumb_root(thick_bp, '.thick')
 
-config_dct = {
+config_dct = collections.OrderedDict({
+    'tiff_stack': {
+        'form': thick_forms.TiffStackForm,
+        'model': models.TiffStackParams
+    },
+    'preprocess': {
+        'form': thick_forms.PreprocessForm,
+        'model': models.PreprocessParams
+    },
     'stitch': {
         'form': shared_forms.StitchForm,
         'model': models.StitchParams
@@ -27,69 +36,63 @@ config_dct = {
         'form': thick_forms.RegisterForm,
         'model': models.RegisterParams
     },
-    'detect_volume': {
-        'form': thick_forms.DetectVolumeForm,
-        'model': models.DetectVolumeParams,
-    },
-    'nucleus_detect': {
-        'form': thick_forms.NucleusDetectForm,
-        'model': models.NucleusDetectParams,
-    },
     'nucleus_segment': {
         'form': thick_forms.NucleusSegmentForm,
         'model': models.NucleusSegmentParams,
     },
-    'cell_body_segment': {
-        'form': thick_forms.CellBodySegmentForm,
-        'model': models.CellBodySegmentParams,
+    'cell_segment': {
+        'form': thick_forms.CellSegmentForm,
+        'model': models.CellSegmentParams,
+    },
+    'cell_expand': {
+        'form': thick_forms.CellExpandForm,
+        'model': models.CellExpandParams,
     },
     'analyze': {
         'form': thick_forms.AnalyzeForm,
         'model': models.AnalyzeParams,
     },
-}
+})
 
 
 @thick_bp.route('/', methods=['GET'])
 @register_breadcrumb(thick_bp, '.', 'Thick Section')
 def index():
     params_types = config_dct.keys()
-    return render_template('thick.html', params_types=params_types)
+    return render_template('pipeline.html', params_types=params_types, name='Thick', kind='thick_pipeline')
 
 
-@thick_bp.route('/pipeline')
+@thick_bp.route('/pipeline_diagram')
 @register_breadcrumb(thick_bp, '.pipeline', 'Pipeline')
-def pipeline():
+def pipeline_diagram():
     """Endpoint for displaying the DAG of the pipeline."""
     svg = dj.Diagram(models).make_dot().create_svg().decode('utf-8')
-    return render_template('pipeline.html', svg=Markup(svg))
+    return render_template('pipeline_diagram.html', svg=Markup(svg))
 
 
 @thick_bp.route('/acquisition_list', methods=['GET', 'POST'])
 @register_breadcrumb(thick_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
-    return shared_pipeline.acquisition_list(models)
+    return shared_pipeline.acquisition_list(models, kind='thick_pipeline')
 
 
 @thick_bp.route('/acquisition/<string:acquisition_name>', methods=['GET'])
 @register_breadcrumb(thick_bp, '.acquisition_list.acquisition', '', dynamic_list_constructor=shared_pipeline.acq_bc)
-def acquisition(acquisition_name):
+def acquisition_get(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
-    acq_info = shared_pipeline.acquisition_info(acquisition_name, models)
-    analyses = (models.Analyze & {'acquisition_name': acquisition_name}).fetch(as_dict=True)
-    key_attrs = {a.name for a in models.Analyze.heading.attributes.values() if a.in_key}
-    for analysis in analyses:
-        key = {k: v for k, v in analysis.items() if k in key_attrs}
-        analysis['key'] = shared_pipeline.encode(key)
-    return render_template('thick_acquisition.html', acquisition_info=acq_info, analyses=analyses)
+    acquisition, processings = shared_pipeline.acquisition_info(acquisition_name, models)
+    return render_template('acquisition_get.html',
+                           acquisition=acquisition,
+                           processings=processings,
+                           kind='thick_pipeline')
 
 
 @thick_bp.route('/params/<string:params_type>', methods=['GET', 'POST'])
 @register_breadcrumb(thick_bp, '.params', '', dynamic_list_constructor=shared_pipeline.plist_bc)
 def params_list(params_type):
     config = config_dct[params_type]
-    return shared_pipeline.params_list(params_type, config)
+    return shared_pipeline.params_list(params_type, config, kind='thick_pipeline')
 
 
 @thick_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
@@ -97,6 +100,24 @@ def params_list(params_type):
 def params_get(params_type, name):
     model = config_dct[params_type]['model']
     return shared_pipeline.params_get(params_type, name, model)
+
+
+@thick_bp.route('/specification_list', methods=['GET', 'POST'])
+@register_breadcrumb(thick_bp, '.specification_list', 'Specification List')
+def specification_list():
+    return shared_pipeline.specification_list(config_dct, models, kind='thick_pipeline')
+
+
+@thick_bp.route('/specification/<string:specification_params_name>', methods=['GET'])
+@register_breadcrumb(thick_bp, '.specification', '', dynamic_list_constructor=shared_pipeline.spec_bc)
+def specification_get(specification_params_name):
+    return shared_pipeline.specification_get(specification_params_name, config_dct, models)
+
+
+@thick_bp.route('/processing_list', methods=['GET', 'POST'])
+@register_breadcrumb(thick_bp, '.processing_list', 'Processing List')
+def processing_list():
+    return shared_pipeline.processing_list(models, kind='thick_pipeline')
 
 
 @thick_bp.route('/register_viz/<string:key>', methods=['GET'])

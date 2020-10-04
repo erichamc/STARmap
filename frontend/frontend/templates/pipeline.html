@@ -1,7 +1,44 @@
-{% extends 'thick.html' %}
+{% extends 'base.html' %}
 
-{% block title %}Pipeline Diagram{% endblock %}
+{% block title %}{{ name }} Section{% endblock %}
 
 {% block content %}
-{{ svg }}
+<div class="mt-4">
+    <a href="{{ url_for(kind + '.acquisition_list') }}">
+        Acquisitions
+    </a>
+</div>
+
+<div class="mt-4">
+    <a href="{{ url_for(kind + '.processing_list') }}">
+        Pipeline Processings
+    </a>
+</div>
+
+<div class="mt-4">
+    <a href="{{ url_for(kind + '.specification_list') }}">
+        Pipeline Specifications
+    </a>
+</div>
+
+<div class="mt-4">
+    Parameters
+    <ul>
+        {% for params_type in params_types %}
+        <li>
+            <a href="{{ url_for(kind + '.params_list', params_type=params_type) }}">
+                {{ params_type|titlecase }} Parameters
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+
+
+
+<div class="mt-4">
+    <a href="{{ url_for(kind + '.pipeline_diagram') }}">
+        Pipeline Diagram
+    </a>
+</div>
 {% endblock %}

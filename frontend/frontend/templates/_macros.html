@@ -1,5 +1,6 @@
 {% macro dialog_form(form, id, title, submit='Create') %}
 
+{% if form %}
 <p>
     <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#{{ id }}">
         {{ title }}
@@ -21,7 +22,7 @@
                     {% for field in form if field.widget.input_type != 'hidden' %}
                     <div class="form-group">
                         {{ field.label(class="col-form-label") }}:
-                        {{ field(class="form-control") }}
+                        {{ field(class="form-control", autocomplete="off") }}
 
                         <!--
                         {% if field.errors %}
@@ -43,5 +44,6 @@
         </div>
     </div>
 </div>
+{% endif %}
 
 {% endmacro %}

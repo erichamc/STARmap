@@ -1,14 +1,23 @@
-{% extends 'thick.html' %}
+{% extends 'base.html' %}
 
 {% block title %}{{ params_type|titlecase }} Params: {{ name }}{% endblock %}
 
 {% block content %}
-
-<dl>
-    {% for key, value in params.items() %}
-    <dt>{{ key|titlecase }}</dt>
-    <dd>{{ value|param_get|safe }}</dd>
-    {% endfor %}
-</dl>
+<table class="table table-bordered table-responsive">
+    <thead class="thead-light">
+        <tr>
+            <th>parameter</th>
+            <th>value</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for key, value in params.items() %}
+        <tr>
+            <td>{{ key }}</td>
+            <td>{{ value|param_get|safe }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
 
 {% endblock %}

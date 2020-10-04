@@ -83,3 +83,8 @@ helm upgrade \
     --set auth.google.clientId="${CLIENT}" \
     --set auth.google.clientSecret="${SECRET}" \
     --set auth.dummy.password="${PASSWORD}"
+
+echo
+echo 'Installing frontend'
+echo
+kubectl create -f frontend.yml

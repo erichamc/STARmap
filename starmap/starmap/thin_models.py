@@ -38,9 +38,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class AcquisitionDoneFile(dj.Manual):
             definition = """
-            acquisition_name: varchar(256)
+            acquisition_name: varchar(200)
             ---
-            acquisition_done_file: varchar(2048)
+            acquisition_done_file: varchar(2000)
             acquisition_done_file_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -49,7 +49,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> AcquisitionDoneFile
             ---
-            acquisition_path: varchar(2048)
+            acquisition_path: varchar(2000)
             acquisition_barcode_map = NULL: blob
             acquisition_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -59,7 +59,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> master
                 acquisition_round: int
                 ---
-                acquisition_round_kind: varchar(256)
+                acquisition_round_kind: varchar(200)
                 """
 
             class AcquisitionChannel(dj.Part):
@@ -67,8 +67,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> Acquisition.AcquisitionRound
                 acquisition_channel: int
                 ---
-                acquisition_channel_encoding: varchar(256)
-                acquisition_channel_kind = NULL: varchar(256)
+                acquisition_channel_encoding: varchar(200)
+                acquisition_channel_kind = NULL: varchar(200)
                 acquisition_channel_wavelength_nm = NULL: int
                 """
 
@@ -81,7 +81,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> Acquisition.AcquisitionRound
             ---
-            acquisition_round_prefix: varchar(2048)
+            acquisition_round_prefix: varchar(2000)
             acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -103,7 +103,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class TiffStackParams(dj.Manual):
             definition = """
-            tiff_stack_params_name: varchar(32)
+            tiff_stack_params_name: varchar(30)
             ---
             scales_xy = NULL : blob
             """
@@ -119,7 +119,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -130,7 +130,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> TiffStack
             -> AcquisitionRoundMetadata
             ---
-            tiff_stack_round_path: varchar(2048)
+            tiff_stack_round_path: varchar(2000)
 
             tiff_stack_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -159,9 +159,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class StitchParams(dj.Manual):
             definition = """
-            stitch_params_name: varchar(256)
+            stitch_params_name: varchar(200)
             ---
-            algorithm: varchar(256)
+            algorithm: varchar(200)
             fov = NULL: int
             layout = NULL: blob
             stitch_channel = NULL: blob
@@ -182,7 +182,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -193,7 +193,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Stitch
             -> TiffStackRound
             ---
-            stitch_round_path: varchar(2048)
+            stitch_round_path: varchar(2000)
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -246,7 +246,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> StitchRound
             ---
-            stitch_round_viz_path: varchar(2048)
+            stitch_round_viz_path: varchar(2000)
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -263,9 +263,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class PreprocessParams(dj.Manual):
             definition = """
-            preprocess_params_name: varchar(32)
+            preprocess_params_name: varchar(30)
             ---
-            deconv_psf_dirname: varchar(2048)
+            deconv_psf_dirname: varchar(2000)
             deconv_depth_psf_multiplier: float
             deconv_iters: int
             tophat_selem = NULL: blob
@@ -284,7 +284,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -295,8 +295,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Preprocess
             -> StitchRound
             ---
-            preprocess_round_path: varchar(2048)
-            preprocess_round_viz_path: varchar(2048)
+            preprocess_round_path: varchar(2000)
+            preprocess_round_viz_path: varchar(2000)
 
             preprocess_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -334,7 +334,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class NormalizeParams(dj.Manual):
             definition = """
-            normalize_params_name: varchar(32)
+            normalize_params_name: varchar(30)
             ---
             normalize_channel_base: int
             """
@@ -348,7 +348,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 self.insert1(key)
@@ -359,8 +359,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Normalize
             -> PreprocessRound
             ---
-            normalize_round_path: varchar(2048)
-            normalize_round_viz_path: varchar(2048)
+            normalize_round_path: varchar(2000)
+            normalize_round_viz_path: varchar(2000)
 
             normalize_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -395,7 +395,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterParams(dj.Manual):
             definition = """
-            register_params_name: varchar(32)
+            register_params_name: varchar(30)
             ---
             register_round_base: int
             register_channel_base: int
@@ -410,15 +410,15 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Normalize
             -> RegisterParams
             ---
-            register_path: varchar(2048)
-            register_viz_path: varchar(2048)
+            register_path: varchar(2000)
+            register_viz_path: varchar(2000)
 
             register_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 from starmap import registration_dots
@@ -456,7 +456,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class FeaturizeParams(dj.Manual):
             definition = """
-            featurize_params_name: varchar(32)
+            featurize_params_name: varchar(30)
             ---
             featurize_round_base: int
             featurize_depth: blob
@@ -472,13 +472,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Register
             -> FeaturizeParams
             ---
-            featurize_path: varchar(2048)
+            featurize_path: varchar(2000)
             featurize_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
             def key_source(self):
-                return super().key_source & (ThinModels.Processing * ThinModels.Params)
+                return super().key_source & (ThinModels.Processing * ThinModels.Specification)
 
             def make(self, key):
                 from starmap import featurization
@@ -497,9 +497,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class Params(dj.Manual):
+        class Specification(dj.Manual):
             definition = """
-            params_name: varchar(32)
+            specification_params_name: varchar(30)
             ---
             -> [nullable] TiffStackParams
             -> [nullable] StitchParams
@@ -513,7 +513,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         class Processing(dj.Manual):
             definition = """
             -> Acquisition
-            -> Params
+            -> Specification
             """
 
     return schema, ThinModels
