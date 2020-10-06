@@ -343,6 +343,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             upsample_factor: int
             depth: blob
             smooth_factor = NULL: float
+            register_interpolation_order: int
             """
 
         @schema

@@ -32,18 +32,6 @@ def nd_shift(img, shift, cval=0):
     return result
 
 
-def apply_shift_chunk_czyx(data, shift):
-    """Apply zyx shift to czyx data, for use within blockwise context."""
-    assert data.ndim == 4
-    assert shift.shape == (1, 1, 1, 3)  # Expand to be a single 3-d shift chunk.
-
-    if np.count_nonzero(shift) == 0:  # No shift to do.
-        return data
-
-    shift = shift.squeeze((0, 1, 2))
-    return np.stack([nd_shift(data_chn, shift, cval=np.nan) for data_chn in data])
-
-
 def apply_shift_chunk(data, shift):
     """Apply zyx shift to data, for use within blockwise context."""
     # Arrays are passed in with extra dimensions with length 1.  We remove those dimensions

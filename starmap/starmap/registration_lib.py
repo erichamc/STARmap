@@ -3,7 +3,6 @@
 import dask.array as da
 import numpy as np
 import xarray as xr
-from skimage import registration
 
 from starmap import registration_utils, utils
 
@@ -12,7 +11,13 @@ class RegistrationError(Exception):
     """Error during registration of data rounds to each other."""
 
 
-def register_round(data, data_base, stain_base, depth, smooth_factor=None, upsample_factor=1):
+def register_round(data,
+                   data_base,
+                   stain_base,
+                   depth,
+                   smooth_factor=None,
+                   upsample_factor=1,
+                   register_interpolation_order=1):
     """Shift full DataArray uniformly across channels, based on registration of single channel to base image.
 
     See `calculate_shifts` and `apply_shifts` for details about registration.
@@ -31,6 +36,8 @@ def register_round(data, data_base, stain_base, depth, smooth_factor=None, upsam
         Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
+    register_interpolation_order : int
+        Interpolation order when applying shifts.
 
     Returns
     -------
@@ -60,7 +67,7 @@ def register_round(data, data_base, stain_base, depth, smooth_factor=None, upsam
     shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, smooth_factor)
 
     shifts = shifts_smoothed.sel(shift=[0, 1, 2])  # Select out the 3-d shift values (ignore error + phase terms)
-    data_registered = apply_shifts(data, shifts, depth)
+    data_registered = apply_shifts(data, shifts, depth, register_interpolation_order)
     data_registered = data_registered.chunk(orig_chunks)
 
     data_registered = data_registered.chunk({'channel': 1})
@@ -121,16 +128,21 @@ def calculate_shifts(base, data, upsample_factor=1):
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
-    # TODO: re-enable error once it is understood why the error calculation can fail
-    shift = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor, return_error=False)
-    error = 0
-    diffphase = 0
+    # pylint: disable=import-outside-toplevel
+    import cupy as cp
+    from cupyimg.skimage import registration
+    chunk_base = cp.asarray(chunk_base)
+    chunk = cp.asarray(chunk)
+    shift, error, diffphase = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor)
+    shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
+    # Note that error can be either 0-d or size=1 1-d, so we squeeze to always make it 0-d.
+    error = error.squeeze()
     result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
     # Add the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
     return np.expand_dims(result, (0, 1, 2))  # shape = (1, 1, 1, 5)
 
 
-def apply_shifts(data, shifts, depth):
+def apply_shifts(data, shifts, depth, order):
     """Apply chunked shifts to each channel of the data.
 
     Parameters
@@ -140,6 +152,8 @@ def apply_shifts(data, shifts, depth):
     shifts: nd.array of shape (channels, z_chunks, y_chunks, x_chunks, 3)
     depth : tuple of int of size 3
         Number of pixels each parallel block should share with its neighbors when applying shifts (z, y, x).
+    order : int
+        Interpolation order
 
     Returns
     -------
@@ -162,7 +176,7 @@ def apply_shifts(data, shifts, depth):
     #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
     #               called function.
     # TODO: Use xr.apply_ufunc
-    result = utils.blockwise_overlap(registration_utils.apply_shift_chunk_czyx,
+    result = utils.blockwise_overlap(apply_shift_chunk,
                                      'czyx',
                                      data.data,
                                      'czyx',
@@ -171,5 +185,30 @@ def apply_shifts(data, shifts, depth):
                                      depth=depth,
                                      dtype=data.dtype,
                                      align_arrays=False,
-                                     concatenate=True)
+                                     concatenate=True,
+                                     order=order)
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+
+
+def apply_shift_chunk(data, shift, order):
+    """Apply zyx shift to czyx data, for use within blockwise context."""
+    # pylint: disable=import-outside-toplevel
+    import cupy as cp
+    # TODO: Once order>1 is implemented in the official cupyx, switch to it.
+    # https://github.com/mritools/cupyimg/issues/6
+    # import cupyx.scipy.ndimage.interpolation as interp
+    import cupyimg.scipy.ndimage.interpolation as interp
+
+    assert data.ndim == 4
+    assert shift.shape == (1, 1, 1, 3)  # Expand to be a single 3-d shift chunk.
+
+    if np.count_nonzero(shift) == 0:  # No shift to do.
+        return data
+
+    shift = shift.squeeze((0, 1, 2))
+
+    data = cp.asarray(data)
+    # TODO: Once nan cval supported, switch to it.
+    # https://github.com/cupy/cupy/issues/4082
+    result = cp.stack([interp.shift(data_chn, shift, order=order, mode='nearest') for data_chn in data])
+    return cp.asnumpy(result)

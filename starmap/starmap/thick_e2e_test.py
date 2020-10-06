@@ -34,7 +34,8 @@ def test_thick_e2e():
                                                   data_base,
                                                   stain_base='DAPI',
                                                   depth=(0, 25, 25),
-                                                  smooth_factor=0)
+                                                  smooth_factor=0,
+                                                  register_interpolation_order=1)
         reg_all.append(reg_rnd)
 
     reg_all = zip(*reg_all)  # Change grouped-by-round to grouped-by-item
@@ -126,5 +127,5 @@ def test_thick_e2e():
     np.testing.assert_array_equal(shift_orig, shift_orig_expected)
     np.testing.assert_array_almost_equal(shift_smooth, shift_smooth_expected, decimal=1)
 
-    assert df_signal.shape == (4750, 4)
-    assert df_stats.shape == (95, 5)
+    assert df_signal.shape == (2500, 4)
+    assert df_stats.shape == (50, 5)

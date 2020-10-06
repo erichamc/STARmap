@@ -42,7 +42,7 @@ class StitchForm(FlaskForm):
 
 
 class SpecificationForm(FlaskForm):
-    params_name = StringField('Specification Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    specification_params_name = StringField('Specification Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
 
 
 class ProcessingForm(FlaskForm):

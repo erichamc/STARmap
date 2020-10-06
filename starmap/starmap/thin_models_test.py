@@ -74,7 +74,7 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
-        'params_name': 'test-params',
+        'specification_params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'adjacent',
         'preprocess_params_name': 'test_psf',
@@ -82,8 +82,8 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
         'register_params_name': 'r0-c0-d4',
         'featurize_params_name': 'r0-3/5/5',
     }
-    models.Params.insert1(params)
-    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+    models.Specification.insert1(params)
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
     # Create the fake data
     data_stitch = create_dataset()
@@ -218,11 +218,11 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
              featurize_crop=[1, 3, 3]))
 
     params = {
-        'params_name': 'test-params',
+        'specification_params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
         'stitch_params_name': 'tstitch',
     }
-    models.Params.insert1(params)
+    models.Specification.insert1(params)
 
     # Insert the acquisition done file.
     acq_name = 'testacq'
@@ -236,7 +236,7 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
     models.AcquisitionRoundMetadata.populate()
 
     # Indicate that the acquisition should be processed with the parameters above.
-    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()

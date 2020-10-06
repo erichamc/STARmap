@@ -46,6 +46,9 @@ class RegisterForm(FlaskForm):
     smooth_factor = FloatField('Smoothing for registration shifts across image (optional)',
                                description='Between 0 and 1: 0 is linear fit, 1 is spline (None is no smoothing)',
                                validators=[Optional()])
+    register_interpolation_order = IntegerField('Interpolation order when shifting images',
+                                                validators=[NumberRange(0, 1)],
+                                                default=1)
 
     def validate_depth(self, field):
         if field.data[0] != 0:

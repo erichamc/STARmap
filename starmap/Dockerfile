@@ -65,7 +65,7 @@ WORKDIR ${HOMEDIR}/wheels
 # psutil pinned by cloud-volume
 RUN pip wheel \
     crcmod==1.7 \
-    fast_upfirdn==0.4 \
+    fast_upfirdn==0.5 \
     kimimaro==2.0.0 \
     mpi4py==3.0.3 \
     neuroglancer==2.11 \
@@ -85,7 +85,7 @@ COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
-    fast_upfirdn==0.4 \
+    fast_upfirdn==0.5 \
     kimimaro==2.0.0 \
     mpi4py==3.0.3 \
     neuroglancer==2.11 \

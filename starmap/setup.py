@@ -60,7 +60,7 @@ setuptools.setup(
         # Dependencies of git repos that are not setup to correctly get their deps.
         # These are the packages not already pulled in by other dependencies.
         # cupyimg
-        'fast_upfirdn>=0.2',
+        'fast_upfirdn>=0.5',
         # igneous
         'google-cloud-logging',
         'kimimaro>=0.5.0',  # igneous NEEDS numpy in your env first!  BAD!!!!

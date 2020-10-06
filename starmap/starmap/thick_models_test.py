@@ -52,12 +52,16 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Set parameters for each pipeline stage
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.PreprocessParams().insert1(dict(deconvolve_params_name='passthrough'))
+    models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     models.RegisterParams.insert1(
-        dict(register_params_name='r0-DAPI-up1-d4', round_base=0, stain_base='DAPI', upsample_factor=1,
-             depth=(0, 4, 4)))
+        dict(register_params_name='r0-DAPI-up1-d4',
+             round_base=0,
+             stain_base='DAPI',
+             upsample_factor=1,
+             depth=(0, 4, 4),
+             register_interpolation_order=1))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-50',
              nucleus_round_base=0,
@@ -88,9 +92,9 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     # Insert a set of desired processing parameters for this acquisition.
     params = {
-        'params_name': 'test-params',
+        'specification_params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
-        'deconvolve_params_name': 'passthrough',
+        'preprocess_params_name': 'passthrough',
         'stitch_params_name': 'adjacent',
         'register_params_name': 'r0-DAPI-up1-d4',
         'nucleus_segment_params_name': 'cellpose-50',
@@ -98,8 +102,8 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
         'cell_expand_params_name': '311-3',
         'analyze_params_name': 'none',
     }
-    models.Params.insert1(params)
-    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+    models.Specification.insert1(params)
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
     # Populate the expected per-round processings.  (This does not do any calculations.)
     models.TiffStack().populate()
@@ -107,7 +111,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.Stitch.populate()
 
     tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
-    deconv = {**tiff_stack, 'deconvolve_params_name': 'passthrough'}
+    deconv = {**tiff_stack, 'preprocess_params_name': 'passthrough'}
     stitch = {**deconv, 'stitch_params_name': 'adjacent'}
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
@@ -188,8 +192,8 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     ana_stats_path = (models.Analyze & params).fetch1('analyze_stats_path')
     df_stats = storage.read_df(ana_stats_path).compute()
 
-    assert df_signal.shape == (4450, 8)
-    assert df_stats.shape == (89, 5)
+    assert df_signal.shape == (1200, 8)
+    assert df_stats.shape == (24, 5)
 
 
 @pytest.mark.db
@@ -202,17 +206,17 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
 
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.PreprocessParams().insert1(dict(deconvolve_params_name='passthrough'))
+    models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch', algorithm='terastitch', stitch_channel=0, chunks=CHUNKS, use_gpu=True))
 
     params = {
-        'params_name': 'test-params',
+        'specification_params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
-        'deconvolve_params_name': 'passthrough',
+        'preprocess_params_name': 'passthrough',
         'stitch_params_name': 'tstitch',
     }
-    models.Params.insert1(params)
+    models.Specification.insert1(params)
 
     # Insert the acquisition done file.
 
@@ -222,7 +226,7 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
         dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_prefix=prefix))
     models.AcquisitionRoundMetadata().populate()
 
-    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()
@@ -255,18 +259,18 @@ def test_thick_pipeline_deconvolve(models):
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
     models.PreprocessParams().insert1(
-        dict(deconvolve_params_name='testpsf',
+        dict(preprocess_params_name='testpsf',
              deconv_psf_dirname=psf_dir,
              deconv_depth_psf_multiplier=1,
              deconv_iters=1,
              bg_subtract=110))
 
     params = {
-        'params_name': 'test-params',
+        'specification_params_name': 'test-params',
         'tiff_stack_params_name': 'no-correction',
-        'deconvolve_params_name': 'testpsf',
+        'preprocess_params_name': 'testpsf',
     }
-    models.Params.insert1(params)
+    models.Specification.insert1(params)
 
     # Insert the acquisition done file.
 
@@ -276,7 +280,7 @@ def test_thick_pipeline_deconvolve(models):
         dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_prefix=prefix))
     models.AcquisitionRoundMetadata().populate()
 
-    models.Processing.insert1({'acquisition_name': acq_name, 'params_name': 'test-params'})
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()
