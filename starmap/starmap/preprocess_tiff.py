@@ -17,7 +17,7 @@ def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_dep
 
     # Read PSF once into memory and send to workers.
     # If each worker tries to read this, it overwhelms GCS.
-    psf_arr = storage.read_array(deconv_psf_dirname, 'psf').compute()
+    psf_arr = storage.read_array(deconv_psf_dirname).compute()
 
     tasks = []
     for channel_dir in io.listdir(in_path):

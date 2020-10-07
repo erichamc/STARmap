@@ -1,12 +1,11 @@
 """Tests for the terastitch.py module."""
-import logging
 import pathlib
-import shutil
 import pytest
 
 import dask
 import numpy as np
 
+from starmap import io
 from starmap import raw_data
 from starmap import stitch_lib
 from starmap import storage
@@ -110,8 +109,7 @@ def test_adjacent_trim(tmp_path):
 
 
 TERASTITCH_TEST_CASES = [
-    # TODO: Fix broken local test.
-    #    (False, 0, False, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally
+    (False, 0, False, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally
     (False, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally with GPU
     (True, 0, True, (1, 2, 55, 3973, 3964)),  # Single-channel stitching, force remote behavior (copies files)
 ]
@@ -123,13 +121,15 @@ TERASTITCH_TEST_CASES = [
 @pytest.mark.parametrize('force_remote,stitch_chn,use_gpu,expected_shape', TERASTITCH_TEST_CASES)
 def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape):
     """Test terastitcher processing."""
-    processed_dir = str(tmp_path / 'processed')
+    processed_path = str(tmp_path / 'processed')
+    solutions_path = str(tmp_path / 'solutions')
     stains = ['stain%i' % s for s in range(2)]
     result = stitch_lib.stitch_round(TESTDATA,
                                      METADATA,
                                      rnd=1,
                                      encoding=stains,
-                                     processed_dir=processed_dir,
+                                     processed_path=processed_path,
+                                     solutions_path=solutions_path,
                                      algorithm='terastitch',
                                      chunks=CHUNKS,
                                      stitch_channel=stitch_chn,
@@ -140,7 +140,14 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                      use_gpu=use_gpu)
     dask.compute(result, scheduler='threads')
 
-    actual = storage.read_array(processed_dir)
+    xml_files = io.listdir(solutions_path)
+    expected_xml_files = {
+        'CH_0_displproj.xml', 'CH_0_import.xml', 'CH_0_placetiles.xml', 'CH_0_displthres.xml', 'CH_0_displcompute.xml',
+        'CH_0.xml', 'CH_1.xml', 'CH_1_import.xml', 'xml_import.xml'
+    }
+    assert set(xml_files) == expected_xml_files
+
+    actual = storage.read_array(processed_path)
     assert actual.shape == expected_shape
     check_metadata(actual)
 

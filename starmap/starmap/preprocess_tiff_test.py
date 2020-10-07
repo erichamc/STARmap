@@ -19,7 +19,7 @@ def test_preprocess_file(tmp_path):
     out_file = tmp_path / 'CH_1_F14_deconv.tif'
     expected_file = TESTDATA_BIG / 'CH_1_F14_deconv_expected.tif'
 
-    psf_arr = storage.read_array(str(psf_file), 'psf').compute()
+    psf_arr = storage.read_array(str(psf_file)).compute()
 
     preprocess_tiff.preprocess_file(str(in_file),
                                     str(out_file),

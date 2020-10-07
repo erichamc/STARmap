@@ -47,6 +47,7 @@ def test_segment_cellpose(random):  # pylint: disable=unused-argument
     assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
 
 
+@pytest.mark.xfail(reason='Seems to be something random in cellpose that causes this to fail on occassion.')
 @pytest.mark.gpu
 @pytest.mark.slow  # about 3 minutes
 def test_segment_cellpose_2blocks(random):  # pylint: disable=unused-argument

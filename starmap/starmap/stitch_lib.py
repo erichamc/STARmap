@@ -5,7 +5,7 @@ from starmap import storage
 from starmap import terastitch
 
 
-def stitch_round(tiff_path, metadata, rnd, encoding, processed_dir, algorithm, chunks, **kwargs):
+def stitch_round(tiff_path, metadata, rnd, encoding, processed_path, algorithm, chunks, **kwargs):
     if not (isinstance(chunks, tuple) and len(chunks) == 3):
         raise ValueError('chunks must be a tuple of length 3')
 
@@ -18,30 +18,30 @@ def stitch_round(tiff_path, metadata, rnd, encoding, processed_dir, algorithm, c
 
     if algorithm == 'single_fov':
         chunks = {'round': 1, 'channel': -1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
-        return stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_dir, chunks, **kwargs)
+        return stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     if algorithm == 'adjacent':
         chunks = {'round': 1, 'channel': -1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
-        return stitch_adjacent_round(tiff_path, metadata, rnd, encoding, processed_dir, chunks, **kwargs)
+        return stitch_adjacent_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     if algorithm == 'terastitch':
         stitch_channel = kwargs['stitch_channel']
         if isinstance(stitch_channel, dict):
             kwargs['stitch_channel'] = stitch_channel[str(rnd)]
-        return terastitch.stitch_round(tiff_path, metadata, rnd, encoding, processed_dir, chunks, **kwargs)
+        return terastitch.stitch_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
 
 
-def stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_dir, chunks, fov, overwrite=False, **kwargs):
+def stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, fov, overwrite=False, **kwargs):
     arr = raw_data.read_fov_tiff(tiff_path, fov, metadata, rnd, encoding)
     arr = arr.chunk(chunks)
     arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'single_fov', 'fov': fov}]
-    return storage.write_array(arr, processed_dir, overwrite)
+    return storage.write_array(arr, processed_path, overwrite)
 
 
 def stitch_adjacent_round(tiff_path,
                           metadata,
                           rnd,
                           encoding,
-                          processed_dir,
+                          processed_path,
                           chunks,
                           layout=None,
                           trim=None,
@@ -61,4 +61,4 @@ def stitch_adjacent_round(tiff_path,
         'layout': layout.tolist() if layout is not None else None,
         'trim': trim,
     }]
-    return storage.write_array(arr, processed_dir, overwrite=overwrite)
+    return storage.write_array(arr, processed_path, overwrite=overwrite)

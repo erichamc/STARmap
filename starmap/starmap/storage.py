@@ -32,8 +32,8 @@ class StorageError(Exception):
     """Error occurred while access dataset storage."""
 
 
-def stitch_limits(paths, name='image'):
-    data = [read_array(p, name) for p in paths]
+def stitch_limits(paths):
+    data = [read_array(p) for p in paths]
 
     # Trim all rounds to be the same size in zyx to create a uniform
     # volume.  This is needed, as each round's final stitched volume
@@ -44,17 +44,12 @@ def stitch_limits(paths, name='image'):
     return z_min, y_min, x_min
 
 
-def read_rounds(paths, name='image'):
-    data = [read_array(p, name) for p in paths]
+def read_rounds(paths):
+    data = [read_array(p) for p in paths]
     return xr.concat(data, dim='round')
 
 
-def write_array_all(objs, path, overwrite=False):
-    return [write_array(obj, path, overwrite=overwrite) for obj in objs]
-
-
 def write_array(obj, path, overwrite=False):
-    obj_path = io.join(path, obj.name)
     mode = 'w' if overwrite else None
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
@@ -65,9 +60,9 @@ def write_array(obj, path, overwrite=False):
             obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
             obj.coords[name].encoding = {}  # ** See below
 
-    obj_path_orig = obj_path
-    if io.is_gcs(obj_path):
-        obj_path = io.gcs().get_mapper(obj_path)
+    path_orig = path
+    if io.is_gcs(path):
+        path = io.gcs().get_mapper(path)
 
     # ** Issues around: https://github.com/pydata/xarray/issues/2300
     # Three things need to happen to avoid an encoding/chunking mismatch when read/write zarr:
@@ -77,21 +72,25 @@ def write_array(obj, path, overwrite=False):
     obj.encoding = {}
 
     try:
-        return obj.to_dataset().to_zarr(obj_path, mode=mode, compute=False)
+        return obj.to_dataset().to_zarr(path, mode=mode, compute=False)
     except ValueError as err:
-        raise ValueError('Failed attempt to write data array to zarr at path: %s' % obj_path_orig) from err
+        raise ValueError('Failed attempt to write data array to zarr at path: "%s"' % path_orig) from err
 
 
-def read_array(path, name='image'):
-    obj_path = io.join(path, name)
-    obj_path_orig = obj_path
-    if io.is_gcs(obj_path):
-        obj_path = io.gcs().get_mapper(obj_path)
+def read_array(path):
+    path_orig = path
+    if io.is_gcs(path):
+        path = io.gcs().get_mapper(path)
+
     try:
-        obj = xr.open_zarr(obj_path)
+        obj = xr.open_zarr(path)
     except ValueError as err:
-        raise ValueError('Failed attempt to read data array from zarr at path: %s' % obj_path_orig) from err
-    obj = obj[name]
+        raise ValueError('Failed attempt to read data array from zarr at path: "%s"' % path_orig) from err
+
+    var_names = list(obj.keys())
+    assert len(var_names) == 1, 'Found more than 1 data array: %s at "%s"' % (var_names, path_orig)
+
+    obj = obj[var_names[0]]
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084

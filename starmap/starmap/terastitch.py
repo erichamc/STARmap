@@ -25,8 +25,9 @@ def stitch_round(tiff_directory,
                  metadata,
                  rnd,
                  encoding,
-                 processed_dir,
+                 processed_path,
                  chunks,
+                 solutions_path,
                  stitch_channel,
                  stitch_params,
                  threshold=0.6,
@@ -49,10 +50,12 @@ def stitch_round(tiff_directory,
         Round number to associate with this prefix
     encoding : list of str
         The encoding of each channel (e.g. names of nucleotides, dyes, stains)
-    processed_dir: str
-        Top-level directory to store processed data files.
+    processed_path: str
+        Directory to store processed image.
     chunks : tuple of size 3
         Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
+    solutions_path: str
+        Directory to store XML files from the terastitcher stages.
     stitch_channel : int
         Channel to use for stitching
     stitch_params: list
@@ -81,30 +84,31 @@ def stitch_round(tiff_directory,
         A delayed task which will run the stitching when computed.
     """
     logger.error('stitch_round')
-    if io.is_local(tiff_directory) != io.is_local(processed_dir):
+    if io.is_local(tiff_directory) != io.is_local(processed_path):
         raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
-                         (tiff_directory, processed_dir))
+                         (tiff_directory, processed_path))
 
     if force_remote or not io.is_local(tiff_directory):
         clz = RemoteStitcher
     else:
         clz = LocalStitcher
 
-    stitcher = clz(tiff_directory, metadata, rnd, encoding, processed_dir, chunks, stitch_channel, stitch_params,
-                   threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
+    stitcher = clz(tiff_directory, metadata, rnd, encoding, processed_path, solutions_path, chunks, stitch_channel,
+                   stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch()
 
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, tiff_directory, metadata, rnd, encoding, processed_dir, chunks, stitch_channel, stitch_params,
-                 threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
+    def __init__(self, tiff_directory, metadata, rnd, encoding, processed_path, solutions_path, chunks, stitch_channel,
+                 stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
         self.tiff_directory = tiff_directory
         self.metadata = metadata
         self.rnd = rnd
         self.encoding = encoding
-        self.processed_dir = processed_dir
+        self.processed_path = processed_path
+        self.solutions_path = solutions_path
         self.chunks = chunks
         self.stitch_channel = stitch_channel
         self.stitch_params = stitch_params
@@ -178,6 +182,14 @@ class Stitcher:
         if not tiffs:
             raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
+        # Copy XML solution files (including intermediate results) to remote destination.
+        io.makedirs(self.solutions_path, exist_ok=True)
+        solutions_glob = io.join(dirname_solve, '*', '*.xml')
+        final_glob = io.join(dirname_stitched_tiff, '*.xml')
+        xml_files = io.glob(solutions_glob) + io.glob(final_glob)
+        for xml_file in xml_files:
+            io.copy(xml_file, self.solutions_path)
+
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.metadata.dtype)
         arr = arr[np.newaxis]  # Add round dimension
@@ -189,7 +201,7 @@ class Stitcher:
             'stitch_channel': self.stitch_channel,
             'threshold': self.threshold
         }]
-        task = storage.write_array(arr, self.processed_dir, self.overwrite)
+        task = storage.write_array(arr, self.processed_path, self.overwrite)
 
         logger.error('Writing out stitched tiff stacks to zarr array')
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
@@ -274,8 +286,8 @@ class LocalStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
     @dask.delayed
     def stitch(self):
-        dirname_stitched_solve = io.join(self.processed_dir, 'stitched_solve')
-        dirname_stitched_tiff = io.join(self.processed_dir, 'stitched_tiff')
+        dirname_stitched_solve = io.join(self.worker_tmp, 'stitched_solve')
+        dirname_stitched_tiff = io.join(self.worker_tmp, 'stitched_tiff')
         return self.stitch_common(self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff)
 
 
@@ -297,18 +309,7 @@ class RemoteStitcher(Stitcher):
             command.execute(['gsutil', '-mq', 'cp', '-r', self.tiff_directory + '/*', dirname_raw_tiff])
             logger.error('Done copying data files')
 
-            result = self.stitch_common(dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff)
-
-            # Copy XML solution files (including intermediate results) to remote destination.
-            dirname_stitched_solve_remote = io.join(self.processed_dir, 'stitched_solve')
-            glob_xml_channels_solve = io.join(dirname_stitched_solve, '*', '*.xml')
-            glob_xml_solve = io.join(dirname_stitched_tiff, '*.xml')
-
-            io.makedirs(dirname_stitched_solve_remote, exist_ok=True)
-            command.execute(['gsutil', '-mq', 'cp', glob_xml_solve, dirname_stitched_solve_remote])
-            command.execute(['gsutil', '-mq', 'cp', glob_xml_channels_solve, dirname_stitched_solve_remote])
-
-        return result
+            return self.stitch_common(dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff)
 
 
 def tiff_round(dirname, chunks, dtype):

@@ -267,6 +267,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> PreprocessRound
             ---
             stitch_round_path: varchar(2000)
+            stitch_round_solutions_path: varchar(2000)
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -292,7 +293,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
 
                 path = self.path('stitch_round_path', key, PROCESSED)
+                solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)
                 key['stitch_round_path'] = path
+                key['stitch_round_solutions_path'] = solutions_path
 
                 params = (ThickModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
@@ -308,6 +311,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                 rnd,
                                                 encoding,
                                                 path,
+                                                solutions_path=solutions_path,
                                                 stitch_params=stitch_params,
                                                 overwrite=True,
                                                 **params)
@@ -379,6 +383,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchRound
             ---
             register_round_path: varchar(2000)
+            register_round_shifts_path: varchar(2000)
+            register_round_shifts_smooth_path: varchar(2000)
             register_round_viz_path: varchar(2000)
 
             register_round_ts = CURRENT_TIMESTAMP : timestamp
@@ -396,6 +402,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stain_base = params['stain_base']
                 if round_base == key['acquisition_round']:
                     key['register_round_path'] = stitch_path
+                    key['register_round_shifts_path'] = ''
+                    key['register_round_shifts_smooth_path'] = ''
                     stitch_viz_path = (ThickModels.StitchRoundViz & key).fetch1('stitch_round_viz_path')
                     key['register_round_viz_path'] = stitch_viz_path
                     self.insert1(key)
@@ -412,8 +420,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stitch_path_rnd_base = (ThickModels.StitchRound & rnd_base_key).fetch1('stitch_round_path')
 
                 reg_path = self.path('register_round_path', key, PROCESSED)
+                reg_shifts_path = self.path('register_round_shifts_path', key, PROCESSED)
+                reg_shifts_smooth_path = self.path('register_round_shifts_smooth_path', key, PROCESSED)
                 viz_path = self.path('register_round_viz_path', key, PROCESSED)
+
                 key['register_round_path'] = reg_path
+                key['register_round_shifts_path'] = reg_shifts_path
+                key['register_round_shifts_smooth_path'] = reg_shifts_smooth_path
                 key['register_round_viz_path'] = viz_path
 
                 z_min, y_min, x_min = (ThickModels.Register & key).fetch1('stitch_limits')
@@ -435,7 +448,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg, shift_orig, shift_smooth = registration_lib.register_round(data_stitch, data_base, **params)
 
                 tasks = [
-                    storage.write_array_all([data_reg, shift_orig, shift_smooth], reg_path, overwrite=True),
+                    storage.write_array(data_reg, reg_path, overwrite=True),
+                    storage.write_array(shift_orig, reg_shifts_path, overwrite=True),
+                    storage.write_array(shift_smooth, reg_shifts_smooth_path, overwrite=True),
                     storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
                 ]
                 dask.compute(tasks)

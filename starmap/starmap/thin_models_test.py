@@ -12,6 +12,7 @@ from trackpy import artificial
 import xarray as xr
 
 from starmap import constants
+from starmap import io
 from starmap import storage
 from starmap import thin_models
 
@@ -114,7 +115,11 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
 
         # Stitch is fake data from above.
         stitch_path = str(tmp_path / 'stitch' / str(rnd))
-        stitch_round_key = {**stitch, 'acquisition_round': rnd, 'stitch_round_path': stitch_path}
+        stitch_round_key = {
+            **stitch, 'acquisition_round': rnd,
+            'stitch_round_path': stitch_path,
+            'stitch_round_solutions_path': ''
+        }
         models.StitchRound().insert1(stitch_round_key, allow_direct_insert=True)
         dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
 
@@ -138,6 +143,9 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     assert reg_arr.shape == (2, 2, 50, 50, 50)
     reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd=0)
     assert reg_viz_arr.shape == (50, 50, 50, 2)  # pylint: disable=no-member
+    shifts_path = (models.Register & params).fetch1('register_shifts_path')
+    shifts_arr = storage.read_array(shifts_path)
+    assert shifts_arr.shape == (2, 2, 1, 1, 1, 3, 5)
 
     featurize_path = (models.Featurize & params).fetch1('featurize_path')
     df_features = storage.read_df(featurize_path)
@@ -243,6 +251,14 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
 
     models.Stitch().populate()
     models.StitchRound().populate()
+
+    stitch_solutions_path = (models.StitchRound & params).fetch1('stitch_round_solutions_path')
+    xml_files = io.listdir(stitch_solutions_path)
+    expected_xml_files = {
+        'CH_0_displproj.xml', 'CH_0_import.xml', 'CH_0_placetiles.xml', 'CH_0_displthres.xml', 'CH_0_displcompute.xml',
+        'CH_0.xml', 'CH_1.xml', 'CH_1_import.xml', 'xml_import.xml'
+    }
+    assert set(xml_files) == expected_xml_files
 
     stitch_path = (models.StitchRound & params).fetch1('stitch_round_path')
     stitch_arr = storage.read_array(stitch_path)

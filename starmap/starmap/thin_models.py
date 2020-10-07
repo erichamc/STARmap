@@ -194,6 +194,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> TiffStackRound
             ---
             stitch_round_path: varchar(2000)
+            stitch_round_solutions_path: varchar(2000)
 
             stitch_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -219,7 +220,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
 
                 path = self.path('stitch_round_path', key, PROCESSED)
+                solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)
                 key['stitch_round_path'] = path
+                key['stitch_round_solutions_path'] = solutions_path
 
                 params = (ThinModels.StitchParams & key).fetch1()
                 del params['stitch_params_name']
@@ -235,6 +238,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                 rnd,
                                                 encoding,
                                                 path,
+                                                solutions_path=solutions_path,
                                                 stitch_params=stitch_params,
                                                 overwrite=True,
                                                 **params)
@@ -322,7 +326,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params['tophat_selem'] = utils.ellipsoid(*params['tophat_selem'])
 
                 data_stitch = storage.read_array(stitch_path)
-                data_psf = storage.read_array(psf_dirname, name='psf')
+                data_psf = storage.read_array(psf_dirname)
                 data_preprocess = preprocess.preprocess(data_stitch, data_psf, **params)
                 tasks = [
                     storage.write_array(data_preprocess, path, overwrite=True),
@@ -411,6 +415,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterParams
             ---
             register_path: varchar(2000)
+            register_shifts_path: varchar(2000)
+            register_shifts_smooth_path: varchar(2000)
             register_viz_path: varchar(2000)
 
             register_ts = CURRENT_TIMESTAMP : timestamp
@@ -436,9 +442,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                           order_by='acquisition_round')
 
                 reg_path = self.path('register_path', key, PROCESSED)
+                reg_shifts_path = self.path('register_shifts_path', key, PROCESSED)
+                reg_shifts_smooth_path = self.path('register_shifts_smooth_path', key, PROCESSED)
                 viz_path = self.path('register_viz_path', key, VIZ)
 
                 key['register_path'] = reg_path
+                key['register_shifts_path'] = reg_shifts_path
+                key['register_shifts_smooth_path'] = reg_shifts_smooth_path
                 key['register_viz_path'] = viz_path
 
                 params = (ThinModels.RegisterParams & key).fetch1()
@@ -447,7 +457,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_registered, shifts_orig, shifts_smoothed = registration_dots.register(data_preprocess, **params)
 
                 tasks = [
-                    storage.write_array_all([data_registered, shifts_orig, shifts_smoothed], reg_path, overwrite=True),
+                    storage.write_array(data_registered, reg_path, overwrite=True),
+                    storage.write_array(shifts_orig, reg_shifts_path, overwrite=True),
+                    storage.write_array(shifts_smoothed, reg_shifts_smooth_path, overwrite=True),
                     storage.write_cloud_volume(data_registered, viz_path, layer_type='image', overwrite=True),
                 ]
                 dask.compute(tasks)
