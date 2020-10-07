@@ -13,7 +13,13 @@ build_starmap: build_base
 	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
 build_starmap_worker: build_base
-	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker
+	@TAG=$(TAG) docker-compose build starmap_worker
+
+build_viewer:
+	@TAG=$(TAG) docker-compose build starmap_viewer
+
+push_viewer: build_viewer
+	@TAG=$(TAG) docker-compose push starmap_viewer
 
 start: build
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d starmap_notebook starmap_viewer starmap_frontend downsample

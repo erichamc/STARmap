@@ -1,3 +1,3 @@
 [submodule "viewer/neuroglancer"]
 	path = viewer/neuroglancer
-	url = git@github.com:deisseroth-lab/neuroglancer.git
+	url = https://github.com/google/neuroglancer.git

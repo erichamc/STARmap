@@ -44,7 +44,7 @@ STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
 
 # TODO: Find best way to automatically setup and communicate the following 3 IPs.
-STARMAP_VIEWER="http://35.188.6.163"  # Used by all clusters.
+STARMAP_VIEWER="http://viewer.starmap.dlab.science"
 # STARMAP_DASK_GATEWAY="http://35.226.38.92"  # prod_20200806
 STARMAP_DASK_GATEWAY="http://35.226.37.85"  # prod_20200929
 

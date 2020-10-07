@@ -100,3 +100,51 @@ spec:
   minReplicas: 1
   maxReplicas: 500
   targetCPUUtilizationPercentage: 60
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: viewer
+  namespace: downsample
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: viewer
+  template:
+    metadata:
+      labels:
+        app: viewer
+    spec:
+      dnsPolicy: Default
+      containers:
+        - name: viewer
+          image: gcr.io/starmap-251322/starmap_viewer:v0.0.1
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 80
+          resources:
+            requests:
+              cpu: 0.1
+              memory: 3G
+            limits:
+              cpu: 0.1
+              memory: 3G
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: viewer-public
+  namespace: downsample
+spec:
+  type: LoadBalancer
+  loadBalancerIP: 34.82.240.13
+  selector:
+    app: viewer
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: 80

@@ -12,7 +12,7 @@ them, go to that directory and enable its environment with the following:
 
 .. code-block:: bash
 
-    cd cluster
+    cd downsample
     pipenv shell
 
 The first step in creating a cluster is to start a Google Kubernetes Engine cluster, which
@@ -41,6 +41,3 @@ The next step is to install the cluster configuration and deploy the downsamplin
 .. code-block:: bash
 
     ./k8s.sh
-
-
-TODO: Document launching neuroglancer
