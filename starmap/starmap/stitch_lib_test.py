@@ -4,108 +4,82 @@ import pytest
 
 import dask
 import numpy as np
+import tifffile
 
 from starmap import io
 from starmap import raw_data
 from starmap import stitch_lib
 from starmap import storage
 
-DEBUG = True
+DEBUG = False
 CHUNKS = (128, 512, 512)
-TESTDATA = str(pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'stitch_lib_test')
-METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301),
-                                shape=(55, 2048, 2048),
-                                num_channels=2,
-                                dtype='<u2',
-                                fov_len=2)
+STAINS = ['stain%i' % s for s in range(2)]
+LAYOUT = np.array([[[0, 7], [1, 6]]])
+TESTDIR = pathlib.Path(__file__).parent.absolute()
+TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
+TESTDATA_BIG = TESTDIR / 'testdata.big' / 'stitch_lib_test'
+METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301), shape=(5, 48, 48), num_channels=2, dtype='<u2', fov_len=2)
 
 
-@pytest.mark.bigdata
-def test_none_args_ignored(tmp_path):
-    processed_dir = str(tmp_path / 'processed')
-    stains = ['stain%i' % s for s in range(2)]
-    # Extra unneeded argument (layout) should be ignored.  This used to raise an assertion.
-    stitch_lib.stitch_round(TESTDATA,
-                            METADATA,
-                            1,
-                            stains,
-                            processed_dir,
-                            algorithm='single_fov',
-                            chunks=CHUNKS,
-                            fov=1,
-                            layout=None)
-
-
-@pytest.mark.bigdata
 def test_single_fov(tmp_path):
     """Test "stitch" of a single_fov."""
-    processed_dir = str(tmp_path / 'processed')
-
-    stains = ['stain%i' % s for s in range(2)]
-    task = stitch_lib.stitch_round(TESTDATA,
+    task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
                                    METADATA,
                                    1,
-                                   stains,
-                                   processed_dir,
+                                   STAINS,
+                                   str(tmp_path),
                                    algorithm='single_fov',
                                    chunks=CHUNKS,
-                                   fov=1)
-    dask.compute(task, scheduler='threads')
+                                   fov=1,
+                                   layout=None)
+    dask.compute(task)
 
-    actual = storage.read_array(processed_dir)
-    assert actual.shape == (1, 2, 55, 2048, 2048)
+    actual = storage.read_array(str(tmp_path))
     check_metadata(actual)
 
+    expected = tifffile.imread(TESTDATA / 'output' / 'single_fov.tif')
+    assert expected.shape == (1, 2, 5, 48, 48)
+    np.testing.assert_array_equal(actual.data, expected)
 
-@pytest.mark.bigdata
+
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    processed_dir = str(tmp_path / 'processed')
-
-    layout = np.array([[
-        [0, 7],
-        [1, 6],
-    ]])
-    stains = ['stain%i' % s for s in range(2)]
-    task = stitch_lib.stitch_round(TESTDATA,
+    task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
                                    METADATA,
                                    1,
-                                   stains,
-                                   processed_dir,
+                                   STAINS,
+                                   str(tmp_path),
                                    algorithm='adjacent',
                                    chunks=CHUNKS,
-                                   layout=layout)
-    dask.compute(task, scheduler='threads')
+                                   layout=LAYOUT)
+    dask.compute(task)
 
-    actual = storage.read_array(processed_dir)
-    assert actual.shape == (1, 2, 55, 4096, 4096)
+    actual = storage.read_array(str(tmp_path))
     check_metadata(actual)
+    expected = tifffile.imread(TESTDATA / 'output' / 'adjacent.tif')
+    assert expected.shape == (1, 2, 5, 96, 96)
+    np.testing.assert_array_equal(actual.data, expected)
 
 
 @pytest.mark.bigdata
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    processed_dir = str(tmp_path / 'processed')
-
-    layout = np.array([[
-        [0, 7],
-        [1, 6],
-    ]])
-    stains = ['stain%i' % s for s in range(2)]
-    task = stitch_lib.stitch_round(TESTDATA,
+    task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
                                    METADATA,
                                    1,
-                                   stains,
-                                   processed_dir,
+                                   STAINS,
+                                   str(tmp_path),
                                    algorithm='adjacent',
                                    chunks=CHUNKS,
-                                   layout=layout,
-                                   trim=((10, 45), 2028, (10, 2000)))
-    dask.compute(task, scheduler='threads')
+                                   layout=LAYOUT,
+                                   trim=((1, 3), 10, (10, -10)))  # (2, 10, 28)
+    dask.compute(task)
 
-    actual = storage.read_array(processed_dir)
-    assert actual.shape == (1, 2, 35, 4056, 3980)
+    actual = storage.read_array(str(tmp_path))
     check_metadata(actual)
+    expected = tifffile.imread(TESTDATA / 'output' / 'adjacent_trim.tif')
+    assert expected.shape == (1, 2, 2, 20, 56)
+    np.testing.assert_array_equal(actual.data, expected)
 
 
 TERASTITCH_TEST_CASES = [
@@ -123,11 +97,17 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
     """Test terastitcher processing."""
     processed_path = str(tmp_path / 'processed')
     solutions_path = str(tmp_path / 'solutions')
-    stains = ['stain%i' % s for s in range(2)]
-    result = stitch_lib.stitch_round(TESTDATA,
-                                     METADATA,
+
+    metadata = raw_data.ImsMetadata(resolution=(1964, 301, 301),
+                                    shape=(55, 2048, 2048),
+                                    num_channels=2,
+                                    dtype='<u2',
+                                    fov_len=2)
+
+    result = stitch_lib.stitch_round(str(TESTDATA_BIG),
+                                     metadata,
                                      rnd=1,
-                                     encoding=stains,
+                                     encoding=STAINS,
                                      processed_path=processed_path,
                                      solutions_path=solutions_path,
                                      algorithm='terastitch',
@@ -138,7 +118,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                      force_remote=force_remote,
                                      worker_tmp=str(tmp_path),
                                      use_gpu=use_gpu)
-    dask.compute(result, scheduler='threads')
+    dask.compute(result)
 
     xml_files = io.listdir(solutions_path)
     expected_xml_files = {

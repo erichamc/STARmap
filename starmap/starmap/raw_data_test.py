@@ -24,6 +24,7 @@ def test_ims_metadata():
                                             fov_len=2)
 
 
+@pytest.mark.slow  # 20 seconds
 @pytest.mark.bigdata
 def test_ims2tiff(tmp_path):
     metadata = raw_data.ims_metadata(PREFIX_INPUT)
