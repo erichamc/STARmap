@@ -35,12 +35,26 @@ init_db:
 	@./init_db.sh
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
+test: export MYSQL_ROOT_PASSWORD=simple
+test: export DJ_USER=root
+test: export DJ_PASS=simple
+test: export JHUB_PASS=test
+test: export FRONTEND_SECRET_KEY=test
+test: export DATA_DIR=/tmp/testdata
+test: export STARMAP_DB_PREFIX=test
 test: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (db or slow or bigdata)"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
+test: export MYSQL_ROOT_PASSWORD=simple
+test: export DJ_USER=root
+test: export DJ_PASS=simple
+test: export JHUB_PASS=test
+test: export FRONTEND_SECRET_KEY=test
+test: export DATA_DIR=/tmp/testdata
+test: export STARMAP_DB_PREFIX=test
 test_slow: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not (db or bigdata)"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
 stop:

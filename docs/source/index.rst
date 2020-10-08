@@ -14,6 +14,7 @@ StarMap
    tools
    development
    docker-containers
+   testing
 
 *StarMap is a processing pipeline for processing spatial transcriptomics at scale.*
 
@@ -23,7 +24,7 @@ The StarMap project consists for the following:
 #. A predefined pipeline for running image analysis of StarMap datasets.
 #. Backend and frontend cloud deployments for running the pipeline in Google Cloud.
 
-Documentation is incomplete.
+Documentation is a work in progress.
 
 Indices and tables
 ==================

@@ -36,29 +36,6 @@ make build
 make start
 ```
 
-## Testing
-
-Unit tests cover much of the codebase, but likely not all. The goal was to strike a balance in spending time between
-being nimble, being novel, and writing tests. There is good coverage of core algorithms, and decent end-to-end and
-integration tests.
-
-Some unit tests have labels ("marks"):
-
-- `bigdata`: requires external depency to large files (i.e., full-size image files)
-- `db`: requires external depdency to a mysql db
-- `slow`: Test that may take several minutes or longer to complete.
-
-Tests can be run via containers (which can take a long time to build the first time):
-
-```bash
-pytest starmap -m "not (db or slow of bigdata)"  # Faster tests
-```
-
-```bash
-make test  # Should finish in under 1 minute.  Does fast tests without external depdencies.
-make test_slow  # Could take ~10 minutes.  Does slower tests without external dependencies.
-```
-
 ## Cloud Setup
 
 ### Cloud Buckets
