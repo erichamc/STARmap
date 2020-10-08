@@ -9,7 +9,6 @@ from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from frontend import shared_forms
 from frontend import shared_pipeline
 from frontend import thick_forms
-from frontend.common import pipeline_utils
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -120,15 +119,31 @@ def processing_list():
     return shared_pipeline.processing_list(models, kind='thick_pipeline')
 
 
+@thick_bp.route('/stitch_viz/<string:key>', methods=['GET'])
+def stitch_viz(key):
+    key = shared_pipeline.decode(key)
+    try:
+        link = (models.StitchVizLink & key).fetch1('register_viz_link')
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return redirect(link)
+
+
 @thick_bp.route('/register_viz/<string:key>', methods=['GET'])
 def register_viz(key):
     key = shared_pipeline.decode(key)
-    url = pipeline_utils.thick_register_viz_link(models, key)
-    return redirect(url)
+    try:
+        link = (models.RegisterVizLink & key).fetch1('register_viz_link')
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return redirect(link)
 
 
 @thick_bp.route('/segment_viz/<string:key>', methods=['GET'])
 def segment_viz(key):
     key = shared_pipeline.decode(key)
-    url = pipeline_utils.thick_segment_viz_link(models, key)
-    return redirect(url)
+    try:
+        link = (models.SegmentVizLink & key).fetch1('segment_viz_link')
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return redirect(link)

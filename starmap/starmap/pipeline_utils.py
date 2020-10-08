@@ -66,7 +66,7 @@ def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=Fals
         text = '%(acquisition_name)s-%(stitch_params_name)s' % key
         viewer.nb_display_link(viewer_url, paths, text=text)
     else:
-        viewer.get_url(viewer_url, paths)
+        return viewer.get_url(viewer_url, paths)
 
 
 def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
@@ -80,19 +80,16 @@ def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_disp
 
 
 def thick_register_viz_paths(models, key, path_sub):
-    register = (models.RegisterViz & key).fetch1()
     text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s' % key
+
     paths = []
-    rounds = (models.StitchRound & key).fetch('acquisition_round', order_by='acquisition_round')
-    for rnd in rounds:
-        path = io.join(register['register_viz_path'], str(rnd))
-        key_rnd = {**register, 'round': rnd}
-        name = '%(acquisition_name)s-R%(round)s-%(stitch_params_name)s-%(register_params_name)s' % key_rnd
-        if path_sub:
-            for patt, repl in path_sub.items():
-                path = path.replace(patt, repl)
-        paths.append((name, path))
-    return text, paths
+    reg_rnds = (models.RegisterRound & key).fetch(as_dict=True, order_by='acquisition_round')
+    for reg_rnd in reg_rnds:
+        rnd = reg_rnd['acquisition_round']
+        rnd_path = io.join(reg_rnd['register_round_viz_path'], str(rnd))
+        rnd_text = '%s-R%d' % (text, rnd)
+        paths.append((rnd_text, rnd_path))
+    return text, sub_paths(paths, path_sub)
 
 
 def thick_segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
@@ -106,24 +103,23 @@ def thick_segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_displ
 
 
 def thick_segment_viz_paths(models, key, path_sub=None):
-    paths = []
-
-    register = (models.RegisterViz & key).fetch1()
-
     text = '%(acquisition_name)s-%(stitch_params_name)s-%(register_params_name)s' % key
 
-    def tbl_paths(params_table, table, name):
+    paths = []
+    reg_rnds = (models.RegisterRound & key).fetch(as_dict=True, order_by='acquisition_round')
+
+    def tbl_paths(params_table, table, name, name2):
         rnd = (params_table & key).fetch1(f'{name}_round_base')
-        reg_path = io.join(register['register_viz_path'], str(rnd))
+        reg_path = io.join(reg_rnds[rnd]['register_round_viz_path'], str(rnd))
         reg_text = text + f'-R{rnd}'
-        seg_path = (table & key).fetch1(f'{name}_segment_viz_path')
+        seg_path = (table & key).fetch1(f'{name2}_viz_path')
         seg_path = io.join(seg_path, str(rnd))
         seg_text = text + f'-{name}'
         return [(reg_text, reg_path), (seg_text, seg_path)]
 
-    paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus')
-    paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell')
-    paths += tbl_paths(models.CellExpandParams, models.CellExpand, 'cell')
+    paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus', 'nucleus_segment')
+    paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell', 'cell_segment')
+    paths += tbl_paths(models.CellSegmentParams, models.CellExpand, 'cell', 'cell_expand')
     return text, sub_paths(paths, path_sub)
 
 

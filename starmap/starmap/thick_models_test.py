@@ -18,6 +18,12 @@ from starmap import thick_models
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 CHUNKS = (128, 512, 512)
+VIEWER_LINK = 'http://testviewer.science'
+
+
+@pytest.fixture(autouse=True)
+def viewer(monkeypatch):
+    monkeypatch.setenv('STARMAP_VIEWER', VIEWER_LINK)
 
 
 @pytest.fixture(name='models')
@@ -29,11 +35,12 @@ def fixture_models(tmp_path):
     schema.drop(force=True)
 
 
-@pytest.mark.slow
+@pytest.mark.slow  # 40 seconds
 @pytest.mark.bigdata
 @pytest.mark.gpu
 @pytest.mark.db
-def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
+def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
+    monkeypatch.setenv('STARMAP_VIEWER', 'http://testviewer.science')
     dataset_stitch = xr.open_zarr(str(TESTDATA_BIG / 'thick_e2e_test' / 'input'))
     data_stitch = dataset_stitch['image']
     data_stitch = data_stitch.sel(y=range(100), x=range(100))
@@ -145,6 +152,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     models.RegisterRound.populate()
     testqueue.check_and_purge(2)
     models.RegisterDone.populate()
+    models.RegisterVizLink.populate()
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -154,6 +162,8 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
 
     models.CellExpand.populate()
     testqueue.check_and_purge(1)
+
+    models.SegmentVizLink.populate()
 
     models.Analyze.populate()
 
@@ -172,6 +182,9 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
         assert reg_viz_arr.shape == (100, 100, 40, 5), 'round %d' % rnd
 
     assert len(models.RegisterDone & params) == 1
+
+    reg_viz_link = (models.RegisterVizLink & params).fetch1('register_viz_link')
+    assert reg_viz_link.startswith(VIEWER_LINK)
 
     nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
                                                                              'nucleus_segment_viz_path')
@@ -193,6 +206,9 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path):
     assert cell_expand_arr.shape == (1, 1, 40, 100, 100)
     cell_expand_viz_arr = storage.read_cloudvolume(cell_expand_viz_path, rnd=9)
     assert cell_expand_viz_arr.shape == (100, 100, 40, 1)
+
+    seg_viz_link = (models.SegmentVizLink & params).fetch1('segment_viz_link')
+    assert seg_viz_link.startswith(VIEWER_LINK)
 
     ana_signal_path = (models.Analyze & params).fetch1('analyze_signal_path')
     df_signal = storage.read_df(ana_signal_path).compute()
@@ -259,6 +275,11 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
 
     models.StitchRoundViz().populate()
     testqueue.check_and_purge(2)
+
+    models.StitchVizLink().populate()
+
+    stitch_viz_link = (models.StitchVizLink & params).fetch1('stitch_viz_link')
+    assert stitch_viz_link.startswith(VIEWER_LINK)
 
 
 @pytest.mark.db

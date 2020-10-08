@@ -10,26 +10,17 @@ pytest-env = "*"
 rope = "*"
 yapf = "*"
 python-dotenv = "*"
-# TODO: Remove dask requirement
 
 [packages]
 datajoint = ">=0.12"
 flask = "*"
-flask-wtf = "*"
-google-cloud-storage = "*"
-matplotlib = "*"
-prodict = "*"
-pygraphviz = "*"
-wtforms = "*"
-flask-moment = "*"
 flask-breadcrumbs = "*"
-gcsfs = "*"
-zarr = "*"
-dask = {extras = ["array"], version = "*"}
-numpy = "*"
-neuroglancer = "*"
-stringcase = "*"
 flask-dance = "*"
+flask-moment = "*"
+flask-wtf = "*"
+numpy = "*"
+wtforms = "*"
+stringcase = "*"
 
 [requires]
 python_version = "3.7"

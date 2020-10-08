@@ -338,6 +338,26 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class StitchVizLink(dj.Computed):
+            definition = """
+            -> Stitch
+            ---
+            stitch_viz_link: longblob
+            stitch_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                num_stitch_viz_paths = len(ThickModels.StitchRoundViz & key)
+                num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
+                if num_stitch_viz_paths == num_acquisition_paths:
+                    from starmap import pipeline_utils
+                    key['stitch_viz_link'] = pipeline_utils.stitch_viz_link(ThickModels, key)
+                    self.insert1(key)
+                else:
+                    print('Stitch viz link waiting for all rounds -- acquired: %d, stitched: %d, key=%s' %
+                          (num_acquisition_paths, num_stitch_viz_paths, key))
+
+        @schema
         class RegisterParams(dj.Manual):
             definition = """
             register_params_name: varchar(30)
@@ -470,8 +490,23 @@ def get_schema_and_models_from_args(prefix, dirs):
                 num_acquisition_paths = len(ThickModels.Acquisition.AcquisitionRound & key)
                 if num_register_paths == num_acquisition_paths:
                     self.insert1(key)
-                print('Not proceeding until all rounds are registered: acquired: %d, registered: %d, key=%s' %
-                      (num_acquisition_paths, num_register_paths, key))
+                else:
+                    print('Not proceeding until all rounds are registered: acquired: %d, registered: %d, key=%s' %
+                          (num_acquisition_paths, num_register_paths, key))
+
+        @schema
+        class RegisterVizLink(dj.Computed):
+            definition = """
+            -> RegisterDone
+            ---
+            register_viz_link: longblob
+            register_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                from starmap import pipeline_utils
+                key['register_viz_link'] = pipeline_utils.thick_register_viz_link(ThickModels, key)
+                self.insert1(key)
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -659,6 +694,20 @@ def get_schema_and_models_from_args(prefix, dirs):
                     storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
                 ]
                 dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class SegmentVizLink(dj.Computed):
+            definition = """
+            -> CellExpand
+            ---
+            segment_viz_link: longblob
+            segemtn_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                from starmap import pipeline_utils
+                key['segment_viz_link'] = pipeline_utils.thick_segment_viz_link(ThickModels, key)
                 self.insert1(key)
 
         @schema

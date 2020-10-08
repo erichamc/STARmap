@@ -55,16 +55,20 @@ def viewer_state(data_paths, annotations=None):
     state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
 
     for idx, (name, path) in enumerate(data_paths):
-        path_cv = io.join(path, 'cv')
+        path_cv = 'precomputed://' + io.join(path, 'cv')
+        path_viz = io.join(path, 'viz')
         path_stats = io.join(path, 'stats')
-        with io.fopen(f'{path_cv}/info', 'r') as info_file:
+
+        with io.fopen(f'{path_viz}/info', 'r') as info_file:
             info = json.load(info_file)
+        resolution_xyz = info['scales'][0]['resolution']
         layer_type = info['type']
+
         if layer_type == 'image':
-            shader, resolution_xyz = round_details(path_stats, info)
-            state.layers[name] = ng.ImageLayer(source='precomputed://' + path_cv, shader=shader)
+            shader = round_details(path_stats)
+            state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
         elif layer_type == 'segmentation':
-            state.layers[name] = ng.SegmentationLayer(source='precomputed://' + path_cv)
+            state.layers[name] = ng.SegmentationLayer(source=path_cv)
         else:
             raise ValueError('Unknown layer type: %s' % layer_type)
 
@@ -90,13 +94,12 @@ def viewer_state(data_paths, annotations=None):
     return state
 
 
-def round_details(path, info):
+def round_details(path):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-    resolution_xyz = info['scales'][0]['resolution']
 
     bins = da.from_zarr(io.join(path, 'bins.zarr')).compute(scheduler='synchronous')
     hist = da.from_zarr(io.join(path, 'hist.zarr')).compute(scheduler='synchronous')
@@ -118,7 +121,7 @@ def round_details(path, info):
     windows = [list(w) for w in zip(window_min, window_max)]
 
     shader = create_shader(ranges, windows)
-    return shader, resolution_xyz
+    return shader
 
 
 def create_shader(ranges, windows):
