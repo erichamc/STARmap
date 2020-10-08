@@ -27,8 +27,8 @@ services:
       - SQS_QUEUE=default
       - SQS_ENDPOINT_URL=http://sqs:9324
     volumes:
-      - ${DATA_DIR}/processed:/data/processed
-      - ${DATA_DIR}/viz:/data/viz
+      - ${DATA_DIR:-/tmp}/processed:/data/processed
+      - ${DATA_DIR:-/tmp}/viz:/data/viz
     device_requests:
       - capabilities:
           - "gpu"
@@ -58,8 +58,8 @@ services:
     ports:
       - 8888:8888
     volumes:
-      - ${DATA_DIR}/processed:/data/processed
-      - ${DATA_DIR}/viz:/data/viz
+      - ${DATA_DIR:-/tmp}/processed:/data/processed
+      - ${DATA_DIR:-/tmp}/viz:/data/viz
     device_requests:
       - capabilities:
           - "gpu"
@@ -78,7 +78,7 @@ services:
       - DJ_PASS
       - STARMAP_DB_PREFIX
       - STARMAP_VIEWER=http://localhost:8181
-      - SECRET_KEY=${FRONTEND_SECRET_KEY}
+      - SECRET_KEY
     depends_on:
       - datajoint_db
 
@@ -91,7 +91,7 @@ services:
   datajoint_db:
     image: datajoint/mysql:5.7
     volumes:
-      - ${DATA_DIR}/db:/var/lib/mysql
+      - ${DATA_DIR:-/tmp}/db:/var/lib/mysql
     environment:
       - MYSQL_ROOT_PASSWORD
     ports:

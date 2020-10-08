@@ -39,7 +39,7 @@ test: export MYSQL_ROOT_PASSWORD=simple
 test: export DJ_USER=root
 test: export DJ_PASS=simple
 test: export JHUB_PASS=test
-test: export FRONTEND_SECRET_KEY=test
+test: export SECRET_KEY=test
 test: export DATA_DIR=/tmp/testdata
 test: export STARMAP_DB_PREFIX=test
 test: build_starmap_worker
@@ -50,7 +50,7 @@ test: export MYSQL_ROOT_PASSWORD=simple
 test: export DJ_USER=root
 test: export DJ_PASS=simple
 test: export JHUB_PASS=test
-test: export FRONTEND_SECRET_KEY=test
+test: export SECRET_KEY=test
 test: export DATA_DIR=/tmp/testdata
 test: export STARMAP_DB_PREFIX=test
 test_slow: build_starmap_worker

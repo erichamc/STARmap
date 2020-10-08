@@ -54,7 +54,7 @@ SQS_REGION_NAME="us-west-1"
 AWS_ACCESS_KEY_ID="$(gcloud secrets versions access 1 --secret=aws-access-key-id)"
 AWS_SECRET_ACCESS_KEY="$(gcloud secrets versions access 1 --secret=aws-secret-access-key)"
 
-FRONTEND_SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
+SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
 
 echo
 echo "Deleting secrets in Kubernetes clusters (errors are expected if they do not already exist)"
@@ -96,7 +96,7 @@ kubectl create secret --namespace=frontend generic frontend-secrets \
     --from-literal="DJ_PASS=${DJ_PASS}" \
     --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
-    --from-literal="SECRET_KEY=${FRONTEND_SECRET_KEY}" \
+    --from-literal="SECRET_KEY=${SECRET_KEY}" \
     --from-literal="GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}" \
     --from-literal="GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}"
 
