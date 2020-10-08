@@ -26,7 +26,7 @@ setuptools.setup(
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
-        'cupyimg @ git+https://github.com/deisseroth-lab/cupyimg.git@0f5d50f404e2c8417208f4e09255a8057b27a583',
+        'cupyimg @ git+https://github.com/mritools/cupyimg.git@ce7abda482b4135f0027d9f8fe6da3997fa0410f',
         'dask[complete]>=2.18',
         'dask_gateway>=0.8',
         'datajoint>=0.12',
@@ -34,8 +34,8 @@ setuptools.setup(
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
         'mahotas>=1.4',
-        'mpi4py>=3',
-        'neuroglancer>=2.10',
+        'mpi4py==3.0.3',
+        'neuroglancer==2.12',
         'numpy>=1.18',
         'pandas>=1.0',
         'pymysql>=0.9',
@@ -59,12 +59,13 @@ setuptools.setup(
 
         # Dependencies of git repos that are not setup to correctly get their deps.
         # These are the packages not already pulled in by other dependencies.
-        # cupyimg
-        'fast_upfirdn>=0.5',
         # igneous
         'google-cloud-logging',
-        'kimimaro>=0.5.0',  # igneous NEEDS numpy in your env first!  BAD!!!!
+        'kimimaro==2.0.0',  # igneous NEEDS numpy in your env first!  BAD!!!!
         'tinybrain',
         'zmesh>=0.3.0',
+
+        # For testing. TODO: put these deps in test builds
+        'pytest-benchmark',
     ],
 )

@@ -3,6 +3,7 @@ import gc
 
 import dask.array as da
 import numpy as np
+from skimage import segmentation
 import xarray as xr
 
 from starmap import segmentation_utils, utils
@@ -45,23 +46,28 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
     orig_chunks = data_arr.chunks
     data_arr = utils.da_rechunk_for_depth(data_arr, depth)
 
-    segments = data_arr.map_overlap(segment_chunk,
-                                    depth=depth,
-                                    boundary=boundary,
-                                    trim=False,
-                                    dtype=np.int64,
-                                    model_type=model_type,
-                                    diameter=diameter,
-                                    gpu=gpu,
-                                    net_avg=net_avg,
-                                    tile=tile,
-                                    cellprob_threshold=cellprob_threshold,
-                                    augment=augment,
-                                    orig_depth=depth)
+    # The `segment_chunk` function does not automatically trim the chunks, which is what trim=False now expects,
+    # so chunks parameter is used to inform `map_overlap` to expect chunks larger by 2*depth.
+    chunks = tuple(tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data_arr.chunks, depth))
 
-    segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
-    segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
-    segments = segments.rechunk(orig_chunks)
+    segments1 = data_arr.map_overlap(segment_chunk,
+                                     depth=depth,
+                                     boundary=boundary,
+                                     trim=False,
+                                     chunks=chunks,
+                                     dtype=np.int64,
+                                     model_type=model_type,
+                                     diameter=diameter,
+                                     gpu=gpu,
+                                     net_avg=net_avg,
+                                     tile=tile,
+                                     cellprob_threshold=cellprob_threshold,
+                                     augment=augment,
+                                     orig_depth=depth)
+
+    segments2 = da.overlap.trim_overlap(segments1, depth_intermediate_trim, boundary=boundary)
+    segments3 = segmentation_utils.merge_segments(segments2, depth_final_trim, boundary=boundary)
+    segments = segments3.rechunk(orig_chunks)
 
     if isinstance(data, xr.DataArray):
         segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)

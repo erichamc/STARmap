@@ -36,11 +36,11 @@ init_db:
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
 test: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (db or slow or bigdata)"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
 test_slow: build_starmap_worker
-	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
+	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not (db or bigdata)"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
 stop:

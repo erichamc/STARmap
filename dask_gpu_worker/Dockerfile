@@ -2,7 +2,7 @@
 # From https://github.com/ContinuumIO/docker-images/blob/aac2592c2329740989fe8c67db6980414475a353/miniconda3/debian/Dockerfile #
 ################################################################################################################################
 
-FROM nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04 AS miniconda
+FROM nvidia/cuda:10.1-runtime-ubuntu18.04 AS miniconda
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 ENV PATH /opt/conda/bin:$PATH
@@ -38,12 +38,12 @@ RUN conda install --yes \
     python=3.8 \
     python-blosc \
     cytoolz \
-    dask==2.28.0 \
-    distributed==2.28.0 \
+    dask==2.30.0 \
+    distributed==2.30.0 \
     lz4 \
     nomkl \
     numpy==1.18.5 \
-    pandas==1.1.1 \
+    pandas==1.1.3 \
     pyyaml==5.3.1 \
     tini==0.18.0 \
     jupyter-server-proxy=1.5.0 \

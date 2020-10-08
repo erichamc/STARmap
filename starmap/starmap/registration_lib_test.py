@@ -85,6 +85,7 @@ def test_register(vol):
 #     xr.testing.assert_allclose(actual, expected, atol=1e-7)
 
 
+@pytest.mark.bigdata
 @pytest.mark.parametrize('upsample_factor,expected_shift', [
     (1, (-3, 22, -13)),
     (10, (-3.2, 22.4, -13.3)),
@@ -104,6 +105,7 @@ def test_calculate_shifts_chunk(benchmark, upsample_factor, expected_shift):
     np.testing.assert_allclose(actual[..., 4], 0, atol=1e-3)  # diffphase
 
 
+@pytest.mark.bigdata
 @pytest.mark.parametrize('order', [1])
 def test_apply_shift_chunk(benchmark, order):
     data = tifffile.imread(TESTDATA_BIG / 'cells.tiff')

@@ -1,6 +1,8 @@
 """Tests for segmentation.py module."""
 import os
 
+import dask
+import mxnet
 import numpy as np
 import pytest
 import tifffile
@@ -9,6 +11,12 @@ import xarray as xr
 from . import segmentation_cellpose
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
+
+
+@pytest.fixture(name='mxrandom')
+def mxrandom_fixture():
+    """Sets a deterministic seed for the random number generator."""
+    mxnet.random.seed(42)
 
 
 def read(prefix):
@@ -23,7 +31,7 @@ def wrap_xr(img):
 
 @pytest.mark.gpu
 @pytest.mark.slow  # 35 seconds
-def test_segment_cellpose(random):  # pylint: disable=unused-argument
+def test_segment_cellpose(mxrandom):  # pylint: disable=unused-argument
     """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
     image, expected = read('segment_80x224x224')
 
@@ -36,22 +44,14 @@ def test_segment_cellpose(random):  # pylint: disable=unused-argument
                                                     augment=False,
                                                     tile=False,
                                                     cellprob_threshold=0,
-                                                    depth=(0, 0, 0))
-
-    # Check some basic info.  Something random is happening that does not respect setting
-    # of the random seed.
-    assert actual.shape == expected.shape  # same shape
-    assert len(np.unique(actual)) == len(np.unique(expected))  # same number of regions
-    actual_nonzero = np.count_nonzero(actual)
-    expected_nonzero = np.count_nonzero(expected)
-    assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
+                                                    depth=(1, 1, 1))
+    np.testing.assert_array_equal(actual.compute().data, expected)
 
 
-@pytest.mark.xfail(reason='Seems to be something random in cellpose that causes this to fail on occassion.')
 @pytest.mark.gpu
 @pytest.mark.slow  # about 3 minutes
-def test_segment_cellpose_2blocks(random):  # pylint: disable=unused-argument
-    """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
+def test_segment_cellpose_2blocks(mxrandom):  # pylint: disable=unused-argument
+    """Verify some basic parameterizations of the segmentation algorithm work on a parallel chunks example."""
     image, expected = read('segment_80x224x448')
 
     image = image.chunk({'x': 224})
@@ -67,12 +67,5 @@ def test_segment_cellpose_2blocks(random):  # pylint: disable=unused-argument
                                                     cellprob_threshold=0,
                                                     depth=(0, 200, 200))
 
-    actual = actual.compute(schedule='synchronous')  # Do block computations in parallel.
-
-    # Check some basic info.  Something random is happening that does not respect setting
-    # of the random seed, so detailed comparison fails.
-    assert actual.shape == expected.shape  # same shape
-    assert len(np.unique(actual)) == len(np.unique(expected))  # same number of regions
-    actual_nonzero = np.count_nonzero(actual)
-    expected_nonzero = np.count_nonzero(expected)
-    assert np.abs((actual_nonzero - expected_nonzero) / (actual_nonzero + expected_nonzero)) < 0.001
+    with dask.config.set(scheduler='synchronous'):  # Do computations in series because they run on a single-GPU.
+        np.testing.assert_array_equal(actual.compute().data, expected)

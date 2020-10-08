@@ -9,7 +9,7 @@
 # Ubuntu 18.04 (bionic)
 # https://hub.docker.com/_/ubuntu/?tab=tags&name=bionic
 # OS/ARCH: linux/amd64
-ARG ROOT_CONTAINER=nvidia/cuda:10.1-cudnn7-runtime-ubuntu18.04
+ARG ROOT_CONTAINER=nvidia/cuda:10.1-runtime-ubuntu18.04
 ARG BASE_CONTAINER=$ROOT_CONTAINER
 FROM $BASE_CONTAINER AS jupyter_nb
 
@@ -188,12 +188,12 @@ RUN conda install --yes \
     python==3.8 \
     python-blosc \
     cytoolz \
-    dask==2.28.0 \
-    distributed==2.28.0 \
+    dask==2.30.0 \
+    distributed==2.30.0 \
     lz4 \
     nomkl \
     numpy==1.18.5 \
-    pandas==1.1.1 \
+    pandas==1.1.3 \
     pyyaml==5.3.1 \
     seaborn==0.10.1 \
     ipywidgets \

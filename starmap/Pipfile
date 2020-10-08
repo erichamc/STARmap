@@ -20,7 +20,6 @@ pytest-benchmark = "*"
 
 [packages]
 starmap = {editable = true,path = "."}
-fast_upfirdn = "==0.5"
 
 [requires]
 python_version = "3.8"
