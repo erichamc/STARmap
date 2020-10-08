@@ -11,6 +11,7 @@ from starmap import storage
 TESTDATA = pathlib.Path(__file__).parent / 'testdata' / 'preprocess_tiff_test'
 
 
+@pytest.mark.smoke
 @pytest.mark.gpu
 def test_preprocess_file(tmp_path):
     psf_file = TESTDATA / 'psf'

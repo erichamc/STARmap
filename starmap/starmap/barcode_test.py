@@ -1,12 +1,14 @@
 """Tests for barcode.py module."""
 import json
 import os
+import pytest
 
-from . import barcode
+from starmap import barcode
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
+@pytest.mark.smoke
 def test_20200214ofcthinretro_schema():
     """Verify correct parsing of the scheme using schema from 20200214ofcthinretro dataset."""
     schema_fname = os.path.join(TESTDATA, '20200214ofcthinretro_schema.json')
@@ -19,6 +21,7 @@ def test_20200214ofcthinretro_schema():
     assert actual_schema == expected_schema
 
 
+@pytest.mark.smoke
 def test_20200106OFC10s3_schema():
     """Verify correct parsing of the scheme using schema from 20200106OFC10s3 dataset."""
     schema_fname = os.path.join(TESTDATA, '20200106OFC10s3_OFC36retro4_config.json')

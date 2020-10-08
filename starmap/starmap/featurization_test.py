@@ -8,7 +8,7 @@ import pytest
 from trackpy.artificial import draw_spots
 import xarray as xr
 
-from . import featurization
+from starmap import featurization
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
@@ -28,6 +28,7 @@ def img_fixture():  # pylint: disable=unused-argument
     return np.stack([[img00, img01], [img10, img11]]) + 100
 
 
+@pytest.mark.smoke
 def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -53,6 +54,7 @@ def test_extract_features(img):
     pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, atol=0.01)
 
 
+@pytest.mark.smoke
 def test_extract_features_block(img):
     """Test to verify basic functionality."""
     df_actual = featurization.extract_features_block(img,

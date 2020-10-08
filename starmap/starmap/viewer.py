@@ -8,7 +8,7 @@ import dask.array as da
 import numpy as np
 import neuroglancer as ng
 
-from . import io
+from starmap import io
 
 # Default colors for the first 6 channels of an image.
 COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']

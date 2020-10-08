@@ -16,6 +16,7 @@ def dask_synchronous():
         yield
 
 
+@pytest.mark.smoke
 def test_stats_image_zero():
     image = da.zeros(10, dtype=np.float, chunks=5)
 
@@ -33,6 +34,7 @@ def test_stats_image_zero():
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
 
+@pytest.mark.smoke
 def test_stats_1d_kinds():
     image = np.zeros(40, dtype=np.float)
     image[8:12] += 5
@@ -66,6 +68,7 @@ def test_stats_1d_kinds():
     pd.testing.assert_frame_equal(actual, expected, check_like=True, atol=0.1)
 
 
+@pytest.mark.smoke
 def test_stats_1d_levels():
     image = np.zeros(40, dtype=np.float)
 
@@ -109,6 +112,7 @@ def test_stats_1d_levels():
     pd.testing.assert_frame_equal(actual, expected, check_like=True, atol=0.1)
 
 
+@pytest.mark.smoke
 def test_stats_1d_sum_only():
     image = np.zeros(40, dtype=np.float)
     image[8:12] += 5
@@ -130,6 +134,7 @@ def test_stats_1d_sum_only():
     pd.testing.assert_frame_equal(actual, expected, check_like=True)
 
 
+@pytest.mark.smoke
 def test_stats_2d():
     image = np.zeros((20, 20), dtype=np.float)
     image[12:14, 11:15] += 5
@@ -163,6 +168,7 @@ COORDS = {
 }
 
 
+@pytest.mark.smoke
 def test_analyze():
     image = np.zeros((2, 3, 12))
     image[0, 0, 1:4] = (3, 4, 5)
@@ -225,6 +231,7 @@ def test_analyze():
     pd.testing.assert_frame_equal(frame_stats, frame_stats_expected, check_like=True)
 
 
+@pytest.mark.smoke
 def test_analyze_different_chunking():
     """Verify that analysis can handle different chunkings."""
     data = xr.DataArray(da.zeros((2, 3, 12), chunks=12), dims=['round', 'channel', 'z'], coords=COORDS)
@@ -236,6 +243,7 @@ def test_analyze_different_chunking():
     analysis.analyze(data, mask_nucleus, mask_cell_body)
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize('shape', [(10, 10, 10), (100, 100, 100), (300, 512, 512)])
 @pytest.mark.parametrize('label', [1, 2**60])
 def test_stats_chunk_benchmark(benchmark, shape, label):

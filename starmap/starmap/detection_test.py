@@ -6,7 +6,7 @@ import pytest
 from skimage import draw
 import xarray as xr
 
-from . import detection
+from starmap import detection
 
 
 def detection_arr(with_hole):
@@ -33,6 +33,7 @@ DETECT_TESTDATA = [
 ]
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize('with_hole, fill_volume, expected_nonzero', DETECT_TESTDATA)
 def test_detect(with_hole, fill_volume, expected_nonzero):
     """Verify the basic sigma-clipping algorithm w/hysteresis runs end-to-end."""
@@ -47,6 +48,7 @@ def test_detect(with_hole, fill_volume, expected_nonzero):
     assert np.count_nonzero(result) == expected_nonzero
 
 
+@pytest.mark.smoke
 def test_detect_volume_slice():
     coords = {
         'round': range(2),

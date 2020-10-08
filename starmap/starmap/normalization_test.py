@@ -3,9 +3,12 @@
 import dask.array as da
 import numpy as np
 import xarray as xr
-from . import normalization
+import pytest
+
+from starmap import normalization
 
 
+@pytest.mark.smoke
 def test_normalize():
     data = np.zeros((2, 2, 8, 16, 16), np.int8)
     data[0, 0] = 10

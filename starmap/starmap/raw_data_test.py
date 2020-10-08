@@ -14,7 +14,8 @@ ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 PREFIX_INPUT = str(PREFIX / 'ims' / ROUND_NAME)
 
 
-@pytest.mark.bigdata
+@pytest.mark.smoke
+@pytest.mark.bigdata  # Could use a smaller, example, IMS file.
 def test_ims_metadata():
     metadata = raw_data.ims_metadata(PREFIX_INPUT)
     assert metadata == raw_data.ImsMetadata(resolution=(1964, 302, 302),

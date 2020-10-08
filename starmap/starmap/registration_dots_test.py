@@ -7,7 +7,7 @@ from scipy import ndimage
 import xarray as xr
 from trackpy import artificial
 
-from . import registration_dots
+from starmap import registration_dots
 
 
 @pytest.fixture(name='vol')
@@ -39,6 +39,7 @@ def vol_fixture():
     return xr.DataArray(da.from_array(data, chunks=(1, 1, 50, 25, 25)), coords=coords, name='counts')
 
 
+@pytest.mark.smoke
 def test_register(vol):
     """Test parallel registration for all base rounds and channels."""
     rounds = list(vol.coords['round'].values)
@@ -61,6 +62,7 @@ def test_register(vol):
             np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
 
 
+@pytest.mark.smoke
 def test_register_smooth(vol):
     """Test smoothing factor."""
     vol = vol.chunk({'x': 25, 'y': 25})
@@ -82,6 +84,7 @@ def test_register_smooth(vol):
     np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
 
 
+@pytest.mark.smoke
 def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
     expected = [

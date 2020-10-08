@@ -1,9 +1,11 @@
 """Tests for segmentation_utils.py."""
 import dask.array as da
 import numpy as np
-from . import segmentation_utils
+import pytest
+from starmap import segmentation_utils
 
 
+@pytest.mark.smoke
 def test_remove_oob_and_offset():
     """Verify objects near borders are removed, but not in center region."""
     data = np.zeros((5, 5), dtype=np.int64)
@@ -19,6 +21,7 @@ def test_remove_oob_and_offset():
     np.testing.assert_array_equal(data, expected)
 
 
+@pytest.mark.smoke
 def test_merge_segments():
     # Original image would have 2 chunks of size 4x4.  This data is the result of adding
     # a boundary of size depth around each each.

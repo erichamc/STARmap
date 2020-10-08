@@ -1,14 +1,16 @@
 """Tests for the terastitcher_xml.py module."""
 import os
 from pathlib import Path
+import pytest
 
 import numpy as np
 
-from . import terastitcher_xml
+from starmap import terastitcher_xml
 
 TEST_DATA_DIR = Path(__file__).resolve().parent / 'testdata'
 
 
+@pytest.mark.smoke
 def test_extract_coords():
     xml = """<TeraStitcher volume_format="TiledXY|3Dseries" input_plugin="tiff3D">
     <ref_sys ref1="-2" ref2="1" ref3="3" />
@@ -20,6 +22,7 @@ def test_extract_coords():
     assert vxl_dims == [-0.3, 0.3, 1.96]
 
 
+@pytest.mark.smoke
 def test_extract_layout():
     """Basic test that extract layout correctly re-arranges the layout on an example xml file."""
     data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
@@ -32,6 +35,7 @@ def test_extract_layout():
     assert (actual == expected).all()
 
 
+@pytest.mark.smoke
 def test_extract_spacing():
     data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
     origin, displacement = terastitcher_xml.extract_spacing(data)

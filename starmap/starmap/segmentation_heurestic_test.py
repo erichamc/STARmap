@@ -3,7 +3,7 @@ import numpy as np
 from skimage import filters
 import pytest
 
-from . import segmentation_heurestic
+from starmap import segmentation_heurestic
 
 TEST_IMAGE_SIZE = 16
 
@@ -37,6 +37,7 @@ HEURESTIC_TESTS = [
 ]
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize(HEURESTIC_TEST_PARAMS, HEURESTIC_TESTS)
 def test_segment_heurestic(image, touching, max_method, metric, expected1, expected2):
     """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""

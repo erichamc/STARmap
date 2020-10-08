@@ -59,6 +59,7 @@ def fixture_img(orig, psf):
     return wrap_xr(img, IMG_COORDS)
 
 
+@pytest.mark.smoke
 @pytest.mark.gpu
 def test_preprocess_chunk(orig, psf, img):
     """Verify the processing of one single chunk of the dataset."""
@@ -73,6 +74,7 @@ def test_preprocess_chunk(orig, psf, img):
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
+@pytest.mark.smoke
 @pytest.mark.gpu
 def test_preprocess_chunk_subtract(orig, psf, img):
     """Verify the tophat transform removes background."""
@@ -83,6 +85,7 @@ def test_preprocess_chunk_subtract(orig, psf, img):
     np.testing.assert_allclose(actual, orig[0:1, 0:1], atol=2)
 
 
+@pytest.mark.smoke
 @pytest.mark.gpu
 def test_preprocess_chunk_tophat(orig, psf, img):
     """Verify the tophat transform removes background."""

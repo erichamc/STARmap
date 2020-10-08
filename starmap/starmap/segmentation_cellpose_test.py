@@ -8,7 +8,7 @@ import pytest
 import tifffile
 import xarray as xr
 
-from . import segmentation_cellpose
+from starmap import segmentation_cellpose
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 

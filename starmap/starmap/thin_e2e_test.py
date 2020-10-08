@@ -2,6 +2,7 @@
 import pathlib
 
 import xarray as xr
+import pytest
 
 from starmap import featurization
 from starmap import normalization as normalization_lib
@@ -11,6 +12,7 @@ from starmap import registration_dots
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 
+@pytest.mark.smoke
 def test_thin_e2e():
     data_stitch = xr.open_zarr(str(TESTDATA / 'thin_chunk'))['image']
     data_stitch = data_stitch.chunk({'z': -1, 'y': -1, 'x': -1})

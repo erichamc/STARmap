@@ -1,7 +1,7 @@
 import dask.array as da
 import numpy as np
 
-from . import dask_image_histogram_matching as histogram_matching
+from starmap import dask_image_histogram_matching as histogram_matching
 exposure = histogram_matching
 from skimage import data
 
@@ -11,6 +11,7 @@ from skimage._shared.testing import assert_array_almost_equal, \
 import pytest
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize(
     'array, template, expected_array',
     [(da.arange(10, dtype=np.int16, chunks=5), da.arange(100, dtype=np.int16, chunks=10), da.arange(9, 100, 10)),
@@ -25,9 +26,10 @@ def test_match_array_values(array, template, expected_array):
 
 class TestMatchHistogram:
 
-    image_rgb = da.from_array(data.chelsea(), chunks=128)
-    template_rgb = da.from_array(data.astronaut(), chunks=128)
+    image_rgb = da.from_array(data.chelsea()[100:200, 150:250], chunks=50)
+    template_rgb = da.from_array(data.astronaut()[200:300, 200:300], chunks=50)
 
+    @pytest.mark.smoke
     @pytest.mark.parametrize('image, reference, multichannel', [(image_rgb, template_rgb, True),
                                                                 (image_rgb[:, :, 0], template_rgb[:, :, 0], False)])
     def test_match_histograms(self, image, reference, multichannel):
@@ -49,6 +51,7 @@ class TestMatchHistogram:
                 closest_id = (np.abs(reference_values - matched_value)).argmin()
                 assert_almost_equal(matched_quantiles[i], reference_quantiles[closest_id], decimal=1)
 
+    @pytest.mark.smoke
     @pytest.mark.parametrize('image, reference', [(image_rgb, template_rgb[:, :, :2]),
                                                   (image_rgb[:, :, :2], template_rgb)])
     def test_raises_value_error_on_channels_mismatch(self, image, reference):

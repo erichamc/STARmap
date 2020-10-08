@@ -7,6 +7,7 @@ from scipy import ndimage
 import xarray as xr
 import tifffile
 from trackpy import artificial
+import pytest
 
 from starmap import detection
 from starmap import registration_lib
@@ -53,6 +54,7 @@ def vol_fixture(raw_img):
     return data.chunk({'x': 25, 'y': 25})
 
 
+@pytest.mark.smoke
 def test_register(vol):
     round_base = 0
     stain_base = 'stain0'
@@ -85,6 +87,7 @@ def test_register(vol):
 #     xr.testing.assert_allclose(actual, expected, atol=1e-7)
 
 
+@pytest.mark.smoke
 @pytest.mark.bigdata
 @pytest.mark.parametrize('upsample_factor,expected_shift', [
     (1, (-3, 22, -13)),
@@ -93,9 +96,7 @@ def test_register(vol):
 ])
 def test_calculate_shifts_chunk(benchmark, upsample_factor, expected_shift):
     chunk_base = tifffile.imread(TESTDATA_BIG / 'cells.tiff')
-    shift = (3.19, -22.42, 13.32)
-    chunk = ndimage.fourier_shift(np.fft.fftn(chunk_base), shift)
-    chunk = np.fft.ifftn(chunk)
+    chunk = tifffile.imread(TESTDATA_BIG / 'cells_shifted.tiff')  # shift = (3.19, -22.42, 13.32)
 
     actual = benchmark(registration_lib.calculate_shifts_chunk, chunk_base, chunk, upsample_factor)
     expected = np.array(expected_shift).reshape((1, 1, 1, 3))
@@ -105,6 +106,7 @@ def test_calculate_shifts_chunk(benchmark, upsample_factor, expected_shift):
     np.testing.assert_allclose(actual[..., 4], 0, atol=1e-3)  # diffphase
 
 
+@pytest.mark.smoke
 @pytest.mark.bigdata
 @pytest.mark.parametrize('order', [1])
 def test_apply_shift_chunk(benchmark, order):

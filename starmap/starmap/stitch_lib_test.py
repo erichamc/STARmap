@@ -21,6 +21,7 @@ TESTDATA_BIG = TESTDIR / 'testdata.big' / 'stitch_lib_test'
 METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301), shape=(5, 48, 48), num_channels=2, dtype='<u2', fov_len=2)
 
 
+@pytest.mark.smoke
 def test_single_fov(tmp_path):
     """Test "stitch" of a single_fov."""
     task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
@@ -42,6 +43,7 @@ def test_single_fov(tmp_path):
     np.testing.assert_array_equal(actual.data, expected)
 
 
+@pytest.mark.smoke
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
@@ -61,7 +63,7 @@ def test_adjacent(tmp_path):
     np.testing.assert_array_equal(actual.data, expected)
 
 
-@pytest.mark.bigdata
+@pytest.mark.smoke
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
