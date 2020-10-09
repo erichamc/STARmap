@@ -1,10 +1,11 @@
 jupyterhub:
   proxy:
     secretToken: UNSET1
-  #    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
-  #    traefik:
-  #      image:
-  #        tag: v2.3
+    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
+    # Still need to bounch autohttps after cluster comes up.
+    traefik:
+      image:
+        tag: v2.3
   hub:
     services:
       dask-gateway:

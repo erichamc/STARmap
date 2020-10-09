@@ -80,6 +80,16 @@ helm upgrade \
     --set dask-gateway.gateway.auth.jupyterhub.apiToken="${DASKHUB_TOKEN}"
 
 echo
+echo '***********************************************************************************'
+echo '***********************************************************************************'
+echo '** If https is not working, check logs in traefik container of autohttps pod.    **'
+echo '** If the ACME challenge is not working, delete the autohttps pod and wait for   **'
+echo '** to restart.                                                                   **'
+echo '***********************************************************************************'
+echo '***********************************************************************************'
+echo
+
+echo
 echo 'Installing/Updating frontend'
 echo
 kubectl apply -f frontend.yml
