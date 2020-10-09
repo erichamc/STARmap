@@ -1,0 +1,15 @@
+# Override values for the test deployment.
+# Secrets which are UNSET need to be given on the command-line.
+jupyterhub:
+  auth:
+    type: dummy
+    password: UNSET
+    whitelist:
+      users:
+        - croat
+        - deissero
+        - richman
+    admin:
+      users:
+        - croat
+        - richman

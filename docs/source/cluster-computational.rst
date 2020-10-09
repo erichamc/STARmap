@@ -68,9 +68,11 @@ Finally, to deploy the applications themselves, use the following command.  This
 and Dask Gateway deployments.  This command can also be re-run should any configuration updates be
 needed in the yaml files within the cluster subdirectory.
 
-**IMPORTANT**: The cluster is not yet fully functional, as various IP addresses for the
+**IMPORTANT**: The cluster will not yet be fully functional, as some IP addresses for the
 JupyterHub and Dask Gateway need to be bootstrapped and the apps redeployed.
 
 .. code-block:: bash
 
-    ./k8s_apps.sh
+    ./k8s_apps.sh --mode prod
+
+.. _GKE Dashboard: https://console.cloud.google.com/kubernetes/list

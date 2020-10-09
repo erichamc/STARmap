@@ -15,9 +15,7 @@ Configure helm to access the necessary repositories:
 
 .. code-block:: bash
 
-    helm repo add jupyterhub https://jupyterhub.github.io/helm-chart/
-    helm repo add dask-gateway https://dask.org/dask-gateway-helm-repo/
-    # helm repo add dask https://helm.dask.org/
+    helm repo add dask https://helm.dask.org/
     helm repo update
 
 

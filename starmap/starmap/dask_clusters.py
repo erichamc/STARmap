@@ -34,8 +34,7 @@ def create_cluster(num_workers, kind=None, worker_options=None, worker_frac=None
                                    (kind, list(cluster_options.keys())))
         worker_options = cluster_options[kind]
 
-    gateway_address = os.environ['STARMAP_DASK_GATEWAY']
-    gateway = dask_gateway.Gateway(gateway_address)
+    gateway = dask_gateway.Gateway()
     options = gateway.cluster_options()
 
     for key, value in worker_options.items():
@@ -64,13 +63,11 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
 
 
 class ClusterManager:
-    def __init__(self, gateway_address=None, models=None):
-        if gateway_address is None:
-            gateway_address = os.environ['STARMAP_DASK_GATEWAY']
+    def __init__(self, models=None):
         if models is None:
             models = shared_models.get_models()
         self.models = models
-        self.gateway = dask_gateway.Gateway(gateway_address)
+        self.gateway = dask_gateway.Gateway()
 
     def list_clusters(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}

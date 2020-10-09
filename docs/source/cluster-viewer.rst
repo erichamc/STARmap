@@ -41,3 +41,5 @@ The next step is to install the cluster configuration and deploy the downsamplin
 .. code-block:: bash
 
     ./k8s.sh
+
+.. _GKE Dashboard: https://console.cloud.google.com/kubernetes/list

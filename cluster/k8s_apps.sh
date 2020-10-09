@@ -56,33 +56,27 @@ fi
 
 echo
 echo 'Accessing Cloud Secrets'
-TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
+JHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
+DASKHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
 CLIENT="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
 SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 
-
 echo
-echo 'Installing Dask Cluster (error about "overwrite table with non table" is OK)'
-echo
-helm upgrade \
-    --namespace dask-gateway \
-    --install dask-gateway dask-gateway/dask-gateway \
-    --version 0.8.0 \
-    --values dask_gateway.yml
-
-echo
-echo 'Installing JupyterHub'
+echo 'Installing DaskHub'
 echo
 helm upgrade \
-    --namespace jupyterhub \
-    --install jupyterhub jupyterhub/jupyterhub \
-    --version 0.9.0 \
-    --values jupyterhub.yml \
-    --values jupyterhub_${MODE}.yml \
-    --set proxy.secretToken="${TOKEN}" \
-    --set auth.github.clientId="${CLIENT}" \
-    --set auth.github.clientSecret="${SECRET}" \
-    --set auth.dummy.password="${PASSWORD}"
+    --wait \
+    --namespace dhub \
+    --version 4.5.1 \
+    --install dhub dask/daskhub \
+    --values=daskhub.yml \
+    --values=daskhub_${MODE}.yml \
+    --set jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \
+    --set jupyterhub.hub.services.dask-gateway.apiToken="${DASKHUB_TOKEN}" \
+    --set jupyterhub.auth.github.clientId="${CLIENT}" \
+    --set jupyterhub.auth.github.clientSecret="${SECRET}" \
+    --set jupyterhub.auth.dummy.password="${PASSWORD}" \
+    --set dask-gateway.gateway.auth.jupyterhub.apiToken="${DASKHUB_TOKEN}"
 
 echo
 echo 'Installing frontend'
