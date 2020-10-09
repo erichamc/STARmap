@@ -1,3 +1,15 @@
+# In order to use "runtime: nvidia", the following is needed:
+#
+# $ cat /etc/docker/daemon.json
+# {
+#   "runtimes": {
+#       "nvidia": {
+#           "path": "nvidia-container-runtime",
+#           "runtimeArgs": []
+#       }
+#   }
+# }
+
 version: "3.7"
 
 services:
@@ -29,9 +41,7 @@ services:
     volumes:
       - ${DATA_DIR:-/tmp}/processed:/data/processed
       - ${DATA_DIR:-/tmp}/viz:/data/viz
-    device_requests:
-      - capabilities:
-          - "gpu"
+    runtime: nvidia
     depends_on:
       - datajoint_db
       - sqs
@@ -60,9 +70,7 @@ services:
     volumes:
       - ${DATA_DIR:-/tmp}/processed:/data/processed
       - ${DATA_DIR:-/tmp}/viz:/data/viz
-    device_requests:
-      - capabilities:
-          - "gpu"
+    runtime: nvidia
     depends_on:
       - datajoint_db
       - sqs

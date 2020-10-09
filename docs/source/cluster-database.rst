@@ -56,6 +56,7 @@ following command.
 
     cd starmap
     pipenv shell
+    pipenv install # Only needs to be done the first time.
     python starmap/db_create.py --schema=[pipeline-schema]
 
 

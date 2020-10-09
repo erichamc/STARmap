@@ -18,6 +18,7 @@ them, go to that directory and enable its environment with the following:
 
     cd cluster
     pipenv shell
+    pipenv install # Only needs to be done the first time.
 
 
 GKE Cluster

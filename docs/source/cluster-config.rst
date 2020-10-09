@@ -1,15 +1,16 @@
+========================
 First Time Configuration
 ========================
 
 Install
 -------
 
-- Python_ v3.7
-- Pipenv_
-- `Google Cloud SDK`_
-- Docker_
-- `Docker Compose`_ (needs development version)
-- Helm_ v3
+- `Python`_ v3.8
+- `Pipenv`_ 2020.8.13
+- `Google Cloud SDK`_ v300 (newer versions of SDK my not work properly with docker-compose)
+- `Docker`_ v19
+- `Docker Compose`_ v1.27
+- `Helm`_ v3
 
 Configure helm to access the necessary repositories:
 
@@ -18,7 +19,21 @@ Configure helm to access the necessary repositories:
     helm repo add dask https://helm.dask.org/
     helm repo update
 
+There is ongoing work to have docker play well with GPUs.  At the present time,
+the following is needed to launch the StarMap workers or notebook locally and use
+your computer's GPU:
 
+.. code-block:: base
+
+$ cat /etc/docker/daemon.json
+{
+  "runtimes": {
+     "nvidia": {
+         "path": "nvidia-container-runtime",
+          "runtimeArgs": []
+      }
+  }
+}
 
 Create AWS SQS Queue
 --------------------

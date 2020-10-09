@@ -5,7 +5,7 @@ Development
 Environment
 ===========
 
-Code is written in python_ (v3.7) and uses pipenv_ to manage dependencies and
+Code is written in python_ (v3.8) and uses pipenv_ to manage dependencies and
 virtual environments.
 
 Other than the ``starmap`` directory, any directory containing a ``Pipfile``
@@ -17,6 +17,8 @@ for a given directory:
     cd [directory]
     pipenv install --dev  # --dev optional if you want extra development pacakges
     pipenv shell  # Starts a new shell in the virtual environment.
+    pipenv install # Only needs to be done the first time.
+
 
 Updating starmap dependencies
 =================================

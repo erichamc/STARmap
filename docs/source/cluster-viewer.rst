@@ -14,6 +14,8 @@ them, go to that directory and enable its environment with the following:
 
     cd downsample
     pipenv shell
+    pipenv install # Only needs to be done the first time.
+
 
 The first step in creating a cluster is to start a Google Kubernetes Engine cluster, which
 create pools of machines that can be used the various pieces of software.  Note that this does not
