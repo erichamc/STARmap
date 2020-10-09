@@ -66,6 +66,16 @@ spec:
                 secretKeyRef:
                   name: frontend-secrets
                   key: STARMAP_VIEWER
+            - name: FRONTEND_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: FRONTEND_CLIENT_ID
+            - name: FRONTEND_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: FRONTEND_CLIENT_SECRET
 ---
 apiVersion: v1
 kind: Service
@@ -74,7 +84,7 @@ metadata:
   namespace: frontend
 spec:
   type: LoadBalancer
-  #  loadBalancerIP: 34.70.1.82
+  loadBalancerIP: 34.70.1.82
   selector:
     app: frontend
   ports:

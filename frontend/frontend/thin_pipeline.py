@@ -5,9 +5,9 @@ import datajoint as dj
 from flask import Blueprint, Markup, render_template
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 
-from frontend import shared_forms
-from frontend import shared_pipeline
-from frontend import thin_forms
+import shared_forms
+import shared_pipeline
+import thin_forms
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 

@@ -11,7 +11,7 @@ from flask import flash, jsonify, render_template, request
 import stringcase
 from wtforms import SelectField
 
-from frontend import shared_forms
+import shared_forms
 
 logger = logging.getLogger(__name__)
 

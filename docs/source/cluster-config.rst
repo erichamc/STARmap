@@ -80,15 +80,15 @@ For ease of use, and not to have config spread in many locations, even non-sensi
 is stored in the Secrets Manager.
 
 Secrets can be updated by creating new versions, which is what the commands below show. Substitute the real
-secrets into the `echo` commands. **If this is the first time** creating a secret substitute
-``create --replication-policy=automatic`` for ``versions add``.
+secrets into the `echo` commands. **If this is not the first time** creating a secret substitute
+``versions add`` for ``create --replication-policy=automatic``.
 
 Cluster Production Credentials
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-    gcloud secrets versions add starmap-prod-key --data-file=/PATH/TO/KEY.json
+    gcloud secrets create --replication-policy=automatic starmap-prod-key --data-file=/PATH/TO/KEY.json
 
 
 
@@ -97,7 +97,7 @@ Frontend security
 
 .. code-block:: bash
 
-    echo -n "$(openssl rand -hex 32)" | gcloud secrets versions add frontend-secret-key --data-file=-
+    echo -n "$(openssl rand -hex 32)" | gcloud secrets create --replication-policy=automatic frontend-secret-key --data-file=-
 
 
 JupyterHub security
@@ -105,28 +105,39 @@ JupyterHub security
 
 .. code-block:: bash
 
-    echo -n "$(openssl rand -hex 32)" | gcloud secrets versions add jhub-token --data-file=-
+    echo -n "$(openssl rand -hex 32)" | gcloud secrets create --replication-policy=automatic jhub-token --data-file=-
 
 
-JupyterHub Signin
-~~~~~~~~~~~~~~~~~
+Sign-in
+~~~~~~~
 
-For sign-in to the JupyterHub cluster via OAuth (e.g. Stanford sign-in), a client id and client secret are needed, similar
-to the `ZeroToJupyterHub Google Auth example`_.  In addition, a domain name is required so that a
-an appropriate value for the ``auth.google.callbackUrl`` of ``cluster/jupyterhub.yml``.
+Sign-in is done separately for the frontend and for the JupyterHub (TODO: unify logins!).
+For sign-in to the JupyterHub cluster and StarMap frontend via OAuth, a client id and client secret are needed - see
+`ZeroToJupyterHub Authentication`_.   If the OAuth provider allows multiple redirect urls (like Google),
+the same credentials can be used on the frontend and jhub.  If only a single redirect url is allowed (like GitHub),
+and two different sets of credentials are needed.  The callback paths on your hostname are:
+
+- JupterHub: ``/hub/oauth_callback``
+- Frontend: ``/login/github/authorized`` (GitHub) and ``/login/google/authorized`` (Google)
+
+The allowed user names need to be setup in the ``cluster/jupterhub_prod.yml`` and ``frontent/main.py`` configuration.
+
 
 .. code-block:: bash
 
-    echo -n "[GOOGLE_CLIENT_ID]" | gcloud secrets versions add google-client-id --data-file=-
-    echo -n "[GOOGLE_CLIENT_SECRET]" | gcloud secrets versions add google-client-secret --data-file=-
+    echo -n "[JHUB_CLIENT_ID]" | gcloud secrets create --replication-policy=automatic jhub-client-id --data-file=-
+    echo -n "[JHUB_CLIENT_SECRET]" | gcloud secrets create --replication-policy=automatic jhub-client-secret --data-file=-
+
+    echo -n "[FRONTEND_CLIENT_ID]" | gcloud secrets create --replication-policy=automatic frontend-client-id --data-file=-
+    echo -n "[FRONTEND_CLIENT_SECRET]" | gcloud secrets create --replication-policy=automatic frontend-client-secret --data-file=-
 
 AWS SQS Queue
 ~~~~~~~~~~~~~
 
 .. code-block:: bash
 
-    echo -n "[AWS_ACCESS_KEY_ID]" | gcloud secrets versions add aws-access-key-id --data-file=-
-    echo -n "[AWS_SECRET_ACCESS_KEY]" | gcloud secrets versions add aws-secret-access-key --data-file=-
+    echo -n "[AWS_ACCESS_KEY_ID]" | gcloud secrets create --replication-policy=automatic aws-access-key-id --data-file=-
+    echo -n "[AWS_SECRET_ACCESS_KEY]" | gcloud secrets create --replication-policy=automatic aws-secret-access-key --data-file=-
 
 
 .. _Python: https://www.python.org/
@@ -135,4 +146,4 @@ AWS SQS Queue
 .. _Docker: https://www.docker.com/
 .. _Docker Compose: https://docs.docker.com/compose/
 .. _Helm: https://helm.sh/
-.. _ZeroToJupyterHub Google Auth example: https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/authentication.html#full-example-of-google-oauth2
+.. _ZeroToJupyterHub Authentication: https://zero-to-jupyterhub.readthedocs.io/en/latest/administrator/authentication.html

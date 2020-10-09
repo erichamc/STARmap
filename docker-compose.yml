@@ -79,6 +79,8 @@ services:
       - STARMAP_DB_PREFIX
       - STARMAP_VIEWER=http://localhost:8181
       - SECRET_KEY
+      - FRONTEND_CLIENT_ID
+      - FRONTEND_CLIENT_SECRET
     depends_on:
       - datajoint_db
 

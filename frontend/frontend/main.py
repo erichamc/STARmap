@@ -6,12 +6,12 @@ import numpy as np
 import stringcase
 from flask import abort, Flask, redirect, request, session, url_for
 from flask_breadcrumbs import Breadcrumbs
-from flask_dance.contrib.google import make_google_blueprint, google
+from flask_dance.contrib.github import make_github_blueprint, github
 from flask_moment import Moment
 
-from frontend.index import index_bp
-from frontend.thick_pipeline import thick_bp
-from frontend.thin_pipeline import thin_bp
+from index import index_bp
+from thick_pipeline import thick_bp
+from thin_pipeline import thin_bp
 
 # For testing locally without https
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
@@ -23,48 +23,38 @@ Moment(app)
 app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY')
 app.config['MOMENT_DEFAULT_FORMAT'] = 'YYYY-MM-DD HH:mm:ss'
 
+allowed_github_users = [
+    'chrisroat',
+    'deissero',
+    'erichamc',
+    'weallen',
+]
 
-# The before_request setup needs to happen *before* the blueprint is registered below.
-@index_bp.before_request
-@thick_bp.before_request
-@thin_bp.before_request
-def check_valid_login():
-    print('hi')
-    if not google.authorized:
-        session['next_url'] = request.url
-        return redirect(url_for('google.login'))
-    resp = google.get('/oauth2/v1/userinfo')
-    if not resp.ok:
-        abort(401)
-    data = resp.json()
-    if data['hd'] != hosted_domain:
-        abort(401)
-    if data['email'].split('@')[0] not in allowed_users:
-        abort(403)
+if 'FRONTEND_CLIENT_ID' in os.environ:
+    # The before_request setup needs to happen *before* the blueprints are registered below.
+    @index_bp.before_request
+    @thick_bp.before_request
+    @thin_bp.before_request
+    def check_valid_login():
+        if not github.authorized:
+            session['next_url'] = request.url
+            return redirect(url_for('github.login'))
+        resp = github.get('/user')
+        if not resp.ok:
+            abort(401)
+        data = resp.json()
+        if data['login'] not in allowed_github_users:
+            abort(403)
 
+    github_bp = make_github_blueprint(
+        client_id=os.environ['FRONTEND_CLIENT_ID'],
+        client_secret=os.environ['FRONTEND_CLIENT_SECRET'],
+    )
+    app.register_blueprint(github_bp, url_prefix='/login')
 
 app.register_blueprint(index_bp)
 app.register_blueprint(thick_bp, url_prefix='/thick')
 app.register_blueprint(thin_bp, url_prefix='/thin')
-
-hosted_domain = 'stanford.edu'
-allowed_users = [
-    'croat',
-    'deissero',
-    'richman',
-]
-scopes = [
-    'https://www.googleapis.com/auth/userinfo.email',
-    'https://www.googleapis.com/auth/userinfo.profile',
-    'openid',
-]
-google_bp = make_google_blueprint(
-    client_id=os.environ['GOOGLE_CLIENT_ID'],
-    client_secret=os.environ['GOOGLE_CLIENT_SECRET'],
-    scope=scopes,
-    hosted_domain=hosted_domain,
-)
-app.register_blueprint(google_bp, url_prefix='/login')
 
 
 @app.template_filter('param_get')

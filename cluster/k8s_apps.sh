@@ -57,8 +57,8 @@ fi
 echo
 echo 'Accessing Cloud Secrets'
 TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
-CLIENT="$(gcloud secrets versions access 1 --secret=google-client-id)"
-SECRET="$(gcloud secrets versions access 1 --secret=google-client-secret)"
+CLIENT="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
+SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 
 
 echo
@@ -80,8 +80,8 @@ helm upgrade \
     --values jupyterhub.yml \
     --values jupyterhub_${MODE}.yml \
     --set proxy.secretToken="${TOKEN}" \
-    --set auth.google.clientId="${CLIENT}" \
-    --set auth.google.clientSecret="${SECRET}" \
+    --set auth.github.clientId="${CLIENT}" \
+    --set auth.github.clientSecret="${SECRET}" \
     --set auth.dummy.password="${PASSWORD}"
 
 echo

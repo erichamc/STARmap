@@ -21,6 +21,15 @@ build_viewer:
 push_viewer: build_viewer
 	@TAG=$(TAG) docker-compose push starmap_viewer
 
+# Env vars needed:
+#  MYSQL_ROOT_PASSWORD
+#  DJ_USER
+#  DJ_PASS
+#  SECRET_KEY
+#  DATA_DIR
+#  STARMAP_DB_PREFIX
+#  FRONTEND_CLIENT_ID (optional)
+#  FRONTEND_CLIENT_SECRET (only needed if FRONTEND_CLIENT_ID specified)
 start: build
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d starmap_notebook starmap_viewer starmap_frontend downsample
 	$(info Endpoints)
@@ -35,20 +44,10 @@ init_db:
 	@./init_db.sh
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
 
-test: export MYSQL_ROOT_PASSWORD=simple
-test: export DJ_USER=root
-test: export DJ_PASS=simple
-test: export DATA_DIR=/tmp/starmap/test
-test: export STARMAP_DB_PREFIX=test
 test: build_starmap_worker
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans
 
-test: export MYSQL_ROOT_PASSWORD=simple
-test: export DJ_USER=root
-test: export DJ_PASS=simple
-test: export DATA_DIR=/tmp/starmap/test
-test: export STARMAP_DB_PREFIX=test
 test_slow: build_starmap_worker
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose down --remove-orphans

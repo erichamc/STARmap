@@ -4,8 +4,8 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
-from frontend import shared_forms
-from frontend.form_utils import TupleField, TupleSize
+import shared_forms
+from form_utils import TupleField, TupleSize
 
 NAME_MAX_LEN = shared_forms.NAME_MAX_LEN
 PATH_MAX_LEN = shared_forms.PATH_MAX_LEN
