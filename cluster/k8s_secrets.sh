@@ -56,7 +56,7 @@ SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
 echo
 echo "Deleting secrets in Kubernetes clusters (errors are expected if they do not already exist)"
 
-kubectl delete secret --namespace=dhub starmap-prod-key hub-secrets backend-secrets
+kubectl delete secret --namespace=dhub starmap-prod-key jhub-secrets backend-secrets
 kubectl delete secret --namespace=frontend frontend-secrets
 
 echo
@@ -66,7 +66,7 @@ kubectl create secret --namespace=dhub generic starmap-prod-key \
     --from-literal=key.json="${STARMAP_PROD_KEY}"
 
 # The following variables need to be in sync with the 10-secretToEnv vars in daskhub.yml.
-kubectl create secret --namespace=dhub generic hub-secrets \
+kubectl create secret --namespace=dhub generic jhub-secrets \
     --from-literal="DJ_HOST=${DJ_HOST}" \
     --from-literal="DJ_USER=${DJ_USER}" \
     --from-literal="DJ_PASS=${DJ_PASS}" \

@@ -62,13 +62,14 @@ CLIENT="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
 SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 
 echo
-echo 'Installing DaskHub'
+echo 'Installing/Updating DaskHub'
 echo
 helm upgrade \
     --wait \
+    --install \
     --namespace dhub \
+    dhub dask/daskhub  \
     --version 4.5.1 \
-    --install dhub dask/daskhub \
     --values=daskhub.yml \
     --values=daskhub_${MODE}.yml \
     --set jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \
@@ -79,6 +80,6 @@ helm upgrade \
     --set dask-gateway.gateway.auth.jupyterhub.apiToken="${DASKHUB_TOKEN}"
 
 echo
-echo 'Installing frontend'
+echo 'Installing/Updating frontend'
 echo
-kubectl create -f frontend.yml
+kubectl apply -f frontend.yml

@@ -1,10 +1,10 @@
 jupyterhub:
   proxy:
     secretToken: UNSET1
-    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
-    traefik:
-      image:
-        tag: v2.3
+  #    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
+  #    traefik:
+  #      image:
+  #        tag: v2.3
   hub:
     services:
       dask-gateway:
@@ -12,7 +12,7 @@ jupyterhub:
     extraConfig:
       # The following config sets environmental variables from a K8s secret.
       # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103
-      # The following vars need to be in the hub-secrets secret in secrets.sh
+      # The following vars need to be in the jhub-secrets secret in secrets.sh
       10-secretToEnv: |
         from kubernetes import client
         def modify_pod_hook(spawner, pod):
@@ -26,7 +26,7 @@ jupyterhub:
                         name=var,
                         value_from=client.V1EnvVarSource(
                             secret_key_ref=client.V1SecretKeySelector(
-                                name='hub-secrets',
+                                name='jhub-secrets',
                                 key=var,
                             )
                         )
@@ -72,7 +72,6 @@ jupyterhub:
         - name: google-cloud-key
           mountPath: /var/secrets/google
     extraEnv:
-      DASK_GATEWAY__CLUSTER__OPTIONS__IMAGE: "{JUPYTER_IMAGE_SPEC}"
       GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
     lifecycleHooks:
       postStart:

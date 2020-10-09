@@ -6,10 +6,11 @@ jupyterhub:
     password: UNSET
     whitelist:
       users:
-        - croat
+        - chrisroat
         - deissero
-        - richman
+        - erichamc
+        - weallen
     admin:
       users:
-        - croat
-        - richman
+        - chrisroat
+        - erichamc
