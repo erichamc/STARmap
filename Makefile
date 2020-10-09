@@ -63,7 +63,7 @@ restart:
 	@make -s start
 
 push: build
-	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_viewer starmap_frontend
+	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_viewer starmap_frontend dask_gpu_worker dask_gpu_notebook
 
 clean:
 	@docker system prune --volumes --force
