@@ -45,7 +45,7 @@ services:
     environment:
       - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-NOTSET}
       - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-NOTSET}
-      - JHUB_PASS
+      - JHUB_PASS=argon2:$$argon2id$$v=19$$m=10240,t=10,p=8$$mvuSUDf2QH8h/GZpchx+NQ$$3IDWRA3mnTi9Ii9kvMtVHA
       - DJ_HOST=datajoint_db
       - DJ_USER
       - DJ_PASS
@@ -56,7 +56,7 @@ services:
       - SQS_QUEUE=default
       - SQS_ENDPOINT_URL=http://sqs:9324
     ports:
-      - 8888:8888
+      - 8282:8888
     volumes:
       - ${DATA_DIR:-/tmp}/processed:/data/processed
       - ${DATA_DIR:-/tmp}/viz:/data/viz

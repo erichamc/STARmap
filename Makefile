@@ -24,9 +24,9 @@ push_viewer: build_viewer
 start: build
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose up -d starmap_notebook starmap_viewer starmap_frontend downsample
 	$(info Endpoints)
-	$(info notebook: http://127.0.0.1:8888)
 	$(info frontend: http://127.0.0.1:8080)
 	$(info nglancer: http://127.0.0.1:8181)
+	$(info notebook: http://127.0.0.1:8282)
 	$(info sqsqueue: http://127.0.0.1:9325)
 	$(info database: http://127.0.0.1:3307)
 	$(info )
@@ -38,9 +38,7 @@ init_db:
 test: export MYSQL_ROOT_PASSWORD=simple
 test: export DJ_USER=root
 test: export DJ_PASS=simple
-test: export JHUB_PASS=test
-test: export SECRET_KEY=test
-test: export DATA_DIR=/tmp/testdata
+test: export DATA_DIR=/tmp/starmap/test
 test: export STARMAP_DB_PREFIX=test
 test: build_starmap_worker
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
@@ -49,9 +47,7 @@ test: build_starmap_worker
 test: export MYSQL_ROOT_PASSWORD=simple
 test: export DJ_USER=root
 test: export DJ_PASS=simple
-test: export JHUB_PASS=test
-test: export SECRET_KEY=test
-test: export DATA_DIR=/tmp/testdata
+test: export DATA_DIR=/tmp/starmap/test
 test: export STARMAP_DB_PREFIX=test
 test_slow: build_starmap_worker
 	@COMPOSE_API_VERSION=auto TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
@@ -59,6 +55,9 @@ test_slow: build_starmap_worker
 
 stop:
 	@TAG=$(TAG) docker-compose stop
+
+down:
+	@TAG=$(TAG) docker-compose down
 
 restart:
 	@make -s stop
