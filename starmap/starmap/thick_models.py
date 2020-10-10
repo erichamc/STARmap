@@ -680,6 +680,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 params = (ThickModels.CellExpandParams & key).fetch1()
                 del params['cell_expand_params_name']
+
                 params['footprint'] = utils.ellipsoid(*params['footprint'])
 
                 data_seg = storage.read_array(segment_path)
@@ -708,6 +709,36 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import pipeline_utils
                 key['segment_viz_link'] = pipeline_utils.thick_segment_viz_link(ThickModels, key)
+                self.insert1(key)
+
+        @schema
+        class ConvexHull(dj.Computed, ThickModelMixin):
+            definition = """
+            -> CellExpand
+            ---
+            convex_hull_path: varchar(2000)
+            convex_hull_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                from starmap import convex_hull
+
+                # The depth used in this step is the depth used in segmentation, plus a little
+                # extra from the cell expansion.
+                depth_seg = (ThickModels.CellSegmentParams & key).fetch1('depth')
+                fp_ex, iters_ex = (ThickModels.CellExpandParams & key).fetch1('footprint', 'iterations')
+                depth = tuple(iters_ex * f + d for f, d in zip(fp_ex, depth_seg))
+
+                cell_expand_path = (ThickModels.CellExpand & key).fetch1('cell_expand_path')
+                convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
+                key['convex_hull_path'] = convex_hull_path
+
+                cell_expand = storage.read_array(cell_expand_path)
+                cell_expand = cell_expand.squeeze(['round', 'channel'])
+
+                df_convex_hull = convex_hull.find_hulls(cell_expand, depth)
+                tasks = storage.write_df(df_convex_hull, convex_hull_path)
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema

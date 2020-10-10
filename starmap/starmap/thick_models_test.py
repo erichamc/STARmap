@@ -94,7 +94,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
              augment=0,
              tile=0,
              cellprob_threshold=0))
-    models.CellExpandParams.insert1(dict(cell_expand_params_name='311-3', footprint=(3, 1, 1), iterations=3))
+    models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none', analyze_levels=[150, 200]))
 
     # Insert a set of desired processing parameters for this acquisition.
@@ -106,7 +106,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
         'register_params_name': 'r0-DAPI-up1-d4',
         'nucleus_segment_params_name': 'cellpose-50',
         'cell_segment_params_name': 'cellpose-50',
-        'cell_expand_params_name': '311-3',
+        'cell_expand_params_name': '133-3',
         'analyze_params_name': 'none',
     }
     models.Specification.insert1(params)
@@ -151,21 +151,6 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     models.Register.populate()
     models.RegisterRound.populate()
     testqueue.check_and_purge(2)
-    models.RegisterDone.populate()
-    models.RegisterVizLink.populate()
-
-    models.NucleusSegment.populate()
-    testqueue.check_and_purge(1)
-
-    models.CellSegment.populate()
-    testqueue.check_and_purge(1)
-
-    models.CellExpand.populate()
-    testqueue.check_and_purge(1)
-
-    models.SegmentVizLink.populate()
-
-    models.Analyze.populate()
 
     register_paths = (models.RegisterRound & params).fetch('register_round_path', order_by='acquisition_round')
     reg_arr = storage.read_rounds(register_paths)
@@ -175,16 +160,23 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     shifts_arr = storage.read_rounds(shifts_paths[1:])  # First round has no shifts
     assert shifts_arr.shape == (9, 1, 1, 1, 5)
 
+    models.RegisterDone.populate()
+
+    assert len(models.RegisterDone & params) == 1
+
+    models.RegisterVizLink.populate()
+
     # pylint: disable=no-member
     for rnd in [0, 1]:
         reg_viz_path = (models.RegisterRound & params & {'acquisition_round': rnd}).fetch1('register_round_viz_path')
         reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
         assert reg_viz_arr.shape == (100, 100, 40, 5), 'round %d' % rnd
 
-    assert len(models.RegisterDone & params) == 1
-
     reg_viz_link = (models.RegisterVizLink & params).fetch1('register_viz_link')
     assert reg_viz_link.startswith(VIEWER_LINK)
+
+    models.NucleusSegment.populate()
+    testqueue.check_and_purge(1)
 
     nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
                                                                              'nucleus_segment_viz_path')
@@ -193,12 +185,18 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
     assert nuc_seg_viz_arr.shape == (100, 100, 40, 1)
 
+    models.CellSegment.populate()
+    testqueue.check_and_purge(1)
+
     cell_seg_path, cell_seg_viz_path = (models.CellSegment & params).fetch1('cell_segment_path',
                                                                             'cell_segment_viz_path')
     cell_seg_arr = storage.read_array(cell_seg_path)
     assert cell_seg_arr.shape == (1, 1, 40, 100, 100)
     cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=9)
     assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
+
+    models.CellExpand.populate()
+    testqueue.check_and_purge(1)
 
     cell_expand_path, cell_expand_viz_path = (models.CellExpand & params).fetch1('cell_expand_path',
                                                                                  'cell_expand_viz_path')
@@ -207,16 +205,25 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     cell_expand_viz_arr = storage.read_cloudvolume(cell_expand_viz_path, rnd=9)
     assert cell_expand_viz_arr.shape == (100, 100, 40, 1)
 
+    models.ConvexHull.populate()
+
+    hull_path = (models.ConvexHull & params).fetch1('convex_hull_path')
+    df_hulls = storage.read_df(hull_path).compute()
+    assert df_hulls.shape == (9, 1)
+
+    models.SegmentVizLink.populate()
+
     seg_viz_link = (models.SegmentVizLink & params).fetch1('segment_viz_link')
     assert seg_viz_link.startswith(VIEWER_LINK)
 
+    models.Analyze.populate()
+
     ana_signal_path = (models.Analyze & params).fetch1('analyze_signal_path')
     df_signal = storage.read_df(ana_signal_path).compute()
+    assert df_signal.shape == (1200, 8)
 
     ana_stats_path = (models.Analyze & params).fetch1('analyze_stats_path')
     df_stats = storage.read_df(ana_stats_path).compute()
-
-    assert df_signal.shape == (1200, 8)
     assert df_stats.shape == (24, 5)
 
 
