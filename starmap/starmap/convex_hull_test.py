@@ -22,9 +22,16 @@ def test_find_hulls_2d(do_dask):
         df_actual = convex_hull.find_hulls_chunk(segments)
 
     hull = np.array([[6, 7], [2, 7], [1, 6], [1, 2], [2, 1], [6, 1], [7, 2], [7, 6]])
-    df_expected = pd.DataFrame({'convex_hull': [hull]}, index=[1])
+    df_expected = pd.DataFrame({'convex_hull': [hull]}, index=pd.Index([1], name='label'))
 
     pd.testing.assert_frame_equal(df_actual, df_expected)
+
+
+@pytest.mark.smoke
+def test_find_hulls_depth_bigger_than_chunk():
+    # This used to raise a ValueError in da.overlap until da_recunk_for_depth was used.
+    segments = da.zeros(10, np.int64, chunks=(8, 2))
+    convex_hull.find_hulls(segments, (3, 3))
 
 
 @pytest.mark.smoke
@@ -49,7 +56,7 @@ def test_find_hulls_2d_multi(do_dask):
     hull_2 = np.array([[11, 8], [7, 8], [6, 7], [6, 3], [7, 2], [11, 2], [12, 3], [12, 7]])
     hull_3 = np.array([[14, 15], [10, 15], [9, 14], [9, 10], [10, 9], [14, 9], [15, 10], [15, 14]])
     hull_4 = np.array([[1, 2], [5, 2], [5, 6], [1, 6]])
-    df_expected = pd.DataFrame({'convex_hull': [hull_2, hull_3, hull_4]}, index=[2, 3, 4])
+    df_expected = pd.DataFrame({'convex_hull': [hull_2, hull_3, hull_4]}, index=pd.Index([2, 3, 4], name='label'))
 
     pd.testing.assert_frame_equal(df_actual, df_expected, check_like=True)
 
@@ -69,6 +76,6 @@ def test_find_hulls_chunk_3d(do_dask):
 
     hull = np.array([[[3, 5, 5], [4, 5, 3], [4, 5, 7], [5, 4, 5], [5, 5, 2], [5, 5, 8], [5, 6, 5], [6, 5, 3], [6, 5, 7],
                       [7, 5, 5]]])
-    df_expected = pd.DataFrame({'convex_hull': [hull]}, index=[2])
+    df_expected = pd.DataFrame({'convex_hull': [hull]}, index=pd.Index([2], name='label'))
 
     pd.testing.assert_frame_equal(df_actual, df_expected)

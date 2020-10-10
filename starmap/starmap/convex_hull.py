@@ -8,6 +8,8 @@ from scipy import ndimage
 from scipy.spatial import qhull
 from skimage import segmentation
 
+from starmap import utils
+
 
 def find_hulls(segments, depth):
     """Find the convex hulls of each labelled region in a segmentation image.
@@ -28,6 +30,7 @@ def find_hulls(segments, depth):
         array of n-d points in the `convex_hull` column.
     """
     segments = da.asarray(segments)
+    segments = utils.da_rechunk_for_depth(segments, depth)
     overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
     chunks = overlapping.to_delayed().ravel()
 
@@ -78,11 +81,13 @@ def find_hulls_chunk(segments, depth=None, chunk_offset=None):
             if hull is not None:
                 obj_offset = np.array([o.start for o in obj]) + chunk_offset - depth
                 hull += obj_offset
-                hulls.append(hull)
+                # PyArrow output does not support 2d numpy arrays as Series elements, so flatten to a list of arrays.
+                # https://stackoverflow.com/questions/56266147/save-a-pandas-dataframe-with-a-column-with-2d-arrays-as-a-parquet-file-in-python
+                hulls.append([p for p in hull])
                 label_orig = new2orig[label_new]
                 index.append(label_orig)
 
-    return pd.DataFrame({'convex_hull': hulls}, index=index, dtype=object)
+    return pd.DataFrame({'convex_hull': hulls}, index=pd.Index(index, name='label'), dtype=object)
 
 
 def get_hull_points(pnts):
