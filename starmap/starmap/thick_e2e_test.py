@@ -7,6 +7,7 @@ import numpy as np
 import xarray as xr
 
 from starmap import analysis
+from starmap import convex_hull
 from starmap import detection
 from starmap import registration_lib
 from starmap import segmentation_cellpose
@@ -16,7 +17,7 @@ from starmap import utils
 TESTDATA = pathlib.Path(__file__).parent / 'testdata.big' / 'thick_e2e_test'
 
 
-@pytest.mark.slow  # about 2 minutes
+@pytest.mark.slow  # about 150 seconds
 @pytest.mark.gpu
 @pytest.mark.bigdata
 def test_thick_e2e():
@@ -64,6 +65,9 @@ def test_thick_e2e():
     expand_iters = 3
 
     data_cell_expand_seg = segmentation_dilation.segment_dilation(data_cell_seg, expand_fp, expand_iters)
+
+    depth_hulls = np.array(depth_seg) + expand_iters * (np.asarray((3, 1, 1)) // 2)
+    df_hulls = convex_hull.find_hulls(data_cell_expand_seg, tuple(depth_hulls))
 
     df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
 
@@ -121,11 +125,14 @@ def test_thick_e2e():
                               [[-2.4, 0.1, 0.6], [-1.9, -0.2, 4.9], [-1.4, -0.4, 9.3]]]]
 
     # The first three coordinates are the shift amounts.  There are no z_chunks.
-    shift_orig = shift_orig.sel(shift=range(3)).squeeze('z_chunk')
-    shift_smooth = shift_smooth.sel(shift=range(3)).squeeze('z_chunk')
+    shift_orig = shift_orig.sel(shift=[0, 1, 2], z_chunk=0)
+    shift_smooth = shift_smooth.sel(shift=[0, 1, 2], z_chunk=0)
 
     np.testing.assert_array_equal(shift_orig, shift_orig_expected)
     np.testing.assert_array_almost_equal(shift_smooth, shift_smooth_expected, decimal=1)
 
+    df_hulls, df_signal, df_stats = dask.compute(df_hulls, df_signal, df_stats)
+
+    assert df_hulls.shape == (14, 1)
     assert df_signal.shape == (2500, 4)
     assert df_stats.shape == (50, 5)
