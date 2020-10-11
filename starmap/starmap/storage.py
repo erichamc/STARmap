@@ -193,7 +193,7 @@ def _write_cloud_volume_round(arr, path, layer_type, compress=None):
 
     resolution = arr.attrs['resolution']
     processing = arr.attrs['processing']
-    return to_cloudvolume(arr.data.T,
+    return to_cloudvolume(arr.T,
                           path,
                           resolution=np.flip(resolution),
                           layer_type=layer_type,
@@ -236,14 +236,20 @@ def to_cloudvolume(arr,
         else:
             raise ValueError('Unsupported layer_type for CloudVolume: %s' % layer_type)
 
+    chunk_size = tuple(c[0] for c in arr.chunks)
+
     if arr.ndim == 3:
         num_channels = 1
-        chunk_size = arr.chunksize
     elif arr.ndim == 4:
         num_channels = arr.shape[-1]
-        chunk_size = arr.chunksize[:3]
+        chunk_size = chunk_size[:3]
     else:
         raise ValueError('CloudVolume only supports 3 or 4 dimensions.  Array has %d.' % arr.ndim)
+
+    channel_names = arr['encoding'].values.tolist()
+    if len(channel_names) != num_channels:
+        raise StorageError('CloudVolume #channels (%d) does not match channel names: %s' %
+                           (num_channels, channel_names))
 
     info = cloudvolume.CloudVolume.create_new_info(num_channels,
                                                    layer_type,
@@ -253,6 +259,7 @@ def to_cloudvolume(arr,
                                                    voxel_offset,
                                                    arr.shape[:3],
                                                    chunk_size=chunk_size)
+    info['metadata'] = {'channel_names': channel_names}
 
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
@@ -262,7 +269,7 @@ def to_cloudvolume(arr,
         vol.provenance.processing.extend(processing)  # pylint: disable=no-member
     vol.provenance.processing.append({'method': 'starmap.storage.to_cloudvolume'})  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
-    return arr.store(vol, lock=False, compute=compute, return_stored=return_stored)
+    return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
 def read_cloudvolume(path, rnd, **kwargs):

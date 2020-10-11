@@ -63,9 +63,10 @@ def viewer_state(data_paths, annotations=None):
             info = json.load(info_file)
         resolution_xyz = info['scales'][0]['resolution']
         layer_type = info['type']
+        channel_names = info['metadata']['channel_names']
 
         if layer_type == 'image':
-            shader = round_details(path_stats)
+            shader = round_details(path_stats, channel_names)
             state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
         elif layer_type == 'segmentation':
             state.layers[name] = ng.SegmentationLayer(source=path_cv)
@@ -94,15 +95,15 @@ def viewer_state(data_paths, annotations=None):
     return state
 
 
-def round_details(path):
+def round_details(path_stats, channel_names):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
 
-    bins = da.from_zarr(io.join(path, 'bins.zarr')).compute(scheduler='synchronous')
-    hist = da.from_zarr(io.join(path, 'hist.zarr')).compute(scheduler='synchronous')
+    bins = da.from_zarr(io.join(path_stats, 'bins.zarr')).compute(scheduler='synchronous')
+    hist = da.from_zarr(io.join(path_stats, 'hist.zarr')).compute(scheduler='synchronous')
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
 
     def get_quantile(quantile):
@@ -120,12 +121,13 @@ def round_details(path):
     ranges = [list(r) for r in zip(range_min, range_max)]
     windows = [list(w) for w in zip(window_min, window_max)]
 
-    shader = create_shader(ranges, windows)
+    shader = create_shader(ranges, windows, channel_names)
     return shader
 
 
-def create_shader(ranges, windows):
+def create_shader(ranges, windows, names):
     assert len(ranges) == len(windows)
+    assert len(ranges) == len(names)
 
     controls = []
     calculations = ['vec3 value = vec3(0., 0., 0.);']
@@ -133,13 +135,13 @@ def create_shader(ranges, windows):
     # Only display as many channels as there are colors
     num_channels = min(len(COLORS), len(ranges))
     for chan in range(num_channels):
-        color = COLORS[chan]
+        name = names[chan]
         controls.extend([
-            f'#uicontrol int onoff{chan} slider(min=0, max=1, default=1)',
-            f'#uicontrol vec3 color{chan} color(default="{color}")',
-            f'#uicontrol invlerp norm{chan}(range={ranges[chan]}, window={windows[chan]}, channel={chan})',
+            f'#uicontrol int onoff_{name} slider(min=0, max=1, default=1)',
+            f'#uicontrol vec3 color_{name} color(default="{COLORS[chan]}")',
+            f'#uicontrol invlerp norm_{name}(range={ranges[chan]}, window={windows[chan]}, channel={chan})',
         ])
-        calculations.append(f'value += float(onoff{chan}) * color{chan} * norm{chan}();')
+        calculations.append(f'value += float(onoff_{name}) * color_{name} * norm_{name}();')
 
     controls = '\n'.join(controls)
     calculations = '\n  '.join(calculations)
