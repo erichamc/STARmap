@@ -35,7 +35,7 @@ FROM miniconda AS dask_worker
 # https://github.com/yaml/pyyaml/issues/349
 RUN conda install --yes \
     -c conda-forge \
-    python=3.8 \
+    python=3.8.6 \
     python-blosc \
     cytoolz \
     dask==2.30.0 \
