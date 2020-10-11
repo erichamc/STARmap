@@ -143,7 +143,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
             'stitch_round_solutions_path': ''
         }
         models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
-        dask.compute(storage.write_array(data_stitch[rnd], stitch_path))
+        dask.compute(storage.write_array(data_stitch.sel(round=[rnd]), stitch_path))
 
     models.StitchRoundViz.populate()
     testqueue.check_and_purge(2)
@@ -152,13 +152,37 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     models.RegisterRound.populate()
     testqueue.check_and_purge(2)
 
-    register_paths = (models.RegisterRound & params).fetch('register_round_path', order_by='acquisition_round')
-    reg_arr = storage.read_rounds(register_paths)
-    assert reg_arr.shape == (10, 5, 40, 100, 100)
+    def assert_shape(path, shape):
+        data = storage.read_array(path)
+        assert data.shape == shape
 
-    shifts_paths = (models.RegisterRound & params).fetch('register_round_shifts_path', order_by='acquisition_round')
-    shifts_arr = storage.read_rounds(shifts_paths[1:])  # First round has no shifts
-    assert shifts_arr.shape == (9, 1, 1, 1, 5)
+    def assert_shape_cv(path, rnd, shape):
+        data = storage.read_cloudvolume(path, rnd)
+        assert data.shape == shape
+
+    for rnd in range(10):
+        query = models.RegisterRound & params & {'acquisition_round': rnd}
+        paths = [
+            'register_round_shifts_path', 'register_round_shifts_smooth_path', 'register_round_path',
+            'register_round_viz_path', 'register_round_z_path', 'register_round_viz_z_path'
+        ]
+        shifts_path, shifts_smooth_path, reg_path, viz_path, reg_z_path, viz_z_path = query.fetch1(*paths)
+
+        assert_shape(reg_path, (1, 5, 40, 100, 100))
+        assert_shape_cv(viz_path, rnd, (100, 100, 40, 5))
+
+        assert_shape(reg_z_path, (1, 5, 1, 100, 100))
+        assert_shape_cv(viz_z_path, rnd, (100, 100, 1, 5))
+
+        # First round has no shifts
+        if rnd == 0:
+            assert shifts_path == ''
+            assert shifts_smooth_path == ''
+        else:
+            # round, z_chunk, y_chunk, x_chunk, shifts
+            # shifts = (3 dims + error + phase)
+            assert_shape(shifts_path, (1, 1, 1, 1, 5))
+            assert_shape(shifts_smooth_path, (1, 1, 1, 1, 5))
 
     models.RegisterDone.populate()
 
@@ -166,44 +190,40 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
 
     models.RegisterVizLink.populate()
 
-    # pylint: disable=no-member
-    for rnd in [0, 1]:
-        reg_viz_path = (models.RegisterRound & params & {'acquisition_round': rnd}).fetch1('register_round_viz_path')
-        reg_viz_arr = storage.read_cloudvolume(reg_viz_path, rnd)
-        assert reg_viz_arr.shape == (100, 100, 40, 5), 'round %d' % rnd
-
     reg_viz_link = (models.RegisterVizLink & params).fetch1('register_viz_link')
     assert reg_viz_link.startswith(VIEWER_LINK)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
 
-    nuc_seg_path, nuc_seg_viz_path = (models.NucleusSegment & params).fetch1('nucleus_segment_path',
-                                                                             'nucleus_segment_viz_path')
-    nuc_seg_arr = storage.read_array(nuc_seg_path)
-    assert nuc_seg_arr.shape == (1, 1, 40, 100, 100)
-    nuc_seg_viz_arr = storage.read_cloudvolume(nuc_seg_viz_path, rnd=0)
-    assert nuc_seg_viz_arr.shape == (100, 100, 40, 1)
+    nuc_seg_path, nuc_seg_viz_path, nuc_seg_z_path, nuc_seg_viz_z_path = (models.NucleusSegment & params).fetch1(
+        'nucleus_segment_path', 'nucleus_segment_viz_path', 'nucleus_segment_z_path', 'nucleus_segment_viz_z_path')
+
+    assert_shape(nuc_seg_path, (1, 1, 40, 100, 100))
+    assert_shape(nuc_seg_z_path, (1, 1, 1, 100, 100))
+    assert_shape_cv(nuc_seg_viz_path, 0, (100, 100, 40, 1))
+    assert_shape_cv(nuc_seg_viz_z_path, 0, (100, 100, 1, 1))
 
     models.CellSegment.populate()
     testqueue.check_and_purge(1)
 
-    cell_seg_path, cell_seg_viz_path = (models.CellSegment & params).fetch1('cell_segment_path',
-                                                                            'cell_segment_viz_path')
-    cell_seg_arr = storage.read_array(cell_seg_path)
-    assert cell_seg_arr.shape == (1, 1, 40, 100, 100)
-    cell_seg_viz_arr = storage.read_cloudvolume(cell_seg_viz_path, rnd=9)
-    assert cell_seg_viz_arr.shape == (100, 100, 40, 1)
+    cell_seg_path, cell_seg_viz_path, cell_seg_z_path, cell_seg_viz_z_path = (models.CellSegment & params).fetch1(
+        'cell_segment_path', 'cell_segment_viz_path', 'cell_segment_z_path', 'cell_segment_viz_z_path')
+    assert_shape(cell_seg_path, (1, 1, 40, 100, 100))
+    assert_shape(cell_seg_z_path, (1, 1, 1, 100, 100))
+    assert_shape_cv(cell_seg_viz_path, 9, (100, 100, 40, 1))
+    assert_shape_cv(cell_seg_viz_z_path, 9, (100, 100, 1, 1))
 
     models.CellExpand.populate()
     testqueue.check_and_purge(1)
 
-    cell_expand_path, cell_expand_viz_path = (models.CellExpand & params).fetch1('cell_expand_path',
-                                                                                 'cell_expand_viz_path')
-    cell_expand_arr = storage.read_array(cell_expand_path)
-    assert cell_expand_arr.shape == (1, 1, 40, 100, 100)
-    cell_expand_viz_arr = storage.read_cloudvolume(cell_expand_viz_path, rnd=9)
-    assert cell_expand_viz_arr.shape == (100, 100, 40, 1)
+    paths = ['cell_expand_path', 'cell_expand_viz_path', 'cell_expand_z_path', 'cell_expand_viz_z_path']
+    cell_ex_path, cell_ex_viz_path, cell_ex_z_path, cell_ex_viz_z_path = (models.CellExpand & params).fetch1(*paths)
+
+    assert_shape(cell_ex_path, (1, 1, 40, 100, 100))
+    assert_shape(cell_ex_z_path, (1, 1, 1, 100, 100))
+    assert_shape_cv(cell_ex_viz_path, 9, (100, 100, 40, 1))
+    assert_shape_cv(cell_ex_viz_z_path, 9, (100, 100, 1, 1))
 
     models.ConvexHull.populate()
 

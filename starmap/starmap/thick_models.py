@@ -402,10 +402,12 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Register
             -> StitchRound
             ---
-            register_round_path: varchar(2000)
             register_round_shifts_path: varchar(2000)
             register_round_shifts_smooth_path: varchar(2000)
+            register_round_path: varchar(2000)
             register_round_viz_path: varchar(2000)
+            register_round_z_path: varchar(2000)
+            register_round_viz_z_path: varchar(2000)
 
             register_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -415,22 +417,51 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.Register * ThickModels.StitchRound)
 
             def make(self, key):
+                reg_shifts_path = self.path('register_round_shifts_path', key, PROCESSED)
+                reg_shifts_smooth_path = self.path('register_round_shifts_smooth_path', key, PROCESSED)
+                reg_path = self.path('register_round_path', key, PROCESSED)
+                reg_z_path = self.path('register_round_z_path', key, PROCESSED)
+                viz_path = self.path('register_round_viz_path', key, PROCESSED)
+                viz_z_path = self.path('register_round_viz_z_path', key, PROCESSED)
+
+                key['register_round_shifts_path'] = reg_shifts_path
+                key['register_round_shifts_smooth_path'] = reg_shifts_smooth_path
+
+                key['register_round_path'] = reg_path
+                key['register_round_viz_path'] = viz_path
+                key['register_round_z_path'] = reg_z_path
+                key['register_round_viz_z_path'] = viz_z_path
+
+                z_min, y_min, x_min = (ThickModels.Register & key).fetch1('stitch_limits')
+                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+
                 stitch_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
+                data_stitch = storage.read_array(stitch_path)
+                data_stitch = data_stitch[stitch_slices]
 
                 params = (ThickModels.RegisterParams & key).fetch1()
                 round_base = params['round_base']
                 stain_base = params['stain_base']
+                del params['register_params_name']
+                del params['round_base']
+
+                # Base round does not need registeration.
                 if round_base == key['acquisition_round']:
-                    key['register_round_path'] = stitch_path
                     key['register_round_shifts_path'] = ''
                     key['register_round_shifts_smooth_path'] = ''
-                    stitch_viz_path = (ThickModels.StitchRoundViz & key).fetch1('stitch_round_viz_path')
-                    key['register_round_viz_path'] = stitch_viz_path
+                    data_z = utils.max_z(data_stitch)
+                    tasks = [
+                        storage.write_array(data_stitch, reg_path, overwrite=True),
+                        storage.write_cloud_volume(data_stitch, viz_path, layer_type='image', overwrite=True),
+                        storage.write_array(data_z, reg_z_path, overwrite=True),
+                        storage.write_cloud_volume(data_z, viz_z_path, layer_type='image', overwrite=True),
+                    ]
+                    dask.compute(tasks)
                     self.insert1(key)
                     return
 
                 # TODO: Add test that this works.
-                rnd_base_key = {**key, 'acquisition_round': round_base}
+                rnd_base_key = {**key, 'acquisition_round': round_base}  # Overwrite round with base round.
                 rnd_base_exists = len(ThickModels.StitchRound & rnd_base_key)
                 if not rnd_base_exists:
                     print('Waiting for base round (%d) to stitch before registering round (%d)' %
@@ -439,39 +470,31 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 stitch_path_rnd_base = (ThickModels.StitchRound & rnd_base_key).fetch1('stitch_round_path')
 
-                reg_path = self.path('register_round_path', key, PROCESSED)
-                reg_shifts_path = self.path('register_round_shifts_path', key, PROCESSED)
-                reg_shifts_smooth_path = self.path('register_round_shifts_smooth_path', key, PROCESSED)
-                viz_path = self.path('register_round_viz_path', key, PROCESSED)
-
-                key['register_round_path'] = reg_path
-                key['register_round_shifts_path'] = reg_shifts_path
-                key['register_round_shifts_smooth_path'] = reg_shifts_smooth_path
-                key['register_round_viz_path'] = viz_path
-
-                z_min, y_min, x_min = (ThickModels.Register & key).fetch1('stitch_limits')
-                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-
-                del params['register_params_name']
-                del params['round_base']
-
+                from starmap import detection
                 data_base = storage.read_array(stitch_path_rnd_base)
-                encoding = data_base['encoding'].where(data_base['encoding'] == stain_base, drop=True)
-                channel_base = encoding['channel'].item()
-                data_base = data_base.sel(channel=channel_base)
                 data_base = data_base[stitch_slices]
+                data_base = detection.detect_volume_slice(data_base, round_base, stain_base)
+                data_base = data_base.squeeze(['round', 'channel'])
 
-                data_stitch = storage.read_array(stitch_path)
-                data_stitch = data_stitch[stitch_slices]
+                data_stitch = data_stitch.squeeze('round')
 
                 from starmap import registration_lib
                 data_reg, shift_orig, shift_smooth = registration_lib.register_round(data_stitch, data_base, **params)
 
+                # TODO: Remove this once storing scalar dimensions works better.
+                data_reg = data_reg.expand_dims('round')
+                shift_orig = shift_orig.expand_dims('round')
+                shift_smooth = shift_smooth.expand_dims('round')
+
+                data_reg_z = utils.max_z(data_reg)
+
                 tasks = [
-                    storage.write_array(data_reg, reg_path, overwrite=True),
                     storage.write_array(shift_orig, reg_shifts_path, overwrite=True),
                     storage.write_array(shift_smooth, reg_shifts_smooth_path, overwrite=True),
+                    storage.write_array(data_reg, reg_path, overwrite=True),
                     storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
+                    storage.write_array(data_reg_z, reg_z_path, overwrite=True),
+                    storage.write_cloud_volume(data_reg_z, viz_z_path, layer_type='image', overwrite=True),
                 ]
                 dask.compute(tasks)
 
@@ -533,6 +556,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             nucleus_segment_path: varchar(2000)
             nucleus_segment_viz_path: varchar(2000)
+            nucleus_segment_z_path: varchar(2000)
+            nucleus_segment_viz_z_path: varchar(2000)
 
             nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -546,10 +571,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import segmentation_cellpose
 
                 seg_path = self.path('nucleus_segment_path', key, PROCESSED)
+                seg_z_path = self.path('nucleus_segment_z_path', key, PROCESSED)
                 viz_path = self.path('nucleus_segment_viz_path', key, VIZ)
+                viz_z_path = self.path('nucleus_segment_viz_z_path', key, VIZ)
 
                 key['nucleus_segment_path'] = seg_path
+                key['nucleus_segment_z_path'] = seg_z_path
                 key['nucleus_segment_viz_path'] = viz_path
+                key['nucleus_segment_viz_z_path'] = viz_z_path
 
                 params = (ThickModels.NucleusSegmentParams & key).fetch1()
                 round_base = params['nucleus_round_base']
@@ -565,12 +594,15 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
 
-                # TODO: Find a way to expand encoding along with round
-                data.coords['encoding'] = ('round', [data['encoding'].item()])
+                # TODO: Find a way to expand encoding along with channel
+                data.coords['encoding'] = ('channel', [data['encoding'].item()])
 
+                data_z = utils.max_z(data)
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
                     storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                    storage.write_array(data_z, seg_z_path, overwrite=True),
+                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
                 ]
                 dask.compute(tasks)
                 self.insert1(key)
@@ -601,6 +633,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             cell_segment_path: varchar(2000)
             cell_segment_viz_path: varchar(2000)
+            cell_segment_z_path: varchar(2000)
+            cell_segment_viz_z_path: varchar(2000)
 
             cell_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -615,9 +649,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 seg_path = self.path('cell_segment_path', key, PROCESSED)
                 viz_path = self.path('cell_segment_viz_path', key, VIZ)
+                seg_z_path = self.path('cell_segment_z_path', key, PROCESSED)
+                viz_z_path = self.path('cell_segment_viz_z_path', key, VIZ)
 
                 key['cell_segment_path'] = seg_path
                 key['cell_segment_viz_path'] = viz_path
+                key['cell_segment_z_path'] = seg_z_path
+                key['cell_segment_viz_z_path'] = viz_z_path
 
                 params = (ThickModels.CellSegmentParams & key).fetch1()
                 round_base = params['cell_round_base']
@@ -633,12 +671,15 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
 
-                # TODO: Find a way to expand encoding along with round
-                data.coords['encoding'] = ('round', [data['encoding'].item()])
+                # TODO: Find a way to expand encoding along with channel
+                data.coords['encoding'] = ('channel', [data['encoding'].item()])
 
+                data_z = utils.max_z(data)
                 tasks = [
                     storage.write_array(data, seg_path, overwrite=True),
                     storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                    storage.write_array(data_z, seg_z_path, overwrite=True),
+                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
                 ]
                 dask.compute(tasks)
                 self.insert1(key)
@@ -659,7 +700,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellExpandParams
             ---
             cell_expand_path: varchar(2000)
+            cell_expand_z_path: varchar(2000)
             cell_expand_viz_path: varchar(2000)
+            cell_expand_viz_z_path: varchar(2000)
 
             cell_expand_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -674,9 +717,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 expand_path = self.path('cell_expand_path', key, PROCESSED)
                 viz_path = self.path('cell_expand_viz_path', key, VIZ)
+                expand_z_path = self.path('cell_expand_z_path', key, PROCESSED)
+                viz_z_path = self.path('cell_expand_viz_z_path', key, VIZ)
 
                 key['cell_expand_path'] = expand_path
                 key['cell_expand_viz_path'] = viz_path
+                key['cell_expand_z_path'] = expand_z_path
+                key['cell_expand_viz_z_path'] = viz_z_path
 
                 params = (ThickModels.CellExpandParams & key).fetch1()
                 del params['cell_expand_params_name']
@@ -687,12 +734,15 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_seg = data_seg.squeeze(['round', 'channel'])
                 data = segmentation_dilation.segment_dilation(data_seg, **params)
                 data = data.expand_dims(['round', 'channel'])
-                # TODO: Find a way to expand encoding along with round
-                data.coords['encoding'] = ('round', [data['encoding'].item()])
+                # TODO: Find a way to expand encoding along with channel
+                data.coords['encoding'] = ('channel', [data['encoding'].item()])
 
+                data_z = utils.max_z(data)
                 tasks = [
                     storage.write_array(data, expand_path, overwrite=True),
                     storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
+                    storage.write_array(data_z, expand_z_path, overwrite=True),
+                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
                 ]
                 dask.compute(tasks)
                 self.insert1(key)

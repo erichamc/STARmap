@@ -61,6 +61,7 @@ def register_round(data,
     data_stain = data.sel(channel=channel_base)
 
     shifts_orig = calculate_shifts(data_base, data_stain, upsample_factor)
+    shifts_orig.coords['round'] = data_stain['round']  # Add the size-1 round coordinate back in.
 
     # TODO: Setup smoothing to work with z-chunks, too.
     smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}

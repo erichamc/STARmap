@@ -2,6 +2,12 @@ import dask.array as da
 import numpy as np
 
 
+def max_z(arr):
+    """Like xr.DataArray.max('z'), expect keeps z as a size-1 dimension for display purposes."""
+    dims = arr.dims
+    return arr.max('z', keep_attrs=True).expand_dims('z').transpose(*dims)
+
+
 def rechunk_for_depth(data, depth):
     """Rechunk so that smallest chunk is greater than depth."""
     diff = set(depth.keys()) - set(data.dims)
