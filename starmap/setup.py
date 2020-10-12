@@ -47,6 +47,11 @@ setuptools.setup(
         'xarray>=0.15',
         'zarr>=2.4',
 
+        # Analysis depenencies for notebook that might be used in worker as well.
+        'fastcluster>=1.1',
+        'leidenalg>=0.8',
+        'scanpy>=1.6',
+
         # Underlying technologies not always listed as direct dependencies.
         'cloudpickle>=1.3',
         'cython>=0.29',
