@@ -51,7 +51,7 @@ setuptools.setup(
         'cloudpickle>=1.3',
         'cython>=0.29',
         'imagecodecs>=2020.2.18',
-        'fsspec>=0.7',
+        'fsspec @ git+https://github.com/intake/filesystem_spec.git@6b32115fa98cfc46ec683a2b8df69ec0f04377f9',
         'gcsfs>=0.6',
         'numba>=0.48',
         'pyarrow>=0.16',
