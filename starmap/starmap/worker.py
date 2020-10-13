@@ -10,11 +10,11 @@ from starmap import dask_clusters
 logger = logging.getLogger(__name__)
 
 
-def populate_tables(table_list, max_procs, cluster_name, min_wait_sec=60):
+def populate_tables(table_list, max_procs, module_name=None, cluster_name=None, min_wait_sec=60):
     while True:
         start_time = time.time()
         pool = multiprocessing.Pool(max_procs)
-        populate_tables_loop(pool, table_list, cluster_name)
+        populate_tables_loop(pool, table_list, module_name, cluster_name)
         pool.close()
         pool.join()
         elapsed_sec = time.time() - start_time
@@ -26,7 +26,7 @@ def populate_tables(table_list, max_procs, cluster_name, min_wait_sec=60):
 
 def lookup_table(table_item, module_name=None):
     if module_name:
-        module = importlib.import_module(module_name)
+        module = importlib.import_module('starmap.' + module_name)
         models = module.get_models()
         return models.__dict__[table_item]
     return table_item
