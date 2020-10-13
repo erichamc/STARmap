@@ -1,10 +1,8 @@
 """Module to create an manage dask clusers."""
-import os
 import time
 
 import dask_gateway
 from datajoint.errors import DataJointError
-import distributed
 
 from starmap import shared_models
 
