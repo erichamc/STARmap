@@ -13,7 +13,7 @@ class DaskClusterError(Exception):
     pass
 
 
-def create_cluster(num_workers, kind=None, worker_options=None, worker_frac=None):
+def create_cluster(kind=None, worker_options=None):
     if kind is None and worker_options is None:
         raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
     if kind is not None and worker_options is not None:
@@ -40,14 +40,7 @@ def create_cluster(num_workers, kind=None, worker_options=None, worker_frac=None
     for key, value in worker_options.items():
         options[key] = value
 
-    cluster = gateway.new_cluster(options, shutdown_on_close=False)
-    cluster.scale(num_workers)
-
-    if worker_frac:
-        min_workers = num_workers * worker_frac
-        cluster_wait(cluster, min_workers)
-
-    return cluster
+    return gateway.new_cluster(options, shutdown_on_close=False)
 
 
 def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
@@ -80,20 +73,10 @@ class ClusterManager:
 
     def get_client(self, name):
         cluster = self.get_cluster(name)
-        return distributed.Client(cluster)
+        return cluster.get_client()
 
-    def create_clusters(self, name_to_params_dct):
-        clusters = []
-        for name, params in name_to_params_dct.items():
-            clusters.append(self.create_cluster(name, **params))
-        return clusters
-
-    def create_cluster(self, name, **kwargs):
-        options = self.gateway.cluster_options()
-        for key, value in kwargs.items():
-            options[key] = value
-        cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
-        cluster.adapt()
+    def create_cluster(self, name):
+        cluster = create_cluster(name)
         try:
             self.models.DaskClusters.insert1(
                 dict(name=name, gateway_address=self.gateway.address, cluster_id=cluster.name))
@@ -104,9 +87,8 @@ class ClusterManager:
         return cluster
 
     def shutdown_cluster(self, name):
-        query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
-        cluster_id = query.fetch1('cluster_id')
-        self.gateway.stop_cluster(cluster_id)
+        cluster = self.get_cluster(name)
+        cluster.shutdown()
         (self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}).delete_quick()
         print('Successfully shutdown cluster: %s' % name)
 
