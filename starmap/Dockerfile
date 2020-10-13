@@ -81,6 +81,10 @@ COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wh
 USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
+# Uninstalls original fsspec so the github tagged version in requirements.txt will get used.
+# The github tagged version is needed for bugfixes around large xfers on GCS and a pickling problem.
+# It is unclear why requirements.txt does not install.
+RUN pip uninstall -y fsspec
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     kimimaro==2.0.0 \
