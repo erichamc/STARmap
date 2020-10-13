@@ -61,6 +61,12 @@ def index():
     return render_template('pipeline.html', params_types=params_types, name='Thick', kind='thick_pipeline')
 
 
+@thick_bp.route('/jobs_list', methods=['GET', 'POST'])
+@register_breadcrumb(thick_bp, '.jobs_list', 'Jobs')
+def job_list():
+    return shared_pipeline.job_list(models)
+
+
 @thick_bp.route('/pipeline_diagram')
 @register_breadcrumb(thick_bp, '.pipeline', 'Pipeline')
 def pipeline_diagram():

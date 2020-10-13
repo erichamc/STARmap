@@ -11,6 +11,11 @@ PATH_MAX_LEN = 2000
 STRING_MAX_LEN = 200
 
 
+class JobForm(FlaskForm):
+    """Form used for deleting DataJoint Jobs."""
+    all_jobs = BooleanField('Delete all Jobs', description='If not set, only delete error jobs')
+
+
 class AcquisitionForm(FlaskForm):
     """Form used for creating a new Acquisitions."""
     acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=STRING_MAX_LEN)])

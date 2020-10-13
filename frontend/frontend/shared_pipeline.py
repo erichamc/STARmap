@@ -42,6 +42,20 @@ def decode(key):
     return pickle.loads(zlib.decompress(base64.urlsafe_b64decode(key)))
 
 
+def job_list(models):
+    form = shared_forms.JobForm()
+    if request.method == 'POST':
+        if form.all_jobs.data:
+            models.schema.jobs.delete()
+            flash('All jobs deleted', category='success')
+        else:
+            (models.schema.jobs & {'status': 'error'}).delete()
+            flash('Error jobs deleted', category='success')
+
+    jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp')
+    return render_template('job_list.html', jobs=jobs, form=form)
+
+
 def acquisition_list(models, kind):
     form = shared_forms.AcquisitionForm()
     if request.method == 'POST':

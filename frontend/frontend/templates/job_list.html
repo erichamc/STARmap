@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+
+{% block title %}Current Jobs{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'deleteJobs', 'Delete Jobs', 'Delete') }}
+
+<table class="table table-bordered">
+    <caption>List of Jobs</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Table</th>
+            <th>Key</th>
+            <th>Status</th>
+            <th>Error Message</th>
+            <th>Error Stack</th>
+            <th>User</th>
+            <th>Host</th>
+            <th>PID</th>
+            <th>Connection ID</th>
+            <th>Timestamp</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for j in jobs %}
+        <tr>
+            <td>{{ j.table_name }}</td>
+            <td>
+                {% for k, v in j.key.items() %}
+                {{ k }}: {{ v }}<br/>
+                {% endfor %}
+            </td>
+            <td>{{ j.status }}</td>
+            <td>{{ j.error_message }}</td>
+            <td><pre>{{ j.error_stack or '' }}</pre></td>
+            <td>{{ j.user }}</td>
+            <td>{{ j.host }}</td>
+            <td>{{ j.pid }}</td>
+            <td>{{ j.connection_id }}</td>
+            <td>{{ moment(j.timestamp).format() }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}
