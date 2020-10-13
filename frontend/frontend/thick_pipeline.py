@@ -76,15 +76,11 @@ def acquisition_list():
     return shared_pipeline.acquisition_list(models, kind='thick_pipeline')
 
 
-@thick_bp.route('/acquisition/<string:acquisition_name>', methods=['GET'])
+@thick_bp.route('/acquisition/<string:acquisition_name>', methods=['GET', 'POST'])
 @register_breadcrumb(thick_bp, '.acquisition_list.acquisition', '', dynamic_list_constructor=shared_pipeline.acq_bc)
 def acquisition_get(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
-    acquisition, processings = shared_pipeline.acquisition_info(acquisition_name, models)
-    return render_template('acquisition_get.html',
-                           acquisition=acquisition,
-                           processings=processings,
-                           kind='thick_pipeline')
+    return shared_pipeline.acquisition_info(acquisition_name, models, kind='thick_pipeline')
 
 
 @thick_bp.route('/params/<string:params_type>', methods=['GET', 'POST'])

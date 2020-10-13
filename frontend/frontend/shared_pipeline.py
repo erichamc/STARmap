@@ -63,7 +63,10 @@ def acquisition_list(models, kind):
 
         flash(f'Created new acquisition "{form.acquisition_name.data}"', category='success')
 
-    acqs = models.Acquisition.fetch(as_dict=True)
+    # DataJoint does not have a left join, but this should be equivalent.
+    # When the union supports secondary attributes, this can be done via two restrictions.
+    query = models.Acquisition * models.Acquisition.aggr(models.Acquisition.AcquisitionRound, num_rounds='count(1)')
+    acqs = query.fetch(as_dict=True)
     acqs = {acq['acquisition_name']: acq for acq in acqs}
 
     acq_infos = models.AcquisitionDoneFile.fetch(as_dict=True, order_by='acquisition_done_file_ts')
@@ -73,11 +76,59 @@ def acquisition_list(models, kind):
     return render_template('acquisition_list.html', acquisition_infos=acq_infos, form=form, kind=kind)
 
 
-def acquisition_info(acquisition_name, models):
+def create_prefix_form(models):
+    rounds = (models.Acquisition.AcquisitionRound() - models.AcquisitionRoundPrefix()).fetch('acquisition_round')
+    rounds = rounds.tolist()
+    if rounds:
+        form = shared_forms.AcquisitionRoundPrefixForm()
+        form.acquisition_round.choices = rounds
+        return form
+    return None
+
+
+def acquisition_info(acquisition_name, models, kind):
     restrict = {'acquisition_name': acquisition_name}
-    acquisition = ((models.AcquisitionDoneFile * models.Acquisition) & restrict).fetch1()
+
+    form = create_prefix_form(models)
+
+    if request.method == 'POST':
+        if not form.validate_on_submit():
+            logger.error('Form input errors: %s', form.errors)
+            return jsonify(errors=form.errors), 400
+
+        data = {
+            'acquisition_name': acquisition_name,
+            'acquisition_round': form.acquisition_round.data,
+            'acquisition_round_prefix': form.acquisition_round_prefix.data,
+        }
+        try:
+            models.AcquisitionRoundPrefix.insert1(data)
+        except dj.errors.DuplicateError as err:
+            msg = 'Error! Attempted to insert duplicate acquisition round: %s' % err
+            logger.error(msg)
+            return jsonify(msg), 400
+
+        flash(
+            f'Created new acquisition round {form.acquisition_round.data} with prefix "{form.acquisition_round_prefix.data}"',
+            category='success')
+
+    # Recreate form, as POST may have changed rounds choices.
+    form = create_prefix_form(models)
+
+    acq_info = (models.AcquisitionDoneFile & restrict).fetch1()
+    acq = (models.Acquisition & restrict).fetch(as_dict=True)
+    if acq:
+        acq_info['acquisition'] = acq[0]
+        acq_info['prefixes'] = (models.Acquisition * models.AcquisitionRoundPrefix).fetch(as_dict=True)
+        query = models.Acquisition * models.Acquisition.AcquisitionRound * models.Acquisition.AcquisitionChannel
+        acq_info['channels'] = (query & restrict).fetch(as_dict=True)
+
     processings = ((models.Processing * models.Specification) & restrict).fetch(as_dict=True)
-    return acquisition, processings
+    return render_template('acquisition_get.html',
+                           form=form,
+                           acquisition_info=acq_info,
+                           processings=processings,
+                           kind=kind)
 
 
 def params_list(params_type, config, kind):
@@ -164,11 +215,11 @@ def specification_list(config_dct, models, kind):
             try:
                 models.Specification.insert1(row)
             except dj.errors.DuplicateError:
-                msg = f'Error! Specification not created. Attempted to use duplicate name: {form.params_name.data}'
+                msg = f'Error! Specification not created. Attempted to use duplicate name: {form.specification_params_name.data}'
                 logger.error(msg)
                 flash(msg, category='danger')
             else:
-                flash(f'Created new specification "{form.params_name.data}"', category='success')
+                flash(f'Created new specification "{form.specification_params_name.data}"', category='success')
 
     header = list(models.Specification.heading.attributes.keys())
     spec_list = models.Specification.fetch(as_dict=True)

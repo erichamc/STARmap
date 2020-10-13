@@ -13,8 +13,15 @@ STRING_MAX_LEN = 200
 
 class AcquisitionForm(FlaskForm):
     """Form used for creating a new Acquisitions."""
-    acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=256)])
-    acquisition_done_file = StringField('Acquisition Done File', validators=[DataRequired(), Length(max=2048)])
+    acquisition_name = StringField('Acquisition Name', validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
+    acquisition_done_file = StringField('Acquisition Done File', validators=[DataRequired(), Length(max=PATH_MAX_LEN)])
+
+
+class AcquisitionRoundPrefixForm(FlaskForm):
+    """Form use for adding a new acquisition round with it prefix."""
+    acquisition_round = SelectField('Acquisiton Round', validators=[DataRequired()])
+    acquisition_round_prefix = StringField('Acquisition Round Prefix',
+                                           validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
 
 
 class StitchForm(FlaskForm):

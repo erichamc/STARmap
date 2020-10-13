@@ -12,9 +12,11 @@
     <thead class="thead-light">
         <tr>
             <th>Acquisition</th>
-            <th>Path</th>
             <th>Done File</th>
-            <th>DB Initialization Time</th>
+            <th>Done File DB Initialization Time</th>
+            <th>Path</th>
+            <th>Num Rounds</th>
+            <th>Acquisition DB Initialization Time</th>
         </tr>
     </thead>
     <tbody>
@@ -25,9 +27,15 @@
                     {{ a.acquisition_name }}
                 </a>
             </td>
-            <td>{{ a.acquisition_path }}</td>
             <td>{{ a.acquisition_done_file }}</td>
             <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
+            <td>{{ a.acquisition_path }}</td>
+            <td>{{ a.num_rounds }}</td>
+            <td>
+                {% if a.acquisition_ts %}
+                {{ moment(a.acquisition_ts).format() }}
+                {% endif %}
+            </td>
         </tr>
         {% endfor %}
     </tbody>
