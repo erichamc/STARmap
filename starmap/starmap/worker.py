@@ -25,6 +25,11 @@ def populate_tables(table_list, max_procs, cluster_name, min_wait_sec=60):
 
 
 def lookup_table(table_name):
+    # For testing single-loops, the table_name is an actual table.
+    if not isinstance(table_name, str):
+        return table_name
+
+    # TODO: handle thin_models
     from starmap import thick_models
     models = thick_models.get_models()
     return models.__dict__[table_name]
