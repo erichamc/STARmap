@@ -59,8 +59,6 @@ def main(cluster):
                     table_list.append((table, dict([restrict])))
         elif value == cluster:  # value is a cluster enum
             table_list.append(table)
-    print(table_list)
-    return
 
     cluster_max = {
         Cluster.IO: 400,
@@ -74,13 +72,11 @@ def main(cluster):
 
     if cluster != Cluster.NONE:
         mgr = dask_clusters.ClusterManager()
-        try:
-            mgr.get_client(cluster.value)
-        except:
-            max_workers = cluster_max[cluster]
-            cluster = mgr.create_cluster(cluster.value)
-            cluster.adapt(0, max_workers)
-            cluster.get_client()
+        cluster = mgr.get_or_create_cluster(cluster.value)
+
+        max_workers = cluster_max[cluster]
+        cluster.adapt(0, max_workers)
+        cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster)
@@ -90,7 +86,7 @@ def main(cluster):
             if isinstance(table, tuple):
                 table, restrict = table
             logger.info('populating %s with restrict %s', table.table_name, restrict)
-            error_list = None  #table.populate(restrict, reserve_jobs=True)
+            error_list = table.populate(restrict, reserve_jobs=True)
             if error_list:
                 logger.error('Errors during populate call for table %s: %s', table.table_name, error_list)
             else:

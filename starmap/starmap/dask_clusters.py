@@ -2,7 +2,7 @@
 import time
 
 import dask_gateway
-from datajoint.errors import DataJointError
+import datajoint as dj
 
 from starmap import shared_models
 
@@ -83,7 +83,7 @@ class ClusterManager:
     def get_or_create_cluster(self, name):
         try:
             cluster = self.get_cluster(name)
-        except:
+        except dj.DataJointError:
             cluster = self.create_cluster(name)
         return cluster
 
@@ -92,7 +92,7 @@ class ClusterManager:
         try:
             self.models.DaskClusters.insert1(
                 dict(name=name, gateway_address=self.gateway.address, cluster_id=cluster.name))
-        except DataJointError:
+        except dj.DataJointError:
             cluster.shutdown()
 
         print('Successfully created cluster: %s %s' % (name, cluster.name))
