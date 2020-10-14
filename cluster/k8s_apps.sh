@@ -57,7 +57,6 @@ fi
 echo
 echo 'Accessing Cloud Secrets'
 JHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
-DASKHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
 CLIENT="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
 SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 
@@ -73,11 +72,11 @@ helm upgrade \
     --values=daskhub.yml \
     --values=daskhub_${MODE}.yml \
     --set jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \
-    --set jupyterhub.hub.services.dask-gateway.apiToken="${DASKHUB_TOKEN}" \
+    --set jupyterhub.hub.services.dask-gateway.apiToken="${JHUB_TOKEN}" \
     --set jupyterhub.auth.github.clientId="${CLIENT}" \
     --set jupyterhub.auth.github.clientSecret="${SECRET}" \
     --set jupyterhub.auth.dummy.password="${PASSWORD}" \
-    --set dask-gateway.gateway.auth.jupyterhub.apiToken="${DASKHUB_TOKEN}"
+    --set dask-gateway.gateway.auth.jupyterhub.apiToken="${JHUB_TOKEN}"
 
 echo
 echo '***********************************************************************************'
