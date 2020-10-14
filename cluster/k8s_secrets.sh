@@ -40,6 +40,7 @@ DJ_USER="$(gcloud secrets versions access 1 --secret=dj-user)"
 DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 
 JHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
+WORKER_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
 
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
@@ -73,6 +74,7 @@ kubectl create secret --namespace=dhub generic jhub-secrets \
     --from-literal="DJ_USER=${DJ_USER}" \
     --from-literal="DJ_PASS=${DJ_PASS}" \
     --from-literal="JHUB_TOKEN=${JHUB_TOKEN}" \
+    --from-literal="WORKER_TOKEN=${WORKER_TOKEN}" \
     --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
     --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \

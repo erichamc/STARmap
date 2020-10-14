@@ -2,63 +2,109 @@
 """Pipeline worker that populates keys for a single cluster."""
 
 import argparse
+import enum
 import logging
 import time
-
-import datajoint as dj
 
 from starmap import dask_clusters, thick_models
 
 logger = logging.getLogger(__name__)
 
 
-def main(cluster_name):
+class Cluster(enum.Enum):
+    NONE = 'none'
+    IO = 'io'
+    IO_PLUS = 'io_plus'
+    GPU_20 = 'gpu_20'
+    GPU_90 = 'gpu_90'
+    CPU_2_20 = 'cpu_2_20'
+    CPU_8_180 = 'cpu_8_180'
+    STITCH = 'stitch'
+
+
+def main(cluster):
     models = thick_models.get_models()
 
-    cluster_map = {
-        'gpu-20': {
-            'max': 400,
-            'tables': [models.PreprocessRound],
+    table_map = {
+        models.Acquisition: Cluster.NONE,
+        models.AcquisitionRoundMetadata: Cluster.NONE,
+        models.TiffStack: Cluster.NONE,
+        models.TiffStackRound: Cluster.IO_PLUS,
+        models.Preprocess: Cluster.NONE,
+        models.PreprocessRound: Cluster.GPU_20,
+        models.Stitch: Cluster.NONE,
+        models.StitchRound: {
+            ('algorithm', 'adjacent'): Cluster.IO_PLUS,
+            ('algorithm', 'terastitch'): Cluster.STITCH,
         },
-        'stitch': {
-            'max': 20,
-            'tables': [models.StitchRound],
-        }
+        models.StitchRoundViz: Cluster.NONE,
+        models.StitchVizLink: Cluster.NONE,
+        models.Register: Cluster.NONE,
+        models.RegisterRound: Cluster.CPU_8_180,
+        models.RegisterDone: Cluster.NONE,
+        models.RegisterVizLink: Cluster.NONE,
+        models.NucleusSegment: Cluster.GPU_90,
+        models.CellSegment: Cluster.GPU_90,
+        models.CellExpand: Cluster.CPU_2_20,
+        models.SegmentVizLink: Cluster.NONE,
+        models.ConvexHull: Cluster.CPU_2_20,
+        models.Analyze: Cluster.GPU_90,
     }
 
-    cluster_info = cluster_map[cluster_name]
+    table_list = []
+    for table, value in table_map.items():
+        if isinstance(value, dict):
+            for restrict, restrict_cluster in value.items():
+                if restrict_cluster == cluster:
+                    table_list.append((table, dict([restrict])))
+        elif value == cluster:  # value is a cluster enum
+            table_list.append(table)
+    print(table_list)
+    return
 
-    mgr = dask_clusters.ClusterManager()
-    try:
-        mgr.get_client(cluster_name)
-    except dj.DataJointError:
-        cluster = mgr.create_cluster(cluster_name)
-        cluster.adapt(0, cluster_info['max'])
-        cluster.get_client()
+    cluster_max = {
+        Cluster.IO: 400,
+        Cluster.IO_PLUS: 400,
+        Cluster.GPU_20: 400,
+        Cluster.GPU_90: 400,
+        Cluster.CPU_2_20: 100,
+        Cluster.CPU_8_180: 100,
+        Cluster.STITCH: 50,
+    }
+
+    if cluster != Cluster.NONE:
+        mgr = dask_clusters.ClusterManager()
+        try:
+            mgr.get_client(cluster.value)
+        except:
+            max_workers = cluster_max[cluster]
+            cluster = mgr.create_cluster(cluster.value)
+            cluster.adapt(0, max_workers)
+            cluster.get_client()
 
     while True:
-        logger.info('Beginning populate loop for cluster %s', cluster_name)
-        table_list = cluster_info['tables']
+        logger.info('Beginning populate loop for cluster %s', cluster)
         start = time.time()
         for table in table_list:
-            logger.info('populating %s', table.table_name)
-            error_list = table.populate(reserve_jobs=True)
+            restrict = []
+            if isinstance(table, tuple):
+                table, restrict = table
+            logger.info('populating %s with restrict %s', table.table_name, restrict)
+            error_list = None  #table.populate(restrict, reserve_jobs=True)
             if error_list:
-                logger.info('Errors during populate call for table %s: %s', table.table_name, error_list)
+                logger.error('Errors during populate call for table %s: %s', table.table_name, error_list)
             else:
                 logger.info('Successful populate call for table %s', table.table_name)
         elapsed_sec = time.time() - start
         wait_sec = 60 - elapsed_sec
         if wait_sec > 0:
-            logger.info('Waiting %s seconds', wait_sec)
+            logger.info('Waiting %d seconds', int(wait_sec))
             time.sleep(wait_sec)
 
 
 if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO)
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
-    parser.add_argument('--cluster_name',
-                        type=str,
-                        choices=dask_clusters.CLUSTER_OPTIONS,
-                        help='Name of cluster to use')
+    parser.add_argument('--cluster', type=Cluster, choices=Cluster, required=True, help='Name of cluster to use')
     args = parser.parse_args()
-    main(args.cluster_name)
+    main(args.cluster)

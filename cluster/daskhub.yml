@@ -241,4 +241,3 @@ dask-gateway:
             Select("affinity_label", ["none", "stitcher", "io"], default="none"),
             handler=options_handler,
         )
-        c.KubeClusterConfig.idle_timeout = 1800
