@@ -71,7 +71,7 @@ def extract_spacing(round_prefix):
     return terastitcher_xml.extract_spacing(data)
 
 
-def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, layout, trim=None):
+def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, chunks, layout, trim=None):
     trim_sel = {}
     if trim:
         for dim, val in trim.items():
@@ -85,6 +85,8 @@ def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, layout, trim=No
 
     # TODO: Avoid going from xarray to dask array here.
     arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
+    full_chunks = (1, -1) + chunks
+    arr = arr.rechunk(full_chunks, balance=True)
     return create_xarray(arr, rnd, encoding, metadata.resolution)
 
 

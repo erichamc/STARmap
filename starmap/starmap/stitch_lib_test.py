@@ -12,35 +12,12 @@ from starmap import stitch_lib
 from starmap import storage
 
 DEBUG = False
-CHUNKS = (128, 512, 512)
 STAINS = ['stain%i' % s for s in range(2)]
 LAYOUT = np.array([[[0, 7], [1, 6]]])
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
 TESTDATA_BIG = TESTDIR / 'testdata.big' / 'stitch_lib_test'
 METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301), shape=(5, 48, 48), num_channels=2, dtype='<u2', fov_len=2)
-
-
-@pytest.mark.smoke
-def test_single_fov(tmp_path):
-    """Test "stitch" of a single_fov."""
-    task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
-                                   METADATA,
-                                   1,
-                                   STAINS,
-                                   str(tmp_path),
-                                   algorithm='single_fov',
-                                   chunks=CHUNKS,
-                                   fov=1,
-                                   layout=None)
-    dask.compute(task)
-
-    actual = storage.read_array(str(tmp_path))
-    check_metadata(actual)
-
-    expected = tifffile.imread(TESTDATA / 'output' / 'single_fov.tif')
-    assert expected.shape == (1, 2, 5, 48, 48)
-    np.testing.assert_array_equal(actual.data, expected)
 
 
 @pytest.mark.smoke
@@ -52,15 +29,16 @@ def test_adjacent(tmp_path):
                                    STAINS,
                                    str(tmp_path),
                                    algorithm='adjacent',
-                                   chunks=CHUNKS,
+                                   chunks=(-1, 40, 40),
                                    layout=LAYOUT)
     dask.compute(task)
 
     actual = storage.read_array(str(tmp_path))
     check_metadata(actual)
     expected = tifffile.imread(TESTDATA / 'output' / 'adjacent.tif')
-    assert expected.shape == (1, 2, 5, 96, 96)
     np.testing.assert_array_equal(actual.data, expected)
+    # using balance=True, so yx chunks are not exactly 40, 40.
+    assert actual.chunks == ((1, ), (2, ), (5, ), (48, 48), (48, 48))
 
 
 @pytest.mark.smoke
@@ -72,16 +50,17 @@ def test_adjacent_trim(tmp_path):
                                    STAINS,
                                    str(tmp_path),
                                    algorithm='adjacent',
-                                   chunks=CHUNKS,
+                                   chunks=(-1, 13, 30),
                                    layout=LAYOUT,
-                                   trim=((1, 3), 10, (10, -10)))  # (2, 10, 28)
+                                   trim=((1, 3), 10, (10, -10)))  # shape=(2, 10, 28)
     dask.compute(task)
 
     actual = storage.read_array(str(tmp_path))
     check_metadata(actual)
     expected = tifffile.imread(TESTDATA / 'output' / 'adjacent_trim.tif')
-    assert expected.shape == (1, 2, 2, 20, 56)
     np.testing.assert_array_equal(actual.data, expected)
+    # using balance=True, so yx chunks are not 13, 30
+    assert actual.chunks == ((1, ), (2, ), (2, ), (10, 10), (28, 28))
 
 
 TERASTITCH_TEST_CASES = [
@@ -113,7 +92,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                      processed_path=processed_path,
                                      solutions_path=solutions_path,
                                      algorithm='terastitch',
-                                     chunks=CHUNKS,
+                                     chunks=(128, 512, 512),
                                      stitch_channel=stitch_chn,
                                      stitch_params=['--sH=50', '--sV=50', '--sD=1'],
                                      debug=DEBUG,
@@ -132,6 +111,13 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
     actual = storage.read_array(processed_path)
     assert actual.shape == expected_shape
     check_metadata(actual)
+    assert actual.chunks == (
+        (1, ),
+        (2, ),
+        (55, ),
+        (512, 512, 512, 512, 512, 512, 512, 389),
+        (512, 512, 512, 512, 512, 512, 512, 380),
+    )
 
 
 def check_metadata(actual):

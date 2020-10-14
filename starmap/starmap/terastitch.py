@@ -328,7 +328,8 @@ def tiff_round(dirname, chunks, dtype):
 
     Returns
     -------
-    data : xarray.DataArray with dims: 'channel', 'z', 'y', 'x'
+    data : xarray.DataArray
+        Tiff data as DataArray with dims=('channel', 'z', 'y', 'x') and balanced chunking
     """
     res_dir, shape_zyx = parse_res_dir(dirname)
     res_dir = io.join(dirname, res_dir)
@@ -369,7 +370,8 @@ def tiff_round(dirname, chunks, dtype):
             y_arrays.append(da.concatenate(x_arrays, axis=2))
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
 
-    return da.stack(ch_arrays)
+    full_chunks = (1, ) + chunks
+    return da.stack(ch_arrays).rechunk(full_chunks, balance=True)
 
 
 def parse_res_dir(dirname):

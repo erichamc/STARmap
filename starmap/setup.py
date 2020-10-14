@@ -28,10 +28,10 @@ setuptools.setup(
         'csaps>=0.11',
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
         'cupyimg @ git+https://github.com/mritools/cupyimg.git@ce7abda482b4135f0027d9f8fe6da3997fa0410f',
-        'dask[complete]>=2.18',
+        'dask[complete]>=2.30',
         'dask_gateway>=0.8',
         'datajoint>=0.12',
-        'distributed>=2.18',
+        'distributed>=2.30',
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
         'mahotas>=1.4',

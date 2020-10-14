@@ -32,9 +32,7 @@ class AcquisitionRoundPrefixForm(FlaskForm):
 class StitchForm(FlaskForm):
     """Form used to specify how to stitch fields-of-view together."""
     stitch_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    algorithm = SelectField('Stitching algorithm',
-                            choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent'),
-                                     ('single_fov', 'Single Field of View')])
+    algorithm = SelectField('Stitching algorithm', choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent')])
     chunks = TupleField('[All] Chunk-size of final output data',
                         validators=[TupleSize(3)],
                         description='Comma-separated list of length 3: z, y, x',

@@ -16,11 +16,7 @@ def stitch_round(tiff_path, metadata, rnd, encoding, processed_path, algorithm, 
     for key in keys_del:
         del kwargs[key]
 
-    if algorithm == 'single_fov':
-        chunks = {'round': 1, 'channel': -1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
-        return stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     if algorithm == 'adjacent':
-        chunks = {'round': 1, 'channel': -1, 'z': chunks[0], 'y': chunks[1], 'x': chunks[2]}
         return stitch_adjacent_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     if algorithm == 'terastitch':
         stitch_channel = kwargs['stitch_channel']
@@ -28,13 +24,6 @@ def stitch_round(tiff_path, metadata, rnd, encoding, processed_path, algorithm, 
             kwargs['stitch_channel'] = stitch_channel[str(rnd)]
         return terastitch.stitch_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
-
-
-def stitch_single_fov_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, fov, overwrite=False, **kwargs):
-    arr = raw_data.read_fov_tiff(tiff_path, fov, metadata, rnd, encoding)
-    arr = arr.chunk(chunks)
-    arr.attrs['processing'] = [{'name': 'stitch', 'algorithm': 'single_fov', 'fov': fov}]
-    return storage.write_array(arr, processed_path, overwrite)
 
 
 def stitch_adjacent_round(tiff_path,
@@ -53,8 +42,7 @@ def stitch_adjacent_round(tiff_path,
             raise ValueError('If specified, trim must be a tuple of length 3')
         trim = {'z': trim[0], 'y': trim[1], 'x': trim[2]}
 
-    arr = raw_data.read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, layout, trim)
-    arr = arr.chunk(chunks)
+    arr = raw_data.read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, chunks, layout, trim)
     arr.attrs['processing'] = [{
         'name': 'stitch',
         'algorithm': 'adjacent',
