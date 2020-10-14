@@ -1,7 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{include "worker.fullname" .}}
+  name: starmap-worker-{{.Values.cluster}}
   labels: {{- include "worker.labels" . | nindent 4}}
 spec:
   replicas: {{.Values.replicaCount}}

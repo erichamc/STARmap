@@ -1,1 +1,1 @@
-Congratulations on installing a StarMap worker!
+Installed StarMap worker for Dask cluster "{{.Values.cluster}}" with {{.Values.replicaCount}} replicas.
