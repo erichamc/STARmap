@@ -226,6 +226,7 @@ def _read_fov(round_prefix, rnd, encoding, fov, metadata):
 
 def read_fov_channel(round_prefix, fov, metadata, channel, scales_xy=None):
     if metadata.fov_len == 0:
+        assert fov == 0, 'FOV must be zero if single FOV collected'
         fov_str = ''
     else:
         fov_str = '_F' + str(fov).zfill(metadata.fov_len)
@@ -258,13 +259,18 @@ def ims_metadata(prefix):
     """Returns resolution, shape, num_channels and dtype for a round."""
     pattern = prefix + '_F*.ims'
     filenames = io.glob(pattern)
-    if not filenames:
-        raise RawDataError('Was not able to locate FOV from %s' % pattern)
+    if filenames:
+        filename = filenames[0]
+        match = re.search(r'_F(?P<fov>\d+)\.ims', filename)
+        fov_len = len(match.group('fov'))
+    else:
+        filename = prefix + '.ims'
+        if io.exists(filename):
+            fov_len = 0
+        else:
+            raise RawDataError('Was not able to locate FOV for %s' % prefix)
 
-    match = re.search(r'_F(?P<fov>\d+)\.ims', filenames[0])
-    fov_len = len(match.group('fov'))
-
-    with io.fopen(filenames[0], 'rb') as afile:
+    with io.fopen(filename, 'rb') as afile:
         with h5py.File(afile, 'r') as h5f:
             resolution = []
             shape = []
