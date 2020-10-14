@@ -11,6 +11,18 @@ class DaskClusterError(Exception):
     pass
 
 
+CLUSTER_OPTIONS = {
+    'io': dict(worker_cores=1, reserved_cores=1, worker_memory=20, affinity_label='io'),
+    'io+': dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
+    'cpu-2-20': dict(worker_cores=2, reserved_cores=2, worker_memory=20),
+    'cpu-2-180': dict(worker_cores=2, reserved_cores=2, worker_memory=180),
+    'cpu-8-180': dict(worker_cores=8, reserved_cores=8, worker_memory=180),
+    'gpu-90': dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
+    'gpu-20': dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
+    'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
+}
+
+
 def create_cluster(kind=None, worker_options=None):
     if kind is None and worker_options is None:
         raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
@@ -18,20 +30,10 @@ def create_cluster(kind=None, worker_options=None):
         raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
 
     if kind:
-        cluster_options = {
-            'io': dict(worker_cores=1, reserved_cores=1, worker_memory=20, affinity_label='io'),
-            'io+': dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
-            'cpu-2-20': dict(worker_cores=2, reserved_cores=2, worker_memory=20),
-            'cpu-2-180': dict(worker_cores=2, reserved_cores=2, worker_memory=180),
-            'cpu-8-180': dict(worker_cores=8, reserved_cores=8, worker_memory=180),
-            'gpu-90': dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
-            'gpu-20': dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
-            'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
-        }
-        if kind not in cluster_options:
+        if kind not in CLUSTER_OPTIONS:
             raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
-                                   (kind, list(cluster_options.keys())))
-        worker_options = cluster_options[kind]
+                                   (kind, list(CLUSTER_OPTIONS.keys())))
+        worker_options = CLUSTER_OPTIONS[kind]
 
     gateway = dask_gateway.Gateway()
     options = gateway.cluster_options()
@@ -65,14 +67,25 @@ class ClusterManager:
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
         return [(c['name'], c['cluster_id']) for c in query.fetch(as_dict=True)]
 
+    def get_client(self, name):
+        cluster = self.get_cluster(name)
+        return cluster.get_client()
+
+    def get_or_create_client(self, name):
+        cluster = self.get_or_create_cluster(name)
+        return cluster.get_client()
+
     def get_cluster(self, name):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address, 'name': name}
         cluster_id = query.fetch1('cluster_id')
         return self.gateway.connect(cluster_id)
 
-    def get_client(self, name):
-        cluster = self.get_cluster(name)
-        return cluster.get_client()
+    def get_or_create_cluster(self, name):
+        try:
+            cluster = self.get_cluster(name)
+        except:
+            cluster = self.create_cluster(name)
+        return cluster
 
     def create_cluster(self, name):
         cluster = create_cluster(name)
