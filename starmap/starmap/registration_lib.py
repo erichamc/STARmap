@@ -55,6 +55,7 @@ def register_round(data,
     # is smaller than the requested depth.
     orig_chunks = data.chunks
     data = utils.rechunk_for_depth(data, {'z': depth[0], 'y': depth[1], 'x': depth[2]})
+    data_base = utils.rechunk_for_depth(data_base, {'z': depth[0], 'y': depth[1], 'x': depth[2]})
 
     encoding = data['encoding'].where(data['encoding'] == stain_base, drop=True)
     channel_base = encoding['channel'].item()
