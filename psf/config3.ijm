@@ -5,7 +5,7 @@ wavelengths = newArray(775, 525, 665, 445, 617);
 index=1.365
 numerical=1.15
 pixel_xy=600
-pixel_z=210
+pixel_z=1000
 
 for (i = 0; i < wavelengths.length; i++) {
     w = wavelengths[i];
