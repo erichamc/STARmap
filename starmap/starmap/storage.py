@@ -25,7 +25,6 @@ from starmap import io
 from starmap import aws_queue
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 class StorageError(Exception):
@@ -98,12 +97,12 @@ def read_array(path):
 
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            logger.warning('Computing data array coordinate: %s', coord_name)
+            logger.info('Computing data array coordinate: %s', coord_name)
             obj.coords[coord_name] = obj.coords[coord_name].compute(scheduler='synchronous')
 
         # https://github.com/pydata/xarray/issues/3476
         if coord.dtype == object and coord_name == 'encoding':
-            logger.warning('Changing type of coordinate from object to string: %s', coord_name)
+            logger.info('Changing type of coordinate from object to string: %s', coord_name)
             obj.coords[coord_name] = obj.coords[coord_name].astype(str)
 
     return obj

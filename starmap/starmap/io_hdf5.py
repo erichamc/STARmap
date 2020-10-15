@@ -9,7 +9,6 @@ from scipy import ndimage
 from starmap import io
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 
 def read_hdf5(filename, group, shape=None, scale_xy=None):
@@ -35,8 +34,9 @@ def read_hdf5(filename, group, shape=None, scale_xy=None):
         # GCS files cannot be seek-ed.  On occassion, the microscrope writes out a file in such a way that
         # it needs a seek, which throws an AttributeError if reading a GCS file.  In this case, we return zeros.
         # This seems to happen in 1 in ~2000 files.
-        logger.warning('Error accessing HDF5 group within GCS file:\nfile: %s\ngroup: %s\nerror:%s', filename, group,
-                       err)
+        logger.debug(
+            'Error accessing HDF5 group within GCS file.  Falling back to gsutil:\nfile: %s\ngroup: %s\nerror:%s',
+            filename, group, err)
         with tempfile.TemporaryDirectory(dir='/workdir') as dirname:  # TODO: parameterize
             local_filename = io.join(dirname, 'local.hdf5')
             io.copy(filename, local_filename)
@@ -49,7 +49,6 @@ def read_hdf5(filename, group, shape=None, scale_xy=None):
 
 
 def get_array(filename, group, shape):
-    logger.warning('Getting array from hdf5 file %s', filename)
     h5f = h5py.File(io.fopen(filename, 'rb'), 'r')
     arr = h5f.get(group)
     if shape:

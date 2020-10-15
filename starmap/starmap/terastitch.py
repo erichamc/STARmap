@@ -14,7 +14,6 @@ import numpy as np
 from starmap import command, io, io_lib, raw_data, storage, terastitcher_xml
 
 logger = logging.getLogger(__name__)
-logger.setLevel(logging.INFO)
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
@@ -83,7 +82,6 @@ def stitch_round(tiff_directory,
     delayed : dask.Delayed
         A delayed task which will run the stitching when computed.
     """
-    logger.error('stitch_round')
     if io.is_local(tiff_directory) != io.is_local(processed_path):
         raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
                          (tiff_directory, processed_path))
@@ -142,8 +140,6 @@ class Stitcher:
             Channel to use for tile cross-correlation, or 'all' to merge all available channels.
         """
         # Extract IMS files into TIFF stacks in `dirname_solve`
-        logging.error('logging stitch_common')
-        logger.error('Stitcher.stitch_common')
         if io.exists(dirname_solve):
             io.rmtree(dirname_solve, ignore_errors=False)
         io.makedirs(dirname_solve)
@@ -203,11 +199,11 @@ class Stitcher:
         }]
         task = storage.write_array(arr, self.processed_path, self.overwrite)
 
-        logger.error('Writing out stitched tiff stacks to zarr array')
+        logger.debug('Writing out stitched tiff stacks to zarr array')
         return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
 
     def initial_processing(self, fname_xml, compute):
-        logger.error('Running terastitcher: %s', fname_xml)
+        logger.debug('Running terastitcher: %s', fname_xml)
 
         base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
         commands = [('import', ['--volin_plugin=TiledXY|3Dseries', '--imout_depth=16'])]
@@ -221,7 +217,7 @@ class Stitcher:
 
         prev_xml = fname_xml
         for stage, args in commands:
-            logger.error('Running terastitcher stage: %s', stage)
+            logger.debug('Running terastitcher stage: %s', stage)
             stage_xml = fname_xml[:-4] + f'_{stage}.xml'
 
             cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
@@ -295,19 +291,14 @@ class RemoteStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a remote machine which needs to copy data from Google Cloud."""
     @dask.delayed
     def stitch(self):
-        logging.error('logging stitch')
-        logger.error('RemoteStitcher.stitch')
-
         with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
             # Copy data files locally.
             dirname_raw_tiff = io.join(workdir, 'raw_tiff')
             dirname_stitched_solve = io.join(workdir, 'stitched_solve')
             dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
 
-            logger.error('Copying data files')
             io.makedirs(dirname_raw_tiff)
             command.execute(['gsutil', '-mq', 'cp', '-r', self.tiff_directory + '/*', dirname_raw_tiff])
-            logger.error('Done copying data files')
 
             return self.stitch_common(dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff)
 
@@ -426,7 +417,6 @@ def write_xml(dirname, basename, data):
     """Helper method to write xml for the given round in a specific directory."""
     io.makedirs(dirname, exist_ok=True)
     fname = io.join(dirname, basename + '.xml')
-    logger.error('Writing XML file %s', fname)
     with io.fopen(fname, 'w') as fout:
         fout.write(data)
     return fname
