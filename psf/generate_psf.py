@@ -1,3 +1,7 @@
+"""Generate PSF images for StarMap deconvolution.
+
+Requires Fiji <= 1.51, as later versions do not work in headless with these macros.
+"""
 import argparse
 import os
 import re
