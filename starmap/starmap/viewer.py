@@ -136,10 +136,12 @@ def create_shader(ranges, windows, names):
     num_channels = min(len(COLORS), len(ranges))
     for chan in range(num_channels):
         name = names[chan]
+        rng = list(ranges[chan])
+        window = list(windows[chan])
         controls.extend([
             f'#uicontrol int onoff_{name} slider(min=0, max=1, default=1)',
             f'#uicontrol vec3 color_{name} color(default="{COLORS[chan]}")',
-            f'#uicontrol invlerp norm_{name}(range={ranges[chan]}, window={windows[chan]}, channel={chan})',
+            f'#uicontrol invlerp norm_{name}(range={rng}, window={window}, channel={chan})',
         ])
         calculations.append(f'value += float(onoff_{name}) * color_{name} * norm_{name}();')
 
