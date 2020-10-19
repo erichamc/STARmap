@@ -76,6 +76,20 @@ def test_preprocess_chunk(orig, psf, img):
 
 @pytest.mark.smoke
 @pytest.mark.gpu
+def test_preprocess_nothing(img):
+    """Verify the processing of one single chunk of the dataset."""
+    img = img[0:1, 0:1]
+    actual = preprocess.preprocess_chunk(img,
+                                         None,
+                                         deconv_iters=35,
+                                         tophat_selem=None,
+                                         filter_sigma=None,
+                                         bg_subtract=None)
+    np.testing.assert_equal(actual, img[0:1, 0:1])
+
+
+@pytest.mark.smoke
+@pytest.mark.gpu
 def test_preprocess_chunk_subtract(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove
