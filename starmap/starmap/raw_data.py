@@ -221,7 +221,10 @@ def _read_fov(round_prefix, rnd, encoding, fov, metadata):
     """
     arr = da.stack([read_fov_channel(round_prefix, fov, metadata, chn) for chn in range(metadata.num_channels)])
     arr = arr[np.newaxis]  # Add round dimension
-    return create_xarray(arr, rnd, encoding, metadata.resolution)
+    arr = create_xarray(arr, rnd, encoding, metadata.resolution)
+    arr.attrs['round_prefix'] = round_prefix
+    arr.attrs['fov'] = fov
+    return arr
 
 
 def read_fov_channel(round_prefix, fov, metadata, channel, scales_xy=None):
