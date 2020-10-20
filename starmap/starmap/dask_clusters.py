@@ -98,6 +98,13 @@ class ClusterManager:
         print('Successfully created cluster: %s %s' % (name, cluster.name))
         return cluster
 
+    def scale_down_all_clusters(self):
+        query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
+        for cluster in query.fetch(as_dict=True):
+            cluster = self.gateway.connect(cluster['cluster_id'])
+            cluster.scale(0)
+            print('Successfully scaled down cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
+
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
         cluster.shutdown()
