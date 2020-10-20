@@ -194,13 +194,6 @@ def apply_shifts(data, shifts, depth, order):
 
 def apply_shift_chunk(data, shift, order):
     """Apply zyx shift to czyx data, for use within blockwise context."""
-    # pylint: disable=import-outside-toplevel
-    import cupy as cp
-    # TODO: Once order>1 is implemented in the official cupyx, switch to it.
-    # https://github.com/mritools/cupyimg/issues/6
-    # import cupyx.scipy.ndimage.interpolation as interp
-    import cupyimg.scipy.ndimage.interpolation as interp
-
     assert data.ndim == 4
     assert shift.shape == (1, 1, 1, 3)  # Expand to be a single 3-d shift chunk.
 
@@ -209,8 +202,17 @@ def apply_shift_chunk(data, shift, order):
 
     shift = shift.squeeze((0, 1, 2))
 
-    data = cp.asarray(data)
+    # pylint: disable=import-outside-toplevel
+    import cupy as cp
+    # TODO: Once order>1 is implemented in the official cupyx, switch to it.
+    # https://github.com/mritools/cupyimg/issues/6
+    # import cupyx.scipy.ndimage.interpolation as interp
+    import cupyimg.scipy.ndimage.interpolation as interp
+
     # TODO: Once nan cval supported, switch to it.
     # https://github.com/cupy/cupy/issues/4082
-    result = cp.stack([interp.shift(data_chn, shift, order=order, mode='nearest') for data_chn in data])
-    return cp.asnumpy(result)
+
+    # To save on GPU memory, do as little as possible on the GPU:
+    # - Put only one channel on GPU at a time
+    # - Do final stacking on CPU
+    return np.stack([interp.shift(cp.asarray(data_chn), shift, order=order, mode='nearest').get() for data_chn in data])
