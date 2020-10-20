@@ -136,6 +136,8 @@ def create_shader(ranges, windows, names):
     num_channels = min(len(COLORS), len(ranges))
     for chan in range(num_channels):
         name = names[chan]
+        if name is None or name == 'null':
+            name = 'null_chan%d' % chan
         rng = list(ranges[chan])
         window = list(windows[chan])
         controls.extend([
