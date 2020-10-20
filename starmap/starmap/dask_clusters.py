@@ -100,10 +100,10 @@ class ClusterManager:
 
     def scale_down_all_clusters(self):
         query = self.models.DaskClusters & {'gateway_address': self.gateway.address}
-        for cluster in query.fetch(as_dict=True):
-            cluster = self.gateway.connect(cluster['cluster_id'])
+        for cluster_data in query.fetch(as_dict=True):
+            cluster = self.gateway.connect(cluster_data['cluster_id'])
             cluster.scale(0)
-            print('Successfully scaled down cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
+            print('Successfully scaled down cluster: %s %s' % (cluster_data['name'], cluster_data['cluster_id']))
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
