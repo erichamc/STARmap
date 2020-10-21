@@ -72,6 +72,8 @@ def register_round(data,
     data_registered = data_registered.chunk(orig_chunks)
 
     data_registered = data_registered.chunk({'channel': 1})
+    shifts_orig = shifts_orig.chunk(-1)
+    shifts_smoothed = shifts_smoothed.chunk(-1)
 
     results = data_registered, shifts_orig, shifts_smoothed
 
