@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}Dask Clusters{% endblock %}
+
+{% block content %}
+<table class="table table-bordered">
+    <caption>List of Dask Clusters</caption>
+    <thead class="thead-light">
+        <tr>
+            <th>Name</th>
+            <th>Id (Status)</th>
+            <th>Created</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for c in clusters %}
+        <tr>
+            <td>{{ c.name }}</td>
+            <td>
+                <a href="{{ dask_proxy }}/clusters/{{ c.cluster_id }}/status" target="_blank">
+                {{ c.cluster_id }}
+                </a>
+            </td>
+            <td>{{ moment(c.ts).format() }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}

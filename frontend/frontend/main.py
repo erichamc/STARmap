@@ -10,6 +10,7 @@ from flask_dance.contrib.github import make_github_blueprint, github
 from flask_moment import Moment
 
 from index import index_bp
+from clusters import clusters_bp
 from thick_pipeline import thick_bp
 from thin_pipeline import thin_bp
 
@@ -35,6 +36,7 @@ if 'FRONTEND_CLIENT_ID' in os.environ:
     @index_bp.before_request
     @thick_bp.before_request
     @thin_bp.before_request
+    @clusters_bp.before_request
     def check_valid_login():
         if not github.authorized:
             session['next_url'] = request.url
@@ -55,6 +57,7 @@ if 'FRONTEND_CLIENT_ID' in os.environ:
 app.register_blueprint(index_bp)
 app.register_blueprint(thick_bp, url_prefix='/thick')
 app.register_blueprint(thin_bp, url_prefix='/thin')
+app.register_blueprint(clusters_bp, url_prefix='/clusters')
 
 
 @app.template_filter('param_get')

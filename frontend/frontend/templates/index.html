@@ -1,12 +1,20 @@
 {% extends 'base.html' %}
 
-{% block title %}Available Pipelines{% endblock %}
+{% block title %}StarMap Home{% endblock %}
 
 {% block content %}
 
-<a href="{{ url_for('thick_pipeline.index') }}" class="btn btn-primary btn-lg" role="button">Thick
+<h3>Pipelines</h3>
+
+<a href="{{ url_for('thick_pipeline.index') }}" class="btn btn-primary btn-md" role="button">Thick
     Section</a>
-<a href="{{ url_for('thin_pipeline.index') }}" class="btn btn-primary btn-lg" role="button">Thin
+<a href="{{ url_for('thin_pipeline.index') }}" class="btn btn-primary btn-md" role="button">Thin
     Section</a>
+
+    <br/>
+    <br/>
+
+<h3>Admin</h3>
+<a href="{{ url_for('clusters.cluster_list') }}" class="btn btn-primary btn-md" role="button">Dask Clusters</a>
 
 {% endblock %}
