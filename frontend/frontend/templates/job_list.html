@@ -6,7 +6,7 @@
 
 {{ dialog_form(form, 'deleteJobs', 'Delete Jobs', 'Delete') }}
 
-<table class="table table-bordered">
+<table class="table table-bordered text-nowrap">
     <caption>List of Jobs</caption>
     <thead class="thead-light">
         <tr>
@@ -27,9 +27,15 @@
         <tr>
             <td>{{ j.table_name }}</td>
             <td>
-                {% for k, v in j.key.items() %}
-                {{ k }}: {{ v }}<br/>
-                {% endfor %}
+                <table class="table table-sm table-borderless">
+                    <tbody>
+                        {% for k, v in j.key.items() %}
+                        <tr>
+                        <td>{{ k }}</td> <td>{{ v }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
             </td>
             <td>{{ j.status }}</td>
             <td>{{ j.error_message }}</td>
@@ -43,5 +49,5 @@
         {% endfor %}
     </tbody>
 </table>
-
+</div>
 {% endblock %}
