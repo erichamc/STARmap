@@ -13,7 +13,7 @@ jupyterhub:
     extraConfig:
       # The following config sets environmental variables from a K8s secret.
       # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103
-      # The following vars need to be in the jhub-secrets secret in secrets.sh
+      # The following vars need to be in the frontend-secrets secret in secrets.sh
       10-secretToEnv: |
         from kubernetes import client
         def modify_pod_hook(spawner, pod):
@@ -27,7 +27,7 @@ jupyterhub:
                         name=var,
                         value_from=client.V1EnvVarSource(
                             secret_key_ref=client.V1SecretKeySelector(
-                                name='jhub-secrets',
+                                name='frontend-secrets',
                                 key=var,
                             )
                         )

@@ -40,7 +40,7 @@ DJ_USER="$(gcloud secrets versions access 1 --secret=dj-user)"
 DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 
 JHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
-WORKER_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
+JUPYTERHUB_API_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
 
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
@@ -59,8 +59,7 @@ SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
 echo
 echo "Deleting secrets in Kubernetes clusters (errors are expected if they do not already exist)"
 
-kubectl delete secret --namespace=dhub starmap-prod-key jhub-secrets backend-secrets
-kubectl delete secret --namespace=frontend frontend-secrets
+kubectl delete secret --namespace=dhub starmap-prod-key frontend-secrets backend-secrets
 
 echo
 echo "Creating secrets in Kubernetes clusters"
@@ -69,12 +68,12 @@ kubectl create secret --namespace=dhub generic starmap-prod-key \
     --from-literal=key.json="${STARMAP_PROD_KEY}"
 
 # The following variables need to be in sync with the 10-secretToEnv vars in daskhub.yml.
-kubectl create secret --namespace=dhub generic jhub-secrets \
+kubectl create secret --namespace=dhub generic frontend-secrets \
     --from-literal="DJ_HOST=${DJ_HOST}" \
     --from-literal="DJ_USER=${DJ_USER}" \
     --from-literal="DJ_PASS=${DJ_PASS}" \
     --from-literal="JHUB_TOKEN=${JHUB_TOKEN}" \
-    --from-literal="WORKER_TOKEN=${WORKER_TOKEN}" \
+    --from-literal="JUPYTERHUB_API_TOKEN=${JUPYTERHUB_API_TOKEN}" \
     --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
     --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \
@@ -82,7 +81,10 @@ kubectl create secret --namespace=dhub generic jhub-secrets \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
     --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}" \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
-    --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}"
+    --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
+    --from-literal="SECRET_KEY=${SECRET_KEY}" \
+    --from-literal="FRONTEND_CLIENT_ID=${FRONTEND_CLIENT_ID}" \
+    --from-literal="FRONTEND_CLIENT_SECRET=${FRONTEND_CLIENT_SECRET}"
 
 kubectl create secret --namespace=dhub generic backend-secrets \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
@@ -90,15 +92,6 @@ kubectl create secret --namespace=dhub generic backend-secrets \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
     --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}"
 
-kubectl create secret --namespace=frontend generic frontend-secrets \
-    --from-literal="DJ_HOST=${DJ_HOST}" \
-    --from-literal="DJ_USER=${DJ_USER}" \
-    --from-literal="DJ_PASS=${DJ_PASS}" \
-    --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
-    --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
-    --from-literal="SECRET_KEY=${SECRET_KEY}" \
-    --from-literal="FRONTEND_CLIENT_ID=${FRONTEND_CLIENT_ID}" \
-    --from-literal="FRONTEND_CLIENT_SECRET=${FRONTEND_CLIENT_SECRET}"
 
 echo
 echo "You likely need to restart your jobs"

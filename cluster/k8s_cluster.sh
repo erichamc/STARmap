@@ -17,6 +17,4 @@ kubectl apply -k ${TEMPDIR}/deploy
 echo
 echo 'Creating namespaces'
 echo
-for namespace in jupyterhub dhub; do
-    kubectl create namespace ${namespace}
-done
+kubectl create namespace dhub

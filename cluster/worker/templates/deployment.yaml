@@ -15,9 +15,9 @@ spec:
         timestamp: "{{now | date "20060102150405"}}"
     spec:
       volumes:
-        - name: jhub-secrets
+        - name: frontend-secrets
           secret:
-            secretName: jhub-secrets
+            secretName: frontend-secrets
       containers:
         - name: {{.Chart.Name}}
           image: gcr.io/starmap-251322/starmap_worker:{{ .Values.image.tag }}
@@ -29,74 +29,74 @@ spec:
           resources: {{- toYaml .Values.resources | nindent 12}}
 
           volumeMounts:
-            - name: jhub-secrets
-              mountPath: "/jhub-secrets"
+            - name: frontend-secrets
+              mountPath: "/frontend-secrets"
               readOnly: true
           env:
             - name: DJ_HOST
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: DJ_HOST
             - name: DJ_USER
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: DJ_USER
             - name: DJ_PASS
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: DJ_PASS
             - name: STARMAP_DB_PREFIX
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: STARMAP_DB_PREFIX
             - name: STARMAP_VIEWER
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: STARMAP_VIEWER
             - name: STARMAP_PROCESSED_DATA_PATH
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: STARMAP_PROCESSED_DATA_PATH
             - name: STARMAP_PROCESSED_DATA_PATH
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: STARMAP_PROCESSED_DATA_PATH
             - name: SQS_QUEUE
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: SQS_QUEUE
             - name: SQS_REGION_NAME
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: SQS_REGION_NAME
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: AWS_ACCESS_KEY_ID
             - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
+                  name: frontend-secrets
                   key: AWS_SECRET_ACCESS_KEY
             - name: JUPYTERHUB_API_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: jhub-secrets
-                  key: WORKER_TOKEN
+                  name: frontend-secrets
+                  key: JUPYTERHUB_API_TOKEN
             - name: DASK_GATEWAY__ADDRESS
               value: http://proxy-http:8000/services/dask-gateway
             - name: DASK_GATEWAY__PROXY_ADDRESS
-              value: gateway://traefik-dhub-dask-gateway.dhub:80
+              value: gateway://traefik-dhub-dask-gateway:80
             - name: DASK_GATEWAY__AUTH__TYPE
               value: jupyterhub
       affinity:
