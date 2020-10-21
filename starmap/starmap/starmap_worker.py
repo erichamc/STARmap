@@ -71,12 +71,11 @@ def main(cluster):
     }
 
     if cluster != Cluster.NONE:
-        mgr = dask_clusters.ClusterManager()
-        cluster = mgr.get_or_create_cluster(cluster.value)
-
         max_workers = cluster_max[cluster]
-        cluster.adapt(2, max_workers)
-        cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
+        mgr = dask_clusters.ClusterManager()
+        dask_cluster = mgr.get_or_create_cluster(cluster.value)
+        dask_cluster.adapt(2, max_workers)
+        dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster)
