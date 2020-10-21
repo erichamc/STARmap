@@ -5,7 +5,10 @@ import numpy as np
 def max_z(arr):
     """Like xr.DataArray.max('z'), expect keeps z as a size-1 dimension for display purposes."""
     dims = arr.dims
-    return arr.max('z', keep_attrs=True).expand_dims('z').transpose(*dims)
+    # Transpose is needed because expand_dims puts z into the first slot, changing the order of the
+    # dimensions.
+    arr_max = arr.max('z', keep_attrs=True).expand_dims('z').transpose(*dims)
+    return arr_max.chunk({'channel': -1, 'x': 1024, 'y': 1024})
 
 
 def rechunk_for_depth(data, depth):
