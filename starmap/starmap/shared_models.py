@@ -20,7 +20,6 @@ def get_schema_and_models_from_args(prefix):
         @schema
         class DaskClusters(dj.Manual):
             definition = """
-            gateway_address: varchar(256)
             name: varchar(32)
             ---
             cluster_id: char(64)
