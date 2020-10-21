@@ -1,10 +1,13 @@
 """Module to create an manage dask clusers."""
+import logging
 import time
 
 import dask_gateway
 import datajoint as dj
 
 from starmap import shared_models
+
+logger = logging.getLogger(__name__)
 
 
 class DaskClusterError(Exception):
@@ -49,11 +52,11 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
     while num_iters > 0:
         current_workers = len(cluster.scheduler_info['workers'])
         if current_workers >= min_workers:
-            print('Ready')
+            logger.info('Ready')
             break
         time.sleep(iter_time_sec)
         num_iters -= 1
-    print('Cluster status at allotted wait time: %s of desired %s' % (current_workers, min_workers))
+    logger.info('Cluster status at allotted wait time: %s of desired %s' % (current_workers, min_workers))
 
 
 class ClusterManager:
@@ -76,7 +79,9 @@ class ClusterManager:
 
     def get_cluster(self, name):
         cluster_id = (self.clusters & {'name': name}).fetch1('cluster_id')
-        return self.gateway.connect(cluster_id)
+        cluster = self.gateway.connect(cluster_id)
+        logger.info('Retreived cluster %s' % cluster_id)
+        return cluster
 
     def get_or_create_cluster(self, name):
         try:
@@ -92,26 +97,26 @@ class ClusterManager:
         except dj.DataJointError:
             cluster.shutdown()
 
-        print('Successfully created cluster: %s %s' % (name, cluster.name))
+        logger.info('Successfully created cluster: %s %s' % (name, cluster.name))
         return cluster
 
     def scale_down_all_clusters(self):
         for cluster_data in self.clusters.fetch(as_dict=True):
             cluster = self.gateway.connect(cluster_data['cluster_id'])
             cluster.scale(0)
-            print('Successfully scaled down cluster: %s %s' % (cluster_data['name'], cluster_data['cluster_id']))
+            logger.info('Successfully scaled down cluster: %s %s' % (cluster_data['name'], cluster_data['cluster_id']))
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
         cluster.shutdown()
         (self.clusters & {'name': name}).delete_quick()
-        print('Successfully shutdown cluster: %s' % name)
+        logger.info('Successfully shutdown cluster: %s' % name)
 
     def shutdown_all_clusters(self):
         for cluster in self.clusters.fetch(as_dict=True):
             self.gateway.stop_cluster(cluster['cluster_id'])
             (self.clusters & cluster).delete_quick()
-            print('Successfully shutdown cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
+            logger.info('Successfully shutdown cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
 
     def check(self):
         db_ids = set(self.clusters.fetch('cluster_id'))
@@ -126,11 +131,11 @@ class ClusterManager:
 
         for db_cluster in db_clusters:
             if db_cluster['cluster_id'] not in gw_ids:
-                print('Removing cluster from db: %s %s' % (db_cluster['name'], db_cluster['cluster_id']))
+                logger.info('Removing cluster from db: %s %s' % (db_cluster['name'], db_cluster['cluster_id']))
                 (self.clusters & db_cluster).delete_quick()
 
         db_ids = self.clusters.fetch('cluster_id')
         for gw_id in gw_ids:
             if gw_id not in db_ids:
-                print('Stopping gateway cluster: %s' % gw_id)
+                logger.info('Stopping gateway cluster: %s' % gw_id)
                 self.gateway.stop_cluster(gw_id)

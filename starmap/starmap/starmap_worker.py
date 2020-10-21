@@ -74,14 +74,16 @@ def main(cluster):
         max_workers = cluster_max[cluster]
         mgr = dask_clusters.ClusterManager()
         dask_cluster = mgr.get_or_create_cluster(cluster.value)
+        logger.info('Adapting')
         dask_cluster.adapt(2, max_workers)
+        logger.info('Getting client')
         dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster)
         start = time.time()
         for table in table_list:
-            restrict = []
+            restrict = {}
             if isinstance(table, tuple):
                 table, restrict = table
             logger.info('populating %s with restrict %s', table.table_name, restrict)
