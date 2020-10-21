@@ -23,7 +23,7 @@ setuptools.setup(
     scripts=['starmap/starmap_worker.py'],
     install_requires=[
         # Direct dependencies
-        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@a604d6d21625220ed2e44de91d8ab91fb21f484a',
+        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@b0acefb7a4ea94085c8668296ea9e2bea154e285',
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic

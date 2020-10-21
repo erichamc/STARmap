@@ -74,9 +74,9 @@
         },
         "bokeh": {
             "hashes": [
-                "sha256:d3b0b29e7dc78b7aef6330cb8f0067a4689a4ba74bdf5ab58d35d863e44fd058"
+                "sha256:c4a3f97afe5f525019dd58ee8c4e3d43f53fe1b1ac264ccaae9b02c07b2abc17"
             ],
-            "version": "==2.2.2"
+            "version": "==2.2.3"
         },
         "boto3": {
             "hashes": [
@@ -173,7 +173,7 @@
         },
         "cellpose": {
             "git": "https://github.com/deisseroth-lab/cellpose.git",
-            "ref": "a604d6d21625220ed2e44de91d8ab91fb21f484a"
+            "ref": "b0acefb7a4ea94085c8668296ea9e2bea154e285"
         },
         "certifi": {
             "hashes": [
@@ -248,11 +248,11 @@
         },
         "cloud-volume": {
             "hashes": [
-                "sha256:1e38a4fe70ef71d6d9d4e2ce8336fb798c6b82f6dc9d0795aa8da186c4384446",
-                "sha256:d3677a403ab7163fda0796ff67ae4e19db5802a5089b33f6859adfd557d75fae"
+                "sha256:4b2138c75b71356833b86d99eb17bc6945db9a5c41a1c54aa3351799af1970e2",
+                "sha256:6f4afb3a9524a646925f217dea75d87e99ca4d6999a429f199db793f1272736d"
             ],
             "markers": "python_version ~= '3.4'",
-            "version": "==3.1.0"
+            "version": "==3.1.1"
         },
         "cloudpickle": {
             "hashes": [
