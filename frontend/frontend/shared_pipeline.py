@@ -17,8 +17,9 @@ logger = logging.getLogger(__name__)
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
-acq_bc = lambda: [{'text': request.view_args['acquisition_name']}]
-spec_bc = lambda: [{'text': request.view_args['specification_params_name']}]
+acq_bc = lambda: [{'text': '%(acquisition_name)s' % request.view_args}]
+spec_bc = lambda: [{'text': '%(specification_params_name)s' % request.view_args}]
+proc_bc = lambda: [{'text': '%(acquisition_name)s-%(specification_params_name)s' % request.view_args}]
 
 
 def plist_bc():
@@ -147,7 +148,7 @@ def acquisition_info(acquisition_name, models, kind):
 
 def params_list(params_type, config, kind):
     form = config['form']()
-    model = config['model']
+    model = config['params_model']
     params_name = f'{params_type}_params_name'
     params_title = stringcase.titlecase(model.table_name)
 
@@ -193,7 +194,7 @@ def specification_list(config_dct, models, kind):
     has_params = False
 
     for data in config_dct.values():
-        model = data['model']
+        model = data['params_model']
         # TODO: Is there anyway to do this as a single query and avoid all these queries?
         primary_kvs = model.fetch('KEY')
 
@@ -242,10 +243,10 @@ def specification_list(config_dct, models, kind):
 
 # TODO: Do a single join query once all fields are unique
 def specification_get(specification_params_name, config_dct, models):
-    spec = (models.Specification & {'specification_params-name': specification_params_name}).fetch1()
+    spec = (models.Specification & {'specification_params_name': specification_params_name}).fetch1()
     params = {}
     for config in config_dct.values():
-        model = config['model']
+        model = config['params_model']
         name = list(model.heading.attributes.keys())[0]
         params[name] = (model & spec).fetch1()
     return render_template('specification_get.html',

@@ -21,35 +21,35 @@ default_breadcrumb_root(thick_bp, '.thick')
 config_dct = collections.OrderedDict({
     'tiff_stack': {
         'form': thick_forms.TiffStackForm,
-        'model': models.TiffStackParams
+        'params_model': models.TiffStackParams
     },
     'preprocess': {
         'form': thick_forms.PreprocessForm,
-        'model': models.PreprocessParams
+        'params_model': models.PreprocessParams
     },
     'stitch': {
         'form': shared_forms.StitchForm,
-        'model': models.StitchParams
+        'params_model': models.StitchParams
     },
     'register': {
         'form': thick_forms.RegisterForm,
-        'model': models.RegisterParams
+        'params_model': models.RegisterParams
     },
     'nucleus_segment': {
         'form': thick_forms.NucleusSegmentForm,
-        'model': models.NucleusSegmentParams,
+        'params_model': models.NucleusSegmentParams,
     },
     'cell_segment': {
         'form': thick_forms.CellSegmentForm,
-        'model': models.CellSegmentParams,
+        'params_model': models.CellSegmentParams,
     },
     'cell_expand': {
         'form': thick_forms.CellExpandForm,
-        'model': models.CellExpandParams,
+        'params_model': models.CellExpandParams,
     },
     'analyze': {
         'form': thick_forms.AnalyzeForm,
-        'model': models.AnalyzeParams,
+        'params_model': models.AnalyzeParams,
     },
 })
 
@@ -99,7 +99,7 @@ def params_list(params_type):
 @thick_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
 @register_breadcrumb(thick_bp, '.params_get', '', dynamic_list_constructor=shared_pipeline.pget_bc)
 def params_get(params_type, name):
-    model = config_dct[params_type]['model']
+    model = config_dct[params_type]['params_model']
     return shared_pipeline.params_get(params_type, name, model)
 
 
@@ -121,11 +121,26 @@ def processing_list():
     return shared_pipeline.processing_list(models, kind='thick_pipeline')
 
 
+@thick_bp.route('/processing_get/<string:acquisition_name>/<string:specification_params_name>', methods=['GET'])
+@register_breadcrumb(thick_bp, '.processing', '', dynamic_list_constructor=shared_pipeline.proc_bc)
+def processing_get(acquisition_name, specification_params_name):
+    restrict = {'acquisition_name': acquisition_name, 'specification_params_name': specification_params_name}
+    key = ((models.Specification * models.Processing) & restrict).fetch1()
+    has_stitch_viz = len(models.StitchVizLink & key)
+    has_reg_viz = len(models.RegisterVizLink & key)
+    has_seg_viz = len(models.SegmentVizLink & key)
+    return render_template('processing_get_thick.html',
+                           key=shared_pipeline.encode(key),
+                           has_stitch_viz=has_stitch_viz,
+                           has_reg_viz=has_reg_viz,
+                           has_seg_viz=has_seg_viz)
+
+
 @thick_bp.route('/stitch_viz/<string:key>', methods=['GET'])
 def stitch_viz(key):
     key = shared_pipeline.decode(key)
     try:
-        link = (models.StitchVizLink & key).fetch1('register_viz_link')
+        link = (models.StitchVizLink & key).fetch1('stitch_viz_link')
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return redirect(link)

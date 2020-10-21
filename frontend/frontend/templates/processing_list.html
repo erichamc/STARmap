@@ -10,6 +10,7 @@
     <caption>List of Pipeline Processings</caption>
     <thead class="thead-light">
         <tr>
+            <th>View</th>
             <th>Acquisition</th>
             <th>Specification</th>
         </tr>
@@ -17,6 +18,11 @@
     <tbody>
         {% for proc in proc_list %}
         <tr>
+            <td>
+                <a href="{{ url_for(kind + '.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
+                    View
+                </a>
+            </td>
             <td>
                 <a href="{{ url_for(kind + '.acquisition_get', acquisition_name=proc['acquisition_name']) }}">
                     {{ proc['acquisition_name'] }}

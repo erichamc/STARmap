@@ -20,23 +20,23 @@ default_breadcrumb_root(thin_bp, '.thin')
 config_dct = {
     'stitch': {
         'form': shared_forms.StitchForm,
-        'model': models.StitchParams
+        'params_model': models.StitchParams
     },
     'preprocess': {
         'form': thin_forms.PreprocessForm,
-        'model': models.PreprocessParams
+        'params_model': models.PreprocessParams
     },
     'normalize': {
         'form': thin_forms.NormalizeForm,
-        'model': models.NormalizeParams
+        'params_model': models.NormalizeParams
     },
     'register': {
         'form': thin_forms.RegisterForm,
-        'model': models.RegisterParams
+        'params_model': models.RegisterParams
     },
     'featurize': {
         'form': thin_forms.FeaturizeForm,
-        'model': models.FeaturizeParams
+        'params_model': models.FeaturizeParams
     },
 }
 
@@ -80,7 +80,7 @@ def params_list(params_type):
 @thin_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
 @register_breadcrumb(thin_bp, '.params_get', '', dynamic_list_constructor=shared_pipeline.pget_bc)
 def params_get(params_type, name):
-    model = config_dct[params_type]['model']
+    model = config_dct[params_type]['params_model']
     return shared_pipeline.params_get(params_type, name, model)
 
 
