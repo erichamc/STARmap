@@ -421,8 +421,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 reg_shifts_smooth_path = self.path('register_round_shifts_smooth_path', key, PROCESSED)
                 reg_path = self.path('register_round_path', key, PROCESSED)
                 reg_z_path = self.path('register_round_z_path', key, PROCESSED)
-                viz_path = self.path('register_round_viz_path', key, PROCESSED)
-                viz_z_path = self.path('register_round_viz_z_path', key, PROCESSED)
+                viz_path = self.path('register_round_viz_path', key, VIZ)
+                viz_z_path = self.path('register_round_viz_z_path', key, VIZ)
 
                 key['register_round_shifts_path'] = reg_shifts_path
                 key['register_round_shifts_smooth_path'] = reg_shifts_smooth_path
