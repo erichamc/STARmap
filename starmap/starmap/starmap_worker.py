@@ -75,7 +75,7 @@ def main(cluster):
         cluster = mgr.get_or_create_cluster(cluster.value)
 
         max_workers = cluster_max[cluster]
-        cluster.adapt(0, max_workers)
+        cluster.adapt(2, max_workers)
         cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 
     while True:

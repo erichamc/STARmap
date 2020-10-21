@@ -1,7 +1,8 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: starmap-worker-{{.Values.cluster}}
+  name: starmap-worker-{{.Values.cluster_name}}
+  namespace: dhub
   labels: {{- include "worker.labels" . | nindent 4}}
 spec:
   replicas: {{.Values.replicaCount}}

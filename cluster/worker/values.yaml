@@ -1,7 +1,8 @@
 # Variables for the template
 
 replicaCount: 1
-cluster: io_plus
+cluster: UNSET
+cluster_name: UNSET
 
 image:
   tag: v0.0.1

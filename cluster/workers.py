@@ -14,17 +14,22 @@ cluster_replicas = {
 }
 
 for cluster, replicas in cluster_replicas.items():
+    print(f'Setting up {cluster} with {replicas} replica')
+    cluster_name = cluster.replace('_', '-')
     command = [
         'helm',
         'upgrade',
         '--wait',
         '--install',
-        f'starmap-{cluster}',
+        f'starmap-{cluster}'.replace('_', '-'),
         'worker/',
         '--values',
         'worker/values.yaml',
         '--set',
         f'cluster={cluster}',
+        '--set',
+        f'cluster_name={cluster_name}',
+        '--set',
         f'replicaCount={replicas}',
     ]
     subprocess.run(command, check=True)
