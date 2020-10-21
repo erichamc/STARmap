@@ -63,11 +63,11 @@ spec:
                 secretKeyRef:
                   name: frontend-secrets
                   key: STARMAP_PROCESSED_DATA_PATH
-            - name: STARMAP_PROCESSED_DATA_PATH
+            - name: STARMAP_VIZ_DATA_PATH
               valueFrom:
                 secretKeyRef:
                   name: frontend-secrets
-                  key: STARMAP_PROCESSED_DATA_PATH
+                  key: STARMAP_VIZ_DATA_PATH
             - name: SQS_QUEUE
               valueFrom:
                 secretKeyRef:
