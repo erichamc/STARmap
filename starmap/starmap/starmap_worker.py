@@ -13,13 +13,22 @@ logger = logging.getLogger(__name__)
 
 class Cluster(enum.Enum):
     NONE = 'none'
-    IO = 'io'
     IO_PLUS = 'io_plus'
     GPU_20 = 'gpu_20'
     GPU_90 = 'gpu_90'
     CPU_2_20 = 'cpu_2_20'
     CPU_8_180 = 'cpu_8_180'
     STITCH = 'stitch'
+
+
+CLUSTER_MAX = {
+    Cluster.IO_PLUS: 400,
+    Cluster.GPU_20: 400,
+    Cluster.GPU_90: 400,
+    Cluster.CPU_2_20: 100,
+    Cluster.CPU_8_180: 100,
+    Cluster.STITCH: 50,
+}
 
 
 def main(cluster):
@@ -60,22 +69,12 @@ def main(cluster):
         elif value == cluster:  # value is a cluster enum
             table_list.append(table)
 
-    cluster_max = {
-        Cluster.IO: 400,
-        Cluster.IO_PLUS: 400,
-        Cluster.GPU_20: 400,
-        Cluster.GPU_90: 400,
-        Cluster.CPU_2_20: 100,
-        Cluster.CPU_8_180: 100,
-        Cluster.STITCH: 50,
-    }
-
     if cluster != Cluster.NONE:
-        max_workers = cluster_max[cluster]
+        max_workers = CLUSTER_MAX[cluster]
         mgr = dask_clusters.ClusterManager()
         dask_cluster = mgr.get_or_create_cluster(cluster.value)
         logger.info('Adapting')
-        dask_cluster.adapt(2, max_workers)
+        dask_cluster.adapt(1, max_workers)
         logger.info('Getting client')
         dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 

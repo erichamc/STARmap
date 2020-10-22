@@ -3,10 +3,9 @@
 import subprocess
 
 cluster_replicas = {
-    'io': 1,
+    'none': 1,
     'io_plus': 1,
     'cpu_2_20': 1,
-    'cpu_2_180': 1,
     'cpu_8_180': 1,
     'gpu_90': 1,
     'gpu_20': 1,
