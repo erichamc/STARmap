@@ -109,7 +109,7 @@ def read_array(path):
 
 
 def write_df(df, path):
-    return df.to_parquet(path, compute=False)
+    return df.to_parquet(path, compute=False, schema='infer')
 
 
 def read_df(path):
