@@ -57,7 +57,13 @@
         </tr>
         <tr>
             <td>Register</td>
-            <td>Not Implemented</td>
+            <td>
+                {% for rnd, encoded_key in reg_rnds.items() %}
+                <a href="{{ url_for('thick_pipeline.register_qa', key=encoded_key) }}" target="_blank">
+                    {{ rnd }}
+                </a>
+                {% endfor %}
+            </td>
         </tr>
         <tr>
             <td>Register Viz</td>

@@ -1,0 +1,33 @@
+{% extends "base_bokeh.html" %}
+
+{% block title %}
+Registration QA
+{% endblock %}
+
+{% block content %}
+
+<dl>
+    <dt>Acquisition Name</dt>
+    <dd>{{ key.acquisition_name }}</dd>
+
+    <dt>Round</dt>
+    <dd>{{ key.acquisition_round }}</dd>
+
+    <dt>Data Path</dt>
+    <dd>{{ path or 'No shifts -- this is the base round' }}</dd>
+</dl>
+
+{% if div %}
+{{ div | safe }}
+
+The y-axis is incorrect and should be flipped. The image orientation is correct.
+{% endif %}
+
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+{% if script %}
+{{ script | safe }}
+{% endif %}
+{% endblock %}

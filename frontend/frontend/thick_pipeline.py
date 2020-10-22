@@ -2,13 +2,17 @@
 import collections
 import os
 
+from bokeh import embed, layouts, plotting
 import datajoint as dj
 from flask import Blueprint, Markup, redirect, render_template
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
+import numpy as np
 
 import shared_forms
 import shared_pipeline
 import thick_forms
+
+import frontend_io
 
 # pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
 
@@ -126,13 +130,20 @@ def processing_list():
 def processing_get(acquisition_name, specification_params_name):
     restrict = {'acquisition_name': acquisition_name, 'specification_params_name': specification_params_name}
     key = ((models.Specification * models.Processing) & restrict).fetch1()
+
     has_stitch_viz = len(models.StitchVizLink & key)
+
+    reg_key = lambda r: shared_pipeline.encode({**key, 'acquisition_round': r})
+    reg_rnds = (models.RegisterRound & key).fetch('acquisition_round')
+    reg_rnds = {r: reg_key(r) for r in reg_rnds}
+
     has_reg_viz = len(models.RegisterVizLink & key)
     has_seg_viz = len(models.SegmentVizLink & key)
-    return render_template('processing_get_thick.html',
+    return render_template('thick_processing_get.html',
                            key=key,
                            encoded_key=shared_pipeline.encode(key),
                            has_stitch_viz=has_stitch_viz,
+                           reg_rnds=reg_rnds,
                            has_reg_viz=has_reg_viz,
                            has_seg_viz=has_seg_viz)
 
@@ -145,6 +156,48 @@ def stitch_viz(key):
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return redirect(link)
+
+
+@thick_bp.route('/register_qa/<string:key>', methods=['GET'])
+@register_breadcrumb(thick_bp, '.register_qa', 'Register QA')
+def register_qa(key):
+    key = shared_pipeline.decode(key)
+    try:
+        path = (models.RegisterRound & key).fetch1('register_round_shifts_smooth_path')
+    except dj.DataJointError as err:
+        return 'Register qa not available: %s\n%s' % (key, err), 500
+
+    script, div = None, None
+    if path:
+        data = frontend_io.read_array(path).chunk(-1).compute().data
+        assert data.shape[0] == 1
+        assert data.shape[1] == 1
+        assert data.shape[4] == 5
+
+        plots = []
+        x_range, y_range = None, None
+        for idx, dim in enumerate(['z', 'y', 'x']):
+            plot = plotting.figure(title=f'{dim} shifts',
+                                   tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'), ('value', '@image')],
+                                   active_scroll='wheel_zoom',
+                                   plot_width=300,
+                                   plot_height=300,
+                                   x_range=x_range,
+                                   y_range=y_range)
+            plot.x_range.range_padding = 0
+            plot.y_range.range_padding = 0
+
+            data_dim = np.flipud(data[0, 0, :, :, idx])
+            plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[1], dw=data_dim.shape[0], palette='Viridis256')
+            plot.grid.grid_line_width = 0
+
+            x_range, y_range = plot.x_range, plot.y_range
+            plots.append(plot)
+
+        plots = layouts.gridplot([plots], toolbar_location=None)
+        script, div = embed.components(plots)
+
+    return render_template('thick_register_qa.html', key=key, path=path, script=script, div=div)
 
 
 @thick_bp.route('/register_viz/<string:key>', methods=['GET'])

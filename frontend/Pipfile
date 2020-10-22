@@ -12,15 +12,21 @@ yapf = "*"
 python-dotenv = "*"
 
 [packages]
+bokeh = "*"
 datajoint = ">=0.12"
 flask = "*"
 flask-breadcrumbs = "*"
 flask-dance = "*"
 flask-moment = "*"
 flask-wtf = "*"
+gcsfs = "*"
+holoviews = "*"
 numpy = "*"
-wtforms = "*"
 stringcase = "*"
+wtforms = "*"
+xarray = "*"
+zarr = "*"
+dask = {extras = ["array", "dataframe"], version = ">=2.30.0"}
 
 [requires]
-python_version = "3.7"
+python_version = "3.8"
