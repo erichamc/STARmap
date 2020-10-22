@@ -130,7 +130,8 @@ def processing_get(acquisition_name, specification_params_name):
     has_reg_viz = len(models.RegisterVizLink & key)
     has_seg_viz = len(models.SegmentVizLink & key)
     return render_template('processing_get_thick.html',
-                           key=shared_pipeline.encode(key),
+                           key=key,
+                           encoded_key=shared_pipeline.encode(key),
                            has_stitch_viz=has_stitch_viz,
                            has_reg_viz=has_reg_viz,
                            has_seg_viz=has_seg_viz)

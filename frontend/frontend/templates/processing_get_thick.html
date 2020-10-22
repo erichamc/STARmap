@@ -4,31 +4,96 @@
 
 {% block content %}
 
+<dl>
+    <dt>Acquisition</dt>
+    <dd>
+        <td>
+            <a href="{{ url_for('thick_pipeline.acquisition_get', acquisition_name=key.acquisition_name) }}">
+                {{ key.acquisition_name }}
+            </a>
+    </td>
+    </dd>
+    <dt>Specification</dt>
+    <dd>
+        <td>
+            <a href="{{ url_for('thick_pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
+                {{ key.specification_params_name }}
+            </a>
+        </td>
+    </dd>
+</dl>
+
 <table class="table table-bordered table-responsive">
     <thead class="thead-light">
         <tr>
-            <th>Stitch</th>
-            <th>Register</th>
-            <th>Segment</th>
+            <th>Stage</th>
+            <th>Details</th>
         </tr>
     </thead>
     <tbody>
         <tr>
+            <td>Acquisition</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Tiff Stack</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Preprocess</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Stitch</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Stitch</td>
             <td>
                 {% if has_stitch_viz %}
-                <a href="{{ url_for('thick_pipeline.stitch_viz', key=key) }}" target="_blank">View</a>
+                <a href="{{ url_for('thick_pipeline.stitch_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
+        </tr>
+        <tr>
+            <td>Register</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Register Viz</td>
             <td>
                 {% if has_reg_viz %}
-                <a href="{{ url_for('thick_pipeline.register_viz', key=key) }}" target="_blank">View</a>
+                <a href="{{ url_for('thick_pipeline.register_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
+        </tr>
+        <tr>
+            <td>Nucleus Segment</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Cell Segment</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Cell Expand</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Segment Viz</td>
             <td>
                 {% if has_seg_viz %}
-                <a href="{{ url_for('thick_pipeline.segment_viz', key=key) }}" target="_blank">View</a>
+                <a href="{{ url_for('thick_pipeline.segment_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
+        </tr>
+        <tr>
+            <td>Convex Hull</td>
+            <td>Not Implemented</td>
+        </tr>
+        <tr>
+            <td>Analyze</td>
+            <td>Not Implemented</td>
         </tr>
     </tbody>
 </table>
