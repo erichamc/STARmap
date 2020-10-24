@@ -47,8 +47,14 @@ def smooth_shifts(shifts, chunks, smooth_factor):
     if smooth_factor is None:
         shifts_smooth = shifts.copy()
     else:
-        shifts_smooth = shifts.chunk(chunks).map_blocks(spline_smooth, kwargs={'smooth_factor': smooth_factor})
-        shifts_smooth.attrs = shifts.attrs
+        shifts_smooth_da = shifts.chunk(chunks).data.map_blocks(spline_smooth,
+                                                                dtype=shifts.dtype,
+                                                                smooth_factor=smooth_factor)
+        shifts_smooth = xr.DataArray(shifts_smooth_da,
+                                     dims=shifts.dims,
+                                     coords=shifts.coords,
+                                     attrs=shifts.attrs,
+                                     name=shifts.name)
 
     # "None" cannot be serialized within xarray, as it respects the netcdf format.
     shifts_smooth.attrs['smooth'] = smooth_factor if smooth_factor is not None else -1
@@ -59,29 +65,16 @@ def smooth_shifts(shifts, chunks, smooth_factor):
 
 def spline_smooth(chunk, smooth_factor):
     """Spline fit of a 2-d xarray DataArray."""
-    # Until templates are allowed in map_blocks, use this hack.
-    # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
         return chunk
 
-    chunk_np = chunk.data
-    orig_shape = chunk_np.shape
-    chunk_np = chunk_np.squeeze()
+    orig_shape = chunk.shape
 
-    # TODO: Handle 0-d, 1-3, and 3-d fits
-
-    if chunk_np.ndim == 1:
-        # No smoothing dimensions
-        return chunk
-
-    if chunk_np.ndim != 3:
-        raise ValueError('Smoothing implemented only for 2-d (chunks 2 spatial dimensions, plus 1 shift dimension)')
-
-    pnts = [chunk.coords['y_chunk'], chunk.coords['x_chunk']]
+    chunk = chunk.squeeze()
+    pnts = [list(range(chunk.shape[0])), list(range(chunk.shape[1]))]
 
     result = []
-    for i in range(chunk_np.shape[2]):
-        result.append(csaps.csaps(pnts, chunk_np[..., i], pnts, smooth=smooth_factor))
+    for i in range(chunk.shape[2]):
+        result.append(csaps.csaps(pnts, chunk[..., i], pnts, smooth=smooth_factor))
 
-    result = np.stack(result, axis=-1).reshape(orig_shape)
-    return xr.DataArray(result, coords=chunk.coords, dims=chunk.dims)
+    return np.stack(result, axis=-1).reshape(orig_shape)
