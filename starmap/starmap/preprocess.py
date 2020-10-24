@@ -111,11 +111,12 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
 
     chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float)
 
-    if isinstance(bg_subtract, bool):
-        bg_est = estimate_bg(chunk)
-        chunk_cp = cp.clip(chunk_cp - bg_est, 0)
-    else:
-        chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
+    if bg_subtract is not None:
+        if not isinstance(bg_subtract, bool):
+            chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
+        elif bg_subtract:
+            bg_est = estimate_bg(chunk)
+            chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 
     if tophat_selem is not None:
         chunk_cp = signal_filter(chunk_cp, tophat_selem, filter_sigma)
