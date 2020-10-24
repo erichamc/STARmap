@@ -34,6 +34,7 @@ setuptools.setup(
         'distributed>=2.30',
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
+        'lmfit>=1.0.0',
         'mahotas>=1.4',
         'mpi4py==3.0.3',
         'neuroglancer==2.12',
