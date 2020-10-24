@@ -37,8 +37,28 @@ def test_da_rechunk_for_depth():
 
 
 @pytest.mark.smoke
-def test_rechunk_for_depth():
+def test_xr_rechunk_for_depth():
     """Validate consolidation in xarray of final 2 chunks when depth is large."""
     arr = xr.DataArray(da.zeros((9, 10, 12), chunks=4), dims=('z', 'y', 'x'))
     actual = utils.rechunk_for_depth(arr, {'z': 2, 'y': 3, 'x': 0})
     assert actual.chunks == ((4, 3, 2), (4, 3, 3), (4, 4, 4))
+
+
+TEST_CASES = [
+    ((4, 4, 4), 0, (4, 4, 4)),
+    ((4, 4, 2), 3, (4, 3, 3)),
+    ((4, 4, 1), 2, (4, 3, 2)),
+    ((5, 2, 2), 3, (3, 3, 3)),
+]
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize('chunks_in, depth, chunks_out', TEST_CASES)
+def test_rechunk_for_depth(chunks_in, depth, chunks_out):
+    assert utils._rechunk_for_depth(chunks_in, depth) == chunks_out
+
+
+@pytest.mark.smoke
+def test_rechunk_for_depth_no_go():
+    with pytest.raises(ValueError):
+        utils._rechunk_for_depth((4, 2, 2), 3)
