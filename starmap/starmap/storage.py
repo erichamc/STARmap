@@ -43,8 +43,8 @@ def stitch_limits(paths):
     return z_min, y_min, x_min
 
 
-def read_rounds(paths):
-    data = [read_array(p) for p in paths]
+def read_rounds(paths, slices=None):
+    data = [read_array(p, slices) for p in paths]
     return xr.concat(data, dim='round')
 
 
@@ -76,7 +76,7 @@ def write_array(obj, path, overwrite=False):
         raise ValueError('Failed attempt to write data array to zarr at path: "%s"' % path_orig) from err
 
 
-def read_array(path):
+def read_array(path, slices=None):
     path_orig = path
     if io.is_gcs(path):
         path = io.gcs().get_mapper(path)
@@ -105,6 +105,8 @@ def read_array(path):
             logger.info('Changing type of coordinate from object to string: %s', coord_name)
             obj.coords[coord_name] = obj.coords[coord_name].astype(str)
 
+    if slices:
+        return obj[slices]
     return obj
 
 
