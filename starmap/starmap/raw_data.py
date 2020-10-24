@@ -85,7 +85,7 @@ def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, chunks, layout,
 
     # TODO: Avoid going from xarray to dask array here.
     arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
-    full_chunks = (1, -1) + chunks
+    full_chunks = (1, 1) + chunks
     arr = arr.rechunk(full_chunks, balance=True)
     return create_xarray(arr, rnd, encoding, metadata.resolution)
 

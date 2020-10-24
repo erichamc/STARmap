@@ -163,8 +163,6 @@ def apply_shifts(data, shifts, depth, order):
     -------
     xarray.DataArray with same shape as `data`
     """
-    data = data.chunk({'channel': -1})
-
     # Chunk to do each chunk of each round indepedently.
     shifts = shifts.chunk({'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
