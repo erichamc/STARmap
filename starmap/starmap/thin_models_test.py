@@ -1,5 +1,4 @@
 """Tests for pipeline_thin.py"""
-import os
 import pathlib
 import shutil
 import uuid
@@ -11,10 +10,8 @@ import pytest
 from trackpy import artificial
 import xarray as xr
 
-from starmap import constants
 from starmap import io
 from starmap import storage
-from starmap import thin_models
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big' / 'models_test'
@@ -22,10 +19,12 @@ CHUNKS = (128, 512, 512)
 
 
 @pytest.fixture(name='models')
-def fixture_models(tmp_path):
-    prefix = os.environ['STARMAP_DB_PREFIX'] + '_test_' + uuid.uuid4().hex[:16]
-    dirs = {constants.PROCESSED: str(tmp_path / 'processed'), constants.VIZ: str(tmp_path / 'viz')}
-    schema, models = thin_models.get_schema_and_models_from_args(prefix, dirs)
+def fixture_models(tmp_path, monkeypatch):
+    monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', str(tmp_path / 'processed'))
+    monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', str(tmp_path / 'viz'))
+    monkeypatch.setenv('STARMAP_DB_PREFIX', 'dev_test' + uuid.uuid4().hex[:16])
+    from starmap import thin_models
+    schema, models = thin_models.get_schema_and_models()
     yield models
     schema.drop(force=True)
 

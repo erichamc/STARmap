@@ -22,9 +22,13 @@ class ThinModelsError(Exception):
 
 
 def get_models():
-    prefix = os.environ['STARMAP_DB_PREFIX']
-    _, models = get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
+    _, models = get_schema_and_models()
     return models
+
+
+def get_schema_and_models():
+    prefix = os.environ['STARMAP_DB_PREFIX']
+    return get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
 
 
 def get_schema_and_models_from_args(prefix, dirs):

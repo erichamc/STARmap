@@ -114,7 +114,7 @@ def test_apply_shift_chunk(benchmark, order):
     shift = (2.2, -1.1, 3.2)
 
     data_in = np.expand_dims(data, 0)  # Give it a channel dimension of size 1
-    shift_in = np.array(shift).reshape((1, 1, 1, 3))  # Expected to have size=1 z/y/x dimensions.
+    shift_in = np.array(shift).reshape((1, 1, 1, 1, 3))  # Expected to have size=1 z/y/x dimensions.
     actual = benchmark(registration_lib.apply_shift_chunk, data_in, shift_in, order=order)
 
     actual = np.squeeze(actual)

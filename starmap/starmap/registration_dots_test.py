@@ -46,31 +46,29 @@ def test_register(vol):
     channels = list(vol.coords['channel'].values)
     depth = (1, 3, 3)
 
-    for rnd_base in rounds:
-        for chn_base in channels:
-            registered, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth, None, 1)
+    for chn_base in channels:
+        registered, _, _ = registration_dots.register(vol, chn_base, depth, None, 1)
 
-            # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
-            # these are set to 0.
-            actual = registered.fillna(0)
+        # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
+        # these are set to 0.
+        actual = registered.fillna(0)
 
-            # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
-            # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
-            vol_expected = vol.data[rnd_base, chn_base]
-            expected = np.broadcast_to(vol_expected, vol.data.shape)
+        # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
+        # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
+        vol_expected = vol.data[0, chn_base]
+        expected = np.broadcast_to(vol_expected, vol.data.shape)
 
-            np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
+        np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: chn:{chn_base}')
 
 
 @pytest.mark.smoke
 def test_register_smooth(vol):
     """Test smoothing factor."""
     vol = vol.chunk({'x': 25, 'y': 25})
-    rnd_base = 0
     chn_base = 0
     depth = (1, 3, 3)
 
-    registration, _, _ = registration_dots.register(vol, rnd_base, chn_base, depth, 0, 1)
+    registration, _, _ = registration_dots.register(vol, chn_base, depth, 0, 1)
 
     # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
     # these are set to 0.
@@ -78,10 +76,10 @@ def test_register_smooth(vol):
 
     # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
     # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
-    vol_expected = vol.data[rnd_base, chn_base]
+    vol_expected = vol.data[0, chn_base]
     expected = np.broadcast_to(vol_expected, vol.data.shape)
 
-    np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
+    np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: chn:{chn_base}')
 
 
 @pytest.mark.smoke
@@ -98,11 +96,11 @@ def test_calculate_shifts_chunk(vol):
         ]
     ]
 
-    for rnd_base in range(vol.shape[0]):
-        for chn_base in range(vol.shape[1]):
-            shifts = registration_dots.calculate_shifts_chunk(vol, rnd_base, chn_base, upsample_factor=1)
-            actual = shifts[:, :, 0, 0, 0, 2, :3]
-            np.testing.assert_allclose(actual,
-                                       expected[rnd_base][chn_base],
-                                       atol=1e-7,
-                                       err_msg=f'error: rnd:{rnd_base} chn:{chn_base}')
+    for chn_base in range(vol.shape[1]):
+        shifts = registration_dots.calculate_shifts_chunk(vol, chn_base, upsample_factor=1)
+        actual = shifts[:, :, 0, 0, 0, 2, :3]
+        np.testing.assert_allclose(
+            actual,
+            expected[0][chn_base],  # Relative to round 0
+            atol=1e-7,
+            err_msg=f'error: chn:{chn_base}')

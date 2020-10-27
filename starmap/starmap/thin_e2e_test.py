@@ -31,14 +31,12 @@ def test_thin_e2e():
     normalize_channel_base = 1
     data_normalize = normalization_lib.normalize(data_preprocess, normalize_channel_base)
 
-    register_round_base = 0
     register_channel_base = 0
     register_depth = (0, 10, 10)
     register_smooth_factor = None
     register_upsample_factor = 1
-    data_register, shifts_orig, shifts_smooth = registration_dots.register(data_normalize, register_round_base,
-                                                                           register_channel_base, register_depth,
-                                                                           register_smooth_factor,
+    data_register, shifts_orig, shifts_smooth = registration_dots.register(data_normalize, register_channel_base,
+                                                                           register_depth, register_smooth_factor,
                                                                            register_upsample_factor)
 
     featurize_round_base = 0

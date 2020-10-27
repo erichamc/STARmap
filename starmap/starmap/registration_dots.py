@@ -16,6 +16,47 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
+def register(data, register_channel_base, register_depth, register_smooth_factor, register_upsample_factor):
+    """Apply dot-based registration a dataset.
+    See `calculate_shifts` and `apply_shifts` for details about registration.
+    Parameters
+    ----------
+    data : xarray.DataArray with shape (rounds, channels, z, y, x)
+        Data array to be registered using dots.
+    register_channel_base :
+        Channel to register all other channels against
+    register_depth : tuple of size 3
+        Number of pixels each parallel block should share with its neighbors when applying shifts.
+    register_smooth_factor: float (between 0 and 1)
+        Smoothing parameter for spline fit of spatial distribution of tile shift offsets.
+    register_upsample_factor : int
+        Images will be registered to within `1 / upsample_factor` of a pixel.
+    Returns
+    -------
+    registration_results : tuple
+        registered: xarray.DataArray with same shape as `data`
+        shifts_orig: array - see `calculate_shifts` for details on its contents
+        shifts_smooth: array - shifts after smoothing spatially across dataset
+    """
+    shifts_orig = calculate_shifts(data, chn_base=register_channel_base, upsample_factor=register_upsample_factor)
+    smoothing_chunks = {'round': 1, 'channel': 1, 'z_chunk': -1, 'y_chunk': -1, 'x_chunk': -1, 'kind': 1, 'shift': -1}
+    shifts_smoothed = registration_utils.smooth_shifts(shifts_orig, smoothing_chunks, register_smooth_factor)
+
+    # Select the final, full shifts (dropping the intra- and inter-channel shifts).
+    # Select the 3-d vector of shifts (dropping the error and diffphase).
+    shifts = shifts_smoothed.sel(kind=2, shift=[0, 1, 2])
+
+    data_registered = apply_shifts(data, shifts, register_depth)
+
+    # No need for the attr copying after astype after this fix is released:
+    # https://github.com/pydata/xarray/pull/4314
+    attrs = data_registered.attrs
+    data_registered = data_registered.astype(np.uint16)
+    data_registered.attrs = attrs
+
+    return data_registered, shifts_orig, shifts_smoothed
+
+
 def calculate_shifts(data, chn_base, upsample_factor=1):
     """Calculate shifts for each (round, channel) relative to the base round and channel.
 
