@@ -82,7 +82,7 @@ def apply_shifts(data, shifts, depth, order):
     xarray.DataArray with same shape as `data`
     """
     # Chunk to do each chunk of each round indepedently.
-    shifts = shifts.chunk({'channel_chunk': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
+    shifts = shifts.chunk({'channel': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
     depth = (0, ) + tuple(depth)
 
@@ -113,12 +113,13 @@ def apply_shifts(data, shifts, depth, order):
 def apply_shift_chunk(data, shift, order):
     """Apply czyx shift to czyx data, for use within blockwise context."""
     assert data.ndim == 4
-    assert shift.shape == (1, 1, 1, 1, 3)  # Expand to be a single 3-d shift chunk.
+    assert shift.shape == (1, 1, 1, 1, 3)
 
     if np.count_nonzero(shift) == 0:  # No shift to do.
         return data
 
-    shift = shift.squeeze((0, 1, 2, 3))
+    data = data.squeeze(0)  # channel dimension.
+    shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk dimensions.
 
     # pylint: disable=import-outside-toplevel
     import cupy as cp
@@ -130,5 +131,6 @@ def apply_shift_chunk(data, shift, order):
     # https://github.com/cupy/cupy/issues/4082
 
     data_cp = cp.asarray(data)
-    data_shifted = interp.shift(data_cp, shift, order=order, mode='nearest')
-    return cp.asnumpy(data_shifted)
+    data_shifted_cp = interp.shift(data_cp, shift, order=order, mode='nearest')
+    data_shifted_cp = data_shifted_cp[None]  # Add back singleton channel dimension.
+    return cp.asnumpy(data_shifted_cp)

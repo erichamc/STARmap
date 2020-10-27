@@ -5,6 +5,8 @@ import os
 
 import dask
 import datajoint as dj
+import numpy as np
+import xarray as xr
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
@@ -23,7 +25,7 @@ class ThickModelsError(Exception):
 
 
 def get_models():
-    schema, models = get_schema_and_models()
+    _, models = get_schema_and_models()
     return models
 
 
@@ -414,12 +416,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stain_base = params['stain_base']
                 upsample_factor = params['upsample_factor']
 
-                if round_base == key['acquisition_round']:
-                    # Base round gets no stain-based registration.
-                    key['register_calc_stain_round_path'] = ''
-                    self.insert1(key)
-                    return
-
                 shifts_path = self.path('register_calc_stain_round_path', key, PROCESSED)
                 key['register_calc_stain_round_path'] = shifts_path
 
@@ -428,18 +424,25 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 def read_array(k):
                     path = (ThickModels.StitchRound & k).fetch1('stitch_round_path')
-                    data = storage.read_array(path, stitch_slices)
-                    data = selection.sel_coord(data, 'encoding', stain_base)
-                    return data.squeeze(['round', 'channel'])
+                    return storage.read_array(path, stitch_slices)
 
-                data_stitch = read_array(key)
+                def sel(d):
+                    d = selection.sel_coord(d, 'encoding', stain_base)
+                    return d.squeeze(['round', 'channel'])
+
+                data_stitch_full = read_array(key)
+                data_stitch = sel(data_stitch_full)
 
                 rnd_base_key = {**key, 'acquisition_round': round_base}
-                data_base = read_array(rnd_base_key)
+                data_base = sel(read_array(rnd_base_key))
 
                 from starmap import registration_lib
                 # TODO: Add attributes here
                 shifts = registration_lib.calculate_shifts(data_base, data_stitch, upsample_factor)
+
+                # Same shift for all channels.
+                num_channels = len(data_stitch_full['channel'])
+                shifts = xr.concat([shifts for _ in range(num_channels)], dim='channel')
 
                 tasks = storage.write_array(shifts, shifts_path, overwrite=True)
                 dask.compute(tasks)
@@ -546,6 +549,10 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
 
+                # Nan are returned for NULL numerics.
+                if np.isnan(smoothing_factor):
+                    smoothing_factor = None
+
                 kind = (ThickModels.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
                 shifts = None
@@ -567,26 +574,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                     stain_key = {**key, 'acquisition_round': comb_round0}
                     stain_shifts_path = (ThickModels.RegisterCalcStainRound
                                          & stain_key).fetch1('register_calc_stain_round_path')
-                    if stain_shifts_path:
-                        stain_shifts = storage.read_array(stain_shifts_path)
-                        # Add the combinatorial shift and the stain shift.
-                        # Note that stain shifts has no channel coordinate, so shifts will be broadcast to all channels.
-                        shifts += stain_shifts
+                    stain_shifts = storage.read_array(stain_shifts_path)
+                    shifts += stain_shifts
                 else:
                     stain_shifts_path = (ThickModels.RegisterCalcStainRound
                                          & key).fetch1('register_calc_stain_round_path')
-                    if stain_shifts_path:
-                        shifts = storage.read_array(stain_shifts_path)
+                    shifts = storage.read_array(stain_shifts_path)
 
-                if shifts is None:
-                    key['register_full_round_path'] = ''
-                else:
-                    shifts_path = self.path('register_full_round_path', key, PROCESSED)
-                    key['register_full_round_path'] = shifts_path
-                    smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
-                    shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
-                    tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
-                    dask.compute(tasks)
+                shifts_path = self.path('register_full_round_path', key, PROCESSED)
+                key['register_full_round_path'] = shifts_path
+                smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
+                shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
+                tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -651,14 +651,19 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 stitch_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
                 data_stitch = storage.read_array(stitch_path, stitch_slices)
+                data_stitch = data_stitch.squeeze('round')
 
                 params = (ThickModels.RegisterShiftParams & key).fetch1()
                 depth = params['register_shift_depth']
                 order = params['register_shift_interpolation_order']
 
-                shifts = (ThickModels.RegisterFullRound & key).fetch1('register_full_round_path')
+                shifts_path = (ThickModels.RegisterFullRound & key).fetch1('register_full_round_path')
+                shifts = storage.read_array(shifts_path)
+                shifts = shifts.sel(shift=[0, 1, 2])  # z,y,x shifts (ignore error and diffphase values)
 
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
+                data_reg = data_reg.expand_dims('round')
+
                 data_reg_z = utils.max_z(data_reg)
 
                 tasks = [
