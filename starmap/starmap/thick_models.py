@@ -9,6 +9,7 @@ import datajoint as dj
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
 from starmap import raw_data
+from starmap import selection
 from starmap import storage
 from starmap import models_utils
 from starmap import utils
@@ -22,9 +23,13 @@ class ThickModelsError(Exception):
 
 
 def get_models():
-    prefix = os.environ['STARMAP_DB_PREFIX']
-    _, models = get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
+    schema, models = get_schema_and_models()
     return models
+
+
+def get_schema_and_models():
+    prefix = os.environ['STARMAP_DB_PREFIX']
+    return get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
 
 
 def get_schema_and_models_from_args(prefix, dirs):
@@ -418,16 +423,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts_path = self.path('register_calc_stain_round_path', key, PROCESSED)
                 key['register_calc_stain_round_path'] = shifts_path
 
-                from starmap import detection
-
                 z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
                 def read_array(k):
                     path = (ThickModels.StitchRound & k).fetch1('stitch_round_path')
                     data = storage.read_array(path, stitch_slices)
-                    data = detection.detect_volume_slice(data, round_base, stain_base)
-                    return data.squeeze('round', 'channel')
+                    data = selection.sel_coord(data, 'encoding', stain_base)
+                    return data.squeeze(['round', 'channel'])
 
                 data_stitch = read_array(key)
 
@@ -445,6 +448,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterCalcCombParams(dj.Manual):
             definition = """
+            register_calc_comb_params_name: varchar(30)
+            ---
             register_comb_channel_base: int
             register_comb_upsample_factor: int
             """
@@ -470,26 +475,28 @@ def get_schema_and_models_from_args(prefix, dirs):
                 channel_base = params['register_comb_channel_base']
                 upsample_factor = params['register_comb_upsample_factor']
 
-                shifts_path = self.path('register_calc_comb_path', key, PROCESSED)
-                key['register_calc_comb_path'] = shifts_path
-
                 z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
                 query = ThickModels.Acquisition.AcquisitionRound * ThickModels.StitchRound
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
-                data = storage.read_rounds(paths, stitch_slices)
 
-                # Register to earliest combinatorial round, which should be brightest.
-                round_base = data[0]['round'].item()
-                shifts = registration_dots.calculate_shifts(data,
-                                                            rnd_base=round_base,
-                                                            chn_base=channel_base,
-                                                            upsample_factor=upsample_factor)
+                if paths:
+                    shifts_path = self.path('register_calc_comb_path', key, PROCESSED)
+                    key['register_calc_comb_path'] = shifts_path
+                    data = storage.read_rounds(paths, stitch_slices)
 
-                tasks = storage.write_array(shifts, shifts_path, overwrite=True)
-                dask.compute(tasks)
+                    data = selection.sel_coord(data, 'encoding', 'combinatorial')
+                    shifts = registration_dots.calculate_shifts(data,
+                                                                chn_base=channel_base,
+                                                                upsample_factor=upsample_factor)
+
+                    tasks = storage.write_array(shifts, shifts_path, overwrite=True)
+                    dask.compute(tasks)
+                else:
+                    key['register_calc_comb_path'] = ''
+
                 self.insert1(key)
 
         @schema
@@ -535,22 +542,51 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.RegisterFull * ThickModels.RegisterCalcStainRound)
 
             def make(self, key):
-                smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1()
+                from starmap import registration_utils
 
-                shifts_path = self.path('register_full_round_path', key, PROCESSED)
-                key['register_full_round_path'] = shifts_path
+                smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
 
-                shifts = smoothing_factor
-                # if stain:
-                #     get_stain_shifts
-                # else:
-                #     get_comb_first_stain_shifts
-                #     get_comb_shifts
-                #     combine_shifts
-                # smooth
+                kind = (ThickModels.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
-                tasks = storage.write_array(shifts, shifts_path, overwrite=True)
-                dask.compute(tasks)
+                shifts = None
+                if kind == 'combinatorial':
+                    # Get the full combinatorial shift matrix, which is has dims:
+                    #  round x channel x z_chunk x y_chunk x x_chunk x kind x shift
+                    comb_shifts_path = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
+                    shifts = storage.read_array(comb_shifts_path)
+                    # Select out the specific round and kind=total.
+                    shifts = shifts.sel(round=key['acquisition_round'], kind=2)
+
+                    # Get the first round of the combinatorial sequencing -- the comb_shifts are relative to it.
+                    comb_key = {'acquisition_name': key['acquisition_name'], 'acquisition_round_kind': 'combinatorial'}
+                    comb_rnds = (ThickModels.Acquisition.AcquisitionRound & comb_key).fetch(
+                        'acquisition_round', order_by='acquisition_round')
+                    comb_round0 = comb_rnds[0]
+
+                    # Get the stain-based shift for the first combinatorial round.
+                    stain_key = {**key, 'acquisition_round': comb_round0}
+                    stain_shifts_path = (ThickModels.RegisterCalcStainRound
+                                         & stain_key).fetch1('register_calc_stain_round_path')
+                    if stain_shifts_path:
+                        stain_shifts = storage.read_array(stain_shifts_path)
+                        # Add the combinatorial shift and the stain shift.
+                        # Note that stain shifts has no channel coordinate, so shifts will be broadcast to all channels.
+                        shifts += stain_shifts
+                else:
+                    stain_shifts_path = (ThickModels.RegisterCalcStainRound
+                                         & key).fetch1('register_calc_stain_round_path')
+                    if stain_shifts_path:
+                        shifts = storage.read_array(stain_shifts_path)
+
+                if shifts is None:
+                    key['register_full_round_path'] = ''
+                else:
+                    shifts_path = self.path('register_full_round_path', key, PROCESSED)
+                    key['register_full_round_path'] = shifts_path
+                    smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
+                    shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
+                    tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
+                    dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -560,6 +596,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             register_shift_depth: blob
             register_shift_interpolation_order: int
+            register_shift_params_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -637,7 +674,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterDone(dj.Computed):
             definition = """
-            -> Register
+            -> RegisterShift
             ---
             register_viz_link: longblob
             register_done_ts = CURRENT_TIMESTAMP : timestamp
@@ -976,7 +1013,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] TiffStackParams
             -> [nullable] PreprocessParams
             -> [nullable] StitchParams
-            -> [nullable] RegisterParams
             -> [nullable] RegisterCalcStainParams
             -> [nullable] RegisterCalcCombParams
             -> [nullable] RegisterFullParams
