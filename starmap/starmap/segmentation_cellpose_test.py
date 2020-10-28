@@ -1,4 +1,5 @@
 """Tests for segmentation.py module."""
+# pylint: disable=unused-argument
 import os
 
 import dask
@@ -30,10 +31,11 @@ def wrap_xr(img):
 
 
 @pytest.mark.gpu
-@pytest.mark.slow  # 35 seconds
-def test_segment_cellpose(mxrandom):  # pylint: disable=unused-argument
+@pytest.mark.slow(reason='35 seconds')
+def test_segment_cellpose(random, mxrandom):
     """Verify some basic parameterizations of the segmentation algorithm work on a simple example."""
-    image, expected = read('segment_80x224x224')
+    prefix = 'segment_80x224x224'
+    image, expected = read(prefix)
 
     # Set net_avg and tile to False just for testing -- considerable speed-up, but worse accuracy
     actual = segmentation_cellpose.segment_cellpose(image,
@@ -45,15 +47,18 @@ def test_segment_cellpose(mxrandom):  # pylint: disable=unused-argument
                                                     tile=False,
                                                     cellprob_threshold=0,
                                                     depth=(1, 1, 1))
-    np.testing.assert_array_equal(actual.compute().data, expected)
+    actual = actual.compute().data
+
+    # tifffile.imwrite(os.path.join(TESTDATA, f'{prefix}_expected.tiff'), actual, compress=9)
+    np.testing.assert_array_equal(actual, expected)
 
 
-@pytest.mark.xfail  # Some randomness is occurring.
 @pytest.mark.gpu
-@pytest.mark.slow  # about 3 minutes
-def test_segment_cellpose_2blocks(mxrandom):  # pylint: disable=unused-argument
+@pytest.mark.slow(reason='180 seconds')
+def test_segment_cellpose_2blocks(random, mxrandom):
     """Verify some basic parameterizations of the segmentation algorithm work on a parallel chunks example."""
-    image, expected = read('segment_80x224x448')
+    prefix = 'segment_80x224x448'
+    image, expected = read(prefix)
 
     image = image.chunk({'x': 224})
 
@@ -68,5 +73,8 @@ def test_segment_cellpose_2blocks(mxrandom):  # pylint: disable=unused-argument
                                                     cellprob_threshold=0,
                                                     depth=(0, 200, 200))
 
-    with dask.config.set(scheduler='synchronous'):  # Do computations in series because they run on a single-GPU.
-        np.testing.assert_array_equal(actual.compute().data, expected)
+    with dask.config.set(scheduler='synchronous'):  # Do computations in series because they run on a GPU.
+        actual = actual.compute().data
+
+    # tifffile.imwrite(os.path.join(TESTDATA, f'{prefix}_expected.tiff'), actual, compress=9)
+    np.testing.assert_array_equal(actual, expected)
