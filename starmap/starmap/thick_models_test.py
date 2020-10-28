@@ -1,12 +1,13 @@
 """Tests for thick_pipeline_test.py"""
-import os
 import pathlib
 import shutil
 import uuid
 
 import dask
+import dask.array as da
 import numpy as np
 import pytest
+from trackpy import artificial
 import xarray as xr
 
 from starmap import io
@@ -33,6 +34,142 @@ def fixture_models(tmp_path, monkeypatch):
     schema, models = thick_models.get_schema_and_models()
     yield models
     schema.drop(force=True)
+
+
+@pytest.mark.db
+def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
+
+    # Set up pipeline specification.
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
+    models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
+    models.RegisterCalcStainParams.insert1(
+        dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
+             register_calc_stain_round_base=0,
+             register_calc_stain_base='DAPI',
+             register_calc_stain_upsample_factor=1))
+    models.RegisterCalcCombParams.insert1(
+        dict(register_calc_comb_params_name='comb-c0-up1',
+             register_calc_comb_channel_base=0,
+             register_calc_comb_upsample_factor=1))
+    models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None))
+    models.RegisterShiftParams.insert1(
+        dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 4, 4), register_shift_interpolation_order=1))
+    params = dict(
+        specification_params_name='test-params',
+        tiff_stack_params_name='no-correction',
+        preprocess_params_name='passthrough',
+        stitch_params_name='adjacent',
+        register_calc_stain_params_name='stain-r0-DAPI-up1',
+        register_calc_comb_params_name='comb-c0-up1',
+        register_full_params_name='nosmooth',
+        register_shift_params_name='d4-o1',
+    )
+    models.Specification.insert1(params)
+
+    # Create and write fake PSF to disk.
+    path_psf = str(tmp_path / 'psf')
+    data_psf = create_psf()
+    dask.compute(storage.write_array(data_psf, path_psf))
+
+    # Create and write the fake stitched data to disk.
+    paths_stitch = []
+    data_stitch = create_dataset()
+    for rnd in range(2):
+        path_stitch = str(tmp_path / 'stitch' / str(rnd))
+        paths_stitch.append(path_stitch)
+        dask.compute(storage.write_array(data_stitch[rnd], path_stitch))
+
+    # Create an acquisition and insert it.
+    acq_name = 'thinpline'
+    acq_path = tmp_path / acq_name
+    acq_path.mkdir()
+    json_file = TESTDATA / 'thinpline_test_config.json'
+    shutil.copy(json_file, acq_path)
+    done_file = str(acq_path / 'thinpline_test.done')
+    models.AcquisitionDoneFile.insert1(dict(acquisition_name=acq_name, acquisition_done_file=done_file))
+    models.Acquisition.populate()
+
+    # To begin, the acquisition is linked to the pipeline specification to be used.
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
+
+    # Pre-setup the tiff stack, preprocessing, and stitch.
+    models.TiffStack().populate()
+    models.Preprocess().populate()
+    models.Stitch.populate()
+
+    tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
+    deconv = {**tiff_stack, 'preprocess_params_name': 'passthrough'}
+    stitch = {**deconv, 'stitch_params_name': 'adjacent'}
+
+    acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
+    for acq_round in acq_rounds.fetch('KEY'):
+        rnd = acq_round['acquisition_round']
+
+        prefix = str(acq_path / f'round_{rnd}')
+        models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefix})
+
+        md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': 0}
+        models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
+
+        tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
+        models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
+
+        models.PreprocessRound().populate()
+
+        stitch_round_key = {
+            **stitch, 'acquisition_round': rnd,
+            'stitch_round_path': paths_stitch[rnd],
+            'stitch_round_solutions_path': ''
+        }
+        models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
+
+    # Run the registration
+    models.RegisterCalcStain().populate()
+    models.RegisterCalcStainRound().populate()
+    models.RegisterCalcComb().populate()
+    models.RegisterFull().populate()
+    models.RegisterFullRound().populate()
+    models.RegisterShift().populate()
+    models.RegisterShiftRound().populate()
+
+
+def create_psf():
+    psf = np.zeros((2, 3, 3, 3), np.uint16)
+    psf[:, 1, 1, 1] = 1
+    return xr.DataArray(psf, dims=['channel', 'z', 'y', 'x'], name='psf')
+
+
+def create_dataset():
+    shape = (50, 50, 50)
+    pos = [(25, 25, 25)]
+
+    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    data01 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+
+    data10 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    data11 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+
+    def make_arr(d_list, rnd):
+        data = da.from_array(np.stack(d_list)).astype(np.uint16)
+        dims = ['channel', 'z', 'y', 'x']
+        processing = [{'unittest': 'thick_models_test'}]
+        arr = xr.DataArray(data,
+                           dims=dims,
+                           coords={'encoding': ('channel', ['A', 'G'])},
+                           name='image',
+                           attrs={
+                               'resolution': [1, 1, 1],
+                               'processing': processing
+                           })
+        arr = arr.expand_dims({'round': [rnd]})
+        arr.attrs['resolution'] = [1, 1, 1]
+        arr.attrs['processing'] = [{'origin': 'thin_models_test.create_dataset'}]
+        return arr
+
+    rnd0 = make_arr([data00, data01], 0)
+    rnd1 = make_arr([data10, data11], 1)
+    return rnd0, rnd1
 
 
 @pytest.mark.slow  # 40 seconds

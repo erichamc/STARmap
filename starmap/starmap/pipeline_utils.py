@@ -19,10 +19,11 @@ def add_acquisition(models, key):
         models.Acquisition.AcquisitionRound.insert1(rnd_key)
 
         for channel, channel_info in enumerate(round_info['channels']):
-            chn_dct = dict(acquisition_channel=channel,
-                           acquisition_channel_fluorophore=channel_info.get('fluorophone'),
+            chn_dct = dict(acquisition_round=rnd,
+                           acquisition_channel=channel,
+                           acquisition_channel_fluorophore=channel_info.get('fluorophore'),
                            acquisition_channel_encoding=channel_info.get('encoding'))
-            chn_key = {**rnd_key, **chn_dct}
+            chn_key = {**key, **chn_dct}
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 
