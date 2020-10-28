@@ -63,11 +63,14 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
     models.StitchParams.insert1(dict(stitch_params_name='adjacent', algorithm='adjacent', chunks=CHUNKS))
 
     models.RegisterCalcStainParams.insert1(
-        dict(register_calc_stain_params_name='stain-r0-DAPI-up1', round_base=0, stain_base='DAPI', upsample_factor=1))
+        dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
+             register_calc_stain_round_base=0,
+             register_calc_stain_base='DAPI',
+             register_calc_stain_upsample_factor=1))
     models.RegisterCalcCombParams.insert1(
         dict(register_calc_comb_params_name='comb-c0-up1',
-             register_comb_channel_base=0,
-             register_comb_upsample_factor=1))
+             register_calc_comb_channel_base=0,
+             register_calc_comb_upsample_factor=1))
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None))
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 4, 4), register_shift_interpolation_order=1))
