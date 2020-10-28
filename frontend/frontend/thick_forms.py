@@ -77,6 +77,13 @@ class RegisterShiftForm(FlaskForm):
             raise ValidationError('Registration depth does not support non-zero z yet')
 
 
+class NormalizeForm(FlaskForm):
+    """Form used for creating a new set of normalization parameters."""
+    normalize_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    normalize_channel_base = IntegerField('Base channel against which to normalize other channels',
+                                          validators=[NumberRange(0)])
+
+
 class NucleusSegmentForm(FlaskForm):
     """Form for specifying how to run cellpose to segment nuclei."""
     nucleus_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])

@@ -697,6 +697,86 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class NormalizeParams(dj.Manual):
+            definition = """
+            normalize_params_name: varchar(30)
+            ---
+            normalize_channel_base = NULL: int
+            """
+
+        @schema
+        class Normalize(dj.Computed):
+            definition = """
+            -> RegisterShift
+            -> NormalizeParams
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
+        class NormalizeRound(dj.Computed, ThickModelMixin):
+            definition = """
+            -> Normalize
+            -> RegisterShiftRound
+            ---
+            normalize_round_path: varchar(2000)
+            normalize_round_viz_path: varchar(2000)
+
+            normalize_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                models = (ThickModels.Normalize * ThickModels.RegisterShiftRound *
+                          ThickModels.Acquisition.AcquisitionRound)
+                is_comb = {'acquisition_round_kind': 'combinatorial'}
+                return super().key_source & models & is_comb
+
+            def make(self, key):
+                from starmap import normalization
+
+                path_reg = (ThickModels.RegisterShiftRound & key).fetch1('register_shift_round_path')
+
+                norm_path = self.path('normalize_round_path', key, PROCESSED)
+                viz_path = self.path('normalize_round_viz_path', key, VIZ)
+
+                key['normalize_round_path'] = norm_path
+                key['normalize_round_viz_path'] = viz_path
+
+                params = (ThickModels.NormalizeParams & key).fetch1()
+                channel_base = params['normalize_channel_base']
+
+                data_reg = storage.read_array(path_reg)
+                data_norm = normalization.normalize(data_reg, channel_base)
+
+                tasks = [
+                    storage.write_array(data_norm, norm_path, overwrite=True),
+                    storage.write_cloud_volume(data_norm, viz_path, layer_type='image', overwrite=True),
+                ]
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class NormalizeDone(dj.Computed):
+            definition = """
+            -> Normalize
+            ---
+            normalize_done_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                is_comb = {'acquisition_round_kind': 'combinatorial'}
+                num_comb = len(ThickModels.Acquisition.AcquisitionRound & key & is_comb)
+                num_norm = len(ThickModels.NormalizeRound & key)
+                if num_comb == num_norm:
+                    self.insert1(key)
+
+        @schema
         class NucleusSegmentParams(dj.Manual):
             definition = """
             nucleus_segment_params_name: varchar(30)
@@ -1020,6 +1100,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterCalcCombParams
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
+            -> [nullable] NormalizeParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams
             -> [nullable] CellExpandParams
