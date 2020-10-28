@@ -1,34 +1,22 @@
 """Tests for barcode.py module."""
 import json
-import os
+import pathlib
 import pytest
 
 from starmap import barcode
 
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
+TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 
 @pytest.mark.smoke
-def test_20200214ofcthinretro_schema():
-    """Verify correct parsing of the scheme using schema from 20200214ofcthinretro dataset."""
-    schema_fname = os.path.join(TESTDATA, '20200214ofcthinretro_schema.json')
-    schema_raw = json.load(open(schema_fname))
+def test_ofc200_bc5_t4sm_v2_schema():
+    """Verify correct parsing of the scheme using schema from ofc200_bc5_t4sm_v2 dataset."""
+    prefix = 'ofc200_bc5_t4sm_v2_config'
+    schema_fname = TESTDATA / (prefix + '.json')
+    schema_raw = json.load(schema_fname.open())
     actual_schema = barcode.normalize_schema(schema_raw)
 
-    expected_fname = os.path.join(TESTDATA, '20200214ofcthinretro_schema_expected.json')
-    expected_schema = json.load(open(expected_fname))
-
-    assert actual_schema == expected_schema
-
-
-@pytest.mark.smoke
-def test_20200106OFC10s3_schema():
-    """Verify correct parsing of the scheme using schema from 20200106OFC10s3 dataset."""
-    schema_fname = os.path.join(TESTDATA, '20200106OFC10s3_OFC36retro4_config.json')
-    schema_raw = json.load(open(schema_fname))
-    actual_schema = barcode.normalize_schema(schema_raw)
-
-    expected_fname = os.path.join(TESTDATA, '20200106OFC10s3_OFC36retro4_schema_expected.json')
-    expected_schema = json.load(open(expected_fname))
+    expected_fname = TESTDATA / (prefix + '_expected.json')
+    expected_schema = json.load(expected_fname.open())
 
     assert actual_schema == expected_schema

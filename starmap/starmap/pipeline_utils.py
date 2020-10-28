@@ -6,34 +6,23 @@ from starmap import io, raw_data, viewer
 
 def add_acquisition(models, key):
     """Add an acquisition and its corresponding metadata from a schema dictionary."""
-
     acquisition_name, done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_name', 'acquisition_done_file')
     path = io.dirname(done_file)
-
     schema = raw_data.get_config(path, acquisition_name)
-    barcode_map = schema.get('barcode_map')
-
-    acq_key = key.copy()
-    acq_key['acquisition_path'] = path
-    acq_key['acquisition_barcode_map'] = barcode_map
+    acq_dct = dict(acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map'))
+    acq_key = {**key, **acq_dct}
     models.Acquisition.insert1(acq_key)
 
     for rnd, round_info in enumerate(schema['rounds']):
-        rnd_key = key.copy()
-        rnd_key['acquisition_round'] = rnd
-
-        chn_key = rnd_key.copy()
-
-        rnd_key['acquisition_round_kind'] = round_info['kind']
+        rnd_dct = dict(acquisition_round=rnd, acquisition_round_kind=round_info['kind'])
+        rnd_key = {**key, **rnd_dct}
         models.Acquisition.AcquisitionRound.insert1(rnd_key)
 
         for channel, channel_info in enumerate(round_info['channels']):
-            chn_key.update(
-                dict(acquisition_channel=channel,
-                     acquisition_channel_kind=channel_info.get('kind'),
-                     acquisition_channel_wavelength_nm=channel_info.get('wavelength_nm'),
-                     acquisition_channel_encoding=channel_info.get('encoding')))
-
+            chn_dct = dict(acquisition_channel=channel,
+                           acquisition_channel_fluorophore=channel_info.get('fluorophone'),
+                           acquisition_channel_encoding=channel_info.get('encoding'))
+            chn_key = {**rnd_key, **chn_dct}
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 

@@ -79,9 +79,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> Acquisition.AcquisitionRound
                 acquisition_channel: int
                 ---
+                acquisition_channel_fluorophore: varchar(200)
                 acquisition_channel_encoding: varchar(200)
-                acquisition_channel_kind = NULL: varchar(200)
-                acquisition_channel_wavelength_nm = NULL: int
                 """
 
             def make(self, key):
@@ -752,6 +751,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 channel_base = params['normalize_channel_base']
 
                 data_reg = storage.read_array(path_reg)
+                data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
                 data_norm = normalization.normalize(data_reg, channel_base)
 
                 tasks = [

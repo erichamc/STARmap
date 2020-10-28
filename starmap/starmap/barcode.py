@@ -1,6 +1,4 @@
 """Routines for creating and using barcode to gene mapping."""
-import csv
-import io
 
 
 class BarcodeError(Exception):
@@ -8,46 +6,63 @@ class BarcodeError(Exception):
 
 
 def normalize_schema(raw_schema):
-    rounds = encoding_from_schema(raw_schema)
-    schema = {'meta': raw_schema.get('meta'), 'rounds': rounds}
-
-    # If there is a combintorial round, extract the barcode mapping.
-    for rnd in rounds:
-        if rnd['kind'] == 'combinatorial':
-            schema['barcode_map'] = barcode_to_gene_dict_from_schema(raw_schema)
-            break
+    schema = {'rounds': round_encoding(raw_schema)}
+    if 'gene_to_barcode' in raw_schema['mappings']:
+        schema['barcode_map'] = barcode_to_gene_dict_from_mappings(raw_schema['mappings'])
     return schema
 
 
-def encoding_from_schema(raw_schema):
+def round_encoding(raw_schema):
     round_list = []
 
-    num_rounds = len(raw_schema['rounds'])
+    # Unfortunate decision to have channels be a dictionary with another dictionary to determine its order.
+    fluor_to_channel = raw_schema['mappings']['fluor_to_channel']
+    expected_values = list(range(len(fluor_to_channel)))
+    if expected_values != list(sorted(fluor_to_channel.values())):
+        raise BarcodeError('Schema fluor_to_channel mapping does not have contiguous channels')
+
+    # Unfortuante decision to have rounds be a dictionary, so do extra gymnastics.
+    round_dct = raw_schema['rounds']
+    num_rounds = len(round_dct)
     for rnd in range(num_rounds):
-        round_info = raw_schema['rounds'][str(rnd)]
-        schema_round = {'kind': round_info['type'], 'channels': []}
-        encoding = round_info['encoding']
-        for chn in range(len(encoding)):
-            schema_round['channels'].append({'encoding': encoding[str(chn)]})
-        round_list.append(schema_round)
+        kind = 'stain'
+        channels = {}
+        round_info = round_dct[str(rnd)]
+        for fluorophore, encoding in round_info.items():
+            # Unfortunate decision to have keys represent multiple kinds of items.  Skip reagent.
+            if fluorophore == 'reagent':
+                continue
+            channel = fluor_to_channel[fluorophore]
+            if encoding == 'combinatorial':
+                kind = 'combinatorial'
+            channels[channel] = {'fluorophore': fluorophore, 'encoding': encoding}
+
+        if len(channels) != len(fluor_to_channel):
+            raise BarcodeError(f'Schema round {rnd} has incorrect number of channels')
+
+        channels = [channels[c] for c in range(len(channels))]
+        round_list.append({'kind': kind, 'channels': channels})
     return round_list
 
 
-def barcode_to_gene_dict_from_schema(schema):
-    """Create a dict from channel barcode string (e.g. '122031') to gene name, from schema dictionary.
+def barcode_to_gene_dict_from_mappings(mappings):
+    """Create a dict from channel barcode string (e.g. '122031') to gene name, from schema mappings.
 
     Args:
-      schema_file: Filetype object (not filename) containing StarMap experiment schema.
+      mappings: Dictionary of dibase_to_fluor, fluor_to_channel, and gene_to_barcode dictionaries.
     """
-    if 'channel_map' not in schema or 'barcodes' not in schema:
-        raise BarcodeError('Schema is missing combinatorial lookup tables')
+    dibase_to_fluor = mappings['dibase_to_fluor']
+    fluor_to_channel = mappings['fluor_to_channel']
+    gene_to_barcode = mappings['gene_to_barcode']
 
-    dibase_to_chn = schema['channel_map']['combinatorial']
+    try:
+        dibase_to_chn = {db: fluor_to_channel[fluor] for db, fluor in dibase_to_fluor.items()}
+    except KeyError as err:
+        raise BarcodeError('Fluorophore missing in fluor_to_channel mapping') from err
 
     # Barcodes are read out reversed, compared to schema.
     # Letter codes in schema are missing initial and final 'C' base.
-    gene_to_letter_code = [(row['Gene'], 'C' + row['Barcode'][::-1] + 'C')
-                           for row in csv.DictReader(io.StringIO(''.join(schema['barcodes'])))]
+    gene_to_letter_code = {g: f'C{bc[::-1]}C' for g, bc in gene_to_barcode.items()}
     return barcode_to_gene_dict(dibase_to_chn, gene_to_letter_code)
 
 
@@ -60,7 +75,7 @@ def barcode_to_gene_dict(dibase_to_chn, gene_to_letter_code):
 
     """
     barcode_to_gene = {}
-    for gene, letter_code in gene_to_letter_code:
+    for gene, letter_code in gene_to_letter_code.items():
         # Loop over a window of 2 bases in letter_code, translating into a channel.
         barcode = []
         for idx in range(len(letter_code) - 1):
