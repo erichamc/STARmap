@@ -76,8 +76,8 @@ def test_preprocess_chunk(orig, psf, img):
 
 @pytest.mark.smoke
 @pytest.mark.gpu
-def test_preprocess_nothing(img):
-    """Verify the processing of one single chunk of the dataset."""
+def test_preprocess_off(img):
+    """Verify when preprocessing is completely off."""
     img = img[0:1, 0:1]
     actual = preprocess.preprocess_chunk(img,
                                          None,

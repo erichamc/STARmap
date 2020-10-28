@@ -8,8 +8,8 @@ import xarray as xr
 
 from starmap import analysis
 from starmap import convex_hull
-from starmap import detection
 from starmap import registration_lib
+from starmap import selection
 from starmap import segmentation_cellpose
 from starmap import segmentation_dilation
 from starmap import utils
@@ -26,7 +26,8 @@ def test_thick_e2e():
 
     data_stitch = data_stitch.chunk({'y': 60, 'x': 60})
 
-    data_base = detection.detect_volume_slice(data_stitch, round_base=0, stain_base='DAPI').squeeze()
+    data_base = data_stitch.sel(round=0)
+    data_base = selection.sel_coord(data_base, 'encoding', 'DAPI').squeeze('channel')
 
     reg_all = []
     for rnd in range(data_stitch.shape[0]):
@@ -42,10 +43,11 @@ def test_thick_e2e():
     reg_all = zip(*reg_all)  # Change grouped-by-round to grouped-by-item
     data_reg, shift_orig, shift_smooth = [xr.concat(d, 'round') for d in reg_all]
 
-    data_dapi = detection.detect_volume_slice(data_reg, round_base=9, stain_base='DAPI')
-    data_dapi = data_dapi.squeeze(['round', 'channel'])
-    data_rna = detection.detect_volume_slice(data_reg, round_base=9, stain_base='RNA')
-    data_rna = data_rna.squeeze(['round', 'channel'])
+    data_dapi = data_reg.sel(round=9)
+    data_dapi = selection.sel_coord(data_dapi, 'encoding', 'DAPI').squeeze('channel')
+
+    data_rna = data_reg.sel(round=9)
+    data_rna = selection.sel_coord(data_rna, 'encoding', 'RNA').squeeze('channel')
 
     model_type = 'cyto'
     diameter = 50

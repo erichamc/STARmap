@@ -1,9 +1,12 @@
 """Tests for selection.py."""
+import pytest
+
 import xarray as xr
 
 from starmap import selection
 
 
+@pytest.mark.smoke
 def test_sel_coord():
     data = xr.DataArray([10, 20, 30, 40], dims=['x'], coords={'x': [0, 1, 2, 3], 'e': ('x', ['A', 'B', 'C', 'D'])})
     actual = selection.sel_coord(data, 'e', 'B')
@@ -11,6 +14,7 @@ def test_sel_coord():
     xr.testing.assert_equal(actual, expected)
 
 
+@pytest.mark.smoke
 def test_sel_coord_multiple_matches():
     data = xr.DataArray([10, 20, 30, 40], dims=['x'], coords={'x': [0, 1, 2, 3], 'e': ('x', ['A', 'B', 'B', 'B'])})
     actual = selection.sel_coord(data, 'e', 'B')
@@ -18,6 +22,7 @@ def test_sel_coord_multiple_matches():
     xr.testing.assert_equal(actual, expected)
 
 
+@pytest.mark.smoke
 def test_sel_coord_multidim():
     data = xr.DataArray([[10, 20, 30, 40], [50, 60, 70, 80]],
                         dims=['y', 'x'],
@@ -37,6 +42,7 @@ def test_sel_coord_multidim():
     xr.testing.assert_equal(actual, expected)
 
 
+@pytest.mark.smoke
 def test_sel_coord_multidim_not_full_rank():
     data = xr.DataArray([[10, 20, 30, 40], [50, 60, 70, 80]],
                         dims=['y', 'x'],

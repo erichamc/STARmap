@@ -7,10 +7,9 @@ from scipy import ndimage
 import xarray as xr
 import tifffile
 from trackpy import artificial
-import pytest
 
-from starmap import detection
 from starmap import registration_lib
+from starmap import selection
 
 TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 
@@ -59,7 +58,8 @@ def test_register(vol):
     round_base = 0
     stain_base = 'stain0'
     depth = (0, 3, 3)
-    data_base = detection.detect_volume_slice(vol, round_base, stain_base).squeeze(['round', 'channel'])
+    data_base = vol.sel(round=round_base)
+    data_base = selection.sel_coord(data_base, 'encoding', stain_base).squeeze('channel')
 
     actual0, _, _ = registration_lib.register_round(vol[0], data_base, stain_base, depth)
     actual1, _, _ = registration_lib.register_round(vol[1], data_base, stain_base, depth)

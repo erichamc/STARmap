@@ -315,9 +315,9 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
     models.StitchRoundViz().populate()
     testqueue.check_and_purge(2)
 
-    models.StitchVizLink().populate()
+    models.StitchDone().populate()
 
-    stitch_viz_link = (models.StitchVizLink & params).fetch1('stitch_viz_link')
+    stitch_viz_link = (models.StitchDone & params).fetch1('stitch_viz_link')
     assert stitch_viz_link.startswith(VIEWER_LINK)
 
 

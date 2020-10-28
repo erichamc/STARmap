@@ -59,7 +59,6 @@ def test_thin_pipeline_after_stitch(models, testqueue, tmp_path):
     models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
     models.RegisterParams.insert1(
         dict(register_params_name='r0-c0-d4',
-             register_round_base=0,
              register_channel_base=0,
              register_depth=(0, 10, 10),
              register_upsample_factor=1))
@@ -211,7 +210,6 @@ def test_thin_pipeline_stitch(models, testqueue, tmp_path):
     models.NormalizeParams.insert1(dict(normalize_params_name='r0', normalize_channel_base=0))
     models.RegisterParams.insert1(
         dict(register_params_name='r0-c0-d4',
-             register_round_base=0,
              register_channel_base=0,
              register_depth=(0, 10, 10),
              register_upsample_factor=1))

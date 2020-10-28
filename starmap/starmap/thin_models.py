@@ -405,7 +405,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             register_params_name: varchar(30)
             ---
-            register_round_base: int
             register_channel_base: int
             register_depth: blob
             register_smooth_factor = NULL: float

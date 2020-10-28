@@ -732,7 +732,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
-                from starmap import detection
                 from starmap import segmentation_cellpose
 
                 seg_path = self.path('nucleus_segment_path', key, PROCESSED)
@@ -753,8 +752,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['nucleus_stain_base']
 
                 data_reg = read_register(key)
-                data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
-                data_detect = data_detect.squeeze(['round', 'channel'])
+                data_detect = data_reg.sel(round=round_base)
+                data_detect = selection.sel_coord(data_detect, 'encoding', stain_base).squeeze('channel')
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
@@ -809,7 +808,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (ThickModels.Processing * ThickModels.Specification)
 
             def make(self, key):
-                from starmap import detection
                 from starmap import segmentation_cellpose
 
                 seg_path = self.path('cell_segment_path', key, PROCESSED)
@@ -830,8 +828,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['cell_stain_base']
 
                 data_reg = read_register(key)
-                data_detect = detection.detect_volume_slice(data_reg, round_base, stain_base)
-                data_detect = data_detect.squeeze(['round', 'channel'])
+                data_detect = data_reg.sel(round=round_base)
+                data_detect = selection.sel_coord(data_detect, 'encoding', stain_base).squeeze('channel')
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])
