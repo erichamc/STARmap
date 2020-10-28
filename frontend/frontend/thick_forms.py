@@ -84,6 +84,36 @@ class NormalizeForm(FlaskForm):
                                           validators=[NumberRange(0)])
 
 
+class FeaturizeForm(FlaskForm):
+    """Form used for creating a new set of featurizing parameters."""
+    featurize_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
+    featurize_round_base = IntegerField('Round in which to perform detection', validators=[NumberRange(0)])
+    featurize_depth = TupleField('Maximum number of pixels to use from neighboring chunks',
+                                 validators=[TupleSize(3)],
+                                 description='Comma-separated list of length 3: z, y, x')
+    featurize_minmass = IntegerField('Trackpy minmass param denoting minimum cutoff of dot signal',
+                                     validators=[NumberRange(0)])
+    featurize_diameter = TupleField('Approximate diameter of dots',
+                                    validators=[TupleSize(3)],
+                                    description='Comma-separated list of length 3: z, y, x.  Must be odd integers.')
+    featurize_separation = TupleField('Minimum separation of dots',
+                                      validators=[TupleSize(3)],
+                                      description='Comma-separated list of length 3: z, y, x')
+    featurize_crop = TupleField('Size of signal region around dot-center',
+                                validators=[TupleSize(3)],
+                                description='Comma-separated list of length 3: z, y, x')
+
+    def validate_featurize_depth(self, field):
+        if field.data[0] != 0:
+            raise ValidationError('Featurization depth does not support non-zero z yet.')
+
+    def validate_featurize_diameter(self, field):
+        print(field.data)
+        for val in field.data:
+            if val % 2 != 1:
+                raise ValidationError('Approximate diameter sizes must be odd integers.')
+
+
 class NucleusSegmentForm(FlaskForm):
     """Form for specifying how to run cellpose to segment nuclei."""
     nucleus_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])

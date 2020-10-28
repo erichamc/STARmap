@@ -55,6 +55,10 @@ config_dct = collections.OrderedDict({
         'form': thick_forms.NormalizeForm,
         'params_model': models.NormalizeParams
     },
+    'featurize': {
+        'form': thick_forms.FeaturizeForm,
+        'params_model': models.FeaturizeParams
+    },
     'nucleus_segment': {
         'form': thick_forms.NucleusSegmentForm,
         'params_model': models.NucleusSegmentParams,

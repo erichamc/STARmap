@@ -777,6 +777,51 @@ def get_schema_and_models_from_args(prefix, dirs):
                     self.insert1(key)
 
         @schema
+        class FeaturizeParams(dj.Manual):
+            definition = """
+            featurize_params_name: varchar(30)
+            ---
+            featurize_round_base: int
+            featurize_depth: blob
+            featurize_minmass: int
+            featurize_diameter: blob
+            featurize_separation: blob
+            featurize_crop: blob
+            """
+
+        @schema
+        class Featurize(dj.Computed, ThickModelMixin):
+            definition = """
+            -> NormalizeDone
+            -> FeaturizeParams
+            ---
+            featurize_path: varchar(2000)
+            featurize_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+
+            def make(self, key):
+                from starmap import featurization
+
+                featurize_path = self.path('featurize_path', key, PROCESSED)
+                key['featurize_path'] = featurize_path
+
+                params = (ThickModels.FeaturizeParams & key).fetch1()
+                del params['featurize_params_name']
+
+                paths_norm = (ThickModels.NormalizeRound & key).fetch('normalize_round_path')
+                data_norm = storage.read_rounds(paths_norm)
+
+                data_featurize = featurization.extract_features(data_norm, **params)
+
+                tasks = storage.write_df(data_featurize, featurize_path)
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
         class NucleusSegmentParams(dj.Manual):
             definition = """
             nucleus_segment_params_name: varchar(30)
@@ -1101,6 +1146,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
             -> [nullable] NormalizeParams
+            -> [nullable] FeaturizeParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams
             -> [nullable] CellExpandParams
