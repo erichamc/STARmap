@@ -35,9 +35,21 @@ config_dct = collections.OrderedDict({
         'form': shared_forms.StitchForm,
         'params_model': models.StitchParams
     },
-    'register': {
-        'form': thick_forms.RegisterForm,
-        'params_model': models.RegisterParams
+    'register_calc_stain': {
+        'form': thick_forms.RegisterCalcStainForm,
+        'params_model': models.RegisterCalcStainParams
+    },
+    'register_calc_comb': {
+        'form': thick_forms.RegisterCalcCombForm,
+        'params_model': models.RegisterCalcCombParams
+    },
+    'register_full': {
+        'form': thick_forms.RegisterFullForm,
+        'params_model': models.RegisterFullParams
+    },
+    'register_shift': {
+        'form': thick_forms.RegisterShiftForm,
+        'params_model': models.RegisterShiftParams
     },
     'nucleus_segment': {
         'form': thick_forms.NucleusSegmentForm,
@@ -163,7 +175,7 @@ def stitch_viz(key):
 def register_qa(key):
     key = shared_pipeline.decode(key)
     try:
-        path = (models.RegisterRound & key).fetch1('register_round_shifts_smooth_path')
+        path = (models.RegisterFullRound & key).fetch1('register_full_round_path')
     except dj.DataJointError as err:
         return 'Register qa not available: %s\n%s' % (key, err), 500
 

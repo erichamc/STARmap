@@ -31,24 +31,46 @@ class PreprocessForm(FlaskForm):
     bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution', validators=[DataRequired()])
 
 
-class RegisterForm(FlaskForm):
+class RegisterCalcStainForm(FlaskForm):
+    """Form used for stain rounds alignment."""
+    register_calc_stain_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_calc_stain_round_base = IntegerField('Base round for registration', validators=[NumberRange(0)])
+    register_calc_stain_base = StringField('Stain to use for registration', validators=[DataRequired()])
+    register_calc_stain_upsample_factor = IntegerField('Factor to upsample',
+                                                       description='Images will be registered to 1/N pixels',
+                                                       validators=[DataRequired()],
+                                                       default=1)
+
+
+class RegisterCalcCombForm(FlaskForm):
+    """Form used for combinatorial rounds alignment."""
+    register_calc_comb_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_comb_channregister_calc_comb_channel_baseel_base = IntegerField('Base channel for registration',
+                                                                             validators=[NumberRange(0)])
+    register_calc_comb_upsample_factor = IntegerField('Factor to upsample',
+                                                      description='Images will be registered to 1/N pixels',
+                                                      validators=[DataRequired()],
+                                                      default=1)
+
+
+class RegisterFullForm(FlaskForm):
+    """Form used final registration of all rounds."""
+    register_full_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_full_smoothing_factor = FloatField(
+        'Smoothing for registration shifts across image (optional)',
+        description='Between 0 and 1: 0 is linear fit, 1 is spline (None is no smoothing)',
+        validators=[Optional()])
+
+
+class RegisterShiftForm(FlaskForm):
     """Form used for creating a new stitch algorithm."""
-    register_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    round_base = IntegerField('Base round for registration', validators=[NumberRange(0)])
-    stain_base = StringField('Stain to use for registration', validators=[DataRequired()])
-    upsample_factor = IntegerField('Factor to upsample',
-                                   description='Images will be registered to 1/N pixels',
-                                   validators=[DataRequired()],
-                                   default=1)
-    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
-                       validators=[TupleSize(3)],
-                       description='Comma-separated list of length 3: z, y, x')
-    smooth_factor = FloatField('Smoothing for registration shifts across image (optional)',
-                               description='Between 0 and 1: 0 is linear fit, 1 is spline (None is no smoothing)',
-                               validators=[Optional()])
-    register_interpolation_order = IntegerField('Interpolation order when shifting images',
-                                                validators=[NumberRange(0, 5)],
-                                                default=3)
+    register_shift_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_shift_depth = TupleField('# Neighboring Pixels to include in parallel chunking',
+                                      validators=[TupleSize(3)],
+                                      description='Comma-separated list of length 3: z, y, x')
+    register_shift_interpolation_order = IntegerField('Interpolation order when shifting images',
+                                                      validators=[NumberRange(0, 5)],
+                                                      default=3)
 
     def validate_depth(self, field):
         if field.data[0] != 0:

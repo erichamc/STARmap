@@ -375,9 +375,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             register_calc_stain_params_name: varchar(30)
             ---
-            round_base: int
-            stain_base: varchar(200)
-            upsample_factor: int
+            register_calc_stain_round_base: int
+            register_calc_stain_base: varchar(200)
+            register_calc_stain_upsample_factor: int
             """
 
         @schema
@@ -412,9 +412,9 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 params = (ThickModels.RegisterCalcStainParams & key).fetch1()
-                round_base = params['round_base']
-                stain_base = params['stain_base']
-                upsample_factor = params['upsample_factor']
+                round_base = params['register_calc_stain_round_base']
+                stain_base = params['register_calc_stain_base']
+                upsample_factor = params['register_calc_stain_upsample_factor']
 
                 shifts_path = self.path('register_calc_stain_round_path', key, PROCESSED)
                 key['register_calc_stain_round_path'] = shifts_path
@@ -453,8 +453,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             register_calc_comb_params_name: varchar(30)
             ---
-            register_comb_channel_base: int
-            register_comb_upsample_factor: int
+            register_calc_comb_channel_base: int
+            register_calc_comb_upsample_factor: int
             """
 
         @schema
@@ -475,8 +475,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import registration_dots
 
                 params = (ThickModels.RegisterCalcCombParams & key).fetch1()
-                channel_base = params['register_comb_channel_base']
-                upsample_factor = params['register_comb_upsample_factor']
+                channel_base = params['register_calc_comb_channel_base']
+                upsample_factor = params['register_calc_comb_upsample_factor']
 
                 z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
