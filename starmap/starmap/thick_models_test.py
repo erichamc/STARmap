@@ -164,7 +164,7 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
 
     def assert_shape_cv(path, rnd, shape):
         data = storage.read_cloudvolume(path, rnd)
-        assert data.shape == shape
+        assert data.shape == shape  # pylint: disable=no-member
 
     for rnd in range(10):
         query = (models.RegisterCalcStainRound & params & {'acquisition_round': rnd})
