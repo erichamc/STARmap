@@ -55,6 +55,16 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None))
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 4, 4), register_shift_interpolation_order=1))
+    models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
+    models.FeaturizeParams.insert1(
+        dict(featurize_params_name='r0-3/5/5',
+             featurize_round_base=0,
+             featurize_depth=(0, 10, 10),
+             featurize_minmass=100,
+             featurize_diameter=(3, 5, 5),
+             featurize_separation=(3, 5, 5),
+             featurize_crop=[1, 3, 3]))
+
     params = dict(
         specification_params_name='test-params',
         tiff_stack_params_name='no-correction',
@@ -64,6 +74,8 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
         register_calc_comb_params_name='comb-c0-up1',
         register_full_params_name='nosmooth',
         register_shift_params_name='d4-o1',
+        normalize_params_name='norm1',
+        featurize_params_name='r0-3/5/5',
     )
     models.Specification.insert1(params)
 
@@ -132,6 +144,7 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     assert len(models.RegisterCalcStain()) == 1
 
     models.RegisterCalcStainRound().populate()
+    assert len(models.RegisterCalcStainRound()) == 2
     for rnd in range(2):
         query = (models.RegisterCalcStainRound & params & {'acquisition_round': rnd})
         path = query.fetch1('register_calc_stain_round_path')
@@ -139,18 +152,56 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
 
     models.RegisterCalcComb().populate()
     assert len(models.RegisterCalcComb()) == 1
+    path = (models.RegisterCalcComb & params).fetch1('register_calc_comb_path')
+    assert_shape(path, (2, 4, 1, 1, 1, 3, 5))
 
     models.RegisterFull().populate()
     assert len(models.RegisterFull()) == 1
 
     models.RegisterFullRound().populate()
     assert len(models.RegisterFullRound()) == 2
+    for rnd in range(2):
+        query = (models.RegisterFullRound & params & {'acquisition_round': rnd})
+        path = query.fetch1('register_full_round_path')
+        assert_shape(path, (5, 1, 1, 1, 5))
 
     models.RegisterShift().populate()
     assert len(models.RegisterShift()) == 1
 
     models.RegisterShiftRound().populate()
     assert len(models.RegisterShiftRound()) == 2
+    for rnd in range(2):
+        query = (models.RegisterShiftRound & params & {'acquisition_round': rnd})
+        path, path_viz = query.fetch1('register_shift_round_path', 'register_shift_round_viz_path')
+        assert_shape(path, (1, 5, 50, 50, 50))
+        assert_shape_cv(path_viz, rnd, (50, 50, 50, 5))
+        path, path_viz = query.fetch1('register_shift_round_z_path', 'register_shift_round_viz_z_path')
+        assert_shape(path, (1, 5, 1, 50, 50))
+        assert_shape_cv(path_viz, rnd, (50, 50, 1, 5))
+
+    models.RegisterDone().populate()
+    viz_link = (models.RegisterDone & params).fetch1('register_viz_link')
+    assert viz_link.startswith(VIEWER_LINK)
+
+    models.Normalize().populate()
+    assert len(models.Normalize()) == 1
+
+    models.NormalizeRound().populate()
+    assert len(models.NormalizeRound()) == 2
+    for rnd in range(2):
+        query = (models.NormalizeRound & params & {'acquisition_round': rnd})
+        path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
+        assert_shape(path, (1, 4, 50, 50, 50))
+        assert_shape_cv(path_viz, rnd, (50, 50, 50, 4))
+
+    models.NormalizeDone().populate()
+    assert len(models.NormalizeDone()) == 1
+
+    models.Featurize().populate()
+    path = (models.Featurize & params).fetch1('featurize_path')
+    df_features = storage.read_df(path)
+    df_features, = dask.compute(df_features)
+    assert df_features.shape == (0, 21)
 
 
 def create_psf():

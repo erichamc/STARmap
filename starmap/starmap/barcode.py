@@ -25,7 +25,7 @@ def round_encoding(raw_schema):
     round_dct = raw_schema['rounds']
     num_rounds = len(round_dct)
     for rnd in range(num_rounds):
-        kind = 'stain'
+        round_kind = 'stain'
         channels = {}
         round_info = round_dct[str(rnd)]
         for fluorophore, encoding in round_info.items():
@@ -34,14 +34,24 @@ def round_encoding(raw_schema):
                 continue
             channel = fluor_to_channel[fluorophore]
             if encoding == 'combinatorial':
-                kind = 'combinatorial'
-            channels[channel] = {'fluorophore': fluorophore, 'encoding': encoding}
+                round_kind = 'combinatorial'
+                channel_kind = 'combinatorial'
+                display = f'combinatorial_{fluorophore}'
+            else:
+                channel_kind = 'stain'
+                display = encoding
+            channels[channel] = {
+                'fluorophore': fluorophore,
+                'encoding': encoding,
+                'display': display,
+                'kind': channel_kind
+            }
 
         if len(channels) != len(fluor_to_channel):
             raise BarcodeError(f'Schema round {rnd} has incorrect number of channels')
 
         channels = [channels[c] for c in range(len(channels))]
-        round_list.append({'kind': kind, 'channels': channels})
+        round_list.append({'kind': round_kind, 'channels': channels})
     return round_list
 
 

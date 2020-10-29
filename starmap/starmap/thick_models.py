@@ -81,6 +81,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 ---
                 acquisition_channel_fluorophore: varchar(200)
                 acquisition_channel_encoding: varchar(200)
+                acquisition_channel_display: varchar(200)
+                acquisition_channel_kind: varchar(200)
                 """
 
             def make(self, key):
