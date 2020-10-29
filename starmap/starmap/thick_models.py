@@ -172,10 +172,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             preprocess_params_name: varchar(30)
             ---
-            deconv_psf_dirname = NULL: varchar(2000)
-            deconv_depth_psf_multiplier = NULL: float
-            deconv_iters = NULL: int
-            bg_subtract = NULL: float
+            preprocess_psf_dirname = NULL: varchar(2000)
+            preprocess_depth_psf_multiplier = NULL: float
+            preprocess_deconv_iters = NULL: int
+            preprocess_bg_subtract = NULL: float
             """
 
         @schema
@@ -200,9 +200,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Preprocess
             -> TiffStackRound
             ---
-            deconvolve_round_path: varchar(2000)
+            preprocess_round_path: varchar(2000)
 
-            deconvolve_round_ts = CURRENT_TIMESTAMP : timestamp
+            preprocess_round_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -212,30 +212,29 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import preprocess_tiff
 
+                path = self.path('preprocess_round_path', key, PROCESSED)
+                key['preprocess_round_path'] = path
+
                 tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
                 params = (ThickModels.PreprocessParams & key).fetch1()
 
-                psf_path = params['deconv_psf_dirname']
-                if psf_path:
-                    path = self.path('deconvolve_round_path', key, PROCESSED)
-                    key['deconvolve_round_path'] = path
+                psf_path = params['preprocess_psf_dirname']
+                depth_psf_multiplier = params['preprocess_depth_psf_multiplier']
+                deconv_iters = params['preprocess_deconv_iters']
+                bg_subtract = params['preprocess_bg_subtract']
 
-                    del params['preprocess_params_name']
+                # TODO: Find a better way to parameterize this.
+                channels = []
+                query = (ThickModels.Acquisition.AcquisitionChannel & key)
+                acq_channels = query.fetch(order_by='acquisition_channel')
+                for acq_channel in acq_channels:
+                    encoding = acq_channel['acquisition_channel_encoding']
+                    if encoding is not None and encoding not in {'null', 'DAPI', 'RNA'}:
+                        channels.append(acq_channel['acquisition_channel'])
 
-                    # TODO: Find a better way to parameterize this.
-                    channels = []
-                    acq_channels = (ThickModels.Acquisition.AcquisitionChannel
-                                    & key).fetch(order_by='acquisition_channel')
-                    for acq_channel in acq_channels:
-                        encoding = acq_channel['acquisition_channel_encoding']
-                        if encoding is not None and encoding not in {'null', 'DAPI', 'RNA'}:
-                            channels.append(acq_channel['acquisition_channel'])
-
-                    tasks = preprocess_tiff.preprocess_stack(tiff_path, channels, path, **params)
-                    dask.compute(tasks)
-                else:
-                    key['deconvolve_round_path'] = tiff_path
-
+                tasks = preprocess_tiff.preprocess_stack(tiff_path, channels, path, psf_path, depth_psf_multiplier,
+                                                         deconv_iters, bg_subtract)
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -290,7 +289,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 rnd = key['acquisition_round']
 
-                tiff_path = (ThickModels.PreprocessRound & key).fetch1('deconvolve_round_path')
+                tiff_path = (ThickModels.PreprocessRound & key).fetch1('preprocess_round_path')
 
                 arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
                 arm = (ThickModels.AcquisitionRoundMetadata & key).fetch1()
@@ -352,7 +351,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Stitch
             ---
             stitch_limits: blob
-            stitch_viz_link: longblob
             stitch_done_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -364,9 +362,21 @@ def get_schema_and_models_from_args(prefix, dirs):
                     logger.info('Stitch still in process for %s - acquired: %d, stitched: %d', key, num_acq, num_stitch)
                     return
 
+                key['stitch_limits'] = storage.stitch_limits(stitch_paths)
+                self.insert1(key)
+
+        @schema
+        class StitchVizLink(dj.Computed):
+            definition = """
+            -> StitchDone
+            ---
+            stitch_viz_link: longblob
+            stitch_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
                 from starmap import pipeline_utils
                 key['stitch_viz_link'] = pipeline_utils.stitch_viz_link(ThickModels, key)
-                key['stitch_limits'] = storage.stitch_limits(stitch_paths)
                 self.insert1(key)
 
         @schema
@@ -442,6 +452,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # Same shift for all channels.
                 num_channels = len(data_stitch_full['channel'])
                 shifts = xr.concat([shifts for _ in range(num_channels)], dim='channel')
+                shifts['channel'] = range(num_channels)
 
                 tasks = storage.write_array(shifts, shifts_path, overwrite=True)
                 dask.compute(tasks)
@@ -484,7 +495,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
 
-                if paths:
+                if len(paths):
                     shifts_path = self.path('register_calc_comb_path', key, PROCESSED)
                     key['register_calc_comb_path'] = shifts_path
                     data = storage.read_rounds(paths, stitch_slices)
@@ -556,13 +567,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 shifts = None
                 if kind == 'combinatorial':
-                    # Get the full combinatorial shift matrix, which is has dims:
-                    #  round x channel x z_chunk x y_chunk x x_chunk x kind x shift
-                    comb_shifts_path = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
-                    shifts = storage.read_array(comb_shifts_path)
-                    # Select out the specific round and kind=total.
-                    shifts = shifts.sel(round=key['acquisition_round'], kind=2)
-
                     # Get the first round of the combinatorial sequencing -- the comb_shifts are relative to it.
                     comb_key = {'acquisition_name': key['acquisition_name'], 'acquisition_round_kind': 'combinatorial'}
                     comb_rnds = (ThickModels.Acquisition.AcquisitionRound & comb_key).fetch(
@@ -571,10 +575,26 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                     # Get the stain-based shift for the first combinatorial round.
                     stain_key = {**key, 'acquisition_round': comb_round0}
-                    stain_shifts_path = (ThickModels.RegisterCalcStainRound
+                    path_stain_shifts = (ThickModels.RegisterCalcStainRound
                                          & stain_key).fetch1('register_calc_stain_round_path')
-                    stain_shifts = storage.read_array(stain_shifts_path)
-                    shifts += stain_shifts
+                    shifts_stain = storage.read_array(path_stain_shifts)
+
+                    # Get the full combinatorial shift matrix, which is has dims:
+                    #  round x channel x z_chunk x y_chunk x x_chunk x kind x shift
+                    path_comb_shifts = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
+                    shifts_comb = storage.read_array(path_comb_shifts)
+                    # Select out the specific round and kind=total.
+                    shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2)
+
+                    # Dask does not allow in-place update, so need to break out comb/non-comb channels, and then concat.
+                    comb_channels = shifts_comb['channel']
+                    shifts_0 = shifts_comb + shifts_stain.sel(channel=comb_channels)
+                    shifts_1 = shifts_stain.drop_sel(channel=comb_channels)
+                    shifts = xr.concat([shifts_0, shifts_1], 'channel')
+
+                    # Need to re-sort by channel, as concat will not sort.
+                    shifts = shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
+
                 else:
                     stain_shifts_path = (ThickModels.RegisterCalcStainRound
                                          & key).fetch1('register_calc_stain_round_path')

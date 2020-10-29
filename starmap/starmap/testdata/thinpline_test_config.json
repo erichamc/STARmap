@@ -1,31 +1,51 @@
 {
   "mappings": {
     "dibase_to_fluor": {
-        "AA": "fluor0",
-        "AC": "fluor1",
-        "CA": "fluor1",
-        "CC": "fluor0",
-        "GG": "fluor0",
-        "GT": "fluor1",
-        "TG": "fluor1",
-        "TT": "fluor0"
+        "AA": "fluor1",
+        "AC": "fluor2",
+        "AG": "fluor3",
+        "AT": "fluor4",
+        "CA": "fluor2",
+        "CC": "fluor1",
+        "CG": "fluor4",
+        "CT": "fluor3",
+        "GA": "fluor3",
+        "GC": "fluor4",
+        "GG": "fluor1",
+        "GT": "fluor2",
+        "TA": "fluor4",
+        "TC": "fluor3",
+        "TG": "fluor2",
+        "TT": "fluor1"
     },
     "fluor_to_channel": {
         "fluor0": 0,
-        "fluor1": 1
+        "fluor1": 1,
+        "fluor2": 2,
+        "fluor3": 3,
+        "fluor4": 4
     },
     "gene_to_barcode": {
-        "Alcam": "A"
+        "geneA": "A",
+        "geneG": "G",
+        "geneT": "T",
+        "geneC": "C"
     }
   },
   "rounds": {
     "0": {
-        "fluor0": "combinatorial",
-        "fluor1": "combinatorial"
+        "fluor0": "DAPI",
+        "fluor1": "combinatorial",
+        "fluor2": "combinatorial",
+        "fluor3": "combinatorial",
+        "fluor4": "combinatorial"
     },
     "1": {
-        "fluor0": "combinatorial",
-        "fluor1": "combinatorial"
+        "fluor0": "DAPI",
+        "fluor1": "combinatorial",
+        "fluor2": "combinatorial",
+        "fluor3": "combinatorial",
+        "fluor4": "combinatorial"
     }
   }
 }

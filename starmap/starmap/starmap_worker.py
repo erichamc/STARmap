@@ -48,6 +48,7 @@ def main(cluster):
         },
         models.StitchRoundViz: Cluster.NONE,
         models.StitchDone: Cluster.NONE,
+        models.StitchVizLink: Cluster.NONE,
         models.RegisterCalcStain: Cluster.NONE,
         models.RegisterCalcStainRound: Cluster.GPU_20,
         models.RegisterCalcComb: Cluster.CPU_8_180,

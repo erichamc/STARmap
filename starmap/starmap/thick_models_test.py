@@ -37,7 +37,7 @@ def fixture_models(tmp_path, monkeypatch):
 
 
 @pytest.mark.db
-def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
+def test_combinatorial_after_stitch(models, testqueue, tmp_path):
 
     # Set up pipeline specification.
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
@@ -78,7 +78,7 @@ def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
     for rnd in range(2):
         path_stitch = str(tmp_path / 'stitch' / str(rnd))
         paths_stitch.append(path_stitch)
-        dask.compute(storage.write_array(data_stitch[rnd], path_stitch))
+        dask.compute(storage.write_array(data_stitch.sel(round=[rnd]), path_stitch))
 
     # Create an acquisition and insert it.
     acq_name = 'thinpline'
@@ -99,8 +99,8 @@ def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
     models.Stitch.populate()
 
     tiff_stack = dict(acquisition_name=acq_name, tiff_stack_params_name='no-correction')
-    deconv = {**tiff_stack, 'preprocess_params_name': 'passthrough'}
-    stitch = {**deconv, 'stitch_params_name': 'adjacent'}
+    preproc = {**tiff_stack, 'preprocess_params_name': 'passthrough'}
+    stitch = {**preproc, 'stitch_params_name': 'adjacent'}
 
     acq_rounds = models.Acquisition.AcquisitionRound() & {'acquisition_name': acq_name}
     for acq_round in acq_rounds.fetch('KEY'):
@@ -115,7 +115,8 @@ def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
         tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
-        models.PreprocessRound().populate()
+        preproc_round_key = {**preproc, 'acquisition_round': rnd, 'preprocess_round_path': 'NOT_SET'}
+        models.PreprocessRound().insert1(preproc_round_key, allow_direct_insert=True)
 
         stitch_round_key = {
             **stitch, 'acquisition_round': rnd,
@@ -124,14 +125,32 @@ def test_combinatorial_only_after_stitch(models, testqueue, tmp_path):
         }
         models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
 
+    models.StitchDone().populate()
+
     # Run the registration
     models.RegisterCalcStain().populate()
+    assert len(models.RegisterCalcStain()) == 1
+
     models.RegisterCalcStainRound().populate()
+    for rnd in range(2):
+        query = (models.RegisterCalcStainRound & params & {'acquisition_round': rnd})
+        path = query.fetch1('register_calc_stain_round_path')
+        assert_shape(path, (5, 1, 1, 1, 5))
+
     models.RegisterCalcComb().populate()
+    assert len(models.RegisterCalcComb()) == 1
+
     models.RegisterFull().populate()
+    assert len(models.RegisterFull()) == 1
+
     models.RegisterFullRound().populate()
+    assert len(models.RegisterFullRound()) == 2
+
     models.RegisterShift().populate()
+    assert len(models.RegisterShift()) == 1
+
     models.RegisterShiftRound().populate()
+    assert len(models.RegisterShiftRound()) == 2
 
 
 def create_psf():
@@ -144,32 +163,33 @@ def create_dataset():
     shape = (50, 50, 50)
     pos = [(25, 25, 25)]
 
-    data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
-    data01 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    def mkempty():
+        return np.zeros(shape, dtype=np.uint16)
 
-    data10 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
-    data11 = artificial.draw_spots(shape, pos, size=3, bitdepth=4)
+    def mkdata():
+        return artificial.draw_spots(shape, pos, size=3, bitdepth=4).astype(np.uint16)
 
-    def make_arr(d_list, rnd):
-        data = da.from_array(np.stack(d_list)).astype(np.uint16)
-        dims = ['channel', 'z', 'y', 'x']
-        processing = [{'unittest': 'thick_models_test'}]
-        arr = xr.DataArray(data,
-                           dims=dims,
-                           coords={'encoding': ('channel', ['A', 'G'])},
-                           name='image',
-                           attrs={
-                               'resolution': [1, 1, 1],
-                               'processing': processing
-                           })
-        arr = arr.expand_dims({'round': [rnd]})
-        arr.attrs['resolution'] = [1, 1, 1]
-        arr.attrs['processing'] = [{'origin': 'thin_models_test.create_dataset'}]
-        return arr
+    data = da.stack([[mkdata(), mkdata(), mkempty(), mkempty(), mkempty()],
+                     [mkdata(), mkdata(), mkempty(), mkempty(), mkempty()]])
+    encoding = [['DAPI', 'combinatorial', 'combinatorial', 'combinatorial', 'combinatorial'],
+                ['DAPI', 'combinatorial', 'combinatorial', 'combinatorial', 'combinatorial']]
 
-    rnd0 = make_arr([data00, data01], 0)
-    rnd1 = make_arr([data10, data11], 1)
-    return rnd0, rnd1
+    dims = ['round', 'channel', 'z', 'y', 'x']
+    coords = {d: range(s) for d, s in zip(dims, data.shape)}
+    coords['encoding'] = (('round', 'channel'), encoding)
+    attrs = {'resolution': [1, 1, 1], 'processing': [{'unittest': 'create_dataset'}]}
+
+    return xr.DataArray(data, dims=dims, coords=coords, attrs=attrs, name='image')
+
+
+def assert_shape(path, shape):
+    data = storage.read_array(path)
+    assert data.shape == shape
+
+
+def assert_shape_cv(path, rnd, shape):
+    data = storage.read_cloudvolume(path, rnd)
+    assert data.shape == shape  # pylint: disable=no-member
 
 
 @pytest.mark.slow  # 40 seconds
@@ -297,14 +317,6 @@ def test_thick_pipeline_after_stitch(models, testqueue, tmp_path, monkeypatch):
 
     models.RegisterCalcStain().populate()
     models.RegisterCalcStainRound().populate()
-
-    def assert_shape(path, shape):
-        data = storage.read_array(path)
-        assert data.shape == shape
-
-    def assert_shape_cv(path, rnd, shape):
-        data = storage.read_cloudvolume(path, rnd)
-        assert data.shape == shape  # pylint: disable=no-member
 
     for rnd in range(10):
         query = (models.RegisterCalcStainRound & params & {'acquisition_round': rnd})

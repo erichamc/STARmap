@@ -11,13 +11,12 @@ from starmap import storage
 from starmap import terastitcher_xml
 
 
-def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_depth_psf_multiplier, deconv_iters,
-                     bg_subtract):
+def preprocess_stack(in_path, channels, out_path, psf_dirname, depth_psf_multiplier, deconv_iters, bg_subtract):
     """Copies over updated terastitcher XML files and returns dasks tasks to deconvolve a tiff stack."""
 
     # Read PSF once into memory and send to workers.
     # If each worker tries to read this, it overwhelms GCS.
-    psf_arr = storage.read_array(deconv_psf_dirname).compute()
+    psf_arr = storage.read_array(psf_dirname).compute()
 
     tasks = []
     for channel_dir in io.listdir(in_path):
@@ -39,7 +38,7 @@ def preprocess_stack(in_path, channels, out_path, deconv_psf_dirname, deconv_dep
             else:
                 if channel in channels:
                     task = dask.delayed(preprocess_file)(in_file, out_file, psf_arr.sel(channel=[channel]),
-                                                         deconv_depth_psf_multiplier, deconv_iters, bg_subtract)
+                                                         depth_psf_multiplier, deconv_iters, bg_subtract)
                 else:
                     task = dask.delayed(io.copy)(in_file, out_file)
                 tasks.append(task)
