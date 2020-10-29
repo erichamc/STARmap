@@ -64,19 +64,47 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
              featurize_crop=[1, 3, 3]))
+    models.NucleusSegmentParams.insert1(
+        dict(nucleus_segment_params_name='cellpose-50',
+             nucleus_round_base=0,
+             nucleus_stain_base='DAPI',
+             model_type='cyto',
+             diameter=50,
+             depth=(0, 0, 0),
+             gpu=1,
+             net_avg=0,
+             augment=0,
+             tile=0,
+             cellprob_threshold=0))
+    models.CellSegmentParams.insert1(
+        dict(cell_segment_params_name='cellpose-50',
+             cell_round_base=2,
+             cell_stain_base='RNA',
+             model_type='cyto',
+             diameter=50,
+             depth=(0, 0, 0),
+             gpu=1,
+             net_avg=0,
+             augment=0,
+             tile=0,
+             cellprob_threshold=0))
+    models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3))
+    models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
 
-    params = dict(
-        specification_params_name='test-params',
-        tiff_stack_params_name='no-correction',
-        preprocess_params_name='passthrough',
-        stitch_params_name='adjacent',
-        register_calc_stain_params_name='stain-r0-DAPI-up1',
-        register_calc_comb_params_name='comb-c0-up1',
-        register_full_params_name='nosmooth',
-        register_shift_params_name='d4-o1',
-        normalize_params_name='norm1',
-        featurize_params_name='r0-3/5/5',
-    )
+    params = dict(specification_params_name='test-params',
+                  tiff_stack_params_name='no-correction',
+                  preprocess_params_name='passthrough',
+                  stitch_params_name='adjacent',
+                  register_calc_stain_params_name='stain-r0-DAPI-up1',
+                  register_calc_comb_params_name='comb-c0-up1',
+                  register_full_params_name='nosmooth',
+                  register_shift_params_name='d4-o1',
+                  normalize_params_name='norm1',
+                  featurize_params_name='r0-3/5/5',
+                  nucleus_segment_params_name='cellpose-50',
+                  cell_segment_params_name='cellpose-50',
+                  cell_expand_params_name='133-3',
+                  analyze_params_name='none')
     models.Specification.insert1(params)
 
     # Create and write fake PSF to disk.
@@ -87,7 +115,8 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     # Create and write the fake stitched data to disk.
     paths_stitch = []
     data_stitch = create_dataset()
-    for rnd in range(2):
+    num_rounds = len(data_stitch['round'])
+    for rnd in range(num_rounds):
         path_stitch = str(tmp_path / 'stitch' / str(rnd))
         paths_stitch.append(path_stitch)
         dask.compute(storage.write_array(data_stitch.sel(round=[rnd]), path_stitch))
@@ -144,8 +173,8 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     assert len(models.RegisterCalcStain()) == 1
 
     models.RegisterCalcStainRound().populate()
-    assert len(models.RegisterCalcStainRound()) == 2
-    for rnd in range(2):
+    assert len(models.RegisterCalcStainRound()) == num_rounds
+    for rnd in range(num_rounds):
         query = (models.RegisterCalcStainRound & params & {'acquisition_round': rnd})
         path = query.fetch1('register_calc_stain_round_path')
         assert_shape(path, (5, 1, 1, 1, 5))
@@ -159,8 +188,8 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     assert len(models.RegisterFull()) == 1
 
     models.RegisterFullRound().populate()
-    assert len(models.RegisterFullRound()) == 2
-    for rnd in range(2):
+    assert len(models.RegisterFullRound()) == num_rounds
+    for rnd in range(num_rounds):
         query = (models.RegisterFullRound & params & {'acquisition_round': rnd})
         path = query.fetch1('register_full_round_path')
         assert_shape(path, (5, 1, 1, 1, 5))
@@ -169,15 +198,10 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
     assert len(models.RegisterShift()) == 1
 
     models.RegisterShiftRound().populate()
-    assert len(models.RegisterShiftRound()) == 2
-    for rnd in range(2):
+    assert len(models.RegisterShiftRound()) == num_rounds
+    for rnd in range(num_rounds):
         query = (models.RegisterShiftRound & params & {'acquisition_round': rnd})
-        path, path_viz = query.fetch1('register_shift_round_path', 'register_shift_round_viz_path')
-        assert_shape(path, (1, 5, 50, 50, 50))
-        assert_shape_cv(path_viz, rnd, (50, 50, 50, 5))
-        path, path_viz = query.fetch1('register_shift_round_z_path', 'register_shift_round_viz_z_path')
-        assert_shape(path, (1, 5, 1, 50, 50))
-        assert_shape_cv(path_viz, rnd, (50, 50, 1, 5))
+        assert_all_shapes(query, 'register_shift_round', rnd, 5, (50, 50, 50))
 
     models.RegisterDone().populate()
     viz_link = (models.RegisterDone & params).fetch1('register_viz_link')
@@ -188,7 +212,7 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
 
     models.NormalizeRound().populate()
     assert len(models.NormalizeRound()) == 2
-    for rnd in range(2):
+    for rnd in [0, 1]:
         query = (models.NormalizeRound & params & {'acquisition_round': rnd})
         path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
         assert_shape(path, (1, 4, 50, 50, 50))
@@ -199,9 +223,39 @@ def test_combinatorial_after_stitch(models, testqueue, tmp_path):
 
     models.Featurize().populate()
     path = (models.Featurize & params).fetch1('featurize_path')
-    df_features = storage.read_df(path)
-    df_features, = dask.compute(df_features)
-    assert df_features.shape == (0, 21)
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (0, 21)
+
+    models.NucleusSegment.populate()
+    testqueue.check_and_purge(1)
+    assert_all_shapes(models.NucleusSegment & params, 'nucleus_segment', 0, 1, (50, 50, 50))
+
+    models.CellSegment.populate()
+    testqueue.check_and_purge(1)
+    assert_all_shapes(models.CellSegment & params, 'cell_segment', 2, 1, (50, 50, 50))
+
+    models.CellExpand.populate()
+    testqueue.check_and_purge(1)
+    assert_all_shapes(models.CellExpand & params, 'cell_expand', 2, 1, (50, 50, 50))
+
+    models.ConvexHull.populate()
+    hull_path = (models.ConvexHull & params).fetch1('convex_hull_path')
+    df_hulls = storage.read_df(hull_path).compute()
+    assert df_hulls.shape == (0, 1)
+
+    models.SegmentVizLink.populate()
+    viz_link = (models.SegmentVizLink & params).fetch1('segment_viz_link')
+    assert viz_link.startswith(VIEWER_LINK)
+
+    models.Analyze.populate()
+
+    path = (models.Analyze & params).fetch1('analyze_signal_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (0, 4)
+
+    path = (models.Analyze & params).fetch1('analyze_stats_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (0, 5)
 
 
 def create_psf():
@@ -221,9 +275,11 @@ def create_dataset():
         return artificial.draw_spots(shape, pos, size=3, bitdepth=4).astype(np.uint16)
 
     data = da.stack([[mkdata(), mkdata(), mkempty(), mkempty(), mkempty()],
-                     [mkdata(), mkdata(), mkempty(), mkempty(), mkempty()]])
+                     [mkdata(), mkdata(), mkempty(), mkempty(), mkempty()],
+                     [mkdata(), mkdata(), mkdata(), mkdata(), mkempty()]])
     encoding = [['DAPI', 'combinatorial', 'combinatorial', 'combinatorial', 'combinatorial'],
-                ['DAPI', 'combinatorial', 'combinatorial', 'combinatorial', 'combinatorial']]
+                ['DAPI', 'combinatorial', 'combinatorial', 'combinatorial', 'combinatorial'],
+                ['DAPI', None, 'TestGene', 'RNA', None]]
 
     dims = ['round', 'channel', 'z', 'y', 'x']
     coords = {d: range(s) for d, s in zip(dims, data.shape)}
@@ -241,6 +297,18 @@ def assert_shape(path, shape):
 def assert_shape_cv(path, rnd, shape):
     data = storage.read_cloudvolume(path, rnd)
     assert data.shape == shape  # pylint: disable=no-member
+
+
+def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
+    shape_zmax = (1, ) + shape_zyx[1:]
+
+    path_names = [f'{prefix}_{suffix}' for suffix in ['path', 'z_path', 'viz_path', 'viz_z_path']]
+    paths = query.fetch1(*path_names)
+
+    assert_shape(paths[0], (1, nchan) + shape_zyx)
+    assert_shape(paths[1], (1, nchan) + shape_zmax)
+    assert_shape_cv(paths[2], rnd, shape_zyx[::-1] + (nchan, ))
+    assert_shape_cv(paths[3], rnd, shape_zmax[::-1] + (nchan, ))
 
 
 @pytest.mark.slow  # 40 seconds

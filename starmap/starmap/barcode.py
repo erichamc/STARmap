@@ -32,14 +32,20 @@ def round_encoding(raw_schema):
             # Unfortunate decision to have keys represent multiple kinds of items.  Skip reagent.
             if fluorophore == 'reagent':
                 continue
+
             channel = fluor_to_channel[fluorophore]
-            if encoding == 'combinatorial':
-                round_kind = 'combinatorial'
+
+            if encoding is None:
+                channel_kind = 'empty'
+                display = f'empty_{fluorophore}'
+            elif encoding == 'combinatorial':
                 channel_kind = 'combinatorial'
                 display = f'combinatorial_{fluorophore}'
+                round_kind = 'combinatorial'
             else:
                 channel_kind = 'stain'
                 display = encoding
+
             channels[channel] = {
                 'fluorophore': fluorophore,
                 'encoding': encoding,

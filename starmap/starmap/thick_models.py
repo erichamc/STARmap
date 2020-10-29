@@ -80,7 +80,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 acquisition_channel: int
                 ---
                 acquisition_channel_fluorophore: varchar(200)
-                acquisition_channel_encoding: varchar(200)
+                acquisition_channel_encoding = NULL: varchar(200)
                 acquisition_channel_display: varchar(200)
                 acquisition_channel_kind: varchar(200)
                 """
@@ -753,10 +753,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                models = (ThickModels.Normalize * ThickModels.RegisterShiftRound *
-                          ThickModels.Acquisition.AcquisitionRound)
                 is_comb = {'acquisition_round_kind': 'combinatorial'}
-                return super().key_source & models & is_comb
+                return (super().key_source * ThickModels.Acquisition.AcquisitionRound) & is_comb
 
             def make(self, key):
                 from starmap import normalization
@@ -1106,7 +1104,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             analyze_params_name: varchar(30)
             ---
-            analyze_levels: blob
+            analyze_levels = NULL : blob
             """
 
         @schema
