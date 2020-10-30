@@ -12,7 +12,7 @@ from starmap import stitch_lib
 from starmap import storage
 
 DEBUG = False
-STAINS = ['stain%i' % s for s in range(2)]
+STAINS = {'encoding': ['stain%i' % s for s in range(2)]}
 LAYOUT = np.array([[[0, 7], [1, 6]]])
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
@@ -88,7 +88,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
     result = stitch_lib.stitch_round(str(TESTDATA_BIG),
                                      metadata,
                                      rnd=1,
-                                     encoding=STAINS,
+                                     coords=STAINS,
                                      processed_path=processed_path,
                                      solutions_path=solutions_path,
                                      algorithm='terastitch',

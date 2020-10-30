@@ -5,7 +5,7 @@ from starmap import storage
 from starmap import terastitch
 
 
-def stitch_round(tiff_path, metadata, rnd, encoding, processed_path, algorithm, chunks, **kwargs):
+def stitch_round(tiff_path, metadata, rnd, coords, processed_path, algorithm, chunks, **kwargs):
     if not (isinstance(chunks, tuple) and len(chunks) == 3):
         raise ValueError('chunks must be a tuple of length 3')
 
@@ -17,19 +17,19 @@ def stitch_round(tiff_path, metadata, rnd, encoding, processed_path, algorithm, 
         del kwargs[key]
 
     if algorithm == 'adjacent':
-        return stitch_adjacent_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
+        return stitch_adjacent_round(tiff_path, metadata, rnd, coords, processed_path, chunks, **kwargs)
     if algorithm == 'terastitch':
         stitch_channel = kwargs['stitch_channel']
         if isinstance(stitch_channel, dict):
             kwargs['stitch_channel'] = stitch_channel[str(rnd)]
-        return terastitch.stitch_round(tiff_path, metadata, rnd, encoding, processed_path, chunks, **kwargs)
+        return terastitch.stitch_round(tiff_path, metadata, rnd, coords, processed_path, chunks, **kwargs)
     raise ValueError('Unknown stitch algorithm: %s' % algorithm)
 
 
 def stitch_adjacent_round(tiff_path,
                           metadata,
                           rnd,
-                          encoding,
+                          coords,
                           processed_path,
                           chunks,
                           layout=None,
@@ -42,7 +42,7 @@ def stitch_adjacent_round(tiff_path,
             raise ValueError('If specified, trim must be a tuple of length 3')
         trim = {'z': trim[0], 'y': trim[1], 'x': trim[2]}
 
-    arr = raw_data.read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, chunks, layout, trim)
+    arr = raw_data.read_round_adjacent_tiff(tiff_path, metadata, rnd, coords, chunks, layout, trim)
     arr.attrs['processing'] = [{
         'name': 'stitch',
         'algorithm': 'adjacent',

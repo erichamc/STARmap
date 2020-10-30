@@ -71,26 +71,24 @@ def extract_spacing(round_prefix):
     return terastitcher_xml.extract_spacing(data)
 
 
-def read_round_adjacent_tiff(tiff_path, metadata, rnd, encoding, chunks, layout, trim=None):
+def read_round_adjacent_tiff(tiff_path, metadata, rnd, coords, chunks, layout, trim=None):
     trim_sel = {}
     if trim:
         for dim, val in trim.items():
             trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
 
     def read_one(fov):
-        data = read_fov_tiff(tiff_path, fov, metadata, rnd, encoding)
+        data = read_fov_tiff(tiff_path, fov, metadata, rnd, coords)
         if trim_sel:
             data = data[trim_sel]
         return data
 
-    # TODO: Avoid going from xarray to dask array here.
-    arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
-    full_chunks = (1, 1) + chunks
-    arr = arr.rechunk(full_chunks, balance=True)
-    return create_xarray(arr, rnd, encoding, metadata.resolution)
+    data = read_round_by_fov(layout, read_one)
+    data.data = data.data.rechunk((1, 1) + chunks, balance=True)
+    return data
 
 
-def read_round_adjacent(round_prefix, rnd, encoding, layout, trim=None):
+def read_round_adjacent(round_prefix, rnd, coords, layout, trim=None):
     """Read IMS files for a single round, returning data and metadata.
 
     Parameters
@@ -99,8 +97,8 @@ def read_round_adjacent(round_prefix, rnd, encoding, layout, trim=None):
         Prefix (including absolute directory) for a round of data from the microscope.
     rnd : int
         Round number to associate to returned data array
-    encoding : list of str
-        The encoding of each channel (e.g. names of nucleotides, dyes, stains)
+    coords : map from str to list of str.
+        A map of lists of encodings for each channel (e.g. names of nucleotides, dyes, stains)
     layout : nd.array
         A 3-d array with entries corresponding to FOV numbers.  Indicates how to layout
         the data from each FOV in the entire volume.  It is possible to only include a
@@ -128,14 +126,23 @@ def read_round_adjacent(round_prefix, rnd, encoding, layout, trim=None):
             trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
 
     def read_one(fov):
-        data = _read_fov(round_prefix, rnd, encoding, fov, metadata)
+        data = _read_fov(round_prefix, rnd, coords, fov, metadata)
         if trim_sel:
             data = data[trim_sel]
         return data
 
-    # TODO: Avoid going from xarray to dask array here.
-    arr = da.block([[[read_one(fov) for fov in row] for row in depth] for depth in layout])
-    return create_xarray(arr, rnd, encoding, metadata.resolution)
+    return read_round_by_fov(layout, read_one)
+
+
+def read_round_by_fov(layout, read_fn):
+    data_depths = []
+    for depth in layout:
+        data_rows = []
+        for row in depth:
+            data_row = xr.concat([read_fn(fov) for fov in row], dim='x')
+            data_rows.append(data_row)
+        data_depths.append(xr.concat(data_rows, dim='y'))
+    return xr.concat(data_depths, dim='z')
 
 
 def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
@@ -187,10 +194,10 @@ def convert_hdf5(fname, metadata, scales_xy, directory, basename):
             io_lib.write_tiff(tiff_fname, data, compress=1)
 
 
-def read_fov_tiff(tiff_path, fov, metadata, rnd, encoding):
+def read_fov_tiff(tiff_path, fov, metadata, rnd, coords):
     arr = da.stack([read_fov_channel_tiff(tiff_path, fov, metadata, chn) for chn in range(metadata.num_channels)])
     arr = arr[np.newaxis]  # Add round dimension
-    return create_xarray(arr, rnd, encoding, metadata.resolution)
+    return create_xarray(arr, rnd, coords, metadata.resolution)
 
 
 def read_fov_channel_tiff(tiff_path, fov, metadata, channel):
@@ -203,25 +210,25 @@ def read_fov_channel_tiff(tiff_path, fov, metadata, channel):
     return da.from_delayed(delayed, shape=metadata.shape, dtype=metadata.dtype)
 
 
-def read_fov(round_prefix, rnd, encoding, fov):
-    """Read a single FOV into a dask.Array with dims (chn, z, y, x).
+def read_fov(round_prefix, rnd, coords, fov):
+    """Read a single FOV into a dask.Array with dims (round, channel, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
     metadata = ims_metadata(round_prefix)
-    return _read_fov(round_prefix, rnd, encoding, fov, metadata)
+    return _read_fov(round_prefix, rnd, coords, fov, metadata)
 
 
-def _read_fov(round_prefix, rnd, encoding, fov, metadata):
-    """Read a single IMS file into a dask.Array with dims (chn, z, y, x).
+def _read_fov(round_prefix, rnd, coords, fov, metadata):
+    """Read a single IMS file into a dask.Array with dims (round, channel, z, y, x).
 
     The shape, num_channels, and dtype need to be known in advance, as the data is
     lazily loaded.
     """
     arr = da.stack([read_fov_channel(round_prefix, fov, metadata, chn) for chn in range(metadata.num_channels)])
     arr = arr[np.newaxis]  # Add round dimension
-    arr = create_xarray(arr, rnd, encoding, metadata.resolution)
+    arr = create_xarray(arr, rnd, coords, metadata.resolution)
     arr.attrs['round_prefix'] = round_prefix
     arr.attrs['fov'] = fov
     return arr
@@ -239,22 +246,25 @@ def read_fov_channel(round_prefix, fov, metadata, channel, scales_xy=None):
     return da.from_delayed(delayed, shape=metadata.shape, dtype=metadata.dtype)
 
 
-def create_xarray(arr, rnd, encoding, resolution):
+def create_xarray(arr, rnd, channel_coords, resolution):
     if arr.ndim != 5:
         raise ValueError('Array should be 5-d, but has shape %s' % str(arr.shape))
     if arr.shape[0] != 1:
         raise ValueError('Array should have single round as first dimension, but has shape: %s' % str(arr.shape))
-    if len(encoding) != arr.shape[1]:
-        raise ValueError('Encodings (%s) do not match # channels (%s)' % (encoding, arr.shape[1]))
     dims = ['round', 'channel', 'z', 'y', 'x']
+
     coords = {
         'round': [rnd],
         'channel': range(arr.shape[1]),
         'z': range(arr.shape[2]),
         'y': range(arr.shape[3]),
         'x': range(arr.shape[4]),
-        'encoding': ('channel', encoding)
     }
+    for name, values in channel_coords.items():
+        if len(values) != arr.shape[1]:
+            raise ValueError('Encoding "%s" has values "%s" do not match # channels (%d)' %
+                             (name, values, arr.shape[1]))
+        coords[name] = ('channel', values)
     return xr.DataArray(arr, coords=coords, dims=dims, attrs={'resolution': resolution}, name='image')
 
 

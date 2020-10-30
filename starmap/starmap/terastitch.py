@@ -23,7 +23,7 @@ RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 def stitch_round(tiff_directory,
                  metadata,
                  rnd,
-                 encoding,
+                 coords,
                  processed_path,
                  chunks,
                  solutions_path,
@@ -47,8 +47,8 @@ def stitch_round(tiff_directory,
         Information about resolution, dtype, etc.
     rnd : int
         Round number to associate with this prefix
-    encoding : list of str
-        The encoding of each channel (e.g. names of nucleotides, dyes, stains)
+    coords : map from str to list of str.
+        A map of lists of encodings for each channel (e.g. names of nucleotides, dyes, stains)
     processed_path: str
         Directory to store processed image.
     chunks : tuple of size 3
@@ -91,7 +91,7 @@ def stitch_round(tiff_directory,
     else:
         clz = LocalStitcher
 
-    stitcher = clz(tiff_directory, metadata, rnd, encoding, processed_path, solutions_path, chunks, stitch_channel,
+    stitcher = clz(tiff_directory, metadata, rnd, coords, processed_path, solutions_path, chunks, stitch_channel,
                    stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch()
@@ -99,12 +99,12 @@ def stitch_round(tiff_directory,
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, tiff_directory, metadata, rnd, encoding, processed_path, solutions_path, chunks, stitch_channel,
+    def __init__(self, tiff_directory, metadata, rnd, coords, processed_path, solutions_path, chunks, stitch_channel,
                  stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
         self.tiff_directory = tiff_directory
         self.metadata = metadata
         self.rnd = rnd
-        self.encoding = encoding
+        self.coords = coords
         self.processed_path = processed_path
         self.solutions_path = solutions_path
         self.chunks = chunks
@@ -132,12 +132,6 @@ class Stitcher:
             Output directroy to store XML files from terastitcher solution.
         dirname_stitched_tiff : str
             Output directroy to store the TIFF files.
-        rnd : int
-            Round number
-        encoding : list of str
-            The encoding of each channel (e.g. names of nucleotides, dyes, stains)
-        stitch_channel : int or 'all'
-            Channel to use for tile cross-correlation, or 'all' to merge all available channels.
         """
         # Extract IMS files into TIFF stacks in `dirname_solve`
         if io.exists(dirname_solve):
@@ -189,7 +183,7 @@ class Stitcher:
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.metadata.dtype)
         arr = arr[np.newaxis]  # Add round dimension
-        arr = raw_data.create_xarray(arr, self.rnd, self.encoding, self.metadata.resolution)
+        arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.metadata.resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',
             'algorithm': 'terastitch',

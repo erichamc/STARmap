@@ -16,7 +16,7 @@ def preprocess_stack(in_path, channels, out_path, psf_dirname, depth_psf_multipl
 
     # Read PSF once into memory and send to workers.
     # If each worker tries to read this, it overwhelms GCS.
-    psf_arr = storage.read_array(psf_dirname).compute()
+    psf_arr = storage.read_array(psf_dirname).compute() if psf_dirname else None
 
     tasks = []
     for channel_dir in io.listdir(in_path):
@@ -37,8 +37,9 @@ def preprocess_stack(in_path, channels, out_path, psf_dirname, depth_psf_multipl
                 io.fopen(out_file, 'w').write(xml_data)
             else:
                 if channel in channels:
-                    task = dask.delayed(preprocess_file)(in_file, out_file, psf_arr.sel(channel=[channel]),
-                                                         depth_psf_multiplier, deconv_iters, bg_subtract)
+                    psf_chn = psf_arr.sel(channel=[channel]) if psf_arr else None
+                    task = dask.delayed(preprocess_file)(in_file, out_file, psf_chn, depth_psf_multiplier, deconv_iters,
+                                                         bg_subtract)
                 else:
                     task = dask.delayed(io.copy)(in_file, out_file)
                 tasks.append(task)
@@ -47,7 +48,7 @@ def preprocess_stack(in_path, channels, out_path, psf_dirname, depth_psf_multipl
 
 
 def preprocess_file(in_file, out_file, psf_arr, deconv_depth_psf_multiplier, deconv_iters, bg_subtract):
-    channel = psf_arr['channel'].item()
+    channel = psf_arr['channel'].item() if psf_arr else None
 
     tiff_data = io_lib.read_tiff(in_file)
 

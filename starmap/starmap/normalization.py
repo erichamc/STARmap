@@ -19,16 +19,15 @@ def normalize(data, normalize_channel_base):
         else:
             data_channel_arr = da.asarray(data_channel)
             data_matched_arr = dask_image_histogram_matching.match_histograms(data_channel_arr, data_base_arr)
-            data_matched_arr = data_matched_arr.astype(np.uint16)
+            data_matched_arr = data_matched_arr.astype(data_channel_arr)
             data_matched = xr.DataArray(data_matched_arr,
                                         dims=data_channel.dims,
                                         coords=data_channel.coords,
                                         name=data_channel.name,
                                         attrs=data_channel.attrs)
             result.append(data_matched)
+
     # Need coords='all' argument because encoding is not unique and will not be concatenated since it
     # is a scalar.
     result = xr.concat(result, dim='channel', coords='all')
-    # Transpose needed to put round back as first dimension.
-    result = result.transpose('round', 'channel', ...)
-    return result
+    return result.transpose('round', 'channel', ...)

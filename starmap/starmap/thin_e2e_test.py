@@ -29,7 +29,9 @@ def test_thin_e2e():
                                                 tophat_selem, filter_sigma, bg_subtract)
 
     normalize_channel_base = 1
-    data_normalize = normalization_lib.normalize(data_preprocess, normalize_channel_base)
+    data_normalize = xr.concat(
+        [normalization_lib.normalize(data_preprocess.sel(round=[rnd]), normalize_channel_base) for rnd in range(6)],
+        dim='round')
 
     register_channel_base = 0
     register_depth = (0, 10, 10)

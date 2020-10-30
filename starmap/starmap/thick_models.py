@@ -300,7 +300,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
                 encoding_query = ThickModels.Acquisition.AcquisitionChannel & key
-                encoding = encoding_query.fetch('acquisition_channel_encoding', order_by='acquisition_channel')
+                encoding, fluorophore, display, kind = encoding_query.fetch('acquisition_channel_encoding',
+                                                                            'acquisition_channel_fluorophore',
+                                                                            'acquisition_channel_display',
+                                                                            'acquisition_channel_kind',
+                                                                            order_by='acquisition_channel')
+                channel_coords = {
+                    'encoding': encoding,
+                    'fluorophore': fluorophore,
+                    'display': display,
+                    'kind': kind,
+                }
 
                 path = self.path('stitch_round_path', key, PROCESSED)
                 solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)
@@ -319,7 +329,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 tasks = stitch_lib.stitch_round(tiff_path,
                                                 metadata,
                                                 rnd,
-                                                encoding,
+                                                channel_coords,
                                                 path,
                                                 solutions_path=solutions_path,
                                                 stitch_params=stitch_params,
