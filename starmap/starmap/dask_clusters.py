@@ -1,141 +1,36 @@
-"""Module to create an manage dask clusers."""
-import logging
-import time
+"""Configuration of the different types of dask clusters to be managed."""
 
-import dask_gateway
-import datajoint as dj
-
-from starmap import shared_models
-
-logger = logging.getLogger(__name__)
+import enum
 
 
-class DaskClusterError(Exception):
-    pass
+# NOTE: These keys must match the cluster names in cluster/worker/values.yaml
+class Cluster(str, enum.Enum):
+    """Enums naming the different kinds of dask clusters managed."""
+    LOCAL = 'local'  # No cluster, just runs using local threads.
+    CPU_2_20 = 'cpu-2-20'
+    CPU_8_180 = 'cpu-8-180'
+    GPU_20 = 'gpu-20'
+    GPU_90 = 'gpu-90'
+    IO = 'io'
+    STITCH = 'stitch'
 
 
-CLUSTER_OPTIONS = {
-    'io': dict(worker_cores=1, reserved_cores=1, worker_memory=20, affinity_label='io'),
-    'io_plus': dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
-    'cpu_2_20': dict(worker_cores=2, reserved_cores=2, worker_memory=20),
-    'cpu_2_180': dict(worker_cores=2, reserved_cores=2, worker_memory=180),
-    'cpu_8_180': dict(worker_cores=8, reserved_cores=8, worker_memory=180),
-    'gpu_90': dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
-    'gpu_20': dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
-    'stitch': dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
+# Resource specifications for each remote dask cluster.
+CLUSTER_RESOURCES = {
+    Cluster.CPU_2_20: dict(worker_cores=2, reserved_cores=2, worker_memory=20),
+    Cluster.CPU_8_180: dict(worker_cores=8, reserved_cores=8, worker_memory=180),
+    Cluster.GPU_20: dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
+    Cluster.GPU_90: dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
+    Cluster.IO: dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
+    Cluster.STITCH: dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
 }
 
-
-def create_cluster(kind=None, worker_options=None):
-    if kind is None and worker_options is None:
-        raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
-    if kind is not None and worker_options is not None:
-        raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
-
-    if kind:
-        if kind not in CLUSTER_OPTIONS:
-            raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
-                                   (kind, list(CLUSTER_OPTIONS.keys())))
-        worker_options = CLUSTER_OPTIONS[kind]
-
-    gateway = dask_gateway.Gateway()
-    options = gateway.cluster_options()
-
-    for key, value in worker_options.items():
-        options[key] = value
-
-    return gateway.new_cluster(options, shutdown_on_close=False)
-
-
-def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
-    num_iters = wait_time_sec // iter_time_sec
-    while num_iters > 0:
-        current_workers = len(cluster.scheduler_info['workers'])
-        if current_workers >= min_workers:
-            logger.info('Ready')
-            break
-        time.sleep(iter_time_sec)
-        num_iters -= 1
-    logger.info('Cluster status at allotted wait time: %s of desired %s' % (current_workers, min_workers))
-
-
-class ClusterManager:
-    def __init__(self, models=None):
-        if models is None:
-            models = shared_models.get_models()
-        self.clusters = models.DaskClusters
-        self.gateway = dask_gateway.Gateway()
-
-    def list_clusters(self):
-        return [(c['name'], c['cluster_id']) for c in self.clusters.fetch(as_dict=True)]
-
-    def get_client(self, name):
-        cluster = self.get_cluster(name)
-        return cluster.get_client()
-
-    def get_or_create_client(self, name):
-        cluster = self.get_or_create_cluster(name)
-        return cluster.get_client()
-
-    def get_cluster(self, name):
-        cluster_id = (self.clusters & {'name': name}).fetch1('cluster_id')
-        cluster = self.gateway.connect(cluster_id)
-        logger.info('Retreived cluster %s' % cluster_id)
-        return cluster
-
-    def get_or_create_cluster(self, name):
-        try:
-            cluster = self.get_cluster(name)
-        except dj.DataJointError:
-            cluster = self.create_cluster(name)
-        return cluster
-
-    def create_cluster(self, name):
-        cluster = create_cluster(name)
-        try:
-            self.clusters.insert1(dict(name=name, cluster_id=cluster.name))
-        except dj.DataJointError:
-            cluster.shutdown()
-
-        logger.info('Successfully created cluster: %s %s' % (name, cluster.name))
-        return cluster
-
-    def scale_down_all_clusters(self):
-        for cluster_data in self.clusters.fetch(as_dict=True):
-            cluster = self.gateway.connect(cluster_data['cluster_id'])
-            cluster.scale(0)
-            logger.info('Successfully scaled down cluster: %s %s' % (cluster_data['name'], cluster_data['cluster_id']))
-
-    def shutdown_cluster(self, name):
-        cluster = self.get_cluster(name)
-        cluster.shutdown()
-        (self.clusters & {'name': name}).delete_quick()
-        logger.info('Successfully shutdown cluster: %s' % name)
-
-    def shutdown_all_clusters(self):
-        for cluster in self.clusters.fetch(as_dict=True):
-            self.gateway.stop_cluster(cluster['cluster_id'])
-            (self.clusters & cluster).delete_quick()
-            logger.info('Successfully shutdown cluster: %s %s' % (cluster['name'], cluster['cluster_id']))
-
-    def check(self):
-        db_ids = set(self.clusters.fetch('cluster_id'))
-        gw_ids = {c.name for c in self.gateway.list_clusters()}
-        if db_ids != gw_ids:
-            raise DaskClusterError('Database and Gateway differ (use .cull() to sync):\ndatabase: %s\ngateway: %s' %
-                                   (db_ids, gw_ids))
-
-    def cull(self):
-        db_clusters = self.clusters.fetch(as_dict=True)
-        gw_ids = {c.name for c in self.gateway.list_clusters()}
-
-        for db_cluster in db_clusters:
-            if db_cluster['cluster_id'] not in gw_ids:
-                logger.info('Removing cluster from db: %s %s' % (db_cluster['name'], db_cluster['cluster_id']))
-                (self.clusters & db_cluster).delete_quick()
-
-        db_ids = self.clusters.fetch('cluster_id')
-        for gw_id in gw_ids:
-            if gw_id not in db_ids:
-                logger.info('Stopping gateway cluster: %s' % gw_id)
-                self.gateway.stop_cluster(gw_id)
+# Maximum number of workers to allow for each worker type.
+CLUSTER_MAX = {
+    Cluster.CPU_2_20: 100,
+    Cluster.CPU_8_180: 100,
+    Cluster.GPU_20: 400,
+    Cluster.GPU_90: 400,
+    Cluster.IO: 400,
+    Cluster.STITCH: 50,
+}

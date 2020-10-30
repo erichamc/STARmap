@@ -1,16 +1,18 @@
+{{- range $cluster := .Values.clusters -}}
+---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: starmap-worker-{{.Values.cluster_name}}
+  name: worker-{{ $cluster.name }}
   namespace: dhub
-  labels: {{- include "worker.labels" . | nindent 4}}
+  labels: {{- include "worker.labels" $ | nindent 4}}
 spec:
-  replicas: {{.Values.replicaCount}}
+  replicas: {{ $cluster.replicas | default 1 }}
   selector:
-    matchLabels: {{- include "worker.selectorLabels" . | nindent 6}}
+    matchLabels: {{- include "worker.selectorLabels" $ | nindent 6}}
   template:
     metadata:
-      labels: {{- include "worker.selectorLabels" . | nindent 8}}
+      labels: {{- include "worker.selectorLabels" $ | nindent 8}}
       annotations:
         timestamp: "{{now | date "20060102150405"}}"
     spec:
@@ -19,14 +21,14 @@ spec:
           secret:
             secretName: frontend-secrets
       containers:
-        - name: {{.Chart.Name}}
-          image: gcr.io/starmap-251322/starmap_worker:{{ .Values.image.tag }}
+        - name: {{ $.Chart.Name }}
+          image: gcr.io/starmap-251322/starmap_worker:{{ $.Values.image.tag }}
           imagePullPolicy: Always
           command: ["starmap_worker.py"]
           args:
             - "--cluster"
-            - {{.Values.cluster}}
-          resources: {{- toYaml .Values.resources | nindent 12}}
+            - "{{ $cluster.name }}"
+          resources: {{- toYaml $.Values.resources | nindent 12}}
 
           volumeMounts:
             - name: frontend-secrets
@@ -106,3 +108,4 @@ spec:
               - matchExpressions:
                   - key: cloud.google.com/gke-preemptible
                     operator: DoesNotExist
+{{ end }}

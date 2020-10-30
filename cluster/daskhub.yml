@@ -2,7 +2,7 @@ jupyterhub:
   proxy:
     secretToken: UNSET1
     # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
-    # Still need to bounch autohttps after cluster comes up.
+    # Still need to bounce autohttps after cluster comes up.
     traefik:
       image:
         tag: v2.3
@@ -60,7 +60,7 @@ jupyterhub:
       guarantee: 3
     image:
       name: gcr.io/starmap-251322/starmap_notebook
-      tag: v0.0.1
+      tag: v0.0.1 # Needs to match starmap_worker and cluster/worker/values.yaml
       pullPolicy: Always
     startTimeout: 600
     storage:
@@ -112,7 +112,7 @@ dask-gateway:
     backend:
       image:
         name: gcr.io/starmap-251322/starmap_worker
-        tag: v0.0.1
+        tag: v0.0.1 # Needs to match starmap_notebook and cluster/worker/values.yaml
         pullPolicy: Always
       scheduler:
         cores:
