@@ -112,11 +112,12 @@ def setup_test_pipeline_spec(models):
              register_calc_stain_upsample_factor=1))
     models.RegisterCalcCombParams.insert1(
         dict(register_calc_comb_params_name='comb-c0-up1',
-             register_calc_comb_channel_base=0,
+             register_calc_comb_channel_base=1,
              register_calc_comb_upsample_factor=1))
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None))
     models.RegisterShiftParams.insert1(
-        dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 4, 4), register_shift_interpolation_order=1))
+        dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 30, 30),
+             register_shift_interpolation_order=3))
     models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
@@ -127,11 +128,11 @@ def setup_test_pipeline_spec(models):
              featurize_separation=(3, 5, 5),
              featurize_crop=[1, 3, 3]))
     models.NucleusSegmentParams.insert1(
-        dict(nucleus_segment_params_name='cellpose-50',
+        dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,
              nucleus_stain_base='DAPI',
              model_type='cyto',
-             diameter=50,
+             diameter=100,
              depth=(0, 0, 0),
              gpu=1,
              net_avg=0,
@@ -139,11 +140,11 @@ def setup_test_pipeline_spec(models):
              tile=0,
              cellprob_threshold=0))
     models.CellSegmentParams.insert1(
-        dict(cell_segment_params_name='cellpose-50',
+        dict(cell_segment_params_name='cellpose-100',
              cell_round_base=7,
              cell_stain_base='RNA',
              model_type='cyto',
-             diameter=50,
+             diameter=100,
              depth=(0, 0, 0),
              gpu=1,
              net_avg=0,
@@ -158,15 +159,16 @@ def setup_test_pipeline_spec(models):
                 register_shift_params_name='d4-o1',
                 normalize_params_name='norm1',
                 featurize_params_name='r0-3/5/5',
-                nucleus_segment_params_name='cellpose-50',
-                cell_segment_params_name='cellpose-50',
+                nucleus_segment_params_name='cellpose-100',
+                cell_segment_params_name='cellpose-100',
                 cell_expand_params_name='133-3',
                 analyze_params_name='none')
 
 
-@pytest.mark.slow
 @pytest.mark.db
-def test_combinatorial_after_stitch(models, tmp_path, testqueue):
+@pytest.mark.bigdata
+@pytest.mark.slow
+def test_full_after_stitch(models, tmp_path, testqueue):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
     spec_init = setup_fake_stitch_spec(models)
@@ -243,10 +245,11 @@ def test_combinatorial_after_stitch(models, tmp_path, testqueue):
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (0, 5)
+    assert frame.shape == (232, 5)
+
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (0, 3)
+    assert frame.shape == (5568, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -254,16 +257,16 @@ def test_combinatorial_after_stitch(models, tmp_path, testqueue):
 
     models.CellSegment.populate()
     testqueue.check_and_purge(1)
-    assert_all_shapes(models.CellSegment & proc, 'cell_segment', 2, 1, (63, 150, 150))
+    assert_all_shapes(models.CellSegment & proc, 'cell_segment', 7, 1, (63, 150, 150))
 
     models.CellExpand.populate()
     testqueue.check_and_purge(1)
-    assert_all_shapes(models.CellExpand & proc, 'cell_expand', 2, 1, (63, 150, 150))
+    assert_all_shapes(models.CellExpand & proc, 'cell_expand', 7, 1, (63, 150, 150))
 
     models.ConvexHull.populate()
     hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
     df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (0, 1)
+    assert df_hulls.shape == (13, 1)
 
     models.SegmentVizLink.populate()
     viz_link = (models.SegmentVizLink & proc).fetch1('segment_viz_link')
@@ -273,11 +276,11 @@ def test_combinatorial_after_stitch(models, tmp_path, testqueue):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (0, 4)
+    assert frame.shape == (34200, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (0, 5)
+    assert frame.shape == (855, 5)
 
 
 def assert_shape(path, shape):
