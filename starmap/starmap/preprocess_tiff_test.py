@@ -26,6 +26,7 @@ def test_preprocess_file(tmp_path):
     preprocess_tiff.preprocess_file(str(in_file),
                                     str(out_file),
                                     psf_arr,
+                                    channel=0,
                                     deconv_depth_psf_multiplier=1.3,
                                     deconv_iters=15,
                                     bg_subtract=110)
