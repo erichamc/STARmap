@@ -39,12 +39,12 @@ def test_acquisitions(client):
 
     data = {
         'acquisition_name': 'test_acquisition_name',
-        'acquisition_done_file': 'test_acqusition_done_file',
+        'acquisition_done_file': 'test_acquisition_done_file',
     }
     response = client.post(url_list, data=data)
     assert response.status_code == 200
     assert b'test_acquisition_name' in response.data
-    assert b'test_acqusition_done_file' in response.data
+    assert b'test_acquisition_done_file' in response.data
 
     # View created collection
     response = client.get('/thick/acquisition/test_acquisition_name')
