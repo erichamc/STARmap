@@ -233,8 +233,8 @@ def test_combinatorial_after_stitch(models, tmp_path, testqueue):
     assert len(models.Normalize()) == 1
 
     models.NormalizeRound().populate()
-    assert len(models.NormalizeRound()) == num_comb_channels
-    for rnd in range(6):
+    assert len(models.NormalizeRound()) == num_comb_rounds
+    for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
         path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
         assert_shape(path, (1, num_comb_channels) + size_zyx)
