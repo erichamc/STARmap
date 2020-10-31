@@ -47,11 +47,13 @@ def test_thin_e2e():
     featurize_diameter = (3, 5, 5)
     featurize_separation = (3, 5, 5)
     featurize_crop = (1, 3, 3)
-    df_featurize = featurization.extract_features(data_register, featurize_round_base, featurize_depth,
-                                                  featurize_minmass, featurize_diameter, featurize_separation,
-                                                  featurize_crop)
+    df_coords, df_signal = featurization.extract_features(data_register, featurize_round_base, featurize_depth,
+                                                          featurize_minmass, featurize_diameter, featurize_separation,
+                                                          featurize_crop)
 
     assert data_register.shape == (6, 4, 20, 160, 160)
     assert shifts_orig.shape == (6, 4, 1, 1, 1, 3, 5)
     assert shifts_smooth.shape == (6, 4, 1, 1, 1, 3, 5)
-    assert df_featurize.shape[1] == 53
+
+    assert df_coords.shape[1] == 5
+    assert df_signal.shape[1] == 3

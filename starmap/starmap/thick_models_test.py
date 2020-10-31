@@ -4,11 +4,8 @@ import shutil
 import uuid
 
 import dask
-import dask.array as da
 import numpy as np
 import pytest
-from trackpy import artificial
-import xarray as xr
 
 from starmap import io
 from starmap import io_lib
@@ -143,7 +140,7 @@ def setup_test_pipeline_spec(models):
              cellprob_threshold=0))
     models.CellSegmentParams.insert1(
         dict(cell_segment_params_name='cellpose-50',
-             cell_round_base=2,
+             cell_round_base=7,
              cell_stain_base='RNA',
              model_type='cyto',
              diameter=50,
@@ -244,9 +241,12 @@ def test_combinatorial_after_stitch(models, tmp_path, testqueue):
     assert len(models.NormalizeDone()) == 1
 
     models.Featurize().populate()
-    path = (models.Featurize & proc).fetch1('featurize_path')
+    path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (0, 21)
+    assert frame.shape == (0, 5)
+    path = (models.Featurize & proc).fetch1('featurize_signal_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (0, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)

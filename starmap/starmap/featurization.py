@@ -5,91 +5,97 @@ import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-from scipy import stats
 import trackpy as tp
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data, featurize_round_base, featurize_depth, featurize_minmass, featurize_diameter,
-                     featurize_separation, featurize_crop):
+def extract_features(data, round_base, depth, minmass, diameter, separation, crop):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
     ----------
     data : xarray.DataArray with shape (rounds, channels, z, y, x)
         Data array to extract dot information from.
-    featurize_round_base : int
+    round_base : int
         The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
-    featurize_depth : 3-tuple of int
+    depth : 3-tuple of int
         Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
         chunk boundaries.
-    featurize_minmass : int
+    minmass : int
         Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
         set in a range to eliminate a lot of noise, but not to high to cut into signal.
-    featurize_diameter : 3-tuple of int
+    diameter : 3-tuple of int
         Approximate size of the dots to detect.
-    featurize_separation : 3-tuple of int
+    separation : 3-tuple of int
         Minimum separation required between neighboring dots.
-    featurize_crop : 3-tuple of int
+    crop : 3-tuple of int
         Size of region to crop when measuring signal.  Should be odd integers.
     """
-    if data.ndim != 5:
-        raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
-                         data.shape)
+    if data.dims != ('round', 'channel', 'z', 'y', 'x'):
+        raise ValueError('Feature extraction needs dims=(round, channel, z, y, x).  Data has dims=%s' % (data.shape, ))
 
     data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
-
-    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
-    depth = (0, 0) + featurize_depth
+    depth = (0, 0) + depth
     data_arr = da.asarray(data)
+
     data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 
-    dfs = []
-    for block in data_overlapping_chunks.to_delayed().ravel():
+    df_coords_list = []
+    df_signal_list = []
+
+    for block_idx, block in enumerate(data_overlapping_chunks.to_delayed().ravel()):
         offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
-        df_block = dask.delayed(extract_features_block)(block,
-                                                        featurize_round_base,
-                                                        offsets,
-                                                        depth=depth,
-                                                        minmass=featurize_minmass,
-                                                        diameter=featurize_diameter,
-                                                        separation=featurize_separation,
-                                                        crop=featurize_crop)
-        dfs.append(df_block)
+        df_coords_block, df_signal_block = dask.delayed(extract_features_block, nout=2)(block,
+                                                                                        block_idx=block_idx,
+                                                                                        round_base=round_base,
+                                                                                        offsets=offsets,
+                                                                                        depth=depth,
+                                                                                        minmass=minmass,
+                                                                                        diameter=diameter,
+                                                                                        separation=separation,
+                                                                                        crop=crop)
+        df_coords_list.append(df_coords_block)
+        df_signal_list.append(df_signal_block)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
     # information is not specified, a single computation will be done (which could be expensive) at this point
     # to infer the metadata.
-    # This empty dataframe has the index, column, and type information we expect in the computation.
-    columns = ['z', 'y', 'x', 'mass', 'chn_detected']
-    for rnd in range(data.shape[0]):
-        for chn in range(data.shape[1]):
-            for suffix in ['signal', 'variance']:
-                columns.append(f'R{rnd}_C{chn}_{suffix}')
 
-    # The dtypes are float64, except for a small number of columns
-    df_meta = pd.DataFrame(columns=columns, dtype=np.float64)
-    df_meta = df_meta.astype({'chn_detected': np.int64})
-    df_meta.index.name = 'feature'
+    df_coords_meta = create_empty_coords()
+    df_coords = dd.from_delayed(df_coords_list, meta=df_coords_meta)
+    df_coords.name = 'coords'
 
-    result = dd.from_delayed(dfs, meta=df_meta)
-    result.name = 'features'
-    return result
+    df_signal_meta = create_empty_signal()
+    df_signal = dd.from_delayed(df_signal_list, meta=df_signal_meta)
+    df_signal.name = 'signal'
+
+    return df_coords, df_signal
 
 
-def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, separation, crop, clipping_bound=4):
+def extract_features_block(data, block_idx, round_base, offsets, depth, minmass, diameter, separation, crop):
     """Run dot-find algorithm on a small chunk of data.
-    Args:
-      data: Chunk of data with dimensions (round, channel, z, y, x)
-      rnd_base: The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
-      offsets: The coordinate offsets of this chunk within the full dataset.  (Not including overlap regions.)
-      depth: Overlap region between chunks used in parallel processing.  Does not return dots in overlap area.
-      minmass: Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
-               set in a range to eliminate a lot of noise, but not to high to cut into signal.
-      diameter: Approximate size of the dots to detect.
-      separation: Minimum separation required between neighboring dots.
-      crop: Size of region to crop when measuring signal.  Should be odd integers.
-      clipping_bound: Number of sigma to use for background estimate with sigma_clipping.
+
+    Parameters
+    ----------
+    data: 5-d np.array
+        Chunk of data with dimensions (round, channel, z, y, x)
+    block_idx : int
+        Index of block used for making unique feature labels across all blocks.
+    round_base : int
+        The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
+    offsets : 5-d ndarray
+        The coordinate offsets of this chunk within the full dataset.  (Not including overlap regions.)
+    depth : 5-tuple of integers
+        Overlap region between chunks used in parallel processing.  Dots in overlap are not returned.
+    minmass : float
+        Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
+        set in a range to eliminate a lot of noise, but not to high to cut into signal.
+    diameter : 3-tuple of int
+        Approximate size of the dots to detect.
+    separation : 3-tuple of int
+        Minimum separation required between neighboring dots.
+    crop : 3-tuple of int
+        Size of region to crop when measuring signal.  Should be odd integers.
     """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
@@ -108,8 +114,8 @@ def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, se
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    df_features = tp.batch(
-        data[rnd_base],
+    df_coords = tp.batch(
+        data[round_base],
         diameter=diameter,
         minmass=minmass,
         processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
@@ -118,88 +124,84 @@ def extract_features_block(data, rnd_base, offsets, depth, minmass, diameter, se
         characterize=False,  # Characterization is time-intensive (I think)
     )
 
-    # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
-    # Remove all but the first.exists
-    frame_dups = [i for i, e in enumerate(df_features.columns) if e == 'frame']
-    if len(frame_dups) > 1:
-        keep = list(range(len(df_features.columns)))
-        for frame_dup in frame_dups[1:]:
-            keep.remove(frame_dup)
-        df_features = df_features.iloc[:, keep]
-
-    # Need to update column types in case this is an empty dataframe, which trackpy returns with `object` type columns.
-    if df_features.shape[0] == 0:
-        df_features = df_features.astype({'x': np.float64, 'y': np.float64, 'z': np.float64, 'mass': np.float64})
-        df_features = df_features.astype({'frame': np.int64})
-
-    # Set index and column names to be descriptive.
-    df_features.index.name = 'feature'
-    df_features = df_features.rename(columns={'frame': 'chn_detected'})
-
     # Remove data with null mass
-    df_features = df_features[~df_features.mass.isnull()]
+    df_coords = df_coords[~df_coords.mass.isnull()]
 
     # Only take spots that are within our non-overlapping regions
-    df_coords = df_features[['z', 'y', 'x']]
-    keep = (df_coords >= depth_zyx) & (df_coords < (shape_zyx - depth_zyx))
-    df_features = df_features[keep.all(axis=1)]
+    df_zyx = df_coords[['z', 'y', 'x']]
+    keep = (df_zyx >= depth_zyx) & (df_zyx < (shape_zyx - depth_zyx))
+    df_coords = df_coords[keep.all(axis=1)]
 
-    # Calculate mean and variance for each round and channel combination.
-    bg_mean = np.zeros(data.shape[:2])
-    bg_var = np.zeros(data.shape[:2])
-    columns = ['feature']  # Columns for dataframe below
-    for rnd in range(data.shape[0]):
-        for chn in range(data.shape[1]):
-            pixels = data[rnd, chn].ravel()
-            pixels = pixels[~np.isnan(pixels)]  # Get rid of zeros near edges
-            if len(pixels) > 0:
-                _, bg_low, bg_high = stats.sigmaclip(pixels, clipping_bound, clipping_bound)
-                bg_mean[rnd, chn] = (bg_high + bg_low) / 2
-                sigma_clip = (bg_high - bg_low) / (2 * clipping_bound)
-                bg_var[rnd, chn] = sigma_clip**2
-            else:
-                bg_mean[rnd, chn] = np.nan
-                bg_var[rnd, chn] = np.nan
-            columns.append('R%d_C%d_signal' % (rnd, chn))
-            columns.append('R%d_C%d_variance' % (rnd, chn))
+    if df_coords.shape[0] == 0:
+        return create_empty_coords(), create_empty_signal()
 
-    # Calculate the signal flux and background variance for each detection.
-    # This creates a dataframe with signal and bg_var columns for each row x channel.
-    flux_list = []
-    for row in df_features.itertuples():
+    if df_coords.shape[0] >= (1 << 32):
+        raise ValueError('Not allowed more than 2^32 features per chunk -- labels will overlap')
+
+    # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
+    # Remove all but the first.
+    frame_dups = [i for i, e in enumerate(df_coords.columns) if e == 'frame']
+    if len(frame_dups) > 1:
+        keep = list(range(len(df_coords.columns)))
+        for frame_dup in frame_dups[1:]:
+            keep.remove(frame_dup)
+        df_coords = df_coords.iloc[:, keep]
+
+    # Set index and column names to be descriptive.
+    df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
+    df_coords = df_coords.sort_values(['z', 'y', 'x']).reset_index(drop=True)
+    df_coords.index.name = 'feature'
+    if block_idx > 0:
+        df_coords.index += (block_idx << 32)
+
+    # Background estimate for each (round, channel)
+    bg_median = np.nanmedian(data, axis=(2, 3, 4))
+
+    signal_data = []
+    for row in df_coords.itertuples():
         center = np.asarray([row.z, row.y, row.x], dtype=np.int)
         start = center - crop_zyx // 2
         end = start + crop_zyx
 
-        flux_list_row = [row.Index]
-        for rnd in range(data.shape[0]):
-            for chn in range(data.shape[1]):
-                if np.isnan(bg_mean[rnd, chn]) or np.isnan(bg_var[rnd, chn]):
-                    feature_flux = np.nan
-                    feature_bg_var = np.nan
-                else:
-                    feature_pixels = data[rnd, chn, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
-                    feature_pixels = feature_pixels[~np.isnan(feature_pixels)]
-                    num_pixels = len(feature_pixels)
-                    if num_pixels > 0:
-                        feature_flux = feature_pixels.sum() - num_pixels * bg_mean[rnd, chn]
-                        feature_bg_var = num_pixels * bg_var[rnd, chn]
-                    else:
-                        feature_flux = np.nan
-                        feature_bg_var = np.nan
-                flux_list_row.extend([feature_flux, feature_bg_var])
-        flux_list.append(flux_list_row)
+        feature_pixels = data[:, :, start[0]:end[0], start[1]:end[1], start[2]:end[2]]
+        if np.isnan(feature_pixels).any():
+            continue
 
-    if flux_list:
-        df_flux = pd.DataFrame(flux_list, columns=columns).set_index('feature')
-    else:
-        df_flux = pd.DataFrame(columns=columns, dtype=np.float64)
-        df_flux = df_flux.astype({'feature': np.int64})
-        df_flux = df_flux.set_index('feature')
+        num_pixels = np.prod(feature_pixels.shape[2:])
+
+        signal = np.sum(feature_pixels, axis=(2, 3, 4)) - num_pixels * bg_median
+
+        for rnd in range(signal.shape[0]):
+            for chn in range(signal.shape[1]):
+                signal_data.append([row.Index, rnd, chn, signal[rnd, chn]])
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
     # coordinates are used for measuring the dots.
-    df_features.loc[:, ['z', 'y', 'x']] = df_features[['z', 'y', 'x']] + offsets_zyx - depth_zyx
+    df_coords.loc[:, ['z', 'y', 'x']] = df_coords[['z', 'y', 'x']] + offsets_zyx - depth_zyx
 
-    # Combine detection and flux information for final output.
-    return pd.concat([df_features, df_flux], axis='columns')
+    if not signal_data:
+        return df_coords, create_empty_signal()
+
+    df_signal = pd.DataFrame(signal_data, columns=['feature', 'round', 'channel', 'signal']).set_index('feature')
+    return df_coords, df_signal
+
+
+def empty_signal():
+    df_signal = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float64)
+    df_signal = df_signal.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
+    df_signal = df_signal.set_index('feature')
+
+
+def create_empty_signal():
+    return create_empty(['round', 'channel', 'signal'], ['round', 'channel'])
+
+
+def create_empty_coords():
+    return create_empty(['z', 'y', 'x', 'mass', 'chn_detected'], ['chn_detected'])
+
+
+def create_empty(columns, int_columns):
+    frame = pd.DataFrame(columns=columns, dtype=np.float32)
+    frame = frame.astype({c: np.int8 for c in int_columns})
+    frame.index.name = 'feature'
+    return frame

@@ -825,7 +825,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> NormalizeDone
             -> FeaturizeParams
             ---
-            featurize_path: varchar(2000)
+            featurize_coords_path: varchar(2000)
+            featurize_signal_path: varchar(2000)
             featurize_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -836,18 +837,29 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import featurization
 
-                featurize_path = self.path('featurize_path', key, PROCESSED)
-                key['featurize_path'] = featurize_path
+                featurize_coords_path = self.path('featurize_coords_path', key, PROCESSED)
+                key['featurize_coords_path'] = featurize_coords_path
+                featurize_signal_path = self.path('featurize_signal_path', key, PROCESSED)
+                key['featurize_signal_path'] = featurize_signal_path
 
                 params = (ThickModels.FeaturizeParams & key).fetch1()
-                del params['featurize_params_name']
+                round_base = params['featurize_round_base']
+                depth = params['featurize_depth']
+                minmass = params['featurize_minmass']
+                diameter = params['featurize_diameter']
+                separation = params['featurize_separation']
+                crop = params['featurize_crop']
 
                 paths_norm = (ThickModels.NormalizeRound & key).fetch('normalize_round_path')
                 data_norm = storage.read_rounds(paths_norm)
 
-                data_featurize = featurization.extract_features(data_norm, **params)
+                df_coords, df_signal = featurization.extract_features(data_norm, round_base, depth, minmass, diameter,
+                                                                      separation, crop)
 
-                tasks = storage.write_df(data_featurize, featurize_path)
+                tasks = [
+                    storage.write_df(df_coords, featurize_coords_path),
+                    storage.write_df(df_signal, featurize_signal_path),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -982,9 +994,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 del params['cell_round_base']
                 del params['cell_stain_base']
 
-                data_reg = read_register(key)
-                data_detect = data_reg.sel(round=round_base)
-                data_detect = selection.sel_coord(data_detect, 'encoding', stain_base).squeeze('channel')
+                query = (ThickModels.RegisterShiftRound & key & {'acquisition_round': round_base})
+                register_path = query.fetch1('register_shift_round_path')
+                data_reg = storage.read_array(register_path).squeeze('round')
+                data_detect = selection.sel_coord(data_reg, 'encoding', stain_base).squeeze('channel')
 
                 data = segmentation_cellpose.segment_cellpose(data_detect, **params)
                 data = data.expand_dims(['round', 'channel'])

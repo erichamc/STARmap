@@ -1,6 +1,7 @@
 """Tests for registration.py"""
-import os
+import pathlib
 
+import dask
 import dask.array as da
 import numpy as np
 import pandas as pd
@@ -10,7 +11,7 @@ import xarray as xr
 
 from starmap import featurization
 
-TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
+TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 
 @pytest.fixture(name='img')
@@ -33,44 +34,39 @@ def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
     arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
-    df_actual = featurization.extract_features(arr,
-                                               featurize_round_base=0,
-                                               featurize_depth=(0, 5, 5),
-                                               featurize_minmass=100,
-                                               featurize_diameter=(3, 5, 5),
-                                               featurize_separation=(2, 4, 4),
-                                               featurize_crop=(1, 3, 3))
-    df_actual = df_actual[df_actual.mass > 50000]
-    df_actual = df_actual.compute(scheduler='single-threaded')
-    df_actual = df_actual.sort_values(['z', 'y', 'x']).reset_index(drop=True)
-    df_actual.index.name = 'feature'
+    df_coords, df_signal = featurization.extract_features(arr,
+                                                          round_base=0,
+                                                          depth=(0, 5, 5),
+                                                          minmass=50000,
+                                                          diameter=(3, 5, 5),
+                                                          separation=(2, 4, 4),
+                                                          crop=(1, 3, 3))
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
 
-    fname = os.path.join(TESTDATA, 'extract_features.csv')
-
-    # For recreating testdata
-    # df_actual.to_csv(fname, float_format='%.2f')
-
-    df_expected = pd.read_csv(fname, index_col='feature')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, atol=0.01)
+    check_frame(df_coords, 'extract_features_coords.csv')
+    check_frame(df_signal, 'extract_features_signal.csv')
 
 
 @pytest.mark.smoke
 def test_extract_features_block(img):
     """Test to verify basic functionality."""
-    df_actual = featurization.extract_features_block(img,
-                                                     rnd_base=0,
-                                                     offsets=(0, 0, 0, 0, 0),
-                                                     depth=(0, 0, 0, 0, 0),
-                                                     minmass=None,
-                                                     diameter=(3, 5, 5),
-                                                     separation=(2, 4, 4),
-                                                     crop=(1, 3, 3))
-    df_actual = df_actual[df_actual.mass > 50000].sort_values(['z', 'y', 'x'])
+    df_coords, df_signal = featurization.extract_features_block(img,
+                                                                block_idx=0,
+                                                                round_base=0,
+                                                                offsets=(0, 0, 0, 0, 0),
+                                                                depth=(0, 0, 0, 0, 0),
+                                                                minmass=50000,
+                                                                diameter=(3, 5, 5),
+                                                                separation=(2, 4, 4),
+                                                                crop=(1, 3, 3))
 
-    fname = os.path.join(TESTDATA, 'extract_features_block.csv')
+    check_frame(df_coords, 'extract_features_block_coords.csv')
+    check_frame(df_signal, 'extract_features_block_signal.csv')
 
-    # For recreating testdata
-    # df_actual.to_csv(fname, float_format='%.3f')
 
-    df_expected = pd.read_csv(fname, index_col='feature')
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_exact=False, atol=0.01)
+def check_frame(df, fname_expected):
+    fname_expected = TESTDATA / fname_expected
+    # Uncomment to rewrite testdata.
+    # df.to_csv(fname_expected, float_format='%.2f')
+    df_expected = pd.read_csv(fname_expected, index_col='feature')
+    pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)
