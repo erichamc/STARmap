@@ -120,7 +120,7 @@ def setup_test_pipeline_spec(models):
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
-    models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
+    # models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
              featurize_round_base=0,
@@ -155,16 +155,17 @@ def setup_test_pipeline_spec(models):
              cellprob_threshold=0))
     models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
-    return dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
-                register_calc_comb_params_name='comb-c0-up1',
-                register_full_params_name='nosmooth',
-                register_shift_params_name='d4-o1',
-                normalize_params_name='norm1',
-                featurize_params_name='r0-3/5/5',
-                nucleus_segment_params_name='cellpose-100',
-                cell_segment_params_name='cellpose-100',
-                cell_expand_params_name='133-3',
-                analyze_params_name='none')
+    return dict(
+        register_calc_stain_params_name='stain-r0-DAPI-up1',
+        register_calc_comb_params_name='comb-c0-up1',
+        register_full_params_name='nosmooth',
+        register_shift_params_name='d4-o1',
+        #normalize_params_name='norm1',
+        featurize_params_name='r0-3/5/5',
+        nucleus_segment_params_name='cellpose-100',
+        cell_segment_params_name='cellpose-100',
+        cell_expand_params_name='133-3',
+        analyze_params_name='none')
 
 
 @pytest.mark.db
@@ -230,28 +231,28 @@ def test_full_after_stitch(models, tmp_path, testqueue):
     viz_link = (models.RegisterDone & proc).fetch1('register_viz_link')
     assert viz_link.startswith(VIEWER_LINK)
 
-    models.Normalize().populate()
-    assert len(models.Normalize()) == 1
+    # models.Normalize().populate()
+    # assert len(models.Normalize()) == 1
 
-    models.NormalizeRound().populate()
-    assert len(models.NormalizeRound()) == num_comb_rounds
-    for rnd in range(num_comb_rounds):
-        query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
-        path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
-        assert_shape(path, (1, num_comb_channels) + size_zyx)
-        assert_shape_cv(path_viz, rnd, size_zyx[::-1] + (num_comb_channels, ))
+    # models.NormalizeRound().populate()
+    # assert len(models.NormalizeRound()) == num_comb_rounds
+    # for rnd in range(num_comb_rounds):
+    #     query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
+    #     path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
+    #     assert_shape(path, (1, num_comb_channels) + size_zyx)
+    #     assert_shape_cv(path_viz, rnd, size_zyx[::-1] + (num_comb_channels, ))
 
-    models.NormalizeDone().populate()
-    assert len(models.NormalizeDone()) == 1
+    # models.NormalizeDone().populate()
+    # assert len(models.NormalizeDone()) == 1
 
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    #assert frame.shape == (-1, 5)
+    assert frame.shape == (477, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    #assert frame.shape == (-1, 3)
+    assert frame.shape == (11448, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -268,7 +269,7 @@ def test_full_after_stitch(models, tmp_path, testqueue):
     models.ConvexHull.populate()
     hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
     df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (13, 1)
+    assert df_hulls.shape == (83, 1)
 
     models.SegmentVizLink.populate()
     viz_link = (models.SegmentVizLink & proc).fetch1('segment_viz_link')
@@ -278,11 +279,11 @@ def test_full_after_stitch(models, tmp_path, testqueue):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    #assert frame.shape == (-1, 4)
+    assert frame.shape == (7360, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    #assert frame.shape == (-1, 5)
+    assert frame.shape == (184, 5)
 
 
 def assert_shape(path, shape):
