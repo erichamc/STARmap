@@ -1,4 +1,5 @@
 """Algorithm for detecting dots (features) in microscopy image stacks."""
+import logging
 
 import dask
 import dask.array as da
@@ -6,6 +7,9 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 import trackpy as tp
+
+tp.quiet()
+logger = logging.getLogger(__name__)
 
 
 # TODO: Make minmass a per-channel quantitiy.
@@ -44,6 +48,7 @@ def extract_features(data, round_base, depth, minmass, diameter, separation, cro
     df_signal_list = []
 
     for block_idx, block in enumerate(data_overlapping_chunks.to_delayed().ravel()):
+        logger.info('Setting up block %d', block_idx)
         offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
         df_coords_block, df_signal_block = dask.delayed(extract_features_block, nout=2)(block,
                                                                                         block_idx=block_idx,
@@ -114,6 +119,7 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
+    logger.info('Detecting dots')
     df_coords = tp.batch(
         data[round_base],
         diameter=diameter,
@@ -123,14 +129,17 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
     )
+    logger.info('Detected raw number of dots: %s', df_coords.shape[0])
 
     # Remove data with null mass
     df_coords = df_coords[~df_coords.mass.isnull()]
+    logger.info('Detected non-null number of dots: %s', df_coords.shape[0])
 
     # Only take spots that are within our non-overlapping regions
     df_zyx = df_coords[['z', 'y', 'x']]
     keep = (df_zyx >= depth_zyx) & (df_zyx < (shape_zyx - depth_zyx))
     df_coords = df_coords[keep.all(axis=1)]
+    logger.info('Detected in-bounds number of dots: %s', df_coords.shape[0])
 
     if df_coords.shape[0] == 0:
         return create_empty_coords(), create_empty_signal()
@@ -157,6 +166,7 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
     # Background estimate for each (round, channel)
     bg_median = np.nanmedian(data, axis=(2, 3, 4))
 
+    logger.info('Measuring dot signals')
     signal_data = []
     for row in df_coords.itertuples():
         center = np.asarray([row.z, row.y, row.x], dtype=np.int)
