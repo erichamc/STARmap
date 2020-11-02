@@ -231,7 +231,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 acq_channels = query.fetch(order_by='acquisition_channel')
                 for acq_channel in acq_channels:
                     encoding = acq_channel['acquisition_channel_encoding']
-                    if encoding is not None and encoding not in {'null', 'DAPI', 'RNA'}:
+                    if encoding not in {'DAPI', 'RNA', '', 'null', None}:
                         channels.append(acq_channel['acquisition_channel'])
 
                 tasks = preprocess_tiff.preprocess_stack(tiff_path, channels, path, psf_path, depth_psf_multiplier,

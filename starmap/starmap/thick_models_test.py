@@ -128,7 +128,7 @@ def setup_test_pipeline_spec(models):
              featurize_minmass=100,
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
-             featurize_crop=[1, 3, 3]))
+             featurize_crop=[3, 5, 5]))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,

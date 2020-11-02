@@ -33,6 +33,8 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
 
             # TODO: Avoid the compute here
             encoding = data_volume['encoding'].compute(scheduler='synchronous').item()
+            if encoding in {'combinatorial', 'DAPI', 'RNA', '', 'null', None}:
+                continue
 
             frame = stats(data_volume, masks, kinds=kinds, desired_stats=['sum'], levels=analyze_levels)
             frame['round'] = rnd.item()
