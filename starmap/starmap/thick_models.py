@@ -583,13 +583,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                     comb_key = {'acquisition_name': key['acquisition_name'], 'acquisition_round_kind': 'combinatorial'}
                     comb_rnds = (ThickModels.Acquisition.AcquisitionRound & comb_key).fetch(
                         'acquisition_round', order_by='acquisition_round')
-                    comb_round0 = comb_rnds[0]
+                    comb_round_init = comb_rnds[0]
+
+                    # Get the stain-based shift for the stain channels
+                    path_shifts_stain = (ThickModels.RegisterCalcStainRound
+                                         & key).fetch1('register_calc_stain_round_path')
+                    shifts_stain = storage.read_array(path_shifts_stain)
 
                     # Get the stain-based shift for the first combinatorial round.
-                    stain_key = {**key, 'acquisition_round': comb_round0}
-                    path_stain_shifts = (ThickModels.RegisterCalcStainRound
-                                         & stain_key).fetch1('register_calc_stain_round_path')
-                    shifts_stain = storage.read_array(path_stain_shifts)
+                    stain_key = {**key, 'acquisition_round': comb_round_init}
+                    path_shifts_stain_comb_round_init = (ThickModels.RegisterCalcStainRound
+                                                         & stain_key).fetch1('register_calc_stain_round_path')
+                    shifts_stain_comb_round_init = storage.read_array(path_shifts_stain_comb_round_init)
 
                     # Get the full combinatorial shift matrix, which is has dims:
                     #  round x channel x z_chunk x y_chunk x x_chunk x kind x shift
@@ -600,10 +605,9 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                     # Dask does not allow in-place update, so need to break out comb/non-comb channels, and then concat.
                     comb_channels = shifts_comb['channel']
-                    shifts_0 = shifts_comb + shifts_stain.sel(channel=comb_channels)
+                    shifts_0 = shifts_comb + shifts_stain_comb_round_init.sel(channel=comb_channels)
                     shifts_1 = shifts_stain.drop_sel(channel=comb_channels)
                     shifts = xr.concat([shifts_0, shifts_1], 'channel')
-
                     # Need to re-sort by channel, as concat will not sort.
                     shifts = shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
 
