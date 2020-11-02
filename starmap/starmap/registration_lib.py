@@ -142,7 +142,7 @@ def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     error = error.squeeze()
     result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
     # Add the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
-    return np.expand_dims(result, (0, 1, 2))  # shape = (1, 1, 1, 5)
+    return np.expand_dims(result, (0, 1, 2)).astype(np.float32)  # shape = (1, 1, 1, 5)
 
 
 def apply_shifts(data, shifts, depth, order):

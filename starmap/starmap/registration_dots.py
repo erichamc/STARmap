@@ -86,7 +86,7 @@ def calculate_shifts(data, chn_base, upsample_factor=1):
     # Verify dimension ordering before dropping out of xarray into dask.
     assert data.dims == ('round', 'channel', 'z', 'y', 'x')
     shifts = data.data.map_blocks(calculate_shifts_chunk,
-                                  dtype=data.dtype,
+                                  dtype=np.float32,
                                   chunks=(data.shape[0], data.shape[1], 1, 1, 1, 3, 5),
                                   new_axis=(5, 6),
                                   chn_base=chn_base,
@@ -127,7 +127,7 @@ def calculate_shifts_chunk(chunk, chn_base, upsample_factor):
     shift_info = full_reg(ds_intra, ds_inter)
 
     # Add  the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
-    return np.expand_dims(shift_info, (2, 3, 4))  # shape = (nrounds, nchannels, 1, 1, 1, 3, 5)
+    return np.expand_dims(shift_info, (2, 3, 4)).astype(np.float32)  # shape = (nrounds, nchannels, 1, 1, 1, 3, 5)
 
 
 def intrachannel_registration(data, upsample_factor):
