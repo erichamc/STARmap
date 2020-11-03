@@ -3,7 +3,6 @@
 import os
 
 import dask
-import mxnet
 import numpy as np
 import pytest
 import tifffile
@@ -12,12 +11,6 @@ import xarray as xr
 from starmap import segmentation_cellpose
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
-
-
-@pytest.fixture(name='mxrandom')
-def mxrandom_fixture():
-    """Sets a deterministic seed for the random number generator."""
-    mxnet.random.seed(42)
 
 
 def read(prefix):

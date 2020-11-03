@@ -171,7 +171,7 @@ def setup_test_pipeline_spec(models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_full_after_stitch(models, tmp_path, testqueue):
+def test_full_after_stitch(models, tmp_path, testqueue, random, mxrandom):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
     spec_init = setup_fake_stitch_spec(models)

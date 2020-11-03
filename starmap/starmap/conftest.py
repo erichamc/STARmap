@@ -2,20 +2,28 @@
 import os
 import pytest
 
-import numpy as np
+# pylint: disable=import-outside-toplevel
 
 
 @pytest.fixture
 def random():
     """Sets a deterministic seed for the random number generator."""
+    import numpy as np
     np.random.seed(42)
+
+
+@pytest.fixture
+def mxrandom():
+    """Sets a deterministic seed for the mxnet random number generator."""
+    import mxnet
+    mxnet.random.seed(42)
 
 
 class TestQueue:
     def __init__(self):
         self.queue = None
         if 'SQS_QUEUE' in os.environ:
-            from starmap import aws_queue  # pylint: disable=import-outside-toplevel
+            from starmap import aws_queue
             self.queue = aws_queue.create()
             self.queue.purge()
 
