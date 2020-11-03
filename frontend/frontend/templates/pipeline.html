@@ -1,22 +1,22 @@
 {% extends 'base.html' %}
 
-{% block title %}{{ name }} Section{% endblock %}
+{% block title %}StarMap Pipeline{% endblock %}
 
 {% block content %}
 <div class="mt-4">
-    <a href="{{ url_for(kind + '.acquisition_list') }}">
+    <a href="{{ url_for('pipeline.acquisition_list') }}">
         Acquisitions
     </a>
 </div>
 
 <div class="mt-4">
-    <a href="{{ url_for(kind + '.processing_list') }}">
+    <a href="{{ url_for('pipeline.processing_list') }}">
         Pipeline Processings
     </a>
 </div>
 
 <div class="mt-4">
-    <a href="{{ url_for(kind + '.specification_list') }}">
+    <a href="{{ url_for('pipeline.specification_list') }}">
         Pipeline Specifications
     </a>
 </div>
@@ -26,7 +26,7 @@
     <ul>
         {% for params_type in params_types %}
         <li>
-            <a href="{{ url_for(kind + '.params_list', params_type=params_type) }}">
+            <a href="{{ url_for('pipeline.params_list', params_type=params_type) }}">
                 {{ params_type|titlecase }} Parameters
             </a>
         </li>
@@ -35,13 +35,13 @@
 </div>
 
 <div class="mt-4">
-    <a href="{{ url_for(kind + '.job_list') }}">
+    <a href="{{ url_for('pipeline.job_list') }}">
         DataJoint Jobs
     </a>
 </div>
 
 <div class="mt-4">
-    <a href="{{ url_for(kind + '.pipeline_diagram') }}">
+    <a href="{{ url_for('pipeline.pipeline_diagram') }}">
         Pipeline Diagram
     </a>
 </div>

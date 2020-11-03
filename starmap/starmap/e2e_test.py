@@ -1,4 +1,4 @@
-"""Tests for full thick pipeline."""
+"""Tests for running all pipeline stages outside of pipeline framework."""
 import pathlib
 import pytest
 

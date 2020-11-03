@@ -5,13 +5,13 @@ used for deconvolution.
 
 Example usage:
 
-```
-fiji --headless -macro thick.ijm
+```bash
+fiji --headless -macro config0.ijm
 ```
 
 This creates the files:
 
-```
+```bash
 PSF-Wavelength-445-nm-32-96.tif
 PSF-Wavelength-525-nm-32-96.tif
 PSF-Wavelength-617-nm-32-96.tif

@@ -6,14 +6,14 @@ import argparse
 import logging
 import time
 
-from starmap import dask_cluster_mgr, thick_models
+from starmap import dask_cluster_mgr, pipeline
 from starmap.dask_clusters import Cluster, CLUSTER_MAX
 
 logger = logging.getLogger(__name__)
 
 
 def main(cluster):
-    models = thick_models.get_models()
+    models = pipeline.get_models()
 
     table_map = {
         models.Acquisition: Cluster.LOCAL,

@@ -22,7 +22,7 @@
             {% for name in header %}
             {% if loop.first %}
             <td>
-                <a href="{{ url_for(kind + '.specification_get', specification_params_name=spec[name]) }}">
+                <a href="{{ url_for('pipeline.specification_get', specification_params_name=spec[name]) }}">
                 {{ spec[name] }}
                 </a>
             </td>

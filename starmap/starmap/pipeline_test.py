@@ -1,4 +1,4 @@
-"""Tests for thick_pipeline_test.py"""
+"""Tests for pipeline_test.py"""
 import pathlib
 import shutil
 import uuid
@@ -27,8 +27,8 @@ def fixture_models(tmp_path, monkeypatch):
     monkeypatch.setenv('STARMAP_PROCESSED_DATA_PATH', str(tmp_path / 'processed'))
     monkeypatch.setenv('STARMAP_VIZ_DATA_PATH', str(tmp_path / 'viz'))
     monkeypatch.setenv('STARMAP_DB_PREFIX', 'dev_test' + uuid.uuid4().hex[:16])
-    from starmap import thick_models
-    schema, models = thick_models.get_schema_and_models()
+    from starmap import pipeline
+    schema, models = pipeline.get_schema_and_models()
     yield models
     schema.drop(force=True)
 
@@ -311,7 +311,7 @@ def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_thick_pipeline_stitch_nodeconv(models, testqueue):
+def test_pipeline_stitch_nodeconv(models, testqueue):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
     done_file = TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done')
@@ -375,7 +375,7 @@ def test_thick_pipeline_stitch_nodeconv(models, testqueue):
 @pytest.mark.bigdata
 @pytest.mark.slow
 @pytest.mark.gpu
-def test_thick_pipeline_deconvolve(models):
+def test_pipeline_deconvolve(models):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
     done_file = str(TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done'))

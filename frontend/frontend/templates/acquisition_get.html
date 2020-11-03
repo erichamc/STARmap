@@ -55,7 +55,7 @@
                 {% for proc in processings %}
                 <tr>
                     <td>
-                        <a href="{{ url_for(kind + '.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
+                        <a href="{{ url_for('pipeline.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
                             processing
                         </a>
                     </td>
@@ -63,7 +63,7 @@
 
                     {% if name == 'specification_params_name' %}
                     <td>
-                        <a href="{{ url_for(kind + '.specification_get', specification_params_name=value) }}">
+                        <a href="{{ url_for('pipeline.specification_get', specification_params_name=value) }}">
                             {{ value }}
                         </a>
                     </td>

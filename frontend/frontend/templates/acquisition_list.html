@@ -23,7 +23,7 @@
         {% for a in acquisition_infos %}
         <tr>
             <td>
-                <a href="{{ url_for(kind + '.acquisition_get', acquisition_name=a.acquisition_name)}}">
+                <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=a.acquisition_name)}}">
                     {{ a.acquisition_name }}
                 </a>
             </td>

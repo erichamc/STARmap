@@ -61,17 +61,17 @@ def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=Fals
         return viewer.get_url(viewer_url, paths)
 
 
-def thick_register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
+def register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
     if viewer_url is None:
         viewer_url = os.environ['STARMAP_VIEWER']
-    text, paths = thick_register_viz_paths(models, key, path_sub)
+    text, paths = register_viz_paths(models, key, path_sub)
     if nb_display:
         viewer.nb_display_link(viewer_url, paths, text=text)
     else:
         return viewer.get_url(viewer_url, paths)
 
 
-def thick_register_viz_paths(models, key, path_sub):
+def register_viz_paths(models, key, path_sub):
     text = key2text(key)
 
     paths = []
@@ -84,17 +84,17 @@ def thick_register_viz_paths(models, key, path_sub):
     return text, sub_paths(paths, path_sub)
 
 
-def thick_segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
+def segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
     if viewer_url is None:
         viewer_url = os.environ['STARMAP_VIEWER']
-    name, paths = thick_segment_viz_paths(models, key, path_sub)
+    name, paths = segment_viz_paths(models, key, path_sub)
     if nb_display:
         viewer.nb_display_link(viewer_url, paths, text=name)
     else:
         return viewer.get_url(viewer_url, paths)
 
 
-def thick_segment_viz_paths(models, key, path_sub=None):
+def segment_viz_paths(models, key, path_sub=None):
     text = key2text(key)
 
     paths = []

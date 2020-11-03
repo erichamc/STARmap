@@ -11,8 +11,7 @@ from flask_moment import Moment
 
 from index import index_bp
 from clusters import clusters_bp
-from thick_pipeline import thick_bp
-from thin_pipeline import thin_bp
+from pipeline import pipeline_bp
 
 # For testing locally without https
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'
@@ -34,8 +33,7 @@ allowed_github_users = [
 if 'FRONTEND_CLIENT_ID' in os.environ:
     # The before_request setup needs to happen *before* the blueprints are registered below.
     @index_bp.before_request
-    @thick_bp.before_request
-    @thin_bp.before_request
+    @pipeline_bp.before_request
     @clusters_bp.before_request
     def check_valid_login():
         if not github.authorized:
@@ -55,8 +53,7 @@ if 'FRONTEND_CLIENT_ID' in os.environ:
     app.register_blueprint(github_bp, url_prefix='/login')
 
 app.register_blueprint(index_bp)
-app.register_blueprint(thick_bp, url_prefix='/thick')
-app.register_blueprint(thin_bp, url_prefix='/thin')
+app.register_blueprint(pipeline_bp, url_prefix='/pipeline')
 app.register_blueprint(clusters_bp, url_prefix='/clusters')
 
 

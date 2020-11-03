@@ -19,17 +19,17 @@
         {% for proc in proc_list %}
         <tr>
             <td>
-                <a href="{{ url_for(kind + '.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
+                <a href="{{ url_for('pipeline.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
                     View
                 </a>
             </td>
             <td>
-                <a href="{{ url_for(kind + '.acquisition_get', acquisition_name=proc['acquisition_name']) }}">
+                <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=proc['acquisition_name']) }}">
                     {{ proc['acquisition_name'] }}
                 </a>
             </td>
             <td>
-                <a href="{{ url_for(kind + '.specification_get', specification_params_name=proc['specification_params_name']) }}">
+                <a href="{{ url_for('pipeline.specification_get', specification_params_name=proc['specification_params_name']) }}">
                     {{ proc['specification_params_name'] }}
                 </a>
             </td>

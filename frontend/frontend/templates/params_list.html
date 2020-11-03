@@ -23,7 +23,7 @@
             {% if loop.first %}
             <td>
                 <a
-                    href="{{ url_for(kind + '.params_get', params_type=params_type, name=params[name]) }}">
+                    href="{{ url_for('pipeline.params_get', params_type=params_type, name=params[name]) }}">
                     {{ params[name] }}
                 </a>
             </td>

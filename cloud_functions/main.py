@@ -3,6 +3,8 @@ import logging
 import os
 import re
 
+# pylint: disable=import-outside-toplevel
+
 # Logging in datajoint.settings outputs the database password to INFO logs!
 logging.getLogger('datajoint.settings').setLevel(logging.WARNING)
 
@@ -39,16 +41,14 @@ def done_file_monitor(data, context):
     if gcs().exists(json_filename):
         print('Schema done file')
         acquisition_name = get_acquisition_name_from_schema(filename)
-        db_kind = get_acquisition_kind(json_filename)
-        insert_acquisition(acquisition_name, filename, db_kind)
+        insert_acquisition(acquisition_name, filename)
     else:
         print('Round done file')
         base_prefix = os.path.basename(file_prefix)
         acquisition_name, rnd = get_round_details(filename)
         # Real json_filename needs to be constructed.
         json_filename = get_json_filename_from_round_done_file(acquisition_name, filename)
-        db_kind = get_acquisition_kind(json_filename)
-        insert_round(acquisition_name, rnd, base_prefix, db_kind)
+        insert_round(acquisition_name, rnd, base_prefix)
 
 
 def get_acquisition_name_from_schema(done_filename):
@@ -72,15 +72,6 @@ def get_json_filename_from_round_done_file(acquisition_name, done_filename):
     return globs[0]
 
 
-def get_acquisition_kind(json_filename):
-    import json
-    with gcs().open(json_filename, 'r') as json_file:
-        config = json.load(json_file)
-    if config.get('channel_map', {}).get('combinatorial'):
-        return 'thin'
-    return 'thick'
-
-
 def get_secret(client, secret_name):
     project_id = os.environ['GCP_PROJECT']
     resource_name = f'projects/{project_id}/secrets/{secret_name}/versions/latest'
@@ -102,19 +93,19 @@ def get_round_details(done_filename):
     return match.groups(['name', 'round'])
 
 
-def insert_acquisition(name, done_filename, kind):
-    models = get_models(kind)
+def insert_acquisition(name, done_filename):
+    models = get_models()
     models.AcquisitionDoneFile.insert1(  # pylint: disable=no-member
         dict(acquisition_name=name, acquisition_done_file=done_filename))
 
 
-def insert_round(acquisition_name, rnd, prefix, kind):
-    models = get_models(kind)
+def insert_round(acquisition_name, rnd, prefix):
+    models = get_models()
     models.AcquisitionRoundPrefix.insert1(  # pylint: disable=no-member
         dict(acquisition_name=acquisition_name, acquisition_round=rnd, acquisition_round_prefix=prefix))
 
 
-def get_models(kind):
+def get_models():
     from google.cloud import secretmanager
     client = secretmanager.SecretManagerServiceClient()
 
@@ -123,7 +114,7 @@ def get_models(kind):
     os.environ['DJ_USER'] = get_secret(client, 'dj-user')
     os.environ['DJ_PASS'] = get_secret(client, 'dj-pass')
 
-    db_name = f'{starmap_db_prefix}_{kind}'
+    db_name = f'{starmap_db_prefix}_starmap'
 
     from datajoint import schemas
     return schemas.VirtualModule('models.py', db_name)

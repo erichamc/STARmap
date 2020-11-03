@@ -8,7 +8,7 @@
     <dt>Acquisition</dt>
     <dd>
         <td>
-            <a href="{{ url_for('thick_pipeline.acquisition_get', acquisition_name=key.acquisition_name) }}">
+            <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=key.acquisition_name) }}">
                 {{ key.acquisition_name }}
             </a>
     </td>
@@ -16,7 +16,7 @@
     <dt>Specification</dt>
     <dd>
         <td>
-            <a href="{{ url_for('thick_pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
+            <a href="{{ url_for('pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
                 {{ key.specification_params_name }}
             </a>
         </td>
@@ -51,7 +51,7 @@
             <td>Stitch</td>
             <td>
                 {% if has_stitch_viz %}
-                <a href="{{ url_for('thick_pipeline.stitch_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
         </tr>
@@ -59,7 +59,7 @@
             <td>Register</td>
             <td>
                 {% for rnd, encoded_key in reg_rnds.items() %}
-                <a href="{{ url_for('thick_pipeline.register_qa', key=encoded_key) }}" target="_blank">
+                <a href="{{ url_for('pipeline.register_qa', key=encoded_key) }}" target="_blank">
                     {{ rnd }}
                 </a>
                 {% endfor %}
@@ -69,7 +69,7 @@
             <td>Register Viz</td>
             <td>
                 {% if has_reg_viz %}
-                <a href="{{ url_for('thick_pipeline.register_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.register_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
         </tr>
@@ -89,7 +89,7 @@
             <td>Segment Viz</td>
             <td>
                 {% if has_seg_viz %}
-                <a href="{{ url_for('thick_pipeline.segment_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.segment_viz', key=encoded_key) }}" target="_blank">Viz</a>
                 {% endif %}
             </td>
         </tr>

@@ -1,4 +1,4 @@
-"""Datajoint schema for thick section starmap pipeline."""
+"""Datajoint pipeline schema for starmap pipeline."""
 # pylint: disable=import-outside-toplevel
 import logging
 import os
@@ -20,7 +20,7 @@ dj.config['enable_python_native_blobs'] = True
 logger = logging.getLogger(__name__)
 
 
-class ThickModelsError(Exception):
+class PipelineError(Exception):
     pass
 
 
@@ -35,18 +35,26 @@ def get_schema_and_models():
 
 
 def get_schema_and_models_from_args(prefix, dirs):
-    db_name = f'{prefix}_thick'
+    db_name = f'{prefix}_starmap'
     schema = dj.schema(db_name)
 
     def read_register(key):
-        register_paths = (ThickModels.RegisterShiftRound & key).fetch('register_shift_round_path',
-                                                                      order_by='acquisition_round')
+        register_paths = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path',
+                                                                   order_by='acquisition_round')
         return storage.read_rounds(register_paths)
 
-    class ThickModelMixin(models_utils.PathTableMixin):
+    class PathTableMixin:
+        """Provides a `path` method for creating a method unique to a db key."""
+
         _dirs = dirs
 
-    class ThickModels:
+        def path(self, column, key, kind):
+            """Given a key, provide a unique path based on the base directory, db and table."""
+            toplevel_dir = self._dirs[kind]
+            key_hash = dj.hash.hash_key_values(key)
+            return io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
+
+    class Pipeline:
         @schema
         class AcquisitionDoneFile(dj.Manual):
             definition = """
@@ -87,7 +95,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                pipeline_utils.add_acquisition(ThickModels, key)
+                pipeline_utils.add_acquisition(Pipeline, key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
@@ -110,7 +118,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                pipeline_utils.update_metadata_key(ThickModels, key)
+                pipeline_utils.update_metadata_key(Pipeline, key)
                 self.insert1(key)
 
         @schema
@@ -132,13 +140,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class TiffStackRound(dj.Computed, ThickModelMixin):
+        class TiffStackRound(dj.Computed, PathTableMixin):
             definition = """
             -> TiffStack
             -> AcquisitionRoundMetadata
@@ -150,17 +158,17 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.TiffStack * ThickModels.AcquisitionRoundMetadata)
+                return super().key_source & (Pipeline.TiffStack * Pipeline.AcquisitionRoundMetadata)
 
             def make(self, key):
-                acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
+                acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
 
-                arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
+                arp = (Pipeline.AcquisitionRoundPrefix & key).fetch1()
                 round_prefix = arp['acquisition_round_prefix']
 
                 full_prefix = io.join(acq_path, round_prefix)
 
-                arm = (ThickModels.AcquisitionRoundMetadata & key).fetch1()
+                arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
@@ -191,13 +199,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class PreprocessRound(dj.Computed, ThickModelMixin):
+        class PreprocessRound(dj.Computed, PathTableMixin):
             definition = """
             -> Preprocess
             -> TiffStackRound
@@ -209,7 +217,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import preprocess_tiff
@@ -217,8 +225,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path = self.path('preprocess_round_path', key, PROCESSED)
                 key['preprocess_round_path'] = path
 
-                tiff_path = (ThickModels.TiffStackRound & key).fetch1('tiff_stack_round_path')
-                params = (ThickModels.PreprocessParams & key).fetch1()
+                tiff_path = (Pipeline.TiffStackRound & key).fetch1('tiff_stack_round_path')
+                params = (Pipeline.PreprocessParams & key).fetch1()
 
                 psf_path = params['preprocess_psf_dirname']
                 depth_psf_multiplier = params['preprocess_depth_psf_multiplier']
@@ -227,7 +235,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 # TODO: Find a better way to parameterize this.
                 channels = []
-                query = (ThickModels.Acquisition.AcquisitionChannel & key)
+                query = (Pipeline.Acquisition.AcquisitionChannel & key)
                 acq_channels = query.fetch(order_by='acquisition_channel')
                 for acq_channel in acq_channels:
                     encoding = acq_channel['acquisition_channel_encoding']
@@ -265,13 +273,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class StitchRound(dj.Computed, ThickModelMixin):
+        class StitchRound(dj.Computed, PathTableMixin):
             definition = """
             -> Stitch
             -> PreprocessRound
@@ -284,22 +292,22 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Stitch * ThickModels.PreprocessRound)
+                return super().key_source & (Pipeline.Stitch * Pipeline.PreprocessRound)
 
             def make(self, key):
                 from starmap import stitch_lib
 
                 rnd = key['acquisition_round']
 
-                tiff_path = (ThickModels.PreprocessRound & key).fetch1('preprocess_round_path')
+                tiff_path = (Pipeline.PreprocessRound & key).fetch1('preprocess_round_path')
 
-                arp = (ThickModels.AcquisitionRoundPrefix & key).fetch1()
-                arm = (ThickModels.AcquisitionRoundMetadata & key).fetch1()
+                arp = (Pipeline.AcquisitionRoundPrefix & key).fetch1()
+                arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
 
                 stitch_params = arm['acquisition_round_stitch_params']
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
-                encoding_query = ThickModels.Acquisition.AcquisitionChannel & key
+                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
                 encoding, fluorophore, display, kind = encoding_query.fetch('acquisition_channel_encoding',
                                                                             'acquisition_channel_fluorophore',
                                                                             'acquisition_channel_display',
@@ -317,11 +325,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['stitch_round_path'] = path
                 key['stitch_round_solutions_path'] = solutions_path
 
-                params = (ThickModels.StitchParams & key).fetch1()
+                params = (Pipeline.StitchParams & key).fetch1()
                 del params['stitch_params_name']
 
                 if not params.get('layout'):
-                    acq_path = (ThickModels.Acquisition & key).fetch1('acquisition_path')
+                    acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
                     round_prefix = arp['acquisition_round_prefix']
                     full_prefix = io.join(acq_path, round_prefix)
                     params['layout'] = raw_data.extract_layout(full_prefix)
@@ -339,7 +347,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class StitchRoundViz(dj.Computed, ThickModelMixin):
+        class StitchRoundViz(dj.Computed, PathTableMixin):
             definition = """
             -> StitchRound
             ---
@@ -349,7 +357,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                in_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
+                in_path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
                 out_path = self.path('stitch_round_viz_path', key, VIZ)
                 key['stitch_round_viz_path'] = out_path
                 data = storage.read_array(in_path)
@@ -367,9 +375,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                stitch_paths = (ThickModels.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
+                stitch_paths = (Pipeline.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
                 num_stitch = len(stitch_paths)
-                num_acq = len(ThickModels.Acquisition.AcquisitionRound & key)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
                 if num_stitch != num_acq:
                     logger.info('Stitch still in process for %s - acquired: %d, stitched: %d', key, num_acq, num_stitch)
                     return
@@ -388,7 +396,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['stitch_viz_link'] = pipeline_utils.stitch_viz_link(ThickModels, key)
+                key['stitch_viz_link'] = pipeline_utils.stitch_viz_link(Pipeline, key)
                 self.insert1(key)
 
         @schema
@@ -412,13 +420,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class RegisterCalcStainRound(dj.Computed, ThickModelMixin):
+        class RegisterCalcStainRound(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterCalcStain
             -> StitchRound
@@ -429,10 +437,10 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.RegisterCalcStain * ThickModels.StitchRound)
+                return super().key_source & (Pipeline.RegisterCalcStain * Pipeline.StitchRound)
 
             def make(self, key):
-                params = (ThickModels.RegisterCalcStainParams & key).fetch1()
+                params = (Pipeline.RegisterCalcStainParams & key).fetch1()
                 round_base = params['register_calc_stain_round_base']
                 stain_base = params['register_calc_stain_base']
                 upsample_factor = params['register_calc_stain_upsample_factor']
@@ -440,11 +448,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts_path = self.path('register_calc_stain_round_path', key, PROCESSED)
                 key['register_calc_stain_round_path'] = shifts_path
 
-                z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
+                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
                 def read_array(k):
-                    path = (ThickModels.StitchRound & k).fetch1('stitch_round_path')
+                    path = (Pipeline.StitchRound & k).fetch1('stitch_round_path')
                     return storage.read_array(path, stitch_slices)
 
                 def sel(d):
@@ -480,7 +488,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class RegisterCalcComb(dj.Computed, ThickModelMixin):
+        class RegisterCalcComb(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterCalcCombParams
             -> StitchDone
@@ -491,19 +499,19 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import registration_dots
 
-                params = (ThickModels.RegisterCalcCombParams & key).fetch1()
+                params = (Pipeline.RegisterCalcCombParams & key).fetch1()
                 channel_base = params['register_calc_comb_channel_base']
                 upsample_factor = params['register_calc_comb_upsample_factor']
 
-                z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
+                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
-                query = ThickModels.Acquisition.AcquisitionRound * ThickModels.StitchRound
+                query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
 
@@ -545,15 +553,15 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                processing = (ThickModels.Processing * ThickModels.Specification)
-                same_data = (ThickModels.RegisterCalcComb * ThickModels.RegisterCalcStain)
+                processing = (Pipeline.Processing * Pipeline.Specification)
+                same_data = (Pipeline.RegisterCalcComb * Pipeline.RegisterCalcStain)
                 return super().key_source & processing & same_data
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class RegisterFullRound(dj.Computed, ThickModelMixin):
+        class RegisterFullRound(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterFull
             -> RegisterCalcStainRound
@@ -564,7 +572,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.RegisterFull * ThickModels.RegisterCalcStainRound)
+                return super().key_source & (Pipeline.RegisterFull * Pipeline.RegisterCalcStainRound)
 
             def make(self, key):
                 from starmap import registration_utils
@@ -572,19 +580,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts_path = self.path('register_full_round_path', key, PROCESSED)
                 key['register_full_round_path'] = shifts_path
 
-                smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
+                smoothing_factor = (Pipeline.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
                 # nan is returned for NULL numerics, which we want to be 'None'.
                 if np.isnan(smoothing_factor):
                     smoothing_factor = None
 
-                kind = (ThickModels.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
+                kind = (Pipeline.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
                 # Get the stain-based shift for the stain channels
-                path_stain = (ThickModels.RegisterCalcStainRound & key).fetch1('register_calc_stain_round_path')
+                path_stain = (Pipeline.RegisterCalcStainRound & key).fetch1('register_calc_stain_round_path')
                 shifts = storage.read_array(path_stain).sel(shift=range(3))
 
                 if kind == 'combinatorial':
-                    path_comb = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
+                    path_comb = (Pipeline.RegisterCalcComb & key).fetch1('register_calc_comb_path')
                     shifts_comb = storage.read_array(path_comb)
                     # Select current round and kind=2 (full shift)
                     shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2, shift=range(3))
@@ -592,7 +600,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     # Get the stain-base shift for the first combinatorial round.
                     key_comb_base = key.copy()
                     del key_comb_base['acquisition_round']
-                    query_comb_base = (ThickModels.RegisterCalcStainRound * ThickModels.Acquisition.AcquisitionRound)
+                    query_comb_base = (Pipeline.RegisterCalcStainRound * Pipeline.Acquisition.AcquisitionRound)
                     query_comb_base = query_comb_base & key_comb_base & {'acquisition_round_kind': 'combinatorial'}
                     paths_comb_base = query_comb_base.fetch('register_calc_stain_round_path',
                                                             order_by='acquisition_round')
@@ -628,13 +636,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 self.insert1(key)
 
         @schema
-        class RegisterShiftRound(dj.Computed, ThickModelMixin):
+        class RegisterShiftRound(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterShift
             -> RegisterFullRound
@@ -649,7 +657,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.RegisterShift * ThickModels.RegisterFullRound)
+                return super().key_source & (Pipeline.RegisterShift * Pipeline.RegisterFullRound)
 
             def make(self, key):
                 from starmap import registration_lib
@@ -664,18 +672,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['register_shift_round_z_path'] = reg_z_path
                 key['register_shift_round_viz_z_path'] = viz_z_path
 
-                z_min, y_min, x_min = (ThickModels.StitchDone & key).fetch1('stitch_limits')
+                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
-                stitch_path = (ThickModels.StitchRound & key).fetch1('stitch_round_path')
+                stitch_path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
                 data_stitch = storage.read_array(stitch_path, stitch_slices)
                 data_stitch = data_stitch.squeeze('round')
 
-                params = (ThickModels.RegisterShiftParams & key).fetch1()
+                params = (Pipeline.RegisterShiftParams & key).fetch1()
                 depth = params['register_shift_depth']
                 order = params['register_shift_interpolation_order']
 
-                shifts_path = (ThickModels.RegisterFullRound & key).fetch1('register_full_round_path')
+                shifts_path = (Pipeline.RegisterFullRound & key).fetch1('register_full_round_path')
                 shifts = storage.read_array(shifts_path)
                 shifts = shifts.sel(shift=[0, 1, 2])  # z,y,x shifts (ignore error and diffphase values)
 
@@ -704,14 +712,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                num_reg = len(ThickModels.RegisterShiftRound & key)
-                num_acq = len(ThickModels.Acquisition.AcquisitionRound & key)
+                num_reg = len(Pipeline.RegisterShiftRound & key)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
                 if num_reg != num_acq:
                     logger.info('Registration still in progress -- acquired: %d, registered: %d, key=%s', num_acq,
                                 num_reg, key)
                     return
                 from starmap import pipeline_utils
-                key['register_viz_link'] = pipeline_utils.thick_register_viz_link(ThickModels, key)
+                key['register_viz_link'] = pipeline_utils.register_viz_link(Pipeline, key)
                 self.insert1(key)
 
         # @schema
@@ -731,13 +739,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         #     @property
         #     def key_source(self):
-        #         return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+        #         return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
         #     def make(self, key):
         #         self.insert1(key)
 
         # @schema
-        # class NormalizeRound(dj.Computed, ThickModelMixin):
+        # class NormalizeRound(dj.Computed, PathTableMixin):
         #     definition = """
         #     -> Normalize
         #     -> RegisterShiftRound
@@ -751,12 +759,12 @@ def get_schema_and_models_from_args(prefix, dirs):
         #     @property
         #     def key_source(self):
         #         is_comb = {'acquisition_round_kind': 'combinatorial'}
-        #         return (super().key_source * ThickModels.Acquisition.AcquisitionRound) & is_comb
+        #         return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & is_comb
 
         #     def make(self, key):
         #         from starmap import normalization
 
-        #         path_reg = (ThickModels.RegisterShiftRound & key).fetch1('register_shift_round_path')
+        #         path_reg = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
 
         #         norm_path = self.path('normalize_round_path', key, PROCESSED)
         #         viz_path = self.path('normalize_round_viz_path', key, VIZ)
@@ -764,7 +772,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         #         key['normalize_round_path'] = norm_path
         #         key['normalize_round_viz_path'] = viz_path
 
-        #         params = (ThickModels.NormalizeParams & key).fetch1()
+        #         params = (Pipeline.NormalizeParams & key).fetch1()
         #         channel_base = params['normalize_channel_base']
 
         #         data_reg = storage.read_array(path_reg)
@@ -788,8 +796,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         #     def make(self, key):
         #         is_comb = {'acquisition_round_kind': 'combinatorial'}
-        #         num_comb = len(ThickModels.Acquisition.AcquisitionRound & key & is_comb)
-        #         num_norm = len(ThickModels.NormalizeRound & key)
+        #         num_comb = len(Pipeline.Acquisition.AcquisitionRound & key & is_comb)
+        #         num_norm = len(Pipeline.NormalizeRound & key)
         #         if num_comb == num_norm:
         #             self.insert1(key)
 
@@ -807,7 +815,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Featurize(dj.Computed, ThickModelMixin):
+        class Featurize(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterDone
             -> FeaturizeParams
@@ -819,7 +827,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import featurization
@@ -829,7 +837,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 featurize_signal_path = self.path('featurize_signal_path', key, PROCESSED)
                 key['featurize_signal_path'] = featurize_signal_path
 
-                params = (ThickModels.FeaturizeParams & key).fetch1()
+                params = (Pipeline.FeaturizeParams & key).fetch1()
                 round_base = params['featurize_round_base']
                 depth = params['featurize_depth']
                 minmass = params['featurize_minmass']
@@ -838,7 +846,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 crop = params['featurize_crop']
 
                 is_comb = {'acquisition_round_kind': 'combinatorial'}
-                paths_reg_query = ThickModels.RegisterShiftRound * ThickModels.Acquisition.AcquisitionRound & key & is_comb
+                paths_reg_query = Pipeline.RegisterShiftRound * Pipeline.Acquisition.AcquisitionRound & key & is_comb
                 paths_reg = paths_reg_query.fetch('register_shift_round_path', order_by='acquisition_round')
                 data_reg = storage.read_rounds(paths_reg)
                 data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
@@ -871,7 +879,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class NucleusSegment(dj.Computed, ThickModelMixin):
+        class NucleusSegment(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterDone
             -> NucleusSegmentParams
@@ -886,7 +894,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import segmentation_cellpose
@@ -901,7 +909,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['nucleus_segment_viz_path'] = viz_path
                 key['nucleus_segment_viz_z_path'] = viz_z_path
 
-                params = (ThickModels.NucleusSegmentParams & key).fetch1()
+                params = (Pipeline.NucleusSegmentParams & key).fetch1()
                 round_base = params['nucleus_round_base']
                 stain_base = params['nucleus_stain_base']
                 del params['nucleus_segment_params_name']
@@ -947,7 +955,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         # TODO: Have this go in parallel with NucleusSegment, instead of serially.
         @schema
-        class CellSegment(dj.Computed, ThickModelMixin):
+        class CellSegment(dj.Computed, PathTableMixin):
             definition = """
             -> NucleusSegment
             -> CellSegmentParams
@@ -962,7 +970,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import segmentation_cellpose
@@ -977,14 +985,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['cell_segment_z_path'] = seg_z_path
                 key['cell_segment_viz_z_path'] = viz_z_path
 
-                params = (ThickModels.CellSegmentParams & key).fetch1()
+                params = (Pipeline.CellSegmentParams & key).fetch1()
                 round_base = params['cell_round_base']
                 stain_base = params['cell_stain_base']
                 del params['cell_segment_params_name']
                 del params['cell_round_base']
                 del params['cell_stain_base']
 
-                query = (ThickModels.RegisterShiftRound & key & {'acquisition_round': round_base})
+                query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': round_base})
                 register_path = query.fetch1('register_shift_round_path')
                 data_reg = storage.read_array(register_path).squeeze('round')
                 data_detect = selection.sel_coord(data_reg, 'encoding', stain_base).squeeze('channel')
@@ -1015,7 +1023,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class CellExpand(dj.Computed, ThickModelMixin):
+        class CellExpand(dj.Computed, PathTableMixin):
             definition = """
             -> CellSegment
             -> CellExpandParams
@@ -1030,11 +1038,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import segmentation_dilation
-                segment_path = (ThickModels.CellSegment & key).fetch1('cell_segment_path')
+                segment_path = (Pipeline.CellSegment & key).fetch1('cell_segment_path')
 
                 expand_path = self.path('cell_expand_path', key, PROCESSED)
                 viz_path = self.path('cell_expand_viz_path', key, VIZ)
@@ -1046,7 +1054,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['cell_expand_z_path'] = expand_z_path
                 key['cell_expand_viz_z_path'] = viz_z_path
 
-                params = (ThickModels.CellExpandParams & key).fetch1()
+                params = (Pipeline.CellExpandParams & key).fetch1()
                 del params['cell_expand_params_name']
 
                 params['footprint'] = utils.ellipsoid(*params['footprint'])
@@ -1079,11 +1087,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['segment_viz_link'] = pipeline_utils.thick_segment_viz_link(ThickModels, key)
+                key['segment_viz_link'] = pipeline_utils.segment_viz_link(Pipeline, key)
                 self.insert1(key)
 
         @schema
-        class ConvexHull(dj.Computed, ThickModelMixin):
+        class ConvexHull(dj.Computed, PathTableMixin):
             definition = """
             -> CellExpand
             ---
@@ -1096,11 +1104,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 # The depth used in this step is the depth used in segmentation, plus a little
                 # extra from the cell expansion.
-                depth_seg = (ThickModels.CellSegmentParams & key).fetch1('depth')
-                fp_ex, iters_ex = (ThickModels.CellExpandParams & key).fetch1('footprint', 'iterations')
+                depth_seg = (Pipeline.CellSegmentParams & key).fetch1('depth')
+                fp_ex, iters_ex = (Pipeline.CellExpandParams & key).fetch1('footprint', 'iterations')
                 depth = tuple(iters_ex * f + d for f, d in zip(fp_ex, depth_seg))
 
-                cell_expand_path = (ThickModels.CellExpand & key).fetch1('cell_expand_path')
+                cell_expand_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
                 convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
                 key['convex_hull_path'] = convex_hull_path
 
@@ -1121,7 +1129,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Analyze(dj.Computed, ThickModelMixin):
+        class Analyze(dj.Computed, PathTableMixin):
             definition = """
             -> NucleusSegment
             -> CellExpand
@@ -1135,21 +1143,21 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (ThickModels.NucleusSegment * ThickModels.CellExpand) & (
-                    ThickModels.Processing * ThickModels.Specification)
+                return super().key_source & (Pipeline.NucleusSegment * Pipeline.CellExpand) & (Pipeline.Processing *
+                                                                                               Pipeline.Specification)
 
             def make(self, key):
                 from starmap import analysis
 
-                nuc_seg_path = (ThickModels.NucleusSegment & key).fetch1('nucleus_segment_path')
-                cell_seg_path = (ThickModels.CellExpand & key).fetch1('cell_expand_path')
+                nuc_seg_path = (Pipeline.NucleusSegment & key).fetch1('nucleus_segment_path')
+                cell_seg_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
 
                 signal_path = self.path('analyze_signal_path', key, PROCESSED)
                 key['analyze_signal_path'] = signal_path
                 stats_path = self.path('analyze_stats_path', key, PROCESSED)
                 key['analyze_stats_path'] = stats_path
 
-                params = (ThickModels.AnalyzeParams & key).fetch1()
+                params = (Pipeline.AnalyzeParams & key).fetch1()
                 del params['analyze_params_name']
 
                 data_reg = read_register(key)
@@ -1192,4 +1200,4 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Specification
             """
 
-    return schema, ThickModels
+    return schema, Pipeline

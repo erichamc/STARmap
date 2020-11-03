@@ -30,21 +30,16 @@ def secret2env(secret, env_var):
 def create_db(schema):
     connection = pymysql.connect(host=os.environ['DJ_HOST'], user=os.environ['DJ_USER'], password=os.environ['DJ_PASS'])
     cursor = connection.cursor()
-    print('Creating thin section database')
-    cursor.execute(f'CREATE DATABASE {schema}_thin')
-    print('Creating thick section database')
-    cursor.execute(f'CREATE DATABASE {schema}_thick')
+    print('Creating pipeline database')
+    cursor.execute(f'CREATE DATABASE {schema}_starmap')
 
 
 def create_schema():
     # pylint: disable=import-outside-toplevel
     # The imports have to happen after the DJ_XXX env vars are set.
-    from starmap import thick_models
-    from starmap import thin_models
-    print('Creating thick section schema')
-    thick_models.get_models()
-    print('Creating thin section schema')
-    thin_models.get_models()
+    from starmap import pipeline
+    print('Creating schema')
+    pipeline.get_models()
 
 
 if __name__ == '__main__':
