@@ -78,3 +78,28 @@ def spline_smooth(chunk, smooth_factor):
         result.append(csaps.csaps(pnts, chunk[..., i], pnts, smooth=smooth_factor))
 
     return np.stack(result, axis=-1).reshape(orig_shape)
+
+
+# TODO: Is there a easier-to-read way to accomplish this?
+def combine_shifts(shifts_stain, shifts_comb, shifts_comb_base):
+    """Combine the stain and combinatorial shifts for a round with both types of shifts.
+
+    All arrays are expected to be for one `round` and have a leading `channel` dimension.
+
+    Parameters
+    ----------
+    shifts_stain: xr.DataArray with dims
+        Shifts for the stains, usually determined from DAPI.  All channels should be populated.
+    shifts_comb: xr.DataArray
+        Combinatorial shifts for all the combinatorial rounds.  Only combinatorial channels should be populated.
+    shifts_comb_base: xr.DataArray with dims
+        Shifts for the stains, for the initial round of the combinatorial rounds.  All channels should be populated.
+    """
+    # Dask does not allow in-place update, so need to break out comb/non-comb channels, and then concat.
+    comb_channels = shifts_comb['channel']
+    shifts_comb_channels = shifts_comb + shifts_comb_base.sel(channel=comb_channels)
+    shifts_stain_channels = shifts_stain.drop_sel(channel=comb_channels)
+
+    # Need to re-sort by channel, as concat does not sort.
+    shifts = xr.concat([shifts_comb_channels, shifts_stain_channels], 'channel')
+    return shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]

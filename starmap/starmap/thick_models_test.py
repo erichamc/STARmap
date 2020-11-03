@@ -216,7 +216,7 @@ def test_full_after_stitch(models, tmp_path, testqueue):
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
         path = query.fetch1('register_full_round_path')
-        assert_shape(path, (5, 1, 1, 1, 5))
+        assert_shape(path, (5, 1, 1, 1, 3))
 
     models.RegisterShift().populate()
     assert len(models.RegisterShift()) == 1
@@ -248,11 +248,11 @@ def test_full_after_stitch(models, tmp_path, testqueue):
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (477, 5)
+    assert frame.shape == (479, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (11448, 3)
+    assert frame.shape == (11496, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -279,11 +279,11 @@ def test_full_after_stitch(models, tmp_path, testqueue):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (7360, 4)
+    assert frame.shape == (772, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (184, 5)
+    assert frame.shape == (193, 5)
 
 
 def assert_shape(path, shape):

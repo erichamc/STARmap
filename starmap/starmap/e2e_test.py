@@ -8,6 +8,7 @@ import xarray as xr
 
 from starmap import analysis
 from starmap import convex_hull
+from starmap import featurization
 from starmap import registration_lib
 from starmap import registration_dots
 from starmap import registration_utils
@@ -36,6 +37,7 @@ def test_e2e():
 
     data_reg = []
 
+    shifts_comb_base = None
     for rnd in range(data_stitch.shape[0]):
         data_stitch_rnd = data_stitch.sel(round=rnd)
         data_rnd_base = selection.sel_coord(data_stitch_rnd, 'encoding', 'DAPI').squeeze('channel')
@@ -45,13 +47,11 @@ def test_e2e():
         num_channels = len(data_stitch['channel'])
         shifts_rnd = xr.concat([shifts_rnd for _ in range(num_channels)], dim='channel')
         shifts_rnd['channel'] = range(num_channels)
+        if rnd == 0:
+            shifts_comb_base = shifts_rnd
 
         if rnd < 6:
-            shifts_0 = shifts_comb.sel(round=rnd) + shifts_rnd.sel(channel=comb_channels)
-            shifts_1 = shifts_rnd.drop_sel(channel=comb_channels)
-            shifts = xr.concat([shifts_0, shifts_1], 'channel')
-            # Need to re-sort by channel, as concat will not sort.
-            shifts = shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
+            shifts = registration_utils.combine_shifts(shifts_rnd, shifts_comb.sel(round=rnd), shifts_comb_base)
         else:
             shifts = shifts_rnd
 
@@ -66,14 +66,14 @@ def test_e2e():
         data_reg.append(data_reg_rnd)
     data_reg = xr.concat(data_reg, 'round')
 
-    data_dapi = data_reg.sel(round=0)
+    data_dapi = data_reg.sel(round=7)
     data_dapi = selection.sel_coord(data_dapi, 'encoding', 'DAPI').squeeze('channel')
 
     data_rna = data_reg.sel(round=7)
     data_rna = selection.sel_coord(data_rna, 'encoding', 'RNA').squeeze('channel')
 
     model_type = 'cyto'
-    diameter = 50
+    diameter = 100
     gpu = True
     net_avg = False  # Testing only: less accurate, but faster.
     tile = False  # Testing only: less accurate, but faster.
@@ -97,3 +97,16 @@ def test_e2e():
 
     assert df_signal.shape[1] == 4
     assert df_stats.shape[1] == 5
+
+    featurize_round_base = 0
+    featurize_depth = (0, 10, 10)
+    featurize_minmass = 100
+    featurize_diameter = (3, 5, 5)
+    featurize_separation = (3, 5, 5)
+    featurize_crop = (3, 5, 5)
+    df_coords, df_signal = featurization.extract_features(data_reg, featurize_round_base, featurize_depth,
+                                                          featurize_minmass, featurize_diameter, featurize_separation,
+                                                          featurize_crop)
+
+    assert df_coords.shape[1] == 5
+    assert df_signal.shape[1] == 3

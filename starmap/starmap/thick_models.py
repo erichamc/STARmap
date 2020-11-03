@@ -569,59 +569,38 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import registration_utils
 
-                smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
+                shifts_path = self.path('register_full_round_path', key, PROCESSED)
+                key['register_full_round_path'] = shifts_path
 
-                # Nan are returned for NULL numerics.
+                smoothing_factor = (ThickModels.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
+                # nan is returned for NULL numerics, which we want to be 'None'.
                 if np.isnan(smoothing_factor):
                     smoothing_factor = None
 
                 kind = (ThickModels.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
-                shifts = None
+                # Get the stain-based shift for the stain channels
+                path_stain = (ThickModels.RegisterCalcStainRound & key).fetch1('register_calc_stain_round_path')
+                shifts = storage.read_array(path_stain).sel(shift=range(3))
+
                 if kind == 'combinatorial':
-                    # Get the first round of the combinatorial sequencing -- the comb_shifts are relative to it.
-                    comb_key = {'acquisition_name': key['acquisition_name'], 'acquisition_round_kind': 'combinatorial'}
-                    comb_rnds = (ThickModels.Acquisition.AcquisitionRound & comb_key).fetch(
-                        'acquisition_round', order_by='acquisition_round')
-                    comb_round_init = comb_rnds[0]
+                    path_comb = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
+                    shifts_comb = storage.read_array(path_comb)
+                    # Select current round and kind=2 (full shift)
+                    shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2, shift=range(3))
 
-                    # Get the stain-based shift for the stain channels
-                    path_shifts_stain = (ThickModels.RegisterCalcStainRound
-                                         & key).fetch1('register_calc_stain_round_path')
-                    shifts_stain = storage.read_array(path_shifts_stain)
+                    # Get the stain-base shift for the first combinatorial round.
+                    key_comb_base = key.copy()
+                    del key_comb_base['acquisition_round']
+                    query_comb_base = (ThickModels.RegisterCalcStainRound * ThickModels.Acquisition.AcquisitionRound)
+                    query_comb_base = query_comb_base & key_comb_base & {'acquisition_round_kind': 'combinatorial'}
+                    paths_comb_base = query_comb_base.fetch('register_calc_stain_round_path',
+                                                            order_by='acquisition_round')
+                    shifts_comb_base = storage.read_array(paths_comb_base[0]).sel(shift=range(3))
 
-                    # Get the stain-based shift for the first combinatorial round.
-                    stain_key = {**key, 'acquisition_round': comb_round_init}
-                    path_shifts_stain_comb_round_init = (ThickModels.RegisterCalcStainRound
-                                                         & stain_key).fetch1('register_calc_stain_round_path')
-                    shifts_stain_comb_round_init = storage.read_array(path_shifts_stain_comb_round_init)
+                    # Calculate full registration.
+                    shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
 
-                    # Get the full combinatorial shift matrix, which is has dims:
-                    #  round x channel x z_chunk x y_chunk x x_chunk x kind x shift
-                    path_comb_shifts = (ThickModels.RegisterCalcComb & key).fetch1('register_calc_comb_path')
-                    shifts_comb = storage.read_array(path_comb_shifts)
-                    # Select out the specific round and kind=total.
-                    shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2)
-
-                    # Dask does not allow in-place update, so need to break out comb/non-comb channels, and then concat.
-                    comb_channels = shifts_comb['channel']
-                    shifts_0 = shifts_comb + shifts_stain_comb_round_init.sel(channel=comb_channels)
-                    shifts_1 = shifts_stain.drop_sel(channel=comb_channels)
-
-                    import pdb
-                    pdb.set_trace()
-
-                    shifts = xr.concat([shifts_0, shifts_1], 'channel')
-                    # Need to re-sort by channel, as concat will not sort.
-                    shifts = shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
-
-                else:
-                    stain_shifts_path = (ThickModels.RegisterCalcStainRound
-                                         & key).fetch1('register_calc_stain_round_path')
-                    shifts = storage.read_array(stain_shifts_path)
-
-                shifts_path = self.path('register_full_round_path', key, PROCESSED)
-                key['register_full_round_path'] = shifts_path
                 smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
                 tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
