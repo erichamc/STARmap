@@ -13,7 +13,6 @@ from starmap import io
 from starmap import raw_data
 from starmap import selection
 from starmap import storage
-from starmap import models_utils
 from starmap import utils
 
 dj.config['enable_python_native_blobs'] = True
@@ -253,7 +252,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             stitch_params_name: varchar(30)
             ---
             algorithm: varchar(200)
-            fov = NULL: int
             layout = NULL: blob
             stitch_channel = NULL: blob
             chunks: blob
@@ -314,10 +312,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                             'acquisition_channel_kind',
                                                                             order_by='acquisition_channel')
                 channel_coords = {
-                    'encoding': encoding,
-                    'fluorophore': fluorophore,
-                    'display': display,
-                    'kind': kind,
+                    'encoding': encoding.tolist(),
+                    'fluorophore': fluorophore.tolist(),
+                    'display': display.tolist(),
+                    'kind': kind.tolist(),
                 }
 
                 path = self.path('stitch_round_path', key, PROCESSED)
@@ -328,7 +326,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.StitchParams & key).fetch1()
                 del params['stitch_params_name']
 
-                if not params.get('layout'):
+                if params.get('layout') is None:
                     acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
                     round_prefix = arp['acquisition_round_prefix']
                     full_prefix = io.join(acq_path, round_prefix)
@@ -924,7 +922,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = data.expand_dims(['round', 'channel'])
 
                 # TODO: Find a way to expand encoding along with channel
-                data.coords['encoding'] = ('channel', [data['encoding'].item()])
+                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
+                    data.coords[coord] = ('channel', [data[coord].item()])
 
                 data_z = utils.max_z(data)
                 tasks = [
@@ -1001,7 +1000,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = data.expand_dims(['round', 'channel'])
 
                 # TODO: Find a way to expand encoding along with channel
-                data.coords['encoding'] = ('channel', [data['encoding'].item()])
+                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
+                    data.coords[coord] = ('channel', [data[coord].item()])
 
                 data_z = utils.max_z(data)
                 tasks = [
@@ -1063,8 +1063,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_seg = data_seg.squeeze(['round', 'channel'])
                 data = segmentation_dilation.segment_dilation(data_seg, **params)
                 data = data.expand_dims(['round', 'channel'])
+
                 # TODO: Find a way to expand encoding along with channel
-                data.coords['encoding'] = ('channel', [data['encoding'].item()])
+                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
+                    data.coords[coord] = ('channel', [data[coord].item()])
 
                 data_z = utils.max_z(data)
                 tasks = [

@@ -6,9 +6,11 @@ import uuid
 import dask
 import numpy as np
 import pytest
+import tifffile
 
 from starmap import io
 from starmap import io_lib
+from starmap import raw_data
 from starmap import storage
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
@@ -50,63 +52,50 @@ def setup_fake_acq(models, tmp_path):
     return {'acquisition_name': acq_name}
 
 
-def setup_fake_stitch_spec(models):
-    """Insert metadata for fake pipeline processing up to stitching. Insert fake data in place of stitched data."""
-    tiff_stack_params_name = {'tiff_stack_params_name': 'no-correction'}
-    preprocess_params_name = {'preprocess_params_name': 'passthrough'}
-    stitch_params_name = {'stitch_params_name': 'adjacent'}
-
-    models.TiffStackParams().insert1(tiff_stack_params_name)
-    models.PreprocessParams().insert1(preprocess_params_name)
-    models.StitchParams.insert1({**stitch_params_name, 'algorithm': 'adjacent', 'chunks': CHUNKS})
-
-    return {**tiff_stack_params_name, **preprocess_params_name, **stitch_params_name}
-
-
-def setup_fake_stitch_data(spec_acq, spec, models, tmp_path):
+def setup_fake_data(spec_acq, tiff_stack_params_name, models, tmp_path):
     # Keys for the fake data
-    tiff_stack = {**spec_acq, 'tiff_stack_params_name': spec['tiff_stack_params_name']}
-    preprocess = {**tiff_stack, 'preprocess_params_name': 'passthrough'}
-    stitch = {**preprocess, 'stitch_params_name': 'adjacent'}
+    tiff_stack = {**spec_acq, 'tiff_stack_params_name': tiff_stack_params_name}
 
-    data_stitch = storage.read_array(str(TESTDATA_BIG / '20201028ofc200retro4v2.stamp'))
+    data = storage.read_array(str(TESTDATA_BIG / '20201028ofc200retro4v2.stamp'))
 
     models.TiffStack().populate()
-    models.Preprocess().populate()
-    models.Stitch.populate()
 
     acq_rounds = models.Acquisition.AcquisitionRound() & spec_acq
     for acq_round in acq_rounds.fetch('KEY'):
         rnd = acq_round['acquisition_round']
 
-        prefix = str(tmp_path / f'round_{rnd}')
+        prefix = str(tmp_path / 'acq_rounds' / f'round_{rnd}')
         models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefix})
 
-        md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': 0}
+        metadata = raw_data.ImsMetadata(resolution=data.attrs['resolution'],
+                                        shape=data.shape[2:],
+                                        num_channels=data.shape[1],
+                                        dtype=data.dtype.str,
+                                        fov_len=1)
+        md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': metadata}
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
-        tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': 'NOT_SET'}
+        tiff_path = tmp_path / 'tiff_stack' / f'rnd{rnd}'
+        tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': str(tiff_path)}
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
-        preprocess_round_key = {**preprocess, 'acquisition_round': rnd, 'preprocess_round_path': 'NOT_SET'}
-        models.PreprocessRound().insert1(preprocess_round_key, allow_direct_insert=True)
+        # Write fake data to tiff stack.
+        data_rnd = data.sel(round=rnd)
+        for chn in data_rnd['channel']:
+            data_chn = data_rnd.sel(channel=chn)
+            tiff_path_chn = tiff_path / f'CH_{chn.item()}' / 'F0.tif'
+            tiff_path_chn.parent.mkdir(parents=True)
+            tifffile.imwrite(tiff_path_chn, data_chn.data)
 
-        path_stitch = str(tmp_path / 'stitch' / str(rnd))
-        stitch_round_key = {
-            **stitch, 'acquisition_round': rnd,
-            'stitch_round_path': path_stitch,
-            'stitch_round_solutions_path': ''
-        }
-        models.StitchRound.insert1(stitch_round_key, allow_direct_insert=True)
-
-        dask.compute(storage.write_array(data_stitch.sel(round=[rnd]), path_stitch))
-
-    models.StitchDone().populate()
-
-    return data_stitch.shape[2:]
+    return data.shape[2:]
 
 
 def setup_test_pipeline_spec(models):
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.PreprocessParams.insert1(dict(preprocess_params_name='passthrough'))
+    layout = np.array([[[0]]])
+    models.StitchParams.insert1(
+        dict(stitch_params_name='test-fov1', algorithm='adjacent', layout=layout, chunks=(128, 512, 512)))
     models.RegisterCalcStainParams.insert1(
         dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
              register_calc_stain_round_base=0,
@@ -156,6 +145,9 @@ def setup_test_pipeline_spec(models):
     models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
     return dict(
+        tiff_stack_params_name='no-correction',
+        preprocess_params_name='passthrough',
+        stitch_params_name='test-fov1',
         register_calc_stain_params_name='stain-r0-DAPI-up1',
         register_calc_comb_params_name='comb-c0-up1',
         register_full_params_name='nosmooth',
@@ -171,26 +163,39 @@ def setup_test_pipeline_spec(models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_full_after_stitch(models, tmp_path, testqueue, random, mxrandom):
+def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
-    spec_init = setup_fake_stitch_spec(models)
     spec_pipeline = setup_test_pipeline_spec(models)
 
     # Insert full pipeline specification and use it to setup processing metadata.
     spec_name = {'specification_params_name': 'test-params'}
-    spec = {**spec_name, **spec_init, **spec_pipeline}
+    spec = {**spec_name, **spec_pipeline}
     models.Specification.insert1(spec)
     proc = {**spec_acq, **spec_name}
     models.Processing.insert1(proc)
 
     # Insert fake metadata and data for everything up to stitch.
-    shape_zyx = setup_fake_stitch_data(spec_acq, spec_init, models, tmp_path)
+    shape_zyx = setup_fake_data(spec_acq, spec['tiff_stack_params_name'], models, tmp_path)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_comb_rounds = len(models.Acquisition.AcquisitionRound() & {'acquisition_round_kind': 'combinatorial'})
     num_comb_channels = 4
-    size_zyx = (63, 150, 150)
+
+    models.Preprocess().populate()
+    assert len(models.Preprocess()) == 1
+
+    models.PreprocessRound().populate()
+    assert len(models.PreprocessRound()) == num_rounds
+
+    models.Stitch().populate()
+    assert len(models.Stitch()) == 1
+
+    models.StitchRound().populate()
+    assert len(models.StitchRound()) == num_rounds
+
+    models.StitchDone().populate()
+    assert len(models.StitchDone()) == 1
 
     # Run the registration
     models.RegisterCalcStain().populate()

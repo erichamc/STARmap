@@ -101,7 +101,7 @@ def read_array(path, slices=None):
             obj.coords[coord_name] = obj.coords[coord_name].compute(scheduler='synchronous')
 
         # https://github.com/pydata/xarray/issues/3476
-        if coord.dtype == object and coord_name == 'encoding':
+        if coord.dtype == object and coord_name in {'encoding', 'fluorophore', 'display', 'kind'}:
             logger.info('Changing type of coordinate from object to string: %s', coord_name)
             obj.coords[coord_name] = obj.coords[coord_name].astype(str)
 
@@ -247,7 +247,7 @@ def to_cloudvolume(arr,
     else:
         raise ValueError('CloudVolume only supports 3 or 4 dimensions.  Array has %d.' % arr.ndim)
 
-    channel_names = arr['encoding'].values.tolist()
+    channel_names = arr['display'].values.tolist()
     if len(channel_names) != num_channels:
         raise StorageError('CloudVolume #channels (%d) does not match channel names: %s' %
                            (num_channels, channel_names))
