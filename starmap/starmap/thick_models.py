@@ -607,6 +607,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                     comb_channels = shifts_comb['channel']
                     shifts_0 = shifts_comb + shifts_stain_comb_round_init.sel(channel=comb_channels)
                     shifts_1 = shifts_stain.drop_sel(channel=comb_channels)
+
+                    import pdb
+                    pdb.set_trace()
+
                     shifts = xr.concat([shifts_0, shifts_1], 'channel')
                     # Need to re-sort by channel, as concat will not sort.
                     shifts = shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
