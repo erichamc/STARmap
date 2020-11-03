@@ -13,15 +13,9 @@ class DoneFileMonitorError(Exception):
     """Error occurred during Cloud Function monitoring StarMap done files."""
 
 
-_GCS = None
-
-
 def gcs():
-    global _GCS  # pylint: disable=global-statement
-    if not _GCS:
-        import gcsfs  # pylint: disable=import-outside-toplevel
-        _GCS = gcsfs.GCSFileSystem(cache_timeout=1)  # Limited caching.  Always get fresh results.
-    return _GCS
+    import gcsfs
+    return gcsfs.GCSFileSystem()
 
 
 def done_file_monitor(data, context):
