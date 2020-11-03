@@ -32,6 +32,9 @@
     },
     {
       "path": "dask_gpu_worker"
+    },
+    {
+      "path": "psf"
     }
   ],
   "settings": {
