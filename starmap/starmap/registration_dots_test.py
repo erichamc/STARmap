@@ -34,73 +34,55 @@ def vol_fixture():
     # Stack into shape of (round, channel, z, y, x)
     data = np.stack([[data00, data01], [data10, data11]])
 
-    coords = ['round', 'channel', 'z', 'y', 'x']
-    coords = [(c, range(s)) for c, s in zip(coords, data.shape)]
+    coords = [('round', [1, 3]), ('channel', [0, 3]), ('z', range(50)), ('y', range(50)), ('x', range(50))]
     return xr.DataArray(da.from_array(data, chunks=(1, 1, 50, 25, 25)), coords=coords, name='counts')
 
 
 @pytest.mark.smoke
-def test_register(vol):
-    """Test parallel registration for all base rounds and channels."""
-    rounds = list(vol.coords['round'].values)
-    channels = list(vol.coords['channel'].values)
-    depth = (1, 3, 3)
+def test_calculate_shifts(vol):
+    """Test chunked registration for all base rounds and channels."""
+    expected = [
+        [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: channel 0
+        [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]]  # base: channel 1
+    ]
 
-    for chn_base in channels:
-        registered, _, _ = registration_dots.register(vol, chn_base, depth, None, 1)
+    dims = ['round', 'channel', 'z_chunk', 'y_chunk', 'x_chunk', 'shift']
+    coords = {
+        'round': [1, 3],
+        'channel': [0, 3],
+        'z_chunk': [0],
+        'y_chunk': [0, 1],
+        'x_chunk': [0, 1],
+        'kind': 2,
+        'shift': range(3)
+    }
 
-        # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
-        # these are set to 0.
-        actual = registered.fillna(0)
+    for chn_idx, chn_base in enumerate(vol['channel']):
+        actual = registration_dots.calculate_shifts(vol, chn_base, upsample_factor=1)
+        actual = actual[:, :, :, :, :, 2, :3]  # Test only total shift (kind=2) and zyx coords (shift=[0,1,2])
 
-        # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
-        # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
-        vol_expected = vol.data[0, chn_base]
-        expected = np.broadcast_to(vol_expected, vol.data.shape)
+        expected_chn = np.array(expected[chn_idx], np.float32)
+        # All y and x chunks have same shift
+        # TODO: create tests with different shifts per chunk
+        expected_chn = np.stack([expected_chn, expected_chn], axis=2)  # x_chunk
+        expected_chn = np.stack([expected_chn, expected_chn], axis=2)  # y_chunk
+        expected_chn = np.expand_dims(expected_chn, axis=2)  # z_chunk
 
-        np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: chn:{chn_base}')
-
-
-@pytest.mark.smoke
-def test_register_smooth(vol):
-    """Test smoothing factor."""
-    vol = vol.chunk({'x': 25, 'y': 25})
-    chn_base = 0
-    depth = (1, 3, 3)
-
-    registration, _, _ = registration_dots.register(vol, chn_base, depth, 0, 1)
-
-    # NaN's appear near edges when shifts are applied from off the edge of the image.  For testing,
-    # these are set to 0.
-    actual = registration.fillna(0)
-
-    # Broadcasting the expected data to all rounds/channels, as all rounds/channels should be
-    # identical after shifts are found an corrected for (modulo NaNs which are filled with zero above).
-    vol_expected = vol.data[0, chn_base]
-    expected = np.broadcast_to(vol_expected, vol.data.shape)
-
-    np.testing.assert_allclose(actual, expected, atol=1e-7, err_msg=f'error: chn:{chn_base}')
+        expected_chn = xr.DataArray(expected_chn, dims=dims, coords=coords)
+        xr.testing.assert_allclose(actual, expected_chn)
 
 
 @pytest.mark.smoke
 def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
     expected = [
-        [
-            [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: round 0, channel 0
-            [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]]  # base: round 0, channel 1
-        ],
-        [
-            [[[1, 0, 1], [-1, -1, 2]], [[0, 0, 0], [1, 1, 0]]],  # base: round 1, channel 0
-            [[[0, -1, 1], [-2, -2, 2]], [[-1, -1, 0], [0, 0, 0]]]  # base: round 1, channel 1
-        ]
+        [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: channel 0
+        [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]]  # base: channel 1
     ]
 
-    for chn_base in range(vol.shape[1]):
-        shifts = registration_dots.calculate_shifts_chunk(vol, chn_base, upsample_factor=1)
-        actual = shifts[:, :, 0, 0, 0, 2, :3]
-        np.testing.assert_allclose(
-            actual,
-            expected[0][chn_base],  # Relative to round 0
-            atol=1e-7,
-            err_msg=f'error: chn:{chn_base}')
+    for chn_idx in range(vol.shape[1]):
+        shifts = registration_dots.calculate_shifts_chunk(vol, chn_idx, upsample_factor=1)
+        actual = shifts[..., 2, :3]  # Test only total shift (kind=2) and zyx coords (shift=[0,1,2])
+        expected_chn = np.array(expected[chn_idx], np.float32)
+        expected_chn = expected_chn.reshape((2, 2, 1, 1, 1, 3))
+        np.testing.assert_allclose(actual, expected_chn, atol=1e-7, err_msg=f'error: chn_idx:{chn_idx}')
