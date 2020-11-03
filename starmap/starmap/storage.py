@@ -331,7 +331,7 @@ def to_zarr(
     --------
     dask.array.Array.compute_chunk_sizes
     """
-    import zarr  # pylint: disable=import-outside-toplevel
+    import zarr
 
     if np.isnan(arr.shape).any():
         raise ValueError("Saving a dask array with unknown chunk sizes is not "
@@ -351,7 +351,7 @@ def to_zarr(
     storage_options = storage_options or {}
 
     if isinstance(url, str):
-        from dask.bytes.core import get_mapper  # pylint: disable=import-outside-toplevel
+        from dask.bytes.core import get_mapper
 
         mapper = get_mapper(url, **storage_options)
     else:

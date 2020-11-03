@@ -1,5 +1,4 @@
 """Datajoint pipeline schema for starmap pipeline."""
-# pylint: disable=import-outside-toplevel
 import logging
 import os
 

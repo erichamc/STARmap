@@ -50,7 +50,6 @@ def calculate_shifts(base, data, upsample_factor=1):
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
-    # pylint: disable=import-outside-toplevel
     import cupy as cp
     from cupyimg.skimage import registration
     chunk_base = cp.asarray(chunk_base)
@@ -122,7 +121,6 @@ def apply_shift_chunk(data, shift, order):
     data = data.squeeze(0)  # channel dimension.
     shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk dimensions.
 
-    # pylint: disable=import-outside-toplevel
     import cupy as cp
     # TODO: Once order>1 is implemented in the official cupyx, switch to it.
     # https://github.com/mritools/cupyimg/issues/6

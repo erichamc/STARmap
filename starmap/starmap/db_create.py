@@ -35,7 +35,6 @@ def create_db(schema):
 
 
 def create_schema():
-    # pylint: disable=import-outside-toplevel
     # The imports have to happen after the DJ_XXX env vars are set.
     from starmap import pipeline
     print('Creating schema')

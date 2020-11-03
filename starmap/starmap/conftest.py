@@ -2,8 +2,6 @@
 import os
 import pytest
 
-# pylint: disable=import-outside-toplevel
-
 
 @pytest.fixture
 def random():

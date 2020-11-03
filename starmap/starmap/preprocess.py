@@ -1,5 +1,4 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
-# pylint: disable=import-outside-toplevel
 import logging
 
 from lmfit import models

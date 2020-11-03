@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def gcs():
-    import gcsfs  # pylint: disable=import-outside-toplevel
+    import gcsfs
     return gcsfs.GCSFileSystem()
 
 

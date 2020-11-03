@@ -105,7 +105,7 @@ def segment_chunk(chunk,
         return chunk
 
     # Import only when used.  Otherwise, it look for cuda immediately.
-    from cellpose import models  # pylint: disable=import-outside-toplevel
+    from cellpose import models
     model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg)
     segments, _, _, _ = model.eval(chunk,
                                    batch_size=16,
