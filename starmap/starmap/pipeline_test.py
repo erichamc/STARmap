@@ -91,8 +91,15 @@ def setup_fake_data(spec_acq, tiff_stack_params_name, models, tmp_path):
 
 
 def setup_test_pipeline_spec(models):
+    psf_dirname = str(TESTDATA / 'psf' / 'config4.ijm')
+
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
-    models.PreprocessParams.insert1(dict(preprocess_params_name='passthrough'))
+    models.PreprocessParams.insert1(
+        dict(preprocess_params_name='deconv',
+             preprocess_psf_dirname=psf_dirname,
+             preprocess_depth_psf_multiplier=1,
+             preprocess_deconv_iters=15,
+             preprocess_bg_subtract=100))
     layout = np.array([[[0]]])
     models.StitchParams.insert1(
         dict(stitch_params_name='test-fov1', algorithm='adjacent', layout=layout, chunks=(128, 512, 512)))
@@ -112,7 +119,6 @@ def setup_test_pipeline_spec(models):
     # models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
-             featurize_round_base=0,
              featurize_depth=(0, 10, 10),
              featurize_minmass=100,
              featurize_diameter=(3, 5, 5),
@@ -146,7 +152,7 @@ def setup_test_pipeline_spec(models):
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
     return dict(
         tiff_stack_params_name='no-correction',
-        preprocess_params_name='passthrough',
+        preprocess_params_name='deconv',
         stitch_params_name='test-fov1',
         register_calc_stain_params_name='stain-r0-DAPI-up1',
         register_calc_comb_params_name='comb-c0-up1',
@@ -185,7 +191,9 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.Preprocess().populate()
     assert len(models.Preprocess()) == 1
 
-    models.PreprocessRound().populate()
+    # Do deconvolution of each tiff image sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.PreprocessRound().populate()
     assert len(models.PreprocessRound()) == num_rounds
 
     models.Stitch().populate()
@@ -253,11 +261,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (479, 5)
+    assert frame.shape == (528, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (11496, 3)
+    assert frame.shape == (12672, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)

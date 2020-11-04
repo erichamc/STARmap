@@ -803,7 +803,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             featurize_params_name: varchar(30)
             ---
-            featurize_round_base: int
             featurize_depth: blob
             featurize_minmass: int
             featurize_diameter: blob
@@ -835,7 +834,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['featurize_signal_path'] = featurize_signal_path
 
                 params = (Pipeline.FeaturizeParams & key).fetch1()
-                round_base = params['featurize_round_base']
                 depth = params['featurize_depth']
                 minmass = params['featurize_minmass']
                 diameter = params['featurize_diameter']
@@ -848,8 +846,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = storage.read_rounds(paths_reg)
                 data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
 
-                df_coords, df_signal = featurization.extract_features(data_reg, round_base, depth, minmass, diameter,
-                                                                      separation, crop)
+                df_coords, df_signal = featurization.extract_features(data_reg, depth, minmass, diameter, separation,
+                                                                      crop)
 
                 tasks = [
                     storage.write_df(df_coords, featurize_coords_path),

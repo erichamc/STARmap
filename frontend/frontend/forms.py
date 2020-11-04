@@ -86,7 +86,6 @@ class NormalizeForm(FlaskForm):
 class FeaturizeForm(FlaskForm):
     """Form used for creating a new set of featurizing parameters."""
     featurize_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    featurize_round_base = IntegerField('Round in which to perform detection', validators=[NumberRange(0)])
     featurize_depth = TupleField('Maximum number of pixels to use from neighboring chunks',
                                  validators=[TupleSize(3)],
                                  description='Comma-separated list of length 3: z, y, x')

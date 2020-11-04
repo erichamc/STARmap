@@ -35,7 +35,6 @@ def test_extract_features(img):
     img = da.from_array(img).rechunk({3: 25, 4: 25})
     arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
     df_coords, df_signal = featurization.extract_features(arr,
-                                                          round_base=0,
                                                           depth=(0, 5, 5),
                                                           minmass=50000,
                                                           diameter=(3, 5, 5),
@@ -49,10 +48,9 @@ def test_extract_features(img):
 
 @pytest.mark.smoke
 def test_extract_features_block(img):
-    """Test to verify basic functionality."""
+    """Test to verify basic functionality on single chunk of data."""
     df_coords, df_signal = featurization.extract_features_block(img,
                                                                 block_idx=0,
-                                                                round_base=0,
                                                                 offsets=(0, 0, 0, 0, 0),
                                                                 depth=(0, 0, 0, 0, 0),
                                                                 minmass=50000,
@@ -64,9 +62,25 @@ def test_extract_features_block(img):
     check_frame(df_signal, 'extract_features_block_signal.csv')
 
 
+@pytest.mark.smoke
+def test_extract_features_channel_map(img):
+    """Test channels get mapped properly."""
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], coords={'channel': [4, 5]})
+    df_coords, df_signal = featurization.extract_features(arr,
+                                                          depth=(0, 5, 5),
+                                                          minmass=50000,
+                                                          diameter=(3, 5, 5),
+                                                          separation=(2, 4, 4),
+                                                          crop=(1, 3, 3))
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
+
+    check_frame(df_coords, 'extract_features_channel_map_coords.csv')
+    check_frame(df_signal, 'extract_features_channel_map_signal.csv')
+
+
 def check_frame(df, fname_expected):
     fname_expected = TESTDATA / fname_expected
     # Uncomment to rewrite testdata.
-    # df.to_csv(fname_expected, float_format='%.2f')
+    df.to_csv(fname_expected, float_format='%.2f')
     df_expected = pd.read_csv(fname_expected, index_col='feature')
     pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)

@@ -3,7 +3,6 @@
 Requires Fiji <= 1.51, as later versions do not work in headless with these macros.
 """
 import argparse
-import os
 import re
 import subprocess
 from pathlib import Path
@@ -18,11 +17,14 @@ parser.add_argument('--gcs_path', default='gs://starmap-prod/data/psf')
 parser.add_argument('--macro', required=True)
 args = parser.parse_args()
 
-subprocess.run([args.fiji_path, '--headless', '-macro', args.macro])
+subprocess.run([args.fiji_path, '--headless', '-macro', args.macro],
+               check=True)
 
 data = []
 for psf_tiff in sorted(Path('.').glob('PSF-Channel-*-*nm.tiff')):
-    match = re.match('PSF-Channel-(?P<channel>\d+)-(?P<wavelength>\d+)nm.tiff', str(psf_tiff))
+    match = re.match(
+        r'PSF-Channel-(?P<channel>\d+)-(?P<wavelength>\d+)nm.tiff',
+        str(psf_tiff))
     channel, wavelength = map(int, match.groups(['channel', 'wavelength']))
 
     psf = tifffile.imread(psf_tiff)
@@ -32,7 +34,10 @@ for psf_tiff in sorted(Path('.').glob('PSF-Channel-*-*nm.tiff')):
     coords['channel'] = [channel]
     coords['wavelength'] = ('channel', [wavelength])
 
-    arr = xr.DataArray(psf, dims=['channel', 'z', 'y', 'x'], coords=coords, name='psf')
+    arr = xr.DataArray(psf,
+                       dims=['channel', 'z', 'y', 'x'],
+                       coords=coords,
+                       name='psf')
     arr['wavelength'].attrs['units'] = 'nn'
 
     data.append(arr)
@@ -44,4 +49,6 @@ data.attrs['macro'] = Path(args.macro).open().read()
 
 with tempfile.TemporaryDirectory() as dirname:
     data.to_dataset().to_zarr(dirname, mode='w')
-    subprocess.run(['gsutil', '-mq', 'cp', '-r', dirname, f'{args.gcs_path}/{args.macro}'])
+    subprocess.run([
+        'gsutil', '-mq', 'cp', '-r', dirname, f'{args.gcs_path}/{args.macro}'
+    ])

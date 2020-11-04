@@ -13,15 +13,13 @@ logger = logging.getLogger(__name__)
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data, round_base, depth, minmass, diameter, separation, crop):
+def extract_features(data, depth, minmass, diameter, separation, crop):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
     ----------
     data : xarray.DataArray with shape (rounds, channels, z, y, x)
         Data array to extract dot information from.
-    round_base : int
-        The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
     depth : 3-tuple of int
         Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
         chunk boundaries.
@@ -52,7 +50,6 @@ def extract_features(data, round_base, depth, minmass, diameter, separation, cro
         offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
         df_coords_block, df_signal_block = dask.delayed(extract_features_block, nout=2)(block,
                                                                                         block_idx=block_idx,
-                                                                                        round_base=round_base,
                                                                                         offsets=offsets,
                                                                                         depth=depth,
                                                                                         minmass=minmass,
@@ -74,10 +71,16 @@ def extract_features(data, round_base, depth, minmass, diameter, separation, cro
     df_signal = dd.from_delayed(df_signal_list, meta=df_signal_meta)
     df_signal.name = 'signal'
 
+    # Need to map channel indices back to actual channel numbers.
+    # TODO: Change dask.delayed to be more xarray friendly, so that extract_features_block can know the
+    #       correct channels.
+    channel_map = dict(enumerate(data['channel'].values))
+    df_signal['channel'] = df_signal['channel'].map(channel_map)
+
     return df_coords, df_signal
 
 
-def extract_features_block(data, block_idx, round_base, offsets, depth, minmass, diameter, separation, crop):
+def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -86,8 +89,6 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
         Chunk of data with dimensions (round, channel, z, y, x)
     block_idx : int
         Index of block used for making unique feature labels across all blocks.
-    round_base : int
-        The round to do the initial dot detection on.  Almost always round 0, which has the best SNR.
     offsets : 5-d ndarray
         The coordinate offsets of this chunk within the full dataset.  (Not including overlap regions.)
     depth : 5-tuple of integers
@@ -119,9 +120,9 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    logger.info('Detecting dots')
+    logger.info('Detecting dots in each channel')
     df_coords = tp.batch(
-        data[round_base],
+        data[0],  # Use the first round (highest SNR) for dot detection
         diameter=diameter,
         minmass=minmass,
         processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
@@ -132,8 +133,8 @@ def extract_features_block(data, block_idx, round_base, offsets, depth, minmass,
     logger.info('Detected raw number of dots: %s', df_coords.shape[0])
 
     # Remove data with null mass
-    df_coords = df_coords[~df_coords.mass.isnull()]
-    logger.info('Detected non-null number of dots: %s', df_coords.shape[0])
+    df_coords = df_coords.dropna()
+    logger.info('Detected non-NA number of dots: %s', df_coords.shape[0])
 
     # Only take spots that are within our non-overlapping regions
     df_zyx = df_coords[['z', 'y', 'x']]

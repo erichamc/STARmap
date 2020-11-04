@@ -111,7 +111,7 @@ def read_array(path, slices=None):
 
 
 def write_df(df, path):
-    return df.to_parquet(path, compute=False, schema='infer')
+    return df.to_parquet(path, engine='pyarrow', compute=False)
 
 
 def read_df(path):
