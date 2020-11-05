@@ -100,15 +100,15 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                             register_shift_depth=(0, 30, 30),
                                             register_shift_interpolation_order=3),
                                        skip_duplicates=skip_duplicates)
-    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5',
+    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5-nominmass',
                                         featurize_depth=(0, 10, 10),
-                                        featurize_minmass=100,
+                                        featurize_minmass=None,
                                         featurize_diameter=(3, 5, 5),
                                         featurize_separation=(3, 5, 5),
                                         featurize_crop=[3, 5, 5]),
                                    skip_duplicates=skip_duplicates)
 
-    spec_key = dict(specification_params_name='pipeline-local')
+    spec_key = dict(specification_params_name='pipeline-local-nominmass')
     spec_dct = dict(tiff_stack_params_name='no-correction',
                     preprocess_params_name='deconv',
                     stitch_params_name='test-fov1',
@@ -116,7 +116,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_calc_comb_params_name='comb-c0-up1',
                     register_full_params_name='nosmooth',
                     register_shift_params_name='d4-o1',
-                    featurize_params_name='r0-3/5/5')
+                    featurize_params_name='r0-3/5/5-nominmass')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 
