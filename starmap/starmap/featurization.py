@@ -46,7 +46,6 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     df_signal_list = []
 
     for block_idx, block in enumerate(data_overlapping_chunks.to_delayed().ravel()):
-        logger.info('Setting up block %d', block_idx)
         offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
         df_coords_block, df_signal_block = dask.delayed(extract_features_block, nout=2)(block,
                                                                                         block_idx=block_idx,
@@ -120,7 +119,6 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    logger.info('Detecting dots in each channel')
     df_coords = tp.batch(
         data[0],  # Use the first round (highest SNR) for dot detection
         diameter=diameter,
@@ -167,7 +165,6 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     # Background estimate for each (round, channel)
     bg_median = np.nanmedian(data, axis=(2, 3, 4))
 
-    logger.info('Measuring dot signals')
     signal_data = []
     for row in df_coords.itertuples():
         center = np.asarray([row.z, row.y, row.x], dtype=np.int)
