@@ -457,6 +457,8 @@ def register_qa(key):
     script, div = None, None
     if path:
         data = frontend_io.read_array(path).chunk(-1).compute().data
+        data_min = data.min()
+        data_max = data.max()
         assert data.shape[1] == 1
         assert data.shape[4] == 3
         plots = []
@@ -472,6 +474,13 @@ def register_qa(key):
                                        plot_height=300,
                                        x_range=x_range,
                                        y_range=y_range)
+
+                color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256', low=data_min, high=data_max)
+                color_bar = bokeh_models.ColorBar(color_mapper=color_mapper,
+                                                  ticker=bokeh_models.BasicTicker(),
+                                                  location=(0, 0))
+                plot.add_layout(color_bar, 'right')
+
                 plot.x_range.range_padding = 0
                 plot.y_range.range_padding = 0
 
