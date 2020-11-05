@@ -7,17 +7,24 @@ import pickle
 import urllib.parse
 import zlib
 
-from bokeh import embed, layouts, plotting
 import datajoint as dj
-from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
-from flask.helpers import send_from_directory
-from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 import numpy as np
 import stringcase
+from bokeh import embed, layouts
+from bokeh import models as bokeh_models
+from bokeh import plotting
+from flask import (Blueprint, Markup, flash, jsonify, redirect, render_template, request, session)
+from flask.helpers import send_from_directory
+from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
 
 import forms
 import frontend_io
+
+
+class PipelineError(Exception):
+    """Error in frontend pipeline processing."""
+
 
 logger = logging.getLogger(__name__)
 
@@ -364,11 +371,16 @@ def specification_list():
                      dynamic_list_constructor=spec_bc)
 def specification_get(specification_params_name):
     spec = (models.Specification & {'specification_params_name': specification_params_name}).fetch1()
+    spec = {name: value for name, value in spec.items() if value is not None}
     params = {}
     for config in config_dct.values():
         model = config['params_model']
         name = list(model.heading.attributes.keys())[0]
-        params[name] = (model & spec).fetch1()
+        items = (model & spec).fetch(as_dict=True)
+        if len(items) == 1:
+            params[name] = items[0]
+        elif len(items) > 1:
+            raise PipelineError('Unexpectedly got >1 items for table %s: %s' % (model, items))
     return render_template('specification_get.html',
                            specification_params_name=specification_params_name,
                            spec=spec,
