@@ -813,7 +813,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             featurize_params_name: varchar(30)
             ---
             featurize_depth: blob
-            featurize_minmass: int
+            featurize_minmass = NULL : int
             featurize_diameter: blob
             featurize_separation: blob
             featurize_crop: blob
