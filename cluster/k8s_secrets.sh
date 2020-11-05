@@ -44,7 +44,6 @@ JUPYTERHUB_API_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
 STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
 
-# TODO: Find best way to automatically setup and communicate the following 3 IPs.
 STARMAP_VIEWER="http://viewer.starmap.dlab.science"
 
 SQS_QUEUE="starmap-igneous"

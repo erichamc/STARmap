@@ -2,7 +2,6 @@
 
 import json
 import math
-from urllib import parse
 
 import dask.array as da
 import numpy as np
@@ -28,19 +27,10 @@ def layout(path, name_prefix, rounds):
     return paths
 
 
-def nb_display_link(viewer_url, data_paths, annotations=None, text='link'):
-    """Display a link in an jupyter notebook."""
-    from IPython.core.display import display, HTML
-    url = get_url(viewer_url, data_paths, annotations)
-    display(HTML(f'<a href="{url}" target="_blank">{text}</a><br>'))
-
-
-def get_url(viewer_url, data_paths, annotations=None):
-    """Creates a neuroglancer URL for viewing a stage of a StarMap dataset."""
+def get_payload(data_paths, annotations=None):
+    """Creates an ASCII payload for viewing a stage of a StarMap dataset in nueroglancer."""
     state = viewer_state(data_paths, annotations)
-    state_str = json.dumps(state.to_json(), ensure_ascii=True)
-    payload = parse.quote(state_str)
-    return '%s/#!%s' % (viewer_url, payload)
+    return json.dumps(state.to_json(), ensure_ascii=True)
 
 
 def viewer_state(data_paths, annotations=None):

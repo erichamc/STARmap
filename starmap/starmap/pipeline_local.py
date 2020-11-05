@@ -1,0 +1,125 @@
+"""Tests for pipeline_test.py"""
+import logging
+
+import dask
+import numpy as np
+
+from starmap import pipeline
+
+
+def main():
+    logging.basicConfig(level=logging.INFO)
+    skip_duplicates = True
+    models = pipeline.get_models()
+    spec_key = insert_pipeline_spec(models, skip_duplicates=skip_duplicates)
+    acq_key = insert_acquisition(models, skip_duplicates=skip_duplicates)
+    models.Processing.insert1({**acq_key, **spec_key}, skip_duplicates=skip_duplicates)
+    run_pipeline(models)
+
+
+def run_pipeline(models):
+    models.TiffStack().populate(reserve_jobs=True)
+    models.TiffStackRound().populate(reserve_jobs=True)
+
+    models.Preprocess().populate(reserve_jobs=True)
+    # Do deconvolution of each tiff image sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.PreprocessRound().populate(reserve_jobs=True)
+
+    models.Stitch().populate(reserve_jobs=True)
+    models.StitchRound().populate(reserve_jobs=True)
+    models.StitchDone().populate(reserve_jobs=True)
+
+    models.RegisterCalcStain().populate(reserve_jobs=True)
+    models.RegisterCalcStainRound().populate(reserve_jobs=True)
+    models.RegisterCalcComb().populate(reserve_jobs=True)
+
+    models.RegisterFull().populate(reserve_jobs=True)
+    models.RegisterFullRound().populate(reserve_jobs=True)
+
+    models.RegisterShift().populate(reserve_jobs=True)
+    models.RegisterShiftRound().populate(reserve_jobs=True)
+    models.RegisterDone().populate(reserve_jobs=True)
+
+    models.Featurize().populate(reserve_jobs=True)
+
+
+def insert_acquisition(models, skip_duplicates=False):
+    acq_name = '20201028ofc200retro4v2'
+    done_file = '/media/hdd0/starmap/data/raw/20201028ofc200retro4v2/20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.done'
+    prefixes = [
+        '20201028ofc200retro4v2_round0_2020-10-28_06.42.45',
+        '20201028ofc200retro4v2_round1_2020-10-28_12.58.02',
+        '20201028ofc200retro4v2_round2_2020-10-28_19.13.05',
+        '20201028ofc200retro4v2_round3_2020-10-29_01.28.50',
+        '20201028ofc200retro4v2_round4_2020-10-29_23.10.55',
+        '20201028ofc200retro4v2_round5_2020-10-30_06.05.39',
+        '20201028ofc200retro4v2_round6_2020-10-30_12.21.06',
+        '20201028ofc200retro4v2_round7_2020-10-30_19.11.30',
+    ]
+
+    acq_key = {'acquisition_name': acq_name}
+    models.AcquisitionDoneFile.insert1({**acq_key, 'acquisition_done_file': done_file}, skip_duplicates=skip_duplicates)
+    models.Acquisition.populate(reserve_jobs=True)
+    for rnd, prefix in enumerate(prefixes):
+        acq_rnd_key = {**acq_key, 'acquisition_round': rnd, 'acquisition_round_prefix': prefix}
+        models.AcquisitionRoundPrefix.insert1(acq_rnd_key, skip_duplicates=skip_duplicates)
+    models.AcquisitionRoundMetadata.populate(reserve_jobs=True)
+
+    return acq_key
+
+
+def insert_pipeline_spec(models, skip_duplicates=False):
+    psf_dirname = '/media/hdd0/starmap/data/psf/config4.ijm'
+    layout = np.array([[[27]]])
+
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'), skip_duplicates=skip_duplicates)
+    models.PreprocessParams.insert1(dict(preprocess_params_name='deconv',
+                                         preprocess_psf_dirname=psf_dirname,
+                                         preprocess_depth_psf_multiplier=1,
+                                         preprocess_deconv_iters=15,
+                                         preprocess_bg_subtract=100),
+                                    skip_duplicates=skip_duplicates)
+    models.StitchParams.insert1(dict(stitch_params_name='test-fov1',
+                                     algorithm='adjacent',
+                                     layout=layout,
+                                     chunks=(128, 512, 512)),
+                                skip_duplicates=skip_duplicates)
+    models.RegisterCalcStainParams.insert1(dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
+                                                register_calc_stain_round_base=0,
+                                                register_calc_stain_base='DAPI',
+                                                register_calc_stain_upsample_factor=1),
+                                           skip_duplicates=skip_duplicates)
+    models.RegisterCalcCombParams.insert1(dict(register_calc_comb_params_name='comb-c0-up1',
+                                               register_calc_comb_channel_base=1,
+                                               register_calc_comb_upsample_factor=1),
+                                          skip_duplicates=skip_duplicates)
+    models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None),
+                                      skip_duplicates=skip_duplicates)
+    models.RegisterShiftParams.insert1(dict(register_shift_params_name='d4-o1',
+                                            register_shift_depth=(0, 30, 30),
+                                            register_shift_interpolation_order=3),
+                                       skip_duplicates=skip_duplicates)
+    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5',
+                                        featurize_depth=(0, 10, 10),
+                                        featurize_minmass=100,
+                                        featurize_diameter=(3, 5, 5),
+                                        featurize_separation=(3, 5, 5),
+                                        featurize_crop=[3, 5, 5]),
+                                   skip_duplicates=skip_duplicates)
+
+    spec_key = dict(specification_params_name='pipeline-local')
+    spec_dct = dict(tiff_stack_params_name='no-correction',
+                    preprocess_params_name='deconv',
+                    stitch_params_name='test-fov1',
+                    register_calc_stain_params_name='stain-r0-DAPI-up1',
+                    register_calc_comb_params_name='comb-c0-up1',
+                    register_full_params_name='nosmooth',
+                    register_shift_params_name='d4-o1',
+                    featurize_params_name='r0-3/5/5')
+    models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
+    return spec_key
+
+
+if __name__ == '__main__':
+    main()

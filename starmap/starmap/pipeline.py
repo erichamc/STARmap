@@ -54,6 +54,15 @@ def get_schema_and_models_from_args(prefix, dirs):
 
     class Pipeline:
         @schema
+        class DaskClusters(dj.Manual):
+            definition = """
+            name: varchar(32)
+            ---
+            cluster_id: char(64)
+            ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+        @schema
         class AcquisitionDoneFile(dj.Manual):
             definition = """
             acquisition_name: varchar(30)
@@ -383,17 +392,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class StitchVizLink(dj.Computed):
+        class StitchViz(dj.Computed):
             definition = """
             -> StitchDone
             ---
-            stitch_viz_link: longblob
-            stitch_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_viz_payload: longblob
+            stitch_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['stitch_viz_link'] = pipeline_utils.stitch_viz_link(Pipeline, key)
+                key['stitch_viz_payload'] = pipeline_utils.stitch_viz(Pipeline, key)
                 self.insert1(key)
 
         @schema
@@ -704,7 +713,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> RegisterShift
             ---
-            register_viz_link: longblob
+            register_viz_payload: longblob
             register_done_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -716,7 +725,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                                 num_reg, key)
                     return
                 from starmap import pipeline_utils
-                key['register_viz_link'] = pipeline_utils.register_viz_link(Pipeline, key)
+                key['register_viz_payload'] = pipeline_utils.register_viz(Pipeline, key)
                 self.insert1(key)
 
         # @schema
@@ -1076,17 +1085,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class SegmentVizLink(dj.Computed):
+        class SegmentViz(dj.Computed):
             definition = """
             -> CellExpand
             ---
-            segment_viz_link: longblob
-            segemtn_viz_link_ts = CURRENT_TIMESTAMP : timestamp
+            segment_viz_payload: longblob
+            segemtn_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['segment_viz_link'] = pipeline_utils.segment_viz_link(Pipeline, key)
+                key['segment_viz_payload'] = pipeline_utils.segment_viz(Pipeline, key)
                 self.insert1(key)
 
         @schema

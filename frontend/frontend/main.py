@@ -9,8 +9,6 @@ from flask_breadcrumbs import Breadcrumbs
 from flask_dance.contrib.github import make_github_blueprint, github
 from flask_moment import Moment
 
-from index import index_bp
-from clusters import clusters_bp
 from pipeline import pipeline_bp
 
 # For testing locally without https
@@ -32,9 +30,7 @@ allowed_github_users = [
 
 if 'FRONTEND_CLIENT_ID' in os.environ:
     # The before_request setup needs to happen *before* the blueprints are registered below.
-    @index_bp.before_request
     @pipeline_bp.before_request
-    @clusters_bp.before_request
     def check_valid_login():
         if not github.authorized:
             session['next_url'] = request.url
@@ -52,9 +48,7 @@ if 'FRONTEND_CLIENT_ID' in os.environ:
     )
     app.register_blueprint(github_bp, url_prefix='/login')
 
-app.register_blueprint(index_bp)
-app.register_blueprint(pipeline_bp, url_prefix='/pipeline')
-app.register_blueprint(clusters_bp, url_prefix='/clusters')
+app.register_blueprint(pipeline_bp)
 
 
 @app.template_filter('param_get')

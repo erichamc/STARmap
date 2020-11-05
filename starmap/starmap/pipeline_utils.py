@@ -1,6 +1,4 @@
 """Common utilities for multiple piplines."""
-import os
-
 from starmap import io, raw_data, viewer
 
 
@@ -42,38 +40,22 @@ def update_metadata_key(models, key):
     return key
 
 
-def stitch_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
-    if viewer_url is None:
-        viewer_url = os.environ['STARMAP_VIEWER']
-
+def stitch_viz(models, key):
     paths = []
     for key_rnd in (models.StitchRoundViz & key).fetch(as_dict=True, order_by='acquisition_round'):
         name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
         path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
-        if path_sub:
-            for patt, repl in path_sub.items():
-                path = path.replace(patt, repl)
         paths.append((name, path))
-    if nb_display:
-        text = '%(acquisition_name)s-%(stitch_params_name)s' % key
-        viewer.nb_display_link(viewer_url, paths, text=text)
-    else:
-        return viewer.get_url(viewer_url, paths)
+    return viewer.get_payload(paths)
 
 
-def register_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
-    if viewer_url is None:
-        viewer_url = os.environ['STARMAP_VIEWER']
-    text, paths = register_viz_paths(models, key, path_sub)
-    if nb_display:
-        viewer.nb_display_link(viewer_url, paths, text=text)
-    else:
-        return viewer.get_url(viewer_url, paths)
+def register_viz(models, key):
+    paths = register_viz_paths(models, key)
+    return viewer.get_payload(paths)
 
 
-def register_viz_paths(models, key, path_sub):
+def register_viz_paths(models, key):
     text = key2text(key)
-
     paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
     for reg_rnd in reg_rnds:
@@ -81,22 +63,16 @@ def register_viz_paths(models, key, path_sub):
         rnd_path = io.join(reg_rnd['register_shift_round_viz_path'], str(rnd))
         rnd_text = '%s-R%d' % (text, rnd)
         paths.append((rnd_text, rnd_path))
-    return text, sub_paths(paths, path_sub)
+    return paths
 
 
-def segment_viz_link(models, key, viewer_url=None, path_sub=None, nb_display=False):
-    if viewer_url is None:
-        viewer_url = os.environ['STARMAP_VIEWER']
-    name, paths = segment_viz_paths(models, key, path_sub)
-    if nb_display:
-        viewer.nb_display_link(viewer_url, paths, text=name)
-    else:
-        return viewer.get_url(viewer_url, paths)
+def segment_viz(models, key):
+    paths = segment_viz_paths(models, key)
+    return viewer.get_payload(paths)
 
 
-def segment_viz_paths(models, key, path_sub=None):
+def segment_viz_paths(models, key):
     text = key2text(key)
-
     paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
 
@@ -112,20 +88,9 @@ def segment_viz_paths(models, key, path_sub=None):
     paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus', 'nucleus_segment')
     paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell', 'cell_segment')
     paths += tbl_paths(models.CellSegmentParams, models.CellExpand, 'cell', 'cell_expand')
-    return text, sub_paths(paths, path_sub)
+    return paths
 
 
 def key2text(key):
     return ('%(acquisition_name)s-%(stitch_params_name)s-%(register_calc_stain_params_name)s-'
             '%(register_calc_comb_params_name)s-%(register_full_params_name)s' % key)
-
-
-def sub_paths(paths, path_sub):
-    if not path_sub:
-        return paths
-    final_paths = []
-    for text, path in paths:
-        for patt, repl in path_sub.items():
-            path = path.replace(patt, repl)
-        final_paths.append((text, path))
-    return final_paths

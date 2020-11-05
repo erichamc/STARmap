@@ -15,6 +15,9 @@ logger = logging.getLogger(__name__)
 def main(cluster):
     models = pipeline.get_models()
 
+    # models.Normalize: Cluster.LOCAL,
+    # models.NormalizeRound: Cluster.CPU_8_180,
+    # models.NormalizeDone: Cluster.LOCAL,
     table_map = {
         models.Acquisition: Cluster.LOCAL,
         models.AcquisitionRoundMetadata: Cluster.LOCAL,
@@ -29,7 +32,7 @@ def main(cluster):
         },
         models.StitchRoundViz: Cluster.LOCAL,
         models.StitchDone: Cluster.LOCAL,
-        models.StitchVizLink: Cluster.LOCAL,
+        models.StitchViz: Cluster.LOCAL,
         models.RegisterCalcStain: Cluster.LOCAL,
         models.RegisterCalcStainRound: Cluster.GPU_20,
         models.RegisterCalcComb: Cluster.CPU_8_180,
@@ -38,14 +41,11 @@ def main(cluster):
         models.RegisterShift: Cluster.LOCAL,
         models.RegisterShiftRound: Cluster.GPU_20,
         models.RegisterDone: Cluster.LOCAL,
-        models.Normalize: Cluster.LOCAL,
-        models.NormalizeRound: Cluster.CPU_8_180,
-        models.NormalizeDone: Cluster.LOCAL,
         models.Featurize: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.GPU_90,
         models.CellSegment: Cluster.GPU_90,
         models.CellExpand: Cluster.CPU_2_20,
-        models.SegmentVizLink: Cluster.LOCAL,
+        models.SegmentViz: Cluster.LOCAL,
         models.ConvexHull: Cluster.CPU_2_20,
         models.Analyze: Cluster.GPU_90,
     }

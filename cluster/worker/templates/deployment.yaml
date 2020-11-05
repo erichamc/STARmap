@@ -55,11 +55,6 @@ spec:
                 secretKeyRef:
                   name: frontend-secrets
                   key: STARMAP_DB_PREFIX
-            - name: STARMAP_VIEWER
-              valueFrom:
-                secretKeyRef:
-                  name: frontend-secrets
-                  key: STARMAP_VIEWER
             - name: STARMAP_PROCESSED_DATA_PATH
               valueFrom:
                 secretKeyRef:

@@ -6,7 +6,7 @@ import dask_gateway
 import datajoint as dj
 
 from starmap import dask_clusters
-from starmap import shared_models
+from starmap import pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,7 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
 class ClusterManager:
     def __init__(self, models=None):
         if models is None:
-            models = shared_models.get_models()
+            models = pipeline.get_models()
         self.clusters = models.DaskClusters
         self.gateway = dask_gateway.Gateway()
 

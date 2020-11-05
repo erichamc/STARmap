@@ -9,7 +9,8 @@ import zlib
 
 from bokeh import embed, layouts, plotting
 import datajoint as dj
-from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request
+from flask import Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
+from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 import numpy as np
 import stringcase
@@ -26,7 +27,7 @@ dj.config['enable_python_native_blobs'] = True
 models = dj.create_virtual_module('pipeline.py', os.environ['STARMAP_DB_PREFIX'] + '_starmap')
 
 pipeline_bp = Blueprint('pipeline', __name__)
-default_breadcrumb_root(pipeline_bp, '.pipeline')
+default_breadcrumb_root(pipeline_bp, '.')
 
 config_dct = collections.OrderedDict({
     'tiff_stack': {
@@ -119,11 +120,18 @@ def create_prefix_form():
     return None
 
 
-@pipeline_bp.route('/', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.', 'Pipeline')
+@pipeline_bp.route('/static/<path:path>')
+def send_static(path):
+    return send_from_directory('static', path)
+
+
+@pipeline_bp.route('/')
+@register_breadcrumb(pipeline_bp, '.', 'StarMap')
 def index():
-    params_types = config_dct.keys()
-    return render_template('pipeline.html', params_types=params_types)
+    """Endpoint for basic landing page."""
+    if 'next_url' in session:
+        redirect(session['next_url'])
+    return render_template('index.html')
 
 
 @pipeline_bp.route('/jobs_list', methods=['GET', 'POST'])
@@ -142,16 +150,36 @@ def job_list():
     return render_template('job_list.html', jobs=jobs, form=form)
 
 
-@pipeline_bp.route('/pipeline_diagram')
+@pipeline_bp.route('/dask_clusters')
+@register_breadcrumb(pipeline_bp, '.clusters', 'Dask Clusters')
+def cluster_list():
+    """View state of dask clusters."""
+    clusters = models.DaskClusters.fetch(as_dict=True)
+    # TODO: Avoid hard-coding this:
+    dask_proxy = 'https://jhub.starmap.dlab.science/services/dask-gateway'
+    return render_template('cluster_list.html', dask_proxy=dask_proxy, clusters=clusters)
+
+
+@pipeline_bp.route('/pipeline', methods=['GET'])
 @register_breadcrumb(pipeline_bp, '.pipeline', 'Pipeline')
+def pipeline():
+    params_types = config_dct.keys()
+    return render_template('pipeline.html', params_types=params_types)
+
+
+@pipeline_bp.route('/diagram')
+@register_breadcrumb(pipeline_bp, '.diagram', 'Diagram')
 def pipeline_diagram():
     """Endpoint for displaying the DAG of the pipeline."""
-    svg = dj.Diagram(models).make_dot().create_svg().decode('utf-8')
+    diagram = dj.Diagram(models)
+    if 'params' not in request.args:
+        diagram.nodes_to_show = {n for n in diagram.nodes_to_show if not n.endswith('_params`')}
+    svg = diagram.make_dot().create_svg().decode('utf-8')
     return render_template('pipeline_diagram.html', svg=Markup(svg))
 
 
 @pipeline_bp.route('/acquisition_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.acquisition_list', 'Acquisitions')
+@register_breadcrumb(pipeline_bp, '.pipeline.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
     form = forms.AcquisitionForm()
@@ -187,8 +215,8 @@ def acquisition_list():
     return render_template('acquisition_list.html', acquisition_infos=acq_infos, form=form)
 
 
-@pipeline_bp.route('/acquisition/<string:acquisition_name>', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.acquisition_list.acquisition', '', dynamic_list_constructor=acq_bc)
+@pipeline_bp.route('/acquisition_get/<string:acquisition_name>', methods=['GET', 'POST'])
+@register_breadcrumb(pipeline_bp, '.pipeline.acquisition_list.acquisition_get', '', dynamic_list_constructor=acq_bc)
 def acquisition_get(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
     restrict = {'acquisition_name': acquisition_name}
@@ -232,7 +260,7 @@ def acquisition_get(acquisition_name):
 
 
 @pipeline_bp.route('/params/<string:params_type>', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.params', '', dynamic_list_constructor=plist_bc)
+@register_breadcrumb(pipeline_bp, '.pipeline.params', '', dynamic_list_constructor=plist_bc)
 def params_list(params_type):
     config = config_dct[params_type]
     form = config['form']()
@@ -266,7 +294,7 @@ def params_list(params_type):
 
 
 @pipeline_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.params_get', '', dynamic_list_constructor=pget_bc)
+@register_breadcrumb(pipeline_bp, '.pipeline.params_get', '', dynamic_list_constructor=pget_bc)
 def params_get(params_type, name):
     model = config_dct[params_type]['params_model']
     name = urllib.parse.unquote_plus(name)
@@ -276,7 +304,7 @@ def params_get(params_type, name):
 
 
 @pipeline_bp.route('/specification_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.specification_list', 'Specification List')
+@register_breadcrumb(pipeline_bp, '.pipeline.specification_list', 'Specification List')
 def specification_list():
     form = forms.SpecificationForm
     has_params = False
@@ -329,8 +357,11 @@ def specification_list():
     return render_template('specification_list.html', form=form, header=header, spec_list=spec_list)
 
 
-@pipeline_bp.route('/specification/<string:specification_params_name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.specification', '', dynamic_list_constructor=spec_bc)
+@pipeline_bp.route('/specification_get/<string:specification_params_name>', methods=['GET'])
+@register_breadcrumb(pipeline_bp,
+                     '.pipeline.specification_list.specification_get',
+                     '',
+                     dynamic_list_constructor=spec_bc)
 def specification_get(specification_params_name):
     spec = (models.Specification & {'specification_params_name': specification_params_name}).fetch1()
     params = {}
@@ -345,7 +376,7 @@ def specification_get(specification_params_name):
 
 
 @pipeline_bp.route('/processing_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.processing_list', 'Processing List')
+@register_breadcrumb(pipeline_bp, '.pipeline.processing_list', 'Processings')
 def processing_list():
     acq_choices = [k['acquisition_name'] for k in models.Acquisition.fetch('KEY')]
     spec_choices = [k['specification_params_name'] for k in models.Specification.fetch('KEY')]
@@ -381,19 +412,19 @@ def processing_list():
 
 
 @pipeline_bp.route('/processing_get/<string:acquisition_name>/<string:specification_params_name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.processing', '', dynamic_list_constructor=proc_bc)
+@register_breadcrumb(pipeline_bp, '.pipeline.processing_list.processing_get', '', dynamic_list_constructor=proc_bc)
 def processing_get(acquisition_name, specification_params_name):
     restrict = {'acquisition_name': acquisition_name, 'specification_params_name': specification_params_name}
     key = ((models.Specification * models.Processing) & restrict).fetch1()
-
-    has_stitch_viz = len(models.StitchVizLink & key)
+    key = {name: value for name, value in key.items() if value is not None}
 
     reg_key = lambda r: encode({**key, 'acquisition_round': r})
-    reg_rnds = (models.RegisterRound & key).fetch('acquisition_round')
+    reg_rnds = (models.RegisterFullRound & key).fetch('acquisition_round')
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
-    has_reg_viz = len(models.RegisterVizLink & key)
-    has_seg_viz = len(models.SegmentVizLink & key)
+    has_stitch_viz = len(models.StitchViz & key)
+    has_reg_viz = len(models.RegisterDone & key)
+    has_seg_viz = len(models.SegmentViz & key)
     return render_template('processing_get.html',
                            key=key,
                            encoded_key=encode(key),
@@ -404,17 +435,18 @@ def processing_get(acquisition_name, specification_params_name):
 
 
 @pipeline_bp.route('/stitch_viz/<string:key>', methods=['GET'])
+@register_breadcrumb(pipeline_bp, '.pipeline.stitch_viz', 'Stitch Viz')
 def stitch_viz(key):
     key = decode(key)
     try:
-        link = (models.StitchVizLink & key).fetch1('stitch_viz_link')
+        payload = (models.StitchViz & key).fetch1('stitch_viz_payload')
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
-    return redirect(link)
+    return viewer_redirect(payload)
 
 
 @pipeline_bp.route('/register_qa/<string:key>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.register_qa', 'Register QA')
+@register_breadcrumb(pipeline_bp, '.pipeline.register_qa', 'Register QA')
 def register_qa(key):
     key = decode(key)
     try:
@@ -425,51 +457,61 @@ def register_qa(key):
     script, div = None, None
     if path:
         data = frontend_io.read_array(path).chunk(-1).compute().data
-        assert data.shape[0] == 1
         assert data.shape[1] == 1
-        assert data.shape[4] == 5
-
+        assert data.shape[4] == 3
         plots = []
         x_range, y_range = None, None
-        for idx, dim in enumerate(['z', 'y', 'x']):
-            plot = plotting.figure(title=f'{dim} shifts',
-                                   tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'), ('value', '@image')],
-                                   active_scroll='wheel_zoom',
-                                   plot_width=300,
-                                   plot_height=300,
-                                   x_range=x_range,
-                                   y_range=y_range)
-            plot.x_range.range_padding = 0
-            plot.y_range.range_padding = 0
+        for chn in range(data.shape[0]):
+            plots_chn = []
+            for idx, dim in enumerate(['z', 'y', 'x']):
+                plot = plotting.figure(title=f'Channel {chn} {dim}-shifts',
+                                       tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'),
+                                                 ('value', '@image{0.1}')],
+                                       active_scroll='wheel_zoom',
+                                       plot_width=300,
+                                       plot_height=300,
+                                       x_range=x_range,
+                                       y_range=y_range)
+                plot.x_range.range_padding = 0
+                plot.y_range.range_padding = 0
 
-            data_dim = np.flipud(data[0, 0, :, :, idx])
-            plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[1], dw=data_dim.shape[0], palette='Viridis256')
-            plot.grid.grid_line_width = 0
+                data_dim = np.flipud(data[chn, 0, :, :, idx])
+                plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[1], dw=data_dim.shape[0], palette='Viridis256')
+                plot.grid.grid_line_width = 0
 
-            x_range, y_range = plot.x_range, plot.y_range
-            plots.append(plot)
+                x_range, y_range = plot.x_range, plot.y_range
+                plots_chn.append(plot)
+            plots.append(plots_chn)
 
-        plots = layouts.gridplot([plots], toolbar_location=None)
+        plots = layouts.gridplot(plots, toolbar_location=None)
         script, div = embed.components(plots)
 
     return render_template('register_qa.html', key=key, path=path, script=script, div=div)
 
 
 @pipeline_bp.route('/register_viz/<string:key>', methods=['GET'])
+@register_breadcrumb(pipeline_bp, '.pipeline.stitch_viz', 'Registration Viz')
 def register_viz(key):
     key = decode(key)
     try:
-        link = (models.RegisterVizLink & key).fetch1('register_viz_link')
+        payload = (models.RegisterDone & key).fetch1('register_viz_payload')
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
-    return redirect(link)
+    return viewer_redirect(payload)
 
 
 @pipeline_bp.route('/segment_viz/<string:key>', methods=['GET'])
+@register_breadcrumb(pipeline_bp, '.pipeline.segment_viz', 'Segmentation Viz')
 def segment_viz(key):
     key = decode(key)
     try:
-        link = (models.SegmentVizLink & key).fetch1('segment_viz_link')
+        payload = (models.SegmentViz & key).fetch1('segment_viz_payload')
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
-    return redirect(link)
+    return viewer_redirect(payload)
+
+
+def viewer_redirect(payload):
+    payload = urllib.parse.quote(payload)
+    viewer_url = os.environ['STARMAP_VIEWER']
+    return redirect(f'{viewer_url}/#!{payload}')

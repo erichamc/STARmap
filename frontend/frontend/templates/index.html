@@ -4,16 +4,37 @@
 
 {% block content %}
 
-<h3>Pipelines</h3>
 
-<a href="{{ url_for('pipeline.index') }}" class="btn btn-primary btn-md" role="button">
-    Pipeline
-</a>
+<div class="row mt-3">
+    <div class="col">
+        <a href="{{ url_for('pipeline.pipeline') }}">
+        Pipeline
+    </a>
+    </div>
+</div>
 
-    <br/>
-    <br/>
+<div class = "row mt-3">
+    <div class="col">
+    <a href="{{ url_for('pipeline.cluster_list') }}">
+        Dask Clusters
+    </a>
+</div>
+</div>
 
-<h3>Admin</h3>
-<a href="{{ url_for('clusters.cluster_list') }}" class="btn btn-primary btn-md" role="button">Dask Clusters</a>
+<div class = "row mt-3">
+    <div class="col">
+    <a href="{{ url_for('pipeline.job_list') }}">
+        Reserved Work
+    </a>
+    </div>
+</div>
+
+<div class = "row mt-3">
+    <div class="col">
+        <a href="{{ url_for('pipeline.pipeline_diagram') }}">
+            Pipeline Diagram
+        </a>
+    </div>
+</div>
 
 {% endblock %}

@@ -16,12 +16,6 @@ from starmap import storage
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 CHUNKS = (128, 512, 512)
-VIEWER_LINK = 'http://testviewer.science'
-
-
-@pytest.fixture(autouse=True)
-def viewer(monkeypatch):
-    monkeypatch.setenv('STARMAP_VIEWER', VIEWER_LINK)
 
 
 @pytest.fixture(name='models')
@@ -241,8 +235,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
         assert_all_shapes(query, 'register_shift_round', rnd, 5, shape_zyx)
 
     models.RegisterDone().populate()
-    viz_link = (models.RegisterDone & proc).fetch1('register_viz_link')
-    assert viz_link.startswith(VIEWER_LINK)
+    assert len(models.RegisterDone & proc) == 1
 
     # models.Normalize().populate()
     # assert len(models.Normalize()) == 1
@@ -284,9 +277,8 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     df_hulls = storage.read_df(hull_path).compute()
     assert df_hulls.shape == (83, 1)
 
-    models.SegmentVizLink.populate()
-    viz_link = (models.SegmentVizLink & proc).fetch1('segment_viz_link')
-    assert viz_link.startswith(VIEWER_LINK)
+    models.SegmentViz.populate()
+    assert len(models.SegmentViz & proc) == 1
 
     models.Analyze.populate()
 
@@ -378,10 +370,9 @@ def test_pipeline_stitch_nodeconv(models, testqueue):
     testqueue.check_and_purge(2)
 
     models.StitchDone().populate()
-    models.StitchVizLink().populate()
+    models.StitchViz().populate()
 
-    stitch_viz_link = (models.StitchVizLink & params).fetch1('stitch_viz_link')
-    assert stitch_viz_link.startswith(VIEWER_LINK)
+    assert len(models.StitchViz & params) == 1
 
 
 @pytest.mark.db
