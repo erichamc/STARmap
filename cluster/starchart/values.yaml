@@ -34,7 +34,7 @@ daskhub:
           def modify_pod_hook(spawner, pod):
               vars = ['DJ_HOST', 'DJ_USER', 'DJ_PASS', 'STARMAP_DB_PREFIX', 'STARMAP_VIEWER',
                       'STARMAP_PROCESSED_DATA_PATH', 'STARMAP_VIZ_DATA_PATH',
-                      'SQS_QUEUE', 'SQS_REGION_NAME',
+                      'SQS_QUEUE', 'SQS_REGION_NAME', 'WORKER_TOKEN',
                       'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
               for var in vars:
                   pod.spec.containers[0].env.append(
