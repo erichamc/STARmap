@@ -30,7 +30,7 @@ def main(cluster):
             ('algorithm', 'adjacent'): Cluster.IO,
             ('algorithm', 'terastitch'): Cluster.STITCH,
         },
-        models.StitchRoundViz: Cluster.LOCAL,
+        models.StitchRoundViz: Cluster.IO,
         models.StitchDone: Cluster.LOCAL,
         models.StitchViz: Cluster.LOCAL,
         models.RegisterCalcStain: Cluster.LOCAL,
