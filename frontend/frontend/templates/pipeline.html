@@ -1,37 +1,13 @@
 {% extends 'base.html' %}
 
-{% block title %}StarMap Pipeline{% endblock %}
+{% block title %}Parameter Sets{% endblock %}
 
 {% block content %}
+{% for params_type in params_types %}
 <div class="mt-4">
-    <a href="{{ url_for('pipeline.acquisition_list') }}">
-        Acquisitions
+    <a href="{{ url_for('pipeline.params_list', params_type=params_type) }}">
+        {{ params_type|titlecase }} Parameters
     </a>
 </div>
-
-<div class="mt-4">
-    <a href="{{ url_for('pipeline.processing_list') }}">
-        Pipeline Processings
-    </a>
-</div>
-
-<div class="mt-4">
-    <a href="{{ url_for('pipeline.specification_list') }}">
-        Pipeline Specifications
-    </a>
-</div>
-
-<div class="mt-4">
-    Parameters
-    <ul>
-        {% for params_type in params_types %}
-        <li>
-            <a href="{{ url_for('pipeline.params_list', params_type=params_type) }}">
-                {{ params_type|titlecase }} Parameters
-            </a>
-        </li>
-        {% endfor %}
-    </ul>
-</div>
-
+{% endfor %}
 {% endblock %}

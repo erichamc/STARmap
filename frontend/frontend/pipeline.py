@@ -4,6 +4,7 @@ import collections
 import logging
 import os
 import pickle
+import re
 import urllib.parse
 import zlib
 
@@ -25,6 +26,9 @@ import frontend_io
 class PipelineError(Exception):
     """Error in frontend pipeline processing."""
 
+
+# TODO: Avoid hard-coding this:
+DASK_GATEWAY = 'https://jhub.starmap.dlab.science/services/dask-gateway'
 
 logger = logging.getLogger(__name__)
 
@@ -141,6 +145,10 @@ def index():
     return render_template('index.html')
 
 
+def cid2link(cluster_id):
+    return f'{DASK_GATEWAY}/clusters/{cluster_id}/status'
+
+
 @pipeline_bp.route('/jobs_list', methods=['GET', 'POST'])
 @register_breadcrumb(pipeline_bp, '.jobs_list', 'Jobs')
 def job_list():
@@ -152,8 +160,21 @@ def job_list():
         else:
             (models.schema.jobs & {'status': 'error'}).delete()
             flash('Error jobs deleted', category='success')
+    clusters = models.DaskClusters.fetch(as_dict=True)
+    cmap = {c['name']: cid2link(c['cluster_id']) for c in clusters}
 
     jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp')
+    for j in jobs:
+        host = j['host']
+        match = re.match(r'^worker-(?P<name>.*)-\w{10}-\w{5}$', host)
+        if match:
+            name = match.group('name')
+            j['cluster_name'] = name
+            j['cluster_link'] = cmap.get(name)
+        else:
+            j['cluster_name'] = None
+            j['cluster_link'] = None
+
     return render_template('job_list.html', jobs=jobs, form=form)
 
 
@@ -162,9 +183,9 @@ def job_list():
 def cluster_list():
     """View state of dask clusters."""
     clusters = models.DaskClusters.fetch(as_dict=True)
-    # TODO: Avoid hard-coding this:
-    dask_proxy = 'https://jhub.starmap.dlab.science/services/dask-gateway'
-    return render_template('cluster_list.html', dask_proxy=dask_proxy, clusters=clusters)
+    for c in clusters:
+        c['cluster_link'] = cid2link(c['cluster_id'])
+    return render_template('cluster_list.html', clusters=clusters)
 
 
 @pipeline_bp.route('/pipeline', methods=['GET'])
@@ -503,7 +524,7 @@ def register_qa(key):
                 plots_chn.append(plot)
             plots.append(plots_chn)
 
-        plots = layouts.gridplot(plots, toolbar_location=None)
+        plots = layouts.gridplot(plots)
         script, div = embed.components(plots)
 
     return render_template('register_qa.html', key=key, path=path, script=script, div=div)

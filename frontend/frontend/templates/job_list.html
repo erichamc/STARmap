@@ -37,11 +37,25 @@
                     </tbody>
                 </table>
             </td>
-            <td>{{ j.status }}</td>
+            {% if j.status == 'error' %}
+            <td class="bg-danger">
+            {% else %}
+            <td>
+            {% endif %}
+                {{ j.status }}
+            </td>
             <td>{{ j.error_message }}</td>
             <td><pre>{{ j.error_stack or '' }}</pre></td>
             <td>{{ j.user }}</td>
-            <td>{{ j.host }}</td>
+            <td>{{ j.host }}
+                {% if j.cluster_link %}
+                <br/>
+                <a href="{{ j.cluster_link }}" target="_blank">
+                    {{ j.cluster_name }} cluster
+                </a>
+                {% endif %}
+
+            </td>
             <td>{{ j.pid }}</td>
             <td>{{ j.connection_id }}</td>
             <td>{{ moment(j.timestamp).format() }}</td>
