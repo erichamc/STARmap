@@ -5,6 +5,7 @@
 helm upgrade \
     --wait \
     --install
+    --namespace dhub \
     workers
     worker/
     --values worker/values.yaml
