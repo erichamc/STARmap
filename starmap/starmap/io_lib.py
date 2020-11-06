@@ -1,5 +1,4 @@
 """Reading and writing data files."""
-
 from io import BytesIO
 import json
 import logging

@@ -163,8 +163,13 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
                 basename = f'F{fov_str}.tif'
                 mapping[fov] = basename
                 hdf5_fname = round_prefix + f'_F{fov_str}.ims'
-                task = dask.delayed(convert_hdf5)(hdf5_fname, metadata, scales_xy, directory, basename)
-                tasks.append(task)
+                for channel in range(metadata.num_channels):
+                    scale_xy = None
+                    if scales_xy and channel in scales_xy:
+                        scale_xy = scales_xy[channel]
+                    task = dask.delayed(convert_hdf5)(hdf5_fname, channel, metadata.shape, scale_xy, directory,
+                                                      basename)
+                    tasks.append(task)
 
     xml_ims = io.fopen(round_prefix + '.xml', 'r').read()
     for channel in range(metadata.num_channels):
@@ -182,16 +187,24 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
     return tasks
 
 
-def convert_hdf5(fname, metadata, scales_xy, directory, basename):
-    with tempfile.TemporaryDirectory(dir='/workdir') as tmpdir:
-        local_fname = io.join(tmpdir, 'local.hdf5')
-        io.copy(fname, local_fname)
-        for channel in range(metadata.num_channels):
-            group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
-            scale_xy = scales_xy[channel] if scales_xy else None
-            data = io_hdf5.read_hdf5(local_fname, group, metadata.shape, scale_xy)
-            tiff_fname = io.join(directory, f'CH_{channel}', basename)
-            io_lib.write_tiff(tiff_fname, data, compress=1)
+def convert_hdf5(fname, channel, shape, scale_xy, directory, basename):
+    import contextlib
+    if io.is_local(fname):
+        ctx = contextlib.nullcontext()
+    else:
+        ctx = tempfile.TemporaryDirectory(dir='/workdir')
+
+    with ctx as tmpdir:
+        if not io.is_local(fname):
+            local_fname = io.join(tmpdir, 'local.hdf5')
+            io.copy(fname, local_fname)
+        else:
+            local_fname = fname
+
+        group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
+        data = io_hdf5.read_hdf5(fname, group, shape, scale_xy)
+        tiff_fname = io.join(directory, f'CH_{channel}', basename)
+        io_lib.write_tiff(tiff_fname, data, compress=1)
 
 
 def read_fov_tiff(tiff_path, fov, metadata, rnd, coords):
