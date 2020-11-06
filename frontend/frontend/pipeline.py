@@ -327,7 +327,7 @@ def specification_list():
             assert len(key_val) == 1, 'Params table %s has more than one key field %s' % (model.table_name, key_val)
             field_name = list(key_val.keys())[0]
 
-            choices = []
+            choices = [(None, 'None')]
             for key_val in primary_kvs:
                 val = list(key_val.values())[0]
                 choices.append((val, val))
@@ -349,7 +349,8 @@ def specification_list():
             errors.extend([f'{k}: {v}' for k, v in error_dct.items()])
             flash('<br/>'.join(errors), category='danger')
         else:
-            row = {k: v for k, v in form.data.items() if k != 'csrf_token'}
+            # None option gets converted to string?!
+            row = {k: v for k, v in form.data.items() if k != 'csrf_token' and v != 'None'}
             try:
                 models.Specification.insert1(row)
             except dj.errors.DuplicateError:
@@ -371,20 +372,16 @@ def specification_list():
                      dynamic_list_constructor=spec_bc)
 def specification_get(specification_params_name):
     spec = (models.Specification & {'specification_params_name': specification_params_name}).fetch1()
-    spec = {name: value for name, value in spec.items() if value is not None}
+    spec_dct = {name: value for name, value in spec.items() if value is not None}
     params = {}
     for config in config_dct.values():
         model = config['params_model']
         name = list(model.heading.attributes.keys())[0]
-        items = (model & spec).fetch(as_dict=True)
-        if len(items) == 1:
-            params[name] = items[0]
-        elif len(items) > 1:
-            raise PipelineError('Unexpectedly got >1 items for table %s: %s' % (model, items))
-    return render_template('specification_get.html',
-                           specification_params_name=specification_params_name,
-                           spec=spec,
-                           params=params)
+        if name in spec_dct:
+            params[name] = (model & spec_dct).fetch1()
+        else:
+            params[name] = {}
+    return render_template('specification_get.html', specification_params_name=specification_params_name, params=params)
 
 
 @pipeline_bp.route('/processing_list', methods=['GET', 'POST'])

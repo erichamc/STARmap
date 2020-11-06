@@ -5,26 +5,27 @@
 {% block content %}
 
 <table class="table table-bordered table-responsive">
-    {% for key, value in spec.items() %}
-    {# The first loop is the spec key itself, which is not a parameter table #}
-    {% if not loop.first %}
+    {% for params_name, params_value in params.items() %}
     <thead class="thead-light">
         <tr>
             <th colspan="2" class="text-xs-center">
-                {{ key|param_name }}
+                {{ params_name|param_name }}
             </th>
         </tr>
     </thead>
     <tbody>
-    {% for param_name, param_value in params[key].items() %}
+    {% for param_name, param_value in params_value.items() %}
     <tr>
         <td>{{ param_name }}</td>
         <td>{{ param_value }}</td>
     </tr>
+    {% else %}
+    <tr>
+        <td colspan="2">None</td>
+    </tr>
     {% endfor %}
     </tbody>
 
-    {% endif %}
     {% endfor %}
 </table>
 
