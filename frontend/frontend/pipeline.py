@@ -466,15 +466,16 @@ def register_qa(key):
     script, div = None, None
     if path:
         data = frontend_io.read_array(path).chunk(-1).compute().data
-        data_min = data.min()
-        data_max = data.max()
         assert data.shape[1] == 1
         assert data.shape[4] == 3
         plots = []
         x_range, y_range = None, None
+
         for chn in range(data.shape[0]):
             plots_chn = []
             for idx, dim in enumerate(['z', 'y', 'x']):
+                data_dim = np.flipud(data[chn, 0, :, :, idx])
+
                 plot = plotting.figure(title=f'Channel {chn} {dim}-shifts',
                                        tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'),
                                                  ('value', '@image{0.1}')],
@@ -484,7 +485,9 @@ def register_qa(key):
                                        x_range=x_range,
                                        y_range=y_range)
 
-                color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256', low=data_min, high=data_max)
+                color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256',
+                                                              low=data_dim.min(),
+                                                              high=data_dim.max())
                 color_bar = bokeh_models.ColorBar(color_mapper=color_mapper,
                                                   ticker=bokeh_models.BasicTicker(),
                                                   location=(0, 0))
@@ -493,7 +496,6 @@ def register_qa(key):
                 plot.x_range.range_padding = 0
                 plot.y_range.range_padding = 0
 
-                data_dim = np.flipud(data[chn, 0, :, :, idx])
                 plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[1], dw=data_dim.shape[0], palette='Viridis256')
                 plot.grid.grid_line_width = 0
 
