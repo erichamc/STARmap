@@ -40,6 +40,7 @@ def run_pipeline(models):
     models.RegisterShift().populate(reserve_jobs=True)
     models.RegisterShiftRound().populate(reserve_jobs=True)
     models.RegisterDone().populate(reserve_jobs=True)
+    models.RegisterViz().populate(reserve_jobs=True)
 
     models.Featurize().populate(reserve_jobs=True)
 
@@ -72,8 +73,10 @@ def insert_acquisition(models, skip_duplicates=False):
 def insert_pipeline_spec(models, skip_duplicates=False):
     psf_dirname = '/media/hdd0/starmap/data/psf/config4.ijm'
     layout = np.array([[[27]]])
+    scales_xy = {0: 1.01052, 1: 1.00200, 2: 1.00882, 3: 1.00000, 4: 1.00331}
 
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'), skip_duplicates=skip_duplicates)
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected-v1', scales_xy=scales_xy),
+                                     skip_duplicates=skip_duplicates)
     models.PreprocessParams.insert1(dict(preprocess_params_name='deconv',
                                          preprocess_psf_dirname=psf_dirname,
                                          preprocess_depth_psf_multiplier=1,
@@ -108,8 +111,8 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                         featurize_crop=[3, 5, 5]),
                                    skip_duplicates=skip_duplicates)
 
-    spec_key = dict(specification_params_name='pipeline-local-nominmass')
-    spec_dct = dict(tiff_stack_params_name='no-correction',
+    spec_key = dict(specification_params_name='baseline')
+    spec_dct = dict(tiff_stack_params_name='color-corrected-v1',
                     preprocess_params_name='deconv',
                     stitch_params_name='test-fov1',
                     register_calc_stain_params_name='stain-r0-DAPI-up1',

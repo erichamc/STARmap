@@ -237,6 +237,9 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.RegisterDone().populate()
     assert len(models.RegisterDone & proc) == 1
 
+    models.RegisterViz().populate()
+    assert len(models.RegisterViz & proc) == 1
+
     # models.Normalize().populate()
     # assert len(models.Normalize()) == 1
 

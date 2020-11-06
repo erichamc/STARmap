@@ -41,6 +41,7 @@ def main(cluster):
         models.RegisterShift: Cluster.LOCAL,
         models.RegisterShiftRound: Cluster.GPU_20,
         models.RegisterDone: Cluster.LOCAL,
+        models.RegisterViz: Cluster.LOCAL,
         models.Featurize: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.GPU_90,
         models.CellSegment: Cluster.GPU_90,

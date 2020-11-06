@@ -432,7 +432,7 @@ def processing_get(acquisition_name, specification_params_name):
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
     has_stitch_viz = len(models.StitchViz & key)
-    has_reg_viz = len(models.RegisterDone & key)
+    has_reg_viz = len(models.RegisterViz & key)
     has_seg_viz = len(models.SegmentViz & key)
     return render_template('processing_get.html',
                            key=key,
@@ -512,7 +512,7 @@ def register_qa(key):
 def register_viz(key):
     key = decode(key)
     try:
-        payload = (models.RegisterDone & key).fetch1('register_viz_payload')
+        payload = (models.RegisterViz & key).fetch1('register_viz_payload')
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)

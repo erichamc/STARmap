@@ -178,8 +178,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
+                scales_xy = (Pipeline.TiffStackParams & key).fetch1('scales_xy')
+
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
-                tasks = raw_data.ims2tiff(full_prefix, metadata, path)
+                tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy)
                 dask.compute(tasks)
                 key['tiff_stack_round_path'] = path
                 self.insert1(key)
@@ -713,7 +715,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> RegisterShift
             ---
-            register_viz_payload: longblob
             register_done_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -724,6 +725,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                     logger.info('Registration still in progress -- acquired: %d, registered: %d, key=%s', num_acq,
                                 num_reg, key)
                     return
+                self.insert1(key)
+
+        @schema
+        class RegisterViz(dj.Computed):
+            definition = """
+            -> RegisterDone
+            ---
+            register_viz_payload: longblob
+            register_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
                 from starmap import pipeline_utils
                 key['register_viz_payload'] = pipeline_utils.register_viz(Pipeline, key)
                 self.insert1(key)
