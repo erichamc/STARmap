@@ -1,0 +1,4 @@
+StarMap
+-------
+
+Thank you for installing a StarMap cluster!

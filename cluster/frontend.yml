@@ -80,11 +80,11 @@ spec:
               valueFrom:
                 secretKeyRef:
                   name: frontend-secrets
-                  key: JUPYTERHUB_API_TOKEN
+                  key: WORKER_TOKEN
             - name: DASK_GATEWAY__ADDRESS
               value: http://proxy-http:8000/services/dask-gateway
             - name: DASK_GATEWAY__PROXY_ADDRESS
-              value: gateway://traefik-dhub-dask-gateway:80
+              value: gateway://traefik-starchart-dask-gateway:80
             - name: DASK_GATEWAY__AUTH__TYPE
               value: jupyterhub
 ---

@@ -61,22 +61,21 @@ CLIENT="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
 SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 
 echo
-echo 'Installing/Updating DaskHub'
+echo 'Installing/Updating StarMap cluster'
 echo
 helm upgrade \
     --wait \
     --install \
     --namespace dhub \
-    dhub dask/daskhub  \
-    --version 4.5.3 \
-    --values=daskhub.yml \
-    --values=daskhub_${MODE}.yml \
-    --set jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \
-    --set jupyterhub.hub.services.dask-gateway.apiToken="${JHUB_TOKEN}" \
-    --set jupyterhub.auth.github.clientId="${CLIENT}" \
-    --set jupyterhub.auth.github.clientSecret="${SECRET}" \
-    --set jupyterhub.auth.dummy.password="${PASSWORD}" \
-    --set dask-gateway.gateway.auth.jupyterhub.apiToken="${JHUB_TOKEN}"
+    starchart starchart  \
+    --values=starchart/values.yaml \
+    --values=starchart_${MODE}.yaml \
+    --set daskhub.jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \
+    --set daskhub.jupyterhub.hub.services.dask-gateway.apiToken="${JHUB_TOKEN}" \
+    --set daskhub.jupyterhub.auth.github.clientId="${CLIENT}" \
+    --set daskhub.jupyterhub.auth.github.clientSecret="${SECRET}" \
+    --set daskhub.jupyterhub.auth.dummy.password="${PASSWORD}" \
+    --set daskhub.dask-gateway.gateway.auth.jupyterhub.apiToken="${JHUB_TOKEN}"
 
 echo
 echo '***********************************************************************************'

@@ -1,0 +1,261 @@
+daskhub:
+  jupyterhub:
+    proxy:
+      secretToken: UNSET1
+      # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
+      # Still need to bounce autohttps after cluster comes up.
+      traefik:
+        image:
+          tag: v2.3
+    hub:
+      services:
+        dask-gateway:
+          apiToken: UNSET2
+      extraVolumes:
+        - name: frontend-secrets
+          secret:
+            secretName: frontend-secrets
+      extraVolumeMounts:
+        - name: frontend-secrets
+          mountPath: "/frontend-secrets"
+          readOnly: true
+      extraEnv:
+        WORKER_TOKEN:
+          valueFrom:
+            secretKeyRef:
+              name: frontend-secrets
+              key: WORKER_TOKEN
+      extraConfig:
+        # The following config sets environmental variables from a K8s secret.
+        # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103
+        # The following vars need to be in the frontend-secrets secret in secrets.sh
+        10-secretToEnv: |
+          from kubernetes import client
+          def modify_pod_hook(spawner, pod):
+              vars = ['DJ_HOST', 'DJ_USER', 'DJ_PASS', 'STARMAP_DB_PREFIX', 'STARMAP_VIEWER',
+                      'STARMAP_PROCESSED_DATA_PATH', 'STARMAP_VIZ_DATA_PATH',
+                      'SQS_QUEUE', 'SQS_REGION_NAME',
+                      'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
+              for var in vars:
+                  pod.spec.containers[0].env.append(
+                      client.V1EnvVar(
+                          name=var,
+                          value_from=client.V1EnvVarSource(
+                              secret_key_ref=client.V1SecretKeySelector(
+                                  name='frontend-secrets',
+                                  key=var,
+                              )
+                          )
+                      )
+                  )
+              return pod
+          c.KubeSpawner.modify_pod_hook = modify_pod_hook
+        20-workerConfig: |
+          c.JupyterHub.load_groups.update({'worker': ['worker']})
+          c.JupyterHub.api_tokens = {os.environ['WORKER_TOKEN']: 'worker'}
+
+    scheduling:
+      userScheduler:
+        enabled: true
+      podPriority:
+        enabled: true
+      userPlaceholder:
+        enabled: true
+        replicas: 1
+      userPods:
+        nodeAffinity:
+          matchNodePurpose: require
+    cull:
+      timeout: 172800 # Cull server older than 48 hours
+      every: 3600 # Check every hour
+
+    singleuser:
+      memory:
+        limit: 30G
+        guarantee: 30G
+      cpu:
+        limit: 3
+        guarantee: 3
+      image:
+        name: gcr.io/starmap-251322/starmap_notebook
+        tag: v0.0.1 # Needs to match starmap_worker and cluster/worker/values.yaml
+        pullPolicy: Always
+      startTimeout: 600
+      storage:
+        capacity: 50Gi
+        extraVolumes:
+          - name: google-cloud-key
+            secret:
+              secretName: starmap-prod-key
+        extraVolumeMounts:
+          - name: google-cloud-key
+            mountPath: /var/secrets/google
+      extraEnv:
+        GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
+      lifecycleHooks:
+        postStart:
+          exec:
+            command:
+              - "sh"
+              - "-c"
+              - "gcloud auth activate-service-account --key-file=${GOOGLE_APPLICATION_CREDENTIALS}"
+      profileList:
+        - display_name: "Small"
+          description: "3 CPUs, 20GB RAM"
+          default: true
+        - display_name: "Large"
+          description: "30 CPUs, 160GB RAM"
+          kubespawner_override:
+            mem_limit: 160G
+            mem_guarantee: 160G
+            cpu_limit: 30
+            cpu_guarantee: 30
+        - display_name: "Large with GPU"
+          description: "30 CPUs, 160GB RAM, 1 GPU"
+          kubespawner_override:
+            mem_limit: 160G
+            mem_guarantee: 160G
+            cpu_limit: 30
+            cpu_guarantee: 30
+            extra_resource_guarantees:
+              nvidia.com/gpu: 1
+            extra_resource_limits:
+              nvidia.com/gpu: 1
+
+  dask-gateway:
+    gateway:
+      auth:
+        jupyterhub:
+          apiToken: UNSET3
+      backend:
+        image:
+          name: gcr.io/starmap-251322/starmap_worker
+          tag: v0.0.1 # Needs to match starmap_notebook and cluster/worker/values.yaml
+          pullPolicy: Always
+        scheduler:
+          cores:
+            request: 1.8
+            limit: 1.8
+          memory:
+            request: 15G
+            limit: 15G
+          extraPodConfig:
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                        - key: cloud.google.com/gke-preemptible
+                          operator: DoesNotExist
+
+      extraConfig:
+        optionHandler: |
+          from dask_gateway_server.options import Options, Integer, Float, Select
+          def options_handler(options):
+              opts = {
+                  "worker_cores": options.worker_cores,
+                  "worker_memory": int(options.worker_memory * 2**30),
+                  "worker_extra_container_config": {
+                      "resources": {
+                          "limits": {"cpu": options.reserved_cores },
+                          "requests": {"cpu": options.reserved_cores }
+                      },
+                      "volumeMounts": [{
+                          "mountPath": "/workdir",
+                          "name": "workdir"
+                      }],
+                      "env": [{
+                          "name": "SQS_QUEUE",
+                          "valueFrom": {
+                              "secretKeyRef": {
+                                  "name": "backend-secrets",
+                                  "key": "SQS_QUEUE"
+                              }
+                          }
+                      }, {
+                          "name": "SQS_REGION_NAME",
+                          "valueFrom": {
+                              "secretKeyRef": {
+                                  "name": "backend-secrets",
+                                  "key": "SQS_REGION_NAME"
+                              }
+                          }
+                      }, {
+                          "name": "AWS_ACCESS_KEY_ID",
+                          "valueFrom": {
+                              "secretKeyRef": {
+                                  "name": "backend-secrets",
+                                  "key": "AWS_ACCESS_KEY_ID"
+                              }
+                          }
+                      }, {
+                          "name": "AWS_SECRET_ACCESS_KEY",
+                          "valueFrom": {
+                              "secretKeyRef": {
+                                  "name": "backend-secrets",
+                                  "key": "AWS_SECRET_ACCESS_KEY"
+                              }
+                          }
+                      }]
+                  },
+                  "worker_extra_pod_config": {
+                      "tolerations": [{
+                          "key": "k8s.dask.org/dedicated",
+                          "operator": "Equal",
+                          "value": "worker",
+                          "effect": "NoSchedule"
+                      }],
+                      "volumes": [{
+                          "name": "workdir",
+                          "emptyDir": {}
+                      }, {
+                          "name": "backend-secrets",
+                          "secret": {
+                              "secretName": "backend-secrets"
+                          }
+                      }]
+                  }
+              }
+
+
+              if options.affinity_label != "none":
+                  opts["worker_extra_pod_config"]["affinity"] = {
+                      "nodeAffinity": {
+                          "requiredDuringSchedulingIgnoredDuringExecution": {
+                              "nodeSelectorTerms": [{
+                                  "matchExpressions": [{
+                                      "key": "starmap.org/node-purpose",
+                                      "operator": "In",
+                                      "values": [options.affinity_label]
+                                  }]
+                              }]
+                          }
+                      }
+                  }
+
+              if options.affinity_label == "stitcher":
+                  opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
+                  opts["worker_extra_pod_config"]["tolerations"].append({
+                      "key": "starmap.org/role",
+                      "operator": "Equal",
+                      "value": "stitcher",
+                      "effect": "NoSchedule"
+                  })
+
+
+              if options.num_gpus > 0:
+                  if "resources" not in opts["worker_extra_container_config"]:
+                      opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
+                  opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
+                  opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
+              return opts
+
+
+          c.Backend.cluster_options = Options(
+              Integer("worker_cores", default=6, label="Worker Cores"),
+              Float("reserved_cores", default=6, label="Reserved Cores"),
+              Integer("worker_memory", default=48, label="Worker Memory"),
+              Integer("num_gpus", default=0, label="Worker GPUs"),
+              Select("affinity_label", ["none", "stitcher", "io"], default="none"),
+              handler=options_handler,
+          )

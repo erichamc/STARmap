@@ -1,0 +1,9 @@
+dependencies:
+- name: jupyterhub
+  repository: https://jupyterhub.github.io/helm-chart/
+  version: 0.10.2
+- name: dask-gateway
+  repository: https://dask.org/dask-gateway-helm-repo/
+  version: 0.8.0
+digest: sha256:086aa2cbe341ca30ee0c4a8ef0aec9146768cbdcca5a9f11cc6c33cfb68451cc
+generated: "2020-11-06T00:34:54.162448619-08:00"

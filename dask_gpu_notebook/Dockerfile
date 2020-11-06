@@ -135,7 +135,7 @@ RUN conda install --quiet --yes 'tini=0.18.0' && \
 # files across image layers when the permissions change
 RUN conda install --quiet --yes \
     'notebook=6.1.4' \
-    'jupyterhub=1.1.0' \
+    'jupyterhub=1.2.1' \
     'jupyterlab=2.2.8' && \
     conda clean --all -f -y && \
     npm cache clean --force && \

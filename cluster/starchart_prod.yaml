@@ -1,0 +1,50 @@
+# Override values for the prod deployment.
+# Secrets which are UNSET need to be given on the command-line.
+daskhub:
+  jupyterhub:
+    proxy:
+      service:
+        loadBalancerIP: 35.224.124.93
+      https:
+        enabled: true
+        hosts:
+          - jhub.starmap.dlab.science
+        letsencrypt:
+          contactEmail: croat@stanford.edu
+
+    # auth:
+    #   type: google
+    #   google:
+    #     clientId: UNSET
+    #     clientSecret: UNSET
+    #     callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
+    #     hostedDomain:
+    #       - "stanford.edu"
+    #     loginService: "Stanford University"
+    #   whitelist:
+    #     users:
+    #       - croat
+    #       - deissero
+    #       - richman
+    #   admin:
+    #     users:
+    #       - croat
+    #       - richman
+
+    auth:
+      type: github
+      github:
+        clientId: UNSET
+        clientSecret: UNSET
+        callbackUrl: "https://jhub.starmap.dlab.science/hub/oauth_callback"
+      whitelist:
+        users:
+          - chrisroat
+          - deissero
+          - erichamc
+          - weallen
+          - worker
+      admin:
+        users:
+          - chrisroat
+          - erichamc

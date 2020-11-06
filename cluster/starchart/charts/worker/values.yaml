@@ -9,7 +9,7 @@ image:
 # it maintains a cluster onto which it launches dask task graphs.
 # NOTE: These names must be a subset of the Cluster enums in starmap/dask_clusters.py
 clusters:
-  - name: none
+  - name: local
   - name: cpu-2-20
   - name: cpu-8-180
   - name: gpu-20
