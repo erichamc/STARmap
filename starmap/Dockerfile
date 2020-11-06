@@ -66,7 +66,7 @@ RUN pip wheel \
     crcmod==1.7 \
     kimimaro==2.0.0 \
     mpi4py==3.0.3 \
-    neuroglancer==2.12 \
+    neuroglancer==2.15 \
     psutil==5.4.3
 
 ###############################################################
@@ -89,7 +89,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     kimimaro==2.0.0 \
     mpi4py==3.0.3 \
-    neuroglancer==2.12 \
+    neuroglancer==2.15 \
     psutil==5.4.3 \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels

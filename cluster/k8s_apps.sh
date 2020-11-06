@@ -68,7 +68,7 @@ helm upgrade \
     --install \
     --namespace dhub \
     dhub dask/daskhub  \
-    --version 4.5.1 \
+    --version 4.5.3 \
     --values=daskhub.yml \
     --values=daskhub_${MODE}.yml \
     --set jupyterhub.proxy.secretToken="${JHUB_TOKEN}" \

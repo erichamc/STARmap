@@ -29,7 +29,7 @@ setuptools.setup(
         'cupy-cuda101>=7.7.0',  # TODO: Make this cuda version agnostic
         'cupyimg @ git+https://github.com/mritools/cupyimg.git@ce7abda482b4135f0027d9f8fe6da3997fa0410f',
         'dask[complete]>=2.30',
-        'dask_gateway>=0.8',
+        'dask_gateway==0.8.0',
         'datajoint>=0.12',
         'distributed>=2.30',
         'h5py>=2.10',
@@ -37,7 +37,7 @@ setuptools.setup(
         'lmfit>=1.0.0',
         'mahotas>=1.4',
         'mpi4py==3.0.3',
-        'neuroglancer==2.12',
+        'neuroglancer==2.15',
         'numpy>=1.18',
         'pandas>=1.0',
         'pymysql>=0.9',

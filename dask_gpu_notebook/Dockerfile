@@ -189,7 +189,7 @@ RUN conda install --yes \
     python-blosc \
     cytoolz \
     dask==2.30.0 \
-    distributed==2.30.0 \
+    distributed==2.30.1 \
     lz4 \
     nomkl \
     numpy==1.18.5 \
