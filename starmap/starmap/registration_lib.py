@@ -50,6 +50,8 @@ def calculate_shifts(base, data, upsample_factor=1):
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
+    chunk_base = chunk_base[20:40]
+    chunk = chunk[20:40]
     import cupy as cp
     from cupyimg.skimage import registration
     chunk_base = cp.asarray(chunk_base)
