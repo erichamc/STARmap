@@ -340,7 +340,7 @@ def specification_list():
         form = None
 
     if request.method == 'POST':
-        if not form.validate_on_submit():
+        if not form.validate_on_submit():  # pylint: disable=no-value-for-parameter
             logger.error('Error creating specification %s', str(form.errors))
 
             error_dct = {form[name].label.text: ' '.join(msgs) for name, msgs in form.errors.items()}
