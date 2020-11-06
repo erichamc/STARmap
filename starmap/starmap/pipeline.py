@@ -396,13 +396,20 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class StitchViz(dj.Computed):
             definition = """
-            -> StitchDone
+            -> Stitch
             ---
             stitch_viz_payload: longblob
             stitch_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
+                num_stitch_viz = len(Pipeline.StitchRoundViz & key)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                if num_stitch_viz != num_acq:
+                    logger.info('Stitch viz still in process for %s - acquired: %d, stitched: %d', key, num_acq,
+                                num_stitch_viz)
+                    return
+
                 from starmap import pipeline_utils
                 key['stitch_viz_payload'] = pipeline_utils.stitch_viz(Pipeline, key)
                 self.insert1(key)
