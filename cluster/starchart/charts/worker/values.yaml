@@ -10,6 +10,7 @@ image:
 # NOTE: These names must be a subset of the Cluster enums in starmap/dask_clusters.py
 clusters:
   - name: local
+    replicas: 3
   - name: cpu-2-20
   - name: cpu-8-180
   - name: gpu-20
