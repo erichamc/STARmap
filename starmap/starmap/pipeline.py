@@ -758,12 +758,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterDone
             ---
             register_viz_payload: longblob
+            register_viz_z_payload: longblob
             register_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 from starmap import pipeline_utils
                 key['register_viz_payload'] = pipeline_utils.register_viz(Pipeline, key)
+                key['register_viz_z_payload'] = pipeline_utils.register_viz(Pipeline, key, z_max=True)
                 self.insert1(key)
 
         # @schema
@@ -1128,12 +1130,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellExpand
             ---
             segment_viz_payload: longblob
+            segment_viz_z_payload: longblob
             segemtn_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 from starmap import pipeline_utils
                 key['segment_viz_payload'] = pipeline_utils.segment_viz(Pipeline, key)
+                key['segment_viz_z_payload'] = pipeline_utils.segment_viz(Pipeline, key, z_max=True)
                 self.insert1(key)
 
         @schema

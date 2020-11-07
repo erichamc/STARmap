@@ -49,38 +49,40 @@ def stitch_viz(models, key):
     return viewer.get_payload(paths)
 
 
-def register_viz(models, key):
-    paths = register_viz_paths(models, key)
+def register_viz(models, key, z_max=False):
+    paths = register_viz_paths(models, key, z_max)
     return viewer.get_payload(paths)
 
 
-def register_viz_paths(models, key):
+def register_viz_paths(models, key, z_max=False):
+    suffix = 'z_path' if z_max else 'path'
     text = key2text(key)
     paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
     for reg_rnd in reg_rnds:
         rnd = reg_rnd['acquisition_round']
-        rnd_path = io.join(reg_rnd['register_shift_round_viz_path'], str(rnd))
+        rnd_path = io.join(reg_rnd['register_shift_round_viz_' + suffix], str(rnd))
         rnd_text = '%s-R%d' % (text, rnd)
         paths.append((rnd_text, rnd_path))
     return paths
 
 
-def segment_viz(models, key):
-    paths = segment_viz_paths(models, key)
+def segment_viz(models, key, z_max=False):
+    paths = segment_viz_paths(models, key, z_max)
     return viewer.get_payload(paths)
 
 
-def segment_viz_paths(models, key):
+def segment_viz_paths(models, key, z_max=False):
+    suffix = 'z_path' if z_max else 'path'
     text = key2text(key)
     paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
 
     def tbl_paths(params_table, table, name, name2):
         rnd = (params_table & key).fetch1(f'{name}_round_base')
-        reg_path = io.join(reg_rnds[rnd]['register_shift_round_viz_path'], str(rnd))
+        reg_path = io.join(reg_rnds[rnd]['register_shift_round_viz_' + suffix], str(rnd))
         reg_text = text + f'-R{rnd}'
-        seg_path = (table & key).fetch1(f'{name2}_viz_path')
+        seg_path = (table & key).fetch1(f'{name2}_viz_' + suffix)
         seg_path = io.join(seg_path, str(rnd))
         seg_text = text + f'-{name}'
         return [(reg_text, reg_path), (seg_text, seg_path)]
