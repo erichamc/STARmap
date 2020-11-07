@@ -631,8 +631,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
-                # fsspec with gcsfs does not like scalar xarray coords.
+
+                # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
                 shifts_smoothed = shifts_smoothed.expand_dims('round')
+                shifts_smoothed = shifts_smoothed.drop('kind')
+
                 tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
