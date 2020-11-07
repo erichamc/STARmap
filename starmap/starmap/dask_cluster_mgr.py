@@ -97,11 +97,11 @@ class ClusterManager:
         logger.info('Successfully created cluster: %s %s' % (name, cluster.name))
         return cluster
 
-    def scale_down_all_clusters(self):
+    def scale_all_clusters(self, num_workers=0):
         for cluster_data in self.clusters.fetch(as_dict=True):
             cluster = self.gateway.connect(cluster_data['cluster_id'])
-            cluster.scale(0)
-            logger.info('Successfully scaled down cluster: %s %s' % (cluster_data['name'], cluster_data['cluster_id']))
+            cluster.scale(num_workers)
+            logger.info('Successfully scaled cluster: %s %s', cluster_data['name'], cluster_data['cluster_id'])
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
