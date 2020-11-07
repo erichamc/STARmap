@@ -77,13 +77,13 @@ def main(cluster):
         logger.info('Beginning populate loop for cluster %s', cluster)
         start = time.time()
         for table in table_list:
-            logger.info('populating %s', table.table_name)
             if isinstance(table, tuple):
                 table, restrict_fn = table
                 restrict = restrict_fn()
-                logger.info('populating with restrict\n%s', restrict)
+                logger.info('populating %s with restrict\n%s', table.table_name, restrict)
                 error_list = table.populate(restrict, reserve_jobs=True)
             else:
+                logger.info('populating %s', table.table_name)
                 error_list = table.populate(reserve_jobs=True)
 
             if error_list:
