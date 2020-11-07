@@ -18,6 +18,12 @@ def main(cluster):
     # models.Normalize: Cluster.LOCAL,
     # models.NormalizeRound: Cluster.CPU_8_180,
     # models.NormalizeDone: Cluster.LOCAL,
+
+    # The following evaluate to restrictions for the StitchRound table.  Depending
+    # on which algorithm is used, a different dask cluster is used.
+    adjacent = lambda: models.StitchParams() & {'algorithm': 'adjacent'}
+    terastitch = lambda: models.StitchParams() & {'algorithm': 'terastitch'}
+
     table_map = {
         models.Acquisition: Cluster.LOCAL,
         models.AcquisitionRoundMetadata: Cluster.LOCAL,
@@ -27,8 +33,8 @@ def main(cluster):
         models.PreprocessRound: Cluster.GPU_20,
         models.Stitch: Cluster.LOCAL,
         models.StitchRound: {
-            ('algorithm', 'adjacent'): Cluster.IO,
-            ('algorithm', 'terastitch'): Cluster.STITCH,
+            Cluster.IO: adjacent,
+            Cluster.STITCH: terastitch
         },
         models.StitchRoundViz: Cluster.IO,
         models.StitchDone: Cluster.LOCAL,
@@ -53,10 +59,8 @@ def main(cluster):
 
     table_list = []
     for table, value in table_map.items():
-        if isinstance(value, dict):
-            for restrict, restrict_cluster in value.items():
-                if restrict_cluster == cluster:
-                    table_list.append((table, dict([restrict])))
+        if isinstance(value, dict) and cluster in value:
+            table_list.append((table, value[cluster]))
         elif value == cluster:  # value is a cluster enum
             table_list.append(table)
 
@@ -73,9 +77,10 @@ def main(cluster):
         logger.info('Beginning populate loop for cluster %s', cluster)
         start = time.time()
         for table in table_list:
-            restrict = {}
+            restrict = []
             if isinstance(table, tuple):
-                table, restrict = table
+                table, restrict_fn = table
+                restrict = restrict_fn()
             logger.info('populating %s with restrict %s', table.table_name, restrict)
             error_list = table.populate(restrict, reserve_jobs=True)
             if error_list:
