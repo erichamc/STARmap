@@ -134,11 +134,11 @@ daskhub:
           pullPolicy: Always
         scheduler:
           cores:
-            request: 1.8
-            limit: 1.8
+            request: 1
+            limit: 1
           memory:
-            request: 15G
-            limit: 15G
+            request: 10G
+            limit: 10G
           extraPodConfig:
             affinity:
               nodeAffinity:
