@@ -492,6 +492,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # fsspec with gcsfs does not like scalar xarray coords.
                 shifts = shifts.expand_dims('round')
 
+                shifts = shifts.chunk(-1)
+
                 tasks = storage.write_array(shifts, shifts_path, overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -542,6 +544,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     shifts = registration_dots.calculate_shifts(data,
                                                                 chn_base=channel_base,
                                                                 upsample_factor=upsample_factor)
+                    shifts = shifts.chunk(-1)
 
                     tasks = storage.write_array(shifts, shifts_path, overwrite=True)
                     dask.compute(tasks)
@@ -629,12 +632,16 @@ def get_schema_and_models_from_args(prefix, dirs):
                     # Calculate full registration.
                     shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
 
-                smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
+                    # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
+                    shifts = shifts.drop('kind')
+
+                smoothing_chunks = {'channel': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
 
                 # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
                 shifts_smoothed = shifts_smoothed.expand_dims('round')
-                shifts_smoothed = shifts_smoothed.drop('kind')
+
+                shifts_smoothed = shifts_smoothed.chunk(-1)
 
                 tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
                 dask.compute(tasks)

@@ -85,6 +85,7 @@ def apply_shifts(data, shifts, depth, order):
     data = data.chunk({'channel': 1})
     shifts = shifts.chunk({'channel': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
 
+    # The # of channel, z_chunk, y_chunk, and x_chunk chunks should be the same for this blockwise calculation.
     assert tuple(len(c) for c in data.chunks) == tuple(len(c) for c in shifts.chunks[:-1])
 
     depth = (0, ) + tuple(depth)
