@@ -14,7 +14,7 @@ import stringcase
 from bokeh import embed, layouts
 from bokeh import models as bokeh_models
 from bokeh import plotting
-from flask import (Blueprint, Markup, flash, jsonify, redirect, render_template, request, session)
+from flask import abort, Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
@@ -530,23 +530,35 @@ def register_qa(key):
     return render_template('register_qa.html', key=key, path=path, script=script, div=div)
 
 
-@pipeline_bp.route('/register_viz/<string:key>', methods=['GET'])
+@pipeline_bp.route('/register_viz/<string:key>/<string:kind>', methods=['GET'])
 @register_breadcrumb(pipeline_bp, '.pipeline.stitch_viz', 'Registration Viz')
-def register_viz(key):
+def register_viz(key, kind):
+    if kind == '3d':
+        column = 'register_viz_payload'
+    elif kind == 'zmax':
+        column = 'register_viz_z_payload'
+    else:
+        abort(400)
     key = decode(key)
     try:
-        payload = (models.RegisterViz & key).fetch1('register_viz_payload')
+        payload = (models.RegisterViz & key).fetch1(column)
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)
 
 
-@pipeline_bp.route('/segment_viz/<string:key>', methods=['GET'])
+@pipeline_bp.route('/segment_viz/<string:key>/<string:kind>', methods=['GET'])
 @register_breadcrumb(pipeline_bp, '.pipeline.segment_viz', 'Segmentation Viz')
-def segment_viz(key):
+def segment_viz(key, kind):
+    if kind == '3d':
+        column = 'segment_viz_payload'
+    elif kind == 'zmax':
+        column = 'segment_viz_z_payload'
+    else:
+        abort(400)
     key = decode(key)
     try:
-        payload = (models.SegmentViz & key).fetch1('segment_viz_payload')
+        payload = (models.SegmentViz & key).fetch1(column)
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)

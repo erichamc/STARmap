@@ -51,7 +51,7 @@
             <td>Stitch</td>
             <td>
                 {% if has_stitch_viz %}
-                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key) }}" target="_blank">3d</a>
                 {% endif %}
             </td>
         </tr>
@@ -69,7 +69,10 @@
             <td>Register Viz</td>
             <td>
                 {% if has_reg_viz %}
-                <a href="{{ url_for('pipeline.register_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.register_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
+                {% endif %}
+                {% if has_reg_viz %}
+                <a href="{{ url_for('pipeline.register_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
             </td>
         </tr>
@@ -89,7 +92,10 @@
             <td>Segment Viz</td>
             <td>
                 {% if has_seg_viz %}
-                <a href="{{ url_for('pipeline.segment_viz', key=encoded_key) }}" target="_blank">Viz</a>
+                <a href="{{ url_for('pipeline.segment_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
+                {% endif %}
+                {% if has_seg_viz %}
+                <a href="{{ url_for('pipeline.segment_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
             </td>
         </tr>
