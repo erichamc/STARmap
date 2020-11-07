@@ -208,7 +208,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     for rnd in range(num_rounds):
         query = (models.RegisterCalcStainRound & proc & {'acquisition_round': rnd})
         path = query.fetch1('register_calc_stain_round_path')
-        assert_shape(path, (5, 1, 1, 1, 5))
+        assert_shape(path, (1, 5, 1, 1, 1, 5))
 
     models.RegisterCalcComb().populate()
     assert len(models.RegisterCalcComb()) == 1
@@ -223,7 +223,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
         path = query.fetch1('register_full_round_path')
-        assert_shape(path, (5, 1, 1, 1, 3))
+        assert_shape(path, (1, 5, 1, 1, 1, 3))
 
     models.RegisterShift().populate()
     assert len(models.RegisterShift()) == 1
@@ -278,7 +278,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.ConvexHull.populate()
     hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
     df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (83, 1)
+    assert df_hulls.shape == (68, 1)
 
     models.SegmentViz.populate()
     assert len(models.SegmentViz & proc) == 1
@@ -287,11 +287,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (772, 4)
+    assert frame.shape == (652, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (193, 5)
+    assert frame.shape == (163, 5)
 
 
 def assert_shape(path, shape):

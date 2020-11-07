@@ -489,6 +489,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts = xr.concat([shifts for _ in range(num_channels)], dim='channel')
                 shifts['channel'] = range(num_channels)
 
+                # fsspec with gcsfs does not like scalar xarray coords.
+                shifts = shifts.expand_dims('round')
+
                 tasks = storage.write_array(shifts, shifts_path, overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -605,6 +608,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # Get the stain-based shift for the stain channels
                 path_stain = (Pipeline.RegisterCalcStainRound & key).fetch1('register_calc_stain_round_path')
                 shifts = storage.read_array(path_stain).sel(shift=range(3))
+                shifts = shifts.squeeze('round')
 
                 if kind == 'combinatorial':
                     path_comb = (Pipeline.RegisterCalcComb & key).fetch1('register_calc_comb_path')
@@ -620,12 +624,15 @@ def get_schema_and_models_from_args(prefix, dirs):
                     paths_comb_base = query_comb_base.fetch('register_calc_stain_round_path',
                                                             order_by='acquisition_round')
                     shifts_comb_base = storage.read_array(paths_comb_base[0]).sel(shift=range(3))
+                    shifts_comb_base = shifts_comb_base.squeeze('round')
 
                     # Calculate full registration.
                     shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
 
                 smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
+                # fsspec with gcsfs does not like scalar xarray coords.
+                shifts_smoothed = shifts_smoothed.expand_dims('round')
                 tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -700,6 +707,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 shifts_path = (Pipeline.RegisterFullRound & key).fetch1('register_full_round_path')
                 shifts = storage.read_array(shifts_path)
+                shifts = shifts.squeeze('round')
                 shifts = shifts.sel(shift=[0, 1, 2])  # z,y,x shifts (ignore error and diffphase values)
 
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
