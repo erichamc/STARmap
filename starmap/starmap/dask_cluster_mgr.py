@@ -1,5 +1,6 @@
 """Module to create an manage dask clusers."""
 import logging
+import os
 import time
 
 import dask_gateway
@@ -49,11 +50,18 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
 
 
 class ClusterManager:
-    def __init__(self, models=None):
+    def __init__(self, models=None, as_worker=False):
         if models is None:
             models = pipeline.get_models()
         self.clusters = models.DaskClusters
-        self.gateway = dask_gateway.Gateway()
+
+        auth = None
+        if as_worker:
+            logger.info('Attempting to start gateway using worker credentials')
+            api_token = os.environ.get('WORKER_TOKEN')
+            auth = dask_gateway.JupyterHubAuth(api_token=api_token)
+
+        self.gateway = dask_gateway.Gateway(auth=auth)
 
     def list_clusters(self):
         return [(c['name'], c['cluster_id']) for c in self.clusters.fetch(as_dict=True)]
