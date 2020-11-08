@@ -100,11 +100,11 @@ def setup_test_pipeline_spec(models):
         dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
              register_calc_stain_round_base=0,
              register_calc_stain_base='DAPI',
-             register_calc_stain_upsample_factor=1))
+             register_calc_stain_upsample_factor=2))
     models.RegisterCalcCombParams.insert1(
         dict(register_calc_comb_params_name='comb-c0-up1',
              register_calc_comb_channel_base=1,
-             register_calc_comb_upsample_factor=1))
+             register_calc_comb_upsample_factor=2))
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None))
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 30, 30),

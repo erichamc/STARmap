@@ -99,11 +99,11 @@ def insert_pipeline_spec(models, skip_duplicates=False):
     models.RegisterCalcStainParams.insert1(dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
                                                 register_calc_stain_round_base=0,
                                                 register_calc_stain_base='DAPI',
-                                                register_calc_stain_upsample_factor=1),
+                                                register_calc_stain_upsample_factor=2),
                                            skip_duplicates=skip_duplicates)
     models.RegisterCalcCombParams.insert1(dict(register_calc_comb_params_name='comb-c0-up1',
                                                register_calc_comb_channel_base=1,
-                                               register_calc_comb_upsample_factor=1),
+                                               register_calc_comb_upsample_factor=2),
                                           skip_duplicates=skip_duplicates)
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None),
                                       skip_duplicates=skip_duplicates)
