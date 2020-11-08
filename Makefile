@@ -1,5 +1,5 @@
 # Helpful targets for common chores.
-TAG=v0.0.1
+TAG=0.0.1
 
 build: build_starmap
 
