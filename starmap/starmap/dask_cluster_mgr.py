@@ -1,4 +1,5 @@
 """Module to create an manage dask clusers."""
+import hashlib
 import logging
 import os
 import time
@@ -46,7 +47,7 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
             break
         time.sleep(iter_time_sec)
         num_iters -= 1
-    logger.info('Cluster status at allotted wait time: %s of desired %s' % (current_workers, min_workers))
+    logger.info('Cluster status at allotted wait time: %s of desired %s', current_workers, min_workers)
 
 
 class ClusterManager:
@@ -63,8 +64,19 @@ class ClusterManager:
 
         self.gateway = dask_gateway.Gateway(auth=auth)
 
+        # The api_token is associated with a set of clusters.  A cluster created with
+        # an api_token can only be accessed using that api_token.  The hash of the
+        # token is used in database insert/fetch, as the database is readable to
+        # all users.
+        api_token = self.gateway.auth.api_token
+        hash_object = hashlib.md5(api_token.encode('utf-8'))
+
+        # Using the hash of the token ensures users tokens do not leak to others
+        # via inspection of the database table.
+        self.api_token_hash = hash_object.hexdigest()
+
     def query(self):
-        return self.clusters & {'api_token': self.gateway.auth.api_token}
+        return self.clusters & {'api_token_hash': self.api_token_hash}
 
     def list_clusters(self):
         return [(c['name'], c['cluster_id']) for c in self.query().fetch(as_dict=True)]
@@ -93,7 +105,7 @@ class ClusterManager:
     def create_cluster(self, name):
         cluster = create_cluster(name)
         try:
-            self.clusters.insert1(dict(name=name, cluster_id=cluster.name, api_token=self.gateway.auth.api_token))
+            self.clusters.insert1(dict(name=name, cluster_id=cluster.name, api_token_hash=self.api_token_hash))
         except dj.DataJointError:
             cluster.shutdown()
 
