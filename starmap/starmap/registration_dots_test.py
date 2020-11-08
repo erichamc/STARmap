@@ -1,6 +1,7 @@
 """Tests for registration.py"""
 import pytest
 
+import dask
 import dask.array as da
 import numpy as np
 from scipy import ndimage
@@ -69,7 +70,8 @@ def test_calculate_shifts(vol):
         expected_chn = np.expand_dims(expected_chn, axis=2)  # z_chunk
 
         expected_chn = xr.DataArray(expected_chn, dims=dims, coords=coords)
-        xr.testing.assert_allclose(actual, expected_chn)
+        with dask.config.set(scheduler='synchronous'):
+            xr.testing.assert_allclose(actual, expected_chn)
 
 
 @pytest.mark.smoke
@@ -81,7 +83,7 @@ def test_calculate_shifts_chunk(vol):
     ]
 
     for chn_idx in range(vol.shape[1]):
-        shifts = registration_dots.calculate_shifts_chunk(vol, chn_idx, upsample_factor=1)
+        shifts = registration_dots.calculate_shifts_chunk(vol, chn_idx, upsample_factor=1, order=3)
         actual = shifts[..., 2, :3]  # Test only total shift (kind=2) and zyx coords (shift=[0,1,2])
         expected_chn = np.array(expected[chn_idx], np.float32)
         expected_chn = expected_chn.reshape((2, 2, 1, 1, 1, 3))

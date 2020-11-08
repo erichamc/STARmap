@@ -41,7 +41,7 @@ def main(cluster):
         models.StitchViz: Cluster.LOCAL,
         models.RegisterCalcStain: Cluster.LOCAL,
         models.RegisterCalcStainRound: Cluster.GPU_20,
-        models.RegisterCalcComb: Cluster.CPU_8_180,
+        models.RegisterCalcComb: Cluster.GPU_20,
         models.RegisterFull: Cluster.LOCAL,
         models.RegisterFullRound: Cluster.LOCAL,
         models.RegisterShift: Cluster.LOCAL,

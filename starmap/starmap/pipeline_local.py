@@ -37,7 +37,7 @@ def run_pipeline(models):
     # Do registration of each chunk sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.RegisterCalcStainRound().populate(reserve_jobs=True)
-    models.RegisterCalcComb().populate(reserve_jobs=True)
+        models.RegisterCalcComb().populate(reserve_jobs=True)
 
     models.RegisterFull().populate(reserve_jobs=True)
     models.RegisterFullRound().populate(reserve_jobs=True)
