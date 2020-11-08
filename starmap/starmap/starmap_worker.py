@@ -28,7 +28,7 @@ def main(cluster):
         models.Acquisition: Cluster.LOCAL,
         models.AcquisitionRoundMetadata: Cluster.LOCAL,
         models.TiffStack: Cluster.LOCAL,
-        models.TiffStackRound: Cluster.IO,
+        models.TiffStackRound: Cluster.GPU_20,
         models.Preprocess: Cluster.LOCAL,
         models.PreprocessRound: Cluster.GPU_20,
         models.Stitch: Cluster.LOCAL,
