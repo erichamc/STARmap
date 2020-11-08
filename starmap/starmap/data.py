@@ -1,0 +1,70 @@
+"""Simple API for common data access operations."""
+import datajoint as dj
+
+from starmap import storage
+
+
+class DataApi:
+    """Methods for accessing StarMap Data for a given processing run."""
+    def __init__(self, models, acquisition_name, spec_name):
+        """Construct an api object for a processing run with a database.
+
+        A processing run consists of a particular acquisition paired with a pipeline specification.
+
+        Parameters
+        ----------
+        models: object with DataJoint stage models as attributes (often a pipeline.Pipeline)
+            References to database tables contain pipeline metadata
+        acquisition_name: str
+            Name of the acquisition to request data for
+        spec_name: str
+            Name of pipeline specification to request data for.
+        """
+        self.models = models
+        self.key = {'acquisition_name': acquisition_name, 'specification_params_name': spec_name}
+
+    def stitched_data(self, rounds=None):
+        """Returns stitched, but unaligned data.
+
+        Parameters
+        ----------
+        rounds: optional list of int
+            Restrict the returned data to a subset of rounds
+
+        Returns
+        -------
+        data: xarray.DataArray with shape (rounds, channels, z, y, x)
+            Data with each round stitched, but not aligned.
+        """
+        query = (self.models.StitchRound & self.key)
+        if rounds is not None:
+            query &= dj.AndList([{'acquisition_round': r} for r in rounds])
+        paths = query.fetch('stitch_round_path', order_by='acquisition_round')
+        return storage.read_rounds(paths)
+
+    def registered_data(self, rounds=None, kind='3d'):
+        """Returns aligned data as a lazy xarray.DataArray with shape (rounds, channels, z, y, x).
+
+        Parameters
+        ----------
+        rounds: optional list of int
+            Restrict the returned data to a subset of rounds
+        kind: str
+            Kind of data to return.  Use 'zmax' to return a maximum intensity projection along the z-axis
+
+        Returns
+        -------
+        data: xarray.DataArray with shape (rounds, channels, z, y, x) with len(z) = 1
+            Data registered across all rounds.
+        """
+        query = (self.models.RegisterShiftRound & self.key)
+        if rounds is not None:
+            query &= dj.AndList([{'acquisition_round': r} for r in rounds])
+
+        kind_map = {'3d': 'register_shift_round_path', 'zmax': 'register_shift_round_z_path'}
+        if kind not in kind_map:
+            raise ValueError('Unrecognized value of kind: %s.  Expected in: %s' % (kind, kind_map.keys()))
+
+        column = kind_map[kind]
+        paths = query.fetch(column, order_by='acquisition_round')
+        return storage.read_rounds(paths)
