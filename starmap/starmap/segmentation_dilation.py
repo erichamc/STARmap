@@ -26,15 +26,11 @@ def segment_dilation(nucleus_labels, footprint, iterations=1):
     """
     labels = da.asarray(nucleus_labels)
     depth = tuple(iterations * (np.array(footprint.shape) // 2))
-
-    orig_chunks = labels.chunks
-    labels = utils.da_rechunk_for_depth(labels, depth)
     segments = labels.map_overlap(constant_dilation_chunk,
                                   footprint=footprint,
                                   iterations=iterations,
                                   depth=depth,
                                   dtype=labels.dtype)
-    segments = segments.rechunk(orig_chunks)
 
     if isinstance(nucleus_labels, xr.DataArray):
         segments = xr.DataArray(segments,

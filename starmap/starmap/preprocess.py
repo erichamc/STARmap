@@ -84,8 +84,28 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     logger.info('preprocessing depth is set to %s', depth)
 
     data_da = data.data
-    orig_chunks = data_da.chunks
-    data_da = utils.da_rechunk_for_depth(data_da, depth)
+
+    # Hardcoding to chunks of size 256.
+    # TODO: get more intelligent about how big our chunking should be.
+    # With ~300 z-slices and a PSF 32x96x96 with multiplier of 1.3 (depth=124), xy chunking of 256
+    # takes up 12GB on GPU.
+    desired_chunk = 256
+
+    # data_da = data_da.rechunk({3: desired_chunk, 4: desired_chunk}, balance=True)
+    # TODO: Use rechunking on previous line and get rid of the monstrosity below.
+    # https://github.com/dask/dask/pull/6708).
+    # Start of rechunking monstrosity.
+    def new_chunk(size, desired_chunk):
+        extra = size % desired_chunk
+        if extra == 0:
+            return desired_chunk
+        num = 1 + size // desired_chunk
+        return int(np.ceil(size / num))
+
+    desired_chunk = 256
+    chunks = {dim: new_chunk(data_da.shape[dim], desired_chunk) for dim in [3, 4]}
+    data_da = data_da.rechunk(chunks, balance=True)
+    # End of rechunking monstrosity.
 
     result = utils.map_overlap_multi(func=preprocess_chunk,
                                      arr=data_da,
@@ -97,8 +117,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
                                      tophat_selem=tophat_selem,
                                      filter_sigma=filter_sigma,
                                      bg_subtract=bg_subtract)
-    result = result.rechunk(orig_chunks)
-    return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract):

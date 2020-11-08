@@ -30,7 +30,6 @@ def find_hulls(segments, depth):
         array of n-d points in the `convex_hull` column.
     """
     segments = da.asarray(segments)
-    segments = utils.da_rechunk_for_depth(segments, depth)
     overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
     chunks = overlapping.to_delayed().ravel()
 

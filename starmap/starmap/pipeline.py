@@ -134,6 +134,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             tiff_stack_params_name: varchar(30)
             ---
             scales_xy = NULL : blob
+            tiff_stack_fovs = NULL : blob
             """
 
         @schema
@@ -178,10 +179,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
-                scales_xy = (Pipeline.TiffStackParams & key).fetch1('scales_xy')
+                scales_xy, tiff_stack_fovs = (Pipeline.TiffStackParams & key).fetch1('scales_xy', 'tiff_stack_fovs')
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
-                tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy)
+                tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy, fovs=tiff_stack_fovs)
                 dask.compute(tasks)
                 key['tiff_stack_round_path'] = path
                 self.insert1(key)

@@ -28,13 +28,6 @@ def test_find_hulls_2d(do_dask):
 
 
 @pytest.mark.smoke
-def test_find_hulls_depth_bigger_than_chunk():
-    # This used to raise a ValueError in da.overlap until da_recunk_for_depth was used.
-    segments = da.zeros(10, np.int64, chunks=(8, 2))
-    convex_hull.find_hulls(segments, (3, 3))
-
-
-@pytest.mark.smoke
 @pytest.mark.parametrize('do_dask', [True, False])
 def test_find_hulls_2d_multi(do_dask):
     segments = np.zeros((20, 20), dtype=np.int64)

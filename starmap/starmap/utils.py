@@ -11,63 +11,6 @@ def max_z(arr):
     return arr_max.chunk({'channel': -1, 'x': 1024, 'y': 1024})
 
 
-def rechunk_for_depth(data, depth):
-    """Rechunk so that smallest chunk is greater than depth."""
-    diff = set(depth.keys()) - set(data.dims)
-    if diff:
-        raise ValueError('Depth has keys not in dataset: %s' % str(diff))
-
-    chunks_final = {}
-    for dim, chunks_dim in zip(data.dims, data.chunks):
-        if dim in depth:
-            depth_dim = depth[dim]
-            chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
-    return data.chunk(chunks_final)
-
-
-def da_rechunk_for_depth(data, depth):
-    """Rechunk so that smallest chunk is greater than depth."""
-    depth = da.overlap.coerce_depth(data.ndim, depth)
-    chunks_final = {}
-    for dim, chunks_dim in enumerate(data.chunks):
-        if dim in depth:
-            depth_dim = depth[dim]
-            chunks_final[dim] = _rechunk_for_depth(chunks_dim, depth_dim)
-    return data.rechunk(chunks_final)
-
-
-def _rechunk_for_depth(chunks, depth):
-    if len(chunks) == 1:
-        return chunks
-    if chunks[-1] >= depth:
-        return chunks
-
-    total = sum(chunks)
-    num_chunks = len(chunks)
-
-    excess = total - depth * num_chunks
-    if excess < 0:
-        raise ValueError('Number of chunks inadequate.  Total=%d, depth=%d, num_chunks=%d' % (total, depth, num_chunks))
-
-    diff = chunks[0] - depth
-    num_full_chunks = excess // diff
-
-    leftover = excess - num_full_chunks * diff
-
-    chunks_new = (chunks[0], ) * num_full_chunks
-    if leftover:
-        chunks_new += (depth + leftover, )
-        chunks_new += (depth, ) * (num_chunks - num_full_chunks - 1)
-    else:
-        chunks_new += (depth, ) * (num_chunks - num_full_chunks)
-
-    # Put some basic checks in place
-    assert sum(chunks_new) == total
-    assert (np.array(chunks_new) >= depth).all()
-
-    return chunks_new
-
-
 # Adapted from dask.array.map_overlap
 def map_overlap_multi(func, arr, aux, depth, boundary=None, trim=True, **kwargs):
     """Variation on map_overlap that maps both the data array and the aux data, with overlaps in the data array."""

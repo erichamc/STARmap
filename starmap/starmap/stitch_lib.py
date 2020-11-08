@@ -46,7 +46,7 @@ def stitch_adjacent_round(tiff_path,
     arr.attrs['processing'] = [{
         'name': 'stitch',
         'algorithm': 'adjacent',
-        'layout': layout.tolist() if layout is not None else None,
+        'layout': layout,
         'trim': trim,
     }]
     return storage.write_array(arr, processed_path, overwrite=overwrite)

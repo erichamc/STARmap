@@ -56,8 +56,6 @@ def preprocess_file(in_file, out_file, psf_arr, channel, deconv_depth_psf_multip
     tiff_arr = xr.DataArray(tiff_data[None, None],
                             dims=['round', 'channel', 'z', 'y', 'x'],
                             coords={'channel': [channel]})
-    # With ~300 z-slices and a PSF 32x96x96 with multiplier of 1.3 (depth=124), this takes up 12GB on GPU.
-    tiff_arr = tiff_arr.chunk({'y': 256, 'x': 256})
 
     deconv_arr = preprocess.preprocess(tiff_arr,
                                        psf_arr,

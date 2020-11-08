@@ -62,7 +62,7 @@ def extract_layout(round_prefix):
     data = io.fopen(round_prefix + '.xml', 'r').read()
     matrix = terastitcher_xml.extract_layout(data)
     matrix = np.flip(matrix)  # Microscope writes out matrix flipped, so we need to correct it.
-    return np.expand_dims(matrix, 0)  # Add z-axis
+    return np.expand_dims(matrix, 0).tolist()  # Add z-axis
 
 
 def extract_spacing(round_prefix):
@@ -145,7 +145,7 @@ def read_round_by_fov(layout, read_fn):
     return xr.concat(data_depths, dim='z')
 
 
-def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
+def ims2tiff(round_prefix, metadata, directory, scales_xy=None, fovs=None):
     """Convert a round of IMS files to a TIFF stack, with optional XY rescaling.
 
     Returns
@@ -162,6 +162,8 @@ def ims2tiff(round_prefix, metadata, directory, scales_xy=None):
                 fov_str = str(fov).zfill(metadata.fov_len)
                 basename = f'F{fov_str}.tif'
                 mapping[fov] = basename
+                if fovs is not None and fov not in fovs:
+                    continue
                 hdf5_fname = round_prefix + f'_F{fov_str}.ims'
                 for channel in range(metadata.num_channels):
                     scale_xy = None

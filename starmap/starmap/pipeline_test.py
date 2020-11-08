@@ -94,9 +94,8 @@ def setup_test_pipeline_spec(models):
              preprocess_depth_psf_multiplier=1,
              preprocess_deconv_iters=15,
              preprocess_bg_subtract=100))
-    layout = np.array([[[0]]])
     models.StitchParams.insert1(
-        dict(stitch_params_name='test-fov1', algorithm='adjacent', layout=layout, chunks=(128, 512, 512)))
+        dict(stitch_params_name='test-fov1', algorithm='adjacent', layout=[[[0]]], chunks=CHUNKS))
     models.RegisterCalcStainParams.insert1(
         dict(register_calc_stain_params_name='stain-r0-DAPI-up1',
              register_calc_stain_round_base=0,
@@ -257,11 +256,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (528, 5)
+    assert frame.shape == (531, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (12672, 3)
+    assert frame.shape == (12744, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -278,7 +277,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.ConvexHull.populate()
     hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
     df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (68, 1)
+    assert df_hulls.shape == (83, 1)
 
     models.SegmentViz.populate()
     assert len(models.SegmentViz & proc) == 1
@@ -287,11 +286,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (652, 4)
+    assert frame.shape == (772, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (163, 5)
+    assert frame.shape == (193, 5)
 
 
 def assert_shape(path, shape):

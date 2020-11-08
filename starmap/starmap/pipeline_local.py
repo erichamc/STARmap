@@ -2,7 +2,6 @@
 import logging
 
 import dask
-import numpy as np
 
 from starmap import pipeline
 
@@ -11,8 +10,12 @@ def main():
     logging.basicConfig(level=logging.INFO)
     skip_duplicates = True
     models = pipeline.get_models()
-    spec_key = insert_pipeline_spec(models, skip_duplicates=skip_duplicates)
+    # Initial setup of the pipeline requires:
+    # - details about the acquisition (location, filenames, done files)
+    # - specification of pipeline parameters
+    # - processings which indicates which (acquisition, specification) pairs should be processed
     acq_key = insert_acquisition(models, skip_duplicates=skip_duplicates)
+    spec_key = insert_pipeline_spec(models, skip_duplicates=skip_duplicates)
     models.Processing.insert1({**acq_key, **spec_key}, skip_duplicates=skip_duplicates)
     run_pipeline(models)
 
@@ -31,7 +34,9 @@ def run_pipeline(models):
     models.StitchDone().populate(reserve_jobs=True)
 
     models.RegisterCalcStain().populate(reserve_jobs=True)
-    models.RegisterCalcStainRound().populate(reserve_jobs=True)
+    # Do registration of each chunk sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.RegisterCalcStainRound().populate(reserve_jobs=True)
     models.RegisterCalcComb().populate(reserve_jobs=True)
 
     models.RegisterFull().populate(reserve_jobs=True)
@@ -72,10 +77,13 @@ def insert_acquisition(models, skip_duplicates=False):
 
 def insert_pipeline_spec(models, skip_duplicates=False):
     psf_dirname = '/media/hdd0/starmap/data/psf/config4.ijm'
-    layout = np.array([[[27]]])
+    fov = 27
+
     scales_xy = {0: 1.01052, 1: 1.00200, 2: 1.00882, 3: 1.00000, 4: 1.00331}
 
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected-v1', scales_xy=scales_xy),
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected-v1',
+                                          scales_xy=scales_xy,
+                                          tiff_stack_fovs={fov}),
                                      skip_duplicates=skip_duplicates)
     models.PreprocessParams.insert1(dict(preprocess_params_name='deconv',
                                          preprocess_psf_dirname=psf_dirname,
@@ -85,7 +93,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                     skip_duplicates=skip_duplicates)
     models.StitchParams.insert1(dict(stitch_params_name='test-fov1',
                                      algorithm='adjacent',
-                                     layout=layout,
+                                     layout=[[[fov]]],
                                      chunks=(128, 512, 512)),
                                 skip_duplicates=skip_duplicates)
     models.RegisterCalcStainParams.insert1(dict(register_calc_stain_params_name='stain-r0-DAPI-up1',

@@ -13,7 +13,7 @@ from starmap import storage
 
 DEBUG = False
 STAINS = {'encoding': ['stain%i' % s for s in range(2)]}
-LAYOUT = np.array([[[0, 7], [1, 6]]])
+LAYOUT = [[[0, 7], [1, 6]]]
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
 TESTDATA_BIG = TESTDIR / 'testdata.big' / 'stitch_lib_test'
