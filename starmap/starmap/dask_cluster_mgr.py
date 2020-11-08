@@ -118,6 +118,15 @@ class ClusterManager:
             cluster.scale(num_workers)
             logger.info('Successfully scaled cluster: %s %s', cluster_data['name'], cluster_data['cluster_id'])
 
+    def adapt_all_clusters(self):
+        for cluster_data in self.query().fetch(as_dict=True):
+            name = cluster_data['name']
+            cid = cluster_data['cluster_id']
+            max_workers = dask_clusters.CLUSTER_MAX[name]
+            cluster = self.gateway.connect(cid)
+            cluster.adapt(1, max_workers)
+            logger.info('Successfully adapted cluster: %s %s, 1 -> %d', name, cid, max_workers)
+
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
         cluster.shutdown()
