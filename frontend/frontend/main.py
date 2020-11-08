@@ -4,12 +4,12 @@ import urllib.parse
 
 import numpy as np
 import stringcase
-from flask import abort, Flask, redirect, request, session, url_for
+from flask import Flask, abort, redirect, request, session, url_for
 from flask_breadcrumbs import Breadcrumbs
-from flask_dance.contrib.github import make_github_blueprint, github
+from flask_dance.contrib.github import github, make_github_blueprint
 from flask_moment import Moment
 
-from pipeline import pipeline_bp
+from frontend.pipeline import pipeline_bp
 
 # For testing locally without https
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'

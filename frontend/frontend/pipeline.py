@@ -19,8 +19,8 @@ from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
 
-import forms
-import frontend_io
+from frontend import forms
+from frontend import frontend_io
 
 
 class PipelineError(Exception):

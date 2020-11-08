@@ -10,23 +10,10 @@ pytest-env = "*"
 rope = "*"
 yapf = "*"
 python-dotenv = "*"
+versioneer = "*"
 
 [packages]
-bokeh = "*"
-datajoint = ">=0.12"
-flask = "*"
-flask-breadcrumbs = "*"
-flask-dance = "*"
-flask-moment = "*"
-flask-wtf = "*"
-gcsfs = "*"
-holoviews = "*"
-numpy = "*"
-stringcase = "*"
-wtforms = "*"
-xarray = "*"
-zarr = "*"
-dask = {extras = ["array", "dataframe"], version = ">=2.30.0"}
+starmap-frontend = {editable = true,path = "."}
 
 [requires]
 python_version = "3.8"

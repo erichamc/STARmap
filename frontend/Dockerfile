@@ -25,9 +25,10 @@ ENV UWSGI_PROCESSES 1
 RUN python3.7 -m pip install --upgrade pip pipenv setuptools
 
 # Install python dependencies
-COPY Pipfile Pipfile.lock /deps/
-WORKDIR /deps
-RUN pipenv --python 3.7 install --deploy --system
+COPY requirements.txt /frontend/requirements.txt
+ENV PIP_NO_CACHE_DIR=1
+RUN pip install --requirement /frontend/requirements.txt
+
 WORKDIR /app
 
 # Tweaks we need in the nginx configuration.
