@@ -5,10 +5,12 @@ Earlier versions of these packages can be used.
 """
 
 import setuptools
+import versioneer
 
 setuptools.setup(
     name='starmap',
-    version='0.0.1',
+    version=versioneer.get_version(),
+    cmdclass=versioneer.get_cmdclass(),
     author='Chris Roat',
     author_email='croat@stanford.edu',
     description='STARmap processing pipeline',

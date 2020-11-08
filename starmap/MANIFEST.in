@@ -1,0 +1,2 @@
+include versioneer.py
+include starmap/_version.py
