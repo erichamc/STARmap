@@ -166,7 +166,7 @@ def job_list():
     jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp')
     for j in jobs:
         host = j['host']
-        match = re.match(r'^worker-(?P<name>.*)-\w{10}-\w{5}$', host)
+        match = re.match(r'^worker-(?P<name>.*)-\w+-\w+$', host)
         if match:
             name = match.group('name')
             j['cluster_name'] = name
