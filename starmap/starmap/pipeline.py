@@ -58,6 +58,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             name: varchar(32)
             ---
+            api_token: varchar(64)
             cluster_id: char(64)
             ts = CURRENT_TIMESTAMP : timestamp
             """
