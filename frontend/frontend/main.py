@@ -9,7 +9,7 @@ from flask_breadcrumbs import Breadcrumbs
 from flask_dance.contrib.github import github, make_github_blueprint
 from flask_moment import Moment
 
-from frontend.pipeline import pipeline_bp
+from pipeline import pipeline_bp
 
 # For testing locally without https
 os.environ['OAUTHLIB_INSECURE_TRANSPORT'] = '1'

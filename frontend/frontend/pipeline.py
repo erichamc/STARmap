@@ -19,8 +19,8 @@ from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
 
-from frontend import forms
-from frontend import frontend_io
+import forms
+import frontend_io
 
 
 class PipelineError(Exception):
@@ -486,10 +486,12 @@ def register_qa(key):
 
     script, div = None, None
     if path:
-        data = frontend_io.read_array(path).chunk(-1).compute().data
+        data = frontend_io.read_array(path)
         data = data.squeeze('round')
         assert len(data['z_chunk']) == 1
         assert len(data['shift']) == 3
+
+        data = data.chunk(-1).compute()
         plots = []
         x_range, y_range = None, None
 
