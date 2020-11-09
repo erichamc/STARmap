@@ -487,21 +487,22 @@ def register_qa(key):
     script, div = None, None
     if path:
         data = frontend_io.read_array(path).chunk(-1).compute().data
-        assert data.shape[1] == 1
-        assert data.shape[4] == 3
+        data = data.squeeze('round')
+        assert len(data['z_chunk']) == 1
+        assert len(data['shift']) == 3
         plots = []
         x_range, y_range = None, None
 
-        for chn in range(data.shape[0]):
+        for data_chn in data:
+            chn = data_chn['channel'].item()
             plots_chn = []
             for idx, dim in enumerate(['z', 'y', 'x']):
-                data_dim = np.flipud(data[chn, 0, :, :, idx])
-
+                data_dim = np.flipud(data_chn.sel(z_chunk=0, shift=idx))
                 plot = plotting.figure(title=f'Channel {chn} {dim}-shifts',
                                        tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'),
                                                  ('value', '@image{0.1}')],
                                        active_scroll='wheel_zoom',
-                                       plot_width=300,
+                                       plot_width=350,
                                        plot_height=300,
                                        x_range=x_range,
                                        y_range=y_range)
