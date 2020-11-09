@@ -1,56 +1,84 @@
 """Module for calling dots using an analysis dataframe."""
 
-import pandas as pd
+import struct
+
+from starmap import io
 
 
-def call(df_analysis, barcode_to_gene, pct=False):
-    """Add columns to dataframe with called channels and genes for dots.
+def call(df_signal, barcode2gene):
+    df_signal['signal_pct'] = df_signal.groupby(['round', 'channel'])['signal'].rank(pct=True)
 
-    Args:
-      df_analysis: Dataframe with R{round}_C{channel}_signal columns for each round x channel.
-      barcode_to_gene: dictionary from channel barcode (e.g. '045123') to gene name.
-      pct: If true, do percentile normalization on a signal column before using it.
+    df_reset = df_signal.reset_index()
+    df_maxes = df_reset.groupby(['feature', 'round'])['signal_pct'].idxmax()
+    df_maxes = df_reset.loc[df_maxes]
+
+    def mkbarcode(x):
+        x = x.sort_values(['round'])
+        chns = [str(v) for v in x['channel']]
+        return ''.join(chns)
+
+    df_barcodes = df_maxes.groupby(['feature']).apply(mkbarcode).to_frame(name='barcode')
+    df_barcodes['gene'] = df_barcodes['barcode'].map(barcode2gene)
+
+
+def create_annotations(df_coords, dirname):
+    """Create annotations for neuroglancer."""
+    resolution_xyz = df_coords.attrs['resolution'][::-1]
+    shape_xyz = df_coords.attrs['shape'][::-1]
+
+    res_str = '_'.join(str(r) for r in resolution_xyz)
+    res_dir = io.join(dirname, res_str)
+    io.makedirs(dirname, exist_ok=True)
+
+    with io.fopen(io.join(dirname, 'info'), mode='w') as info_file:
+        info = annotation_info(shape_xyz, resolution_xyz)
+        info_file.write(info)
+
+    with io.fopen(io.join(res_dir, '0_0_0'), mode='w') as data_file:
+        write_coords(df_coords, data_file)
+
+
+# https://github.com/google/neuroglancer/issues/227#issuecomment-651919531
+def write_coords(df_coords, outfile):
+    total_count = df_coords.shape[0]
+
+    coords_xyz = df_coords[['x', 'y', 'z']].to_numpy()
+
+    buffer = struct.pack('<Q', total_count)
+    for (xcoord, ycoord, zcoord) in coords_xyz:
+        pt_buffer = struct.pack('<3f', xcoord, ycoord, zcoord)
+        buffer += pt_buffer
+
+    # write the ids at the end of the buffer as increasing integers
+    ids = df_coords.index.to_list()
+    id_buf = struct.pack('<%sQ' % total_count, *ids)
+    buffer += id_buf
+    outfile.write(buffer)
+
+
+# https://github.com/google/neuroglancer/issues/227#issuecomment-651316216
+def annotation_info(shape, resolution):
+    return f"""
+        "@type" : "neuroglancer_annotations_v1",
+        "annotation_type" : "POINT",
+        "by_id" : {
+            "key" : "by_id"
+        },
+        "dimensions" : {
+            "x" : [ {resolution[2]}, "nm" ],
+            "y" : [ {resolution[1]}, "nm" ],
+            "z" : [ {resolution[0]}, "nm" ]
+        },
+        "lower_bound" : [ 0, 0, 0 ],
+        "properties" : [],
+        "relationships" : [],
+        "spatial" : [
+            {
+                "chunk_size" : [ {shape[2]}, {shape[1]}, {shape[0]} ],
+                "grid_shape" : [ 1, 1, 1 ],
+                "key" : "spatial0",
+                "limit" : 10000
+            }
+        ],
+        "upper_bound" : [ {shape[2]}, {shape[1]}, {shape[0]} ]
     """
-    suffix = ''
-
-    if pct:
-        cols_signal = []
-        cols_pct = []
-        for rnd in range(6):
-            for chn in range(4):
-                cols_signal.append(f'R{rnd}_C{chn}_signal')
-                cols_pct.append(f'R{rnd}_C{chn}_signal_pct')
-        df_analysis[cols_pct] = df_analysis[cols_signal].rank(pct=True)
-        suffix = '_pct'
-
-    def round_max(row):
-        """Calculate the channel with maximum signal for each round, and lookup the corresponding barcode."""
-        chns = []
-        for rnd in range(6):
-            max_chn = max_val = None
-            for chn in range(4):
-                val = row[f'R{rnd}_C{chn}_signal{suffix}']
-                if max_chn is None or val > max_val:
-                    max_chn, max_val = chn, val
-            chns.append(max_chn)
-        barcode = ''.join(str(c) for c in chns)
-        gene = barcode_to_gene.get(barcode, 'NA')
-        return pd.Series([barcode, gene])
-
-    df_analysis[['chns', 'gene']] = df_analysis.apply(round_max, axis=1)
-    return df_analysis
-
-
-def create_annotations(df_analysis, annotations_limit=50):
-    """Create annotations for the viewer from a sampling of dots with invalid and valid barcodes."""
-    valid = df_analysis.gene != 'NA'
-    annotations = {}
-    for name, color in [('valid', '#FFB6C1'), ('invalid', '#FFFFFF')]:
-        if name == 'valid':
-            df_layer = df_analysis[valid]
-        else:
-            df_layer = df_analysis[~valid]
-        df_layer = df_layer.sample(annotations_limit)
-        points = {str(i): (row.z, row.y, row.x) for i, row in enumerate(df_layer.itertuples())}
-        annotations[name] = {'color': color, 'points': points}
-    return annotations
