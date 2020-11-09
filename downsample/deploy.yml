@@ -67,7 +67,7 @@ spec:
           secret:
             secretName: backend-secrets
         - name: tmp
-          emptyDir: { medium: "Memory" }
+          emptyDir: {medium: "Memory"}
         - name: dshm
           emptyDir:
             medium: Memory
@@ -120,7 +120,7 @@ spec:
       dnsPolicy: Default
       containers:
         - name: viewer
-          image: gcr.io/starmap-251322/starmap_viewer:v0.0.1
+          image: gcr.io/starmap-251322/starmap_viewer:0.0.1
           imagePullPolicy: Always
           ports:
             - name: http

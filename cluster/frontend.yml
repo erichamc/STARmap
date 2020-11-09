@@ -19,7 +19,7 @@ spec:
             secretName: frontend-secrets
       containers:
         - name: frontend
-          image: gcr.io/starmap-251322/starmap_frontend:v0.0.1
+          image: gcr.io/starmap-251322/starmap_frontend:0.0.1
           volumeMounts:
             - name: frontend-secrets
               mountPath: "/frontend-secrets"

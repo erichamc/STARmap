@@ -78,7 +78,7 @@ daskhub:
         guarantee: 3
       image:
         name: gcr.io/starmap-251322/starmap_notebook
-        tag: v0.0.1 # Needs to match starmap_worker and cluster/worker/values.yaml
+        tag: 0.0.1 # Needs to match starmap_worker and cluster/worker/values.yaml
         pullPolicy: Always
       startTimeout: 600
       storage:
@@ -130,7 +130,7 @@ daskhub:
       backend:
         image:
           name: gcr.io/starmap-251322/starmap_worker
-          tag: v0.0.1 # Needs to match starmap_notebook and cluster/worker/values.yaml
+          tag: 0.0.1 # Needs to match starmap_notebook and cluster/worker/values.yaml
           pullPolicy: Always
         scheduler:
           cores:
