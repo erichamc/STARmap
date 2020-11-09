@@ -452,20 +452,33 @@ def processing_get(acquisition_name, specification_params_name):
     reg_rnds = (models.RegisterFullRound & key).fetch('acquisition_round')
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
+    stitch_viz_rnds = (models.StitchRoundViz & key).fetch('acquisition_round')
+
     has_stitch_viz = len(models.StitchViz & key)
     has_reg_viz = len(models.RegisterViz & key)
     has_seg_viz = len(models.SegmentViz & key)
     return render_template('processing_get.html',
                            key=key,
                            encoded_key=encode(key),
+                           stitch_viz_rnds=stitch_viz_rnds,
                            has_stitch_viz=has_stitch_viz,
                            reg_rnds=reg_rnds,
                            has_reg_viz=has_reg_viz,
                            has_seg_viz=has_seg_viz)
 
 
+@pipeline_bp.route('/stitch_round_viz/<string:key>/<int:rnd>', methods=['GET'])
+def stitch_round_viz(key, rnd):
+    key = decode(key)
+    key['acquisition_round'] = rnd
+    try:
+        payload = (models.StitchRoundViz & key).fetch1('stitch_round_viz_payload')
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return viewer_redirect(payload)
+
+
 @pipeline_bp.route('/stitch_viz/<string:key>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.stitch_viz', 'Stitch Viz')
 def stitch_viz(key):
     key = decode(key)
     try:
@@ -534,7 +547,6 @@ def register_qa(key):
 
 
 @pipeline_bp.route('/register_viz/<string:key>/<string:kind>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.stitch_viz', 'Registration Viz')
 def register_viz(key, kind):
     if kind == '3d':
         column = 'register_viz_payload'
@@ -551,7 +563,6 @@ def register_viz(key, kind):
 
 
 @pipeline_bp.route('/segment_viz/<string:key>/<string:kind>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.segment_viz', 'Segmentation Viz')
 def segment_viz(key, kind):
     if kind == '3d':
         column = 'segment_viz_payload'
@@ -569,5 +580,9 @@ def segment_viz(key, kind):
 
 def viewer_redirect(payload):
     payload = urllib.parse.quote(payload)
+    data_server = os.environ.get('STARMAP_DATA_SERVER')
+    if data_server:
+        data_path = os.environ['STARMAP_VIZ_DATA_PATH']
+        payload = payload.replace(data_path, data_server)
     viewer_url = os.environ['STARMAP_VIEWER']
     return redirect(f'{viewer_url}/#!{payload}')

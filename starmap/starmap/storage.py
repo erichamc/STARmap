@@ -172,9 +172,11 @@ def _write_cloud_volume_round_and_downsample(arr, path, layer_type, overwrite):
     tasks.append(task_write)
 
     if 'SQS_QUEUE' in os.environ:
-        task_downsample = dask.delayed(downsample_cloud_volume)(path_cv, path_cv_downsample, dep_task=task_write)
-        tasks.append(task_downsample)
-
+        downsample_fn = downsample_cloud_volume
+    else:
+        downsample_fn = downsample_cloud_volume_locally
+    task_downsample = dask.delayed(downsample_fn)(path_cv, path_cv_downsample, dep_task=task_write)
+    tasks.append(task_downsample)
     return tasks
 
 
@@ -193,7 +195,8 @@ def _write_cloud_volume_round(arr, path, layer_type, compress=None):
     assert arr.dims == ('channel', 'z', 'y', 'x')
 
     resolution = arr.attrs['resolution']
-    processing = arr.attrs['processing']
+    processing = arr.attrs.get('processing', ['_write_cloud_volume_round'])
+
     return to_cloudvolume(arr.T,
                           path,
                           resolution=np.flip(resolution),
@@ -207,12 +210,27 @@ def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argum
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
-    of a dask task which is storing the data in the cloudvolume.
+    of a dask task which is storing the data in the cloudvolume.ls
     """
     tqueue = aws_queue.create()
-    # log2(2048/128)=4 xy downsamples
-    tq_tasks = task_creation.create_transfer_tasks(src, dst, chunk_size=(128, 128, 16), shape=Vec(2048, 2048, 64))
+    tq_tasks = create_igneous_tasks(src, dst)
     tqueue.insert(tq_tasks)
+
+
+def downsample_cloud_volume_locally(src, dst, **kwargs):  # pylint: disable=unused-argument
+    """Run cloud-volume downsampling."""
+    tasks = create_igneous_tasks(src, dst, compress=False)
+    for task in tasks:
+        task.execute()
+
+
+def create_igneous_tasks(src, dst, compress=True):
+    # log2(2048/128)=4 xy downsamples
+    return task_creation.create_transfer_tasks(src,
+                                               dst,
+                                               chunk_size=(128, 128, 16),
+                                               shape=Vec(2048, 2048, 64),
+                                               compress=compress)
 
 
 def to_cloudvolume(arr,
@@ -273,8 +291,8 @@ def to_cloudvolume(arr,
     return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
-def read_cloudvolume(path, rnd, **kwargs):
-    cloudpath = io.join(path, str(rnd), 'viz')
+def read_cloud_volume(path, rnd, subdir='viz', **kwargs):
+    cloudpath = io.join(path, str(rnd), subdir)
     if io.is_local(path):
         cloudpath = 'file://' + cloudpath
     return cloudvolume.CloudVolume(cloudpath, progress=False, **kwargs)

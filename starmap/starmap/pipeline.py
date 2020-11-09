@@ -362,6 +362,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchRound
             ---
             stitch_round_viz_path: varchar(2000)
+            stitch_round_viz_payload: longblob
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -369,10 +370,12 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 in_path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
                 out_path = self.path('stitch_round_viz_path', key, VIZ)
-                key['stitch_round_viz_path'] = out_path
                 data = storage.read_array(in_path)
                 tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
                 dask.compute(tasks)
+                from starmap import pipeline_utils
+                key['stitch_round_viz_path'] = out_path
+                key['stitch_round_viz_payload'] = pipeline_utils.stitch_round_viz(key)
                 self.insert1(key)
 
         @schema

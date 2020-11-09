@@ -43,10 +43,20 @@ def update_metadata_key(models, key):
 def stitch_viz(models, key):
     paths = []
     for key_rnd in (models.StitchRoundViz & key).fetch(as_dict=True, order_by='acquisition_round'):
-        name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
-        path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
-        paths.append((name, path))
+        path = stitch_round_viz_path(key_rnd)
+        paths.append(path)
     return viewer.get_payload(paths)
+
+
+def stitch_round_viz(key_rnd):
+    path = stitch_round_viz_path(key_rnd)
+    return viewer.get_payload([path])
+
+
+def stitch_round_viz_path(key_rnd):
+    name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
+    path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
+    return (name, path)
 
 
 def register_viz(models, key, z_max=False):

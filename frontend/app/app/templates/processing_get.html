@@ -44,11 +44,15 @@
             <td>Not Implemented</td>
         </tr>
         <tr>
-            <td>Stitch</td>
-            <td>Not Implemented</td>
+            <td>Stitch Round Viz</td>
+            <td>
+                {% for rnd in stitch_viz_rnds %}
+                <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd) }}" target="_blank">{{ rnd }}</a>
+                {% endfor %}
+            </td>
         </tr>
         <tr>
-            <td>Stitch</td>
+            <td>Stitch Viz</td>
             <td>
                 {% if has_stitch_viz %}
                 <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key) }}" target="_blank">3d</a>
@@ -56,7 +60,7 @@
             </td>
         </tr>
         <tr>
-            <td>Register</td>
+            <td>Register Shifts</td>
             <td>
                 {% for rnd, encoded_key in reg_rnds.items() %}
                 <a href="{{ url_for('pipeline.register_qa', key=encoded_key) }}" target="_blank">

@@ -298,7 +298,7 @@ def assert_shape(path, shape):
 
 
 def assert_shape_cv(path, rnd, shape):
-    data = storage.read_cloudvolume(path, rnd)
+    data = storage.read_cloud_volume(path, rnd)
     assert data.shape == shape  # pylint: disable=no-member
 
 
