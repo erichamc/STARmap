@@ -4,7 +4,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
-from form_utils import TupleField, TupleSize
+from app.core.form_utils import TupleField, TupleSize
 
 NAME_MAX_LEN = 30
 PATH_MAX_LEN = 2000

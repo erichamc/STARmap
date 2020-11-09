@@ -1,6 +1,6 @@
 # Container for serving the STARmap pipeline controller app.
 
-FROM tiangolo/uwsgi-nginx-flask:python3.7-2020-06-08
+FROM tiangolo/uwsgi-nginx-flask:python3.8-2020-08-16
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
@@ -22,18 +22,15 @@ ENV UWSGI_CHEAPER 0
 ENV UWSGI_PROCESSES 1
 
 # Setup python environment.
-RUN python3.7 -m pip install --upgrade pip pipenv setuptools
+RUN python3.8 -m pip install --upgrade pip pipenv setuptools
 
 # Install python dependencies
 COPY requirements.txt /frontend/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
 RUN pip install --requirement /frontend/requirements.txt
 
-WORKDIR /app
-
 # Tweaks we need in the nginx configuration.
 COPY conf/buffer-size.conf /etc/nginx/conf.d/
-COPY conf/uwsgi.ini /app/
 
 # Put the application code where uwsgi-nginx-flask looks for it.
-COPY frontend /app/
+COPY app /app/

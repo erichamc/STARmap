@@ -5,12 +5,10 @@ Earlier versions of these packages can be used.
 """
 
 import setuptools
-import versioneer
 
 setuptools.setup(
     name='starmap-frontend',
-    version=versioneer.get_version(),
-    cmdclass=versioneer.get_cmdclass(),
+    version='0.0.1',
     author='Chris Roat',
     author_email='croat@stanford.edu',
     description='STARmap frontend',
