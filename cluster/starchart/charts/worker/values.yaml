@@ -12,9 +12,13 @@ clusters:
   - name: local
     replicas: 3
   - name: cpu-2-20
+    replicas: 2
   - name: cpu-8-180
+    replicas: 2
   - name: gpu-20
+    replicas: 2
   - name: gpu-90
+    replicas: 2
   - name: io
     replicas: 3
   - name: stitch
