@@ -1,5 +1,6 @@
 """Common pytest fixtures for tests."""
 import os
+import pathlib
 import pytest
 
 
@@ -34,3 +35,9 @@ class TestQueue:
 @pytest.fixture
 def testqueue():
     return TestQueue()
+
+
+@pytest.fixture
+def testdata_big():
+    dirname = os.environ['TESTDATA_BIG']
+    return pathlib.Path(dirname)

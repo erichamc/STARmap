@@ -18,14 +18,12 @@ from starmap import segmentation_dilation
 from starmap import storage
 from starmap import utils
 
-TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
-
 
 @pytest.mark.slow  # about 150 seconds
 @pytest.mark.gpu
 @pytest.mark.bigdata
-def test_e2e():
-    data_stitch = storage.read_array(str(TESTDATA_BIG / '20201028ofc200retro4v2.stamp'))
+def test_e2e(testdata_big):
+    data_stitch = storage.read_array(str(testdata_big / '20201028ofc200retro4v2.stamp'))
 
     data_base = data_stitch.sel(round=0)
     data_base = selection.sel_coord(data_base, 'encoding', 'DAPI').squeeze('channel')

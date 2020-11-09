@@ -14,7 +14,6 @@ from starmap import raw_data
 from starmap import storage
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
-TESTDATA_BIG = pathlib.Path(__file__).parent / 'testdata.big'
 CHUNKS = (128, 512, 512)
 
 
@@ -46,11 +45,11 @@ def setup_fake_acq(models, tmp_path):
     return {'acquisition_name': acq_name}
 
 
-def setup_fake_data(spec_acq, tiff_stack_params_name, models, tmp_path):
+def setup_fake_data(spec_acq, tiff_stack_params_name, models, tmp_path, testdata_big):
     # Keys for the fake data
     tiff_stack = {**spec_acq, 'tiff_stack_params_name': tiff_stack_params_name}
 
-    data = storage.read_array(str(TESTDATA_BIG / '20201028ofc200retro4v2.stamp'))
+    data = storage.read_array(str(testdata_big / '20201028ofc200retro4v2.stamp'))
 
     models.TiffStack().populate()
 
@@ -162,7 +161,7 @@ def setup_test_pipeline_spec(models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
+def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxrandom):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
     spec_pipeline = setup_test_pipeline_spec(models)
@@ -175,7 +174,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.Processing.insert1(proc)
 
     # Insert fake metadata and data for everything up to stitch.
-    shape_zyx = setup_fake_data(spec_acq, spec['tiff_stack_params_name'], models, tmp_path)
+    shape_zyx = setup_fake_data(spec_acq, spec['tiff_stack_params_name'], models, tmp_path, testdata_big)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_comb_rounds = len(models.Acquisition.AcquisitionRound() & {'acquisition_round_kind': 'combinatorial'})
@@ -256,11 +255,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (531, 5)
+    assert frame.shape == (530, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (12744, 3)
+    assert frame.shape == (12720, 3)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
@@ -277,7 +276,7 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
     models.ConvexHull.populate()
     hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
     df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (83, 1)
+    assert df_hulls.shape == (88, 1)
 
     models.SegmentViz.populate()
     assert len(models.SegmentViz & proc) == 1
@@ -286,11 +285,11 @@ def test_full_after_stack(models, tmp_path, testqueue, random, mxrandom):
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (772, 4)
+    assert frame.shape == (812, 4)
 
     path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (193, 5)
+    assert frame.shape == (203, 5)
 
 
 def assert_shape(path, shape):
@@ -318,10 +317,10 @@ def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_pipeline_stitch_nodeconv(models, testqueue):
+def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
-    done_file = TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done')
+    done_file = testdata_big / 'models_test' / acq_name / (prefix + '.done')
 
     # Insert a set of desired processing parameters
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
@@ -381,10 +380,10 @@ def test_pipeline_stitch_nodeconv(models, testqueue):
 @pytest.mark.bigdata
 @pytest.mark.slow
 @pytest.mark.gpu
-def test_pipeline_deconvolve(models):
+def test_pipeline_deconvolve(models, testdata_big):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
-    done_file = str(TESTDATA_BIG / 'models_test' / acq_name / (prefix + '.done'))
+    done_file = str(testdata_big / 'models_test' / acq_name / (prefix + '.done'))
 
     psf_dir = str(TESTDATA / 'psf_2channel')
 

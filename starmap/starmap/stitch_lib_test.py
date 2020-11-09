@@ -16,7 +16,6 @@ STAINS = {'encoding': ['stain%i' % s for s in range(2)]}
 LAYOUT = [[[0, 7], [1, 6]]]
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
-TESTDATA_BIG = TESTDIR / 'testdata.big' / 'stitch_lib_test'
 METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301), shape=(5, 48, 48), num_channels=2, dtype='<u2', fov_len=2)
 
 
@@ -74,7 +73,7 @@ TERASTITCH_TEST_CASES = [
 @pytest.mark.gpu
 @pytest.mark.slow
 @pytest.mark.parametrize('force_remote,stitch_chn,use_gpu,expected_shape', TERASTITCH_TEST_CASES)
-def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape):
+def test_terastitch(tmp_path, testdata_big, force_remote, stitch_chn, use_gpu, expected_shape):
     """Test terastitcher processing."""
     processed_path = str(tmp_path / 'processed')
     solutions_path = str(tmp_path / 'solutions')
@@ -85,7 +84,7 @@ def test_terastitch(tmp_path, force_remote, stitch_chn, use_gpu, expected_shape)
                                     dtype='<u2',
                                     fov_len=2)
 
-    result = stitch_lib.stitch_round(str(TESTDATA_BIG),
+    result = stitch_lib.stitch_round(str(testdata_big),
                                      metadata,
                                      rnd=1,
                                      coords=STAINS,

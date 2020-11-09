@@ -23,6 +23,7 @@ def wrap_xr(img):
     return xr.DataArray(img, dims=['z', 'y', 'x'])
 
 
+@pytest.mark.xfail(reason='Not all randomness seems controllable')
 @pytest.mark.gpu
 @pytest.mark.slow(reason='35 seconds')
 def test_segment_cellpose(random, mxrandom):

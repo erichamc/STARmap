@@ -154,6 +154,8 @@ def intrachannel_registration(data, upsample_factor, order):
                 data_shifted_cp = interp.shift(data_slice, shift, order=order, mode='nearest')
                 data_shifted[rnd][chn] = cp.asnumpy(data_shifted_cp)
                 shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
+                if error.shape == (1, ):  # Upsampling > 1 returns an array of size one instead of scalar.
+                    error = error[0]
             loc = {'round': rnd, 'channel': chn}
             registered['shift'].loc[loc] = shift  # pylint: disable=unsupported-assignment-operation
             registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
@@ -211,11 +213,13 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
                                                                            upsample_factor=upsample_factor,
                                                                            space='fourier')
             shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
+            if error.shape == (1, ):  # Upsampling > 1 returns an array of size one instead of scalar.
+                error = error[0]
 
-            loc = {'channel': chn}
-            registered['shift'].loc[loc] = shift  # pylint: disable=unsupported-assignment-operation
-            registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
-            registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
+        loc = {'channel': chn}
+        registered['shift'].loc[loc] = shift  # pylint: disable=unsupported-assignment-operation
+        registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
+        registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
     return registered
 
 

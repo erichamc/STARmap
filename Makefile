@@ -23,7 +23,7 @@ push_viewer: build_viewer
 #  DJ_USER
 #  DJ_PASS
 #  SECRET_KEY
-#  DATA_DIR
+#  TMPDIR
 #  STARMAP_DB_PREFIX
 #  FRONTEND_CLIENT_ID (optional)
 #  FRONTEND_CLIENT_SECRET (only needed if FRONTEND_CLIENT_ID specified)
@@ -38,16 +38,19 @@ start: build
 	$(info database: http://127.0.0.1:3307)
 	$(info )
 
-init_db:
-	@./init_db.sh
-	@TAG=$(TAG) docker-compose run starmap_worker python /starmap/starmap/db_create.py
-
-test: build_starmap_worker
-	@TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "not (slow or bigdata)"
+test_be: build_starmap_worker
+	$(eval TMPDIR := $(shell mktemp -d))
+	@TAG=$(TAG) TMPDIR=$(TMPDIR) MYSQL_ROOT_PASSWORD=FOO DJ_USER=root DJ_PASS=FOO docker-compose run starmap_worker pytest "not bigdata and not db"
 	@TAG=$(TAG) docker-compose down --remove-orphans
 
-test_slow: build_starmap_worker
-	@TAG=$(TAG) docker-compose run starmap_worker pytest /starmap -m "slow and not bigdata"
+test_be_pipeline: build_starmap_worker
+	$(eval TMPDIR := $(shell mktemp -d))
+	@TAG=$(TAG) TMPDIR=$(TMPDIR) MYSQL_ROOT_PASSWORD=FOO DJ_USER=root DJ_PASS=FOO docker-compose run starmap_worker pytest /starmap/starmap/pipeline_test.py::test_full_after_stack
+	@TAG=$(TAG) docker-compose down --remove-orphans
+
+test_be_smoke: build_starmap_worker
+	$(eval TMPDIR := $(shell mktemp -d))
+	@TAG=$(TAG) TMPDIR=$(TMPDIR) docker-compose run starmap_worker pytest /starmap -m smoke
 	@TAG=$(TAG) docker-compose down --remove-orphans
 
 stop:

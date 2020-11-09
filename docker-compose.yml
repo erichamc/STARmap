@@ -38,9 +38,11 @@ services:
       - STARMAP_VIZ_DATA_PATH=/data/viz
       - SQS_QUEUE=default
       - SQS_ENDPOINT_URL=http://sqs:9324
+      - TESTDATA_BIG=/data/testdata.big
     volumes:
-      - ${DATA_DIR:-/tmp}/processed:/data/processed
-      - ${DATA_DIR:-/tmp}/viz:/data/viz
+      - ${TMPDIR:-/tmp}/processed:/data/processed
+      - ${TMPDIR:-/tmp}/viz:/data/viz
+      - /media/ssd/starmap/testdata.big:/data/testdata.big
     runtime: nvidia
     depends_on:
       - datajoint_db
@@ -68,8 +70,8 @@ services:
     ports:
       - 8282:8888
     volumes:
-      - ${DATA_DIR:-/tmp}/processed:/data/processed
-      - ${DATA_DIR:-/tmp}/viz:/data/viz
+      - ${TMPDIR:-/tmp}/processed:/data/processed
+      - ${TMPDIR:-/tmp}/viz:/data/viz
     runtime: nvidia
     depends_on:
       - datajoint_db
@@ -101,7 +103,7 @@ services:
   datajoint_db:
     image: datajoint/mysql:5.7
     volumes:
-      - ${DATA_DIR:-/tmp}/db:/var/lib/mysql
+      - ${TMPDIR:-/tmp}/db:/var/lib/mysql
     environment:
       - MYSQL_ROOT_PASSWORD
     ports:

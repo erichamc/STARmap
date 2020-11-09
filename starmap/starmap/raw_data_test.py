@@ -1,5 +1,4 @@
 """Tests for raw_data.py module."""
-import pathlib
 import pytest
 
 import dask
@@ -9,15 +8,14 @@ import tifffile
 from starmap import command
 from starmap import raw_data
 
-PREFIX = pathlib.Path(__file__).parent.absolute() / 'testdata.big' / 'raw_data_test'
 ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
-PREFIX_INPUT = str(PREFIX / 'ims' / ROUND_NAME)
 
 
 @pytest.mark.smoke
 @pytest.mark.bigdata  # Could use a smaller, example, IMS file.
-def test_ims_metadata():
-    metadata = raw_data.ims_metadata(PREFIX_INPUT)
+def test_ims_metadata(testdata_big):
+    prefix_input = str(testdata_big / 'raw_data_test' / 'ims' / ROUND_NAME)
+    metadata = raw_data.ims_metadata(prefix_input)
     assert metadata == raw_data.ImsMetadata(resolution=(1964, 302, 302),
                                             shape=(55, 2048, 2048),
                                             num_channels=2,
@@ -25,11 +23,12 @@ def test_ims_metadata():
                                             fov_len=2)
 
 
-@pytest.mark.slow  # 20 seconds
+@pytest.mark.slow(reason='20 seconds')
 @pytest.mark.bigdata
-def test_ims2tiff(tmp_path):
-    metadata = raw_data.ims_metadata(PREFIX_INPUT)
-    tasks = raw_data.ims2tiff(PREFIX_INPUT, metadata, str(tmp_path))
+def test_ims2tiff(tmp_path, testdata_big):
+    prefix_input = str(testdata_big / 'raw_data_test' / 'ims' / ROUND_NAME)
+    metadata = raw_data.ims_metadata(prefix_input)
+    tasks = raw_data.ims2tiff(prefix_input, metadata, str(tmp_path))
     dask.compute(tasks)
 
     actual_files = {str(f.relative_to(tmp_path)) for f in tmp_path.rglob('*')}
