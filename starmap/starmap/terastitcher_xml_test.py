@@ -41,3 +41,10 @@ def test_extract_spacing():
     origin, displacement = terastitcher_xml.extract_spacing(data)
     assert origin == (0., 0., 0.)
     assert displacement == (0., -555.9, 555.9)
+
+
+@pytest.mark.smoke
+def test_extract_resolution():
+    data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
+    resolution = terastitcher_xml.extract_resolution(data)
+    assert resolution == (1160, 1210, 1210)

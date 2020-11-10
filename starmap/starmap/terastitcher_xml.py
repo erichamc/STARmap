@@ -82,6 +82,16 @@ def extract_spacing(data):
     return origin, displacement
 
 
+def extract_resolution(data):
+    """Return the 3-d resolution in nm."""
+    root = ElementTree.fromstring(data)
+
+    origin = root.find('voxel_dims')
+    origin = [origin.attrib[v] for v in ['D', 'V', 'H']]
+    convert = lambda x: int(1000 * abs(float(x)))  # Convert micron float-based string to nanometers
+    return tuple(map(convert, origin))
+
+
 def update_fields(terastitcher_xml, mapping, mapvalue_is_filename=False):
     """Remap the image field names."""
     root = ElementTree.fromstring(terastitcher_xml)

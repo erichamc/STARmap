@@ -298,18 +298,17 @@ def ims_metadata(prefix):
         else:
             raise RawDataError('Was not able to locate FOV for %s' % prefix)
 
+    xml_data = io.fopen(prefix + '.xml', 'r').read()
+    resolution = terastitcher_xml.extract_resolution(xml_data)
+
     with io.fopen(filename, 'rb') as afile:
         with h5py.File(afile, 'r') as h5f:
-            resolution = []
+            dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
             shape = []
             metadata = h5f['DataSetInfo/Image']
-            for dim_index, dim_name in zip([2, 1, 0], ['Z', 'Y', 'X']):
-                ext_max = float(metadata.attrs['ExtMax%d' % dim_index].tobytes())
-                ext_min = float(metadata.attrs['ExtMin%d' % dim_index].tobytes())
-                extent = ext_max - ext_min
+            for dim_name in ['Z', 'Y', 'X']:
                 pixels = int(metadata.attrs[dim_name].tobytes())
                 shape.append(pixels)
-                resolution.append(round(1000 * extent / pixels))
 
             info = h5f['DataSetInfo']
             num_channels = 0
@@ -318,13 +317,11 @@ def ims_metadata(prefix):
                     break
                 num_channels += 1
 
-            dtype = h5f['DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'].dtype
-
-            return ImsMetadata(resolution=tuple(resolution),
-                               shape=tuple(shape),
-                               num_channels=num_channels,
-                               dtype=dtype.str,
-                               fov_len=fov_len)
+    return ImsMetadata(resolution=resolution,
+                       shape=tuple(shape),
+                       num_channels=num_channels,
+                       dtype=dtype.str,
+                       fov_len=fov_len)
 
 
 ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
