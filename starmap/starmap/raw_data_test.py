@@ -57,6 +57,6 @@ def test_ims2tiff(tmp_path, testdata_big):
         command.execute(cmd_list)
 
         actual_data = tifffile.imread(chn_path / 'test_middle_slice.tif')
-        test_file = PREFIX / 'tiff' / f'test_CH{chn}.tif'
+        test_file = testdata_big / 'raw_data_test' / 'tiff' / f'test_CH{chn}.tif'
         expected_data = tifffile.imread(str(test_file))
         np.testing.assert_equal(actual_data, expected_data)
