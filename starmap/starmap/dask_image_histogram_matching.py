@@ -36,14 +36,14 @@ def _match_cumulative_cdf(source, template, dtype=np.float):
     interp_a_values = dask.delayed(_interpolate)(src_quantiles, tmpl_quantiles, tmpl_values, dtype)
     interp_a_values = da.from_delayed(interp_a_values, dtype=dtype, shape=src_quantiles.shape)
 
-    result = src_unique_indices.map_blocks(lambda chunk, values: values[chunk],
-                                           interp_a_values,
-                                           dtype=interp_a_values.dtype)
+    def lookup(chunk, values):
+        return values[chunk]
+
+    result = src_unique_indices.map_blocks(lookup, values=interp_a_values, dtype=interp_a_values.dtype)
     return result.reshape(source.shape)
 
 
 def _interpolate(src_quantiles, tmpl_quantiles, tmpl_values, dtype):
-    src_quantiles, tmpl_quantiles, tmpl_values = dask.compute(src_quantiles, tmpl_quantiles, tmpl_values)
     return np.interp(src_quantiles, tmpl_quantiles, tmpl_values).astype(dtype)
 
 

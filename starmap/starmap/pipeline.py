@@ -700,13 +700,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import registration_lib
 
                 reg_path = self.path('register_shift_round_path', key, PROCESSED)
-                viz_path = self.path('register_shift_round_viz_path', key, VIZ)
                 reg_z_path = self.path('register_shift_round_z_path', key, PROCESSED)
+                viz_path = self.path('register_shift_round_viz_path', key, VIZ)
                 viz_z_path = self.path('register_shift_round_viz_z_path', key, VIZ)
 
                 key['register_shift_round_path'] = reg_path
-                key['register_shift_round_viz_path'] = viz_path
                 key['register_shift_round_z_path'] = reg_z_path
+                key['register_shift_round_viz_path'] = viz_path
                 key['register_shift_round_viz_z_path'] = viz_z_path
 
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
@@ -773,84 +773,91 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['register_viz_z_payload'] = pipeline_utils.register_viz(Pipeline, key, z_max=True)
                 self.insert1(key)
 
-        # @schema
-        # class NormalizeParams(dj.Manual):
-        #     definition = """
-        #     normalize_params_name: varchar(30)
-        #     ---
-        #     normalize_channel_base = NULL: int
-        #     """
+        @schema
+        class NormalizeParams(dj.Manual):
+            definition = """
+            normalize_params_name: varchar(30)
+            ---
+            normalize_channel_base = NULL: int
+            """
 
-        # @schema
-        # class Normalize(dj.Computed):
-        #     definition = """
-        #     -> RegisterShift
-        #     -> NormalizeParams
-        #     """
+        @schema
+        class Normalize(dj.Computed):
+            definition = """
+            -> RegisterShift
+            -> NormalizeParams
+            """
 
-        #     @property
-        #     def key_source(self):
-        #         return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
-        #     def make(self, key):
-        #         self.insert1(key)
+            def make(self, key):
+                self.insert1(key)
 
-        # @schema
-        # class NormalizeRound(dj.Computed, PathTableMixin):
-        #     definition = """
-        #     -> Normalize
-        #     -> RegisterShiftRound
-        #     ---
-        #     normalize_round_path: varchar(2000)
-        #     normalize_round_viz_path: varchar(2000)
+        @schema
+        class NormalizeRound(dj.Computed, PathTableMixin):
+            definition = """
+            -> Normalize
+            -> RegisterShiftRound
+            ---
+            normalize_round_path: varchar(2000)
+            normalize_round_viz_path: varchar(2000)
 
-        #     normalize_round_ts = CURRENT_TIMESTAMP : timestamp
-        #     """
+            normalize_round_ts = CURRENT_TIMESTAMP : timestamp
+            """
 
-        #     @property
-        #     def key_source(self):
-        #         is_comb = {'acquisition_round_kind': 'combinatorial'}
-        #         return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & is_comb
+            @property
+            def key_source(self):
+                is_comb = {'acquisition_round_kind': 'combinatorial'}
+                return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & is_comb
 
-        #     def make(self, key):
-        #         from starmap import normalization
+            def make(self, key):
+                norm_path = self.path('normalize_round_path', key, PROCESSED)
+                viz_path = self.path('normalize_round_viz_path', key, VIZ)
 
-        #         path_reg = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
+                params = (Pipeline.NormalizeParams & key).fetch1()
+                channel_base = params['normalize_channel_base']
 
-        #         norm_path = self.path('normalize_round_path', key, PROCESSED)
-        #         viz_path = self.path('normalize_round_viz_path', key, VIZ)
+                path_reg = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
 
-        #         key['normalize_round_path'] = norm_path
-        #         key['normalize_round_viz_path'] = viz_path
+                data_reg = storage.read_array(path_reg)
+                data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
 
-        #         params = (Pipeline.NormalizeParams & key).fetch1()
-        #         channel_base = params['normalize_channel_base']
+                if not channel_base:
+                    data_norm = data_reg
+                else:
+                    from starmap import normalization
+                    data_norm = normalization.normalize(data_reg, channel_base)
 
-        #         data_reg = storage.read_array(path_reg)
-        #         data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
-        #         data_norm = normalization.normalize(data_reg, channel_base)
+                tasks = [
+                    storage.write_array(data_norm, norm_path, overwrite=True),
+                    storage.write_cloud_volume(data_norm, viz_path, layer_type='image', overwrite=True),
+                ]
+                logger.info('NORMALIZATION STARTING')
+                dask.compute(tasks)
+                logger.info('NORMALIZATION OVER')
+                key['normalize_round_path'] = norm_path
+                key['normalize_round_viz_path'] = viz_path
+                self.insert1(key)
 
-        #         tasks = [
-        #             storage.write_array(data_norm, norm_path, overwrite=True),
-        #             storage.write_cloud_volume(data_norm, viz_path, layer_type='image', overwrite=True),
-        #         ]
-        #         dask.compute(tasks)
-        #         self.insert1(key)
+        @schema
+        class NormalizeDone(dj.Computed):
+            definition = """
+            -> Normalize
+            ---
+            normalize_done_ts = CURRENT_TIMESTAMP : timestamp
+            """
 
-        # @schema
-        # class NormalizeDone(dj.Computed):
-        #     definition = """
-        #     -> Normalize
-        #     ---
-        #     normalize_done_ts = CURRENT_TIMESTAMP : timestamp
-        #     """
-
-        #     def make(self, key):
-        #         is_comb = {'acquisition_round_kind': 'combinatorial'}
-        #         num_comb = len(Pipeline.Acquisition.AcquisitionRound & key & is_comb)
-        #         num_norm = len(Pipeline.NormalizeRound & key)
-        #         if num_comb == num_norm:
-        #             self.insert1(key)
+            def make(self, key):
+                is_comb = {'acquisition_round_kind': 'combinatorial'}
+                num_comb = len(Pipeline.Acquisition.AcquisitionRound & key & is_comb)
+                num_norm = len(Pipeline.NormalizeRound & key)
+                if num_comb == num_norm:
+                    self.insert1(key)
+                else:
+                    logger.info('Normalization still in progress -- acquired: %d, normalized: %d, key=%s', num_comb,
+                                num_norm, key)
 
         @schema
         class FeaturizeParams(dj.Manual):
@@ -867,7 +874,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class Featurize(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterDone
+            -> NormalizeDone
             -> FeaturizeParams
             ---
             featurize_coords_path: varchar(2000)
@@ -883,9 +890,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import featurization
 
                 featurize_coords_path = self.path('featurize_coords_path', key, PROCESSED)
-                key['featurize_coords_path'] = featurize_coords_path
                 featurize_signal_path = self.path('featurize_signal_path', key, PROCESSED)
-                key['featurize_signal_path'] = featurize_signal_path
 
                 params = (Pipeline.FeaturizeParams & key).fetch1()
                 depth = params['featurize_depth']
@@ -894,13 +899,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 separation = params['featurize_separation']
                 crop = params['featurize_crop']
 
-                is_comb = {'acquisition_round_kind': 'combinatorial'}
-                paths_reg_query = Pipeline.RegisterShiftRound * Pipeline.Acquisition.AcquisitionRound & key & is_comb
-                paths_reg = paths_reg_query.fetch('register_shift_round_path', order_by='acquisition_round')
-                data_reg = storage.read_rounds(paths_reg)
-                data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
-
-                df_coords, df_signal = featurization.extract_features(data_reg, depth, minmass, diameter, separation,
+                paths_norm = (Pipeline.NormalizeRound & key).fetch('normalize_round_path', order_by='acquisition_round')
+                data_norm = storage.read_rounds(paths_norm)
+                df_coords, df_signal = featurization.extract_features(data_norm, depth, minmass, diameter, separation,
                                                                       crop)
 
                 tasks = [
@@ -908,6 +909,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                     storage.write_df(df_signal, featurize_signal_path),
                 ]
                 dask.compute(tasks)
+
+                key['featurize_coords_path'] = featurize_coords_path
+                key['featurize_signal_path'] = featurize_signal_path
                 self.insert1(key)
 
         @schema
@@ -1241,6 +1245,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterCalcCombParams
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
+            -> [nullable] NormalizeParams
             -> [nullable] FeaturizeParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams

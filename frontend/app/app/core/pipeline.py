@@ -69,10 +69,10 @@ config_dct = collections.OrderedDict({
         'form': forms.RegisterShiftForm,
         'params_model': models.RegisterShiftParams
     },
-    # 'normalize': {
-    #     'form': forms.NormalizeForm,
-    #     'params_model': models.NormalizeParams
-    # },
+    'normalize': {
+        'form': forms.NormalizeForm,
+        'params_model': models.NormalizeParams
+    },
     'featurize': {
         'form': forms.FeaturizeForm,
         'params_model': models.FeaturizeParams

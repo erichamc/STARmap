@@ -155,7 +155,7 @@ def _write_cloud_volume_round_and_downsample(arr, path, layer_type, overwrite):
 
     if layer_type == 'image':
         path_stats = io.join(path, 'stats')
-        tasks.append(write_stats(arr, path_stats))
+        tasks.extend(write_stats(arr, path_stats))
 
     path_cv = io.join(path, 'viz')
     path_cv_downsample = io.join(path, 'cv')
@@ -184,7 +184,7 @@ def write_stats(arr, path):
     if arr.dtype not in [np.uint16, np.int16]:
         raise ValueError('Not implemented for dtype %s' % arr.dtype)
     bins = list(range(65536 + 1))  # +1 for upper edge of bin
-    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
+    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr]).rechunk(-1)
     task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), compute=False)
     task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), compute=False)
     return [task_hist, task_bins]

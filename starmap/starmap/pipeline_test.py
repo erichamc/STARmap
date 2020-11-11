@@ -108,7 +108,7 @@ def setup_test_pipeline_spec(models):
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
-    # models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1))
+    models.NormalizeParams.insert1(dict(normalize_params_name='none', normalize_channel_base=None))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
              featurize_depth=(0, 10, 10),
@@ -142,20 +142,19 @@ def setup_test_pipeline_spec(models):
              cellprob_threshold=0))
     models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3))
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'))
-    return dict(
-        tiff_stack_params_name='no-correction',
-        preprocess_params_name='deconv',
-        stitch_params_name='test-fov1',
-        register_calc_stain_params_name='stain-r0-DAPI-up1',
-        register_calc_comb_params_name='comb-c0-up1',
-        register_full_params_name='nosmooth',
-        register_shift_params_name='d4-o1',
-        #normalize_params_name='norm1',
-        featurize_params_name='r0-3/5/5',
-        nucleus_segment_params_name='cellpose-100',
-        cell_segment_params_name='cellpose-100',
-        cell_expand_params_name='133-3',
-        analyze_params_name='none')
+    return dict(tiff_stack_params_name='no-correction',
+                preprocess_params_name='deconv',
+                stitch_params_name='test-fov1',
+                register_calc_stain_params_name='stain-r0-DAPI-up1',
+                register_calc_comb_params_name='comb-c0-up1',
+                register_full_params_name='nosmooth',
+                register_shift_params_name='d4-o1',
+                normalize_params_name='none',
+                featurize_params_name='r0-3/5/5',
+                nucleus_segment_params_name='cellpose-100',
+                cell_segment_params_name='cellpose-100',
+                cell_expand_params_name='133-3',
+                analyze_params_name='none')
 
 
 @pytest.mark.db
@@ -194,8 +193,18 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.StitchRound().populate()
     assert len(models.StitchRound()) == num_rounds
 
+    models.StitchRoundViz().populate()
+    assert len(models.StitchRoundViz()) == num_rounds
+    for rnd in range(num_rounds):
+        query = (models.StitchRoundViz & proc & {'acquisition_round': rnd})
+        path_viz = query.fetch1('stitch_round_viz_path')
+        assert_shape_cv(path_viz, rnd, shape_zyx[::-1] + (5, ))
+
     models.StitchDone().populate()
     assert len(models.StitchDone()) == 1
+
+    models.StitchViz().populate()
+    assert len(models.StitchViz()) == 1
 
     # Run the registration
     models.RegisterCalcStain().populate()
@@ -216,7 +225,12 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.RegisterFull().populate()
     assert len(models.RegisterFull()) == 1
 
-    models.RegisterFullRound().populate()
+    # Not strictly necessary to do this synchronously, but it seems to alleviate a problem
+    # that sometimes occurs where the viz stats histogram values do not get written for one
+    # round.  (No idea why -- the round left out is random, and the bins do get written.)
+    with dask.config.set(scheduler='synchronous'):
+        models.RegisterFullRound().populate()
+
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
@@ -231,6 +245,7 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     for rnd in range(num_rounds):
         query = (models.RegisterShiftRound & proc & {'acquisition_round': rnd})
         assert_all_shapes(query, 'register_shift_round', rnd, 5, shape_zyx)
+        assert_all_stats(query, 'register_shift_round', rnd, 5)
 
     models.RegisterDone().populate()
     assert len(models.RegisterDone & proc) == 1
@@ -238,19 +253,19 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.RegisterViz().populate()
     assert len(models.RegisterViz & proc) == 1
 
-    # models.Normalize().populate()
-    # assert len(models.Normalize()) == 1
+    models.Normalize().populate()
+    assert len(models.Normalize()) == 1
 
-    # models.NormalizeRound().populate()
-    # assert len(models.NormalizeRound()) == num_comb_rounds
-    # for rnd in range(num_comb_rounds):
-    #     query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
-    #     path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
-    #     assert_shape(path, (1, num_comb_channels) + size_zyx)
-    #     assert_shape_cv(path_viz, rnd, size_zyx[::-1] + (num_comb_channels, ))
+    models.NormalizeRound().populate()
+    assert len(models.NormalizeRound()) == num_comb_rounds
+    for rnd in range(num_comb_rounds):
+        query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
+        path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
+        assert_shape(path, (1, num_comb_channels) + shape_zyx)
+        assert_shape_cv(path_viz, rnd, shape_zyx[::-1] + (num_comb_channels, ))
 
-    # models.NormalizeDone().populate()
-    # assert len(models.NormalizeDone()) == 1
+    models.NormalizeDone().populate()
+    assert len(models.NormalizeDone()) == 1
 
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
@@ -294,12 +309,12 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
 
 def assert_shape(path, shape):
     data = storage.read_array(path)
-    assert data.shape == shape
+    assert data.shape == shape, path
 
 
 def assert_shape_cv(path, rnd, shape):
     data = storage.read_cloud_volume(path, rnd)
-    assert data.shape == shape  # pylint: disable=no-member
+    assert data.shape == shape, path  # pylint: disable=no-member
 
 
 def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
@@ -312,6 +327,24 @@ def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
     assert_shape(paths[1], (1, nchan) + shape_zmax)
     assert_shape_cv(paths[2], rnd, shape_zyx[::-1] + (nchan, ))
     assert_shape_cv(paths[3], rnd, shape_zmax[::-1] + (nchan, ))
+
+
+def assert_all_stats(query, prefix, rnd, nchan):
+    path_names = [f'{prefix}_{suffix}' for suffix in ['viz_path', 'viz_z_path']]
+    paths = query.fetch1(*path_names)
+    for path in paths:
+        assert_stats_path(path, rnd, nchan)
+
+
+def assert_stats_path(path, rnd, nchan):
+    import dask.array as da
+    path_stats = io.join(path, str(rnd), 'stats')
+    bins = da.from_zarr(io.join(path_stats, 'bins.zarr')).compute(scheduler='synchronous')
+    assert bins.ndim == 1, path_stats
+    hist = da.from_zarr(io.join(path_stats, 'hist.zarr')).compute(scheduler='synchronous')
+    assert hist.ndim == 2, path_stats
+    assert hist.shape[0] == nchan, path_stats
+    assert len(bins) == hist.shape[1] + 1, path_stats
 
 
 @pytest.mark.db

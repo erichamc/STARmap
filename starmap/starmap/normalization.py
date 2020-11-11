@@ -18,8 +18,9 @@ def normalize(data, normalize_channel_base):
             result.append(data_channel)
         else:
             data_channel_arr = da.asarray(data_channel)
-            data_matched_arr = dask_image_histogram_matching.match_histograms(data_channel_arr, data_base_arr)
-            data_matched_arr = data_matched_arr.astype(data_channel_arr)
+            data_matched_arr = dask_image_histogram_matching.match_histograms(data_channel_arr,
+                                                                              data_base_arr,
+                                                                              dtype=data_channel_arr.dtype)
             data_matched = xr.DataArray(data_matched_arr,
                                         dims=data_channel.dims,
                                         coords=data_channel.coords,
