@@ -84,7 +84,7 @@ def test_terastitch(tmp_path, testdata_big, force_remote, stitch_chn, use_gpu, e
                                     dtype='<u2',
                                     fov_len=2)
 
-    result = stitch_lib.stitch_round(str(testdata_big),
+    result = stitch_lib.stitch_round(str(testdata_big / 'stitch_lib_test'),
                                      metadata,
                                      rnd=1,
                                      coords=STAINS,
