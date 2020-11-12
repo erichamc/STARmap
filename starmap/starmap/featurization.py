@@ -86,9 +86,9 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     }
 
     df_coords.attrs = data.attrs
-    df_coords.processing = data.processing + [processing]
+    df_coords.attrs['processing'] = data.attrs.get('processing', []) + [processing]
     df_signal.attrs = data.attrs
-    df_signal.processing = data.processing + [processing]
+    df_signal.attrs['processing'] = data.attrs.get('processing', []) + [processing]
 
     return df_coords, df_signal
 
