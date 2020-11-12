@@ -18,9 +18,7 @@ def normalize(data, normalize_channel_base):
             result.append(data_channel)
         else:
             data_channel_arr = da.asarray(data_channel)
-            data_matched_arr = dask_image_histogram_matching.match_histograms(data_channel_arr,
-                                                                              data_base_arr,
-                                                                              dtype=data_channel_arr.dtype)
+            data_matched_arr = dask_image_histogram_matching.match_histograms(data_channel_arr, data_base_arr)
             data_matched = xr.DataArray(data_matched_arr,
                                         dims=data_channel.dims,
                                         coords=data_channel.coords,
@@ -31,4 +29,5 @@ def normalize(data, normalize_channel_base):
     # Need coords='all' argument because encoding is not unique and will not be concatenated since it
     # is a scalar.
     result = xr.concat(result, dim='channel', coords='all')
-    return result.transpose('round', 'channel', ...)
+    result = result.transpose('round', 'channel', ...)
+    return result.astype(data.dtype)
