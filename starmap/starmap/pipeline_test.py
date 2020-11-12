@@ -108,7 +108,7 @@ def setup_test_pipeline_spec(models):
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='d4-o1', register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
-    models.NormalizeParams.insert1(dict(normalize_params_name='none', normalize_channel_base=None))
+    models.NormalizeParams.insert1(dict(normalize_params_name='chan1', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='r0-3/5/5',
              featurize_depth=(0, 10, 10),
@@ -116,7 +116,7 @@ def setup_test_pipeline_spec(models):
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
              featurize_crop=[3, 5, 5]))
-    models.DotCallingParams.insert1(dict(dot_calling_params_name='pct', dot_calling_algorithm='pct'))
+    models.DotCallingParams.insert1(dict(dot_calling_params_name='max', dot_calling_algorithm='pct'))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,
@@ -150,9 +150,9 @@ def setup_test_pipeline_spec(models):
                 register_calc_comb_params_name='comb-c0-up1',
                 register_full_params_name='nosmooth',
                 register_shift_params_name='d4-o1',
-                normalize_params_name='none',
+                normalize_params_name='chan1',
                 featurize_params_name='r0-3/5/5',
-                dot_calling_params_name='pct',
+                dot_calling_params_name='max',
                 nucleus_segment_params_name='cellpose-100',
                 cell_segment_params_name='cellpose-100',
                 cell_expand_params_name='133-3',
@@ -272,16 +272,16 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (530, 5)
+    assert frame.shape == (613, 5)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (12720, 3)
+    assert frame.shape == (14712, 3)
 
     models.DotCalling().populate()
     path = (models.DotCalling & proc).fetch1('dot_calling_calls_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (530, 2)
+    assert frame.shape == (613, 2)
 
     pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_pathmap')
     assert isinstance(pathmap, dict)
