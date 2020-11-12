@@ -4,6 +4,7 @@ import numpy as np
 from starmap import dask_image_histogram_matching as histogram_matching
 exposure = histogram_matching
 from skimage import data
+from skimage.exposure.histogram_matching import _match_cumulative_cdf as sk_match_cumulative_cdf
 
 from skimage._shared.testing import assert_array_almost_equal, \
     assert_almost_equal
@@ -12,13 +13,14 @@ import pytest
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize(
-    'array, template, expected_array',
-    [(da.arange(10, dtype=np.int16, chunks=5), da.arange(100, dtype=np.int16, chunks=10), da.arange(9, 100, 10)),
-     (da.random.randint(0, 10, 4, dtype=np.int16, chunks=2), da.ones(3, dtype=np.int16), da.ones(4))])
-def test_match_array_values(array, template, expected_array):
+@pytest.mark.parametrize('array, template',
+                         [(da.arange(10, dtype=np.int16, chunks=5), da.arange(100, dtype=np.int16, chunks=10)),
+                          (da.random.randint(0, 10, 4, dtype=np.int16, chunks=2), da.ones(3, dtype=np.int16))])
+def test_match_array_values(array, template):
     # when
     matched = histogram_matching._match_cumulative_cdf(array, template)
+
+    expected_array = sk_match_cumulative_cdf(array.compute(), template.compute())
 
     # then
     assert_array_almost_equal(matched, expected_array)

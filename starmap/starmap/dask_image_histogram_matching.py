@@ -2,8 +2,10 @@ import dask
 import dask.array as da
 import numpy as np
 
+from dask.array import reductions
 
-def _match_cumulative_cdf(source, template, dtype=np.float):
+
+def _match_cumulative_cdf(source, template):
     """
     Return modified source array so that the cumulative density function of
     its values matches the cumulative density function of the template.
@@ -21,33 +23,72 @@ def _match_cumulative_cdf(source, template, dtype=np.float):
         raise ValueError('_match_cumulative_cdf does not support input data '
                          'of type %s.  Please consider converting your data '
                          'to one of the following types: %s' % (template.dtype, allowed_dtypes))
+    src_counts = unique_counts(source)
+    tmpl_counts = unique_counts(template)
 
-    _, src_unique_indices, src_counts = da.unique(source.ravel(), return_inverse=True, return_counts=True)
-    tmpl_values, tmpl_counts = da.unique(template.ravel(), return_counts=True)
+    src_unique_indices = source.map_blocks(replace, src_counts=src_counts, dtype=np.intp)
 
-    # calculate normalized quantiles for each array
-    src_quantiles = da.cumsum(src_counts) / source.size
-    tmpl_quantiles = da.cumsum(tmpl_counts) / template.size
+    interp_a_values = dask.delayed(interp)(src_counts, source.size, tmpl_counts, template.size)
+    interp_a_values = da.from_delayed(interp_a_values, dtype=np.float, shape=(np.nan, ))
+    interp_a_values = interp_a_values.astype(source.dtype)
 
-    # The interpolation is a bottleneck and must be done on single node.
-    # This requires an in-memory array which could have a length equal in size
-    # to the unique values of the underlying dtype.  This is why we limit to
-    # small integers.
-    interp_a_values = dask.delayed(_interpolate)(src_quantiles, tmpl_quantiles, tmpl_values, dtype)
-    interp_a_values = da.from_delayed(interp_a_values, dtype=dtype, shape=src_quantiles.shape)
-
-    def lookup(chunk, values):
-        return values[chunk]
-
-    result = src_unique_indices.map_blocks(lookup, values=interp_a_values, dtype=interp_a_values.dtype)
+    result = src_unique_indices.map_blocks(lookup, values=interp_a_values, dtype=source.dtype)
     return result.reshape(source.shape)
 
 
-def _interpolate(src_quantiles, tmpl_quantiles, tmpl_values, dtype):
-    return np.interp(src_quantiles, tmpl_quantiles, tmpl_values).astype(dtype)
+def unique_counts(arr):
+    arr = arr.ravel()
+    info = np.iinfo(arr.dtype)
+    span = info.max - info.min + 1
+    meta = np.zeros(span, dtype=np.intp)
+    result = reductions.reduction(arr, unique_chunk, unique_agg, dtype=np.intp, concatenate=False, meta=meta)
+    return result
 
 
-def match_histograms(image, reference, *, multichannel=False, dtype=np.float):
+def unique_chunk(chunk, axis=None, keepdims=None):
+    info = np.iinfo(chunk.dtype)
+    span = info.max - info.min + 1
+    arr = np.zeros(span, dtype=np.intp)
+    values, counts = np.unique(chunk, return_counts=True)
+    arr[values - info.min] = counts
+    return arr
+
+
+def unique_agg(chunk, axis=None, keepdims=None):
+    if isinstance(chunk, list):
+        return np.sum(chunk, axis=0)
+    return chunk
+
+
+def replace(chunk, src_counts):
+    result = np.zeros(chunk.shape, np.intp)
+    if chunk.size == 0:
+        return result
+    info = np.iinfo(chunk.dtype)
+    src_indices = np.flatnonzero(src_counts)
+    for idx, value in enumerate(src_indices):
+        result[chunk == (value + info.min)] = idx
+    return result
+
+
+def interp(src_counts_span, source_size, tmpl_counts_span, template_size):
+    src_counts = src_counts_span[src_counts_span != 0]
+    src_quantiles = np.cumsum(src_counts) / source_size
+
+    tmpl_counts = tmpl_counts_span[tmpl_counts_span != 0]
+    tmpl_quantiles = np.cumsum(tmpl_counts) / template_size
+
+    tmpl_values = np.flatnonzero(tmpl_counts_span)
+
+    return np.interp(src_quantiles, tmpl_quantiles, tmpl_values)
+
+
+def lookup(chunk, values):
+    info = np.iinfo(values.dtype)
+    return values[chunk] + info.min
+
+
+def match_histograms(image, reference, *, multichannel=False):
     """Adjust an image so that its cumulative histogram matches that of another.
     This is a port of the scikit-image v0.17.2 exposure.match_histograms function.
     https://github.com/scikit-image/scikit-image/blob/08fe9facb5f98cb498fb20b522cd192b5595166c/skimage/exposure/histogram_matching.py  # noqa
@@ -84,10 +125,10 @@ def match_histograms(image, reference, *, multichannel=False, dtype=np.float):
 
         matched = []
         for channel in range(image.shape[-1]):
-            matched_channel = _match_cumulative_cdf(image[..., channel], reference[..., channel], dtype=dtype)
+            matched_channel = _match_cumulative_cdf(image[..., channel], reference[..., channel])
             matched.append(matched_channel)
         matched = da.stack(matched, axis=-1)
     else:
-        matched = _match_cumulative_cdf(image, reference, dtype)
+        matched = _match_cumulative_cdf(image, reference)
 
     return matched
