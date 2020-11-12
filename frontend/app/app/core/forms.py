@@ -112,6 +112,13 @@ class FeaturizeForm(FlaskForm):
                 raise ValidationError('Approximate diameter sizes must be odd integers.')
 
 
+class DotCallingForm(FlaskForm):
+    """Form used to specify how to call dots from generated features."""
+    dot_calling_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    dot_calling_algorithm = SelectField('Dot calling algorithm',
+                                        choices=[('pct', 'Dot Percentile'), ('max', 'Channel Max')])
+
+
 class NucleusSegmentForm(FlaskForm):
     """Form for specifying how to run cellpose to segment nuclei."""
     nucleus_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])

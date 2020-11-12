@@ -126,6 +126,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                         featurize_separation=(3, 5, 5),
                                         featurize_crop=[3, 5, 5]),
                                    skip_duplicates=skip_duplicates)
+    models.DotCallingParams.insert1(dict(dot_calling_params_name='pct', dot_calling_algorithm='pct'))
 
     spec_key = dict(specification_params_name='baseline')
     spec_dct = dict(tiff_stack_params_name='color-corrected-v1',
@@ -136,7 +137,8 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_full_params_name='nosmooth',
                     register_shift_params_name='d4-o1',
                     normalize_params_name='none',
-                    featurize_params_name='r0-3/5/5-nominmass')
+                    featurize_params_name='r0-3/5/5-nominmass',
+                    dot_calling_params_name='pct')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 

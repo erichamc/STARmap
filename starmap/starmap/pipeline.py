@@ -915,6 +915,69 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class DotCallingParams(dj.Manual):
+            definition = """
+            dot_calling_params_name: varchar(30)
+            ---
+            dot_calling_algorithm: varchar(30)
+            """
+
+        @schema
+        class DotCalling(dj.Computed, PathTableMixin):
+            definition = """
+            -> Featurize
+            -> DotCallingParams
+            ---
+            dot_calling_calls_path: varchar(2000)
+            dot_calling_annotations_pathmap: longblob
+            dot_calling_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                dot_calling_calls_path = self.path('dot_calling_calls_path', key, PROCESSED)
+                dot_calling_annotations_path = self.path('dot_calling_annotations_pathmap', key, PROCESSED)
+
+                barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
+                path_coords, path_signal = (Pipeline.Featurize & key).fetch1('featurize_coords_path',
+                                                                             'featurize_signal_path')
+                params = (Pipeline.DotCallingParams & key).fetch1()
+                algorithm = params['dot_calling_algorithm']
+
+                # This pulls the whole dataframe in memory, as some of the underlying algorithms
+                # (e.g., rank percentages) are not supported in parallel.  It may be possible to instead use
+                # approximate percentages by calculating quantiles.  But for now, the data will fit
+                # in memory, so no need yet.
+                df_coords = storage.read_df(path_coords).compute()
+                df_signal = storage.read_df(path_signal).compute()
+
+                # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
+                # https://github.com/dask/dask/issues/6730
+                arms = (Pipeline.AcquisitionRoundMetadata & key).fetch('acquisition_round_metadata')
+                metadata = raw_data.ImsMetadata(*arms[0])
+                paths = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path')
+                data_reg_rnd = storage.read_array(paths[0])
+                shape = data_reg_rnd.shape[2:]
+
+                import dask.dataframe as dd
+                from starmap import dot_calling
+                df_calls = dot_calling.call(df_signal, barcode_map, algorithm)
+                df_calls_dd = dd.from_pandas(df_calls, chunksize=100_000)
+
+                tasks_df = storage.write_df(df_calls_dd, dot_calling_calls_path),
+                pathmap, tasks_ann = dot_calling.write_all_annotations(df_calls, df_coords,
+                                                                       dot_calling_annotations_path,
+                                                                       metadata.resolution, shape)
+                dask.compute(tasks_df, tasks_ann)
+
+                key['dot_calling_calls_path'] = dot_calling_calls_path
+                key['dot_calling_annotations_pathmap'] = pathmap
+                self.insert1(key)
+
+        @schema
         class NucleusSegmentParams(dj.Manual):
             definition = """
             nucleus_segment_params_name: varchar(30)
@@ -1247,6 +1310,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterShiftParams
             -> [nullable] NormalizeParams
             -> [nullable] FeaturizeParams
+            -> [nullable] DotCallingParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams
             -> [nullable] CellExpandParams

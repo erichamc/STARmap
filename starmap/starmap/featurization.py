@@ -76,6 +76,20 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     channel_map = dict(enumerate(data['channel'].values))
     df_signal['channel'] = df_signal['channel'].map(channel_map)
 
+    processing = {
+        'name': 'featurization',
+        'depth': depth,
+        'minmass': minmass or -1,
+        'diameter': diameter,
+        'separation': separation,
+        'crop': crop,
+    }
+
+    df_coords.attrs = data.attrs
+    df_coords.processing = data.processing + [processing]
+    df_signal.attrs = data.attrs
+    df_signal.processing = data.processing + [processing]
+
     return df_coords, df_signal
 
 

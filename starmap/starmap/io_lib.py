@@ -16,6 +16,17 @@ def read_json(path):
     return json.load(io.fopen(path, 'r'))
 
 
+def write_json(path, data):
+    data = json.dumps(data, indent=4, sort_keys=True)
+    with io.fopen(path, 'w') as json_file:
+        json_file.write(data)
+
+
+def write_binary(path, data):
+    with io.fopen(path, 'wb') as binary_file:
+        binary_file.write(data)
+
+
 def read_tiff(path):
     if io.is_gcs(path):
         try:

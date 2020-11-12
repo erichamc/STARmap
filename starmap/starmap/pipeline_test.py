@@ -116,6 +116,7 @@ def setup_test_pipeline_spec(models):
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
              featurize_crop=[3, 5, 5]))
+    models.DotCallingParams.insert1(dict(dot_calling_params_name='pct', dot_calling_algorithm='pct'))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,
@@ -151,6 +152,7 @@ def setup_test_pipeline_spec(models):
                 register_shift_params_name='d4-o1',
                 normalize_params_name='none',
                 featurize_params_name='r0-3/5/5',
+                dot_calling_params_name='pct',
                 nucleus_segment_params_name='cellpose-100',
                 cell_segment_params_name='cellpose-100',
                 cell_expand_params_name='133-3',
@@ -275,6 +277,14 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
     assert frame.shape == (12720, 3)
+
+    models.DotCalling().populate()
+    path = (models.DotCalling & proc).fetch1('dot_calling_calls_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (530, 2)
+
+    pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_pathmap')
+    assert isinstance(pathmap, dict)
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)
