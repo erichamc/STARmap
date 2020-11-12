@@ -26,23 +26,15 @@ def _match_cumulative_cdf(source, template):
     src_counts = unique_counts(source)
     tmpl_counts = unique_counts(template)
 
-    src_unique_indices = source.map_blocks(replace, src_counts=src_counts, dtype=np.intp)
-
     interp_a_values = dask.delayed(interp)(src_counts, source.size, tmpl_counts, template.size)
     interp_a_values = da.from_delayed(interp_a_values, dtype=np.float, shape=(np.nan, ))
-    interp_a_values = interp_a_values.astype(source.dtype)
 
-    result = src_unique_indices.map_blocks(lookup, values=interp_a_values, dtype=source.dtype)
+    result = source.map_blocks(match, src_counts=src_counts, values=interp_a_values, dtype=np.float)
     return result.reshape(source.shape)
 
 
 def unique_counts(arr):
-    arr = arr.ravel()
-    info = np.iinfo(arr.dtype)
-    span = info.max - info.min + 1
-    meta = np.zeros(span, dtype=np.intp)
-    result = reductions.reduction(arr, unique_chunk, unique_agg, dtype=np.intp, concatenate=False, meta=meta)
-    return result
+    return reductions.reduction(arr.ravel(), unique_chunk, unique_agg, dtype=np.intp, concatenate=False)
 
 
 def unique_chunk(chunk, axis=None, keepdims=None):
@@ -60,17 +52,6 @@ def unique_agg(chunk, axis=None, keepdims=None):
     return chunk
 
 
-def replace(chunk, src_counts):
-    result = np.zeros(chunk.shape, np.intp)
-    if chunk.size == 0:
-        return result
-    info = np.iinfo(chunk.dtype)
-    src_indices = np.flatnonzero(src_counts)
-    for idx, value in enumerate(src_indices):
-        result[chunk == (value + info.min)] = idx
-    return result
-
-
 def interp(src_counts_span, source_size, tmpl_counts_span, template_size):
     src_counts = src_counts_span[src_counts_span != 0]
     src_quantiles = np.cumsum(src_counts) / source_size
@@ -83,9 +64,19 @@ def interp(src_counts_span, source_size, tmpl_counts_span, template_size):
     return np.interp(src_quantiles, tmpl_quantiles, tmpl_values)
 
 
-def lookup(chunk, values):
-    info = np.iinfo(values.dtype)
-    return values[chunk] + info.min
+def match(chunk, src_counts, values):
+    if chunk.size == 0:
+        return np.zeros(chunk.shape, np.float)
+
+    info = np.iinfo(chunk.dtype)
+
+    src_indices = np.flatnonzero(src_counts) + info.min
+
+    mapping = np.zeros(chunk.shape, np.intp)
+    for idx, value in enumerate(src_indices):
+        mapping[chunk == value] = idx
+
+    return values[mapping] + info.min
 
 
 def match_histograms(image, reference, *, multichannel=False):

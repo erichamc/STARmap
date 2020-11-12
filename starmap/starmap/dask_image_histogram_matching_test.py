@@ -13,9 +13,14 @@ import pytest
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize('array, template',
-                         [(da.arange(10, dtype=np.int16, chunks=5), da.arange(100, dtype=np.int16, chunks=10)),
-                          (da.random.randint(0, 10, 4, dtype=np.int16, chunks=2), da.ones(3, dtype=np.int16))])
+@pytest.mark.parametrize('array, template', [
+    (da.arange(10, dtype=np.int16, chunks=5), da.arange(100, dtype=np.int16, chunks=10)),
+    (da.random.randint(0, 10, 4, dtype=np.int16, chunks=2), da.ones(3, dtype=np.int16)),
+    (
+        da.from_array(np.array([1, 1, 2, 2, 3, 3], dtype=np.int8), chunks=2),
+        da.from_array(np.array([4, 4, 4, 5, 5, 5], dtype=np.int8)),
+    ),
+])
 def test_match_array_values(array, template):
     # when
     matched = histogram_matching._match_cumulative_cdf(array, template)
