@@ -9,6 +9,7 @@ import xarray as xr
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
+from starmap import io_lib
 from starmap import raw_data
 from starmap import selection
 from starmap import storage
@@ -51,6 +52,38 @@ def get_schema_and_models_from_args(prefix, dirs):
             toplevel_dir = self._dirs[kind]
             key_hash = dj.hash.hash_key_values(key)
             return io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
+
+        def write_array_all(self, arr, prefix, key, layer_type, skip=None):
+            primary_attrs = set(self.primary_key)
+            try:
+                primary_key = {a: key[a] for a in primary_attrs}
+            except KeyError as err:
+                raise PipelineError('Writing data with setting full primary key.') from err
+
+            arr_z = utils.max_z(arr)
+
+            write_xr = lambda d, p: storage.write_array(d, p, overwrite=True)
+            write_cv = lambda d, p: storage.write_cloud_volume(d, p, layer_type=layer_type, overwrite=True)
+            write_tiff = lambda d, p: dask.delayed(io_lib.write_tiff(p, d))
+
+            outputs = [
+                ('path', PROCESSED, arr, write_xr),
+                ('z_path', PROCESSED, arr_z, write_xr),
+                ('viz_path', VIZ, arr, write_cv),
+                ('viz_z_path', VIZ, arr_z, write_cv),
+                ('tiff_path', VIZ, arr_z, write_tiff),
+            ]
+
+            tasks = []
+            for (suffix, location, data, func) in outputs:
+                if skip and suffix in skip:
+                    continue
+                column = f'{prefix}_{suffix}'
+                path = self.path(column, primary_key, location)
+                key[column] = path
+                task = func(data, path)
+                tasks.append(task)
+            return tasks
 
     class Pipeline:
         @schema
@@ -358,10 +391,14 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class StitchRoundViz(dj.Computed, PathTableMixin):
+            # Yes, our naming convention dictates have '_viz_viz_' in some columns:
             definition = """
             -> StitchRound
             ---
-            stitch_round_viz_path: varchar(2000)
+            stitch_round_viz_z_path: varchar(2000)
+            stitch_round_viz_viz_path: varchar(2000)
+            stitch_round_viz_viz_z_path: varchar(2000)
+            stitch_round_viz_tiff_path: varchar(2000)
             stitch_round_viz_payload: longblob
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
@@ -369,12 +406,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 in_path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
-                out_path = self.path('stitch_round_viz_path', key, VIZ)
                 data = storage.read_array(in_path)
-                tasks = storage.write_cloud_volume(data, out_path, layer_type='image', overwrite=True)
+
+                # Skip writing out original data ('path' suffix).
+                tasks = self.write_array_all(data, 'stitch_round_viz', key, layer_type='image', skip=['path'])
                 dask.compute(tasks)
+
                 from starmap import pipeline_utils
-                key['stitch_round_viz_path'] = out_path
                 key['stitch_round_viz_payload'] = pipeline_utils.stitch_round_viz(key)
                 self.insert1(key)
 
@@ -688,6 +726,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             register_shift_round_viz_path: varchar(2000)
             register_shift_round_z_path: varchar(2000)
             register_shift_round_viz_z_path: varchar(2000)
+            register_shift_round_tiff_path: varchar(2000)
 
             register_shift_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -698,17 +737,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import registration_lib
-
-                reg_path = self.path('register_shift_round_path', key, PROCESSED)
-                reg_z_path = self.path('register_shift_round_z_path', key, PROCESSED)
-                viz_path = self.path('register_shift_round_viz_path', key, VIZ)
-                viz_z_path = self.path('register_shift_round_viz_z_path', key, VIZ)
-
-                key['register_shift_round_path'] = reg_path
-                key['register_shift_round_z_path'] = reg_z_path
-                key['register_shift_round_viz_path'] = viz_path
-                key['register_shift_round_viz_z_path'] = viz_z_path
-
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
@@ -728,14 +756,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims('round')
 
-                data_reg_z = utils.max_z(data_reg)
-
-                tasks = [
-                    storage.write_array(data_reg, reg_path, overwrite=True),
-                    storage.write_cloud_volume(data_reg, viz_path, layer_type='image', overwrite=True),
-                    storage.write_array(data_reg_z, reg_z_path, overwrite=True),
-                    storage.write_cloud_volume(data_reg_z, viz_z_path, layer_type='image', overwrite=True),
-                ]
+                tasks = self.write_array_all(data_reg, 'register_shift_round', key, layer_type='image')
                 dask.compute(tasks)
 
                 self.insert1(key)
@@ -803,6 +824,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             normalize_round_path: varchar(2000)
             normalize_round_viz_path: varchar(2000)
+            normalize_round_z_path: varchar(2000)
+            normalize_round_viz_z_path: varchar(2000)
+            normalize_round_tiff_path: varchar(2000)
 
             normalize_round_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -813,9 +837,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & is_comb
 
             def make(self, key):
-                norm_path = self.path('normalize_round_path', key, PROCESSED)
-                viz_path = self.path('normalize_round_viz_path', key, VIZ)
-
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params['normalize_channel_base']
 
@@ -830,15 +851,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                     from starmap import normalization
                     data_norm = normalization.normalize(data_reg, channel_base)
 
-                tasks = [
-                    storage.write_array(data_norm, norm_path, overwrite=True),
-                    storage.write_cloud_volume(data_norm, viz_path, layer_type='image', overwrite=True),
-                ]
-                logger.info('NORMALIZATION STARTING')
+                tasks = self.write_array_all(data_norm, 'normalize_round', key, layer_type='image')
                 dask.compute(tasks)
-                logger.info('NORMALIZATION OVER')
-                key['normalize_round_path'] = norm_path
-                key['normalize_round_viz_path'] = viz_path
                 self.insert1(key)
 
         @schema
@@ -1004,6 +1018,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             nucleus_segment_viz_path: varchar(2000)
             nucleus_segment_z_path: varchar(2000)
             nucleus_segment_viz_z_path: varchar(2000)
+            nucleus_segment_tiff_path: varchar(2000)
 
             nucleus_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1014,16 +1029,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import segmentation_cellpose
-
-                seg_path = self.path('nucleus_segment_path', key, PROCESSED)
-                seg_z_path = self.path('nucleus_segment_z_path', key, PROCESSED)
-                viz_path = self.path('nucleus_segment_viz_path', key, VIZ)
-                viz_z_path = self.path('nucleus_segment_viz_z_path', key, VIZ)
-
-                key['nucleus_segment_path'] = seg_path
-                key['nucleus_segment_z_path'] = seg_z_path
-                key['nucleus_segment_viz_path'] = viz_path
-                key['nucleus_segment_viz_z_path'] = viz_z_path
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
                 round_base = params['nucleus_round_base']
@@ -1043,13 +1048,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
                     data.coords[coord] = ('channel', [data[coord].item()])
 
-                data_z = utils.max_z(data)
-                tasks = [
-                    storage.write_array(data, seg_path, overwrite=True),
-                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
-                    storage.write_array(data_z, seg_z_path, overwrite=True),
-                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
-                ]
+                tasks = self.write_array_all(data, 'nucleus_segment', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1081,6 +1080,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             cell_segment_viz_path: varchar(2000)
             cell_segment_z_path: varchar(2000)
             cell_segment_viz_z_path: varchar(2000)
+            cell_segment_tiff_path: varchar(2000)
 
             cell_segment_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1091,16 +1091,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import segmentation_cellpose
-
-                seg_path = self.path('cell_segment_path', key, PROCESSED)
-                viz_path = self.path('cell_segment_viz_path', key, VIZ)
-                seg_z_path = self.path('cell_segment_z_path', key, PROCESSED)
-                viz_z_path = self.path('cell_segment_viz_z_path', key, VIZ)
-
-                key['cell_segment_path'] = seg_path
-                key['cell_segment_viz_path'] = viz_path
-                key['cell_segment_z_path'] = seg_z_path
-                key['cell_segment_viz_z_path'] = viz_z_path
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
                 round_base = params['cell_round_base']
@@ -1121,13 +1111,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
                     data.coords[coord] = ('channel', [data[coord].item()])
 
-                data_z = utils.max_z(data)
-                tasks = [
-                    storage.write_array(data, seg_path, overwrite=True),
-                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
-                    storage.write_array(data_z, seg_z_path, overwrite=True),
-                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
-                ]
+                tasks = self.write_array_all(data, 'cell_segment', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1150,6 +1134,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             cell_expand_z_path: varchar(2000)
             cell_expand_viz_path: varchar(2000)
             cell_expand_viz_z_path: varchar(2000)
+            cell_expand_tiff_path: varchar(2000)
 
             cell_expand_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1161,16 +1146,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 from starmap import segmentation_dilation
                 segment_path = (Pipeline.CellSegment & key).fetch1('cell_segment_path')
-
-                expand_path = self.path('cell_expand_path', key, PROCESSED)
-                viz_path = self.path('cell_expand_viz_path', key, VIZ)
-                expand_z_path = self.path('cell_expand_z_path', key, PROCESSED)
-                viz_z_path = self.path('cell_expand_viz_z_path', key, VIZ)
-
-                key['cell_expand_path'] = expand_path
-                key['cell_expand_viz_path'] = viz_path
-                key['cell_expand_z_path'] = expand_z_path
-                key['cell_expand_viz_z_path'] = viz_z_path
 
                 params = (Pipeline.CellExpandParams & key).fetch1()
                 del params['cell_expand_params_name']
@@ -1186,13 +1161,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
                     data.coords[coord] = ('channel', [data[coord].item()])
 
-                data_z = utils.max_z(data)
-                tasks = [
-                    storage.write_array(data, expand_path, overwrite=True),
-                    storage.write_cloud_volume(data, viz_path, layer_type='segmentation', overwrite=True),
-                    storage.write_array(data_z, expand_z_path, overwrite=True),
-                    storage.write_cloud_volume(data_z, viz_z_path, layer_type='segmentation', overwrite=True),
-                ]
+                tasks = self.write_array_all(data, 'cell_expand', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 

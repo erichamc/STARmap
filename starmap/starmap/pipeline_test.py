@@ -199,8 +199,8 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     assert len(models.StitchRoundViz()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.StitchRoundViz & proc & {'acquisition_round': rnd})
-        path_viz = query.fetch1('stitch_round_viz_path')
-        assert_shape_cv(path_viz, rnd, shape_zyx[::-1] + (5, ))
+        assert_all_shapes(query, 'stitch_round_viz', rnd, 5, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'stitch_round_viz', rnd, 5)
 
     models.StitchDone().populate()
     assert len(models.StitchDone()) == 1
@@ -262,9 +262,8 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
-        path, path_viz = query.fetch1('normalize_round_path', 'normalize_round_viz_path')
-        assert_shape(path, (1, num_comb_channels) + shape_zyx)
-        assert_shape_cv(path_viz, rnd, shape_zyx[::-1] + (num_comb_channels, ))
+        assert_all_shapes(query, 'normalize_round', rnd, num_comb_channels, shape_zyx)
+        assert_all_stats(query, 'normalize_round', rnd, num_comb_channels)
 
     models.NormalizeDone().populate()
     assert len(models.NormalizeDone()) == 1
@@ -327,16 +326,26 @@ def assert_shape_cv(path, rnd, shape):
     assert data.shape == shape, path  # pylint: disable=no-member
 
 
-def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx):
+def assert_shape_tiff(path, shape):
+    data = io_lib.read_tiff(path)
+    assert data.shape == shape, path
+
+
+def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx, skip_orig=False):
     shape_zmax = (1, ) + shape_zyx[1:]
 
-    path_names = [f'{prefix}_{suffix}' for suffix in ['path', 'z_path', 'viz_path', 'viz_z_path']]
+    suffixes = ['z_path', 'viz_path', 'viz_z_path', 'tiff_path']
+    if not skip_orig:
+        suffixes.append('path')
+    path_names = [f'{prefix}_{suffix}' for suffix in suffixes]
     paths = query.fetch1(*path_names)
 
-    assert_shape(paths[0], (1, nchan) + shape_zyx)
-    assert_shape(paths[1], (1, nchan) + shape_zmax)
-    assert_shape_cv(paths[2], rnd, shape_zyx[::-1] + (nchan, ))
-    assert_shape_cv(paths[3], rnd, shape_zmax[::-1] + (nchan, ))
+    assert_shape(paths[0], (1, nchan) + shape_zmax)  # z_path
+    assert_shape_cv(paths[1], rnd, shape_zyx[::-1] + (nchan, ))  # viz_path
+    assert_shape_cv(paths[2], rnd, shape_zmax[::-1] + (nchan, ))  # viz_z_path
+    assert_shape_tiff(paths[3], (1, nchan) + shape_zmax)  # tiff_path
+    if not skip_orig:
+        assert_shape(paths[4], (1, nchan) + shape_zyx)  # path
 
 
 def assert_all_stats(query, prefix, rnd, nchan):

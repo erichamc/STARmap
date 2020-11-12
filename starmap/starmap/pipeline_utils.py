@@ -55,7 +55,7 @@ def stitch_round_viz(key_rnd):
 
 def stitch_round_viz_path(key_rnd):
     name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
-    path = io.join(key_rnd['stitch_round_viz_path'], str(key_rnd['acquisition_round']))
+    path = io.join(key_rnd['stitch_round_viz_viz_path'], str(key_rnd['acquisition_round']))
     return (name, path)
 
 
