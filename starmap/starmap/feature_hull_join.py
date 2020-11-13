@@ -4,8 +4,10 @@ import pandas as pd
 from shapely.geometry import MultiPoint, Point
 
 
-def sjoin(df_coords, df_hulls, coords_cols=['x', 'y', 'z'], hulls_col='convex_hull'):
-    """Spatial join to find the cell id for each feature id.
+def sjoin(df_coords, df_hulls):
+    """Spatial join of points and convex hulls to find the cell id for each feature id.
+
+    The hull is recomputed from the points lists of df_hulls.
 
     Parameters
     ----------
@@ -23,15 +25,13 @@ def sjoin(df_coords, df_hulls, coords_cols=['x', 'y', 'z'], hulls_col='convex_hu
     pnts_name = 'pnts'
     poly_name = 'poly'
 
-    assert len(coords_cols) == 3
-
     # Convert x,y,z coordinats into shapely Points.
-    data_pnts = map(Point, df_coords[coords_cols].to_numpy())
+    data_pnts = map(Point, df_coords[['x', 'y', 'z']].to_numpy())
     df_pnts = gp.GeoSeries(data_pnts, index=df_coords.index)
     df_pnts = df_pnts.to_frame(pnts_name).set_geometry(pnts_name)
 
     # Convert the convex hulls points into a shapely Polygon.
-    data_poly = df_hulls[hulls_col].apply(MultiPoint)
+    data_poly = df_hulls['convex_hull'].apply(MultiPoint)
     df_poly = gp.GeoSeries(data_poly, index=df_hulls.index)
     df_poly = df_poly.convex_hull.to_frame(poly_name).set_geometry(poly_name)
 
