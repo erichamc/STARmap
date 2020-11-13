@@ -1212,6 +1212,39 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class FeatureHullJoin(dj.Computed, PathTableMixin):
+            definition = """
+            -> ConvexHull
+            -> Featurize
+            ---
+            feature_hull_join_path: varchar(2000)
+            feature_hull_join_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                featurize_coords_path = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
+                convex_hull_path = (Pipeline.ConvexHull & key).fetch1('convex_hull_path')
+
+                df_coords = storage.read_df(featurize_coords_path).compute()
+                df_convex_hull = storage.read_df(convex_hull_path).compute()
+
+                from starmap import feature_hull_join
+                import dask.dataframe as dd
+                df_hull_join = feature_hull_join.sjoin(df_coords, df_convex_hull)
+                df_hull_join_dd = dd.from_pandas(df_hull_join, chunksize=100_000)
+
+                feature_hull_id_path = self.path('feature_hull_join_path', key, PROCESSED)
+                tasks = storage.write_df(df_hull_join_dd, feature_hull_id_path)
+                dask.compute(tasks)
+
+                key['feature_hull_join_path'] = feature_hull_id_path
+                self.insert1(key)
+
+        @schema
         class AnalyzeParams(dj.Manual):
             definition = """
             analyze_params_name: varchar(30)

@@ -302,6 +302,11 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     df_hulls = storage.read_df(hull_path).compute()
     assert df_hulls.shape == (88, 1)
 
+    models.FeatureHullJoin.populate()
+    path = (models.FeatureHullJoin & proc).fetch1('feature_hull_join_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (148, 1)
+
     models.SegmentViz.populate()
     assert len(models.SegmentViz & proc) == 1
 
