@@ -22,9 +22,9 @@ def test_sjoin():
 
     hulls_data = [[np.array(p) for p in hull] for hull in hulls]
     df_coords = pd.DataFrame(pnts, columns=['x', 'y', 'z'], index=pd.Index([2, 4, 10], name='feature'))
-    df_hull = pd.DataFrame({'convex_hull': hulls_data}, index=pd.Index([42, 94], name='cell_id'))
+    df_hull = pd.DataFrame({'hull': hulls_data}, index=pd.Index([42, 94], name='hull_id'))
 
     df_join = feature_hull_join.sjoin(df_coords, df_hull)
 
-    df_expected = pd.DataFrame([[42], [42]], columns=['cell_id'], index=pd.Index([2, 4], name='feature'))
+    df_expected = pd.DataFrame([[42], [42]], columns=['hull_id'], index=pd.Index([2, 4], name='feature'))
     pd.testing.assert_frame_equal(df_join, df_expected)

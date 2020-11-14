@@ -275,12 +275,12 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (14712, 3)
+    assert frame.shape == (14712, 1)
 
     models.DotCalling().populate()
     path = (models.DotCalling & proc).fetch1('dot_calling_calls_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (613, 2)
+    assert frame.shape == (613, 4)
 
     pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_pathmap')
     assert isinstance(pathmap, dict)

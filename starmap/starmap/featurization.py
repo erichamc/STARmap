@@ -42,6 +42,11 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
 
     data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 
+    # Need to map channel indices back to actual channel numbers.
+    # TODO: Change dask.delayed to be more xarray friendly, so that extract_features_block can know the
+    #       correct channels.
+    channel_map = dict(enumerate(data['channel'].values))
+
     df_coords_list = []
     df_signal_list = []
 
@@ -54,7 +59,8 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
                                                                                         minmass=minmass,
                                                                                         diameter=diameter,
                                                                                         separation=separation,
-                                                                                        crop=crop)
+                                                                                        crop=crop,
+                                                                                        channel_map=channel_map)
         df_coords_list.append(df_coords_block)
         df_signal_list.append(df_signal_block)
 
@@ -69,12 +75,6 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     df_signal_meta = create_empty_signal()
     df_signal = dd.from_delayed(df_signal_list, meta=df_signal_meta)
     df_signal.name = 'signal'
-
-    # Need to map channel indices back to actual channel numbers.
-    # TODO: Change dask.delayed to be more xarray friendly, so that extract_features_block can know the
-    #       correct channels.
-    channel_map = dict(enumerate(data['channel'].values))
-    df_signal['channel'] = df_signal['channel'].map(channel_map)
 
     processing = {
         'name': 'featurization',
@@ -93,7 +93,7 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     return df_coords, df_signal
 
 
-def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop):
+def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -115,6 +115,8 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         Minimum separation required between neighboring dots.
     crop : 3-tuple of int
         Size of region to crop when measuring signal.  Should be odd integers.
+    channel_map : dict of int->int
+        Mapping from 0-indexed channel to real channel number
     """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
@@ -195,7 +197,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
         for rnd in range(signal.shape[0]):
             for chn in range(signal.shape[1]):
-                signal_data.append([row.Index, rnd, chn, signal[rnd, chn]])
+                signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
     # coordinates are used for measuring the dots.
@@ -204,26 +206,18 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     if not signal_data:
         return df_coords, create_empty_signal()
 
-    df_signal = pd.DataFrame(signal_data, columns=['feature', 'round', 'channel', 'signal']).set_index('feature')
+    df_signal = pd.DataFrame(signal_data, columns=['feature', 'round', 'channel', 'signal'])
+    df_signal = df_signal.set_index(['feature', 'round', 'channel'])
     return df_coords, df_signal
 
 
-def empty_signal():
-    df_signal = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float64)
-    df_signal = df_signal.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
-    df_signal = df_signal.set_index('feature')
-
-
 def create_empty_signal():
-    return create_empty(['round', 'channel', 'signal'], ['round', 'channel'])
+    frame = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float32)
+    frame = frame.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
+    return frame.set_index(['feature', 'round', 'channel'])
 
 
 def create_empty_coords():
-    return create_empty(['z', 'y', 'x', 'mass', 'chn_detected'], ['chn_detected'])
-
-
-def create_empty(columns, int_columns):
-    frame = pd.DataFrame(columns=columns, dtype=np.float32)
-    frame = frame.astype({c: np.int8 for c in int_columns})
-    frame.index.name = 'feature'
-    return frame
+    frame = pd.DataFrame(columns=['feature', 'z', 'y', 'x', 'mass', 'chn_detected'], dtype=np.float32)
+    frame = frame.astype({'feature': np.int64, 'chn_detected': np.int8})
+    return frame.set_index('feature')

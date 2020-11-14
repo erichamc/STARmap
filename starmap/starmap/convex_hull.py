@@ -27,7 +27,7 @@ def find_hulls(segments, depth):
     -------
     hulls : dask.DataFrame
         Dataframe index is the segmentation label.  Each convex hull is stored as a
-        array of n-d points in the `convex_hull` column.
+        array of n-d points in the `hull` column.
     """
     segments = da.asarray(segments)
     overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
@@ -38,7 +38,7 @@ def find_hulls(segments, depth):
         chunk_offset = np.array(chunk.key[1:]) * np.array(segments.chunksize)
         result = dask.delayed(find_hulls_chunk)(chunk, depth, chunk_offset)
         results.append(result)
-    df_meta = pd.DataFrame(columns=['convex_hull'], index=pd.Index([], dtype=np.int64, name='label'), dtype=object)
+    df_meta = pd.DataFrame(columns=['hull'], index=pd.Index([], dtype=np.int64, name='hull_id'), dtype=object)
     return dd.from_delayed(results, meta=df_meta)
 
 
@@ -86,7 +86,7 @@ def find_hulls_chunk(segments, depth=None, chunk_offset=None):
                 label_orig = new2orig[label_new]
                 index.append(label_orig)
 
-    return pd.DataFrame({'convex_hull': hulls}, index=pd.Index(index, name='label'), dtype=object)
+    return pd.DataFrame({'hull': hulls}, index=pd.Index(index, name='hull_id'), dtype=object)
 
 
 def get_hull_points(pnts):

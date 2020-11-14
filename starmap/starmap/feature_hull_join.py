@@ -12,9 +12,9 @@ def sjoin(df_coords, df_hulls):
     Parameters
     ----------
     df_coords : pd.DataFrame
-        Feature coordinates in columns `coords_cols`
+        Feature coordinates in columns "x", "y", "z"
     df_hulls : pd.DataFrame
-        Collection of convex hulls, each given as a list of np.array in column `hulls_col`
+        Collection of convex hulls, each given as a list of np.array in column "hull"
 
     Returns
     -------
@@ -31,7 +31,7 @@ def sjoin(df_coords, df_hulls):
     df_pnts = df_pnts.to_frame(pnts_name).set_geometry(pnts_name)
 
     # Convert the convex hulls points into a shapely Polygon.
-    data_poly = df_hulls['convex_hull'].apply(MultiPoint)
+    data_poly = df_hulls['hull'].apply(MultiPoint)
     df_poly = gp.GeoSeries(data_poly, index=df_hulls.index)
     df_poly = df_poly.convex_hull.to_frame(poly_name).set_geometry(poly_name)
 
