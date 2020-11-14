@@ -986,7 +986,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_calls = dot_calling.call_genes(df_signal, barcode_map, algorithm=algorithm)
                 df_calls_dd = dd.from_pandas(df_calls, chunksize=100_000)
 
-                tasks_df = storage.write_df(df_calls_dd, dot_calling_calls_path),
+                tasks_df = storage.write_df(df_calls_dd, dot_calling_calls_path)
                 pathmap, tasks_ann = dot_calling.write_all_annotations(df_calls, df_coords,
                                                                        dot_calling_annotations_path,
                                                                        metadata.resolution, shape)
