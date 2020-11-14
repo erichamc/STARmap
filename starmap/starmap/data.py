@@ -68,3 +68,45 @@ class DataApi:
         column = kind_map[kind]
         paths = query.fetch(column, order_by='acquisition_round')
         return storage.read_rounds(paths)
+
+    def feature_coords(self):
+        """Returns dask.DataFrame of all feature coordinates.
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature
+            Columns: z, y, x, mass, chn_detected
+        """
+        path = (self.models.Featurize & self.key).fetch1('featurize_coords_path')
+        return storage.read_df(path)
+
+    def feature_signal(self):
+        """Returns dask.DataFrame of feature signals for every round and channel.
+
+        Warning: multi-index columns may be in a random order
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature, round, channel  (perhaps out of order)
+            Column: signal
+        """
+        path = (self.models.Featurize & self.key).fetch1('featurize_signal_path')
+        return storage.read_df(path)
+
+    def dot_calls(self):
+        """Returns dask.DataFrame of dot calls and confidences.
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature
+            Columns:
+                barcode: string of integers, one per round
+                confidence: list of confidences, one per round
+                nbad: number of low confidence base calls
+                gene: name of gene corresponding to barcode
+        """
+        path = (self.models.DotCalling & self.key).fetch1('dot_calling_calls_path')
+        return storage.read_df(path)
