@@ -968,6 +968,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_coords = storage.read_df(path_coords).compute()
                 df_signal = storage.read_df(path_signal).compute()
 
+                # TODO: Remove index reset once pyarrow has better support for multi-index.
+                # Need to reset indices, as dask randomizes the order of multi-index frames:
+                # https://github.com/dask/dask/issues/6484
+                df_signal = df_signal.reset_index().set_index(['feature', 'round', 'channel'])
+
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
                 arms = (Pipeline.AcquisitionRoundMetadata & key).fetch('acquisition_round_metadata')
