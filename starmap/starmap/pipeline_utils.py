@@ -85,22 +85,38 @@ def segment_viz(models, key, z_max=False):
 def segment_viz_paths(models, key, z_max=False):
     suffix = 'z_path' if z_max else 'path'
     text = key2text(key)
-    paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
 
-    def tbl_paths(params_table, table, name, name2):
-        rnd = (params_table & key).fetch1(f'{name}_round_base')
-        reg_path = io.join(reg_rnds[rnd]['register_shift_round_viz_' + suffix], str(rnd))
-        reg_text = text + f'-R{rnd}'
-        seg_path = (table & key).fetch1(f'{name2}_viz_' + suffix)
-        seg_path = io.join(seg_path, str(rnd))
-        seg_text = text + f'-{name}'
-        return [(reg_text, reg_path), (seg_text, seg_path)]
+    # Nucleus stain and segment
+    nucleus_rnd = (models.NucleusSegmentParams & key).fetch1('nucleus_round_base')
+    nucleus_reg_path = io.join(reg_rnds[nucleus_rnd]['register_shift_round_viz_' + suffix], str(nucleus_rnd))
+    nucleus_reg_text = text + f'-R{nucleus_rnd}'
 
-    paths = tbl_paths(models.NucleusSegmentParams, models.NucleusSegment, 'nucleus', 'nucleus_segment')
-    paths += tbl_paths(models.CellSegmentParams, models.CellSegment, 'cell', 'cell_segment')
-    paths += tbl_paths(models.CellSegmentParams, models.CellExpand, 'cell', 'cell_expand')
-    return paths
+    nucleus_seg_path = (models.NucleusSegment & key).fetch1('nucleus_segment_viz_' + suffix)
+    nucleus_seg_path = io.join(nucleus_seg_path, str(nucleus_rnd))
+    nucleus_seg_text = text + '-nuc-seg'
+
+    # Cell stain and segment
+    cell_rnd = (models.CellSegmentParams & key).fetch1('cell_round_base')
+    cell_reg_path = io.join(reg_rnds[cell_rnd]['register_shift_round_viz_' + suffix], str(cell_rnd))
+    cell_reg_text = text + f'-R{cell_rnd}'
+
+    cell_seg_path = (models.CellSegment & key).fetch1('cell_segment_viz_' + suffix)
+    cell_seg_path = io.join(cell_seg_path, str(cell_rnd))
+    cell_seg_text = text + '-cell-seg'
+
+    # Cell expand
+    cell_expand_seg_path = (models.CellExpand & key).fetch1('cell_expand_viz_' + suffix)
+    cell_expand_seg_path = io.join(cell_expand_seg_path, str(cell_rnd))
+    cell_expand_seg_text = text + '-cell-expand'
+
+    return [
+        (nucleus_seg_text, nucleus_seg_path),
+        (cell_seg_text, cell_seg_path),
+        (cell_expand_seg_text, cell_expand_seg_path),
+        (nucleus_reg_text, nucleus_reg_path),
+        (cell_reg_text, cell_reg_path),
+    ]
 
 
 def key2text(key):
