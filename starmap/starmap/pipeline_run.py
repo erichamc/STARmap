@@ -102,7 +102,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_shift_params_name='d4-o1',
                     normalize_params_name='norm1',
                     featurize_params_name='r0-3/5/5-nominmass',
-                    dot_calling_params_name='pct')
+                    dot_calling_params_name='max')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 
