@@ -7,7 +7,7 @@ def run(models):
     models.TiffStackRound().populate(reserve_jobs=True)
 
     models.Preprocess().populate(reserve_jobs=True)
-    # Do deconvolution of each tiff image sequentially, so the GPU does not get overwhelmed.
+    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.PreprocessRound().populate(reserve_jobs=True)
 
@@ -19,7 +19,7 @@ def run(models):
     models.StitchViz().populate(reserve_jobs=True)
 
     models.RegisterCalcStain().populate(reserve_jobs=True)
-    # Do registration of each chunk sequentially, so the GPU does not get overwhelmed.
+    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.RegisterCalcStainRound().populate(reserve_jobs=True)
         models.RegisterCalcComb().populate(reserve_jobs=True)
@@ -33,7 +33,9 @@ def run(models):
     models.RegisterViz().populate(reserve_jobs=True)
 
     models.Normalize().populate(reserve_jobs=True)
-    models.NormalizeRound().populate(reserve_jobs=True)
+    # Do each task sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.NormalizeRound().populate(reserve_jobs=True)
     models.NormalizeDone().populate(reserve_jobs=True)
 
     models.Featurize().populate(reserve_jobs=True)

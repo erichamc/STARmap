@@ -40,10 +40,15 @@ def unique_counts(arr):
 def unique_chunk(chunk, axis=None, keepdims=None):
     info = np.iinfo(chunk.dtype)
     span = info.max - info.min + 1
-    arr = np.zeros(span, dtype=np.intp)
-    values, counts = np.unique(chunk, return_counts=True)
+
+    import cupy as cp
+    values, counts = cp.unique(cp.asarray(chunk), return_counts=True)
+    values, counts = cp.asnumpy(values), cp.asnumpy(counts)
+
+    arr = np.zeros(span, dtype=cp.intp)
     arr[values - info.min] = counts
-    return arr
+
+    return cp.asnumpy(arr)
 
 
 def unique_agg(chunk, axis=None, keepdims=None):
@@ -72,11 +77,14 @@ def match(chunk, src_counts, values):
 
     src_indices = np.flatnonzero(src_counts) + info.min
 
-    mapping = np.zeros(chunk.shape, np.intp)
+    import cupy as cp
+    chunk = cp.asarray(chunk)
+    values = cp.asarray(values)
+    mapping = cp.zeros(chunk.shape, cp.intp)
     for idx, value in enumerate(src_indices):
         mapping[chunk == value] = idx
 
-    return values[mapping] + info.min
+    return cp.asnumpy(values[mapping] + info.min)
 
 
 def match_histograms(image, reference, *, multichannel=False):

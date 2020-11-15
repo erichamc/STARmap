@@ -1,3 +1,4 @@
+import dask
 import dask.array as da
 import numpy as np
 
@@ -10,6 +11,12 @@ from skimage._shared.testing import assert_array_almost_equal, \
     assert_almost_equal
 
 import pytest
+
+
+@pytest.fixture(autouse=True)
+def dask_synchronous():
+    with dask.config.set(scheduler='synchronous'):
+        yield
 
 
 @pytest.mark.smoke
