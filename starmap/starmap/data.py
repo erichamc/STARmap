@@ -1,26 +1,27 @@
 """Simple API for common data access operations."""
 import datajoint as dj
 
+from starmap import pipeline
 from starmap import storage
 
 
 class DataApi:
     """Methods for accessing StarMap Data for a given processing run."""
-    def __init__(self, models, acquisition_name, spec_name):
+    def __init__(self, acquisition_name, spec_name, models=None):
         """Construct an api object for a processing run with a database.
 
         A processing run consists of a particular acquisition paired with a pipeline specification.
 
         Parameters
         ----------
-        models: object with DataJoint stage models as attributes (often a pipeline.Pipeline)
-            References to database tables contain pipeline metadata
         acquisition_name: str
             Name of the acquisition to request data for
         spec_name: str
             Name of pipeline specification to request data for.
+        models: object with DataJoint stage models as attributes (often a pipeline.Pipeline)
+            References to database tables contain pipeline metadata
         """
-        self.models = models
+        self.models = models if models is not None else pipeline.get_models()
         self.key = {'acquisition_name': acquisition_name, 'specification_params_name': spec_name}
 
     def stitched_data(self, rounds=None):
