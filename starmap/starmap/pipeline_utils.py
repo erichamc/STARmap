@@ -77,6 +77,24 @@ def register_viz_paths(models, key, z_max=False):
     return paths
 
 
+def normalize_viz(models, key, z_max=False):
+    paths = normalize_viz_paths(models, key, z_max)
+    return viewer.get_payload(paths)
+
+
+def normalize_viz_paths(models, key, z_max=False):
+    suffix = 'z_path' if z_max else 'path'
+    text = key2text(key)
+    paths = []
+    norm_rnds = (models.NormalizeRound & key).fetch(as_dict=True, order_by='acquisition_round')
+    for norm_rnd in norm_rnds:
+        rnd = norm_rnd['acquisition_round']
+        rnd_path = io.join(norm_rnd['normalize_round_viz_' + suffix], str(rnd))
+        rnd_text = '%s-R%d' % (text, rnd)
+        paths.append((rnd_text, rnd_path))
+    return paths
+
+
 def segment_viz(models, key, z_max=False):
     paths = segment_viz_paths(models, key, z_max)
     return viewer.get_payload(paths)

@@ -874,6 +874,22 @@ def get_schema_and_models_from_args(prefix, dirs):
                                 num_norm, key)
 
         @schema
+        class NormalizeViz(dj.Computed):
+            definition = """
+            -> NormalizeDone
+            ---
+            normalize_viz_payload: longblob
+            normalize_viz_z_payload: longblob
+            normalize_viz_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                from starmap import pipeline_utils
+                key['stitch_round_viz_payload'] = pipeline_utils.normalize_viz(Pipeline, key)
+                key['stitch_round_viz_z_payload'] = pipeline_utils.normalize_viz(Pipeline, key, z_max=True)
+                self.insert1(key)
+
+        @schema
         class FeaturizeParams(dj.Manual):
             definition = """
             featurize_params_name: varchar(30)
