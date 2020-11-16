@@ -840,19 +840,20 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params['normalize_channel_base']
 
-                path_reg = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
+                reg_round = (Pipeline.RegisterShiftRound & key).fetch1()
 
-                data_reg = storage.read_array(path_reg)
-                data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
-
-                if not channel_base:
-                    data_norm = data_reg
+                if not channel_base:  # Pass through the registration path names.
+                    for suffix in ['path', 'viz_path', 'z_path', 'viz_z_path', 'tiff_path']:
+                        key['normalize_round_' + suffix] = reg_round['register_shift_round_path' + suffix]
                 else:
+                    path_reg = reg_round['register_shift_round_path']
+                    data_reg = storage.read_array(path_reg)
+                    data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
                     from starmap import normalization
-                    data_norm = normalization.normalize(data_reg, channel_base)
+                    data_norm = normalization.normalize_arr(data_reg, channel_base)
+                    tasks = self.write_array_all(data_norm, 'normalize_round', key, layer_type='image')
+                    dask.compute(tasks)
 
-                tasks = self.write_array_all(data_norm, 'normalize_round', key, layer_type='image')
-                dask.compute(tasks)
                 self.insert1(key)
 
         @schema

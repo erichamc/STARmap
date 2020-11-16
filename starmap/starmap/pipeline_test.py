@@ -162,7 +162,7 @@ def setup_test_pipeline_spec(models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxrandom):
+def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
     spec_pipeline = setup_test_pipeline_spec(models)
@@ -305,7 +305,7 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.FeatureHullJoin.populate()
     path = (models.FeatureHullJoin & proc).fetch1('feature_hull_join_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (148, 1)
+    assert frame.shape == (151, 1)
 
     models.SegmentViz.populate()
     assert len(models.SegmentViz & proc) == 1

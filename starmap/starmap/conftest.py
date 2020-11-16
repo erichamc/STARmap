@@ -18,6 +18,13 @@ def mxrandom():
     mxnet.random.seed(42)
 
 
+@pytest.fixture
+def darandom():
+    """Sets a deterministic seed for the mxnet random number generator."""
+    import dask.array as da
+    da.random.seed(42)
+
+
 class TestQueue:
     def __init__(self):
         self.queue = None
