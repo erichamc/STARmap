@@ -105,4 +105,4 @@ def test_e2e(testdata_big):
                                                           featurize_diameter, featurize_separation, featurize_crop)
 
     assert df_coords.shape[1] == 5
-    assert df_signal.shape[1] == 3
+    assert df_signal.shape[1] == 1
