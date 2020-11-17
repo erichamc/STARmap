@@ -1,13 +1,15 @@
 """Module for calling dots using an analysis dataframe."""
 
 import dask
+import dask.dataframe as dd
+from dask.dataframe.utils import make_meta
 import numpy as np
 import pandas as pd
 
 from starmap import io
 
 
-def call_genes(df_signal, barcode_map, algorithm='max', min_confidence_level=5):
+def call_genes(df_signal, barcode_map, confidence_threshold):
     """Call genes for each feature in df.
 
     Parameters
@@ -17,11 +19,7 @@ def call_genes(df_signal, barcode_map, algorithm='max', min_confidence_level=5):
         Feature signal is in column 'signal'
     barcode_map: dct of str->str
         Map from channel barcode (e.g. '021232') to gene name
-    algorithm: str
-        Algorithm to use to create barcode.  Either:
-            max: max signal across channels is used
-            pct: max percintile, after independently normalizing each ('round', 'channel')
-    min_confidence_level: float
+    confidence_threshold: float
         Base calls below this level are counted as bad and the # bad channels is reported
 
     Returns
@@ -34,49 +32,43 @@ def call_genes(df_signal, barcode_map, algorithm='max', min_confidence_level=5):
             nbad: int precomputed number of bad channels for given confidence
             gene: str name of gene (None if not in barcode map)
     """
-    if algorithm == 'max':
-        column = 'signal'
-    elif algorithm == 'pct':
-        df_signal['signal_pct'] = df_signal.groupby(['round', 'channel'])['signal'].rank(pct=True)
-        column = 'signal_pct'
-    else:
-        raise ValueError('Unknown dot calling algorithm: %s' % algorithm)
+    # TODO: It may be faster to do the barcode_map as a final .map() call, rather than pass it
+    # into every apply call.  Needs benchmarking.
 
-    # Calls best base per round
-    df_calls = df_signal.groupby(level=['feature', 'round'], sort=False).apply(call_round, column=column)
-    df_calls = df_calls.astype({'channel': np.uint8})
+    # Use kwargs to optionally specify meta when using dask.
+    kwargs = dict(confidence_threshold=confidence_threshold, barcode_map=barcode_map)
+    if isinstance(df_signal, dd.DataFrame):
+        kwargs['meta'] = make_meta([('barcode', str), ('confidence', object), ('nbad', np.int8), ('gene', str)],
+                                   index=pd.Index([0], name='feature'))
 
-    # Creates barcode and lookup gene.
-    df_calls = df_calls.groupby(level='feature', sort=False).apply(make_barcode,
-                                                                   min_confidence_level=min_confidence_level)
-    df_calls['gene'] = df_calls['barcode'].map(barcode_map)
-    return df_calls
+    return df_signal.groupby('feature').apply(call_gene, **kwargs)
 
 
-def call_round(df, column='signal'):
+def call_gene(df, confidence_threshold, barcode_map, meta=None):
+    round_calls = [call_round(d) for _, d in df.groupby('round')]  # groupby automatically sorts by round
+    barcode = ''.join(str(c[0]) for c in round_calls)
+    gene = barcode_map.get(barcode)
+    confidence = np.array([c[1] for c in round_calls])
+    num_bad = np.count_nonzero(confidence < confidence_threshold)
+    return pd.Series({'barcode': barcode, 'confidence': confidence, 'nbad': num_bad, 'gene': gene})
+
+
+def call_round(df):
     """Calls the channel with highest signal and returns a confidence score.  Returns pd.Series for use in apply.
-
 
     chastity = (max - lowest) / ((max - lowest) + (second - lowest))
     confidence = -10 * log10(1 - chastity)
     """
-    signal = df[column].to_numpy()
+    signal = df['signal'].to_numpy()
+    # NOTE: The following in-place sort reorders the signal column of df without reordering the index
     max_idx = sort_and_max_idx_4(signal)
-    channel = df.index[max_idx][2]  # index is (feature, round, channel)
+    channel = df['channel'].iloc[max_idx]
 
     signal -= signal[-1]
     chastity = signal[0] / (signal[0] + signal[1])
 
     confidence = -10 * np.log10(1 - chastity)
-    return pd.Series({'channel': channel, 'confidence': confidence})
-
-
-def make_barcode(df, min_confidence_level=5):
-    """Assembles barcode, confidences, and #bad calls for a single feature."""
-    barcode = ''.join(map(str, df['channel']))
-    confidence = df['confidence'].to_numpy()
-    nbad = np.count_nonzero(confidence < min_confidence_level)
-    return pd.Series({'barcode': barcode, 'confidence': confidence, 'nbad': nbad})
+    return channel, confidence
 
 
 def write_all_annotations(df_calls, df_coords, path, resolution=None, shape=None):

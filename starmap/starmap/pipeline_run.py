@@ -82,14 +82,14 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                        skip_duplicates=skip_duplicates)
     models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1),
                                    skip_duplicates=skip_duplicates)
-    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5-nominmass',
+    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5',
                                         featurize_depth=(0, 20, 20),
                                         featurize_minmass=None,
                                         featurize_diameter=(3, 5, 5),
                                         featurize_separation=(3, 5, 5),
                                         featurize_crop=[3, 5, 5]),
                                    skip_duplicates=skip_duplicates)
-    models.DotCallingParams.insert1(dict(dot_calling_params_name='max', dot_calling_algorithm='max'),
+    models.DotCallingParams.insert1(dict(dot_calling_params_name='thresh5', dot_calling_confidence_thresold=5),
                                     skip_duplicates=skip_duplicates)
 
     spec_key = dict(specification_params_name='baseline')
@@ -101,8 +101,8 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_full_params_name='nosmooth',
                     register_shift_params_name='d4-o1',
                     normalize_params_name='norm1',
-                    featurize_params_name='r0-3/5/5-nominmass',
-                    dot_calling_params_name='max')
+                    featurize_params_name='r0-3/5/5',
+                    dot_calling_params_name='thresh5')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 

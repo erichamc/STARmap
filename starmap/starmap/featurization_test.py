@@ -43,7 +43,7 @@ def test_extract_features(img):
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_coords.csv')
-    check_frame(df_signal, 'extract_features_signal.csv', signal=True)
+    check_frame(df_signal, 'extract_features_signal.csv')
 
 
 @pytest.mark.smoke
@@ -63,7 +63,7 @@ def test_extract_features_block(img):
                                                                 })
 
     check_frame(df_coords, 'extract_features_block_coords.csv')
-    check_frame(df_signal, 'extract_features_block_signal.csv', signal=True)
+    check_frame(df_signal, 'extract_features_block_signal.csv')
 
 
 @pytest.mark.smoke
@@ -79,17 +79,13 @@ def test_extract_features_channel_map(img):
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_channel_map_coords.csv')
-    check_frame(df_signal, 'extract_features_channel_map_signal.csv', signal=True)
+    check_frame(df_signal, 'extract_features_channel_map_signal.csv')
 
 
-def check_frame(df, fname_expected, signal=False):
+def check_frame(df, fname_expected):
     fname_expected = TESTDATA / fname_expected
     # Uncomment to rewrite testdata.
     # df.to_csv(fname_expected, float_format='%.2f')
 
-    if signal:
-        index_col = ['feature', 'round', 'channel']
-    else:
-        index_col = 'feature'
-    df_expected = pd.read_csv(fname_expected, index_col=index_col)
+    df_expected = pd.read_csv(fname_expected, index_col='feature')
     pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)

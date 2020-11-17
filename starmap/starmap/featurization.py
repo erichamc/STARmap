@@ -207,14 +207,14 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         return df_coords, create_empty_signal()
 
     df_signal = pd.DataFrame(signal_data, columns=['feature', 'round', 'channel', 'signal'])
-    df_signal = df_signal.set_index(['feature', 'round', 'channel'])
+    df_signal = df_signal.set_index('feature')
     return df_coords, df_signal
 
 
 def create_empty_signal():
     frame = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float32)
     frame = frame.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
-    return frame.set_index(['feature', 'round', 'channel'])
+    return frame.set_index('feature')
 
 
 def create_empty_coords():

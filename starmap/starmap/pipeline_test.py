@@ -116,7 +116,7 @@ def setup_test_pipeline_spec(models):
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
              featurize_crop=[3, 5, 5]))
-    models.DotCallingParams.insert1(dict(dot_calling_params_name='max', dot_calling_algorithm='pct'))
+    models.DotCallingParams.insert1(dict(dot_calling_params_name='max', dot_calling_confidence_threshold=5))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,

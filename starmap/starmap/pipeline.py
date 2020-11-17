@@ -950,7 +950,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             dot_calling_params_name: varchar(30)
             ---
-            dot_calling_algorithm: varchar(30)
+            dot_calling_confidence_threshold: float
+            dot_calling_params_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -976,19 +977,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path_coords, path_signal = (Pipeline.Featurize & key).fetch1('featurize_coords_path',
                                                                              'featurize_signal_path')
                 params = (Pipeline.DotCallingParams & key).fetch1()
-                algorithm = params['dot_calling_algorithm']
+                confidence_threshold = params['dot_calling_confidence_threshold']
 
                 # This pulls the whole dataframe in memory, as some of the underlying algorithms
                 # (e.g., rank percentages) are not supported in parallel.  It may be possible to instead use
                 # approximate percentages by calculating quantiles.  But for now, the data will fit
                 # in memory, so no need yet.
-                df_coords = storage.read_df(path_coords).compute()
-                df_signal = storage.read_df(path_signal).compute()
-
-                # TODO: Remove index reset once pyarrow has better support for multi-index.
-                # Need to reset indices, as dask randomizes the order of multi-index frames:
-                # https://github.com/dask/dask/issues/6484
-                df_signal = df_signal.reset_index().set_index(['feature', 'round', 'channel'])
+                df_coords = storage.read_df(path_coords)
+                df_signal = storage.read_df(path_signal)
 
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
@@ -1000,7 +996,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 import dask.dataframe as dd
                 from starmap import dot_calling
-                df_calls = dot_calling.call_genes(df_signal, barcode_map, algorithm=algorithm)
+                df_calls = dot_calling.call_genes(df_signal, barcode_map, confidence_threshold=confidence_threshold)
                 df_calls_dd = dd.from_pandas(df_calls, chunksize=100_000)
 
                 tasks_df = storage.write_df(df_calls_dd, dot_calling_calls_path)

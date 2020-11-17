@@ -115,8 +115,9 @@ class FeaturizeForm(FlaskForm):
 class DotCallingForm(FlaskForm):
     """Form used to specify how to call dots from generated features."""
     dot_calling_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    dot_calling_algorithm = SelectField('Dot calling algorithm',
-                                        choices=[('pct', 'Dot Percentile'), ('max', 'Channel Max')])
+    dot_calling_confidence_threshold = FloatField('Dot calling confidence threshold',
+                                                   validators=[DataRequired(), NumberRange(0)],
+                                                   default=5)
 
 
 class NucleusSegmentForm(FlaskForm):
