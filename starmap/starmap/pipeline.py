@@ -961,7 +961,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> DotCallingParams
             ---
             dot_calling_calls_path: varchar(2000)
-            dot_calling_annotations_pathmap: longblob
+            dot_calling_annotations_path: longblob
             dot_calling_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -971,7 +971,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 dot_calling_calls_path = self.path('dot_calling_calls_path', key, PROCESSED)
-                dot_calling_annotations_path = self.path('dot_calling_annotations_pathmap', key, PROCESSED)
+                dot_calling_annotations_path = self.path('dot_calling_annotations_path', key, PROCESSED)
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
                 path_coords, path_signal = (Pipeline.Featurize & key).fetch1('featurize_coords_path',
@@ -994,19 +994,16 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg_rnd = storage.read_array(paths[0])
                 shape = data_reg_rnd.shape[2:]
 
-                import dask.dataframe as dd
                 from starmap import dot_calling
                 df_calls = dot_calling.call_genes(df_signal, barcode_map, confidence_threshold=confidence_threshold)
-                df_calls_dd = dd.from_pandas(df_calls, chunksize=100_000)
 
-                tasks_df = storage.write_df(df_calls_dd, dot_calling_calls_path)
-                pathmap, tasks_ann = dot_calling.write_all_annotations(df_calls, df_coords,
-                                                                       dot_calling_annotations_path,
-                                                                       metadata.resolution, shape)
+                tasks_df = storage.write_df(df_calls, dot_calling_calls_path)
+                tasks_ann = dot_calling.write_all_annotations(df_calls, df_coords, dot_calling_annotations_path,
+                                                              metadata.resolution, shape)
                 dask.compute(tasks_df, tasks_ann)
 
                 key['dot_calling_calls_path'] = dot_calling_calls_path
-                key['dot_calling_annotations_pathmap'] = pathmap
+                key['dot_calling_annotations_path'] = dot_calling_annotations_path
                 self.insert1(key)
 
         @schema

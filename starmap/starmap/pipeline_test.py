@@ -15,6 +15,13 @@ from starmap import storage
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 CHUNKS = (128, 512, 512)
+GENES = {
+    'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Gad1',
+    'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lmo1', 'Lpl', 'Necab1', 'Nell1',
+    'Nfia', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1',
+    'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptprk', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Siglech',
+    'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
+}
 
 
 @pytest.fixture(name='models')
@@ -275,15 +282,15 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (14712, 1)
+    assert frame.shape == (14712, 3)
 
     models.DotCalling().populate()
     path = (models.DotCalling & proc).fetch1('dot_calling_calls_path')
     frame = storage.read_df(path).compute()
     assert frame.shape == (613, 4)
 
-    pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_pathmap')
-    assert isinstance(pathmap, dict)
+    pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_path')
+    assert set(io.listdir(pathmap)) == GENES
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)

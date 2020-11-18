@@ -6,7 +6,9 @@ from starmap import pipeline_local
 
 
 def main():
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO,
+                        format='%(asctime)s.%(msecs)03d %(levelname).4s %(filename)s:%(lineno)s %(message)s',
+                        datefmt='%Y-%m-%d %H:%M:%S')
     skip_duplicates = True
     models = pipeline.get_models()
     # Initial setup of the pipeline requires:
@@ -16,7 +18,7 @@ def main():
     acq_key = insert_acquisition(models, skip_duplicates=skip_duplicates)
     spec_key = insert_pipeline_spec(models, skip_duplicates=skip_duplicates)
     models.Processing.insert1({**acq_key, **spec_key}, skip_duplicates=skip_duplicates)
-    pipeline_local.run(models)
+    pipeline_local.run(models, reserve_jobs=False)
 
 
 def insert_acquisition(models, skip_duplicates=False):

@@ -5,12 +5,13 @@ import struct
 from starmap import io
 from starmap import io_lib
 
+KEY = 'spatial0'
+
 
 def write_point_annotations(ids, coords_xyz, resolution_xyz, shape_xyz, dirname):
     """Create point annotation files for neuroglancer."""
 
-    res_str = '_'.join(str(r) for r in resolution_xyz)
-    res_dir = io.join(dirname, res_str)
+    res_dir = io.join(dirname, KEY)
     io.makedirs(res_dir, exist_ok=True)
 
     info = annotation_info(shape_xyz, resolution_xyz)
@@ -52,7 +53,7 @@ def annotation_info(shape_xyz, resolution_xyz):
         "spatial": [{
             "chunk_size": shape_xy,
             "grid_shape": [1, 1, 1],
-            "key": "spatial0",
+            "key": KEY,
             "limit": 100_000
         }],
         "upper_bound": shape_xy,
