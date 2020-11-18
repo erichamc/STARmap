@@ -285,12 +285,12 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     assert frame.shape == (14712, 3)
 
     models.DotCalling().populate()
-    path = (models.DotCalling & proc).fetch1('dot_calling_calls_path')
+    path = (models.DotCalling & proc).fetch1('dot_calling_path')
     frame = storage.read_df(path).compute()
     assert frame.shape == (613, 4)
 
-    pathmap = (models.DotCalling & proc).fetch1('dot_calling_annotations_path')
-    assert set(io.listdir(pathmap)) == GENES
+    gene_calls = (models.DotCalling.GeneAnnotation & proc).fetch('gene_annotation_call')
+    assert set(gene_calls) == GENES
 
     models.NucleusSegment.populate()
     testqueue.check_and_purge(1)

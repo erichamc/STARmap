@@ -109,5 +109,5 @@ class DataApi:
                 nbad: number of low confidence base calls
                 gene: name of gene corresponding to barcode
         """
-        path = (self.models.DotCalling & self.key).fetch1('dot_calling_calls_path')
+        path = (self.models.DotCalling & self.key).fetch1('dot_calling_path')
         return storage.read_df(path)

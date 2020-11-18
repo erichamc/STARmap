@@ -74,7 +74,7 @@ def write_all_annotations(df_calls, df_coords, path, resolution=None, shape=None
     df_full = df_calls[['gene']].join(df_coords[['z', 'y', 'x']], how='inner')
     grouped = df_full.groupby('gene')  # gene == None is skipped by groupby
     if isinstance(df_full, dd.DataFrame):
-        meta = make_meta((None, np.int64), index=pd.Index(['name'], name='gene'))
+        meta = make_meta((None, str), index=pd.Index(['name'], name='gene'))
         return grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape, meta=meta)
     return grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape)
 
@@ -107,7 +107,7 @@ def write_point_annotations(frame, path, resolution, shape):
 
     from starmap import annotations
     annotations.write_point_annotations(ids, coords_xyz, resolution_xyz, shape_xyz, path)
-    return len(frame.index)
+    return path
 
 
 def sort_and_max_idx_4(values):

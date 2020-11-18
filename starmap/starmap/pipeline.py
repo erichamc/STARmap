@@ -960,18 +960,25 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Featurize
             -> DotCallingParams
             ---
-            dot_calling_calls_path: varchar(2000)
-            dot_calling_annotations_path: longblob
+            dot_calling_path: varchar(2000)
             dot_calling_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            class GeneAnnotation(dj.Part):
+                definition = """
+                -> DotCalling
+                gene_annotation_call: varchar(200)
+                ---
+                gene_annotation_path: varchar(2000)
+                """
 
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                dot_calling_calls_path = self.path('dot_calling_calls_path', key, PROCESSED)
-                dot_calling_annotations_path = self.path('dot_calling_annotations_path', key, PROCESSED)
+                dot_calling_path = self.path('dot_calling_path', key, PROCESSED)
+                gene_annotation_path = self.path('gene_annotation_path', key, PROCESSED)
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
                 path_coords, path_signal = (Pipeline.Featurize & key).fetch1('featurize_coords_path',
@@ -997,14 +1004,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import dot_calling
                 df_calls = dot_calling.call_genes(df_signal, barcode_map, confidence_threshold=confidence_threshold)
 
-                tasks_df = storage.write_df(df_calls, dot_calling_calls_path)
-                tasks_ann = dot_calling.write_all_annotations(df_calls, df_coords, dot_calling_annotations_path,
-                                                              metadata.resolution, shape)
-                dask.compute(tasks_df, tasks_ann)
+                tasks_df = storage.write_df(df_calls, dot_calling_path)
+                df_annotation = dot_calling.write_all_annotations(df_calls, df_coords, gene_annotation_path,
+                                                                  metadata.resolution, shape)
+                _, df_annotation = dask.compute(tasks_df, df_annotation)
 
-                key['dot_calling_calls_path'] = dot_calling_calls_path
-                key['dot_calling_annotations_path'] = dot_calling_annotations_path
+                key_base = key.copy()
+                key['dot_calling_path'] = dot_calling_path
                 self.insert1(key)
+
+                self.GeneAnnotation.insert(
+                    dict(key_base, gene_annotation_call=gene, gene_annotation_path=path)
+                    for gene, path in df_annotation.iteritems())
 
         @schema
         class NucleusSegmentParams(dj.Manual):

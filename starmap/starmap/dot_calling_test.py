@@ -150,12 +150,10 @@ def test_write_all_annotations(tmp_path, as_dask):
                                                str(tmp_path),
                                                resolution=[1, 1, 1],
                                                shape=(100, 100, 100))
-    expected = pd.Series([1, 2], index=pd.Index(['geneA', 'geneB'], name='gene'))
+    expected = pd.Series([str(tmp_path / 'geneA'), str(tmp_path / 'geneB')],
+                         index=pd.Index(['geneA', 'geneB'], name='gene'))
     assert_eq(actual, expected)
 
-    dirs = set()
-    for path in tmp_path.iterdir():
-        assert (path / 'info').exists()
-        assert (path / 'spatial0' / '0_0_0').exists()
-        dirs.add(path.name)
-    assert dirs == {'geneA', 'geneB'}
+    for gene in ['geneA', 'geneB']:
+        assert (tmp_path / gene / 'info').exists()
+        assert (tmp_path / gene / 'spatial0' / '0_0_0').exists()
