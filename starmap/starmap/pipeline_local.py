@@ -39,4 +39,4 @@ def run(models, reserve_jobs=False):
     models.NormalizeDone().populate(reserve_jobs=reserve_jobs)
 
     models.Featurize().populate(reserve_jobs=reserve_jobs)
-    models.DotCalling().populate(reserve_jobs=reserve_jobs)
+    models.GeneViz().populate(reserve_jobs=reserve_jobs)

@@ -102,7 +102,8 @@ def test_e2e(testdata_big):
     featurize_separation = (3, 5, 5)
     featurize_crop = (3, 5, 5)
     df_coords, df_signal = featurization.extract_features(data_reg, featurize_depth, featurize_minmass,
-                                                          featurize_diameter, featurize_separation, featurize_crop)
+                                                          featurize_diameter, featurize_separation, featurize_crop, {},
+                                                          5)
 
-    assert df_coords.shape[1] == 5
-    assert df_signal.shape[1] == 1
+    assert df_coords.shape[1] == 9
+    assert df_signal.shape[1] == 3

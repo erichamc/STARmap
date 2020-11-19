@@ -122,8 +122,8 @@ def setup_test_pipeline_spec(models):
              featurize_minmass=100,
              featurize_diameter=(3, 5, 5),
              featurize_separation=(3, 5, 5),
-             featurize_crop=[3, 5, 5]))
-    models.DotCallingParams.insert1(dict(dot_calling_params_name='max', dot_calling_confidence_threshold=5))
+             featurize_crop=[3, 5, 5],
+             featurize_confidence_threshold=5))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='cellpose-100',
              nucleus_round_base=0,
@@ -159,7 +159,6 @@ def setup_test_pipeline_spec(models):
                 register_shift_params_name='d4-o1',
                 normalize_params_name='chan1',
                 featurize_params_name='r0-3/5/5',
-                dot_calling_params_name='max',
                 nucleus_segment_params_name='cellpose-100',
                 cell_segment_params_name='cellpose-100',
                 cell_expand_params_name='133-3',
@@ -278,18 +277,16 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.Featurize().populate()
     path = (models.Featurize & proc).fetch1('featurize_coords_path')
     frame = storage.read_df(path).compute()
-    assert frame.shape == (613, 5)
+    assert frame.shape == (613, 9)
 
     path = (models.Featurize & proc).fetch1('featurize_signal_path')
     frame = storage.read_df(path).compute()
     assert frame.shape == (14712, 3)
 
-    models.DotCalling().populate()
-    path = (models.DotCalling & proc).fetch1('dot_calling_path')
-    frame = storage.read_df(path).compute()
-    assert frame.shape == (613, 4)
+    models.GeneViz().populate()
+    assert len(models.GeneViz() & proc) == 1
 
-    gene_calls = (models.DotCalling.GeneAnnotation & proc).fetch('gene_annotation_call')
+    gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
     assert set(gene_calls) == GENES
 
     models.NucleusSegment.populate()

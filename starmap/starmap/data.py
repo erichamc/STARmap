@@ -95,19 +95,3 @@ class DataApi:
         """
         path = (self.models.Featurize & self.key).fetch1('featurize_signal_path')
         return storage.read_df(path)
-
-    def dot_calls(self):
-        """Returns dask.DataFrame of dot calls and confidences.
-
-        Returns
-        -------
-        dd: dask.DataFrame
-            Index: feature
-            Columns:
-                barcode: string of integers, one per round
-                confidence: list of confidences, one per round
-                nbad: number of low confidence base calls
-                gene: name of gene corresponding to barcode
-        """
-        path = (self.models.DotCalling & self.key).fetch1('dot_calling_path')
-        return storage.read_df(path)

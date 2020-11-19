@@ -52,6 +52,7 @@ def main(cluster):
         models.NormalizeRound: Cluster.CPU_8_180,
         models.NormalizeDone: Cluster.LOCAL,
         models.Featurize: Cluster.CPU_8_180,
+        models.GeneViz: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.GPU_90,
         models.CellSegment: Cluster.GPU_90,
         models.CellExpand: Cluster.CPU_2_20,

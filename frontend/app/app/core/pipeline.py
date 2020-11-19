@@ -77,10 +77,6 @@ config_dct = collections.OrderedDict({
         'form': forms.FeaturizeForm,
         'params_model': models.FeaturizeParams
     },
-    'dot_calling': {
-        'form': forms.DotCallingForm,
-        'params_model': models.DotCallingParams
-    },
     'nucleus_segment': {
         'form': forms.NucleusSegmentForm,
         'params_model': models.NucleusSegmentParams,

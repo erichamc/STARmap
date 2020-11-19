@@ -1,4 +1,5 @@
 """Tests for registration.py"""
+import itertools
 import pathlib
 
 import dask
@@ -12,6 +13,9 @@ import xarray as xr
 from starmap import featurization
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+
+BARCODE_MAP_0 = {'00': 'geneA', '01': 'geneB', '10': 'geneC'}
+BARCODE_MAP_1 = {'44': 'geneA', '45': 'geneB', '54': 'geneC'}
 
 
 @pytest.fixture(name='img')
@@ -39,7 +43,9 @@ def test_extract_features(img):
                                                           minmass=50000,
                                                           diameter=(3, 5, 5),
                                                           separation=(2, 4, 4),
-                                                          crop=(1, 3, 3))
+                                                          crop=(1, 3, 3),
+                                                          barcode_map=BARCODE_MAP_0,
+                                                          confidence_threshold=5)
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_coords.csv')
@@ -49,6 +55,7 @@ def test_extract_features(img):
 @pytest.mark.smoke
 def test_extract_features_block(img):
     """Test to verify basic functionality on single chunk of data."""
+    channel_map = {0: 0, 1: 1}
     df_coords, df_signal = featurization.extract_features_block(img,
                                                                 block_idx=0,
                                                                 offsets=(0, 0, 0, 0, 0),
@@ -57,10 +64,9 @@ def test_extract_features_block(img):
                                                                 diameter=(3, 5, 5),
                                                                 separation=(2, 4, 4),
                                                                 crop=(1, 3, 3),
-                                                                channel_map={
-                                                                    0: 0,
-                                                                    1: 1
-                                                                })
+                                                                channel_map=channel_map,
+                                                                barcode_map=BARCODE_MAP_0,
+                                                                confidence_threshold=5)
 
     check_frame(df_coords, 'extract_features_block_coords.csv')
     check_frame(df_signal, 'extract_features_block_signal.csv')
@@ -75,7 +81,9 @@ def test_extract_features_channel_map(img):
                                                           minmass=50000,
                                                           diameter=(3, 5, 5),
                                                           separation=(2, 4, 4),
-                                                          crop=(1, 3, 3))
+                                                          crop=(1, 3, 3),
+                                                          barcode_map=BARCODE_MAP_1,
+                                                          confidence_threshold=5)
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_channel_map_coords.csv')
@@ -83,9 +91,32 @@ def test_extract_features_channel_map(img):
 
 
 def check_frame(df, fname_expected):
-    fname_expected = TESTDATA / fname_expected
-    # Uncomment to rewrite testdata.
-    # df.to_csv(fname_expected, float_format='%.2f')
+    # CSV files don't save numpy array columns well.
+    # TODO: Figure out how to test confidence with csv files.
+    if 'confidence' in df.columns:
+        df = df.drop(columns='confidence')
 
-    df_expected = pd.read_csv(fname_expected, index_col='feature')
+    fname_expected = TESTDATA / fname_expected
+
+    # Uncomment to rewrite testdata.
+    df.to_csv(fname_expected, float_format='%.2f')
+
+    df_expected = pd.read_csv(fname_expected, index_col='feature', dtype={
+        'barcode': str,
+        'gene': str,
+    })
+
     pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)
+
+
+@pytest.mark.smoke
+def test_sort_and_max_idx_4():
+    """Check every permutation of fast sort."""
+    for values_tuple in itertools.permutations([1, 2, 3, 4]):
+        values = np.array(values_tuple)
+        expected_max_idx = values.argmax()
+
+        max_idx = featurization.sort_and_max_idx_4(values)
+
+        assert max_idx == expected_max_idx, values_tuple
+        np.testing.assert_equal(values, [4, 3, 2, 1], err_msg=str(values_tuple))

@@ -100,6 +100,9 @@ class FeaturizeForm(FlaskForm):
     featurize_crop = TupleField('Size of signal region around dot-center',
                                 validators=[TupleSize(3)],
                                 description='Comma-separated list of length 3: z, y, x')
+    featurize_confidence_threshold = FloatField('Dot calling confidence threshold',
+                                                validators=[DataRequired(), NumberRange(0)],
+                                                default=5)
 
     def validate_featurize_depth(self, field):
         if field.data[0] != 0:
@@ -110,14 +113,6 @@ class FeaturizeForm(FlaskForm):
         for val in field.data:
             if val % 2 != 1:
                 raise ValidationError('Approximate diameter sizes must be odd integers.')
-
-
-class DotCallingForm(FlaskForm):
-    """Form used to specify how to call dots from generated features."""
-    dot_calling_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    dot_calling_confidence_threshold = FloatField('Dot calling confidence threshold',
-                                                   validators=[DataRequired(), NumberRange(0)],
-                                                   default=5)
 
 
 class NucleusSegmentForm(FlaskForm):

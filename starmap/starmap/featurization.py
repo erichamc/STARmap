@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data, depth, minmass, diameter, separation, crop):
+def extract_features(data, depth, minmass, diameter, separation, crop, barcode_map, confidence_threshold):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
@@ -32,6 +32,10 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
         Minimum separation required between neighboring dots.
     crop : 3-tuple of int
         Size of region to crop when measuring signal.  Should be odd integers.
+    barcode_map : dict of str->str
+        Mapping from barcode string (e.g. '043423') to gene name
+    confidence_threshold:
+        Minimum confidence to declare a barcode valid
     """
     if data.dims != ('round', 'channel', 'z', 'y', 'x'):
         raise ValueError('Feature extraction needs dims=(round, channel, z, y, x).  Data has dims=%s' % (data.shape, ))
@@ -52,15 +56,18 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
 
     for block_idx, block in enumerate(data_overlapping_chunks.to_delayed().ravel()):
         offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
-        df_coords_block, df_signal_block = dask.delayed(extract_features_block, nout=2)(block,
-                                                                                        block_idx=block_idx,
-                                                                                        offsets=offsets,
-                                                                                        depth=depth,
-                                                                                        minmass=minmass,
-                                                                                        diameter=diameter,
-                                                                                        separation=separation,
-                                                                                        crop=crop,
-                                                                                        channel_map=channel_map)
+        df_coords_block, df_signal_block = dask.delayed(extract_features_block,
+                                                        nout=2)(block,
+                                                                block_idx=block_idx,
+                                                                offsets=offsets,
+                                                                depth=depth,
+                                                                minmass=minmass,
+                                                                diameter=diameter,
+                                                                separation=separation,
+                                                                crop=crop,
+                                                                channel_map=channel_map,
+                                                                barcode_map=barcode_map,
+                                                                confidence_threshold=confidence_threshold)
         df_coords_list.append(df_coords_block)
         df_signal_list.append(df_signal_block)
 
@@ -93,7 +100,8 @@ def extract_features(data, depth, minmass, diameter, separation, crop):
     return df_coords, df_signal
 
 
-def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map):
+def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map,
+                           barcode_map, confidence_threshold):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -117,6 +125,10 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         Size of region to crop when measuring signal.  Should be odd integers.
     channel_map : dict of int->int
         Mapping from 0-indexed channel to real channel number
+    barcode_map : dict of str->str
+        Mapping from barcode string (e.g. '043423') to gene name
+    confidence_threshold:
+        Minimum confidence to declare a barcode valid
     """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
@@ -182,6 +194,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     bg_median = np.nanmedian(data, axis=(2, 3, 4))
 
     signal_data = []
+    call_data = []
     for row in df_coords.itertuples():
         center = np.asarray([row.z, row.y, row.x], dtype=np.int)
         start = center - crop_zyx // 2
@@ -195,9 +208,28 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
         signal = np.sum(feature_pixels, axis=(2, 3, 4)) - num_pixels * bg_median
 
+        barcode = []
+        confidence = np.empty(signal.shape[0], np.float32)
         for rnd in range(signal.shape[0]):
+            signal_sorted = signal[rnd].copy()  # Sorting in place.
+            chan_max_idx = sort_and_max_idx(signal_sorted)
+
+            chan_max = str(channel_map[chan_max_idx])
+            barcode.append(chan_max)
+            confidence[rnd] = calc_confidence(signal_sorted)
+
             for chn in range(signal.shape[1]):
                 signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
+
+        nbad = np.count_nonzero(confidence < confidence_threshold)
+
+        barcode = ''.join(barcode)
+        gene = barcode_map.get(barcode)
+
+        call_data.append([barcode, confidence, nbad, gene])
+
+    df_calls = pd.DataFrame(call_data, columns=['barcode', 'confidence', 'nbad', 'gene'], index=df_coords.index)
+    df_coords = df_coords.join(df_calls)
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
     # coordinates are used for measuring the dots.
@@ -211,6 +243,47 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     return df_coords, df_signal
 
 
+def calc_confidence(signal):
+    """Calculate the confidence of a sorted (highest to lowest) set of signals.
+
+    chastity = (max - lowest) / ((max - lowest) + (second - lowest))
+    confidence = -10 * log10(1 - chastity)
+    """
+    signal -= signal[-1]
+    chastity = signal[0] / (signal[0] + signal[1])
+    return -10 * np.log10(1 - chastity)
+
+
+def sort_and_max_idx(values):
+    if values.size == 4:
+        return sort_and_max_idx_4(values)
+    argmax = np.argmax(values)
+    values[::-1].sort()  # Sort descending.  Yes, this is unintuitive because [::-1] provides a 'view'
+    return argmax
+
+
+def sort_and_max_idx_4(values):
+    """Sort network for size-4 list.  Faster than using typical sorting.
+
+    Speeds up round calling by 2x.
+    """
+    indices = np.array([0, 1, 2, 3])
+    if values[0] < values[1]:
+        values[[0, 1]] = values[[1, 0]]
+        indices[[0, 1]] = indices[[1, 0]]
+    if values[2] < values[3]:
+        values[[2, 3]] = values[[3, 2]]
+        indices[[2, 3]] = indices[[3, 2]]
+    if values[0] < values[2]:
+        values[[0, 2]] = values[[2, 0]]
+        indices[[0, 2]] = indices[[2, 0]]
+    if values[1] < values[3]:
+        values[[1, 3]] = values[[3, 1]]
+    if values[1] < values[2]:
+        values[[1, 2]] = values[[2, 1]]
+    return indices[0]
+
+
 def create_empty_signal():
     frame = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float32)
     frame = frame.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
@@ -218,6 +291,14 @@ def create_empty_signal():
 
 
 def create_empty_coords():
-    frame = pd.DataFrame(columns=['feature', 'z', 'y', 'x', 'mass', 'chn_detected'], dtype=np.float32)
-    frame = frame.astype({'feature': np.int64, 'chn_detected': np.int8})
+    frame = pd.DataFrame(
+        columns=['feature', 'z', 'y', 'x', 'mass', 'chn_detected', 'barcode', 'confidence', 'nbad', 'gene'],
+        dtype=np.float32)
+    frame = frame.astype({
+        'feature': np.int64,
+        'barcode': object,
+        'confidence': object,
+        'nbad': np.int8,
+        'gene': object,
+    })
     return frame.set_index('feature')

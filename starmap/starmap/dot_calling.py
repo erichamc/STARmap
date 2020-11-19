@@ -8,70 +8,9 @@ import pandas as pd
 from starmap import io
 
 
-def call_genes(df_signal, barcode_map, confidence_threshold):
-    """Call genes for each feature in df.
-
-    Parameters
-    ----------
-    df_signal: pd.DataFrame
-        Dataframe is indexed by ('feature', 'round', 'channel')
-        Feature signal is in column 'signal'
-    barcode_map: dct of str->str
-        Map from channel barcode (e.g. '021232') to gene name
-    confidence_threshold: float
-        Base calls below this level are counted as bad and the # bad channels is reported
-
-    Returns
-    -------
-    df_calls: pd.DataFrame
-        Dataframe indexed by 'feature'
-        Columns are
-            barcode: str indicating channels were called for each round, e.g. '021232'
-            confidence: list of floats of size num_channels
-            nbad: int precomputed number of bad channels for given confidence
-            gene: str name of gene (None if not in barcode map)
-    """
-    # TODO: It may be faster to do the barcode_map as a final .map() call, rather than pass it
-    # into every apply call.  Needs benchmarking.
-
-    grouped = df_signal.groupby('feature')
-    if isinstance(df_signal, dd.DataFrame):
-        meta = make_meta([('barcode', str), ('confidence', object), ('nbad', np.int8), ('gene', str)],
-                         index=pd.Index([0], name='feature'))
-        return grouped.apply(call_gene, confidence_threshold=confidence_threshold, barcode_map=barcode_map, meta=meta)
-    return grouped.apply(call_gene, confidence_threshold=confidence_threshold, barcode_map=barcode_map)
-
-
-def call_gene(df, confidence_threshold, barcode_map):
-    round_calls = [call_round(d) for _, d in df.groupby('round')]  # Pandas groupby automatically sorts by round
-    barcode = ''.join(str(c[0]) for c in round_calls)
-    gene = barcode_map.get(barcode)
-    confidence = np.array([c[1] for c in round_calls])
-    num_bad = np.count_nonzero(confidence < confidence_threshold)
-    return pd.Series({'barcode': barcode, 'confidence': confidence, 'nbad': num_bad, 'gene': gene})
-
-
-def call_round(df):
-    """Calls the channel with highest signal and returns a confidence score.  Returns pd.Series for use in apply.
-
-    chastity = (max - lowest) / ((max - lowest) + (second - lowest))
-    confidence = -10 * log10(1 - chastity)
-    """
-    signal = df['signal'].to_numpy()
-    # NOTE: The following in-place sort reorders the signal column of df without reordering the index
-    max_idx = sort_and_max_idx_4(signal)
-    channel = df['channel'].iloc[max_idx]
-
-    signal -= signal[-1]
-    chastity = signal[0] / (signal[0] + signal[1])
-
-    confidence = -10 * np.log10(1 - chastity)
-    return channel, confidence
-
-
-def write_all_annotations(df_calls, df_coords, path, resolution=None, shape=None):
+def write_all_annotations(df_coords, path, resolution=None, shape=None):
     """For each gene, writes neuroglancer point annotation set with locations."""
-    df_full = df_calls[['gene']].join(df_coords[['z', 'y', 'x']], how='inner')
+    df_full = df_coords[['gene', 'z', 'y', 'x']]
     grouped = df_full.groupby('gene')  # gene == None is skipped by groupby
     if isinstance(df_full, dd.DataFrame):
         meta = make_meta((None, str), index=pd.Index(['name'], name='gene'))

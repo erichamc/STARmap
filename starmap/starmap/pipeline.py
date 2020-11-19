@@ -900,6 +900,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             featurize_diameter: blob
             featurize_separation: blob
             featurize_crop: blob
+            featurize_confidence_threshold: float
             """
 
         @schema
@@ -923,17 +924,20 @@ def get_schema_and_models_from_args(prefix, dirs):
                 featurize_coords_path = self.path('featurize_coords_path', key, PROCESSED)
                 featurize_signal_path = self.path('featurize_signal_path', key, PROCESSED)
 
+                barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
+
                 params = (Pipeline.FeaturizeParams & key).fetch1()
                 depth = params['featurize_depth']
                 minmass = params['featurize_minmass']
                 diameter = params['featurize_diameter']
                 separation = params['featurize_separation']
                 crop = params['featurize_crop']
+                confidence_threshold = params['featurize_confidence_threshold']
 
                 paths_norm = (Pipeline.NormalizeRound & key).fetch('normalize_round_path', order_by='acquisition_round')
                 data_norm = storage.read_rounds(paths_norm)
                 df_coords, df_signal = featurization.extract_features(data_norm, depth, minmass, diameter, separation,
-                                                                      crop)
+                                                                      crop, barcode_map, confidence_threshold)
 
                 tasks = [
                     storage.write_df(df_coords, featurize_coords_path),
@@ -946,52 +950,26 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class DotCallingParams(dj.Manual):
-            definition = """
-            dot_calling_params_name: varchar(30)
-            ---
-            dot_calling_confidence_threshold: float
-            dot_calling_params_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-        @schema
-        class DotCalling(dj.Computed, PathTableMixin):
+        class GeneViz(dj.Computed, PathTableMixin):
             definition = """
             -> Featurize
-            -> DotCallingParams
             ---
-            dot_calling_path: varchar(2000)
-            dot_calling_ts = CURRENT_TIMESTAMP : timestamp
+            gene_annotations_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class GeneAnnotation(dj.Part):
                 definition = """
-                -> DotCalling
+                -> GeneViz
                 gene_annotation_call: varchar(200)
                 ---
                 gene_annotation_path: varchar(2000)
                 """
 
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
             def make(self, key):
-                dot_calling_path = self.path('dot_calling_path', key, PROCESSED)
-                gene_annotation_path = self.path('gene_annotation_path', key, PROCESSED)
+                gene_annotation_path = self.path('gene_annotation_path', key, VIZ)  # Not stored.
+                path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
 
-                barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
-                path_coords, path_signal = (Pipeline.Featurize & key).fetch1('featurize_coords_path',
-                                                                             'featurize_signal_path')
-                params = (Pipeline.DotCallingParams & key).fetch1()
-                confidence_threshold = params['dot_calling_confidence_threshold']
-
-                # This pulls the whole dataframe in memory, as some of the underlying algorithms
-                # (e.g., rank percentages) are not supported in parallel.  It may be possible to instead use
-                # approximate percentages by calculating quantiles.  But for now, the data will fit
-                # in memory, so no need yet.
                 df_coords = storage.read_df(path_coords)
-                df_signal = storage.read_df(path_signal)
 
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
@@ -1002,19 +980,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shape = data_reg_rnd.shape[2:]
 
                 from starmap import dot_calling
-                df_calls = dot_calling.call_genes(df_signal, barcode_map, confidence_threshold=confidence_threshold)
+                df_annotation = dot_calling.write_all_annotations(df_coords, gene_annotation_path, metadata.resolution,
+                                                                  shape)
+                df_annotation, = dask.compute(df_annotation)
 
-                tasks_df = storage.write_df(df_calls, dot_calling_path)
-                df_annotation = dot_calling.write_all_annotations(df_calls, df_coords, gene_annotation_path,
-                                                                  metadata.resolution, shape)
-                _, df_annotation = dask.compute(tasks_df, df_annotation)
-
-                key_base = key.copy()
-                key['dot_calling_path'] = dot_calling_path
                 self.insert1(key)
-
                 self.GeneAnnotation.insert(
-                    dict(key_base, gene_annotation_call=gene, gene_annotation_path=path)
+                    dict(key, gene_annotation_call=gene, gene_annotation_path=path)
                     for gene, path in df_annotation.iteritems())
 
         @schema
@@ -1338,7 +1310,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterShiftParams
             -> [nullable] NormalizeParams
             -> [nullable] FeaturizeParams
-            -> [nullable] DotCallingParams
             -> [nullable] NucleusSegmentParams
             -> [nullable] CellSegmentParams
             -> [nullable] CellExpandParams
