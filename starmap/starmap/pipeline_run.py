@@ -84,9 +84,9 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                        skip_duplicates=skip_duplicates)
     models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1),
                                    skip_duplicates=skip_duplicates)
-    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-3/5/5',
+    models.FeaturizeParams.insert1(dict(featurize_params_name='r0-100-3/5/5',
                                         featurize_depth=(0, 20, 20),
-                                        featurize_minmass=None,
+                                        featurize_minmass=100,
                                         featurize_diameter=(3, 5, 5),
                                         featurize_separation=(3, 5, 5),
                                         featurize_crop=[3, 5, 5],
@@ -102,7 +102,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_full_params_name='nosmooth',
                     register_shift_params_name='d4-o1',
                     normalize_params_name='norm1',
-                    featurize_params_name='r0-3/5/5')
+                    featurize_params_name='r0-100-3/5/5')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 
