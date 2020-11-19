@@ -32,10 +32,6 @@
     </thead>
     <tbody>
         <tr>
-            <td>Acquisition</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
             <td>Tiff Stack</td>
             <td>Not Implemented</td>
         </tr>
@@ -46,16 +42,29 @@
         <tr>
             <td>Stitch Round Viz</td>
             <td>
-                {% for rnd in stitch_viz_rnds %}
-                <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd) }}" target="_blank">{{ rnd }}</a>
-                {% endfor %}
+                <dl>
+                    <dt>3d</dt>
+                    <dd>
+                        {% for rnd in stitch_viz_rnds %}
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
+                    <dt>zmax</dt>
+                    <dd>
+                        {% for rnd in stitch_viz_rnds %}
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
+                </dl>
             </td>
         </tr>
         <tr>
             <td>Stitch Viz</td>
             <td>
                 {% if has_stitch_viz %}
-                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key) }}" target="_blank">3d</a>
+                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
+                <br>
+                <a href="{{ url_for('pipeline.stitch_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
             </td>
         </tr>
@@ -74,15 +83,20 @@
             <td>
                 {% if has_reg_viz %}
                 <a href="{{ url_for('pipeline.register_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
-                {% endif %}
-                {% if has_reg_viz %}
+                <br>
                 <a href="{{ url_for('pipeline.register_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
             </td>
         </tr>
         <tr>
             <td>Normalization Viz</td>
-            <td>Not Implemented</td>
+            <td>
+                {% if has_norm_viz %}
+                <a href="{{ url_for('pipeline.normalize_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
+                <br>
+                <a href="{{ url_for('pipeline.normalize_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
+                {% endif %}
+            </td>
         </tr>
         <tr>
             <td>Nucleus Segment</td>

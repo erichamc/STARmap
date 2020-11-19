@@ -189,10 +189,10 @@ def cluster_list():
 
 
 @pipeline_bp.route('/pipeline', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline', 'Pipeline')
+@register_breadcrumb(pipeline_bp, '.params_sets', 'Parameter Sets')
 def pipeline():
     params_types = config_dct.keys()
-    return render_template('pipeline.html', params_types=params_types)
+    return render_template('params_sets.html', params_types=params_types)
 
 
 @pipeline_bp.route('/diagram')
@@ -207,7 +207,7 @@ def pipeline_diagram():
 
 
 @pipeline_bp.route('/acquisition_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.pipeline.acquisition_list', 'Acquisitions')
+@register_breadcrumb(pipeline_bp, '.acquisition_list', 'Acquisitions')
 def acquisition_list():
     """Endpoint for viewing and adding information on image collections."""
     form = forms.AcquisitionForm()
@@ -244,7 +244,7 @@ def acquisition_list():
 
 
 @pipeline_bp.route('/acquisition_get/<string:acquisition_name>', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.pipeline.acquisition_list.acquisition_get', '', dynamic_list_constructor=acq_bc)
+@register_breadcrumb(pipeline_bp, '.acquisition_list.acquisition_get', '', dynamic_list_constructor=acq_bc)
 def acquisition_get(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
     restrict = {'acquisition_name': acquisition_name}
@@ -288,7 +288,7 @@ def acquisition_get(acquisition_name):
 
 
 @pipeline_bp.route('/params/<string:params_type>', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.pipeline.params', '', dynamic_list_constructor=plist_bc)
+@register_breadcrumb(pipeline_bp, '.params_sets.params', '', dynamic_list_constructor=plist_bc)
 def params_list(params_type):
     config = config_dct[params_type]
     form = config['form']()
@@ -322,7 +322,7 @@ def params_list(params_type):
 
 
 @pipeline_bp.route('/params/<string:params_type>/<string:name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.params_get', '', dynamic_list_constructor=pget_bc)
+@register_breadcrumb(pipeline_bp, '.params_sets.params_get', '', dynamic_list_constructor=pget_bc)
 def params_get(params_type, name):
     model = config_dct[params_type]['params_model']
     name = urllib.parse.unquote_plus(name)
@@ -332,7 +332,7 @@ def params_get(params_type, name):
 
 
 @pipeline_bp.route('/specification_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.pipeline.specification_list', 'Specification List')
+@register_breadcrumb(pipeline_bp, '.specification_list', 'Specifications')
 def specification_list():
     form = forms.SpecificationForm
     has_params = False
@@ -387,10 +387,7 @@ def specification_list():
 
 
 @pipeline_bp.route('/specification_get/<string:specification_params_name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp,
-                     '.pipeline.specification_list.specification_get',
-                     '',
-                     dynamic_list_constructor=spec_bc)
+@register_breadcrumb(pipeline_bp, '.specification_list.specification_get', '', dynamic_list_constructor=spec_bc)
 def specification_get(specification_params_name):
     spec = (models.Specification & {'specification_params_name': specification_params_name}).fetch1()
     spec_dct = {name: value for name, value in spec.items() if value is not None}
@@ -406,7 +403,7 @@ def specification_get(specification_params_name):
 
 
 @pipeline_bp.route('/processing_list', methods=['GET', 'POST'])
-@register_breadcrumb(pipeline_bp, '.pipeline.processing_list', 'Processings')
+@register_breadcrumb(pipeline_bp, '.processing_list', 'Processings')
 def processing_list():
     acq_choices = [k['acquisition_name'] for k in models.Acquisition.fetch('KEY')]
     spec_choices = [k['specification_params_name'] for k in models.Specification.fetch('KEY')]
@@ -442,7 +439,7 @@ def processing_list():
 
 
 @pipeline_bp.route('/processing_get/<string:acquisition_name>/<string:specification_params_name>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.processing_list.processing_get', '', dynamic_list_constructor=proc_bc)
+@register_breadcrumb(pipeline_bp, '.processing_list.processing_get', '', dynamic_list_constructor=proc_bc)
 def processing_get(acquisition_name, specification_params_name):
     restrict = {'acquisition_name': acquisition_name, 'specification_params_name': specification_params_name}
     key = ((models.Specification * models.Processing) & restrict).fetch1()
@@ -456,6 +453,7 @@ def processing_get(acquisition_name, specification_params_name):
 
     has_stitch_viz = len(models.StitchViz & key)
     has_reg_viz = len(models.RegisterViz & key)
+    has_norm_viz = len(models.NormalizeViz & key)
     has_seg_viz = len(models.SegmentViz & key)
     return render_template('processing_get.html',
                            key=key,
@@ -464,15 +462,23 @@ def processing_get(acquisition_name, specification_params_name):
                            has_stitch_viz=has_stitch_viz,
                            reg_rnds=reg_rnds,
                            has_reg_viz=has_reg_viz,
+                           has_norm_viz=has_norm_viz,
                            has_seg_viz=has_seg_viz)
 
 
-@pipeline_bp.route('/stitch_round_viz/<string:key>/<int:rnd>', methods=['GET'])
-def stitch_round_viz(key, rnd):
+@pipeline_bp.route('/stitch_round_viz/<string:key>/<int:rnd>/<string:kind>', methods=['GET'])
+def stitch_round_viz(key, rnd, kind):
+    if kind == '3d':
+        column = 'stitch_round_viz_payload'
+    elif kind == 'zmax':
+        column = 'stitch_round_viz_z_payload'
+    else:
+        abort(400)
+
     key = decode(key)
     key['acquisition_round'] = rnd
     try:
-        payload = (models.StitchRoundViz & key).fetch1('stitch_round_viz_payload')
+        payload = (models.StitchRoundViz & key).fetch1(column)
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)
@@ -489,7 +495,7 @@ def stitch_viz(key):
 
 
 @pipeline_bp.route('/register_qa/<string:key>', methods=['GET'])
-@register_breadcrumb(pipeline_bp, '.pipeline.register_qa', 'Register QA')
+@register_breadcrumb(pipeline_bp, '.register_qa', 'Register QA')
 def register_qa(key):
     key = decode(key)
     try:
@@ -557,6 +563,22 @@ def register_viz(key, kind):
     key = decode(key)
     try:
         payload = (models.RegisterViz & key).fetch1(column)
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return viewer_redirect(payload)
+
+
+@pipeline_bp.route('/normalize_viz/<string:key>/<string:kind>', methods=['GET'])
+def normalize_viz(key, kind):
+    if kind == '3d':
+        column = 'normalize_viz_payload'
+    elif kind == 'zmax':
+        column = 'normalize_viz_z_payload'
+    else:
+        abort(400)
+    key = decode(key)
+    try:
+        payload = (models.NormalizeViz & key).fetch1(column)
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)

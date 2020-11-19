@@ -391,7 +391,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class StitchRoundViz(dj.Computed, PathTableMixin):
-            # Yes, our naming convention dictates have '_viz_viz_' in some columns:
+            # Yes, the naming convention dictates to have '_viz_viz_' in some columns:
             definition = """
             -> StitchRound
             ---
@@ -400,6 +400,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             stitch_round_viz_viz_z_path: varchar(2000)
             stitch_round_viz_tiff_path: varchar(2000)
             stitch_round_viz_payload: longblob
+            stitch_round_viz_z_payload: longblob
 
             stitch_round_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -413,7 +414,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 dask.compute(tasks)
 
                 from starmap import pipeline_utils
-                key['stitch_round_viz_payload'] = pipeline_utils.stitch_round_viz(key)
+                key['stitch_round_viz_payload'] = pipeline_utils.stitch_round_viz(key, kind='3d')
+                key['stitch_round_viz_z_payload'] = pipeline_utils.stitch_round_viz(key, kind='zmax')
                 self.insert1(key)
 
         @schema
@@ -442,6 +444,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Stitch
             ---
             stitch_viz_payload: longblob
+            stitch_viz_z_payload: longblob
             stitch_viz_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -454,7 +457,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                     return
 
                 from starmap import pipeline_utils
-                key['stitch_viz_payload'] = pipeline_utils.stitch_viz(Pipeline, key)
+                key['stitch_viz_payload'] = pipeline_utils.stitch_viz(Pipeline, key, kind='3d')
+                key['stitch_viz_z_payload'] = pipeline_utils.stitch_viz(Pipeline, key, kind='zmax')
                 self.insert1(key)
 
         @schema
@@ -790,8 +794,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['register_viz_payload'] = pipeline_utils.register_viz(Pipeline, key)
-                key['register_viz_z_payload'] = pipeline_utils.register_viz(Pipeline, key, z_max=True)
+                key['register_viz_payload'] = pipeline_utils.register_viz(Pipeline, key, kind='3d')
+                key['register_viz_z_payload'] = pipeline_utils.register_viz(Pipeline, key, kind='zmax')
                 self.insert1(key)
 
         @schema
@@ -886,8 +890,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                key['stitch_round_viz_payload'] = pipeline_utils.normalize_viz(Pipeline, key)
-                key['stitch_round_viz_z_payload'] = pipeline_utils.normalize_viz(Pipeline, key, z_max=True)
+                key['normalize_viz_payload'] = pipeline_utils.normalize_viz(Pipeline, key, kind='3d')
+                key['normalize_viz_z_payload'] = pipeline_utils.normalize_viz(Pipeline, key, kind='zmax')
                 self.insert1(key)
 
         @schema

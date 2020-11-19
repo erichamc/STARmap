@@ -47,7 +47,7 @@
                     <th>View</th>
                     {# Skip the first item, which just the acquisition name #}
                     {% for key in (processings[0].keys() | list)[1:] %}
-                    <th>{{ key }}</th>
+                    <th>{{ key | param_name }}</th>
                     {% endfor %}
                 </tr>
             </thead>

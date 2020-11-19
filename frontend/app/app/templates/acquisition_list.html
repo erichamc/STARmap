@@ -27,9 +27,9 @@
                     {{ a.acquisition_name }}
                 </a>
             </td>
-            <td>{{ a.acquisition_done_file }}</td>
+            <td class="text-break">{{ a.acquisition_done_file }}</td>
             <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
-            <td>{{ a.acquisition_path }}</td>
+            <td class="text-break">{{ a.acquisition_path }}</td>
             <td>{{ a.num_rounds }}</td>
             <td>
                 {% if a.acquisition_ts %}

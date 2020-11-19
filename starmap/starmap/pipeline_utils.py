@@ -40,56 +40,73 @@ def update_metadata_key(models, key):
     return key
 
 
-def stitch_viz(models, key):
+def stitch_viz(models, key, kind):
     paths = []
     for key_rnd in (models.StitchRoundViz & key).fetch(as_dict=True, order_by='acquisition_round'):
-        path = stitch_round_viz_path(key_rnd)
+        path = stitch_round_viz_path(key_rnd, kind)
         paths.append(path)
     return viewer.get_payload(paths)
 
 
-def stitch_round_viz(key_rnd):
-    path = stitch_round_viz_path(key_rnd)
+def stitch_round_viz(key_rnd, kind):
+    path = stitch_round_viz_path(key_rnd, kind)
     return viewer.get_payload([path])
 
 
-def stitch_round_viz_path(key_rnd):
-    name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s' % key_rnd
-    path = io.join(key_rnd['stitch_round_viz_viz_path'], str(key_rnd['acquisition_round']))
+def stitch_round_viz_path(key_rnd, kind):
+    if kind == '3d':
+        column = 'stitch_round_viz_viz_path'
+    elif kind == 'zmax':
+        column = 'stitch_round_viz_viz_z_path'
+    else:
+        raise ValueError('Unknown viz kind: %s' % kind)
+    name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s-' % key_rnd
+    name += kind
+    path = io.join(key_rnd[column], str(key_rnd['acquisition_round']))
     return (name, path)
 
 
-def register_viz(models, key, z_max=False):
-    paths = register_viz_paths(models, key, z_max)
+def register_viz(models, key, kind):
+    paths = register_viz_paths(models, key, kind)
     return viewer.get_payload(paths)
 
 
-def register_viz_paths(models, key, z_max=False):
-    suffix = 'z_path' if z_max else 'path'
+def register_viz_paths(models, key, kind):
+    if kind == '3d':
+        column = 'register_shift_round_viz_path'
+    elif kind == 'zmax':
+        column = 'register_shift_round_viz_z_path'
+    else:
+        raise ValueError('Unknown viz kind: %s' % kind)
     text = key2text(key)
     paths = []
     reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
     for reg_rnd in reg_rnds:
         rnd = reg_rnd['acquisition_round']
-        rnd_path = io.join(reg_rnd['register_shift_round_viz_' + suffix], str(rnd))
+        rnd_path = io.join(reg_rnd[column], str(rnd))
         rnd_text = '%s-R%d' % (text, rnd)
         paths.append((rnd_text, rnd_path))
     return paths
 
 
-def normalize_viz(models, key, z_max=False):
-    paths = normalize_viz_paths(models, key, z_max)
+def normalize_viz(models, key, kind):
+    paths = normalize_viz_paths(models, key, kind)
     return viewer.get_payload(paths)
 
 
-def normalize_viz_paths(models, key, z_max=False):
-    suffix = 'z_path' if z_max else 'path'
+def normalize_viz_paths(models, key, kind):
+    if kind == '3d':
+        column = 'normalize_round_viz_path'
+    elif kind == 'zmax':
+        column = 'normalize_round_viz_z_path'
+    else:
+        raise ValueError('Unknown viz kind: %s' % kind)
     text = key2text(key)
     paths = []
     norm_rnds = (models.NormalizeRound & key).fetch(as_dict=True, order_by='acquisition_round')
     for norm_rnd in norm_rnds:
         rnd = norm_rnd['acquisition_round']
-        rnd_path = io.join(norm_rnd['normalize_round_viz_' + suffix], str(rnd))
+        rnd_path = io.join(norm_rnd[column], str(rnd))
         rnd_text = '%s-R%d' % (text, rnd)
         paths.append((rnd_text, rnd_path))
     return paths
