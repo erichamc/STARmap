@@ -12,7 +12,9 @@ def run(models, reserve_jobs=False):
         models.PreprocessRound().populate(reserve_jobs=reserve_jobs)
 
     models.Stitch().populate(reserve_jobs=reserve_jobs)
-    models.StitchRound().populate(reserve_jobs=reserve_jobs)
+    # Do each task sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.StitchRound().populate(reserve_jobs=reserve_jobs)
     models.StitchDone().populate(reserve_jobs=reserve_jobs)
 
     models.StitchRoundViz().populate(reserve_jobs=reserve_jobs)
@@ -28,14 +30,14 @@ def run(models, reserve_jobs=False):
     models.RegisterFullRound().populate(reserve_jobs=reserve_jobs)
 
     models.RegisterShift().populate(reserve_jobs=reserve_jobs)
-    models.RegisterShiftRound().populate(reserve_jobs=reserve_jobs)
+    # Do each task sequentially, so the GPU does not get overwhelmed.
+    with dask.config.set(scheduler='synchronous'):
+        models.RegisterShiftRound().populate(reserve_jobs=reserve_jobs)
     models.RegisterDone().populate(reserve_jobs=reserve_jobs)
     models.RegisterViz().populate(reserve_jobs=reserve_jobs)
 
     models.Normalize().populate(reserve_jobs=reserve_jobs)
-    # Do each task sequentially, so the GPU does not get overwhelmed.
-    with dask.config.set(scheduler='synchronous'):
-        models.NormalizeRound().populate(reserve_jobs=reserve_jobs)
+    models.NormalizeRound().populate(reserve_jobs=reserve_jobs)
     models.NormalizeDone().populate(reserve_jobs=reserve_jobs)
 
     models.Featurize().populate(reserve_jobs=reserve_jobs)
