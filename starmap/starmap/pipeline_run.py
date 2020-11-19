@@ -93,7 +93,36 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                         featurize_confidence_threshold=5),
                                    skip_duplicates=skip_duplicates)
 
-    spec_key = dict(specification_params_name='baseline')
+    models.NucleusSegmentParams.insert1(dict(nucleus_segment_params_name='cellpose-120',
+                                             nucleus_round_base=0,
+                                             nucleus_stain_base='DAPI',
+                                             model_type='cyto',
+                                             diameter=120,
+                                             depth=(0, 120, 120),
+                                             gpu=1,
+                                             net_avg=1,
+                                             tile=1,
+                                             cellprob_threshold=0,
+                                             augment=1),
+                                        skip_duplicates=skip_duplicates)
+
+    models.CellSegmentParams.insert1(dict(cell_segment_params_name='cellpose-120',
+                                          cell_round_base=7,
+                                          cell_stain_base='RNA',
+                                          model_type='cyto',
+                                          diameter=120,
+                                          depth=(0, 120, 120),
+                                          gpu=1,
+                                          net_avg=1,
+                                          tile=1,
+                                          cellprob_threshold=0,
+                                          augment=1),
+                                     skip_duplicates=skip_duplicates)
+    models.CellExpandParams.insert1(dict(cell_expand_params_name='133-3', footprint=(1, 3, 3), iterations=3),
+                                    skip_duplicates=skip_duplicates)
+    models.AnalyzeParams.insert1(dict(analyze_params_name='none'), skip_duplicates=skip_duplicates)
+
+    spec_key = dict(specification_params_name='baseline-full')
     spec_dct = dict(tiff_stack_params_name='color-corrected',
                     preprocess_params_name='deconv',
                     stitch_params_name=f'fov{fov}',
@@ -102,7 +131,11 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                     register_full_params_name='nosmooth',
                     register_shift_params_name='d150-o3',
                     normalize_params_name='norm1',
-                    featurize_params_name='r0-100-3/5/5')
+                    featurize_params_name='r0-100-3/5/5',
+                    nucleus_segment_params_name='cellpose-120',
+                    cell_segment_params_name='cellpose-120',
+                    cell_expand_params_name='133-3',
+                    analyze_params_name='none')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
     return spec_key
 

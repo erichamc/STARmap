@@ -4,15 +4,14 @@ import dask
 
 def run(models, reserve_jobs=False):
     models.TiffStack().populate(reserve_jobs=reserve_jobs)
-    models.TiffStackRound().populate(reserve_jobs=reserve_jobs)
+    with dask.config.set(scheduler='synchronous'):
+        models.TiffStackRound().populate(reserve_jobs=reserve_jobs)
 
     models.Preprocess().populate(reserve_jobs=reserve_jobs)
-    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.PreprocessRound().populate(reserve_jobs=reserve_jobs)
 
     models.Stitch().populate(reserve_jobs=reserve_jobs)
-    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.StitchRound().populate(reserve_jobs=reserve_jobs)
     models.StitchDone().populate(reserve_jobs=reserve_jobs)
@@ -21,7 +20,6 @@ def run(models, reserve_jobs=False):
     models.StitchViz().populate(reserve_jobs=reserve_jobs)
 
     models.RegisterCalcStain().populate(reserve_jobs=reserve_jobs)
-    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.RegisterCalcStainRound().populate(reserve_jobs=reserve_jobs)
         models.RegisterCalcComb().populate(reserve_jobs=reserve_jobs)
@@ -30,7 +28,6 @@ def run(models, reserve_jobs=False):
     models.RegisterFullRound().populate(reserve_jobs=reserve_jobs)
 
     models.RegisterShift().populate(reserve_jobs=reserve_jobs)
-    # Do each task sequentially, so the GPU does not get overwhelmed.
     with dask.config.set(scheduler='synchronous'):
         models.RegisterShiftRound().populate(reserve_jobs=reserve_jobs)
     models.RegisterDone().populate(reserve_jobs=reserve_jobs)
@@ -43,3 +40,15 @@ def run(models, reserve_jobs=False):
 
     models.Featurize().populate(reserve_jobs=reserve_jobs)
     models.GeneViz().populate(reserve_jobs=reserve_jobs)
+
+    with dask.config.set(scheduler='synchronous'):
+        models.NucleusSegment().populate(reserve_jobs=reserve_jobs)
+        models.CellSegment().populate(reserve_jobs=reserve_jobs)
+    models.CellExpand().populate(reserve_jobs=reserve_jobs)
+    models.SegmentViz().populate(reserve_jobs=reserve_jobs)
+
+    models.ConvexHull().populate(reserve_jobs=reserve_jobs)
+    models.FeatureHullJoin().populate(reserve_jobs=reserve_jobs)
+
+    with dask.config.set(scheduler='synchronous'):
+        models.Analyze().populate(reserve_jobs=reserve_jobs)
