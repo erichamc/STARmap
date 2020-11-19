@@ -109,6 +109,19 @@ def check_frame(df, fname_expected):
     pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)
 
 
+@pytest.mark.parametrize('signal, chan_expected, confidence_expected', [
+    ([10., 11., 19., 5.], 2, 5.23),
+    ([10., 19., 19., 5.], 1, 3.01),
+    ([0, 10, 0, 0], 1, np.inf),
+    ([0, 0, 0, 0], 'N', -1),
+])
+@pytest.mark.smoke
+def test_calc_confidence(signal, chan_expected, confidence_expected):
+    chan, confidence = featurization.calc_confidence(np.array(signal, dtype=np.float))
+    assert chan == chan_expected
+    assert confidence == pytest.approx(confidence_expected, abs=0.01)
+
+
 @pytest.mark.smoke
 def test_sort_and_max_idx_4():
     """Check every permutation of fast sort."""

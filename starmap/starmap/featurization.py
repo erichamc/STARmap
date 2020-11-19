@@ -211,13 +211,10 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         barcode = []
         confidence = np.empty(signal.shape[0], np.float32)
         for rnd in range(signal.shape[0]):
-            signal_sorted = signal[rnd].copy()  # Sorting in place.
-            chan_max_idx = sort_and_max_idx(signal_sorted)
-
-            chan_max = str(channel_map[chan_max_idx])
+            chan_max_idx, confidence_rnd = calc_confidence(signal[rnd])
+            chan_max = str(channel_map.get(chan_max_idx, chan_max_idx))
             barcode.append(chan_max)
-            confidence[rnd] = calc_confidence(signal_sorted)
-
+            confidence[rnd] = confidence_rnd
             for chn in range(signal.shape[1]):
                 signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
 
@@ -244,14 +241,24 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
 
 def calc_confidence(signal):
-    """Calculate the confidence of a sorted (highest to lowest) set of signals.
+    """Calculate max channel and confidence of a set of signals.
+
+    Return max_channel='N' if all signals are zero.
 
     chastity = (max - lowest) / ((max - lowest) + (second - lowest))
     confidence = -10 * log10(1 - chastity)
     """
-    signal -= signal[-1]
-    chastity = signal[0] / (signal[0] + signal[1])
-    return -10 * np.log10(1 - chastity)
+    signal_sorted = signal.copy()
+    chan_max_idx = sort_and_max_idx(signal_sorted)
+
+    signal_sorted -= signal_sorted[-1]  # All signals >= 0
+    if signal_sorted[0] == 0:  # All zeros
+        return 'N', -1  # Marked bad
+    if signal_sorted[1] == 0:
+        return chan_max_idx, np.inf
+    chastity = signal_sorted[0] / (signal_sorted[0] + signal_sorted[1])
+    confidence = -10 * np.log10(1 - chastity)
+    return chan_max_idx, confidence
 
 
 def sort_and_max_idx(values):
