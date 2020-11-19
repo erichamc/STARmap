@@ -59,6 +59,7 @@ def main(cluster):
         models.CellExpand: Cluster.CPU_2_20,
         models.SegmentViz: Cluster.LOCAL,
         models.ConvexHull: Cluster.CPU_2_20,
+        models.FeatureHullJoin: Cluster.LOCAL,
         models.Analyze: Cluster.GPU_90,
     }
 
