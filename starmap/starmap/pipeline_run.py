@@ -32,7 +32,7 @@ def insert_acquisition(models, skip_duplicates=False):
         '20201028ofc200retro4v2_round4_2020-10-29_23.10.55',
         '20201028ofc200retro4v2_round5_2020-10-30_06.05.39',
         '20201028ofc200retro4v2_round6_2020-10-30_12.21.06',
-        '20201028ofc200retro4v2_round7_2020-10-30_19.11.30',
+        '20201028ofc200retro4v2_round7_2020-11-18_17.57.32',
     ]
 
     acq_key = {'acquisition_name': acq_name}
@@ -52,7 +52,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
 
     scales_xy = {0: 1.01052, 1: 1.00200, 2: 1.00882, 3: 1.00000, 4: 1.00331}
 
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected-v1',
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected',
                                           scales_xy=scales_xy,
                                           tiff_stack_fovs={fov}),
                                      skip_duplicates=skip_duplicates)
@@ -62,7 +62,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                          preprocess_deconv_iters=15,
                                          preprocess_bg_subtract=100),
                                     skip_duplicates=skip_duplicates)
-    models.StitchParams.insert1(dict(stitch_params_name='test-fov1',
+    models.StitchParams.insert1(dict(stitch_params_name=f'fov{fov}',
                                      algorithm='adjacent',
                                      layout=[[[fov]]],
                                      chunks=(128, 512, 512)),
@@ -78,8 +78,8 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                           skip_duplicates=skip_duplicates)
     models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None),
                                       skip_duplicates=skip_duplicates)
-    models.RegisterShiftParams.insert1(dict(register_shift_params_name='d4-o1',
-                                            register_shift_depth=(0, 30, 30),
+    models.RegisterShiftParams.insert1(dict(register_shift_params_name='d150-o3',
+                                            register_shift_depth=(0, 150, 150),
                                             register_shift_interpolation_order=3),
                                        skip_duplicates=skip_duplicates)
     models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1),
@@ -94,13 +94,13 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                    skip_duplicates=skip_duplicates)
 
     spec_key = dict(specification_params_name='baseline')
-    spec_dct = dict(tiff_stack_params_name='color-corrected-v1',
+    spec_dct = dict(tiff_stack_params_name='color-corrected',
                     preprocess_params_name='deconv',
-                    stitch_params_name='test-fov1',
+                    stitch_params_name=f'fov{fov}',
                     register_calc_stain_params_name='stain-r0-DAPI-up1',
                     register_calc_comb_params_name='comb-c0-up1',
                     register_full_params_name='nosmooth',
-                    register_shift_params_name='d4-o1',
+                    register_shift_params_name='d150-o3',
                     normalize_params_name='norm1',
                     featurize_params_name='r0-100-3/5/5')
     models.Specification.insert1({**spec_key, **spec_dct}, skip_duplicates=skip_duplicates)
