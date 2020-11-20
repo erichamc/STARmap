@@ -516,8 +516,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterCalcStain(dj.Computed):
             definition = """
-            -> RegisterCalcStainParams
             -> StitchDone
+            -> RegisterCalcStainParams
             ---
             register_calc_stain_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -602,8 +602,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterCalcComb(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterCalcCombParams
             -> StitchDone
+            -> RegisterCalcCombParams
             ---
             register_calc_comb_begin_ts: timestamp
             register_calc_comb_path: varchar(2000)
@@ -659,9 +659,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterFull(dj.Computed):
             definition = """
-            -> RegisterFullParams
-            -> RegisterCalcComb
             -> RegisterCalcStain
+            -> RegisterCalcComb
+            -> RegisterFullParams
             ---
             register_full_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -756,8 +756,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterShift(dj.Computed):
             definition = """
-            -> RegisterShiftParams
             -> RegisterFull
+            -> RegisterShiftParams
             ---
             register_shift_ts = CURRENT_TIMESTAMP : timestamp
             """
