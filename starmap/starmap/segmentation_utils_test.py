@@ -62,3 +62,31 @@ def test_merge_segments():
 
     actual = segmentation_utils.merge_segments(data, depth=depth, boundary='reflect')
     np.testing.assert_equal(actual, expected)
+
+
+@pytest.mark.smoke
+def test_merge_segments_across_corners():
+    # Original image would have 4 chunks of size 2x2.  This data is the result of adding
+    # a boundary of size depth around each each.
+    depth = 1
+    data = np.array([
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+        [0, 0, 0, 0, 1, 1, 1, 1],
+        [0, 0, 0, 0, 1, 1, 1, 1],
+        [0, 0, 0, 0, 1, 1, 1, 1],
+        [0, 0, 0, 0, 1, 1, 1, 1],
+    ])
+    data = da.from_array(data, chunks=4)
+
+    expected = np.array([
+        [0, 0, 0, 0],
+        [0, 1, 1, 1],
+        [0, 1, 1, 1],
+        [0, 1, 1, 1],
+    ])
+
+    actual = segmentation_utils.merge_segments(data, depth=depth, boundary='reflect')
+    np.testing.assert_equal(actual, expected)
