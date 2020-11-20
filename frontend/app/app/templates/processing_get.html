@@ -32,14 +32,6 @@
     </thead>
     <tbody>
         <tr>
-            <td>Tiff Stack</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
-            <td>Preprocess</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
             <td>Stitch Round Viz</td>
             <td>
                 <dl>
@@ -58,7 +50,7 @@
                     <dt>tiff</dt>
                     <dd>
                         {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                 </dl>
@@ -103,7 +95,7 @@
                     <dt>tiff</dt>
                     <dd>
                         {% for rnd in reg_viz_rnds %}
-                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                 </dl>
@@ -130,18 +122,6 @@
             </td>
         </tr>
         <tr>
-            <td>Nucleus Segment</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
-            <td>Cell Segment</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
-            <td>Cell Expand</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
             <td>Segment Viz</td>
             <td>
                 {% if has_seg_viz %}
@@ -151,14 +131,6 @@
                 <a href="{{ url_for('pipeline.segment_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
             </td>
-        </tr>
-        <tr>
-            <td>Convex Hull</td>
-            <td>Not Implemented</td>
-        </tr>
-        <tr>
-            <td>Analyze</td>
-            <td>Not Implemented</td>
         </tr>
     </tbody>
 </table>

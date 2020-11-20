@@ -14,13 +14,13 @@ Registration QA
     <dd>{{ key.acquisition_round }}</dd>
 
     <dt>Data Path</dt>
-    <dd>{{ path or 'No shifts -- this is the base round' }}</dd>
+    <dd class="text-break">{{ path or 'No shifts -- this is the base round' }}</dd>
 </dl>
 
 {% if div %}
+The y-axis is incorrect and should be flipped. The image orientation is correct.
 {{ div | safe }}
 
-The y-axis is incorrect and should be flipped. The image orientation is correct.
 {% endif %}
 
 {% endblock %}

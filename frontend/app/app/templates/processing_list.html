@@ -10,7 +10,7 @@
     <caption>List of Pipeline Processings</caption>
     <thead class="thead-light">
         <tr>
-            <th>Status</th>
+            <th>Details</th>
             <th>Acquisition</th>
             <th>Specification</th>
         </tr>
@@ -20,7 +20,7 @@
         <tr>
             <td>
                 <a href="{{ url_for('pipeline.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
-                    Status
+                    View
                 </a>
             </td>
             <td>

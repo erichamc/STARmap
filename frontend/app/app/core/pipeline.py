@@ -188,7 +188,7 @@ def cluster_list():
     return render_template('cluster_list.html', clusters=clusters)
 
 
-@pipeline_bp.route('/pipeline', methods=['GET'])
+@pipeline_bp.route('/params', methods=['GET'])
 @register_breadcrumb(pipeline_bp, '.params_sets', 'Parameter Sets')
 def pipeline():
     params_types = config_dct.keys()
@@ -445,14 +445,16 @@ def processing_get(acquisition_name, specification_params_name):
     key = ((models.Specification * models.Processing) & restrict).fetch1()
     key = {name: value for name, value in key.items() if value is not None}
 
+    has_stitch_viz = len(models.StitchViz & key)
+
     reg_key = lambda r: encode({**key, 'acquisition_round': r})
     reg_rnds = (models.RegisterFullRound & key).fetch('acquisition_round')
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
     stitch_viz_rnds = (models.StitchRoundViz & key).fetch('acquisition_round')
-
-    has_stitch_viz = len(models.StitchViz & key)
+    reg_viz_rnds = (models.RegisterShiftRoundViz & key).fetch('acquisition_round')
     has_reg_viz = len(models.RegisterViz & key)
+
     has_norm_viz = len(models.NormalizeViz & key)
     has_seg_viz = len(models.SegmentViz & key)
     return render_template('processing_get.html',
@@ -461,6 +463,7 @@ def processing_get(acquisition_name, specification_params_name):
                            stitch_viz_rnds=stitch_viz_rnds,
                            has_stitch_viz=has_stitch_viz,
                            reg_rnds=reg_rnds,
+                           reg_viz_rnds=reg_viz_rnds,
                            has_reg_viz=has_reg_viz,
                            has_norm_viz=has_norm_viz,
                            has_seg_viz=has_seg_viz)
@@ -472,7 +475,7 @@ def stitch_round_viz(key, rnd, kind):
     key['acquisition_round'] = rnd
 
     if kind == 'tiff':
-        tiff_path = (models.StitchRoundViz & key).fetch1('stitch_round_viz_tiff_path')
+        tiff_path = (models.StitchRoundConvert & key).fetch1('stitch_round_convert_tiff_path')
         return tiff_redirect(tiff_path)
 
     if kind == '3d':
@@ -574,7 +577,7 @@ def register_round_viz(key, rnd, kind):
         abort(400)
 
     try:
-        payload = (models.StitchShiftRoundViz & key).fetch1(column)
+        payload = (models.RegisterShiftRoundViz & key).fetch1(column)
     except dj.DataJointError as err:
         return 'Link not available: %s\n%s' % (key, err), 500
     return viewer_redirect(payload)
