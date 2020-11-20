@@ -36,7 +36,8 @@ def main(cluster):
             Cluster.IO: adjacent,
             Cluster.STITCH: terastitch
         },
-        models.StitchRoundViz: Cluster.IO,
+        models.StitchRoundConvert: Cluster.IO,
+        models.StitchRoundViz: Cluster.LOCAL,
         models.StitchDone: Cluster.LOCAL,
         models.StitchViz: Cluster.LOCAL,
         models.RegisterCalcStain: Cluster.LOCAL,
@@ -46,6 +47,7 @@ def main(cluster):
         models.RegisterFullRound: Cluster.LOCAL,
         models.RegisterShift: Cluster.LOCAL,
         models.RegisterShiftRound: Cluster.GPU_90,
+        models.RegisterShiftRoundViz: Cluster.LOCAL,
         models.RegisterDone: Cluster.LOCAL,
         models.RegisterViz: Cluster.LOCAL,
         models.Normalize: Cluster.LOCAL,

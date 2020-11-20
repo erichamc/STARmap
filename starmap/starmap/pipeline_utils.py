@@ -40,76 +40,31 @@ def update_metadata_key(models, key):
     return key
 
 
-def stitch_viz(models, key, kind):
-    paths = []
-    for key_rnd in (models.StitchRoundViz & key).fetch(as_dict=True, order_by='acquisition_round'):
-        path = stitch_round_viz_path(key_rnd, kind)
-        paths.append(path)
-    return viewer.get_payload(paths)
+class MultiRoundViz:
+    def __init__(self, model, col_prefix):
+        self.model = model
+        self.col_prefix = col_prefix
 
+    def full_viz(self, key, kind):
+        key_rnds = (self.model & key).fetch(as_dict=True, order_by='acquisition_round')
+        paths = [self.make_path(key_rnd, kind) for key_rnd in key_rnds]
+        return viewer.get_payload(paths)
 
-def stitch_round_viz(key_rnd, kind):
-    path = stitch_round_viz_path(key_rnd, kind)
-    return viewer.get_payload([path])
+    def round_viz(self, key_rnd, kind):
+        path = self.make_path(key_rnd, kind)
+        return viewer.get_payload([path])
 
-
-def stitch_round_viz_path(key_rnd, kind):
-    if kind == '3d':
-        column = 'stitch_round_viz_viz_path'
-    elif kind == 'zmax':
-        column = 'stitch_round_viz_viz_z_path'
-    else:
-        raise ValueError('Unknown viz kind: %s' % kind)
-    name = '%(acquisition_name)s-R%(acquisition_round)s-%(stitch_params_name)s-' % key_rnd
-    name += kind
-    path = io.join(key_rnd[column], str(key_rnd['acquisition_round']))
-    return (name, path)
-
-
-def register_viz(models, key, kind):
-    paths = register_viz_paths(models, key, kind)
-    return viewer.get_payload(paths)
-
-
-def register_viz_paths(models, key, kind):
-    if kind == '3d':
-        column = 'register_shift_round_viz_path'
-    elif kind == 'zmax':
-        column = 'register_shift_round_viz_z_path'
-    else:
-        raise ValueError('Unknown viz kind: %s' % kind)
-    text = key2text(key)
-    paths = []
-    reg_rnds = (models.RegisterShiftRound & key).fetch(as_dict=True, order_by='acquisition_round')
-    for reg_rnd in reg_rnds:
-        rnd = reg_rnd['acquisition_round']
-        rnd_path = io.join(reg_rnd[column], str(rnd))
-        rnd_text = '%s-R%d' % (text, rnd)
-        paths.append((rnd_text, rnd_path))
-    return paths
-
-
-def normalize_viz(models, key, kind):
-    paths = normalize_viz_paths(models, key, kind)
-    return viewer.get_payload(paths)
-
-
-def normalize_viz_paths(models, key, kind):
-    if kind == '3d':
-        column = 'normalize_round_viz_path'
-    elif kind == 'zmax':
-        column = 'normalize_round_viz_z_path'
-    else:
-        raise ValueError('Unknown viz kind: %s' % kind)
-    text = key2text(key)
-    paths = []
-    norm_rnds = (models.NormalizeRound & key).fetch(as_dict=True, order_by='acquisition_round')
-    for norm_rnd in norm_rnds:
-        rnd = norm_rnd['acquisition_round']
-        rnd_path = io.join(norm_rnd[column], str(rnd))
-        rnd_text = '%s-R%d' % (text, rnd)
-        paths.append((rnd_text, rnd_path))
-    return paths
+    def make_path(self, key_rnd, kind):
+        if kind == '3d':
+            column = f'{self.col_prefix}_path'
+        elif kind == 'zmax':
+            column = f'{self.col_prefix}_z_path'
+        else:
+            raise ValueError('Unknown viz kind: %s' % kind)
+        key_rnd = (self.model & key_rnd).fetch1()
+        name = key2text(key_rnd) + f'-{kind}'
+        path = io.join(key_rnd[column], str(key_rnd['acquisition_round']))
+        return (name, path)
 
 
 def segment_viz(models, key, z_max=False):
@@ -155,5 +110,12 @@ def segment_viz_paths(models, key, z_max=False):
 
 
 def key2text(key):
-    return ('%(acquisition_name)s-%(stitch_params_name)s-%(register_calc_stain_params_name)s-'
-            '%(register_calc_comb_params_name)s-%(register_full_params_name)s' % key)
+    ordered_names = [
+        'acquisition_name',
+        'stitch_params_name',
+        'register_calc_stain_params_name',
+        'register_calc_comb_params_name',
+        'register_full_params_name',
+        'normalize_params_name',
+    ]
+    return '-'.join(key[name] for name in ordered_names if name in key)

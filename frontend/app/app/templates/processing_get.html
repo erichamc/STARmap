@@ -55,6 +55,12 @@
                         <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}" target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
+                    <dt>tiff</dt>
+                    <dd>
+                        {% for rnd in stitch_viz_rnds %}
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
                 </dl>
             </td>
         </tr>
@@ -76,6 +82,31 @@
                     {{ rnd }}
                 </a>
                 {% endfor %}
+            </td>
+        </tr>
+        <tr>
+            <td>Register Round Viz</td>
+            <td>
+                <dl>
+                    <dt>3d</dt>
+                    <dd>
+                        {% for rnd in reg_viz_rnds %}
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
+                    <dt>zmax</dt>
+                    <dd>
+                        {% for rnd in reg_viz_rnds %}
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
+                    <dt>tiff</dt>
+                    <dd>
+                        {% for rnd in reg_viz_rnds %}
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}" target="_blank">{{ rnd }}</a>
+                        {% endfor %}
+                    </dd>
+                </dl>
             </td>
         </tr>
         <tr>

@@ -3,10 +3,9 @@ import gc
 
 import dask.array as da
 import numpy as np
-from skimage import segmentation
 import xarray as xr
 
-from starmap import segmentation_utils, utils
+from starmap import segmentation_utils
 
 
 def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment, depth,
@@ -15,7 +14,7 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
 
     Parameters
     ----------
-    data : array of shape (round, chanel, z, y, x)
+    data : array of shape (z, y, x)
         Image used for detection of maxima and running watershed
     model_type : str
         "cyto" or "nuclei"
@@ -107,7 +106,7 @@ def segment_chunk(chunk,
                                    batch_size=16,
                                    channels=[0, 0],
                                    diameter=diameter,
-                                   do_3D=True,
+                                   do_3D=(chunk.ndim == 3),
                                    net_avg=net_avg,
                                    augment=augment,
                                    tile=tile,

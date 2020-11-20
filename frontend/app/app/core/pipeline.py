@@ -468,6 +468,13 @@ def processing_get(acquisition_name, specification_params_name):
 
 @pipeline_bp.route('/stitch_round_viz/<string:key>/<int:rnd>/<string:kind>', methods=['GET'])
 def stitch_round_viz(key, rnd, kind):
+    key = decode(key)
+    key['acquisition_round'] = rnd
+
+    if kind == 'tiff':
+        tiff_path = (models.StitchRoundViz & key).fetch1('stitch_round_viz_tiff_path')
+        return tiff_redirect(tiff_path)
+
     if kind == '3d':
         column = 'stitch_round_viz_payload'
     elif kind == 'zmax':
@@ -475,8 +482,6 @@ def stitch_round_viz(key, rnd, kind):
     else:
         abort(400)
 
-    key = decode(key)
-    key['acquisition_round'] = rnd
     try:
         payload = (models.StitchRoundViz & key).fetch1(column)
     except dj.DataJointError as err:
@@ -552,6 +557,29 @@ def register_qa(key):
     return render_template('register_qa.html', key=key, path=path, script=script, div=div)
 
 
+@pipeline_bp.route('/register_round_viz/<string:key>/<int:rnd>/<string:kind>', methods=['GET'])
+def register_round_viz(key, rnd, kind):
+    key = decode(key)
+    key['acquisition_round'] = rnd
+
+    if kind == 'tiff':
+        tiff_path = (models.RegisterShiftRound & key).fetch1('register_shift_round_tiff_path')
+        return tiff_redirect(tiff_path)
+
+    if kind == '3d':
+        column = 'register_shift_round_viz_payload'
+    elif kind == 'zmax':
+        column = 'register_shift_round_viz_z_payload'
+    else:
+        abort(400)
+
+    try:
+        payload = (models.StitchShiftRoundViz & key).fetch1(column)
+    except dj.DataJointError as err:
+        return 'Link not available: %s\n%s' % (key, err), 500
+    return viewer_redirect(payload)
+
+
 @pipeline_bp.route('/register_viz/<string:key>/<string:kind>', methods=['GET'])
 def register_viz(key, kind):
     if kind == '3d':
@@ -608,3 +636,11 @@ def viewer_redirect(payload):
         payload = payload.replace(data_path, data_server)
     viewer_url = os.environ['STARMAP_VIEWER']
     return redirect(f'{viewer_url}/#!{payload}')
+
+
+def tiff_redirect(tiff_path):
+    data_server = os.environ.get('STARMAP_DATA_SERVER')
+    if data_server:
+        data_path = os.environ['STARMAP_VIZ_DATA_PATH']
+        tiff_path = tiff_path.replace(data_path, data_server)
+    return redirect(tiff_path)

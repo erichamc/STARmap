@@ -4,8 +4,6 @@ import numpy as np
 from scipy import ndimage
 import xarray as xr
 
-from starmap import utils
-
 
 def segment_dilation(nucleus_labels, footprint, iterations=1):
     """Dilate a labelled nuclei image to determined the cell body.

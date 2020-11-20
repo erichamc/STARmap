@@ -1,4 +1,5 @@
 """Tests for pipeline_test.py"""
+from datetime import datetime
 import pathlib
 import shutil
 import uuid
@@ -76,7 +77,11 @@ def setup_fake_data(spec_acq, tiff_stack_params_name, models, tmp_path, testdata
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
         tiff_path = tmp_path / 'tiff_stack' / f'rnd{rnd}'
-        tiff_stack_round_key = {**tiff_stack, 'acquisition_round': rnd, 'tiff_stack_round_path': str(tiff_path)}
+        tiff_stack_round_key = {
+            **tiff_stack, 'acquisition_round': rnd,
+            'tiff_stack_round_path': str(tiff_path),
+            'tiff_stack_round_begin_ts': datetime.now()
+        }
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
         # Write fake data to tiff stack.
@@ -167,7 +172,7 @@ def setup_test_pipeline_spec(models):
 
 @pytest.mark.db
 @pytest.mark.bigdata
-@pytest.mark.slow
+@pytest.mark.slow(reason='3 minutes 46 seconds')
 def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path)
@@ -201,12 +206,15 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
     models.StitchRound().populate()
     assert len(models.StitchRound()) == num_rounds
 
+    models.StitchRoundConvert().populate()
+    assert len(models.StitchRoundConvert()) == num_rounds
+    for rnd in range(num_rounds):
+        query = (models.StitchRoundConvert & proc & {'acquisition_round': rnd})
+        assert_all_shapes(query, 'stitch_round_convert', rnd, 5, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'stitch_round_convert', rnd, 5)
+
     models.StitchRoundViz().populate()
     assert len(models.StitchRoundViz()) == num_rounds
-    for rnd in range(num_rounds):
-        query = (models.StitchRoundViz & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'stitch_round_viz', rnd, 5, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'stitch_round_viz', rnd, 5)
 
     models.StitchDone().populate()
     assert len(models.StitchDone()) == 1
@@ -254,6 +262,9 @@ def test_full_after_stack(models, tmp_path, testdata_big, testqueue, random, mxr
         query = (models.RegisterShiftRound & proc & {'acquisition_round': rnd})
         assert_all_shapes(query, 'register_shift_round', rnd, 5, shape_zyx)
         assert_all_stats(query, 'register_shift_round', rnd, 5)
+
+    models.RegisterShiftRoundViz().populate()
+    assert len(models.RegisterShiftRoundViz()) == num_rounds
 
     models.RegisterDone().populate()
     assert len(models.RegisterDone & proc) == 1
@@ -428,8 +439,9 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     stitch_arr = storage.read_array(stitch_path)
     assert stitch_arr.shape == (1, 2, 55, 3973, 3964)
 
-    models.StitchRoundViz().populate()
+    models.StitchRoundConvert().populate()
     testqueue.check_and_purge(2)
+    models.StitchRoundViz().populate()
 
     models.StitchDone().populate()
     models.StitchViz().populate()
