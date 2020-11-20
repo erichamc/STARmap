@@ -62,7 +62,8 @@ class MultiRoundViz:
         else:
             raise ValueError('Unknown viz kind: %s' % kind)
         key_rnd = (self.model & key_rnd).fetch1()
-        name = key2text(key_rnd) + f'-{kind}'
+        rnd = key_rnd['acquisition_round']
+        name = key2text(key_rnd) + f'-r{rnd}-{kind}'
         path = io.join(key_rnd[column], str(key_rnd['acquisition_round']))
         return (name, path)
 
