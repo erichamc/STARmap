@@ -518,7 +518,7 @@ def register_qa(key):
         assert len(data['z_chunk']) == 1
         assert len(data['shift']) == 3
 
-        data = data.chunk(-1).compute()
+        data = data.compute()
         plots = []
         x_range, y_range = None, None
 
@@ -531,10 +531,11 @@ def register_qa(key):
                                        tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'),
                                                  ('value', '@image{0.1}')],
                                        active_scroll='wheel_zoom',
-                                       plot_width=350,
-                                       plot_height=300,
+                                       match_aspect=True,
                                        x_range=x_range,
-                                       y_range=y_range)
+                                       y_range=y_range,
+                                       x_axis_label='x-block',
+                                       y_axis_label='y-block')
 
                 color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256',
                                                               low=data_dim.min(),
@@ -547,7 +548,7 @@ def register_qa(key):
                 plot.x_range.range_padding = 0
                 plot.y_range.range_padding = 0
 
-                plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[1], dw=data_dim.shape[0], palette='Viridis256')
+                plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[0], dw=data_dim.shape[1], palette='Viridis256')
                 plot.grid.grid_line_width = 0
 
                 x_range, y_range = plot.x_range, plot.y_range
