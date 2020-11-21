@@ -920,7 +920,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 if not channel_base:  # Pass through the registration path names.
                     for suffix in ['path', 'viz_path', 'z_path', 'viz_z_path', 'tiff_path']:
-                        key['normalize_round_' + suffix] = reg_round['register_shift_round_path' + suffix]
+                        key['normalize_round_' + suffix] = reg_round['register_shift_round_' + suffix]
                 else:
                     path_reg = reg_round['register_shift_round_path']
                     data_reg = storage.read_array(path_reg)
