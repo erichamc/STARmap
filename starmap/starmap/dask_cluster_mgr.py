@@ -89,10 +89,16 @@ class ClusterManager:
         cluster = self.get_or_create_cluster(name)
         return cluster.get_client()
 
-    def get_cluster(self, name):
+    def get_cluster(self, name, force=False):
         cluster_id = (self.query() & {'name': name}).fetch1('cluster_id')
-        cluster = self.gateway.connect(cluster_id)
-        logger.info('Retreived cluster %s', cluster_id)
+        try:
+            cluster = self.gateway.connect(cluster_id)
+            logger.info('Retreived cluster %s', cluster_id)
+        except dask_gateway.GatewayClusterError:
+            (self.query() & {'name': name}).delete()
+            if force:
+                return self.create_cluster(name)
+            raise
         return cluster
 
     def get_or_create_cluster(self, name):
