@@ -1052,7 +1052,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 gene_annotation_path = self.path('gene_annotation_path', key, VIZ)  # Not stored.
                 path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
 
-                df_coords = storage.read_df(path_coords).compute()
+                df_coords = storage.read_df(path_coords)
 
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
