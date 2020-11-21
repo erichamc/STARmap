@@ -66,10 +66,13 @@ def normalize_chunk(data, values, quantiles, values_ref, quantiles_ref, seed=Non
 
 
 def make_cdf(data, subsample):
+    # A transpose is done here which removes bottlenecks in ravel that are caused with
+    # arrays which are chunked on right-most indices.  The transpose has no effect on
+    # the random choice, so is safe to do here.
     if subsample < data.size:
-        data_sampled = da.random.choice(data.ravel(), subsample, replace=False)
+        data_sampled = da.random.choice(data.T.ravel(), subsample, replace=False)
     else:
-        data_sampled = data.ravel()
+        data_sampled = data.T.ravel()
 
     values, counts = dask.delayed(np.unique, nout=2)(data_sampled, return_counts=True)
     values = da.from_delayed(values, (np.nan, ), dtype=data.dtype)
