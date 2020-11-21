@@ -7,7 +7,7 @@ import logging
 import time
 
 from starmap import dask_cluster_mgr, pipeline
-from starmap.dask_clusters import Cluster, CLUSTER_MAX
+from starmap.dask_clusters import Cluster
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +46,7 @@ def main(cluster):
         models.RegisterFull: Cluster.LOCAL,
         models.RegisterFullRound: Cluster.LOCAL,
         models.RegisterShift: Cluster.LOCAL,
-        models.RegisterShiftRound: Cluster.GPU_90,
+        models.RegisterShiftRound: Cluster.GPU_20,
         models.RegisterShiftRoundViz: Cluster.LOCAL,
         models.RegisterDone: Cluster.LOCAL,
         models.RegisterViz: Cluster.LOCAL,
