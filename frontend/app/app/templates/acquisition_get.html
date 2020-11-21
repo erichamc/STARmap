@@ -47,7 +47,7 @@
                     <th>Details</th>
                     {# Skip the first item, which just the acquisition name #}
                     {% for key in (processings[0].keys() | list)[1:] %}
-                    <th>{{ key | param_name }}</th>
+                    <th>{{ key | param_name | titlecase }}</th>
                     {% endfor %}
                 </tr>
             </thead>
@@ -56,7 +56,7 @@
                 <tr>
                     <td>
                         <a href="{{ url_for('pipeline.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
-                            View
+                            view
                         </a>
                     </td>
                     {% for name, value in (proc.items() | list)[1:] %}
@@ -68,7 +68,11 @@
                         </a>
                     </td>
                     {% else %}
-                    <td>{{ value }}</td>
+                    <td>
+                        <a href="{{ url_for('pipeline.params_get', params_type=name.replace('_params_name',''), name=value) }}">
+                            {{ value }}
+                        </a>
+                    </td>
                     {% endif %}
 
                     {% endfor %}
@@ -102,7 +106,7 @@
                 <tr>
                     <td>{{ channel.acquisition_round }}</td>
                     <td>{{ channel.acquisition_channel }}</td>
-                    <td>{{ channel.acquisition_channel_encoding }}</td>
+                    <td>{{ channel.acquisition_channel_encoding or '--none--' }}</td>
                 </tr>
                 {% endfor %}
             </tbody>
