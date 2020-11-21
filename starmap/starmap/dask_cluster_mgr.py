@@ -108,24 +108,25 @@ class ClusterManager:
             self.clusters.insert1(dict(name=name, cluster_id=cluster.name, api_token_hash=self.api_token_hash))
         except dj.DataJointError:
             cluster.shutdown()
+            raise
 
         logger.info('Successfully created cluster: %s %s', name, cluster.name)
         return cluster
 
-    def scale_all_clusters(self, num_workers=0):
-        for cluster_data in self.query().fetch(as_dict=True):
-            cluster = self.gateway.connect(cluster_data['cluster_id'])
+    def scale_cluster(self, name, num_workers=None, adapt=False):
+        """num_workers == None means scale to default value."""
+        if num_workers is None:
+            num_workers = dask_clusters.CLUSTER_MAX[name]
+        cluster = self.get_or_create_cluster(name)
+        if adapt:
+            cluster.adapt(0, num_workers)
+        else:
             cluster.scale(num_workers)
-            logger.info('Successfully scaled cluster: %s %s', cluster_data['name'], cluster_data['cluster_id'])
+        logger.info('Successfully scaled cluster %s to %d', name, num_workers)
 
-    def adapt_all_clusters(self):
-        for cluster_data in self.query().fetch(as_dict=True):
-            name = cluster_data['name']
-            cid = cluster_data['cluster_id']
-            max_workers = dask_clusters.CLUSTER_MAX[name]
-            cluster = self.gateway.connect(cid)
-            cluster.adapt(1, max_workers)
-            logger.info('Successfully adapted cluster: %s %s, 1 -> %d', name, cid, max_workers)
+    def scale_all_clusters(self, num_workers=None, adapt=False):
+        for name in self.query().fetch('name'):
+            self.scale_cluster(name, num_workers, adapt)
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
@@ -134,10 +135,8 @@ class ClusterManager:
         logger.info('Successfully shutdown cluster: %s', name)
 
     def shutdown_all_clusters(self):
-        for cluster in self.query().fetch(as_dict=True):
-            self.gateway.stop_cluster(cluster['cluster_id'])
-            (self.query() & cluster).delete_quick()
-            logger.info('Successfully shutdown cluster: %s %s', cluster['name'], cluster['cluster_id'])
+        for name in self.query().fetch('name'):
+            self.shutdown_cluster(name)
 
     def check(self):
         db_ids = set(self.query().fetch('cluster_id'))

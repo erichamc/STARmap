@@ -15,6 +15,8 @@ clusters:
     replicas: 2
   - name: cpu-8-180
     replicas: 2
+  - name: gpu-10
+    replicas: 4
   - name: gpu-20
     replicas: 4
   - name: gpu-90

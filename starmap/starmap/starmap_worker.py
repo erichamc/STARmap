@@ -28,9 +28,9 @@ def main(cluster):
         models.Acquisition: Cluster.LOCAL,
         models.AcquisitionRoundMetadata: Cluster.LOCAL,
         models.TiffStack: Cluster.LOCAL,
-        models.TiffStackRound: Cluster.GPU_20,
+        models.TiffStackRound: Cluster.GPU_10,
         models.Preprocess: Cluster.LOCAL,
-        models.PreprocessRound: Cluster.GPU_20,
+        models.PreprocessRound: Cluster.GPU_10,
         models.Stitch: Cluster.LOCAL,
         models.StitchRound: {
             Cluster.IO: adjacent,
@@ -73,11 +73,8 @@ def main(cluster):
             table_list.append(table)
 
     if cluster != Cluster.LOCAL:
-        max_workers = CLUSTER_MAX[cluster]
         mgr = dask_cluster_mgr.ClusterManager()
         dask_cluster = mgr.get_or_create_cluster(cluster.value)
-        logger.info('Adapting')
-        dask_cluster.adapt(1, max_workers)
         logger.info('Getting client')
         dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
 
