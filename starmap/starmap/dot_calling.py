@@ -8,18 +8,23 @@ import pandas as pd
 from starmap import io
 
 
-def write_all_annotations(df_coords, path, resolution=None, shape=None):
+def write_all_annotations(df_coords, path, genes, resolution=None, shape=None):
     """For each gene, writes neuroglancer point annotation set with locations."""
     df_full = df_coords[['gene', 'z', 'y', 'x']]
     grouped = df_full.groupby('gene')  # gene == None is skipped by groupby
     if isinstance(df_full, dd.DataFrame):
-        meta = make_meta((None, str), index=pd.Index(['name'], name='gene'))
-        return grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape, meta=meta)
-    return grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape)
+        meta = make_meta((None, str), index=pd.CategoricalIndex(categories=genes, name='gene'))
+        result = grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape, meta=meta)
+    else:
+        result = grouped.apply(write_point_annotations, path=path, resolution=resolution, shape=shape)
+    # The filter (against our None return value) is needed in dask for https://github.com/dask/dask/issues/6873
+    return result[~result.isna()]
 
 
 def write_point_annotations(frame, path, resolution, shape):
     """Writes a single neuroglancer point annotation set."""
+    if len(frame.index) == 0:
+        return None
 
     # Randomize the order of points, as neuroglancer will subsample by taking the first
     # N entries.  Note that this is in-place and won't allocate additional memory.

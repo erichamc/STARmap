@@ -1,4 +1,5 @@
 """Algorithm for detecting dots (features) in microscopy image stacks."""
+import itertools
 import logging
 
 import dask
@@ -51,6 +52,9 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
     #       correct channels.
     channel_map = dict(enumerate(data['channel'].values))
 
+    barcode_dtype = create_barcode_dtype(len(data['round']), data['channel'].values)
+    gene_dtype = pd.CategoricalDtype(barcode_map.values())
+
     df_coords_list = []
     df_signal_list = []
 
@@ -67,7 +71,9 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
                                                                 crop=crop,
                                                                 channel_map=channel_map,
                                                                 barcode_map=barcode_map,
-                                                                confidence_threshold=confidence_threshold)
+                                                                confidence_threshold=confidence_threshold,
+                                                                barcode_dtype=barcode_dtype,
+                                                                gene_dtype=gene_dtype)
         df_coords_list.append(df_coords_block)
         df_signal_list.append(df_signal_block)
 
@@ -75,7 +81,7 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
     # information is not specified, a single computation will be done (which could be expensive) at this point
     # to infer the metadata.
 
-    df_coords_meta = create_empty_coords()
+    df_coords_meta = create_empty_calls(barcode_dtype, gene_dtype)
     df_coords = dd.from_delayed(df_coords_list, meta=df_coords_meta)
     df_coords.name = 'coords'
 
@@ -101,7 +107,7 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
 
 
 def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map,
-                           barcode_map, confidence_threshold):
+                           barcode_map, confidence_threshold, barcode_dtype, gene_dtype):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -129,6 +135,10 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         Mapping from barcode string (e.g. '043423') to gene name
     confidence_threshold:
         Minimum confidence to declare a barcode valid
+    barcode_dtype:
+        Categorical dtype for barcodes
+    gene_dtype:
+        Categorical dtype for barcodes
     """
     if data.ndim != 5:
         raise ValueError('Feature extraction works with 5-d data (round, channel, z, y, x).  Data has shape %s' %
@@ -169,7 +179,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     logger.info('Detected in-bounds number of dots: %s', df_coords.shape[0])
 
     if df_coords.shape[0] == 0:
-        return create_empty_coords(), create_empty_signal()
+        return create_empty_calls(barcode_dtype, gene_dtype), create_empty_signal()
 
     if df_coords.shape[0] >= (1 << 32):
         raise ValueError('Not allowed more than 2^32 features per chunk -- labels will overlap')
@@ -227,6 +237,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
     df_calls = pd.DataFrame(call_data, columns=['barcode', 'confidence', 'nbad', 'gene'], index=df_coords.index)
     df_coords = df_coords.join(df_calls)
+    df_coords = df_coords.astype(dict(calls_dtypes(barcode_dtype, gene_dtype)))
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
     # coordinates are used for measuring the dots.
@@ -236,6 +247,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         return df_coords, create_empty_signal()
 
     df_signal = pd.DataFrame(signal_data, columns=['feature', 'round', 'channel', 'signal'])
+    df_signal = df_signal.astype(dict(signal_dtypes()))
     df_signal = df_signal.set_index('feature')
     return df_coords, df_signal
 
@@ -291,21 +303,25 @@ def sort_and_max_idx_4(values):
     return indices[0]
 
 
+def signal_dtypes():
+    return [('round', np.int8), ('channel', np.int8), ('signal', np.float64)]
+
+
+def calls_dtypes(barcode_dtype, gene_dtype):
+    return [('z', np.float64), ('y', np.float64), ('x', np.float64), ('mass', np.float64), ('chn_detected', np.int8),
+            ('barcode', barcode_dtype), ('confidence', object), ('nbad', np.int8), ('gene', gene_dtype)]
+
+
 def create_empty_signal():
-    frame = pd.DataFrame(columns=['feature', 'round', 'channel', 'signal'], dtype=np.float32)
-    frame = frame.astype({'feature': np.int64, 'round': np.int8, 'channel': np.int8})
-    return frame.set_index('feature')
+    return dd.utils.make_meta(signal_dtypes(), ('feature', np.int64))
 
 
-def create_empty_coords():
-    frame = pd.DataFrame(
-        columns=['feature', 'z', 'y', 'x', 'mass', 'chn_detected', 'barcode', 'confidence', 'nbad', 'gene'],
-        dtype=np.float32)
-    frame = frame.astype({
-        'feature': np.int64,
-        'barcode': object,
-        'confidence': object,
-        'nbad': np.int8,
-        'gene': object,
-    })
-    return frame.set_index('feature')
+def create_empty_calls(barcode_dtype, gene_dtype):
+    return dd.utils.make_meta(calls_dtypes(barcode_dtype, gene_dtype), ('feature', np.int64))
+
+
+def create_barcode_dtype(num_rounds, channel_list):
+    channel_str = ''.join(str(c) for c in channel_list)
+    codes = itertools.product(channel_str, repeat=num_rounds)
+    codes = [''.join(c) for c in codes]
+    return pd.CategoricalDtype(codes)

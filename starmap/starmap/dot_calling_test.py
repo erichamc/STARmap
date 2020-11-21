@@ -11,6 +11,7 @@ from starmap import dot_calling
 def create_coords(data, as_dask=False):
     columns = ['feature', 'z', 'y', 'x', 'mass', 'chn_detected', 'barcode', 'confidence', 'nbad', 'gene']
     frame = pd.DataFrame(data, columns=columns).set_index('feature')
+    frame = frame.astype({'gene': pd.CategoricalDtype(categories=['geneA', 'geneB', 'geneC'])})
     return dd.from_pandas(frame, npartitions=2) if as_dask else frame
 
 
@@ -32,10 +33,15 @@ def test_write_all_annotations(tmp_path, as_dask):
         [4, 41, 42, 43, 4.2, 4, '334455', [], 1, None],
     ]
     df_coords = create_coords(data_coords, as_dask)
+    genes = ['geneA', 'geneB', 'geneC']
 
-    actual = dot_calling.write_all_annotations(df_coords, str(tmp_path), resolution=[1, 1, 1], shape=(100, 100, 100))
+    actual = dot_calling.write_all_annotations(df_coords,
+                                               str(tmp_path),
+                                               genes,
+                                               resolution=[1, 1, 1],
+                                               shape=(100, 100, 100))
     expected = pd.Series([str(tmp_path / 'geneA'), str(tmp_path / 'geneB')],
-                         index=pd.Index(['geneA', 'geneB'], name='gene'))
+                         index=pd.CategoricalIndex(['geneA', 'geneB'], categories=genes, dtype='category', name='gene'))
     assert_eq(actual, expected)
 
     for gene in ['geneA', 'geneB']:

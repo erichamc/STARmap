@@ -1052,7 +1052,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 gene_annotation_path = self.path('gene_annotation_path', key, VIZ)  # Not stored.
                 path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
 
-                df_coords = storage.read_df(path_coords)
+                df_coords = storage.read_df(path_coords).compute()
 
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
@@ -1061,10 +1061,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 paths = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path')
                 data_reg_rnd = storage.read_array(paths[0])
                 shape = data_reg_rnd.shape[2:]
+                barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
+                genes = list(barcode_map.values())
 
                 from starmap import dot_calling
-                df_annotation = dot_calling.write_all_annotations(df_coords, gene_annotation_path, metadata.resolution,
-                                                                  shape)
+                df_annotation = dot_calling.write_all_annotations(df_coords, gene_annotation_path, genes,
+                                                                  metadata.resolution, shape)
                 df_annotation, = dask.compute(df_annotation)
 
                 self.insert1(key)
