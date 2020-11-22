@@ -160,10 +160,10 @@ def job_list():
         else:
             (models.schema.jobs & {'status': 'error'}).delete()
             flash('Error jobs deleted', category='success')
-    clusters = models.DaskClusters.fetch(as_dict=True)
+    clusters = models.DaskClusters.fetch(as_dict=True, order_by='name')
     cmap = {c['name']: cid2link(c['cluster_id']) for c in clusters}
 
-    jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp')
+    jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp desc')
     for j in jobs:
         host = j['host']
         match = re.match(r'^worker-(?P<name>.*)-\w+-\w+$', host)

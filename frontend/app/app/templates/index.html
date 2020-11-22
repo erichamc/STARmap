@@ -4,54 +4,6 @@
 
 {% block content %}
 
-<div class="mt-3">
-    <a href="{{ url_for('pipeline.acquisition_list') }}">
-        Acquisitions
-    </a>
-</div>
-
-<div class="mt-3">
-    <a href="{{ url_for('pipeline.processing_list') }}">
-        Processings
-    </a>
-</div>
-
-<div class="mt-3">
-    <a href="{{ url_for('pipeline.specification_list') }}">
-        Pipeline Specifications
-    </a>
-</div>
-
-<div class="row mt-3">
-    <div class="col">
-        <a href="{{ url_for('pipeline.pipeline') }}">
-        Parameter Sets
-    </a>
-    </div>
-</div>
-
-<div class = "row mt-3">
-    <div class="col">
-    <a href="{{ url_for('pipeline.cluster_list') }}">
-        Dask Clusters
-    </a>
-</div>
-</div>
-
-<div class = "row mt-3">
-    <div class="col">
-    <a href="{{ url_for('pipeline.job_list') }}">
-        Reserved Work
-    </a>
-    </div>
-</div>
-
-<div class = "row mt-3">
-    <div class="col">
-        <a href="{{ url_for('pipeline.pipeline_diagram') }}">
-            Pipeline Diagram
-        </a>
-    </div>
-</div>
+Welcome!  Use the navbar at the top to browse.
 
 {% endblock %}

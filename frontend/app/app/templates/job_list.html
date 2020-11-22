@@ -10,43 +10,33 @@
     <caption>List of Jobs</caption>
     <thead class="thead-light">
         <tr>
+            <th>Timestamp</th>
             <th>Table</th>
             <th>Key</th>
-            <th>Status</th>
-            <th>Error Message</th>
-            <th>Error Stack</th>
-            <th>User</th>
             <th>Host</th>
+            <th>Status (click for error details)</th>
+            <th>User</th>
             <th>PID</th>
             <th>Connection ID</th>
-            <th>Timestamp</th>
         </tr>
     </thead>
     <tbody>
         {% for j in jobs %}
         <tr>
+            <td>{{ moment(j.timestamp).format() }}</td>
             <td>{{ j.table_name }}</td>
             <td>
                 <table class="table table-sm table-borderless">
                     <tbody>
                         {% for k, v in j.key.items() %}
                         <tr>
-                        <td>{{ k }}</td> <td>{{ v }}</td>
+                            <td style="padding: 0 5px 0 0"><small>{{ k | param_name }}</small></td>
+                            <td style="padding: 0"><small>{{ v }}</small></td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </td>
-            {% if j.status == 'error' %}
-            <td class="bg-danger">
-            {% else %}
-            <td>
-            {% endif %}
-                {{ j.status }}
-            </td>
-            <td>{{ j.error_message }}</td>
-            <td><pre>{{ j.error_stack or '' }}</pre></td>
-            <td>{{ j.user }}</td>
             <td>{{ j.host }}
                 {% if j.cluster_link %}
                 <br/>
@@ -56,9 +46,38 @@
                 {% endif %}
 
             </td>
+            <td>
+                {% if j.status != 'error' %}
+                {{ j.status }}
+                {% else %}
+                <a href="#exampleModal-{{loop.index}}" type="button" data-toggle="modal" data-target="#exampleModal-{{loop.index}}"
+                    class="text-danger">
+                    {{ j.error_message }}
+                </a>
+
+                <div class="modal fade" id="exampleModal-{{loop.index}}" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                        <h5 class="modal-title" id="exampleModalLabel">{{ j.error_message }}</h5>
+                        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                            <span aria-hidden="true">&times;</span>
+                        </button>
+                        </div>
+                        <div class="modal-body">
+                            <pre>{{ j.error_stack }}</pre>
+                        </div>
+                        <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                        </div>
+                    </div>
+                    </div>
+                </div>
+                {% endif %}
+            </td>
+            <td>{{ j.user }}</td>
             <td>{{ j.pid }}</td>
             <td>{{ j.connection_id }}</td>
-            <td>{{ moment(j.timestamp).format() }}</td>
         </tr>
         {% endfor %}
     </tbody>

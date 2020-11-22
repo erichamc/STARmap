@@ -13,6 +13,56 @@
 </head>
 
 <body>
+
+    <nav class="navbar fixed-top navbar-expand-lg navbar-light bg-light">
+        <div class="container-fluid">
+
+            <a class="navbar-brand" href="/">StarMap</a>
+
+            <button class="navbar-toggler" type="button" data-toggle="collapse" data-target="#navbarNav"
+                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse flex-column align-items-start" id="navbarNav">
+
+                <ul class="navbar-nav mb-lg-0">
+                    <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('pipeline.acquisition_list') }}">Acquisitions</a>
+                    </li>
+                    <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('pipeline.processing_list') }}">Processings</a>
+                    </li>
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="navbarDropdown" role="button" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                           Pipeline
+                        </a>
+                        <div class="dropdown-menu" aria-labelledby="navbarDropdown">
+                          <a class="dropdown-item" href="{{ url_for('pipeline.specification_list') }}">Specifications</a>
+                          <a class="dropdown-item" href="{{ url_for('pipeline.pipeline') }}">Parameter Sets</a>
+                          <a class="dropdown-item" href="{{ url_for('pipeline.pipeline_diagram') }}">Diagram</a>
+                        </div>
+                    </li>
+                    <li class="nav-item">
+                    <a class="nav-link" href="{{ url_for('pipeline.cluster_list') }}">Dask Clusters</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="{{ url_for('pipeline.job_list') }}">Current Jobs</a>
+                    </li>
+                </ul>
+                <ol class="navbar-nav mt-0 mb-auto bg-light breadcrumb" style="padding-left: 0.5em">
+                    {%- for breadcrumb in breadcrumbs -%}
+                    <li class="nav-item breadcrumb-item">
+                        <small>
+                        <a class="nav-link" style="padding:0; display: inline;" href="{{ breadcrumb.url }}">{{ breadcrumb.text }}</a>
+                        </small>
+                    </li>
+                    {%- endfor -%}
+                </ol>
+            </div>
+        </div>
+      </nav>
+
     {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
     <div style="padding: 0; border: 0" class="container-fluid alert alert-dismissible fade show" role="alert">
@@ -30,12 +80,6 @@
 
     <br>
 
-    <div class="container-fluid">
-        {%- for breadcrumb in breadcrumbs -%}
-        <a href="{{ breadcrumb.url }}">{{ breadcrumb.text }}</a>
-        {{ '/ ' if not loop.last }}
-        {%- endfor -%}
-    </div>
 
     <br>
 
