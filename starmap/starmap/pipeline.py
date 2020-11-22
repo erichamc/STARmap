@@ -50,17 +50,16 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         def path(self, column, key, kind):
             """Given a key, provide a unique path based on the base directory, db and table."""
-            toplevel_dir = self._dirs[kind]
-            key_hash = dj.hash.hash_key_values(key)
-            return io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
-
-        def write_array_all(self, arr, prefix, key, layer_type, skip=None):
             primary_attrs = set(self.primary_key)
             try:
                 primary_key = {a: key[a] for a in primary_attrs}
             except KeyError as err:
-                raise PipelineError('Writing data with setting full primary key.') from err
+                raise PipelineError('Retreiving with setting full primary key.') from err
+            toplevel_dir = self._dirs[kind]
+            key_hash = dj.hash.hash_key_values(primary_key)
+            return io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
 
+        def write_array_all(self, arr, prefix, key, layer_type, skip=None):
             arr_z = utils.max_z(arr)
 
             write_xr = lambda d, p: storage.write_array(d, p, overwrite=True)
@@ -91,7 +90,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 if skip and suffix in skip:
                     continue
                 column = f'{prefix}_{suffix}'
-                path = self.path(column, primary_key, location)
+                path = self.path(column, key, location)
                 if suffix == 'tiff_path':
                     path = make_readable_tiff_path(path)
                 key[column] = path
