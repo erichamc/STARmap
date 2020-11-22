@@ -5,77 +5,76 @@ import numpy as np
 import xarray as xr
 
 
-def normalize_arr(data_reg, base_channel):
+def normalize_arr(data_reg, base_channel, subsample=100_000):
+
+    assert data_reg.dims == ('round', 'channel', 'z', 'y', 'x')
+    assert len(data_reg['round']) == 1
 
     # Get the actual index of the channel in the data array.  (Channels can be out of order)
     channel_idx_tuple = np.where(data_reg['channel'] == base_channel)
     channel_idx = channel_idx_tuple[0].item()
 
     # Normalize using the underlying dask array.
-    data_da = da.asarray(data_reg.squeeze('round'))
-    data_norm = normalize_stack(data_da, channel_idx)
-    data_norm = data_norm[None]  # Add back in the round coordinate
+    data_da = da.asarray(data_reg)
+    data_norm = normalize_stack(data_da, channel_idx, subsample)
 
     # Reconstitute the xarray DataArray
     return xr.DataArray(data_norm, dims=data_reg.dims, coords=data_reg.coords, attrs=data_reg.attrs, name=data_reg.name)
 
 
-def normalize_stack(data, channel_idx, subsample=100_000):
-    data = da.asarray(data)
+def normalize_stack(data, channel_ref, subsample=100_000):
+    assert data.ndim == 5
 
-    reference = data[channel_idx]
-    values_ref, quantiles_ref = make_cdf(reference, subsample)
+    data_subsample = subsample_stack(data, subsample)
 
     data_norm = []
-    for idx, data_idx in enumerate(data):
-        if idx == channel_idx:
-            data_norm.append(data_idx)
-        else:
-            values_idx, quantiles_idx = make_cdf(data_idx, subsample)
-            data_norm_idx = data_idx.map_blocks(normalize_chunk,
-                                                dtype=data_idx.dtype,
-                                                values=values_idx,
-                                                quantiles=quantiles_idx,
-                                                values_ref=values_ref,
-                                                quantiles_ref=quantiles_ref)
-            data_norm.append(data_norm_idx)
-    return np.stack(data_norm)
+    for rnd in range(data.shape[0]):
+        values_ref, quantiles_ref = dask.delayed(make_cdf, nout=2)(data_subsample[rnd, channel_ref])
+        data_rnd = []
+        for chn in range(data.shape[1]):
+            if chn == channel_ref:
+                data_rnd.append(data[rnd, chn])
+            else:
+                values, quantiles = dask.delayed(make_cdf, nout=2)(data_subsample[rnd, chn])
+                data_norm_chn = data[rnd, chn].map_blocks(normalize_chunk,
+                                                          dtype=data.dtype,
+                                                          values=values,
+                                                          quantiles=quantiles,
+                                                          values_ref=values_ref,
+                                                          quantiles_ref=quantiles_ref)
+                data_rnd.append(data_norm_chn)
+        data_norm.append(da.stack(data_rnd))
+    return da.stack(data_norm)
 
 
-def normalize(image, reference, subsample=100_000):
-    image = da.asarray(image)
-    reference = da.asarray(reference)
-
-    values_img, quantiles_img = make_cdf(image, subsample)
-    values_ref, quantiles_ref = make_cdf(reference, subsample)
-
-    return image.map_blocks(normalize_chunk,
-                            dtype=image.dtype,
-                            values=values_img,
-                            quantiles=quantiles_img,
-                            values_ref=values_ref,
-                            quantiles_ref=quantiles_ref)
+def subsample_stack(data, subsample):
+    data = data.rechunk({0: 1, 1: 1})  # Chunk each round and channel separately
+    num_chunks = np.prod([len(c) for c in data.chunks[2:]])
+    subsample_part = int(np.ceil(subsample / num_chunks))
+    data_subsample = data.map_blocks(subsample_chunk,
+                                     chunks=(1, 1, 1, 1, 1, subsample_part),
+                                     new_axis=5,
+                                     subsample_part=subsample_part,
+                                     dtype=data.dtype)
+    return data_subsample
 
 
-def normalize_chunk(data, values, quantiles, values_ref, quantiles_ref, seed=None):
+def subsample_chunk(chunk, subsample_part):
+    if subsample_part < chunk.size:
+        result = np.random.choice(chunk.ravel(), subsample_part)
+    else:
+        result = chunk
+    return result.reshape((1, 1, 1, 1, 1, -1))
+
+
+def make_cdf(chunk):
+    values, counts = np.unique(chunk, return_counts=True)
+    quantiles = np.cumsum(counts) / chunk.size
+    return values, quantiles
+
+
+def normalize_chunk(data, values, quantiles, values_ref, quantiles_ref):
     low = values_ref[0]
     high = values_ref[-1]
-
     mapping = np.interp(quantiles, quantiles_ref, values_ref, left=low, right=high)
     return np.interp(data, values, mapping, left=low, right=high).astype(data.dtype)
-
-
-def make_cdf(data, subsample):
-    # A transpose is done here which removes bottlenecks in ravel that are caused with
-    # arrays which are chunked on right-most indices.  The transpose has no effect on
-    # the random choice, so is safe to do here.
-    if subsample < data.size:
-        data_sampled = da.random.choice(data.T.ravel(), subsample, replace=False)
-    else:
-        data_sampled = data.T.ravel()
-
-    values, counts = dask.delayed(np.unique, nout=2)(data_sampled, return_counts=True)
-    values = da.from_delayed(values, (np.nan, ), dtype=data.dtype)
-    counts = da.from_delayed(counts, (np.nan, ), dtype=np.intp)
-    quantiles = da.cumsum(counts) / data_sampled.size
-    return values, quantiles
