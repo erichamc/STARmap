@@ -102,9 +102,9 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class DaskClusters(dj.Manual):
             definition = """
+            api_token_hash: char(32)
             name: varchar(32)
             ---
-            api_token_hash: char(32)
             cluster_id: char(64)
             ts = CURRENT_TIMESTAMP : timestamp
             """
