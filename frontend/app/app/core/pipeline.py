@@ -1,6 +1,7 @@
 """Endpoints related to pipeline parameterization."""
 import base64
 import collections
+import hashlib
 import logging
 import os
 import pickle
@@ -182,9 +183,15 @@ def job_list():
 @register_breadcrumb(pipeline_bp, '.clusters', 'Dask Clusters')
 def cluster_list():
     """View state of dask clusters."""
-    clusters = models.DaskClusters.fetch(as_dict=True)
-    for c in clusters:
-        c['cluster_link'] = cid2link(c['cluster_id'])
+    api_token = os.environ.get('JUPYTERHUB_API_TOKEN')
+    if not api_token:
+        abort(403)
+
+    hash_object = hashlib.md5(api_token.encode('utf-8'))
+    api_token_hash = hash_object.hexdigest()
+    clusters = (models.DaskClusters & {'api_token_hash': api_token_hash}).fetch(as_dict=True, order_by='name')
+    for cluster in clusters:
+        cluster['cluster_link'] = cid2link(cluster['cluster_id'])
     return render_template('cluster_list.html', clusters=clusters)
 
 
