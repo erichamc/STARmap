@@ -111,7 +111,7 @@ def read_array(path, slices=None):
 
 
 def write_df(df, path):
-    return df.repartition('100MB').to_parquet(path, engine='pyarrow', compute=False)
+    return df.to_parquet(path, engine='pyarrow', compute=False)
 
 
 def read_df(path):
