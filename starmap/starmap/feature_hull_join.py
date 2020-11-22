@@ -1,7 +1,21 @@
 """Method to match points to convex hulls."""
+import dask
+import dask.dataframe as dd
 import geopandas as gp
+import numpy as np
 import pandas as pd
 from shapely.geometry import MultiPoint, Point
+
+
+def dd_sjoin(ddf_coords, ddf_hulls):
+    """Wrapper for running `sjoin` on dask dataframes.
+
+    Simply reads full dataframes into memory so spatial join is fast.  Should be OK as
+    data sizes are typically O(1 GB) so far.
+    """
+    delayed = dask.delayed(sjoin)(ddf_coords, ddf_hulls)
+    meta = dd.utils.make_meta([('hull_id', np.int64)], index=pd.Index([], dtype=np.int64, name='feature'))
+    return dd.from_delayed(delayed, meta=meta)
 
 
 def sjoin(df_coords, df_hulls):

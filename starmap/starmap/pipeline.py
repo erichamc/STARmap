@@ -1321,19 +1321,18 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['feature_hull_join_begin_ts'] = datetime.now()
+
                 featurize_coords_path = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
                 convex_hull_path = (Pipeline.ConvexHull & key).fetch1('convex_hull_path')
 
-                df_coords = storage.read_df(featurize_coords_path).compute()
-                df_convex_hull = storage.read_df(convex_hull_path).compute()
+                df_coords = storage.read_df(featurize_coords_path)
+                df_convex_hull = storage.read_df(convex_hull_path)
 
                 from starmap import feature_hull_join
-                import dask.dataframe as dd
-                df_hull_join = feature_hull_join.sjoin(df_coords, df_convex_hull)
-                df_hull_join_dd = dd.from_pandas(df_hull_join, chunksize=100_000)
+                df_hull_join = feature_hull_join.dd_sjoin(df_coords, df_convex_hull)
 
                 feature_hull_id_path = self.path('feature_hull_join_path', key, PROCESSED)
-                tasks = storage.write_df(df_hull_join_dd, feature_hull_id_path)
+                tasks = storage.write_df(df_hull_join, feature_hull_id_path)
                 dask.compute(tasks)
 
                 key['feature_hull_join_path'] = feature_hull_id_path

@@ -1,6 +1,8 @@
 """Tests for feature_hull_join.py."""
 import pytest
 
+import dask.dataframe as dd
+from dask.dataframe.utils import assert_eq
 import numpy as np
 import pandas as pd
 
@@ -8,7 +10,8 @@ from starmap import feature_hull_join
 
 
 @pytest.mark.smoke
-def test_sjoin():
+@pytest.mark.parametrize('as_dask', [False, True])
+def test_sjoin(as_dask):
     """Basic test of join between points and convex hull."""
     pnts = [
         [0.5, 0.5, 0.5],
@@ -24,7 +27,13 @@ def test_sjoin():
     df_coords = pd.DataFrame(pnts, columns=['x', 'y', 'z'], index=pd.Index([2, 4, 10], name='feature'))
     df_hull = pd.DataFrame({'hull': hulls_data}, index=pd.Index([42, 94], name='hull_id'))
 
-    df_join = feature_hull_join.sjoin(df_coords, df_hull)
-
     df_expected = pd.DataFrame([[42], [42]], columns=['hull_id'], index=pd.Index([2, 4], name='feature'))
-    pd.testing.assert_frame_equal(df_join, df_expected)
+
+    if as_dask:
+        ddf_coords = dd.from_pandas(df_coords, npartitions=2)
+        ddf_hull = dd.from_pandas(df_hull, npartitions=2)
+        result = feature_hull_join.dd_sjoin(ddf_coords, ddf_hull)
+    else:
+        result = feature_hull_join.sjoin(df_coords, df_hull)
+
+    assert_eq(result, df_expected)
