@@ -127,6 +127,7 @@
                 {% if has_seg_viz %}
                 <a href="{{ url_for('pipeline.segment_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
                 {% endif %}
+                <br>
                 {% if has_seg_viz %}
                 <a href="{{ url_for('pipeline.segment_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
                 {% endif %}
