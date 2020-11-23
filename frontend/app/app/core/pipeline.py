@@ -654,4 +654,6 @@ def tiff_redirect(tiff_path):
     if data_server:
         data_path = os.environ['STARMAP_VIZ_DATA_PATH']
         tiff_path = tiff_path.replace(data_path, data_server)
+    elif frontend_io.is_gcs(tiff_path):
+        tiff_path = 'https://storage.googleapis.com/' + tiff_path[5:]
     return redirect(tiff_path)
