@@ -1,4 +1,6 @@
 """Method to match points to convex hulls."""
+from itertools import combinations
+
 import dask
 import dask.dataframe as dd
 import geopandas as gp
@@ -21,7 +23,8 @@ def dd_sjoin(ddf_coords, ddf_hulls):
 def sjoin(df_coords, df_hulls):
     """Spatial join of points and convex hulls to find the cell id for each feature id.
 
-    The hull is recomputed from the points lists of df_hulls.
+    A convex hull projection is created in each pair of dimensions, and a dot is joined
+    to a cell if it appears in all 3 projections.
 
     Parameters
     ----------
@@ -36,16 +39,32 @@ def sjoin(df_coords, df_hulls):
         Collection of features found within a hull.  Index is a subset of the df_coords index.
         Column name is the df_hulls index name.
     """
+    df_joins = []
+    for axes0, axes1 in combinations(enumerate('zyx'), 2):
+        df_join = sjoin2d(df_coords, df_hulls, axes0, axes1)
+        df_join.set_index('hull_id', append=True, inplace=True)
+        df_joins.append(df_join)
+    df_full_join = pd.concat(df_joins, axis='columns', join='inner')
+    return df_full_join.reset_index('hull_id')
+
+
+def sjoin2d(df_coords, df_hulls, axes0, axes1):
     pnts_name = 'pnts'
     poly_name = 'poly'
 
-    # Convert x,y,z coordinats into shapely Points.
-    data_pnts = map(Point, df_coords[['z', 'y', 'x']].to_numpy())
+    idx_arr = np.array([axes0[0], axes1[0]])
+    coords = [axes0[1], axes1[1]]
+
+    # Convert x,y,z coordinates into shapely Points.
+    data_pnts = map(Point, df_coords[coords].to_numpy())
     df_pnts = gp.GeoSeries(data_pnts, index=df_coords.index)
     df_pnts = df_pnts.to_frame(pnts_name).set_geometry(pnts_name)
 
     # Convert the convex hulls points into a shapely Polygon.
-    data_poly = df_hulls['hull'].apply(MultiPoint)
+    def multi_point(hull):
+        return MultiPoint([p[idx_arr] for p in hull])
+
+    data_poly = df_hulls['hull'].apply(multi_point)
     df_poly = gp.GeoSeries(data_poly, index=df_hulls.index)
     df_poly = df_poly.convex_hull.to_frame(poly_name).set_geometry(poly_name)
 
