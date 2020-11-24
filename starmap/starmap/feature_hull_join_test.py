@@ -16,7 +16,8 @@ def test_sjoin(as_dask):
     pnts = [
         [0.5, 0.5, 0.5],
         [1, 1, 1],
-        [2, 2, 2],
+        [2.5, 2.5, 2.5],
+        [2.5, 0.5, 0.5],
     ]
     hulls = [
         [[0, 0, 0], [0, 0, 1], [0, 1, 0], [0, 1, 1], [1, 0, 0], [1, 0, 1], [1, 1, 0], [1, 1, 1]],
@@ -24,10 +25,10 @@ def test_sjoin(as_dask):
     ]
 
     hulls_data = [[np.array(p) for p in hull] for hull in hulls]
-    df_coords = pd.DataFrame(pnts, columns=['x', 'y', 'z'], index=pd.Index([2, 4, 10], name='feature'))
+    df_coords = pd.DataFrame(pnts, columns=['z', 'y', 'x'], index=pd.Index([2, 4, 10, 1], name='feature'))
     df_hull = pd.DataFrame({'hull': hulls_data}, index=pd.Index([42, 94], name='hull_id'))
 
-    df_expected = pd.DataFrame([[42], [42]], columns=['hull_id'], index=pd.Index([2, 4], name='feature'))
+    df_expected = pd.DataFrame({'hull_id': [42, 42, 94]}, index=pd.Index([2, 4, 1], name='feature'))
 
     if as_dask:
         ddf_coords = dd.from_pandas(df_coords, npartitions=2)

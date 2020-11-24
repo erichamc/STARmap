@@ -40,7 +40,7 @@ def sjoin(df_coords, df_hulls):
     poly_name = 'poly'
 
     # Convert x,y,z coordinats into shapely Points.
-    data_pnts = map(Point, df_coords[['x', 'y', 'z']].to_numpy())
+    data_pnts = map(Point, df_coords[['z', 'y', 'x']].to_numpy())
     df_pnts = gp.GeoSeries(data_pnts, index=df_coords.index)
     df_pnts = df_pnts.to_frame(pnts_name).set_geometry(pnts_name)
 
