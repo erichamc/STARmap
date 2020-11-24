@@ -3,8 +3,6 @@
 import numpy as np
 import xarray as xr
 
-from starmap import registration_utils
-
 # TODO: Determine depth automatically from shift sizes
 
 
