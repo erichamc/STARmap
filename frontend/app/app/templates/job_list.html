@@ -2,6 +2,12 @@
 
 {% block title %}Reserved Work{% endblock %}
 
+{% block head %}
+<head>
+    <meta http-equiv="refresh" content="30">
+</head>
+{% endblock %}
+
 {% block content %}
 
 {{ dialog_form(form, 'deleteJobs', 'Delete Jobs', 'Delete') }}
