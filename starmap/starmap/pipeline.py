@@ -1017,6 +1017,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_coords, df_signal = featurization.extract_features(data_norm, depth, minmass, diameter, separation,
                                                                       crop, barcode_map, confidence_threshold)
 
+                # This is small data, O(100MB), so can be can be consolidated into a few partitions.
+                df_coords = df_coords.repartition(npartitions=4)
+
                 tasks = [
                     storage.write_df(df_coords, featurize_coords_path),
                     storage.write_df(df_signal, featurize_signal_path),
@@ -1300,6 +1303,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 cell_expand = cell_expand.squeeze(['round', 'channel'])
 
                 df_convex_hull = convex_hull.find_hulls(cell_expand, depth)
+
+                # This is small data, O(30MB), so can be can be consolidated into a few partitions.
+                df_convex_hull = df_convex_hull.repartition(npartitions=1)
+
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
                 dask.compute(tasks)
                 self.insert1(key)
