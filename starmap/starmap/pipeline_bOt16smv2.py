@@ -67,7 +67,7 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                            skip_duplicates=skip_duplicates)
     models.RegisterCalcCombParams.insert1(dict(register_calc_comb_params_name='no-comb'),
                                           skip_duplicates=skip_duplicates)
-    models.RegisterFullParams.insert1(dict(register_full_params_name='nosmooth', register_full_smoothing_factor=None),
+    models.RegisterFullParams.insert1(dict(register_full_params_name='no-smooth', register_full_smoothing_factor=None),
                                       skip_duplicates=skip_duplicates)
     models.RegisterShiftParams.insert1(dict(register_shift_params_name='d150-o3',
                                             register_shift_depth=(0, 150, 150),
@@ -103,13 +103,13 @@ def insert_pipeline_spec(models, skip_duplicates=False):
                                     skip_duplicates=skip_duplicates)
     models.AnalyzeParams.insert1(dict(analyze_params_name='none'), skip_duplicates=skip_duplicates)
 
-    spec_key = dict(specification_params_name='baseline-thickonly')
+    spec_key = dict(specification_params_name='baseline-thick')
     spec_dct = dict(tiff_stack_params_name=f'color-corrected-{fov}',
                     preprocess_params_name='bgsubtract',
                     stitch_params_name=f'fov{fov}',
                     register_calc_stain_params_name='stain-r0-DAPI-up1',
-                    register_calc_comb_params_name='reg-comb',
-                    register_full_params_name='nosmooth',
+                    register_calc_comb_params_name='no-comb',
+                    register_full_params_name='no-smooth',
                     register_shift_params_name='d150-o3',
                     nucleus_segment_params_name='cellpose-120',
                     cell_segment_params_name='cellpose-120',
