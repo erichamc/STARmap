@@ -594,8 +594,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             register_calc_comb_params_name: varchar(30)
             ---
-            register_calc_comb_channel_base: int
-            register_calc_comb_upsample_factor: int
+            register_calc_comb_channel_base = NULL : int
+            register_calc_comb_upsample_factor = NULL : int
             """
 
         @schema
@@ -615,20 +615,19 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['register_calc_comb_begin_ts'] = datetime.now()
-                from starmap import registration_dots
-
-                params = (Pipeline.RegisterCalcCombParams & key).fetch1()
-                channel_base = params['register_calc_comb_channel_base']
-                upsample_factor = params['register_calc_comb_upsample_factor']
-
-                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
-                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-
                 query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
 
-                if len(paths):
+                if paths is not None and len(paths):
+                    params = (Pipeline.RegisterCalcCombParams & key).fetch1()
+                    channel_base = params['register_calc_comb_channel_base']
+                    upsample_factor = params['register_calc_comb_upsample_factor']
+
+                    z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
+                    stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+
+                    from starmap import registration_dots
                     shifts_path = self.path('register_calc_comb_path', key, PROCESSED)
                     key['register_calc_comb_path'] = shifts_path
                     data = storage.read_rounds(paths, stitch_slices)
