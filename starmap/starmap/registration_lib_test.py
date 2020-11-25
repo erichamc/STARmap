@@ -1,4 +1,5 @@
 """Tests for registration.py"""
+import pathlib
 import pytest
 
 import numpy as np
@@ -6,6 +7,8 @@ from scipy import ndimage
 import tifffile
 
 from starmap import registration_lib
+
+TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 
 @pytest.mark.smoke
@@ -29,7 +32,7 @@ def test_calculate_shifts_chunk(benchmark, testdata_big, upsample_factor, expect
 
 @pytest.mark.smoke
 @pytest.mark.bigdata
-@pytest.mark.parametrize('order', [1])
+@pytest.mark.parametrize('order', [1, 3])
 def test_apply_shift_chunk(benchmark, testdata_big, order):
     data = tifffile.imread(testdata_big / 'cells.tiff')
     shift = (2.2, -1.1, 3.2)
@@ -39,5 +42,12 @@ def test_apply_shift_chunk(benchmark, testdata_big, order):
     actual = benchmark(registration_lib.apply_shift_chunk, data_in, shift_in, order=order)
 
     actual = np.squeeze(actual)
-    expected = ndimage.shift(data, shift, order=order, mode='nearest')
-    np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-7)
+    expected = ndimage.shift(data, shift, order=order)
+
+    # Exclude testing the edges. The scipy and cupyimg.scipy ndimage interpolation schemes are
+    # slighly different for the default mode='constant' at the edges.  There is work afoot
+    # to do interpolation correctly across scipy and likely cupy.
+    # https://github.com/scipy/scipy/issues/12773
+    slices = tuple((slice(4, None), slice(-3), slice(5, None)))
+
+    np.testing.assert_allclose(actual[slices], expected[slices], rtol=1e-7, atol=1e-7)

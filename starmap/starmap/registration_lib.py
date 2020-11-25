@@ -131,6 +131,6 @@ def apply_shift_chunk(data, shift, order):
     # https://github.com/cupy/cupy/issues/4082
 
     data_cp = cp.asarray(data)
-    data_shifted_cp = interp.shift(data_cp, shift, order=order, mode='nearest')
+    data_shifted_cp = interp.shift(data_cp, shift, order=order)
     data_shifted_cp = data_shifted_cp[None]  # Add back singleton channel dimension.
     return cp.asnumpy(data_shifted_cp)

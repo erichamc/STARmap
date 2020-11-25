@@ -149,7 +149,7 @@ def intrachannel_registration(data, upsample_factor, order):
                 import cupyimg.scipy.ndimage.interpolation as interp
                 # TODO: Once nan cval supported, switch to it.
                 # https://github.com/cupy/cupy/issues/4082
-                data_shifted_cp = interp.shift(data_slice, shift, order=order, mode='nearest')
+                data_shifted_cp = interp.shift(data_slice, shift, order=order)
                 data_shifted[rnd][chn] = cp.asnumpy(data_shifted_cp)
                 shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
                 if error.shape == (1, ):  # Upsampling > 1 returns an array of size one instead of scalar.
