@@ -80,6 +80,12 @@ def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=N
     """
     image = da.asarray(image)
     multi_labels = da.asarray(multi_labels)
+
+    if not da.core._check_regular_chunks(image.chunks):  # pylint: disable=protected-access
+        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
+    if not da.core._check_regular_chunks(multi_labels.chunks):  # pylint: disable=protected-access
+        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
+
     assert image.chunksize == multi_labels.chunksize[1:]
     assert image.shape == multi_labels.shape[1:]
 

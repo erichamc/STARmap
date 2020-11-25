@@ -44,6 +44,8 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
     data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
     depth = (0, 0) + depth
     data_arr = da.asarray(data)
+    if not da.core._check_regular_chunks(data_arr.chunks):  # pylint: disable=protected-access
+        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
 
     data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
 

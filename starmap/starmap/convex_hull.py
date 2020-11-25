@@ -30,6 +30,10 @@ def find_hulls(segments, depth):
         array of n-d points in the `hull` column.
     """
     segments = da.asarray(segments)
+
+    if not da.core._check_regular_chunks(segments.chunks):  # pylint: disable=protected-access
+        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
+
     overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
     chunks = overlapping.to_delayed().ravel()
 
