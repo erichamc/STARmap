@@ -44,8 +44,7 @@ def main(service_account_cred_file, project_id, zone, cluster_name):
             print('...created successfully')
             break
     else:
-        raise DownsampleStartupError('Timed out waiting for cluster %s in state: %s' %
-                                        (cluster_name, cluster.status))
+        raise DownsampleStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
     print()
     print('Fetching credentials')

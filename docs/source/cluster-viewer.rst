@@ -23,7 +23,7 @@ deploy or run anything -- it simply brings up the initial machines.
 
 .. code-block:: bash
 
-    python gke_cluster.py \
+    python gke_create_cluster.py \
         --project-id [starmap-project-id] \
         --zone [project-zone] \
         --schema [pipeline-schema] \
