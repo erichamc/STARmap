@@ -9,9 +9,8 @@ TEST_IMAGE_SIZE = 16
 
 
 @pytest.fixture(name='image')
-def fixture_image():
+def fixture_image(random):
     """3-d cube with a Gaussian blobs in oppposing corners."""
-    np.random.seed(42)
     img_size = (TEST_IMAGE_SIZE, TEST_IMAGE_SIZE, TEST_IMAGE_SIZE)
     image = np.random.poisson(lam=1, size=img_size)
     nuclei = [(20, 3.5, 1), (20, 11.5, 1)]

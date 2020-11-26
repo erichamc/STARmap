@@ -7,6 +7,7 @@ from scipy import stats
 import xarray as xr
 
 from starmap import deconvolution
+from starmap import random_utils
 from starmap import utils
 
 logger = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
-def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract):
+def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract, block_info=None):
     """Apply background removal followed by deconvolution for a single chunk.
 
     See `preprocess` for parameter descriptions.
@@ -133,7 +134,8 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
         if not isinstance(bg_subtract, bool):
             chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
         elif bg_subtract:
-            bg_est = estimate_bg(chunk)
+            seed = random_utils.info2seed(block_info)
+            bg_est = estimate_bg(chunk, seed)
             chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 
     if tophat_selem is not None:
@@ -167,9 +169,10 @@ def signal_filter(chunk, tophat_selem, filter_sigma=None):
     return img
 
 
-def estimate_bg(chunk):
+def estimate_bg(chunk, seed):
     """Estimate background model as Gaussian baseline with small linear right-tail."""
-    sample = np.random.choice(chunk, 10_000)  # 10k samples is enough stats
+    random_state = np.random.RandomState(seed)  # pylint: disable=no-member
+    sample = random_state.choice(chunk, 10_000)  # 10k samples is enough stats
     median = np.median(sample)
     mad = stats.median_abs_deviation(sample, scale='normal')
 

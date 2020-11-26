@@ -1016,9 +1016,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_coords, df_signal = featurization.extract_features(data_norm, depth, minmass, diameter, separation,
                                                                       crop, barcode_map, confidence_threshold)
 
-                # This is small data, O(100MB), so can be can be consolidated into a few partitions.
-                df_coords = df_coords.repartition(npartitions=4)
-
                 tasks = [
                     storage.write_df(df_coords, featurize_coords_path),
                     storage.write_df(df_signal, featurize_signal_path),
@@ -1311,14 +1308,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class FeatureHullJoin(dj.Computed, PathTableMixin):
+        class FeatureSegmentJoin(dj.Computed, PathTableMixin):
             definition = """
-            -> ConvexHull
             -> Featurize
+            -> CellExpand
             ---
-            feature_hull_join_begin_ts: timestamp
-            feature_hull_join_path: varchar(2000)
-            feature_hull_join_end_ts = CURRENT_TIMESTAMP : timestamp
+            feature_segment_join_begin_ts: timestamp
+            feature_segment_join_path: varchar(2000)
+            feature_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -1326,22 +1323,22 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['feature_hull_join_begin_ts'] = datetime.now()
+                key['feature_segment_join_begin_ts'] = datetime.now()
 
                 featurize_coords_path = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
-                convex_hull_path = (Pipeline.ConvexHull & key).fetch1('convex_hull_path')
+                segment_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
 
-                df_coords = storage.read_df(featurize_coords_path)
-                df_convex_hull = storage.read_df(convex_hull_path)
+                ddf_coords = storage.read_df(featurize_coords_path)
+                segment_arr = storage.read_array(segment_path)
 
-                from starmap import feature_hull_join
-                df_hull_join = feature_hull_join.dd_sjoin(df_coords, df_convex_hull)
+                from starmap import feature_segment_join
+                df_hull_join = feature_segment_join.join(ddf_coords, segment_arr.squeeze(['round', 'channel']))
 
-                feature_hull_id_path = self.path('feature_hull_join_path', key, PROCESSED)
-                tasks = storage.write_df(df_hull_join, feature_hull_id_path)
+                feature_segment_join_path = self.path('feature_segment_join_path', key, PROCESSED)
+                tasks = storage.write_df(df_hull_join, feature_segment_join_path)
                 dask.compute(tasks)
 
-                key['feature_hull_join_path'] = feature_hull_id_path
+                key['feature_segment_join_path'] = feature_segment_join_path
                 self.insert1(key)
 
         @schema

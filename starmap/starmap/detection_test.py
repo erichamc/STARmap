@@ -11,7 +11,6 @@ from starmap import detection
 
 def detection_arr(with_hole):
     """Basic 3-d image with a sphere, optionally containing a empty hold inside."""
-    np.random.seed(42)
     img_size = (16, 16, 16)
     noise_sigma = 4
 
@@ -35,7 +34,7 @@ DETECT_TESTDATA = [
 
 @pytest.mark.smoke
 @pytest.mark.parametrize('with_hole, fill_volume, expected_nonzero', DETECT_TESTDATA)
-def test_detect(with_hole, fill_volume, expected_nonzero):
+def test_detect(with_hole, fill_volume, expected_nonzero, random):
     """Verify the basic sigma-clipping algorithm w/hysteresis runs end-to-end."""
     arr = detection_arr(with_hole)
     result = detection.detect(arr,

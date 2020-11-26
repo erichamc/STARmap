@@ -115,7 +115,8 @@ class DataApi:
             Index: feature
             Column: hull_id
         """
-        path = (self.models.FeatureHullJoin * self.models.Specification & self.key).fetch1('feature_hull_join_path')
+        path = (self.models.FeatureSegementJoin * self.models.Specification
+                & self.key).fetch1('feature_segment_join_path')
         return storage.read_df(path)
 
     def stain_details(self):

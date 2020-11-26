@@ -4,6 +4,8 @@ import dask.array as da
 import numpy as np
 import xarray as xr
 
+from starmap import random_utils
+
 
 def normalize_arr(data_reg, base_channel, subsample=100_000):
 
@@ -59,9 +61,11 @@ def subsample_stack(data, subsample):
     return data_subsample
 
 
-def subsample_chunk(chunk, subsample_part):
+def subsample_chunk(chunk, subsample_part, block_info=None):
     if subsample_part < chunk.size:
-        result = np.random.choice(chunk.ravel(), subsample_part)
+        seed = random_utils.info2seed(block_info) if block_info else 0
+        random_state = np.random.RandomState(seed)  # pylint: disable=no-member
+        result = random_state.choice(chunk.ravel(), subsample_part)
     else:
         result = chunk
     return result.reshape((1, 1, 1, 1, 1, -1))

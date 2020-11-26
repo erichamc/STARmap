@@ -34,8 +34,8 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   dna_rnd=2,
-                  num_hulls=19,
-                  num_analyze_stats=86,
+                  num_hulls=13,
+                  num_analyze_stats=74,
                   num_stains=8)
 
     setup_common_spec(models, params['dna_rnd'])
@@ -63,22 +63,21 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
 @pytest.mark.slow(reason='1 minute')
 def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     detected_genes = {
-        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Cdh13', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cryab', 'Ctgf', 'Dcn',
-        'Ddah1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lmo1', 'Lpl',
-        'Necab1', 'Nell1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17',
-        'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1',
-        'Shisa6', 'Siglech', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
+        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn',
+        'Ddah1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl',
+        'Necab1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7',
+        'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6',
+        'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
     }
-
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
                   dna_rnd=7,
-                  num_hulls=88,
-                  num_analyze_stats=203,
+                  num_hulls=97,
+                  num_analyze_stats=221,
                   num_stains=4,
-                  num_features=612,
-                  num_feature_hulls_join=141,
+                  num_features=589,
+                  num_feature_segments_join=213,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, params['dna_rnd'])
@@ -118,7 +117,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          cell_expand_params_name='cell-exp',
                          analyze_params_name='ana')
 
-    run_pipeline_test(models, tmp_path, testdata_big, testqueue, spec_pipeline, turn_off_random=True, **params)
+    run_pipeline_test(models, tmp_path, testdata_big, testqueue, spec_pipeline, **params)
 
 
 def setup_common_spec(models, dna_rnd):
@@ -176,9 +175,8 @@ def run_pipeline_test(models,
                       num_analyze_stats,
                       num_stains,
                       num_features=None,
-                      num_feature_hulls_join=None,
-                      detected_genes=None,
-                      turn_off_random=False):
+                      num_feature_segments_join=None,
+                      detected_genes=None):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
 
@@ -271,21 +269,18 @@ def run_pipeline_test(models,
     if comb_indicator:
         path = (models.Featurize & proc).fetch1('featurize_coords_path')
         frame = storage.read_df(path).compute()
-        if not turn_off_random:
-            assert frame.shape == (num_features, 9)
+        assert frame.shape == (num_features, 9)
 
         path = (models.Featurize & proc).fetch1('featurize_signal_path')
         frame = storage.read_df(path).compute()
         num_feature_signals = num_features * num_comb_rounds * num_comb_channels
-        if not turn_off_random:
-            assert frame.shape == (num_feature_signals, 3)
+        assert frame.shape == (num_feature_signals, 3)
 
         models.GeneViz().populate()
         assert len(models.GeneViz() & proc) == 1
 
         gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
-        if not turn_off_random:
-            assert set(gene_calls) == detected_genes
+        assert set(gene_calls) == detected_genes
 
     #testqueue.check_and_purge(1)
     assert_all_shapes(models.NucleusSegment & proc, 'nucleus_segment', 0, 1, shape_zyx)
@@ -303,21 +298,20 @@ def run_pipeline_test(models,
     assert df_hulls.shape == (num_hulls, 1)
 
     if comb_indicator:
-        path = (models.FeatureHullJoin & proc).fetch1('feature_hull_join_path')
+        path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
         frame = storage.read_df(path).compute()
-        if not turn_off_random:
-            assert frame.shape == (num_feature_hulls_join, 1)
+        assert frame.shape == (num_feature_segments_join, 1)
     else:
-        assert len(models.FeatureHullJoin()) == 0
+        assert len(models.FeatureSegmentJoin()) == 0
+
+    path = (models.Analyze & proc).fetch1('analyze_stats_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (num_analyze_stats, 5)
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
     num_analyze_signals = num_analyze_stats * num_stains
     assert frame.shape == (num_analyze_signals, 4)
-
-    path = (models.Analyze & proc).fetch1('analyze_stats_path')
-    frame = storage.read_df(path).compute()
-    assert frame.shape == (num_analyze_stats, 5)
 
 
 def setup_fake_acq(models, tmp_path, acq_name, json_file):

@@ -50,7 +50,7 @@ def run(models, reserve_jobs=False):
     models.SegmentViz().populate(reserve_jobs=reserve_jobs)
 
     models.ConvexHull().populate(reserve_jobs=reserve_jobs)
-    models.FeatureHullJoin().populate(reserve_jobs=reserve_jobs)
+    models.FeatureSegmentJoin().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler='synchronous'):
         models.Analyze().populate(reserve_jobs=reserve_jobs)
