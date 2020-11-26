@@ -37,15 +37,15 @@ def read_tiff(path):
     return tifffile.imread(path)
 
 
-def write_tiff(path, arr, compress=None):
+def write_tiff(path, arr, **kwargs):
     io.makedirs(io.dirname(path), exist_ok=True)
     if io.is_gcs(path):
         # Writing a tiff involves seeking around, which GCS files cannot do.
         # First dump to in-memory object, then stream that to the GCS file.
         arr_tiff = BytesIO()
-        tifffile.imsave(arr_tiff, arr, compress=compress)
+        tifffile.imsave(arr_tiff, arr, **kwargs)
         arr_tiff.seek(0)
         with io.fopen(path, 'wb') as tiff_file:
             tiff_file.write(arr_tiff.read())
     else:
-        tifffile.imsave(path, arr, compress=compress)
+        tifffile.imsave(path, arr, **kwargs)

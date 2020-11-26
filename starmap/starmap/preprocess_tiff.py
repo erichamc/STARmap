@@ -70,4 +70,4 @@ def preprocess_file(in_file, out_file, psf_arr, channel, deconv_depth_psf_multip
     deconv_arr = deconv_arr.squeeze(['round', 'channel']).compute(scheduler='synchronous')
 
     deconv_data = deconv_arr.data.astype(np.uint16)
-    io_lib.write_tiff(out_file, deconv_data, compress=1)
+    io_lib.write_tiff(out_file, deconv_data, compression=('DEFLATE', 5))

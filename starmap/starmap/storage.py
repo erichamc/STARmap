@@ -22,6 +22,7 @@ import numpy as np
 import xarray as xr
 
 from starmap import io
+from starmap import io_lib
 from starmap import aws_queue
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,21 @@ def stitch_limits(paths):
     y_min = min(len(data_rnd.y) for data_rnd in data)
     x_min = min(len(data_rnd.x) for data_rnd in data)
     return z_min, y_min, x_min
+
+
+def write_imagej_tiff(data, path, **kwargs):
+    """Write tiff file in imagej format."""
+    if data.dtype not in (np.int32, np.uint32, np.int64, np.uint64):  # imagej does not handle this types
+        kwargs['imagej'] = True
+        kwargs['metadata'] = {'mode': 'composite'}
+        data = data.transpose('round', 'z', 'channel', 'y', 'x')
+        if hasattr(data, 'attrs') and 'resolution' in data.attrs:
+            resolution = data.attrs['resolution']
+            kwargs['resolution'] = (1000 / resolution[2], 1000 / resolution[1])  # x,y resolution
+            kwargs['metadata']['unit'] = 'um'
+            if len(data.z) != 1:
+                kwargs['metadata']['spacing'] = resolution[0] / 1000
+    return dask.delayed(io_lib.write_tiff)(path, data, **kwargs)
 
 
 def read_rounds(paths, slices=None):

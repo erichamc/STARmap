@@ -206,7 +206,7 @@ def convert_hdf5(fname, channel, shape, scale_xy, directory, basename):
         group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
         data = io_hdf5.read_hdf5(fname, group, shape, scale_xy)
         tiff_fname = io.join(directory, f'CH_{channel}', basename)
-        io_lib.write_tiff(tiff_fname, data, compress=1)
+        io_lib.write_tiff(tiff_fname, data, compression=('DEFLATE', 5))
 
 
 def read_fov_tiff(tiff_path, fov, metadata, rnd, coords):

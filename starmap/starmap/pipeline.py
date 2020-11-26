@@ -64,7 +64,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             write_xr = lambda d, p: storage.write_array(d, p, overwrite=True)
             write_cv = lambda d, p: storage.write_cloud_volume(d, p, layer_type=layer_type, overwrite=True)
-            write_tiff = lambda d, p: dask.delayed(io_lib.write_tiff(p, d))
+            write_tiff = lambda d, p: storage.write_imagej_tiff(d, p, compression=('DEFLATE', 5))
 
             def make_readable_tiff_path(tp):
                 dirname = io.dirname(tp)

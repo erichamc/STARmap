@@ -1,4 +1,6 @@
 """Common methods for pipeline tests."""
+import numpy as np
+
 from starmap import io
 from starmap import io_lib
 from starmap import storage
@@ -16,7 +18,10 @@ def assert_shape_cv(path, rnd, shape):
 
 def assert_shape_tiff(path, shape):
     data = io_lib.read_tiff(path)
-    assert data.shape == shape, path
+    if data.dtype in (np.int32, np.int16, np.int64, np.uint64):  # not written via imagej (e.g. segmentation)
+        assert data.shape == shape, path
+    else:  # ImageJ tiff format strips size 1 dimension (round and z)
+        assert data.shape == (shape[1], shape[3], shape[4]), path
 
 
 def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx, skip_orig=False):
