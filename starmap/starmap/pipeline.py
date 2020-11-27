@@ -10,7 +10,6 @@ import xarray as xr
 
 from starmap.constants import PROCESSED, VIZ, OUTPUT_DIRS
 from starmap import io
-from starmap import io_lib
 from starmap import raw_data
 from starmap import selection
 from starmap import storage
@@ -535,7 +534,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchRound
             ---
             register_calc_stain_round_begin_ts: timestamp
-            register_calc_stain_round_path: varchar(2000)
+            register_calc_stain_round: longblob
             register_calc_stain_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -550,9 +549,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 round_base = params['register_calc_stain_round_base']
                 stain_base = params['register_calc_stain_base']
                 upsample_factor = params['register_calc_stain_upsample_factor']
-
-                shifts_path = self.path('register_calc_stain_round_path', key, PROCESSED)
-                key['register_calc_stain_round_path'] = shifts_path
 
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
@@ -580,13 +576,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts = xr.concat([shifts for _ in range(num_channels)], dim='channel')
                 shifts['channel'] = range(num_channels)
 
-                # fsspec with gcsfs does not like scalar xarray coords.
-                shifts = shifts.expand_dims('round')
+                shifts, = dask.compute(shifts)
 
-                shifts = shifts.chunk(-1)
+                key['register_calc_stain_round'] = shifts.to_dict()
 
-                tasks = storage.write_array(shifts, shifts_path, overwrite=True)
-                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -605,7 +598,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterCalcCombParams
             ---
             register_calc_comb_begin_ts: timestamp
-            register_calc_comb_path: varchar(2000)
+            register_calc_comb = NULL : longblob
             register_calc_comb_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -628,20 +621,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                     stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
                     from starmap import registration_dots
-                    shifts_path = self.path('register_calc_comb_path', key, PROCESSED)
-                    key['register_calc_comb_path'] = shifts_path
                     data = storage.read_rounds(paths, stitch_slices)
 
                     data = selection.sel_coord(data, 'encoding', 'combinatorial')
                     shifts = registration_dots.calculate_shifts(data,
                                                                 chn_base=channel_base,
                                                                 upsample_factor=upsample_factor)
-                    shifts = shifts.chunk(-1)
-
-                    tasks = storage.write_array(shifts, shifts_path, overwrite=True)
-                    dask.compute(tasks)
-                else:
-                    key['register_calc_comb_path'] = ''
+                    shifts, = dask.compute(shifts)
+                    key['register_calc_comb'] = shifts.to_dict()
 
                 self.insert1(key)
 
@@ -680,7 +667,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterCalcStainRound
             ---
             register_full_round_begin_ts: timestamp
-            register_full_round_path: varchar(2000)
+            register_full_round: longblob
             register_full_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -692,9 +679,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['register_full_round_begin_ts'] = datetime.now()
                 from starmap import registration_utils
 
-                shifts_path = self.path('register_full_round_path', key, PROCESSED)
-                key['register_full_round_path'] = shifts_path
-
                 smoothing_factor = (Pipeline.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
                 # nan is returned for NULL numerics, which we want to be 'None'.
                 if np.isnan(smoothing_factor):
@@ -703,13 +687,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 kind = (Pipeline.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
                 # Get the stain-based shift for the stain channels
-                path_stain = (Pipeline.RegisterCalcStainRound & key).fetch1('register_calc_stain_round_path')
-                shifts = storage.read_array(path_stain).sel(shift=range(3))
-                shifts = shifts.squeeze('round')
+                shifts = (Pipeline.RegisterCalcStainRound & key).fetch1('register_calc_stain_round')
+                shifts = xr.DataArray.from_dict(shifts)
+                shifts = shifts.sel(shift=range(3))
 
                 if kind == 'combinatorial':
-                    path_comb = (Pipeline.RegisterCalcComb & key).fetch1('register_calc_comb_path')
-                    shifts_comb = storage.read_array(path_comb)
+                    shifts_comb = (Pipeline.RegisterCalcComb & key).fetch1('register_calc_comb')
+                    shifts_comb = xr.DataArray.from_dict(shifts_comb)
                     # Select current round and kind=2 (full shift)
                     shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2, shift=range(3))
 
@@ -718,10 +702,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                     del key_comb_base['acquisition_round']
                     query_comb_base = (Pipeline.RegisterCalcStainRound * Pipeline.Acquisition.AcquisitionRound)
                     query_comb_base = query_comb_base & key_comb_base & {'acquisition_round_kind': 'combinatorial'}
-                    paths_comb_base = query_comb_base.fetch('register_calc_stain_round_path',
-                                                            order_by='acquisition_round')
-                    shifts_comb_base = storage.read_array(paths_comb_base[0]).sel(shift=range(3))
-                    shifts_comb_base = shifts_comb_base.squeeze('round')
+
+                    shifts_comb_base_all = query_comb_base.fetch('register_calc_stain_round',
+                                                                 order_by='acquisition_round')
+                    shifts_comb_base = xr.DataArray.from_dict(shifts_comb_base_all[0])
+                    shifts_comb_base = shifts_comb_base.sel(shift=range(3))
 
                     # Calculate full registration.
                     shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
@@ -732,13 +717,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 smoothing_chunks = {'channel': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
 
-                # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
-                shifts_smoothed = shifts_smoothed.expand_dims('round')
+                shifts_smoothed, = dask.compute(shifts_smoothed)
+                key['register_full_round'] = shifts_smoothed.to_dict()
 
-                shifts_smoothed = shifts_smoothed.chunk(-1)
-
-                tasks = storage.write_array(shifts_smoothed, shifts_path, overwrite=True)
-                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -802,10 +783,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 depth = params['register_shift_depth']
                 order = params['register_shift_interpolation_order']
 
-                shifts_path = (Pipeline.RegisterFullRound & key).fetch1('register_full_round_path')
-                shifts = storage.read_array(shifts_path)
-                shifts = shifts.squeeze('round')
-                shifts = shifts.sel(shift=[0, 1, 2])  # z,y,x shifts (ignore error and diffphase values)
+                shifts = (Pipeline.RegisterFullRound & key).fetch1('register_full_round')
+
+                # z,y,x shifts (ignore error and diffphase values)
+                shifts = xr.DataArray.from_dict(shifts).sel(shift=[0, 1, 2])
 
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims('round')

@@ -19,6 +19,7 @@ from flask import abort, Blueprint, Markup, flash, jsonify, redirect, render_tem
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
+import xarray as xr
 
 from app.core import forms
 from app.core import frontend_io
@@ -514,14 +515,13 @@ def stitch_viz(key):
 def register_qa(key):
     key = decode(key)
     try:
-        path = (models.RegisterFullRound & key).fetch1('register_full_round_path')
+        data_dict = (models.RegisterFullRound & key).fetch1('register_full_round')
     except dj.DataJointError as err:
         return 'Register qa not available: %s\n%s' % (key, err), 500
 
     script, div = None, None
-    if path:
-        data = frontend_io.read_array(path)
-        data = data.squeeze('round')
+    if data_dict:
+        data = xr.DataArray.from_dict(data_dict)
         assert len(data['z_chunk']) == 1
         assert len(data['shift']) == 3
 
@@ -565,7 +565,7 @@ def register_qa(key):
         plots = layouts.gridplot(plots)
         script, div = embed.components(plots)
 
-    return render_template('register_qa.html', key=key, path=path, script=script, div=div)
+    return render_template('register_qa.html', key=key, script=script, div=div)
 
 
 @pipeline_bp.route('/register_round_viz/<string:key>/<int:rnd>/<string:kind>', methods=['GET'])

@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 import tifffile
+import xarray as xr
 
 from starmap import pipeline_local
 from starmap import raw_data
@@ -222,23 +223,26 @@ def run_pipeline_test(models,
     assert len(models.RegisterCalcStainRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterCalcStainRound & proc & {'acquisition_round': rnd})
-        path = query.fetch1('register_calc_stain_round_path')
-        assert_shape(path, (1, 5, 1, 1, 1, 5))
+        shifts = query.fetch1('register_calc_stain_round')
+        shifts = xr.DataArray.from_dict(shifts)
+        assert shifts.shape == (5, 1, 1, 1, 5)
 
     assert len(models.RegisterCalcComb()) == 1
-    path = (models.RegisterCalcComb & proc).fetch1('register_calc_comb_path')
+    shifts = (models.RegisterCalcComb & proc).fetch1('register_calc_comb')
     if comb_indicator:
-        assert_shape(path, (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5))
+        shifts = xr.DataArray.from_dict(shifts)
+        assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
     else:
-        assert path == ''
+        assert shifts is None
 
     assert len(models.RegisterFull()) == 1
 
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
-        path = query.fetch1('register_full_round_path')
-        assert_shape(path, (1, 5, 1, 1, 1, 3))
+        shifts = query.fetch1('register_full_round')
+        shifts = xr.DataArray.from_dict(shifts)
+        assert shifts.shape == (5, 1, 1, 1, 3)
 
     assert len(models.RegisterShift()) == 1
 
