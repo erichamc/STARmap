@@ -28,6 +28,48 @@ def fixture_models(tmp_path, monkeypatch):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
+def test_qa_stack_preprocess(models, testdata_big):
+    acq_name = 'testacq'
+    prefix = 'testacq_round0_2020-02-03_14.16.23'
+    done_file = testdata_big / 'models_test' / acq_name / (prefix + '.done')
+
+    # Insert a set of desired processing parameters
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
+
+    params = {
+        'specification_params_name': 'test-params',
+        'tiff_stack_params_name': 'no-correction',
+        'preprocess_params_name': 'passthrough',
+    }
+    models.Specification.insert1(params)
+
+    # Insert the acquisition done file.
+    models.AcquisitionDoneFile().insert1(dict(acquisition_name=acq_name, acquisition_done_file=str(done_file)))
+    models.Acquisition().populate()
+    models.AcquisitionRoundPrefix().insert1(
+        dict(acquisition_name=acq_name, acquisition_round=0, acquisition_round_prefix=prefix))
+    models.AcquisitionRoundMetadata().populate()
+
+    # Insert the desired processing.
+    models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
+
+    models.AcquisitionRoundInitQa.populate()
+    num, arr = models.AcquisitionRoundInitQa.Fov().fetch1('acquisition_round_fov_num', 'acquisition_round_fov_arr')
+    arr = xr.DataArray.from_dict(arr)
+    assert num == 7
+    assert arr.shape == (2, 512, 512)
+
+    models.TiffStack().populate()
+    models.TiffStackRound().populate()
+
+    models.Preprocess().populate()
+    models.PreprocessRound().populate()
+
+
+@pytest.mark.db
+@pytest.mark.bigdata
+@pytest.mark.slow
 def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     acq_name = 'testacq'
     prefix = 'testacq_round0_2020-02-03_14.16.23'
@@ -60,12 +102,6 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
-
-    models.AcquisitionRoundInitQa.populate()
-    num, arr = models.AcquisitionRoundInit.FovQa().fetch1('acquisition_round_fov_num', 'acquisition_round_fov_arr')
-    arr = xr.DataArray.from_dict(arr)
-    assert num == 0
-    assert arr.shape == (1, 1, 1, 512, 512)
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()

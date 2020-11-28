@@ -188,7 +188,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class AcquisitonRoundInitQa(dj.Computed):
+        class AcquisitionRoundInitQa(dj.Computed):
             definition = """
             -> AcquisitionRoundPrefix
             ---
@@ -198,7 +198,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             class Fov(dj.Part):
                 definition = """
-                -> AcquisitionRoundFastQA
+                -> master
                 ---
                 acquisition_round_fov_num: int
                 acquisition_round_fov_arr: longblob
@@ -206,6 +206,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import init_qa
+                primary_key = key.copy()
 
                 key['acquisition_round_init_qa_begin_ts'] = datetime.now()
                 self.insert1(key)
@@ -220,7 +221,9 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 num, arr = init_qa.middle_fov_downsample_maxz(acq_prefix, rnd, coords)
                 arr, = dask.compute(arr)
-                self.Fov.insert1({**key, 'acquisition_round_fov_num': num, 'acquisition_round_fov_arr': arr.to_dict})
+
+                fov_data = {**primary_key, 'acquisition_round_fov_num': num, 'acquisition_round_fov_arr': arr.to_dict()}
+                self.Fov.insert1(fov_data)
 
         @schema
         class TiffStackParams(dj.Manual):
