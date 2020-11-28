@@ -5,6 +5,7 @@ import uuid
 import dask
 import numpy as np
 import pytest
+import xarray as xr
 
 from starmap import io
 from starmap import io_lib
@@ -59,6 +60,12 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
+
+    models.AcquisitionRoundInitQa.populate()
+    num, arr = models.AcquisitionRoundInit.FovQa().fetch1('acquisition_round_fov_num', 'acquisition_round_fov_arr')
+    arr = xr.DataArray.from_dict(arr)
+    assert num == 0
+    assert arr.shape == (1, 1, 1, 512, 512)
 
     models.TiffStack().populate()
     models.TiffStackRound().populate()

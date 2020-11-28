@@ -146,6 +146,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 acquisition_channel_kind: varchar(200)
                 """
 
+                def encoding_coords(self, key):
+                    encoding, fluorophore, display, kind = (self & key).fetch('acquisition_channel_encoding',
+                                                                              'acquisition_channel_fluorophore',
+                                                                              'acquisition_channel_display',
+                                                                              'acquisition_channel_kind',
+                                                                              order_by='acquisition_channel')
+                    return {
+                        'encoding': encoding.tolist(),
+                        'fluorophore': fluorophore.tolist(),
+                        'display': display.tolist(),
+                        'kind': kind.tolist(),
+                    }
+
             def make(self, key):
                 from starmap import pipeline_utils
                 pipeline_utils.add_acquisition(Pipeline, key)
@@ -173,6 +186,41 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import pipeline_utils
                 pipeline_utils.update_metadata_key(Pipeline, key)
                 self.insert1(key)
+
+        @schema
+        class AcquisitonRoundInitQa(dj.Computed):
+            definition = """
+            -> AcquisitionRoundPrefix
+            ---
+            acquisition_round_init_qa_begin_ts: timestamp
+            acquisition_round_init_qa_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            class Fov(dj.Part):
+                definition = """
+                -> AcquisitionRoundFastQA
+                ---
+                acquisition_round_fov_num: int
+                acquisition_round_fov_arr: longblob
+                """
+
+            def make(self, key):
+                from starmap import init_qa
+
+                key['acquisition_round_init_qa_begin_ts'] = datetime.now()
+                self.insert1(key)
+
+                rnd = key['acquisition_round']
+
+                dirname = (Pipeline.Acquisition & key).fetch1('acquisition_path')
+                prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1('acquisition_round_prefix')
+                acq_prefix = io.join(dirname, prefix)
+
+                coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
+
+                num, arr = init_qa.middle_fov_downsample_maxz(acq_prefix, rnd, coords)
+                arr, = dask.compute(arr)
+                self.Fov.insert1({**key, 'acquisition_round_fov_num': num, 'acquisition_round_fov_arr': arr.to_dict})
 
         @schema
         class TiffStackParams(dj.Manual):
@@ -369,18 +417,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stitch_params = arm['acquisition_round_stitch_params']
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
-                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
-                encoding, fluorophore, display, kind = encoding_query.fetch('acquisition_channel_encoding',
-                                                                            'acquisition_channel_fluorophore',
-                                                                            'acquisition_channel_display',
-                                                                            'acquisition_channel_kind',
-                                                                            order_by='acquisition_channel')
-                channel_coords = {
-                    'encoding': encoding.tolist(),
-                    'fluorophore': fluorophore.tolist(),
-                    'display': display.tolist(),
-                    'kind': kind.tolist(),
-                }
+                channel_coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
 
                 path = self.path('stitch_round_path', key, PROCESSED)
                 solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)

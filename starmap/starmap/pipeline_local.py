@@ -3,6 +3,8 @@ import dask
 
 
 def run(models, reserve_jobs=False):
+    models.AcquisitonRoundInitQa.populate(reserve_jobs=reserve_jobs)
+
     models.TiffStack().populate(reserve_jobs=reserve_jobs)
     with dask.config.set(scheduler='synchronous'):
         models.TiffStackRound().populate(reserve_jobs=reserve_jobs)
