@@ -134,7 +134,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
         if not isinstance(bg_subtract, bool):
             chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
         elif bg_subtract:
-            seed = random_utils.info2seed(block_info)
+            seed = random_utils.info2seed(block_info, 'preprocess')
             bg_est = estimate_bg(chunk, seed)
             chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 

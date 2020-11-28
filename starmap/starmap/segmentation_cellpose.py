@@ -5,10 +5,20 @@ import dask.array as da
 import numpy as np
 import xarray as xr
 
+from starmap import random_utils
 from starmap import segmentation_utils
 
 
-def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment, depth,
+def segment_cellpose(data,
+                     model_type,
+                     diameter,
+                     gpu,
+                     net_avg,
+                     tile,
+                     cellprob_threshold,
+                     augment,
+                     depth,
+                     filter_sigma=None,
                      **unused_kwargs):
     """Use cellpose to segment nuclei in fluorescence data.
 
@@ -30,6 +40,9 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
         Pixels with prob above threshold kept for masks.
     augment : bool
         Whether to augment by flipping and rotating tiles
+    filter_sigma: tuple of size 3
+        Optional smoothing filter applied prior to segmentation.
+
 
     Returns:
         segments : array of int64 with same shape as input
@@ -59,6 +72,7 @@ def segment_cellpose(data, model_type, diameter, gpu, net_avg, tile, cellprob_th
                                     tile=tile,
                                     cellprob_threshold=cellprob_threshold,
                                     augment=augment,
+                                    filter_sigma=filter_sigma,
                                     orig_depth=depth)
 
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
@@ -91,6 +105,7 @@ def segment_chunk(chunk,
                   tile,
                   cellprob_threshold,
                   augment,
+                  filter_sigma,
                   orig_depth,
                   block_info=None):
     """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
@@ -99,9 +114,28 @@ def segment_chunk(chunk,
     if sum(chunk.shape) == 0:
         return chunk
 
-    # Import only when used.  Otherwise, it look for cuda immediately.
+    if filter_sigma:
+        import cupy as cp
+        from cupyimg.scipy import ndimage
+        chunk_cp = cp.asarray(chunk)
+        chunk_cp = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
+        chunk = cp.asnumpy(chunk_cp)
+
+    # Set random seed for reproducibility.
+    import mxnet
+    seed = random_utils.info2seed(block_info, 'segmentation-mxnet')
+    # mxnet random needs a single int (not uint32).  Combine the first 2 uint32 of the info2seed.
+    mx_seed = (seed[0] << 32) + seed[1]
+    mxnet.random.seed(mx_seed)
+
+    seed = random_utils.info2seed(block_info, 'segmentation-numpy')
+    np.random.seed(seed)
+
+    # Import only when used.  Otherwise, it look for cuda immediately, even on a non-cuda client
+    # that is not running this library.
     from cellpose import models
     model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg)
+
     segments, _, _, _ = model.eval(chunk,
                                    batch_size=16,
                                    channels=[0, 0],

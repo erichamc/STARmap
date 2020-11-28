@@ -63,7 +63,7 @@ def subsample_stack(data, subsample):
 
 def subsample_chunk(chunk, subsample_part, block_info=None):
     if subsample_part < chunk.size:
-        seed = random_utils.info2seed(block_info) if block_info else 0
+        seed = random_utils.info2seed(block_info, 'normalization')
         random_state = np.random.RandomState(seed)  # pylint: disable=no-member
         result = random_state.choice(chunk.ravel(), subsample_part)
     else:

@@ -25,5 +25,5 @@ def test_info2seed():
             'dtype': np.dtype('uint16')
         }
     }
-    seed = random_utils.info2seed(block_info)
-    np.testing.assert_equal(seed, np.array([4264567168, 3733388353, 18360064, 1665972407], dtype=np.uint32))
+    seed = random_utils.info2seed(block_info, 'info2seedtest')
+    np.testing.assert_equal(seed, np.array([1741115200, 3504016030, 966428049, 4202228647], dtype=np.uint32))

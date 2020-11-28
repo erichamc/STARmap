@@ -138,6 +138,9 @@ class NucleusSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
+   filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
+                              validators=[Optional(), TupleSize(3)],
+                              description='Comma-separated list of length 3: z, y, x')
 
 
 class CellSegmentForm(FlaskForm):
@@ -163,6 +166,9 @@ class CellSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
+    filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
+                              validators=[Optional(), TupleSize(3)],
+                              description='Comma-separated list of length 3: z, y, x')
 
 
 class CellExpandForm(FlaskForm):

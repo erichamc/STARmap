@@ -77,8 +77,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   num_hulls=97,
                   num_analyze_stats=221,
                   num_stains=4,
-                  num_features=589,
-                  num_feature_segments_join=213,
+                  num_features=599,
+                  num_feature_segments_join=217,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, params['dna_rnd'])
