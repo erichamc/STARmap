@@ -188,20 +188,20 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class AcquisitionRoundInitQa(dj.Computed):
+        class RawDataQaRound(dj.Computed):
             definition = """
             -> AcquisitionRoundPrefix
             ---
-            acquisition_round_init_qa_begin_ts: timestamp
-            acquisition_round_init_qa_ts = CURRENT_TIMESTAMP : timestamp
+            raw_data_qa_round_begin_ts: timestamp
+            raw_data_qa_round_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Fov(dj.Part):
                 definition = """
                 -> master
                 ---
-                acquisition_round_fov_num: int
-                acquisition_round_fov_arr: longblob
+                raw_data_qa_round_fov_num: int
+                raw_data_qa_round_fov: longblob
                 """
 
             def make(self, key):
@@ -222,7 +222,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 num, arr = init_qa.middle_fov_downsample_maxz(acq_prefix, rnd, coords)
                 arr, = dask.compute(arr)
 
-                fov_data = {**primary_key, 'acquisition_round_fov_num': num, 'acquisition_round_fov_arr': arr.to_dict()}
+                fov_data = {**primary_key, 'raw_data_qa_round_fov_num': num, 'raw_data_qa_round_fov': arr.to_dict()}
                 self.Fov.insert1(fov_data)
 
         @schema

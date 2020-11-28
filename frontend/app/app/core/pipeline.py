@@ -18,6 +18,7 @@ from bokeh import plotting
 from flask import abort, Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
+from skimage import exposure
 from wtforms import SelectField
 import xarray as xr
 
@@ -510,6 +511,87 @@ def stitch_viz(key):
     return viewer_redirect(payload)
 
 
+@pipeline_bp.route('/raw_data_qa/<string:key>', methods=['GET'])
+@register_breadcrumb(pipeline_bp, '.raw_data_qa', 'Raw Data QA')
+def raw_data_qa(key):
+    key = decode(key)
+    rnds, fovs, dcts = (models.RawDataQa.Fov & key).fetch('acquisition_round',
+                                                          'raw_data_qa_round_fov_num',
+                                                          'raw_data_qa_round_fov',
+                                                          order_by='acquisition_round')
+
+    script, div = None, None
+    x_range, y_range = None, None
+
+    plots = []
+    for rnd, fov, dct in zip(rnds, fovs, dcts):
+        arr = xr.DataArray.from_dict(dct).compute()
+        data = make_composite(arr)
+        data = np.flipud(data)
+
+        plot = plotting.figure(title=f'FOV {fov} Round {rnd}',
+                               tooltips=[('x', '$x{int}'), ('y', '$y{int}'), ('value', '@image{0.1}')],
+                               active_scroll='wheel_zoom',
+                               match_aspect=True,
+                               x_range=x_range,
+                               y_range=y_range,
+                               x_axis_label='x',
+                               y_axis_label='y')
+
+        plot.x_range.range_padding = 0
+        plot.y_range.range_padding = 0
+
+        plot.image_rgba(image=[data], y=0, x=0, dh=data.shape[0], dw=data.shape[1])
+        plot.grid.grid_line_width = 0
+
+        x_range, y_range = plot.x_range, plot.y_range
+        plots.append(plot)
+
+    plots = layouts.gridplot(plots)
+    script, div = embed.components(plots)
+
+    return render_template('raw_data_qa.html', key=key, script=script, div=div)
+
+
+def make_composite(arr):
+    assert arr.ndim == 3
+    assert arr.dims == ['channel', 'y', 'x']
+    assert arr.sizes['channel'] < 8
+
+    rgb_list = [
+        (1, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (1, 1, 1),
+        (1, 0, 1),
+        (1, 1, 0),
+        (0, 1, 1),
+    ]
+
+    # Rescale each channel independently and then project to that channel's rgb color.
+    img = []
+    for data_chn, rgb in zip(arr.data, rgb_list):
+        lower, upper = np.quantile(data_chn, [0.9, 0.99])
+        data_chn = exposure.rescale_intensity(data_chn, in_range=(lower, upper), out_range=(0, 1))
+        data_chn = np.stack([data_chn * c for c in rgb], axis=2)
+        img.append(data_chn)
+    img = np.mean(img, axis=0)
+
+    # Convert to RGBA as a 2-d array of uint32.
+    shape = img.shape[:2]
+    shape_rgba = shape + (4, )
+    img_rgba = np.empty(shape, dtype=np.uint32)
+
+    # View that can be sliced for each color channel and the alpha channel.
+    view = img_rgba.view(dtype=np.uint8).reshape(shape_rgba)
+    for color in range(3):
+        lower, upper = img.min(), img.max()
+        view[..., color] = exposure.rescale_intensity(img[..., color], in_range=(lower, upper), out_range=(0, 255))
+    view[..., 3] = 255  # alpha channel
+
+    return img_rgba
+
+
 @pipeline_bp.route('/register_qa/<string:key>', methods=['GET'])
 @register_breadcrumb(pipeline_bp, '.register_qa', 'Register QA')
 def register_qa(key):
@@ -519,51 +601,46 @@ def register_qa(key):
     except dj.DataJointError as err:
         return 'Register qa not available: %s\n%s' % (key, err), 500
 
-    script, div = None, None
-    if data_dict:
-        data = xr.DataArray.from_dict(data_dict)
-        assert len(data['z_chunk']) == 1
-        assert len(data['shift']) == 3
+    data = xr.DataArray.from_dict(data_dict)
+    assert len(data['z_chunk']) == 1
+    assert len(data['shift']) == 3
 
-        data = data.compute()
-        plots = []
-        x_range, y_range = None, None
+    data = data.compute()
+    plots = []
+    x_range, y_range = None, None
 
-        for data_chn in data:
-            chn = data_chn['channel'].item()
-            plots_chn = []
-            for idx, dim in enumerate(['z', 'y', 'x']):
-                data_dim = np.flipud(data_chn.sel(z_chunk=0, shift=idx))
-                plot = plotting.figure(title=f'Channel {chn} {dim}-shifts',
-                                       tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'),
-                                                 ('value', '@image{0.1}')],
-                                       active_scroll='wheel_zoom',
-                                       match_aspect=True,
-                                       x_range=x_range,
-                                       y_range=y_range,
-                                       x_axis_label='x-block',
-                                       y_axis_label='y-block')
+    for data_chn in data:
+        chn = data_chn['channel'].item()
+        plots_chn = []
+        for idx, dim in enumerate(['z', 'y', 'x']):
+            data_dim = np.flipud(data_chn.sel(z_chunk=0, shift=idx))
+            plot = plotting.figure(title=f'Channel {chn} {dim}-shifts',
+                                   tooltips=[('x_block', '$x{int}'), ('y_block', '$y{int}'), ('value', '@image{0.1}')],
+                                   active_scroll='wheel_zoom',
+                                   match_aspect=True,
+                                   x_range=x_range,
+                                   y_range=y_range,
+                                   x_axis_label='x-block',
+                                   y_axis_label='y-block')
 
-                color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256',
-                                                              low=data_dim.min(),
-                                                              high=data_dim.max())
-                color_bar = bokeh_models.ColorBar(color_mapper=color_mapper,
-                                                  ticker=bokeh_models.BasicTicker(),
-                                                  location=(0, 0))
-                plot.add_layout(color_bar, 'right')
+            color_mapper = bokeh_models.LinearColorMapper(palette='Viridis256', low=data_dim.min(), high=data_dim.max())
+            color_bar = bokeh_models.ColorBar(color_mapper=color_mapper,
+                                              ticker=bokeh_models.BasicTicker(),
+                                              location=(0, 0))
+            plot.add_layout(color_bar, 'right')
 
-                plot.x_range.range_padding = 0
-                plot.y_range.range_padding = 0
+            plot.x_range.range_padding = 0
+            plot.y_range.range_padding = 0
 
-                plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[0], dw=data_dim.shape[1], palette='Viridis256')
-                plot.grid.grid_line_width = 0
+            plot.image(image=[data_dim], y=0, x=0, dh=data_dim.shape[0], dw=data_dim.shape[1], palette='Viridis256')
+            plot.grid.grid_line_width = 0
 
-                x_range, y_range = plot.x_range, plot.y_range
-                plots_chn.append(plot)
-            plots.append(plots_chn)
+            x_range, y_range = plot.x_range, plot.y_range
+            plots_chn.append(plot)
+        plots.append(plots_chn)
 
-        plots = layouts.gridplot(plots)
-        script, div = embed.components(plots)
+    plots = layouts.gridplot(plots)
+    script, div = embed.components(plots)
 
     return render_template('register_qa.html', key=key, script=script, div=div)
 

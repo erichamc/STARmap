@@ -54,8 +54,8 @@ def test_qa_stack_preprocess(models, testdata_big):
     # Insert the desired processing.
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
-    models.AcquisitionRoundInitQa.populate()
-    num, arr = models.AcquisitionRoundInitQa.Fov().fetch1('acquisition_round_fov_num', 'acquisition_round_fov_arr')
+    models.RawDataQaRound.populate()
+    num, arr = models.RawDataQaRound.Fov().fetch1('raw_data_qa_round_fov_num', 'raw_data_qa_round_fov')
     arr = xr.DataArray.from_dict(arr)
     assert num == 7
     assert arr.shape == (2, 512, 512)

@@ -31,6 +31,7 @@ setuptools.setup(
         'gcsfs',
         'holoviews',
         'numpy',
+        'scikit-image',
         'stringcase',
         'wtforms',
         'xarray',

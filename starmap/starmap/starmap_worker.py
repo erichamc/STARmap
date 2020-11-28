@@ -27,7 +27,7 @@ def main(cluster):
     table_map = {
         models.Acquisition: Cluster.LOCAL,
         models.AcquisitionRoundMetadata: Cluster.LOCAL,
-        models.AcquisitonRoundInitQa: Cluster.CPU_2_20,
+        models.RawDataQaRound: Cluster.CPU_2_20,
         models.TiffStack: Cluster.LOCAL,
         models.TiffStackRound: Cluster.GPU_10,
         models.Preprocess: Cluster.LOCAL,
