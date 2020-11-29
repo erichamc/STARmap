@@ -205,10 +205,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 """
 
             def make(self, key):
-                from starmap import init_qa
                 primary_key = key.copy()
 
-                key['acquisition_round_init_qa_begin_ts'] = datetime.now()
+                key['raw_data_qa_round_begin_ts'] = datetime.now()
                 self.insert1(key)
 
                 rnd = key['acquisition_round']
@@ -219,7 +218,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
 
-                num, arr = init_qa.middle_fov_downsample_maxz(acq_prefix, rnd, coords)
+                from starmap import raw_data_qa
+                num, arr = raw_data_qa.middle_fov_downsample_maxz(acq_prefix, rnd, coords)
                 arr, = dask.compute(arr)
 
                 fov_data = {**primary_key, 'raw_data_qa_round_fov_num': num, 'raw_data_qa_round_fov': arr.to_dict()}
@@ -235,26 +235,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class TiffStack(dj.Computed):
-            definition = """
-            -> Acquisition
-            -> TiffStackParams
-            ---
-            tiff_stack_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class TiffStackRound(dj.Computed, PathTableMixin):
             definition = """
-            -> TiffStack
             -> AcquisitionRoundMetadata
+            -> TiffStackParams
             ---
             tiff_stack_round_begin_ts: timestamp
             tiff_stack_round_path: varchar(2000)
@@ -264,7 +248,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.TiffStack * Pipeline.AcquisitionRoundMetadata)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['tiff_stack_round_begin_ts'] = datetime.now()
@@ -298,26 +282,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Preprocess(dj.Computed):
-            definition = """
-            -> TiffStack
-            -> PreprocessParams
-            ---
-            deconvolve_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class PreprocessRound(dj.Computed, PathTableMixin):
             definition = """
-            -> Preprocess
             -> TiffStackRound
+            -> PreprocessParams
             ---
             preprocess_round_begin_ts: timestamp
             preprocess_round_path: varchar(2000)
@@ -374,26 +342,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Stitch(dj.Computed):
-            definition = """
-            -> Preprocess
-            -> StitchParams
-            ---
-            stitch_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class StitchRound(dj.Computed, PathTableMixin):
             definition = """
-            -> Stitch
             -> PreprocessRound
+            -> StitchParams
             ---
             stitch_round_begin_ts: timestamp
             stitch_round_path: varchar(2000)
@@ -404,7 +356,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.Stitch * Pipeline.PreprocessRound)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['stitch_round_begin_ts'] = datetime.now()
@@ -499,12 +451,20 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class StitchDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
             definition = """
-            -> Stitch
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
             ---
             stitch_limits: blob
             stitch_done_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 stitch_paths = (Pipeline.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
@@ -520,7 +480,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class StitchViz(dj.Computed):
             definition = """
-            -> Stitch
+            -> StitchDone
             ---
             stitch_viz_payload: longblob
             stitch_viz_z_payload: longblob
@@ -552,26 +512,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class RegisterCalcStain(dj.Computed):
-            definition = """
-            -> StitchDone
-            -> RegisterCalcStainParams
-            ---
-            register_calc_stain_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class RegisterCalcStainRound(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterCalcStain
             -> StitchRound
+            -> RegisterCalcStainParams
             ---
             register_calc_stain_round_begin_ts: timestamp
             register_calc_stain_round: longblob
@@ -580,7 +524,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.RegisterCalcStain * Pipeline.StitchRound)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['register_calc_stain_round_begin_ts'] = datetime.now()
@@ -623,6 +567,32 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class RegisterCalcStainDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
+            definition = """
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            -> RegisterCalcStainParams
+            ---
+            register_calc_stain_done_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                num_reg = len(Pipeline.RegisterCalcStainRound & key)
+                if num_acq != num_reg:
+                    logger.info('Stain registration still in process for %s - acquired: %d, stitched: %d', key, num_acq,
+                                num_reg)
+                    return
+                self.insert1(key)
+
+        @schema
         class RegisterCalcCombParams(dj.Manual):
             definition = """
             register_calc_comb_params_name: varchar(30)
@@ -644,6 +614,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
+                # TODO: Only needs the rounds of combinatorial kind to be done here.
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
@@ -682,29 +653,11 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class RegisterFull(dj.Computed):
-            definition = """
-            -> RegisterCalcStain
-            -> RegisterCalcComb
-            -> RegisterFullParams
-            ---
-            register_full_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                processing = (Pipeline.Processing * Pipeline.Specification)
-                same_data = (Pipeline.RegisterCalcComb * Pipeline.RegisterCalcStain)
-                return super().key_source & processing & same_data
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class RegisterFullRound(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterFull
             -> RegisterCalcStainRound
+            -> RegisterCalcComb
+            -> RegisterFullParams
             ---
             register_full_round_begin_ts: timestamp
             register_full_round: longblob
@@ -713,7 +666,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.RegisterFull * Pipeline.RegisterCalcStainRound)
+                # TODO: only restrict to CalcComb if round kind is combinatorial.
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['register_full_round_begin_ts'] = datetime.now()
@@ -773,26 +727,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class RegisterShift(dj.Computed):
-            definition = """
-            -> RegisterFull
-            -> RegisterShiftParams
-            ---
-            register_shift_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class RegisterShiftRound(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterShift
             -> RegisterFullRound
+            -> RegisterShiftParams
             ---
             register_shift_round_begin_ts: timestamp
 
@@ -807,7 +745,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.RegisterShift * Pipeline.RegisterFullRound)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['register_shift_round_begin_ts'] = datetime.now()
@@ -854,11 +792,23 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class RegisterDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
             definition = """
-            -> RegisterShift
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            -> RegisterCalcStainParams
+            -> RegisterCalcCombParams
+            -> RegisterFullParams
+            -> RegisterShiftParams
             ---
             register_done_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 num_reg = len(Pipeline.RegisterShiftRound & key)
@@ -895,24 +845,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
-        class Normalize(dj.Computed):
-            definition = """
-            -> RegisterShift
-            -> NormalizeParams
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
         class NormalizeRound(dj.Computed, PathTableMixin):
             definition = """
-            -> Normalize
             -> RegisterShiftRound
+            -> NormalizeParams
             ---
             normalize_round_begin_ts: timestamp
 
@@ -927,8 +863,10 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
+                # Join to AcquisitionRound to get acquisition_round_kind value.
                 is_comb = {'acquisition_round_kind': 'combinatorial'}
-                return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & is_comb
+                return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & (Pipeline.Processing *
+                                                                                       Pipeline.Specification) & is_comb
 
             def make(self, key):
                 key['normalize_round_begin_ts'] = datetime.now()
@@ -953,11 +891,24 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class NormalizeDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
             definition = """
-            -> Normalize
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            -> RegisterCalcStainParams
+            -> RegisterCalcCombParams
+            -> RegisterFullParams
+            -> RegisterShiftParams
+            -> NormalizeParams
             ---
             normalize_done_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 is_comb = {'acquisition_round_kind': 'combinatorial'}
@@ -1130,6 +1081,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
+                # TODO: Restrict by projection of round_base to only depend on single round.
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
@@ -1176,11 +1128,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             filter_sigma = NULL : blob
             """
 
-        # TODO: Have this go in parallel with NucleusSegment, instead of serially.
         @schema
         class CellSegment(dj.Computed, PathTableMixin):
             definition = """
-            -> NucleusSegment
+            -> RegisterDone
             -> CellSegmentParams
             ---
             cell_segment_begin_ts: timestamp
@@ -1196,6 +1147,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
+                # TODO: Restrict by projection of round_base to only depend on single round.
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
@@ -1389,8 +1341,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                return super().key_source & (Pipeline.NucleusSegment * Pipeline.CellExpand) & (Pipeline.Processing *
-                                                                                               Pipeline.Specification)
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 key['analyze_begin_ts'] = datetime.now()

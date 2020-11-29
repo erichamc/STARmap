@@ -198,11 +198,7 @@ def run_pipeline_test(models,
     comb_indicator = 1 if num_comb_rounds else 0
     num_comb_channels = 4
 
-    assert len(models.Preprocess()) == 1
-
     assert len(models.PreprocessRound()) == num_rounds
-
-    assert len(models.Stitch()) == 1
 
     assert len(models.StitchRound()) == num_rounds
 
@@ -217,8 +213,6 @@ def run_pipeline_test(models,
     assert len(models.StitchDone()) == 1
 
     assert len(models.StitchViz()) == 1
-
-    assert len(models.RegisterCalcStain()) == 1
 
     assert len(models.RegisterCalcStainRound()) == num_rounds
     for rnd in range(num_rounds):
@@ -235,16 +229,12 @@ def run_pipeline_test(models,
     else:
         assert shifts is None
 
-    assert len(models.RegisterFull()) == 1
-
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
         shifts = query.fetch1('register_full_round')
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (5, 1, 1, 1, 3)
-
-    assert len(models.RegisterShift()) == 1
 
     assert len(models.RegisterShiftRound()) == num_rounds
     for rnd in range(num_rounds):
@@ -257,8 +247,6 @@ def run_pipeline_test(models,
     assert len(models.RegisterDone & proc) == 1
 
     assert len(models.RegisterViz & proc) == 1
-
-    assert len(models.Normalize()) == comb_indicator
 
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
@@ -338,8 +326,6 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
 
     data = storage.read_array(str(testdata_big / subdir))
 
-    models.TiffStack().populate()
-
     acq_rounds = models.Acquisition.AcquisitionRound() & spec_acq
     for acq_round in acq_rounds.fetch('KEY'):
         rnd = acq_round['acquisition_round']
@@ -354,6 +340,11 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
                                         fov_len=1)
         md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': metadata}
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
+
+        qa_round = {**acq_round, 'raw_data_qa_round_begin_ts': datetime.now()}
+        models.RawDataQaRound.insert1(qa_round, allow_direct_insert=True)
+        qa_round_fov = {**acq_round, 'raw_data_qa_round_fov_num': -1, 'raw_data_qa_round_fov': ''}
+        models.RawDataQaRound.Fov.insert1(qa_round_fov, allow_direct_insert=True)
 
         tiff_path = tmp_path / 'tiff_stack' / f'rnd{rnd}'
         tiff_stack_round_key = {

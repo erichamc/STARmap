@@ -60,10 +60,8 @@ def test_qa_stack_preprocess(models, testdata_big):
     assert num == 7
     assert arr.shape == (2, 512, 512)
 
-    models.TiffStack().populate()
     models.TiffStackRound().populate()
 
-    models.Preprocess().populate()
     models.PreprocessRound().populate()
 
 
@@ -103,13 +101,10 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
-    models.TiffStack().populate()
     models.TiffStackRound().populate()
 
-    models.Preprocess().populate()
     models.PreprocessRound().populate()
 
-    models.Stitch().populate()
     models.StitchRound().populate()
 
     stitch_solutions_path = (models.StitchRound & params).fetch1('stitch_round_solutions_path')
@@ -171,10 +166,8 @@ def test_pipeline_deconvolve(models, testdata_big):
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
-    models.TiffStack().populate()
     models.TiffStackRound().populate()
 
-    models.Preprocess().populate()
     with dask.config.set(scheduler='synchronous'):
         models.PreprocessRound().populate()
 
