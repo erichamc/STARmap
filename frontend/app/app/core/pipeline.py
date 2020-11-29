@@ -56,13 +56,13 @@ config_dct = collections.OrderedDict({
         'form': forms.StitchForm,
         'params_model': models.StitchParams
     },
-    'register_calc_stain': {
-        'form': forms.RegisterCalcStainForm,
-        'params_model': models.RegisterCalcStainParams
+    'register_stain': {
+        'form': forms.RegisterStainForm,
+        'params_model': models.RegisterStainParams
     },
-    'register_calc_comb': {
-        'form': forms.RegisterCalcCombForm,
-        'params_model': models.RegisterCalcCombParams
+    'register_comb': {
+        'form': forms.RegisterCombForm,
+        'params_model': models.RegisterCombParams
     },
     'register_full': {
         'form': forms.RegisterFullForm,

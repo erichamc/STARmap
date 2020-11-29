@@ -462,20 +462,31 @@ def get_schema_and_models_from_args(prefix, dirs):
             stitch_done_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> StitchDone
+                -> StitchRound
+                """
+
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                stitch_paths = (Pipeline.StitchRound & key).fetch('stitch_round_path', order_by='acquisition_round')
+                stitch_paths, stitch_rnds = (Pipeline.StitchRound & key).fetch('stitch_round_path',
+                                                                               'acquisition_round',
+                                                                               order_by='acquisition_round')
                 num_stitch = len(stitch_paths)
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
                 if num_stitch != num_acq:
                     logger.info('Stitch still in process for %s - acquired: %d, stitched: %d', key, num_acq, num_stitch)
                     return
 
+                primary_key = key.copy()
                 key['stitch_limits'] = storage.stitch_limits(stitch_paths)
                 self.insert1(key)
+
+                self.Round.insert([{**primary_key, 'acquisition_round': rnd} for rnd in stitch_rnds])
 
         @schema
         class StitchViz(dj.Computed):
@@ -502,24 +513,24 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class RegisterCalcStainParams(dj.Manual):
+        class RegisterStainParams(dj.Manual):
             definition = """
-            register_calc_stain_params_name: varchar(30)
+            register_stain_params_name: varchar(30)
             ---
-            register_calc_stain_round_base: int
-            register_calc_stain_base: varchar(200)
-            register_calc_stain_upsample_factor: int
+            register_stain_round_base: int
+            register_stain_base: varchar(200)
+            register_stain_upsample_factor: int
             """
 
         @schema
-        class RegisterCalcStainRound(dj.Computed, PathTableMixin):
+        class RegisterStainRound(dj.Computed, PathTableMixin):
             definition = """
             -> StitchRound
-            -> RegisterCalcStainParams
+            -> RegisterStainParams
             ---
-            register_calc_stain_round_begin_ts: timestamp
-            register_calc_stain_round: longblob
-            register_calc_stain_round_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_stain_round_begin_ts: timestamp
+            register_stain_round: longblob
+            register_stain_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -527,12 +538,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_calc_stain_round_begin_ts'] = datetime.now()
+                key['register_stain_round_begin_ts'] = datetime.now()
 
-                params = (Pipeline.RegisterCalcStainParams & key).fetch1()
-                round_base = params['register_calc_stain_round_base']
-                stain_base = params['register_calc_stain_base']
-                upsample_factor = params['register_calc_stain_upsample_factor']
+                params = (Pipeline.RegisterStainParams & key).fetch1()
+                round_base = params['register_stain_round_base']
+                stain_base = params['register_stain_base']
+                upsample_factor = params['register_stain_upsample_factor']
 
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
@@ -562,22 +573,28 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 shifts, = dask.compute(shifts)
 
-                key['register_calc_stain_round'] = shifts.to_dict()
+                key['register_stain_round'] = shifts.to_dict()
 
                 self.insert1(key)
 
         @schema
-        class RegisterCalcStainDone(dj.Computed):
+        class RegisterStainDone(dj.Computed):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
             -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
-            -> RegisterCalcStainParams
+            -> RegisterStainParams
             ---
-            register_calc_stain_done_ts = CURRENT_TIMESTAMP : timestamp
+            register_stain_done_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            class Round(dj.Part):
+                definition = """
+                -> RegisterStainDone
+                -> RegisterStainRound
+                """
 
             @property
             def key_source(self):
@@ -585,31 +602,33 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                num_reg = len(Pipeline.RegisterCalcStainRound & key)
+                reg_rnds = (Pipeline.RegisterStainRound & key).fetch('acquisition_round')
+                num_reg = len(reg_rnds)
                 if num_acq != num_reg:
                     logger.info('Stain registration still in process for %s - acquired: %d, stitched: %d', key, num_acq,
                                 num_reg)
                     return
                 self.insert1(key)
+                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in reg_rnds])
 
         @schema
-        class RegisterCalcCombParams(dj.Manual):
+        class RegisterCombParams(dj.Manual):
             definition = """
-            register_calc_comb_params_name: varchar(30)
+            register_comb_params_name: varchar(30)
             ---
-            register_calc_comb_channel_base = NULL : int
-            register_calc_comb_upsample_factor = NULL : int
+            register_comb_channel_base = NULL : int
+            register_comb_upsample_factor = NULL : int
             """
 
         @schema
-        class RegisterCalcComb(dj.Computed, PathTableMixin):
+        class RegisterComb(dj.Computed, PathTableMixin):
             definition = """
             -> StitchDone
-            -> RegisterCalcCombParams
+            -> RegisterCombParams
             ---
-            register_calc_comb_begin_ts: timestamp
-            register_calc_comb = NULL : longblob
-            register_calc_comb_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_comb_begin_ts: timestamp
+            register_comb = NULL : longblob
+            register_comb_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -618,15 +637,15 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_calc_comb_begin_ts'] = datetime.now()
+                key['register_comb_begin_ts'] = datetime.now()
                 query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
 
-                if paths is not None and len(paths):
-                    params = (Pipeline.RegisterCalcCombParams & key).fetch1()
-                    channel_base = params['register_calc_comb_channel_base']
-                    upsample_factor = params['register_calc_comb_upsample_factor']
+                if len(paths):
+                    params = (Pipeline.RegisterCombParams & key).fetch1()
+                    channel_base = params['register_comb_channel_base']
+                    upsample_factor = params['register_comb_upsample_factor']
 
                     z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                     stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
@@ -639,7 +658,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                 chn_base=channel_base,
                                                                 upsample_factor=upsample_factor)
                     shifts, = dask.compute(shifts)
-                    key['register_calc_comb'] = shifts.to_dict()
+                    key['register_comb'] = shifts.to_dict()
 
                 self.insert1(key)
 
@@ -655,8 +674,8 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterFullRound(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterCalcStainRound
-            -> RegisterCalcComb
+            -> RegisterStainRound
+            -> RegisterComb
             -> RegisterFullParams
             ---
             register_full_round_begin_ts: timestamp
@@ -666,7 +685,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                # TODO: only restrict to CalcComb if round kind is combinatorial.
+                # TODO: only restrict to RegisterComb if round kind is combinatorial.
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
@@ -681,12 +700,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 kind = (Pipeline.Acquisition.AcquisitionRound & key).fetch1('acquisition_round_kind')
 
                 # Get the stain-based shift for the stain channels
-                shifts = (Pipeline.RegisterCalcStainRound & key).fetch1('register_calc_stain_round')
+                shifts = (Pipeline.RegisterStainRound & key).fetch1('register_stain_round')
                 shifts = xr.DataArray.from_dict(shifts)
                 shifts = shifts.sel(shift=range(3))
 
                 if kind == 'combinatorial':
-                    shifts_comb = (Pipeline.RegisterCalcComb & key).fetch1('register_calc_comb')
+                    shifts_comb = (Pipeline.RegisterComb & key).fetch1('register_comb')
                     shifts_comb = xr.DataArray.from_dict(shifts_comb)
                     # Select current round and kind=2 (full shift)
                     shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2, shift=range(3))
@@ -694,11 +713,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                     # Get the stain-base shift for the first combinatorial round.
                     key_comb_base = key.copy()
                     del key_comb_base['acquisition_round']
-                    query_comb_base = (Pipeline.RegisterCalcStainRound * Pipeline.Acquisition.AcquisitionRound)
+                    query_comb_base = (Pipeline.RegisterStainRound * Pipeline.Acquisition.AcquisitionRound)
                     query_comb_base = query_comb_base & key_comb_base & {'acquisition_round_kind': 'combinatorial'}
 
-                    shifts_comb_base_all = query_comb_base.fetch('register_calc_stain_round',
-                                                                 order_by='acquisition_round')
+                    shifts_comb_base_all = query_comb_base.fetch('register_stain_round', order_by='acquisition_round')
                     shifts_comb_base = xr.DataArray.from_dict(shifts_comb_base_all[0])
                     shifts_comb_base = shifts_comb_base.sel(shift=range(3))
 
@@ -798,26 +816,34 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
-            -> RegisterCalcStainParams
-            -> RegisterCalcCombParams
+            -> RegisterStainParams
+            -> RegisterCombParams
             -> RegisterFullParams
             -> RegisterShiftParams
             ---
             register_done_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> RegisterDone
+                -> RegisterShiftRound
+                """
+
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                num_reg = len(Pipeline.RegisterShiftRound & key)
+                reg_rnds = (Pipeline.RegisterShiftRound & key).fetch('acquisition_round')
+                num_reg = len(reg_rnds)
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
                 if num_reg != num_acq:
                     logger.info('Registration still in progress -- acquired: %d, registered: %d, key=%s', num_acq,
                                 num_reg, key)
                     return
                 self.insert1(key)
+                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in reg_rnds])
 
         @schema
         class RegisterViz(dj.Computed):
@@ -897,14 +923,20 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
-            -> RegisterCalcStainParams
-            -> RegisterCalcCombParams
+            -> RegisterStainParams
+            -> RegisterCombParams
             -> RegisterFullParams
             -> RegisterShiftParams
             -> NormalizeParams
             ---
             normalize_done_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            class Round(dj.Part):
+                definition = """
+                -> NormalizeDone
+                -> NormalizeRound
+                """
 
             @property
             def key_source(self):
@@ -913,12 +945,14 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 is_comb = {'acquisition_round_kind': 'combinatorial'}
                 num_comb = len(Pipeline.Acquisition.AcquisitionRound & key & is_comb)
-                num_norm = len(Pipeline.NormalizeRound & key)
-                if num_comb == num_norm:
-                    self.insert1(key)
-                else:
+                norm_rnds = (Pipeline.NormalizeRound & key).fetch('acquisition_round')
+                num_norm = len(norm_rnds)
+                if num_comb != num_norm:
                     logger.info('Normalization still in progress -- acquired: %d, normalized: %d, key=%s', num_comb,
                                 num_norm, key)
+                    return
+                self.insert1(key)
+                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in norm_rnds])
 
         @schema
         class NormalizeViz(dj.Computed):
@@ -1380,8 +1414,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] TiffStackParams
             -> [nullable] PreprocessParams
             -> [nullable] StitchParams
-            -> [nullable] RegisterCalcStainParams
-            -> [nullable] RegisterCalcCombParams
+            -> [nullable] RegisterStainParams
+            -> [nullable] RegisterCombParams
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
             -> [nullable] NormalizeParams

@@ -42,13 +42,13 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     setup_common_spec(models, params['dna_rnd'])
 
     models.PreprocessParams.insert1(dict(preprocess_params_name='preprocess', preprocess_bg_subtract=100))
-    models.RegisterCalcCombParams.insert1(dict(register_calc_comb_params_name='reg-comb'))
+    models.RegisterCombParams.insert1(dict(register_comb_params_name='reg-comb'))
 
     spec_pipeline = dict(tiff_stack_params_name='tiff',
                          preprocess_params_name='preprocess',
                          stitch_params_name='stitch',
-                         register_calc_stain_params_name='reg-stain',
-                         register_calc_comb_params_name='reg-comb',
+                         register_stain_params_name='reg-stain',
+                         register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
                          nucleus_segment_params_name='nuc-seg',
@@ -90,10 +90,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
              preprocess_depth_psf_multiplier=1,
              preprocess_deconv_iters=15,
              preprocess_bg_subtract=100))
-    models.RegisterCalcCombParams.insert1(
-        dict(register_calc_comb_params_name='reg-comb',
-             register_calc_comb_channel_base=1,
-             register_calc_comb_upsample_factor=2))
+    models.RegisterCombParams.insert1(
+        dict(register_comb_params_name='reg-comb', register_comb_channel_base=1, register_comb_upsample_factor=2))
     models.NormalizeParams.insert1(dict(normalize_params_name='norm', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='featurize',
@@ -107,8 +105,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     spec_pipeline = dict(tiff_stack_params_name='tiff',
                          preprocess_params_name='preprocess',
                          stitch_params_name='stitch',
-                         register_calc_stain_params_name='reg-stain',
-                         register_calc_comb_params_name='reg-comb',
+                         register_stain_params_name='reg-stain',
+                         register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
                          normalize_params_name='norm',
@@ -125,11 +123,11 @@ def setup_common_spec(models, dna_rnd):
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='tiff'))
     models.StitchParams.insert1(
         dict(stitch_params_name='stitch', algorithm='adjacent', layout=[[[0]]], chunks=(128, 512, 512)))
-    models.RegisterCalcStainParams.insert1(
-        dict(register_calc_stain_params_name='reg-stain',
-             register_calc_stain_round_base=0,
-             register_calc_stain_base='DAPI',
-             register_calc_stain_upsample_factor=2))
+    models.RegisterStainParams.insert1(
+        dict(register_stain_params_name='reg-stain',
+             register_stain_round_base=0,
+             register_stain_base='DAPI',
+             register_stain_upsample_factor=2))
     models.RegisterFullParams.insert1(dict(register_full_params_name='reg-full', register_full_smoothing_factor=None))
     models.RegisterShiftParams.insert1(
         dict(register_shift_params_name='reg-shift',
@@ -211,18 +209,21 @@ def run_pipeline_test(models,
     assert len(models.StitchRoundViz()) == num_rounds
 
     assert len(models.StitchDone()) == 1
+    assert len(models.StitchDone.Round()) == num_rounds
 
     assert len(models.StitchViz()) == 1
 
-    assert len(models.RegisterCalcStainRound()) == num_rounds
+    assert len(models.RegisterStainRound()) == num_rounds
     for rnd in range(num_rounds):
-        query = (models.RegisterCalcStainRound & proc & {'acquisition_round': rnd})
-        shifts = query.fetch1('register_calc_stain_round')
+        query = (models.RegisterStainRound & proc & {'acquisition_round': rnd})
+        shifts = query.fetch1('register_stain_round')
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (5, 1, 1, 1, 5)
+    assert len(models.RegisterStainDone()) == 1
+    assert len(models.RegisterStainDone.Round()) == num_rounds
 
-    assert len(models.RegisterCalcComb()) == 1
-    shifts = (models.RegisterCalcComb & proc).fetch1('register_calc_comb')
+    assert len(models.RegisterComb()) == 1
+    shifts = (models.RegisterComb & proc).fetch1('register_comb')
     if comb_indicator:
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
@@ -245,6 +246,7 @@ def run_pipeline_test(models,
     assert len(models.RegisterShiftRoundViz()) == num_rounds
 
     assert len(models.RegisterDone & proc) == 1
+    assert len(models.RegisterDone.Round & proc) == num_rounds
 
     assert len(models.RegisterViz & proc) == 1
 
@@ -254,11 +256,11 @@ def run_pipeline_test(models,
         assert_all_shapes(query, 'normalize_round', rnd, num_comb_channels, shape_zyx)
         assert_all_stats(query, 'normalize_round', rnd, num_comb_channels)
 
-    assert len(models.NormalizeDone()) == comb_indicator
-
-    assert len(models.Featurize()) == comb_indicator
-
     if comb_indicator:
+        assert len(models.NormalizeDone()) == 1
+        assert len(models.NormalizeDone.Round()) == num_comb_rounds
+        assert len(models.Featurize()) == 1
+
         path = (models.Featurize & proc).fetch1('featurize_coords_path')
         frame = storage.read_df(path).compute()
         assert frame.shape == (num_features, 9)

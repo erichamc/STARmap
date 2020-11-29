@@ -30,26 +30,25 @@ class PreprocessForm(FlaskForm):
     bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution', validators=[DataRequired()])
 
 
-class RegisterCalcStainForm(FlaskForm):
+class RegisterStainForm(FlaskForm):
     """Form used for stain rounds alignment."""
-    register_calc_stain_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    register_calc_stain_round_base = IntegerField('Base round for registration', validators=[NumberRange(0)])
-    register_calc_stain_base = StringField('Stain to use for registration', validators=[DataRequired()])
-    register_calc_stain_upsample_factor = IntegerField('Factor to upsample',
-                                                       description='Images will be registered to 1/N pixels',
-                                                       validators=[DataRequired()],
-                                                       default=1)
+    register_stain_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_stain_round_base = IntegerField('Base round for registration', validators=[NumberRange(0)])
+    register_stain_base = StringField('Stain to use for registration', validators=[DataRequired()])
+    register_stain_upsample_factor = IntegerField('Factor to upsample',
+                                                  description='Images will be registered to 1/N pixels',
+                                                  validators=[DataRequired()],
+                                                  default=1)
 
 
-class RegisterCalcCombForm(FlaskForm):
+class RegisterCombForm(FlaskForm):
     """Form used for combinatorial rounds alignment."""
-    register_calc_comb_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    register_comb_channregister_calc_comb_channel_baseel_base = IntegerField('Base channel for registration',
-                                                                             validators=[NumberRange(0)])
-    register_calc_comb_upsample_factor = IntegerField('Factor to upsample',
-                                                      description='Images will be registered to 1/N pixels',
-                                                      validators=[DataRequired()],
-                                                      default=1)
+    register_comb_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    register_comb_channel_base = IntegerField('Base channel for registration', validators=[NumberRange(0)])
+    register_comb_upsample_factor = IntegerField('Factor to upsample',
+                                                 description='Images will be registered to 1/N pixels',
+                                                 validators=[DataRequired()],
+                                                 default=1)
 
 
 class RegisterFullForm(FlaskForm):
@@ -138,7 +137,7 @@ class NucleusSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
-   filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
+    filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
                               validators=[Optional(), TupleSize(3)],
                               description='Comma-separated list of length 3: z, y, x')
 

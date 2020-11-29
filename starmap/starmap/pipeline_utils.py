@@ -114,8 +114,8 @@ def key2text(key):
     ordered_names = [
         'acquisition_name',
         'stitch_params_name',
-        'register_calc_stain_params_name',
-        'register_calc_comb_params_name',
+        'register_stain_params_name',
+        'register_comb_params_name',
         'register_full_params_name',
         'normalize_params_name',
     ]

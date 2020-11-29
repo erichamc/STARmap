@@ -20,11 +20,11 @@ def run(models, reserve_jobs=False):
     models.StitchViz().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler='synchronous'):
-        models.RegisterCalcStainRound().populate(reserve_jobs=reserve_jobs)
-    models.RegisterCalcStainDone().populate(reserve_jobs=reserve_jobs)
+        models.RegisterStainRound().populate(reserve_jobs=reserve_jobs)
+    models.RegisterStainDone().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler='synchronous'):
-        models.RegisterCalcComb().populate(reserve_jobs=reserve_jobs)
+        models.RegisterComb().populate(reserve_jobs=reserve_jobs)
 
     models.RegisterFullRound().populate(reserve_jobs=reserve_jobs)
 
