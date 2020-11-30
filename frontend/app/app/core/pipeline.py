@@ -515,10 +515,10 @@ def stitch_viz(key):
 @register_breadcrumb(pipeline_bp, '.raw_data_qa', 'Raw Data QA')
 def raw_data_qa(key):
     key = decode(key)
-    rnds, fovs, dcts = (models.RawDataQa.Fov & key).fetch('acquisition_round',
-                                                          'raw_data_qa_round_fov_num',
-                                                          'raw_data_qa_round_fov',
-                                                          order_by='acquisition_round')
+    rnds, fovs, dcts = (models.RawDataQaRound.Fov & key).fetch('acquisition_round',
+                                                               'raw_data_qa_round_fov_num',
+                                                               'raw_data_qa_round_fov',
+                                                               order_by='acquisition_round')
 
     script, div = None, None
     x_range, y_range = None, None
@@ -526,70 +526,37 @@ def raw_data_qa(key):
     plots = []
     for rnd, fov, dct in zip(rnds, fovs, dcts):
         arr = xr.DataArray.from_dict(dct).compute()
-        data = make_composite(arr)
-        data = np.flipud(data)
 
-        plot = plotting.figure(title=f'FOV {fov} Round {rnd}',
-                               tooltips=[('x', '$x{int}'), ('y', '$y{int}'), ('value', '@image{0.1}')],
-                               active_scroll='wheel_zoom',
-                               match_aspect=True,
-                               x_range=x_range,
-                               y_range=y_range,
-                               x_axis_label='x',
-                               y_axis_label='y')
+        plots_chn = []
+        for arr_chn in arr:
+            data = np.flipud(arr_chn.data)
 
-        plot.x_range.range_padding = 0
-        plot.y_range.range_padding = 0
+            chn = arr_chn['channel'].item()
+            plot = plotting.figure(title=f'FOV {fov} Round {rnd} Channel {chn}',
+                                   tooltips=[('x', '$x{int}'), ('y', '$y{int}'), ('value', '@image{0.1}')],
+                                   active_scroll='wheel_zoom',
+                                   match_aspect=True,
+                                   plot_height=500,
+                                   plot_width=500,
+                                   x_range=x_range,
+                                   y_range=y_range,
+                                   x_axis_label='x',
+                                   y_axis_label='y')
 
-        plot.image_rgba(image=[data], y=0, x=0, dh=data.shape[0], dw=data.shape[1])
-        plot.grid.grid_line_width = 0
+            plot.x_range.range_padding = 0
+            plot.y_range.range_padding = 0
 
-        x_range, y_range = plot.x_range, plot.y_range
-        plots.append(plot)
+            plot.image(image=[data], y=0, x=0, dh=data.shape[0], dw=data.shape[1])
+            plot.grid.grid_line_width = 0
+
+            x_range, y_range = plot.x_range, plot.y_range
+            plots_chn.append(plot)
+        plots.append(plots_chn)
 
     plots = layouts.gridplot(plots)
     script, div = embed.components(plots)
 
     return render_template('raw_data_qa.html', key=key, script=script, div=div)
-
-
-def make_composite(arr):
-    assert arr.ndim == 3
-    assert arr.dims == ['channel', 'y', 'x']
-    assert arr.sizes['channel'] < 8
-
-    rgb_list = [
-        (1, 0, 0),
-        (0, 1, 0),
-        (0, 0, 1),
-        (1, 1, 1),
-        (1, 0, 1),
-        (1, 1, 0),
-        (0, 1, 1),
-    ]
-
-    # Rescale each channel independently and then project to that channel's rgb color.
-    img = []
-    for data_chn, rgb in zip(arr.data, rgb_list):
-        lower, upper = np.quantile(data_chn, [0.9, 0.99])
-        data_chn = exposure.rescale_intensity(data_chn, in_range=(lower, upper), out_range=(0, 1))
-        data_chn = np.stack([data_chn * c for c in rgb], axis=2)
-        img.append(data_chn)
-    img = np.mean(img, axis=0)
-
-    # Convert to RGBA as a 2-d array of uint32.
-    shape = img.shape[:2]
-    shape_rgba = shape + (4, )
-    img_rgba = np.empty(shape, dtype=np.uint32)
-
-    # View that can be sliced for each color channel and the alpha channel.
-    view = img_rgba.view(dtype=np.uint8).reshape(shape_rgba)
-    for color in range(3):
-        lower, upper = img.min(), img.max()
-        view[..., color] = exposure.rescale_intensity(img[..., color], in_range=(lower, upper), out_range=(0, 255))
-    view[..., 3] = 255  # alpha channel
-
-    return img_rgba
 
 
 @pipeline_bp.route('/register_qa/<string:key>', methods=['GET'])
