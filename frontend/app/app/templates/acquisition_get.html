@@ -61,17 +61,18 @@
                     </td>
                     {% for name, value in (proc.items() | list)[1:] %}
 
-                    {% if name == 'specification_params_name' %}
                     <td>
+                        {% if name == 'specification_params_name' %}
                         <a href="{{ url_for('pipeline.specification_get', specification_params_name=value) }}">
                             {{ value }}
                         </a>
-                    </td>
-                    {% else %}
-                    <td>
+                        {% elif value is not none %}
+
                         <a href="{{ url_for('pipeline.params_get', params_type=name.replace('_params_name',''), name=value) }}">
                             {{ value }}
                         </a>
+                        {% else %}
+                        None
                     </td>
                     {% endif %}
 

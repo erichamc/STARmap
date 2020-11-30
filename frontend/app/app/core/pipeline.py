@@ -18,7 +18,6 @@ from bokeh import plotting
 from flask import abort, Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
-from skimage import exposure
 from wtforms import SelectField
 import xarray as xr
 
@@ -288,7 +287,7 @@ def acquisition_get(acquisition_name):
     acq = (models.Acquisition & restrict).fetch(as_dict=True)
     if acq:
         acq_info['acquisition'] = acq[0]
-        acq_info['prefixes'] = (models.Acquisition * models.AcquisitionRoundPrefix).fetch(as_dict=True)
+        acq_info['prefixes'] = (models.Acquisition * models.AcquisitionRoundPrefix & restrict).fetch(as_dict=True)
         query = models.Acquisition * models.Acquisition.AcquisitionRound * models.Acquisition.AcquisitionChannel
         acq_info['channels'] = (query & restrict).fetch(as_dict=True)
 
