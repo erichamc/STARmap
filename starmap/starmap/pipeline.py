@@ -489,9 +489,44 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.Round.insert([{**primary_key, 'acquisition_round': rnd} for rnd in stitch_rnds])
 
         @schema
+        class StitchConvertDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
+            definition = """
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            ---
+            stitch_convert_done_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            class Round(dj.Part):
+                definition = """
+                -> StitchConvertDone
+                -> StitchRoundConvert
+                """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                stitch_rnds = (Pipeline.StitchRoundConvert & key).fetch('acquisition_round',
+                                                                        order_by='acquisition_round')
+                num_stitch = len(stitch_rnds)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                if num_stitch != num_acq:
+                    logger.info('Stitch convert still in process for %s - acquired: %d, stitched: %d', key, num_acq,
+                                num_stitch)
+                    return
+
+                self.insert1(key)
+                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in stitch_rnds])
+
+        @schema
         class StitchViz(dj.Computed):
             definition = """
-            -> StitchDone
+            -> StitchConvertDone
             ---
             stitch_viz_payload: longblob
             stitch_viz_z_payload: longblob
@@ -499,13 +534,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                num_stitch_viz = len(Pipeline.StitchRoundConvert & key)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_stitch_viz != num_acq:
-                    logger.info('Stitch viz still in process for %s - acquired: %d, stitched: %d', key, num_acq,
-                                num_stitch_viz)
-                    return
-
                 from starmap import pipeline_utils
                 viz = pipeline_utils.MultiRoundViz(Pipeline.StitchRoundConvert, 'stitch_round_convert_viz')
                 key['stitch_viz_payload'] = viz.full_viz(key, kind='3d')
@@ -525,7 +553,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterStainRound(dj.Computed, PathTableMixin):
             definition = """
-            -> StitchRound
+            -> StitchDone.Round
             -> RegisterStainParams
             ---
             register_stain_round_begin_ts: timestamp
@@ -545,6 +573,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 stain_base = params['register_stain_base']
                 upsample_factor = params['register_stain_upsample_factor']
 
+                rnd_base_key = {**key, 'acquisition_round': round_base}
+                if len(Pipeline.StitchRound & rnd_base_key) == 0:
+                    rnd = key['acquisition_round']
+                    logger.info('Cannot register round %d until base rnd %d is done', rnd, round_base)
+                    return
+
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
 
@@ -559,19 +593,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_stitch_full = read_array(key)
                 data_stitch = sel(data_stitch_full)
 
-                rnd_base_key = {**key, 'acquisition_round': round_base}
                 data_base = sel(read_array(rnd_base_key))
 
                 from starmap import registration_lib
                 # TODO: Add attributes here
                 shifts = registration_lib.calculate_shifts(data_base, data_stitch, upsample_factor)
 
+                shifts, = dask.compute(shifts)
+
                 # Same shift for all channels.
                 num_channels = len(data_stitch_full['channel'])
                 shifts = xr.concat([shifts for _ in range(num_channels)], dim='channel')
-                shifts['channel'] = range(num_channels)
-
-                shifts, = dask.compute(shifts)
+                shifts['channel'] = data_stitch_full['channel']
 
                 key['register_stain_round'] = shifts.to_dict()
 
@@ -707,8 +740,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 if kind == 'combinatorial':
                     shifts_comb = (Pipeline.RegisterComb & key).fetch1('register_comb')
                     shifts_comb = xr.DataArray.from_dict(shifts_comb)
-                    # Select current round and kind=2 (full shift)
-                    shifts_comb = shifts_comb.sel(round=key['acquisition_round'], kind=2, shift=range(3))
+                    # Select current round and shift_kind=2 (full shift)
+                    shifts_comb = shifts_comb.sel(round=key['acquisition_round'], shift_kind=2, shift=range(3))
 
                     # Get the stain-base shift for the first combinatorial round.
                     key_comb_base = key.copy()
@@ -724,7 +757,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
 
                     # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
-                    shifts = shifts.drop('kind')
+                    shifts = shifts.drop('shift_kind')
 
                 smoothing_chunks = {'channel': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)

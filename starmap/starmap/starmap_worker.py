@@ -15,10 +15,6 @@ logger = logging.getLogger(__name__)
 def main(cluster):
     models = pipeline.get_models()
 
-    # models.Normalize: Cluster.LOCAL,
-    # models.NormalizeRound: Cluster.CPU_8_180,
-    # models.NormalizeDone: Cluster.LOCAL,
-
     # The following evaluate to restrictions for the StitchRound table.  Depending
     # on which algorithm is used, a different dask cluster is used.
     adjacent = lambda: models.StitchParams() & {'algorithm': 'adjacent'}
@@ -36,6 +32,7 @@ def main(cluster):
         },
         models.StitchRoundConvert: Cluster.IO,
         models.StitchRoundViz: Cluster.LOCAL,
+        models.StitchConvertDone: Cluster.LOCAL,
         models.StitchDone: Cluster.LOCAL,
         models.StitchViz: Cluster.LOCAL,
         models.RegisterStainRound: Cluster.GPU_20,

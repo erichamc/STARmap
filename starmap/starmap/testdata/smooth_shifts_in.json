@@ -12,7 +12,7 @@
                 "channel"
             ]
         },
-        "kind": {
+        "shift_kind": {
             "attrs": {},
             "data": [
                 0,
@@ -20,7 +20,7 @@
                 2
             ],
             "dims": [
-                "kind"
+                "shift_kind"
             ]
         },
         "round": {
@@ -2372,7 +2372,7 @@
         "z_chunk",
         "y_chunk",
         "x_chunk",
-        "kind",
+        "shift_kind",
         "shift"
     ],
     "name": null

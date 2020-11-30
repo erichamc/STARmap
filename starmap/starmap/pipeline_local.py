@@ -17,6 +17,7 @@ def run(models, reserve_jobs=False):
 
     models.StitchRoundConvert().populate(reserve_jobs=reserve_jobs)
     models.StitchRoundViz().populate(reserve_jobs=reserve_jobs)
+    models.StitchConvertDone().populate(reserve_jobs=reserve_jobs)
     models.StitchViz().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler='synchronous'):
