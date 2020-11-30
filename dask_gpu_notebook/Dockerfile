@@ -47,6 +47,8 @@ RUN apt-get update \
     fonts-liberation \
     run-one \
     emacs \
+    vim \
+    nano \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 RUN echo "en_US.UTF-8 UTF-8" > /etc/locale.gen && \
