@@ -4,8 +4,10 @@ import numpy as np
 import pandas as pd
 import pytest
 from skimage import draw
+import xarray as xr
 
 from starmap import convex_hull
+from starmap import utils
 
 
 @pytest.mark.smoke
@@ -66,6 +68,23 @@ def test_find_hulls_chunk_3d(do_dask):
         df_actual = convex_hull.find_hulls(segments, (3, 3, 3)).compute()
     else:
         df_actual = convex_hull.find_hulls_chunk(segments)
+
+    hull = np.array([[[3, 5, 5], [4, 5, 3], [4, 5, 7], [5, 4, 5], [5, 5, 2], [5, 5, 8], [5, 6, 5], [6, 5, 3], [6, 5, 7],
+                      [7, 5, 5]]])
+    df_expected = pd.DataFrame({'hull': [hull]}, index=pd.Index([2], name='hull_id'))
+
+    pd.testing.assert_frame_equal(df_actual, df_expected)
+
+
+@pytest.mark.smoke
+def test_find_hulls_chunk_arr():
+    segments = np.zeros((16, 16, 16), dtype=np.int64)
+    ellipsoid = draw.ellipsoid(2, 1, 3)
+    segments[2:9, 3:8, 1:10] = ellipsoid * 2
+
+    segments_arr = utils.wrap_xr(segments, [0], resolution=[1000, 1000, 1000])
+    segments_arr = segments_arr.chunk(8)
+    df_actual = convex_hull.find_hulls_arr(segments_arr, diameter_um=2, footprint_nm=1000, iterations=1).compute()
 
     hull = np.array([[[3, 5, 5], [4, 5, 3], [4, 5, 7], [5, 4, 5], [5, 5, 2], [5, 5, 8], [5, 6, 5], [6, 5, 3], [6, 5, 7],
                       [7, 5, 5]]])

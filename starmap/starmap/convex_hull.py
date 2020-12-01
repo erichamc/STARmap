@@ -11,6 +11,34 @@ from skimage import segmentation
 from starmap import utils
 
 
+def find_hulls_arr(segments, diameter_um, footprint_nm, iterations):
+    """Find the convex hulls of each labelled region in a segmentation image.
+
+    Analyze parallel chunks of segments.
+
+    Parameters
+    ----------
+    segments : n-d dask.Array
+        Integer image with labelled regions
+    diameter_um : float
+        Size
+    depth_extra : integer tuple of length segments.ndim
+        Additional pixels in each direction to include in each parallel chunk.
+
+    Returns
+    -------
+    hulls : dask.DataFrame
+        Dataframe index is the segmentation label.  Each convex hull is stored as a
+        array of n-d points in the `hull` column.
+    """
+    segments = segments.squeeze(['round', 'channel'])
+    resolution_zyx = np.array(segments.attrs['resolution'])
+    footprint = iterations * (footprint_nm / resolution_zyx).astype(int)
+    diameter = (1000 * diameter_um / resolution_zyx).astype(int)
+    depth = tuple(footprint + diameter)
+    return find_hulls(segments, depth)
+
+
 def find_hulls(segments, depth):
     """Find the convex hulls of each labelled region in a segmentation image.
 

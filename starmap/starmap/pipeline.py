@@ -1170,9 +1170,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = storage.read_array(path_reg)
 
                 from starmap import segmentation_cellpose
-                data = segmentation_cellpose.segment_cellpose(data_reg, stain_base, model_type, diameter_um, gpu,
-                                                              net_avg, tile, cellprob_threshold, augment,
-                                                              filter_sigma_nm)
+                data = segmentation_cellpose.segment_cellpose_arr(data_reg, stain_base, model_type, diameter_um, gpu,
+                                                                  net_avg, tile, cellprob_threshold, augment,
+                                                                  filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'nucleus_segment', key, layer_type='segmentation')
@@ -1238,9 +1238,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = storage.read_array(path_reg)
 
                 from starmap import segmentation_cellpose
-                data = segmentation_cellpose.segment_cellpose(data_reg, stain_base, model_type, diameter_um, gpu,
-                                                              net_avg, tile, cellprob_threshold, augment,
-                                                              filter_sigma_nm)
+                data = segmentation_cellpose.segment_cellpose_arr(data_reg, stain_base, model_type, diameter_um, gpu,
+                                                                  net_avg, tile, cellprob_threshold, augment,
+                                                                  filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'cell_segment', key, layer_type='segmentation')
@@ -1252,7 +1252,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             cell_expand_params_name: varchar(30)
             ---
-            footprint: blob
+            footprint_nm: int
             iterations: int
             """
 
@@ -1279,22 +1279,17 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['cell_expand_begin_ts'] = datetime.now()
-                from starmap import segmentation_dilation
-                segment_path = (Pipeline.CellSegment & key).fetch1('cell_segment_path')
 
                 params = (Pipeline.CellExpandParams & key).fetch1()
-                del params['cell_expand_params_name']
+                footprint_nm = params['footprint_nm']
+                iterations = params['iterations']
 
-                params['footprint'] = utils.ellipsoid(*params['footprint'])
-
+                segment_path = (Pipeline.CellSegment & key).fetch1('cell_segment_path')
                 data_seg = storage.read_array(segment_path)
-                data_seg = data_seg.squeeze(['round', 'channel'])
-                data = segmentation_dilation.segment_dilation(data_seg, **params)
-                data = data.expand_dims(['round', 'channel'])
 
-                # TODO: Find a way to expand encoding along with channel
-                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
-                    data.coords[coord] = ('channel', [data[coord].item()])
+                from starmap import segmentation_dilation
+                data = segmentation_dilation.segment_dilation_arr(data_seg, footprint_nm, iterations)
+                data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'cell_expand', key, layer_type='segmentation')
                 dask.compute(tasks)
@@ -1330,24 +1325,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['convex_hull_begin_ts'] = datetime.now()
                 from starmap import convex_hull
 
-                # The depth used in this step is the depth used in segmentation, plus a little
-                # extra from the cell expansion.
-                depth_seg = (Pipeline.CellSegmentParams & key).fetch1('depth')
-                fp_ex, iters_ex = (Pipeline.CellExpandParams & key).fetch1('footprint', 'iterations')
-                depth = tuple(iters_ex * f + d for f, d in zip(fp_ex, depth_seg))
+                diameter_um = (Pipeline.CellSegmentParams & key).fetch1('diameter_um')
+                footprint_nm, iterations = (Pipeline.CellExpandParams & key).fetch1('footprint_nm', 'iterations')
 
                 cell_expand_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
-                convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
-                key['convex_hull_path'] = convex_hull_path
-
                 cell_expand = storage.read_array(cell_expand_path)
-                cell_expand = cell_expand.squeeze(['round', 'channel'])
 
-                df_convex_hull = convex_hull.find_hulls(cell_expand, depth)
+                df_convex_hull = convex_hull.find_hulls_arr(cell_expand, diameter_um, footprint_nm, iterations)
 
                 # This is small data, O(30MB), so can be can be consolidated into a few partitions.
                 df_convex_hull = df_convex_hull.repartition(npartitions=1)
 
+                convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
+                key['convex_hull_path'] = convex_hull_path
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
                 dask.compute(tasks)
                 self.insert1(key)

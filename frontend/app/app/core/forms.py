@@ -163,9 +163,7 @@ class CellSegmentForm(FlaskForm):
 class CellExpandForm(FlaskForm):
     """Form for specifying parameters for cell body segmentation."""
     cell_expand_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    footprint = TupleField('Footprint for iterative expansion (ellipse radii)',
-                           validators=[TupleSize(3)],
-                           description='Comma-separated list of length 3: z, y, x')
+    footprint_nm = IntegerField('Footprint for iterative expansion (nanometers)', validators=[NumberRange(0)])
     iterations = IntegerField('Number of iterations', validators=[NumberRange(1)])
 
 

@@ -113,6 +113,8 @@ def segment_cellpose(data,
         segments : array of int64 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
+    data = da.asarray(data)
+
     boundary = 'reflect'
 
     depth_intermediate_trim = tuple(d // 2 for d in depth)

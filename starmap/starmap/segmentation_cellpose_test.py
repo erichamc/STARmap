@@ -11,6 +11,7 @@ import tifffile
 import xarray as xr
 
 from starmap import segmentation_cellpose
+from starmap import utils
 
 TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
@@ -23,30 +24,6 @@ def mxnet_autotune_off(monkeypatch, autouse=True):
 def read(fname):
     data = tifffile.imread(os.path.join(TESTDATA, fname))
     return da.from_array(data.squeeze())
-
-
-def wrap_xr(data, channels):
-
-    data = da.stack([data for _ in range(len(channels))])
-    data = data[None]
-
-    coords = {
-        'round': [0],
-        'channel': channels,
-        'z': range(data.shape[2]),
-        'y': range(data.shape[3]),
-        'x': range(data.shape[4]),
-    }
-    for coord in ['encoding', 'display', 'fluorophore', 'kind']:
-        coords[coord] = ('channel', [f'{coord}_{chn}' for chn in channels])
-
-    arr = xr.DataArray(data,
-                       dims=['round', 'channel', 'z', 'y', 'x'],
-                       coords=coords,
-                       attrs={'resolution': [300, 100, 100]},
-                       name='image')
-
-    return arr
 
 
 @pytest.mark.gpu
@@ -75,10 +52,10 @@ def test_segment_cellpose():
 def test_segment_cellpose_arr():
     """Tests segmentation on xarray DataArray, using the same underlying parameters as previous test."""
     image = read('segment_80x224x224_input.tiff')
-    image_arr = wrap_xr(image, [0, 1, 2, 3])
+    image_arr = utils.wrap_xr(image, [0, 1, 2, 3], resolution=[300, 100, 100])
 
     expected = read('segment_80x224x224_expected.tiff')
-    expected_arr = wrap_xr(expected, [2])
+    expected_arr = utils.wrap_xr(expected, [2], resolution=[300, 100, 100])
 
     actual_arr = segmentation_cellpose.segment_cellpose_arr(image_arr,
                                                             'encoding_2',
@@ -120,10 +97,10 @@ def test_segment_cellpose_smooth():
 def test_segment_cellpose_smooth_arr():
     """Tests smoothing prior to segmentation with xarray input, using the same underlying parameters as previous test."""
     image = read('segment_80x224x224_input.tiff')
-    image_arr = wrap_xr(image, [0, 1, 2, 3])
+    image_arr = utils.wrap_xr(image, [0, 1, 2, 3], resolution=[300, 100, 100])
 
     expected = read('segment_80x224x224_expected_smooth.tiff')
-    expected_arr = wrap_xr(expected, [2])
+    expected_arr = utils.wrap_xr(expected, [2], resolution=[300, 100, 100])
 
     actual_arr = segmentation_cellpose.segment_cellpose_arr(image_arr,
                                                             'encoding_2',
