@@ -6,7 +6,73 @@ import numpy as np
 import xarray as xr
 
 from starmap import random_utils
+from starmap import selection
 from starmap import segmentation_utils
+
+
+def segment_cellpose_arr(arr,
+                         stain_base,
+                         model_type,
+                         diameter_um,
+                         gpu,
+                         net_avg,
+                         tile,
+                         cellprob_threshold,
+                         augment,
+                         filter_sigma_nm=None):
+    """Use cellpose to segment nuclei in fluorescence data.
+
+    Parameters
+    ----------
+    data : array of shape (z, y, x)
+        Image used for detection of maxima and running watershed
+    model_type : str
+        "cyto" or "nuclei"
+    diameter_um : float
+        Approximate diameter (in microns) of a segmented region, i.e. cell width
+    gpu : bool
+        Whether to use a GPU to do the computation (will not give back the memory!)
+    net_avg: bool
+        Whether to average 4 underlying models (more accurate) or just use a single model (faster)
+    tile : bool
+        Whether to rotate the image and average all the scores together (more accurate, but slower)
+    cellprob_threshold : float
+        Pixels with prob above threshold kept for masks.
+    augment : bool
+        Whether to augment by flipping and rotating tiles
+    filter_sigma_nm : float
+        Optional smoothing filter (in nanometers) applied prior to segmentation.
+
+
+    Returns:
+        segments : array of int64 with same shape as input
+            Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
+    """
+    arr_base = selection.sel_coord(arr, 'encoding', stain_base).squeeze(['round', 'channel'])
+
+    resolution_zyx = np.array(arr.attrs['resolution'])
+    diameter = int(1000 * diameter_um / resolution_zyx[1])  # TODO: Handle anisotropy
+    depth = tuple((1000 * diameter_um / resolution_zyx).astype(int))
+
+    filter_sigma = None
+    if filter_sigma_nm is not None:
+        filter_sigma = tuple(filter_sigma_nm / np.array(resolution_zyx))
+
+    segments = segment_cellpose(arr_base.data, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment,
+                                depth, filter_sigma)
+
+    segments_arr = xr.DataArray(segments,
+                                dims=arr_base.dims,
+                                coords=arr_base.coords,
+                                name=arr_base.name,
+                                attrs=arr_base.attrs)
+
+    segments_arr = segments_arr.expand_dims(['round', 'channel'])
+    # TODO: Find a way to expand encoding along with channel
+    for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
+        segments_arr.coords[coord] = ('channel', [segments_arr[coord].item()])
+
+    return segments_arr
 
 
 def segment_cellpose(data,
@@ -18,8 +84,7 @@ def segment_cellpose(data,
                      cellprob_threshold,
                      augment,
                      depth,
-                     filter_sigma=None,
-                     **unused_kwargs):
+                     filter_sigma=None):
     """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
@@ -48,53 +113,33 @@ def segment_cellpose(data,
         segments : array of int64 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
+    boundary = 'reflect'
 
     depth_intermediate_trim = tuple(d // 2 for d in depth)
     depth_final_trim = tuple(d - d // 2 for d in depth)  # Same as depth_intermediate_trim except for odd depths
-    boundary = 'reflect'
-
-    data_arr = da.asarray(data)
 
     # The `segment_chunk` function does not automatically trim the chunks, which is what trim=False now expects,
     # so chunks parameter is used to inform `map_overlap` to expect chunks larger by 2*depth.
-    chunks = tuple(tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data_arr.chunks, depth))
+    chunks = tuple(tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth))
 
-    segments = data_arr.map_overlap(segment_chunk,
-                                    depth=depth,
-                                    boundary=boundary,
-                                    trim=False,
-                                    chunks=chunks,
-                                    dtype=np.int64,
-                                    model_type=model_type,
-                                    diameter=diameter,
-                                    gpu=gpu,
-                                    net_avg=net_avg,
-                                    tile=tile,
-                                    cellprob_threshold=cellprob_threshold,
-                                    augment=augment,
-                                    filter_sigma=filter_sigma,
-                                    orig_depth=depth)
+    segments = data.map_overlap(segment_chunk,
+                                depth=depth,
+                                boundary=boundary,
+                                trim=False,
+                                chunks=chunks,
+                                dtype=np.int64,
+                                model_type=model_type,
+                                diameter=diameter,
+                                gpu=gpu,
+                                net_avg=net_avg,
+                                tile=tile,
+                                cellprob_threshold=cellprob_threshold,
+                                augment=augment,
+                                filter_sigma=filter_sigma,
+                                orig_depth=depth)
 
     segments = da.overlap.trim_overlap(segments, depth_intermediate_trim, boundary=boundary)
-    segments = segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
-
-    if isinstance(data, xr.DataArray):
-        segments = xr.DataArray(segments, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
-        if 'processing' not in segments.attrs:
-            segments.attrs['processing'] = []
-        segments.attrs['processing'].append({
-            'name': 'segment',
-            'depth': depth,
-            'gpu': gpu,
-            'net_avg': net_avg,
-            'tile': tile,
-            'augment': augment,
-            'cellprob_threshold': cellprob_threshold,
-        })
-    if isinstance(data, np.ndarray):
-        segments = segments.compute()
-
-    return segments
+    return segmentation_utils.merge_segments(segments, depth_final_trim, boundary=boundary)
 
 
 def segment_chunk(chunk,
@@ -114,7 +159,7 @@ def segment_chunk(chunk,
     if sum(chunk.shape) == 0:
         return chunk
 
-    if filter_sigma:
+    if filter_sigma is not None:
         import cupy as cp
         from cupyimg.scipy import ndimage
         chunk_cp = cp.asarray(chunk)
@@ -146,9 +191,7 @@ def segment_chunk(chunk,
                                    tile=tile,
                                    cellprob_threshold=cellprob_threshold)
 
-    # Cellpose leaves a lot of garbage to be collected.  The original cellpose library did a lot of
-    # garbage collection within internal loops, which slowed things down a lot.  We use a version
-    # of cellpose with the internal gc removed, and we do the collection here.
+    # Cellpose leaves a lot of garbage to be collected.
     gc.collect()
 
     # The upper 32 bits of the 64-bit segmentation space is reserved for identifying which chunk the

@@ -1119,14 +1119,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             nucleus_round_base: int
             nucleus_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
-            diameter: float
-            depth: blob
+            diameter_um: float
             gpu = 1 : tinyint
             net_avg = 1 : tinyint
             tile = 1 : tinyint
             cellprob_threshold = 0 : float
             augment = 0 : tinyint
-            filter_sigma = NULL : blob
+            filter_sigma_nm = NULL : int
             """
 
         @schema
@@ -1153,25 +1152,28 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['nucleus_segment_begin_ts'] = datetime.now()
-                from starmap import segmentation_cellpose
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
                 round_base = params['nucleus_round_base']
                 stain_base = params['nucleus_stain_base']
-                del params['nucleus_segment_params_name']
-                del params['nucleus_round_base']
-                del params['nucleus_stain_base']
+                model_type = params['model_type']
+                diameter_um = params['diameter_um']
+                gpu = params['gpu']
+                net_avg = params['net_avg']
+                tile = params['tile']
+                cellprob_threshold = params['cellprob_threshold']
+                augment = params['augment']
+                filter_sigma_nm = params['filter_sigma_nm']
 
-                data_reg = read_register(key)
-                data_detect = data_reg.sel(round=round_base)
-                data_detect = selection.sel_coord(data_detect, 'encoding', stain_base).squeeze('channel')
+                query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': round_base})
+                path_reg = query.fetch1('register_shift_round_path')
+                data_reg = storage.read_array(path_reg)
 
-                data = segmentation_cellpose.segment_cellpose(data_detect, **params)
-                data = data.expand_dims(['round', 'channel'])
-
-                # TODO: Find a way to expand encoding along with channel
-                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
-                    data.coords[coord] = ('channel', [data[coord].item()])
+                from starmap import segmentation_cellpose
+                data = segmentation_cellpose.segment_cellpose(data_reg, stain_base, model_type, diameter_um, gpu,
+                                                              net_avg, tile, cellprob_threshold, augment,
+                                                              filter_sigma_nm)
+                data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'nucleus_segment', key, layer_type='segmentation')
                 dask.compute(tasks)
@@ -1185,14 +1187,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             cell_round_base: int
             cell_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
-            diameter: float
-            depth: blob
+            diameter_um: float
             gpu = 1 : tinyint
             net_avg = 1 : tinyint
             tile = 1 : tinyint
             cellprob_threshold = 0 : float
             augment = 0 : tinyint
-            filter_sigma = NULL : blob
+            filter_sigma_nm = NULL : int
             """
 
         @schema
@@ -1219,26 +1220,28 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['cell_segment_begin_ts'] = datetime.now()
-                from starmap import segmentation_cellpose
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
                 round_base = params['cell_round_base']
                 stain_base = params['cell_stain_base']
-                del params['cell_segment_params_name']
-                del params['cell_round_base']
-                del params['cell_stain_base']
+                model_type = params['model_type']
+                diameter_um = params['diameter_um']
+                gpu = params['gpu']
+                net_avg = params['net_avg']
+                tile = params['tile']
+                cellprob_threshold = params['cellprob_threshold']
+                augment = params['augment']
+                filter_sigma_nm = params['filter_sigma_nm']
 
                 query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': round_base})
-                register_path = query.fetch1('register_shift_round_path')
-                data_reg = storage.read_array(register_path).squeeze('round')
-                data_detect = selection.sel_coord(data_reg, 'encoding', stain_base).squeeze('channel')
+                path_reg = query.fetch1('register_shift_round_path')
+                data_reg = storage.read_array(path_reg)
 
-                data = segmentation_cellpose.segment_cellpose(data_detect, **params)
-                data = data.expand_dims(['round', 'channel'])
-
-                # TODO: Find a way to expand encoding along with channel
-                for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
-                    data.coords[coord] = ('channel', [data[coord].item()])
+                from starmap import segmentation_cellpose
+                data = segmentation_cellpose.segment_cellpose(data_reg, stain_base, model_type, diameter_um, gpu,
+                                                              net_avg, tile, cellprob_threshold, augment,
+                                                              filter_sigma_nm)
+                data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'cell_segment', key, layer_type='segmentation')
                 dask.compute(tasks)

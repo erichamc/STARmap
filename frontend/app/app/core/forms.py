@@ -124,12 +124,7 @@ class NucleusSegmentForm(FlaskForm):
                              choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nuclear')],
                              description='Cytoplasm is often good for nuclei',
                              default='cyto')
-    diameter = FloatField('Approximate diameter of nuclei (pixels)',
-                          validators=[DataRequired(), NumberRange(0)],
-                          default=50)
-    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
-                       validators=[TupleSize(3)],
-                       description='Comma-separated list of length 3: z, y, x')
+    diameter_um = FloatField('Approximate diameter of nuclei (microns)', validators=[NumberRange(0)], default=10)
     gpu = BooleanField('Use GPU', validators=[Optional()], default=True)
     net_avg = BooleanField('Average 4 independent models for final result', validators=[Optional()], default=True)
     augment = BooleanField('Augment training by rotating images', validators=[Optional()], default=True)
@@ -137,9 +132,9 @@ class NucleusSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
-    filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
-                              validators=[Optional(), TupleSize(3)],
-                              description='Comma-separated list of length 3: z, y, x')
+    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nanometers)',
+                                   validators=[Optional(), NumberRange(0)],
+                                   description='Leave empty for no pre-filtering')
 
 
 class CellSegmentForm(FlaskForm):
@@ -152,12 +147,7 @@ class CellSegmentForm(FlaskForm):
                              choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nuclear')],
                              description='Cytoplasm is often good for nuclei',
                              default='cyto')
-    diameter = FloatField('Approximate diameter of nuclei (pixels)',
-                          validators=[DataRequired(), NumberRange(0)],
-                          default=50)
-    depth = TupleField('# Neighboring Pixels to include in parallel chunking',
-                       validators=[TupleSize(3)],
-                       description='Comma-separated list of length 3: z, y, x')
+    diameter_um = FloatField('Approximate diameter of nuclei (microns)', validators=[NumberRange(0)], default=10)
     gpu = BooleanField('Use GPU', validators=[Optional()], default=True)
     net_avg = BooleanField('Average 4 independent models for final result', validators=[Optional()], default=True)
     augment = BooleanField('Augment training by rotating images', validators=[Optional()], default=True)
@@ -165,9 +155,9 @@ class CellSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
-    filter_sigma = TupleField('Gaussian filter size for pre-segmentation smoothing',
-                              validators=[Optional(), TupleSize(3)],
-                              description='Comma-separated list of length 3: z, y, x')
+    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nanometers)',
+                                   validators=[Optional(), NumberRange(0)],
+                                   description='Leave empty for no pre-filtering')
 
 
 class CellExpandForm(FlaskForm):
