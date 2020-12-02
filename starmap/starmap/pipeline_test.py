@@ -341,7 +341,7 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
         md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': metadata}
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
-        qa_round = {**acq_round, 'raw_data_qa_round_begin_ts': datetime.now()}
+        qa_round = {**acq_round, 'raw_data_qa_round_begin_ts': datetime.utcnow()}
         models.RawDataQaRound.insert1(qa_round, allow_direct_insert=True)
         qa_round_fov = {**acq_round, 'raw_data_qa_round_fov_num': -1, 'raw_data_qa_round_fov': ''}
         models.RawDataQaRound.Fov.insert1(qa_round_fov, allow_direct_insert=True)
@@ -350,7 +350,7 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
         tiff_stack_round_key = {
             **tiff_stack, 'acquisition_round': rnd,
             'tiff_stack_round_path': str(tiff_path),
-            'tiff_stack_round_begin_ts': datetime.now()
+            'tiff_stack_round_begin_ts': datetime.utcnow()
         }
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 

@@ -193,7 +193,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> AcquisitionRoundPrefix
             ---
             raw_data_qa_round_begin_ts: timestamp
-            raw_data_qa_round_ts = CURRENT_TIMESTAMP : timestamp
+            raw_data_qa_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Fov(dj.Part):
@@ -207,7 +207,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 primary_key = key.copy()
 
-                key['raw_data_qa_round_begin_ts'] = datetime.now()
+                key['raw_data_qa_round_begin_ts'] = datetime.utcnow()
                 self.insert1(key)
 
                 rnd = key['acquisition_round']
@@ -251,7 +251,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['tiff_stack_round_begin_ts'] = datetime.now()
+                key['tiff_stack_round_begin_ts'] = datetime.utcnow()
                 acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
 
                 arp = (Pipeline.AcquisitionRoundPrefix & key).fetch1()
@@ -298,7 +298,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['preprocess_round_begin_ts'] = datetime.now()
+                key['preprocess_round_begin_ts'] = datetime.utcnow()
 
                 from starmap import preprocess_tiff
 
@@ -359,7 +359,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['stitch_round_begin_ts'] = datetime.now()
+                key['stitch_round_begin_ts'] = datetime.utcnow()
                 from starmap import stitch_lib
 
                 rnd = key['acquisition_round']
@@ -417,7 +417,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                key['stitch_round_convert_begin_ts'] = datetime.now()
+                key['stitch_round_convert_begin_ts'] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
                 data = storage.read_array(path)
 
@@ -442,7 +442,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                key['stitch_round_viz_begin_ts'] = datetime.now()
+                key['stitch_round_viz_begin_ts'] = datetime.utcnow()
                 from starmap import pipeline_utils
                 viz = pipeline_utils.MultiRoundViz(Pipeline.StitchRoundConvert, 'stitch_round_convert_viz')
                 key['stitch_round_viz_payload'] = viz.round_viz(key, kind='3d')
@@ -459,7 +459,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchParams
             ---
             stitch_limits: blob
-            stitch_done_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Round(dj.Part):
@@ -497,7 +497,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> PreprocessParams
             -> StitchParams
             ---
-            stitch_convert_done_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_convert_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Round(dj.Part):
@@ -530,7 +530,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             stitch_viz_payload: longblob
             stitch_viz_z_payload: longblob
-            stitch_viz_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
@@ -566,7 +566,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_stain_round_begin_ts'] = datetime.now()
+                key['register_stain_round_begin_ts'] = datetime.utcnow()
 
                 params = (Pipeline.RegisterStainParams & key).fetch1()
                 round_base = params['register_stain_round_base']
@@ -620,7 +620,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchParams
             -> RegisterStainParams
             ---
-            register_stain_done_ts = CURRENT_TIMESTAMP : timestamp
+            register_stain_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Round(dj.Part):
@@ -670,7 +670,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_comb_begin_ts'] = datetime.now()
+                key['register_comb_begin_ts'] = datetime.utcnow()
                 query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
@@ -701,7 +701,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             register_full_params_name: varchar(30)
             ---
             register_full_smoothing_factor = NULL: float
-            register_full_params_ts = CURRENT_TIMESTAMP : timestamp
+            register_full_params_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -722,7 +722,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_full_round_begin_ts'] = datetime.now()
+                key['register_full_round_begin_ts'] = datetime.utcnow()
                 from starmap import registration_utils
 
                 smoothing_factor = (Pipeline.RegisterFullParams & key).fetch1('register_full_smoothing_factor')
@@ -774,7 +774,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             register_shift_depth: blob
             register_shift_interpolation_order: int
-            register_shift_params_ts = CURRENT_TIMESTAMP : timestamp
+            register_shift_params_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -799,7 +799,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['register_shift_round_begin_ts'] = datetime.now()
+                key['register_shift_round_begin_ts'] = datetime.utcnow()
                 from starmap import registration_lib
                 z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
                 stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
@@ -854,7 +854,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterFullParams
             -> RegisterShiftParams
             ---
-            register_done_ts = CURRENT_TIMESTAMP : timestamp
+            register_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Round(dj.Part):
@@ -885,7 +885,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             register_viz_payload: longblob
             register_viz_z_payload: longblob
-            register_viz_ts = CURRENT_TIMESTAMP : timestamp
+            register_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
@@ -928,7 +928,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                                        Pipeline.Specification) & is_comb
 
             def make(self, key):
-                key['normalize_round_begin_ts'] = datetime.now()
+                key['normalize_round_begin_ts'] = datetime.utcnow()
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params['normalize_channel_base']
 
@@ -962,7 +962,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterShiftParams
             -> NormalizeParams
             ---
-            normalize_done_ts = CURRENT_TIMESTAMP : timestamp
+            normalize_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class Round(dj.Part):
@@ -994,7 +994,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             normalize_viz_payload: longblob
             normalize_viz_z_payload: longblob
-            normalize_viz_ts = CURRENT_TIMESTAMP : timestamp
+            normalize_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
@@ -1034,7 +1034,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['featurize_begin_ts'] = datetime.now()
+                key['featurize_begin_ts'] = datetime.utcnow()
                 from starmap import featurization
 
                 featurize_coords_path = self.path('featurize_coords_path', key, PROCESSED)
@@ -1070,8 +1070,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             -> Featurize
             ---
-            gene_annotations_begin_ts: timestamp
-            gene_annotations_end_ts = CURRENT_TIMESTAMP : timestamp
+            gene_viz_begin_ts: timestamp
+            gene_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             class GeneAnnotation(dj.Part):
@@ -1084,7 +1084,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key_orig = key.copy()
-                key['gene_annotations_begin_ts'] = datetime.now()
+                key['gene_viz_begin_ts'] = datetime.utcnow()
 
                 gene_annotation_path = self.path('gene_annotation_path', key, VIZ)  # Not stored.
                 path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
@@ -1151,7 +1151,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['nucleus_segment_begin_ts'] = datetime.now()
+                key['nucleus_segment_begin_ts'] = datetime.utcnow()
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
                 round_base = params['nucleus_round_base']
@@ -1219,7 +1219,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['cell_segment_begin_ts'] = datetime.now()
+                key['cell_segment_begin_ts'] = datetime.utcnow()
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
                 round_base = params['cell_round_base']
@@ -1278,7 +1278,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['cell_expand_begin_ts'] = datetime.now()
+                key['cell_expand_begin_ts'] = datetime.utcnow()
 
                 params = (Pipeline.CellExpandParams & key).fetch1()
                 footprint_nm = params['footprint_nm']
@@ -1302,7 +1302,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             segment_viz_payload: longblob
             segment_viz_z_payload: longblob
-            segemtn_viz_ts = CURRENT_TIMESTAMP : timestamp
+            segemtn_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
@@ -1322,7 +1322,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                key['convex_hull_begin_ts'] = datetime.now()
+                key['convex_hull_begin_ts'] = datetime.utcnow()
                 from starmap import convex_hull
 
                 diameter_um = (Pipeline.CellSegmentParams & key).fetch1('diameter_um')
@@ -1358,7 +1358,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['feature_segment_join_begin_ts'] = datetime.now()
+                key['feature_segment_join_begin_ts'] = datetime.utcnow()
 
                 featurize_coords_path = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
                 segment_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
@@ -1404,7 +1404,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['analyze_begin_ts'] = datetime.now()
+                key['analyze_begin_ts'] = datetime.utcnow()
                 from starmap import analysis
 
                 nuc_seg_path = (Pipeline.NucleusSegment & key).fetch1('nucleus_segment_path')
