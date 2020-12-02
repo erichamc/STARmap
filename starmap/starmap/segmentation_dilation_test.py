@@ -14,6 +14,7 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_no_dilation():
     """Verify dilation works does nothing in 1-pixel dilation."""
     data = np.zeros((4, 4, 4), dtype=np.int)
@@ -25,6 +26,7 @@ def test_constant_dilation_no_dilation():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_no_overlap():
     """Verify dilation works with labels which *do not* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
@@ -44,6 +46,7 @@ def test_constant_dilation_no_overlap():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_overlap():
     """Verify dilation works with labels which *do* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
@@ -63,6 +66,7 @@ def test_constant_dilation_overlap():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_overlap_neighbors():
     """Verify dilation works with labels which *do* overlap on dilation."""
     data = np.zeros((5, 5), dtype=np.int)
@@ -82,6 +86,7 @@ def test_constant_dilation_overlap_neighbors():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_overlap_iterations_2():
     """Verify overlapping dilation works with multiple iterations."""
     data = np.array([
@@ -109,6 +114,7 @@ def test_constant_dilation_overlap_iterations_2():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_overlap_iterations_2_asym_chunked():
     """Verify multi-iteration overlapping dilation with asymmetric footprint."""
     data = np.array([
@@ -147,6 +153,7 @@ def test_constant_dilation_overlap_iterations_2_asym_chunked():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_constant_dilation_arr():
     """Verify dilation works with xarray."""
     data = np.zeros((7, 11, 11), dtype=np.int64)

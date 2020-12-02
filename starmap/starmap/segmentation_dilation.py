@@ -1,7 +1,7 @@
 """Segments detected regions in an image."""
+import logging
 import dask.array as da
 import numpy as np
-from scipy import ndimage
 import xarray as xr
 
 from starmap import utils
@@ -49,34 +49,25 @@ def segment_dilation(nucleus_labels, footprint, iterations=1):
     """
     labels = da.asarray(nucleus_labels)
     depth = tuple(iterations * (np.array(footprint.shape) // 2))
-    segments = labels.map_overlap(constant_dilation_chunk,
-                                  footprint=footprint,
-                                  iterations=iterations,
-                                  depth=depth,
-                                  dtype=labels.dtype)
-
-    if isinstance(nucleus_labels, xr.DataArray):
-        segments = xr.DataArray(segments,
-                                dims=nucleus_labels.dims,
-                                coords=nucleus_labels.coords,
-                                name=nucleus_labels.name,
-                                attrs=nucleus_labels.attrs)
-        if 'processing' not in segments.attrs:
-            segments.attrs['processing'] = []
-        segments.attrs['processing'].append({
-            'name': 'constant_dilation',
-            'footprint': np.array(footprint).tolist(),
-            'iterations': iterations
-        })
-    elif isinstance(nucleus_labels, np.ndarray):
-        segments = segments.compute()
-    return segments
+    return labels.map_overlap(constant_dilation_chunk,
+                              footprint=footprint,
+                              iterations=iterations,
+                              depth=depth,
+                              dtype=labels.dtype)
 
 
 def constant_dilation_chunk(labels, footprint, iterations):
-    dtype_max = np.iinfo(labels.dtype).max
+    if sum(labels.shape) == 0:
+        return labels
 
-    for _ in range(iterations):
+    import cupy as cp
+    from cupyx.scipy import ndimage
+
+    labels = cp.asarray(labels)
+
+    dtype_max = cp.iinfo(labels.dtype).max
+
+    for i in range(iterations):
         # Use maximum filter on labels to create a dilated image in which the maximum label "wins" in contested regions.
         labels_max = ndimage.maximum_filter(labels, footprint=footprint)
 
@@ -86,7 +77,7 @@ def constant_dilation_chunk(labels, footprint, iterations):
 
         # Find regions where max & min agree.  This are where the regions between labels are correct.
         # If there is disagreement, go with the value from the original chunk OR the maximum label value wins.
-        labels_fall_back = np.where(labels == 0, labels_max, labels)
-        labels = np.where(labels_max == labels_min, labels_max, labels_fall_back)
+        labels_fall_back = cp.where(labels == 0, labels_max, labels)
+        labels = cp.where(labels_max == labels_min, labels_max, labels_fall_back)
 
-    return labels
+    return cp.asnumpy(labels)
