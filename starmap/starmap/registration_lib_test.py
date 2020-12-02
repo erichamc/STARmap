@@ -12,6 +12,7 @@ TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 @pytest.mark.bigdata
 @pytest.mark.parametrize('upsample_factor,expected_shift', [
     (1, (-3, 22, -13)),
@@ -31,6 +32,7 @@ def test_calculate_shifts_chunk(benchmark, testdata_big, upsample_factor, expect
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 @pytest.mark.bigdata
 @pytest.mark.parametrize('order', [1, 3])
 def test_apply_shift_chunk(benchmark, testdata_big, order):
