@@ -122,13 +122,20 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     assert stitch_arr.shape == (1, 2, 55, 3992, 3985)
 
     models.StitchRoundConvert().populate()
+    assert len(models.StitchRoundConvert & params) == 1
     testqueue.check_and_purge(2)
+
+    models.StitchConvertDone().populate()
+    assert len(models.StitchConvertDone & params) == 1
+
+    models.StitchViz().populate()
+    assert len(models.StitchViz & params) == 1
+
     models.StitchRoundViz().populate()
+    assert len(models.StitchRoundViz & params) == 1
 
     models.StitchDone().populate()
-    models.StitchViz().populate()
-
-    assert len(models.StitchViz & params) == 1
+    assert len(models.StitchDone & params) == 1
 
 
 @pytest.mark.db
