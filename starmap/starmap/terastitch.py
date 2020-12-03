@@ -21,7 +21,8 @@ RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
 def stitch_round(tiff_directory,
-                 metadata,
+                 resolution,
+                 dtype,
                  rnd,
                  coords,
                  processed_path,
@@ -43,8 +44,10 @@ def stitch_round(tiff_directory,
     ----------
     tiff_directory : str
         Directory containing TIFF stacks (by channel) for a round of data from the microscope.
-    metadata: raw_data.ImsMetadata namedtuple
-        Information about resolution, dtype, etc.
+    resolution : tuple of int
+        Resolution of data (nanometers)
+    dtype : np.array dtype
+        Expected dtype of data
     rnd : int
         Round number to associate with this prefix
     coords : map from str to list of str.
@@ -91,18 +94,19 @@ def stitch_round(tiff_directory,
     else:
         clz = LocalStitcher
 
-    stitcher = clz(tiff_directory, metadata, rnd, coords, processed_path, solutions_path, chunks, stitch_channel,
-                   stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
+    stitcher = clz(tiff_directory, resolution, dtype, rnd, coords, processed_path, solutions_path, chunks,
+                   stitch_channel, stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
 
     return stitcher.stitch()
 
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, tiff_directory, metadata, rnd, coords, processed_path, solutions_path, chunks, stitch_channel,
-                 stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
+    def __init__(self, tiff_directory, resolution, dtype, rnd, coords, processed_path, solutions_path, chunks,
+                 stitch_channel, stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
         self.tiff_directory = tiff_directory
-        self.metadata = metadata
+        self.resolution = resolution
+        self.dtype = dtype
         self.rnd = rnd
         self.coords = coords
         self.processed_path = processed_path
@@ -181,9 +185,9 @@ class Stitcher:
             io.copy(xml_file, self.solutions_path)
 
         # Convert TIFF stacks to xarray in final destination.
-        arr = tiff_round(dirname_stitched_tiff, self.chunks, self.metadata.dtype)
+        arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
         arr = arr[np.newaxis]  # Add round dimension
-        arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.metadata.resolution)
+        arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.resolution)
         arr.attrs['processing'] = [{
             'name': 'stitch',
             'algorithm': 'terastitch',

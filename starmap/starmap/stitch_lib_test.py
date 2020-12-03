@@ -16,14 +16,22 @@ STAINS = {'encoding': ['stain%i' % s for s in range(2)]}
 LAYOUT = [[[0, 7], [1, 6]]]
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / 'testdata' / 'stitch_lib_test'
-METADATA = raw_data.ImsMetadata(resolution=(1964, 301, 301), shape=(5, 48, 48), num_channels=2, dtype='<u2', fov_len=2)
+RESOLUTION = (1964, 301, 301)
+SHAPE = (5, 48, 48)
+NUM_CHANNELS = 2
+DTYPE = '<u2'
+FOV_LEN = 2
 
 
 @pytest.mark.smoke
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
-                                   METADATA,
+                                   RESOLUTION,
+                                   SHAPE,
+                                   NUM_CHANNELS,
+                                   DTYPE,
+                                   FOV_LEN,
                                    1,
                                    STAINS,
                                    str(tmp_path),
@@ -44,7 +52,11 @@ def test_adjacent(tmp_path):
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch_lib.stitch_round(str(TESTDATA / 'input'),
-                                   METADATA,
+                                   RESOLUTION,
+                                   SHAPE,
+                                   NUM_CHANNELS,
+                                   DTYPE,
+                                   FOV_LEN,
                                    1,
                                    STAINS,
                                    str(tmp_path),
@@ -77,15 +89,14 @@ def test_terastitch(tmp_path, testdata_big, force_remote, stitch_chn, use_gpu, e
     """Test terastitcher processing."""
     processed_path = str(tmp_path / 'processed')
     solutions_path = str(tmp_path / 'solutions')
-
-    metadata = raw_data.ImsMetadata(resolution=(1964, 301, 301),
-                                    shape=(55, 2048, 2048),
-                                    num_channels=2,
-                                    dtype='<u2',
-                                    fov_len=2)
+    shape = (55, 2048, 2048)
 
     result = stitch_lib.stitch_round(str(testdata_big / 'stitch_lib_test'),
-                                     metadata,
+                                     RESOLUTION,
+                                     shape,
+                                     NUM_CHANNELS,
+                                     DTYPE,
+                                     FOV_LEN,
                                      rnd=1,
                                      coords=STAINS,
                                      processed_path=processed_path,

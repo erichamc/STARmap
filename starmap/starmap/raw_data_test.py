@@ -15,20 +15,20 @@ ROUND_NAME = '2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct'
 @pytest.mark.bigdata  # Could use a smaller, example, IMS file.
 def test_ims_metadata(testdata_big):
     prefix_input = str(testdata_big / 'raw_data_test' / 'ims' / ROUND_NAME)
-    metadata = raw_data.ims_metadata(prefix_input)
-    assert metadata == raw_data.ImsMetadata(resolution=(1960, 300, 300),
-                                            shape=(55, 2048, 2048),
-                                            num_channels=2,
-                                            dtype='<u2',
-                                            fov_len=2)
+    resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(prefix_input)
+    assert resolution == (1960, 300, 300)
+    assert shape == (55, 2048, 2048)
+    assert num_channels == 2
+    assert dtype == '<u2'
+    assert fov_len == 2
 
 
 @pytest.mark.slow(reason='20 seconds')
 @pytest.mark.bigdata
 def test_ims2tiff(tmp_path, testdata_big):
     prefix_input = str(testdata_big / 'raw_data_test' / 'ims' / ROUND_NAME)
-    metadata = raw_data.ims_metadata(prefix_input)
-    tasks = raw_data.ims2tiff(prefix_input, metadata, str(tmp_path))
+    _, shape, num_channels, _, fov_len = raw_data.ims_metadata(prefix_input)
+    tasks = raw_data.ims2tiff(prefix_input, num_channels, shape, fov_len, str(tmp_path))
     dask.compute(tasks)
 
     actual_files = {str(f.relative_to(tmp_path)) for f in tmp_path.rglob('*')}

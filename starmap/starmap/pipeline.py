@@ -218,7 +218,11 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> AcquisitionRoundPrefix
             ---
             acquisition_round_stitch_params: blob
-            acquisition_round_metadata: blob
+            acquisition_round_resolution: blob
+            acquisition_round_shape: blob
+            acquisition_round_num_channels: int
+            acquisition_round_dtype: varchar(20)
+            acquisition_round_fov_len: int
             acquisition_round_metadata_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -298,8 +302,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 full_prefix = io.join(acq_path, round_prefix)
 
-                arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
-                metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
+                num_channels, shape, fov_len = (Pipeline.AcquisitionRoundMetadata & key).fetch1(
+                    'acquisition_round_num_channels', 'acquisition_round_shape', 'acquisition_round_fov_len')
 
                 params = (Pipeline.TiffStackParams & key).fetch1()
                 correction_version = params['color_correction_version']
@@ -314,7 +318,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                     scales_xy = dict(zip(*scales_xy))
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
-                tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy, fovs=tiff_stack_fovs)
+                tasks = raw_data.ims2tiff(full_prefix,
+                                          num_channels,
+                                          shape,
+                                          fov_len,
+                                          path,
+                                          scales_xy=scales_xy,
+                                          fovs=tiff_stack_fovs)
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -413,11 +423,10 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 tiff_path = (Pipeline.PreprocessRound & key).fetch1('preprocess_round_path')
 
-                arp = (Pipeline.AcquisitionRoundPrefix & key).fetch1()
-                arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
-
-                stitch_params = arm['acquisition_round_stitch_params']
-                metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
+                query = (Pipeline.AcquisitionRoundMetadata & key)
+                stitch_params, resolution, shape, num_channels, dtype, fov_len = query.fetch1(
+                    'acquisition_round_stitch_params', 'acquisition_round_resolution', 'acquisition_round_shape',
+                    'acquisition_round_num_channels', 'acquisition_round_dtype', 'acquisition_round_fov_len')
 
                 channel_coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
 
@@ -429,12 +438,16 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 if params.get('layout') is None:
                     acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
-                    round_prefix = arp['acquisition_round_prefix']
+                    round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1('acquisition_round_prefix')
                     full_prefix = io.join(acq_path, round_prefix)
                     params['layout'] = raw_data.extract_layout(full_prefix)
 
                 tasks = stitch_lib.stitch_round(tiff_path,
-                                                metadata,
+                                                resolution,
+                                                shape,
+                                                num_channels,
+                                                dtype,
+                                                fov_len,
                                                 rnd,
                                                 channel_coords,
                                                 path,
@@ -1135,19 +1148,24 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
                 df_coords = storage.read_df(path_coords)
 
+                round_restrict = {
+                    'acquisition_round': 0
+                }  # Use round 0 metadata -- all rounds should have the same metadata.
+
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
                 # https://github.com/dask/dask/issues/6730
-                arms = (Pipeline.AcquisitionRoundMetadata & key).fetch('acquisition_round_metadata')
-                metadata = raw_data.ImsMetadata(*arms[0])
-                paths = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path')
-                data_reg_rnd = storage.read_array(paths[0])
+                resolution = (Pipeline.AcquisitionRoundMetadata & key
+                              & round_restrict).fetch1('acquisition_round_resolution')
+
+                path = (Pipeline.RegisterShiftRound & key & round_restrict).fetch1('register_shift_round_path')
+                data_reg_rnd = storage.read_array(path)
                 shape = data_reg_rnd.shape[2:]
+
                 barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
                 genes = list(barcode_map.values())
 
                 from starmap import dot_calling
-                df_annotation = dot_calling.write_all_annotations(df_coords, gene_viz_path, genes, metadata.resolution,
-                                                                  shape)
+                df_annotation = dot_calling.write_all_annotations(df_coords, gene_viz_path, genes, resolution, shape)
                 df_annotation, = dask.compute(df_annotation)
 
                 self.insert1(key)

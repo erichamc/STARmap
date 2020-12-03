@@ -332,12 +332,15 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
         prefix = str(tmp_path / 'acq_rounds' / f'round_{rnd}')
         models.AcquisitionRoundPrefix.insert1({**acq_round, 'acquisition_round_prefix': prefix})
 
-        metadata = raw_data.ImsMetadata(resolution=data.attrs['resolution'],
-                                        shape=data.shape[2:],
-                                        num_channels=data.shape[1],
-                                        dtype=data.dtype.str,
-                                        fov_len=1)
-        md_key = {**acq_round, 'acquisition_round_stitch_params': [], 'acquisition_round_metadata': metadata}
+        md_key = {
+            **acq_round,
+            'acquisition_round_stitch_params': [],
+            'acquisition_round_resolution': data.attrs['resolution'],
+            'acquisition_round_shape': data.shape[2:],
+            'acquisition_round_num_channels': data.shape[1],
+            'acquisition_round_dtype': data.dtype.str,
+            'acquisition_round_fov_len': 1,
+        }
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
         qa_round = {**acq_round, 'raw_data_qa_round_begin_ts': datetime.utcnow()}
