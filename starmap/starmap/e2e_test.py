@@ -96,14 +96,12 @@ def test_e2e(testdata_big):
     assert df_signal.shape[1] == 4
     assert df_stats.shape[1] == 5
 
-    featurize_depth = (0, 10, 10)
     featurize_minmass = 100
-    featurize_diameter = (3, 5, 5)
-    featurize_separation = (3, 5, 5)
-    featurize_crop = (3, 5, 5)
-    df_coords, df_signal = featurization.extract_features(data_reg, featurize_depth, featurize_minmass,
-                                                          featurize_diameter, featurize_separation, featurize_crop, {},
-                                                          5)
+    featurize_diameter = 500
+    featurize_separation = 500
+    featurize_crop = 500
+    df_coords, df_signal = featurization.extract_features_arr(data_reg, featurize_minmass, featurize_diameter,
+                                                              featurize_separation, featurize_crop, {}, 5)
 
     assert df_coords.shape[1] == 9
     assert df_signal.shape[1] == 3

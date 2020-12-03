@@ -1009,11 +1009,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             featurize_params_name: varchar(30)
             ---
-            featurize_depth: blob
             featurize_minmass = NULL : int
-            featurize_diameter: blob
-            featurize_separation: blob
-            featurize_crop: blob
+            featurize_diameter_nm: int
+            featurize_separation_nm: int
+            featurize_crop_nm: int
             featurize_confidence_threshold: float
             """
 
@@ -1043,17 +1042,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 barcode_map = (Pipeline.Acquisition & key).fetch1('acquisition_barcode_map')
 
                 params = (Pipeline.FeaturizeParams & key).fetch1()
-                depth = params['featurize_depth']
                 minmass = params['featurize_minmass']
-                diameter = params['featurize_diameter']
-                separation = params['featurize_separation']
-                crop = params['featurize_crop']
+                diameter_nm = params['featurize_diameter_nm']
+                separation_nm = params['featurize_separation_nm']
+                crop_nm = params['featurize_crop_nm']
                 confidence_threshold = params['featurize_confidence_threshold']
 
                 paths_norm = (Pipeline.NormalizeRound & key).fetch('normalize_round_path', order_by='acquisition_round')
                 data_norm = storage.read_rounds(paths_norm)
-                df_coords, df_signal = featurization.extract_features(data_norm, depth, minmass, diameter, separation,
-                                                                      crop, barcode_map, confidence_threshold)
+                df_coords, df_signal = featurization.extract_features_arr(data_norm, minmass, diameter_nm,
+                                                                          separation_nm, crop_nm, barcode_map,
+                                                                          confidence_threshold)
+                df_coords.attrs.setdefault('processing', []).append(params)
+                df_signal.attrs.setdefault('processing', []).append(params)
 
                 tasks = [
                     storage.write_df(df_coords, featurize_coords_path),

@@ -85,11 +85,10 @@ def insert_pipeline_spec(models, skip_duplicates=False):
     models.NormalizeParams.insert1(dict(normalize_params_name='norm1', normalize_channel_base=1),
                                    skip_duplicates=skip_duplicates)
     models.FeaturizeParams.insert1(dict(featurize_params_name='r0-100-3/5/5',
-                                        featurize_depth=(0, 20, 20),
                                         featurize_minmass=100,
-                                        featurize_diameter=(3, 5, 5),
-                                        featurize_separation=(3, 5, 5),
-                                        featurize_crop=[3, 5, 5],
+                                        featurize_diameter_nm=500,
+                                        featurize_separation_nm=500,
+                                        featurize_crop_nm=500,
                                         featurize_confidence_threshold=5),
                                    skip_duplicates=skip_duplicates)
 

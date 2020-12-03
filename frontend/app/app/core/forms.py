@@ -85,33 +85,17 @@ class NormalizeForm(FlaskForm):
 class FeaturizeForm(FlaskForm):
     """Form used for creating a new set of featurizing parameters."""
     featurize_params_name = StringField('Name', validators=[DataRequired(), Length(max=32)])
-    featurize_depth = TupleField('Maximum number of pixels to use from neighboring chunks',
-                                 validators=[TupleSize(3)],
-                                 description='Comma-separated list of length 3: z, y, x')
     featurize_minmass = IntegerField('Trackpy minmass param denoting minimum cutoff of dot signal',
                                      validators=[NumberRange(0)])
-    featurize_diameter = TupleField('Approximate diameter of dots',
-                                    validators=[TupleSize(3)],
-                                    description='Comma-separated list of length 3: z, y, x.  Must be odd integers.')
-    featurize_separation = TupleField('Minimum separation of dots',
-                                      validators=[TupleSize(3)],
-                                      description='Comma-separated list of length 3: z, y, x')
-    featurize_crop = TupleField('Size of signal region around dot-center',
-                                validators=[TupleSize(3)],
-                                description='Comma-separated list of length 3: z, y, x')
+    featurize_diameter_nm = IntegerField('Approximate diameter of dots (nm)', validators=[NumberRange(0)])
+    featurize_separation_nm = IntegerField('Minimum separation of dots (nm)', validators=[NumberRange(0)])
+    featurize_crop_nm = IntegerField(
+        'Width of signal region around dot-center (nm)',
+        validators=[NumberRange(0)],
+    )
     featurize_confidence_threshold = FloatField('Dot calling confidence threshold',
                                                 validators=[DataRequired(), NumberRange(0)],
                                                 default=5)
-
-    def validate_featurize_depth(self, field):
-        if field.data[0] != 0:
-            raise ValidationError('Featurization depth does not support non-zero z yet.')
-
-    def validate_featurize_diameter(self, field):
-        print(field.data)
-        for val in field.data:
-            if val % 2 != 1:
-                raise ValidationError('Approximate diameter sizes must be odd integers.')
 
 
 class NucleusSegmentForm(FlaskForm):
@@ -132,7 +116,7 @@ class NucleusSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
-    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nanometers)',
+    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nm)',
                                    validators=[Optional(), NumberRange(0)],
                                    description='Leave empty for no pre-filtering')
 
@@ -155,7 +139,7 @@ class CellSegmentForm(FlaskForm):
                                     description='Distibution is roughly -6 to 6, centered at zero',
                                     validators=[Optional(), NumberRange(-6, 6)],
                                     default=0)
-    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nanometers)',
+    filter_sigma_nm = IntegerField('Gaussian filter size for pre-segmentation smoothing (nm)',
                                    validators=[Optional(), NumberRange(0)],
                                    description='Leave empty for no pre-filtering')
 
@@ -163,7 +147,7 @@ class CellSegmentForm(FlaskForm):
 class CellExpandForm(FlaskForm):
     """Form for specifying parameters for cell body segmentation."""
     cell_expand_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    footprint_nm = IntegerField('Footprint for iterative expansion (nanometers)', validators=[NumberRange(0)])
+    footprint_nm = IntegerField('Footprint for iterative expansion (nm)', validators=[NumberRange(0)])
     iterations = IntegerField('Number of iterations', validators=[NumberRange(1)])
 
 

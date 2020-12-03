@@ -14,54 +14,57 @@ logger = logging.getLogger(__name__)
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features(data, depth, minmass, diameter, separation, crop, barcode_map, confidence_threshold):
+def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barcode_map, confidence_threshold):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
     ----------
-    data : xarray.DataArray with shape (rounds, channels, z, y, x)
+    arr : xarray.DataArray with shape (rounds, channels, z, y, x)
         Data array to extract dot information from.
-    depth : 3-tuple of int
-        Overlap region between chunks used in parallel processing.  Need to catch full flux of dots near
-        chunk boundaries.
     minmass : int
         Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so is channel dependent.  Should be
         set in a range to eliminate a lot of noise, but not to high to cut into signal.
-    diameter : 3-tuple of int
+    diameter_nm : int
         Approximate size of the dots to detect.
-    separation : 3-tuple of int
+    separation_nm : int
         Minimum separation required between neighboring dots.
-    crop : 3-tuple of int
-        Size of region to crop when measuring signal.  Should be odd integers.
+    crop_nm : int
+        Size of region to crop when measuring signal.
     barcode_map : dict of str->str
         Mapping from barcode string (e.g. '043423') to gene name
     confidence_threshold:
         Minimum confidence to declare a barcode valid
     """
-    if data.dims != ('round', 'channel', 'z', 'y', 'x'):
-        raise ValueError('Feature extraction needs dims=(round, channel, z, y, x).  Data has dims=%s' % (data.shape, ))
-
-    data = data.chunk({'round': -1, 'channel': -1, 'z': -1})
-    depth = (0, 0) + depth
-    data_arr = da.asarray(data)
-    if not da.core._check_regular_chunks(data_arr.chunks):  # pylint: disable=protected-access
+    if arr.dims != ('round', 'channel', 'z', 'y', 'x'):
+        raise ValueError('Feature extraction needs dims=(round, channel, z, y, x).  Data has dims=%s' % (arr.dims, ))
+    arr = arr.chunk({'round': -1, 'channel': -1, 'z': -1})
+    if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
         raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
 
-    data_overlapping_chunks = da.overlap.overlap(data_arr, depth=depth, boundary='reflect')
+    to_odd_int = lambda v: int(np.ceil(v) // 2 * 2 + 1)
+
+    resolution_zyx = np.array(arr.attrs['resolution'])
+
+    diameter = tuple(to_odd_int(v) for v in (diameter_nm / resolution_zyx))
+    separation = tuple(separation_nm / resolution_zyx)
+    crop = tuple(to_odd_int(v) for v in (crop_nm / resolution_zyx))
+
+    depth = (0, 0) + tuple(np.max([diameter, crop], axis=0))
+    data_overlapping_chunks = da.overlap.overlap(arr.data, depth=depth, boundary='reflect')
 
     # Need to map channel indices back to actual channel numbers.
     # TODO: Change dask.delayed to be more xarray friendly, so that extract_features_block can know the
     #       correct channels.
-    channel_map = dict(enumerate(data['channel'].values))
+    channel_map = dict(enumerate(arr['channel'].values))
 
-    barcode_dtype = create_barcode_dtype(len(data['round']), data['channel'].values)
+    barcode_dtype = create_barcode_dtype(len(arr['round']), arr['channel'].values)
     gene_dtype = pd.CategoricalDtype(barcode_map.values())
 
     df_coords_list = []
     df_signal_list = []
 
     for block_idx, block in enumerate(data_overlapping_chunks.to_delayed().ravel()):
-        offsets = np.array(block.key[1:]) * np.array(data_arr.chunksize)
+        offsets = np.array(block.key[1:]) * np.array(arr.data.chunksize)
         df_coords_block, df_signal_block = dask.delayed(extract_features_block,
                                                         nout=2)(block,
                                                                 block_idx=block_idx,
@@ -91,19 +94,8 @@ def extract_features(data, depth, minmass, diameter, separation, crop, barcode_m
     df_signal = dd.from_delayed(df_signal_list, meta=df_signal_meta)
     df_signal.name = 'signal'
 
-    processing = {
-        'name': 'featurization',
-        'depth': depth,
-        'minmass': minmass or -1,
-        'diameter': diameter,
-        'separation': separation,
-        'crop': crop,
-    }
-
-    df_coords.attrs = data.attrs
-    df_coords.attrs['processing'] = data.attrs.get('processing', []) + [processing]
-    df_signal.attrs = data.attrs
-    df_signal.attrs['processing'] = data.attrs.get('processing', []) + [processing]
+    df_coords.attrs = arr.attrs
+    df_signal.attrs = arr.attrs
 
     return df_coords, df_signal
 

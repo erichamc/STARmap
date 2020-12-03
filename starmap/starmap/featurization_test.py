@@ -40,15 +40,14 @@ def img_fixture():  # pylint: disable=unused-argument
 def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
-    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'])
-    df_coords, df_signal = featurization.extract_features(arr,
-                                                          depth=(0, 5, 5),
-                                                          minmass=50000,
-                                                          diameter=(3, 5, 5),
-                                                          separation=(2, 4, 4),
-                                                          crop=(1, 3, 3),
-                                                          barcode_map=barcode_map_0,
-                                                          confidence_threshold=5)
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [200, 100, 100]})
+    df_coords, df_signal = featurization.extract_features_arr(arr,
+                                                              minmass=50000,
+                                                              diameter_nm=500,
+                                                              separation_nm=400,
+                                                              crop_nm=200,
+                                                              barcode_map=barcode_map_0,
+                                                              confidence_threshold=5)
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_coords.csv', barcode_dtype_0)
@@ -80,15 +79,17 @@ def test_extract_features_block(img):
 @pytest.mark.smoke
 def test_extract_features_channel_map(img):
     """Test channels get mapped properly."""
-    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], coords={'channel': [4, 5]})
-    df_coords, df_signal = featurization.extract_features(arr,
-                                                          depth=(0, 5, 5),
-                                                          minmass=50000,
-                                                          diameter=(3, 5, 5),
-                                                          separation=(2, 4, 4),
-                                                          crop=(1, 3, 3),
-                                                          barcode_map=barcode_map_1,
-                                                          confidence_threshold=5)
+    arr = xr.DataArray(img,
+                       dims=['round', 'channel', 'z', 'y', 'x'],
+                       coords={'channel': [4, 5]},
+                       attrs={'resolution': [200, 100, 100]})
+    df_coords, df_signal = featurization.extract_features_arr(arr,
+                                                              minmass=50000,
+                                                              diameter_nm=500,
+                                                              separation_nm=400,
+                                                              crop_nm=200,
+                                                              barcode_map=barcode_map_1,
+                                                              confidence_threshold=5)
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_channel_map_coords.csv', barcode_dtype_1)
