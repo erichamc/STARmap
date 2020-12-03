@@ -34,12 +34,12 @@ def test_qa_stack_preprocess(models, testdata_big):
     done_file = testdata_big / 'models_test' / acq_name / (prefix + '.done')
 
     # Insert a set of desired processing parameters
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='correction0', color_correction_version=0))
     models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
 
     params = {
         'specification_params_name': 'test-params',
-        'tiff_stack_params_name': 'no-correction',
+        'tiff_stack_params_name': 'correction0',
         'preprocess_params_name': 'passthrough',
     }
     models.Specification.insert1(params)
@@ -60,7 +60,8 @@ def test_qa_stack_preprocess(models, testdata_big):
     assert num == 7
     assert arr.shape == (2, 512, 512)
 
-    models.TiffStackRound().populate()
+    with dask.config.set(scheduler='synchronous'):
+        models.TiffStackRound().populate()
 
     models.PreprocessRound().populate()
 
@@ -74,7 +75,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     done_file = testdata_big / 'models_test' / acq_name / (prefix + '.done')
 
     # Insert a set of desired processing parameters
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='correction0', color_correction_version=0))
     models.PreprocessParams().insert1(dict(preprocess_params_name='passthrough'))
     models.StitchParams().insert1(
         dict(stitch_params_name='tstitch',
@@ -85,7 +86,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
 
     params = {
         'specification_params_name': 'test-params',
-        'tiff_stack_params_name': 'no-correction',
+        'tiff_stack_params_name': 'correction0',
         'preprocess_params_name': 'passthrough',
         'stitch_params_name': 'tstitch',
     }
@@ -101,7 +102,8 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
-    models.TiffStackRound().populate()
+    with dask.config.set(scheduler='synchronous'):
+        models.TiffStackRound().populate()
 
     models.PreprocessRound().populate()
 
@@ -117,7 +119,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
 
     stitch_path = (models.StitchRound & params).fetch1('stitch_round_path')
     stitch_arr = storage.read_array(stitch_path)
-    assert stitch_arr.shape == (1, 2, 55, 3973, 3964)
+    assert stitch_arr.shape == (1, 2, 55, 3992, 3985)
 
     models.StitchRoundConvert().populate()
     testqueue.check_and_purge(2)
@@ -141,7 +143,7 @@ def test_pipeline_deconvolve(models, testdata_big):
     psf_dir = str(TESTDATA / 'psf_2channel')
 
     # Insert a set of desired processing parameters
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='no-correction'))
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='correction0', color_correction_version=0))
     models.PreprocessParams().insert1(
         dict(preprocess_params_name='testpsf',
              preprocess_psf_dirname=psf_dir,
@@ -151,7 +153,7 @@ def test_pipeline_deconvolve(models, testdata_big):
 
     params = {
         'specification_params_name': 'test-params',
-        'tiff_stack_params_name': 'no-correction',
+        'tiff_stack_params_name': 'correction0',
         'preprocess_params_name': 'testpsf',
     }
     models.Specification.insert1(params)
@@ -166,9 +168,8 @@ def test_pipeline_deconvolve(models, testdata_big):
 
     models.Processing.insert1({'acquisition_name': acq_name, 'specification_params_name': 'test-params'})
 
-    models.TiffStackRound().populate()
-
     with dask.config.set(scheduler='synchronous'):
+        models.TiffStackRound().populate()
         models.PreprocessRound().populate()
 
     tiff_path = models.TiffStackRound().fetch1('tiff_stack_round_path')

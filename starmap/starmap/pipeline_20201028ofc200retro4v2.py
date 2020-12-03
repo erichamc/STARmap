@@ -50,11 +50,9 @@ def insert_pipeline_spec(models, skip_duplicates=False):
     psf_dirname = '/media/hdd0/starmap/data/psf/config4.ijm'
     fov = 27
 
-    scales_xy = {0: 1.01052, 1: 1.00200, 2: 1.00882, 3: 1.00000, 4: 1.00331}
-
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected',
-                                          scales_xy=scales_xy,
-                                          tiff_stack_fovs={fov}),
+                                          tiff_stack_fovs={fov},
+                                          color_correction_version=0),
                                      skip_duplicates=skip_duplicates)
     models.PreprocessParams.insert1(dict(preprocess_params_name='deconv',
                                          preprocess_psf_dirname=psf_dirname,

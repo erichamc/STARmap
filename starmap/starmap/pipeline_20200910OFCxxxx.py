@@ -42,9 +42,7 @@ def insert_acquisition(acq_name, models, skip_duplicates=False):
 
 
 def insert_pipeline_spec(models, skip_duplicates=False):
-    scales_xy = {0: 1.01052, 1: 1.00200, 2: 1.00882, 3: 1.00000, 4: 1.00331}
-
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected', scales_xy=scales_xy),
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='color-corrected', color_correction_version=0),
                                      skip_duplicates=skip_duplicates)
     models.PreprocessParams.insert1(dict(preprocess_params_name='bgsubtract-100', preprocess_bg_subtract=100),
                                     skip_duplicates=skip_duplicates)

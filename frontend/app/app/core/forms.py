@@ -14,8 +14,11 @@ STRING_MAX_LEN = 200
 class TiffStackForm(FlaskForm):
     """Form used to specify how to create initial tiff stacks."""
     tiff_stack_params_name = StringField('Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    scales_xy = TupleField('Chromatic scaling (>1) for each channel (Empty if no scaling)',
-                           validators=[Optional()])  # TODO: Develop validator
+    color_correction_version = IntegerField('Color Correction Version',
+                                            validators=[DataRequired()],
+                                            default=0,
+                                            description='Version 0 is only current option')
+    tiff_stack_fovs = TupleField('Optionally stack only a subet of FOVs', description='Leave empty to stack all FOVs')
 
 
 class PreprocessForm(FlaskForm):

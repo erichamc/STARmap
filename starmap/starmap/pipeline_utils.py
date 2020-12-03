@@ -19,7 +19,7 @@ def add_acquisition(models, key):
         for channel, channel_info in enumerate(round_info['channels']):
             chn_dct = dict(acquisition_round=rnd,
                            acquisition_channel=channel,
-                           acquisition_channel_fluorophore=channel_info['fluorophore'],
+                           fluorophore=channel_info['fluorophore'],
                            acquisition_channel_encoding=channel_info['encoding'],
                            acquisition_channel_display=channel_info['display'],
                            acquisition_channel_kind=channel_info['kind'])

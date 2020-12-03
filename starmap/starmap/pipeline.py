@@ -109,6 +109,44 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
         @schema
+        class Fluorophore(dj.Lookup):
+            definition = """
+            fluorophore: varchar(30)
+            """
+            contents = [
+                ['405'],
+                ['488'],
+                ['594'],
+                ['647'],
+                ['750'],
+            ]
+
+        @schema
+        class ColorCorrectionVersion(dj.Lookup):
+            definition = """
+            color_correction_version: int
+            ---
+            description: varchar(200)
+            """
+            contents = [[0, 'Measured by registering subchunks of rounds containing combinatorial dots']]
+
+        @schema
+        class ColorCorrection(dj.Lookup):
+            definition = """
+            -> ColorCorrectionVersion
+            -> Fluorophore
+            ---
+            scale_xy: float
+            """
+            contents = [
+                [0, '750', 1.01052],
+                [0, '488', 1.00200],
+                [0, '647', 1.00882],
+                [0, '405', 1.00000],
+                [0, '594', 1.00331],
+            ]
+
+        @schema
         class AcquisitionDoneFile(dj.Manual):
             definition = """
             acquisition_name: varchar(30)
@@ -140,21 +178,21 @@ def get_schema_and_models_from_args(prefix, dirs):
                 -> Acquisition.AcquisitionRound
                 acquisition_channel: int
                 ---
-                acquisition_channel_fluorophore: varchar(200)
+                -> Fluorophore
                 acquisition_channel_encoding = NULL: varchar(200)
                 acquisition_channel_display: varchar(200)
                 acquisition_channel_kind: varchar(200)
                 """
 
                 def encoding_coords(self, key):
-                    encoding, fluorophore, display, kind = (self & key).fetch('acquisition_channel_encoding',
-                                                                              'acquisition_channel_fluorophore',
+                    fluorophore, encoding, display, kind = (self & key).fetch('fluorophore',
+                                                                              'acquisition_channel_encoding',
                                                                               'acquisition_channel_display',
                                                                               'acquisition_channel_kind',
                                                                               order_by='acquisition_channel')
                     return {
-                        'encoding': encoding.tolist(),
                         'fluorophore': fluorophore.tolist(),
+                        'encoding': encoding.tolist(),
                         'display': display.tolist(),
                         'kind': kind.tolist(),
                     }
@@ -230,7 +268,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             tiff_stack_params_name: varchar(30)
             ---
-            scales_xy = NULL : blob
+            -> [nullable] ColorCorrectionVersion
             tiff_stack_fovs = NULL : blob
             """
 
@@ -254,15 +292,24 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['tiff_stack_round_begin_ts'] = datetime.utcnow()
                 acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
 
-                arp = (Pipeline.AcquisitionRoundPrefix & key).fetch1()
-                round_prefix = arp['acquisition_round_prefix']
+                round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1('acquisition_round_prefix')
 
                 full_prefix = io.join(acq_path, round_prefix)
 
                 arm = (Pipeline.AcquisitionRoundMetadata & key).fetch1()
                 metadata = raw_data.ImsMetadata(*arm['acquisition_round_metadata'])
 
-                scales_xy, tiff_stack_fovs = (Pipeline.TiffStackParams & key).fetch1('scales_xy', 'tiff_stack_fovs')
+                params = (Pipeline.TiffStackParams & key).fetch1()
+                correction_version = params['color_correction_version']
+                tiff_stack_fovs = params['tiff_stack_fovs']
+
+                if correction_version is None:
+                    scales_xy = None
+                else:
+                    restrict = {'color_correction_version': correction_version}
+                    query = (Pipeline.Acquisition.AcquisitionChannel() & key) * (Pipeline.ColorCorrection() & restrict)
+                    scales_xy = query.fetch('acquisition_channel', 'scale_xy')
+                    scales_xy = dict(zip(*scales_xy))
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
                 tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy, fovs=tiff_stack_fovs)
