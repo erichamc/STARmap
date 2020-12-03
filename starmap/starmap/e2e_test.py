@@ -64,32 +64,24 @@ def test_e2e(testdata_big):
         data_reg.append(data_reg_rnd)
     data_reg = xr.concat(data_reg, 'round')
 
-    data_dapi = data_reg.sel(round=7)
-    data_dapi = selection.sel_coord(data_dapi, 'encoding', 'DAPI').squeeze('channel')
-
-    data_rna = data_reg.sel(round=7)
-    data_rna = selection.sel_coord(data_rna, 'encoding', 'RNA').squeeze('channel')
-
     model_type = 'cyto'
-    diameter = 100
+    diameter = 5
     gpu = True
     net_avg = False  # Testing only: less accurate, but faster.
     tile = False  # Testing only: less accurate, but faster.
     augment = False  # Default (less accurage, but faster)
     cellprob_threshold = 0
-    depth_seg = (0, 50, 50)
 
-    data_nuc_seg = segmentation_cellpose.segment_cellpose(data_dapi, model_type, diameter, gpu, net_avg, tile,
-                                                          cellprob_threshold, augment, depth_seg)
-    data_cell_seg = segmentation_cellpose.segment_cellpose(data_rna, model_type, diameter, gpu, net_avg, tile,
-                                                           cellprob_threshold, augment, depth_seg)
+    data_nuc_seg = segmentation_cellpose.segment_cellpose_arr(data_reg.sel(round=[7]), 'DAPI', model_type, diameter,
+                                                              gpu, net_avg, tile, cellprob_threshold, augment)
+    data_cell_seg = segmentation_cellpose.segment_cellpose_arr(data_reg.sel(round=[7]), 'RNA', model_type, diameter,
+                                                               gpu, net_avg, tile, cellprob_threshold, augment)
 
-    expand_fp = utils.ellipsoid(3, 1, 1)
+    expand_fp = 100
     expand_iters = 3
-    data_cell_expand_seg = segmentation_dilation.segment_dilation(data_cell_seg, expand_fp, expand_iters)
+    data_cell_expand_seg = segmentation_dilation.segment_dilation_arr(data_cell_seg, expand_fp, expand_iters)
 
-    depth_hulls = np.array(depth_seg) + expand_iters * (np.asarray((3, 1, 1)) // 2)
-    df_hulls = convex_hull.find_hulls(data_cell_expand_seg, tuple(depth_hulls))
+    df_hulls = convex_hull.find_hulls_arr(data_cell_expand_seg, diameter, expand_fp, expand_iters)
 
     df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
 

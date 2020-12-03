@@ -70,7 +70,8 @@ def segment_cellpose_arr(arr,
     segments_arr = segments_arr.expand_dims(['round', 'channel'])
     # TODO: Find a way to expand encoding along with channel
     for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
-        segments_arr.coords[coord] = ('channel', [segments_arr[coord].item()])
+        if coord in segments_arr.coords:
+            segments_arr.coords[coord] = ('channel', [segments_arr[coord].compute().item()])
 
     return segments_arr
 

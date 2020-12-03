@@ -56,7 +56,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 raise PipelineError('Retreiving with setting full primary key.') from err
             toplevel_dir = self._dirs[kind]
             key_hash = dj.hash.hash_key_values(primary_key)
-            return io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
+            path_full = io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
+            key[column] = path_full
+            return path_full
 
         def write_array_all(self, arr, prefix, key, layer_type, skip=None):
             arr_z = utils.max_z(arr)
@@ -92,7 +94,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path = self.path(column, key, location)
                 if suffix == 'tiff_path':
                     path = make_readable_tiff_path(path)
-                key[column] = path
+                    key[column] = path
                 task = func(data, path)
                 tasks.append(task)
             return tasks
@@ -314,7 +316,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
                 tasks = raw_data.ims2tiff(full_prefix, metadata, path, scales_xy=scales_xy, fovs=tiff_stack_fovs)
                 dask.compute(tasks)
-                key['tiff_stack_round_path'] = path
                 self.insert1(key)
 
         @schema
@@ -350,7 +351,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import preprocess_tiff
 
                 path = self.path('preprocess_round_path', key, PROCESSED)
-                key['preprocess_round_path'] = path
 
                 tiff_path = (Pipeline.TiffStackRound & key).fetch1('tiff_stack_round_path')
                 params = (Pipeline.PreprocessParams & key).fetch1()
@@ -423,8 +423,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 path = self.path('stitch_round_path', key, PROCESSED)
                 solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)
-                key['stitch_round_path'] = path
-                key['stitch_round_solutions_path'] = solutions_path
 
                 params = (Pipeline.StitchParams & key).fetch1()
                 del params['stitch_params_name']
@@ -1108,9 +1106,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                     storage.write_df(df_signal, featurize_signal_path),
                 ]
                 dask.compute(tasks)
-
-                key['featurize_coords_path'] = featurize_coords_path
-                key['featurize_signal_path'] = featurize_signal_path
                 self.insert1(key)
 
         @schema
@@ -1119,6 +1114,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> Featurize
             ---
             gene_viz_begin_ts: timestamp
+            gene_viz_path: varchar(2000)
             gene_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1132,11 +1128,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key_orig = key.copy()
+
                 key['gene_viz_begin_ts'] = datetime.utcnow()
+                gene_viz_path = self.path('gene_viz_path', key, VIZ)
 
-                gene_annotation_path = self.path('gene_annotation_path', key, VIZ)  # Not stored.
                 path_coords = (Pipeline.Featurize & key).fetch1('featurize_coords_path')
-
                 df_coords = storage.read_df(path_coords)
 
                 # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
@@ -1150,8 +1146,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 genes = list(barcode_map.values())
 
                 from starmap import dot_calling
-                df_annotation = dot_calling.write_all_annotations(df_coords, gene_annotation_path, genes,
-                                                                  metadata.resolution, shape)
+                df_annotation = dot_calling.write_all_annotations(df_coords, gene_viz_path, genes, metadata.resolution,
+                                                                  shape)
                 df_annotation, = dask.compute(df_annotation)
 
                 self.insert1(key)
@@ -1385,7 +1381,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_convex_hull = df_convex_hull.repartition(npartitions=1)
 
                 convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
-                key['convex_hull_path'] = convex_hull_path
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1420,8 +1415,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 feature_segment_join_path = self.path('feature_segment_join_path', key, PROCESSED)
                 tasks = storage.write_df(df_hull_join, feature_segment_join_path)
                 dask.compute(tasks)
-
-                key['feature_segment_join_path'] = feature_segment_join_path
                 self.insert1(key)
 
         @schema
@@ -1459,20 +1452,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 cell_seg_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
 
                 signal_path = self.path('analyze_signal_path', key, PROCESSED)
-                key['analyze_signal_path'] = signal_path
                 stats_path = self.path('analyze_stats_path', key, PROCESSED)
-                key['analyze_stats_path'] = stats_path
 
                 params = (Pipeline.AnalyzeParams & key).fetch1()
-                del params['analyze_params_name']
+                analyze_levels = params['analyze_levels']
 
                 data_reg = read_register(key)
                 data_nuc_seg = storage.read_array(nuc_seg_path)
-                data_nuc_seg = data_nuc_seg.squeeze(['round', 'channel'])
                 data_cell_seg = storage.read_array(cell_seg_path)
-                data_cell_seg = data_cell_seg.squeeze(['round', 'channel'])
 
-                df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, **params)
+                df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_seg, analyze_levels)
+                df_signal.attrs.setdefault('processing', []).append(params)
+                df_stats.attrs.setdefault('processing', []).append(params)
+
                 tasks = [
                     storage.write_df(df_signal, signal_path),
                     storage.write_df(df_stats, stats_path),

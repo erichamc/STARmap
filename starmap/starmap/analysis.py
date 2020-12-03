@@ -10,6 +10,9 @@ import xarray as xr
 
 
 def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
+    mask_nucleus = mask_nucleus.squeeze()
+    mask_cell = mask_cell.squeeze()
+
     mask_cell_body_da = mask_cell.data.copy()
     mask_cell_body_da[mask_nucleus.data > 0] = 0
     mask_cell_body = xr.DataArray(mask_cell_body_da,

@@ -25,7 +25,8 @@ def segment_dilation_arr(nucleus_labels, footprint_nm, iterations=1):
     segments_arr = segments_arr.expand_dims(['round', 'channel'])
     # TODO: Find a way to expand encoding along with channel
     for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
-        segments_arr.coords[coord] = ('channel', [segments_arr[coord].item()])
+        if coord in segments_arr.coords:
+            segments_arr.coords[coord] = ('channel', [segments_arr[coord].item()])
 
     return segments_arr
 
