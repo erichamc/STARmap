@@ -64,8 +64,7 @@ class MultiRoundViz:
         key_rnd = (self.model & key_rnd).fetch1()
         rnd = key_rnd['acquisition_round']
         name = key2text(key_rnd) + f'-r{rnd}-{kind}'
-        path = io.join(key_rnd[column], str(key_rnd['acquisition_round']))
-        return (name, path)
+        return (name, key_rnd[column])
 
 
 def segment_viz(models, key, z_max=False):
@@ -80,25 +79,22 @@ def segment_viz_paths(models, key, z_max=False):
 
     # Nucleus stain and segment
     nucleus_rnd = (models.NucleusSegmentParams & key).fetch1('nucleus_round_base')
-    nucleus_reg_path = io.join(reg_rnds[nucleus_rnd]['register_shift_round_viz_' + suffix], str(nucleus_rnd))
+    nucleus_reg_path = reg_rnds[nucleus_rnd]['register_shift_round_viz_' + suffix]
     nucleus_reg_text = text + f'-R{nucleus_rnd}'
 
     nucleus_seg_path = (models.NucleusSegment & key).fetch1('nucleus_segment_viz_' + suffix)
-    nucleus_seg_path = io.join(nucleus_seg_path, str(nucleus_rnd))
     nucleus_seg_text = text + '-nuc-seg'
 
     # Cell stain and segment
     cell_rnd = (models.CellSegmentParams & key).fetch1('cell_round_base')
-    cell_reg_path = io.join(reg_rnds[cell_rnd]['register_shift_round_viz_' + suffix], str(cell_rnd))
+    cell_reg_path = reg_rnds[cell_rnd]['register_shift_round_viz_' + suffix]
     cell_reg_text = text + f'-R{cell_rnd}'
 
     cell_seg_path = (models.CellSegment & key).fetch1('cell_segment_viz_' + suffix)
-    cell_seg_path = io.join(cell_seg_path, str(cell_rnd))
     cell_seg_text = text + '-cell-seg'
 
     # Cell expand
     cell_expand_seg_path = (models.CellExpand & key).fetch1('cell_expand_viz_' + suffix)
-    cell_expand_seg_path = io.join(cell_expand_seg_path, str(cell_rnd))
     cell_expand_seg_text = text + '-cell-expand'
 
     return [

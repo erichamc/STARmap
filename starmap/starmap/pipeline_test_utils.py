@@ -11,8 +11,8 @@ def assert_shape(path, shape):
     assert data.shape == shape, path
 
 
-def assert_shape_cv(path, rnd, shape):
-    data = storage.read_cloud_volume(path, rnd)
+def assert_shape_cv(path, shape):
+    data = storage.read_cloud_volume(path)
     assert data.shape == shape, path  # pylint: disable=no-member
 
 
@@ -34,8 +34,8 @@ def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx, skip_orig=False):
     paths = query.fetch1(*path_names)
 
     assert_shape(paths[0], (1, nchan) + shape_zmax)  # z_path
-    assert_shape_cv(paths[1], rnd, shape_zyx[::-1] + (nchan, ))  # viz_path
-    assert_shape_cv(paths[2], rnd, shape_zmax[::-1] + (nchan, ))  # viz_z_path
+    assert_shape_cv(paths[1], shape_zyx[::-1] + (nchan, ))  # viz_path
+    assert_shape_cv(paths[2], shape_zmax[::-1] + (nchan, ))  # viz_z_path
     assert_shape_tiff(paths[3], (1, nchan) + shape_zmax)  # tiff_path
     if not skip_orig:
         assert_shape(paths[4], (1, nchan) + shape_zyx)  # path
@@ -50,7 +50,7 @@ def assert_all_stats(query, prefix, rnd, nchan):
 
 def assert_stats_path(path, rnd, nchan):
     import dask.array as da
-    path_stats = io.join(path, str(rnd), 'stats')
+    path_stats = io.join(path, 'stats')
     bins = da.from_zarr(io.join(path_stats, 'bins.zarr')).compute(scheduler='synchronous')
     assert bins.ndim == 1, path_stats
     hist = da.from_zarr(io.join(path_stats, 'hist.zarr')).compute(scheduler='synchronous')

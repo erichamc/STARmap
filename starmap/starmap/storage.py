@@ -134,36 +134,20 @@ def read_df(path):
     return dd.read_parquet(path)
 
 
-def write_cloud_volume(data, path, layer_type, overwrite=False):
+def write_cloud_volume(arr, path, layer_type, overwrite=False):
+    assert len(arr['round']) == 1, 'Only single-round data arrays can be cloud volumes'
+    arr = arr.squeeze('round')
+
     if layer_type == 'segmentation':  # No bool or int64 segmentation layers
         # astype removes attributes!
         # https://github.com/pydata/xarray/pull/2070
-        if data.dtype == np.int64:
-            attrs = data.attrs
-            data = data.astype(np.uint64)
-            data.attrs = attrs
-        elif data.dtype == np.bool:
-            attrs = data.attrs
-            data = data.astype(np.uint8)
-            data.attrs = attrs
+        if arr.dtype == np.int64:
+            logger.warning('Changing cloudvolume from int64 to uint64')
+            arr = arr.astype(np.uint64, keep_attrs=True)
+        elif arr.dtype == np.bool:
+            logger.warning('Changing cloudvolume from bool to uint8')
+            arr = arr.astype(np.uint8)
 
-    # The round and channel dimensions may have been squeezed out, e.g. in segmentation
-    # volumes that do not have round/channel.  But the original round/channel they are
-    # derived from are present and can be expanded.
-    possible_scalar_dims = ['round', 'channel']
-    for dim in possible_scalar_dims:
-        if not data.coords[dim].shape:
-            data = data.expand_dims(dim)
-
-    tasks = []
-    for rnd in np.unique(data.coords['round']):
-        path_rnd = io.join(path, f'{rnd}')
-        counts = data.sel(round=rnd)
-        tasks.append(_write_cloud_volume_round_and_downsample(counts, path_rnd, layer_type, overwrite))
-    return tasks
-
-
-def _write_cloud_volume_round_and_downsample(arr, path, layer_type, overwrite):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
 
@@ -307,8 +291,8 @@ def to_cloudvolume(arr,
     return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
-def read_cloud_volume(path, rnd, subdir='viz', **kwargs):
-    cloudpath = io.join(path, str(rnd), subdir)
+def read_cloud_volume(path, subdir='viz', **kwargs):
+    cloudpath = io.join(path, subdir)
     if io.is_local(path):
         cloudpath = 'file://' + cloudpath
     return cloudvolume.CloudVolume(cloudpath, progress=False, **kwargs)
