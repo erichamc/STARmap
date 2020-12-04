@@ -372,9 +372,10 @@ def stitch_params(round_prefix):
     """Parses the BAT file produced by the microscope to find the expected stitching overlap in pixels."""
     with io.fopen(round_prefix + '.bat', 'r') as bat_file:
         try:
-            return _stitch_params(bat_file)
+            params = _stitch_params(bat_file)
         except RawDataError as err:
             raise RawDataError('Cannot extra params from prefix %s' % round_prefix) from err
+    return tuple(int(p) for p in params)
 
 
 def _stitch_params(bat_file):

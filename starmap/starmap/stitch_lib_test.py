@@ -104,7 +104,7 @@ def test_terastitch(tmp_path, testdata_big, force_remote, stitch_chn, use_gpu, e
                                      algorithm='terastitch',
                                      chunks=(128, 512, 512),
                                      stitch_channel=stitch_chn,
-                                     stitch_params=['--sH=50', '--sV=50', '--sD=1'],
+                                     stitch_params=(1, 50, 50),
                                      debug=DEBUG,
                                      force_remote=force_remote,
                                      worker_tmp=str(tmp_path),
