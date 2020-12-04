@@ -5,14 +5,15 @@ import tempfile
 
 import h5py
 import numpy as np
+from skimage import transform
 
 from starmap import io
 
 logger = logging.getLogger(__name__)
 
 
-def read_hdf5(filename, group, shape=None, scale_xy=None):
-    """Read HDF file, optinoally scaling in the xy direction.
+def read_hdf5(filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, pixel_step_z=None):
+    """Read HDF file, applying optional zoom in the x-y direction, pixels rescaling, and z-slice stepping.
 
     Parameters
     ----------
@@ -22,11 +23,15 @@ def read_hdf5(filename, group, shape=None, scale_xy=None):
         list of keys containing data (each key is one channel)
     shape: tuple of int
         Shape of the data to extract; can be smaller than the actual data shape, if desired.
-    scale_xy: optional float
+    zoom_xy: optional float
         Rescaling (>1) in the radial plane to apply to data.  Used to correct for chromatic aberrations.
+    pixel_rescale_xy: optional float
+        Rescaling (>1) of the pixel sizes to degrade resolution for studying effects of lower resolution.
+    pixel_step_z: optional int
+        Stepping (>1) in the z-direction to drop slices for studying effects of lower resolution.
     """
     try:
-        arr = get_array(filename, group, shape)
+        arr = get_array(filename, group, shape, pixel_step_z)
     except AttributeError as err:
         if not io.is_gcs(filename):
             raise  # Reraise for non-gcs files, as it is a different error
@@ -40,23 +45,32 @@ def read_hdf5(filename, group, shape=None, scale_xy=None):
         with tempfile.TemporaryDirectory(dir='/workdir') as dirname:  # TODO: parameterize
             local_filename = io.join(dirname, 'local.hdf5')
             io.copy(filename, local_filename)
-            arr = get_array(local_filename, group, shape)
+            arr = get_array(local_filename, group, shape, pixel_step_z)
 
-    return zoom_xy_and_crop(arr, scale_xy)
+    img = zoom_xy_and_crop(arr, zoom_xy)
+    return coarsen(img, pixel_rescale_xy)
 
 
-def get_array(filename, group, shape):
+def get_array(filename, group, shape, pixel_step_z):
     h5f = h5py.File(io.fopen(filename, 'rb'), 'r')
     arr = h5f.get(group)
     if shape:
-        arr = arr[:shape[0], :shape[1], :shape[2]]
+        arr = arr[:shape[0]:pixel_step_z, :shape[1], :shape[2]]
     else:
-        arr = arr[()]
+        arr = arr[::pixel_step_z]
     return arr
 
 
+def coarsen(img, pixel_rescale_xy):
+    if pixel_rescale_xy is None:
+        return img
+    round_div = lambda num, den: int(round(num / den))
+    shape = (img.shape[0], round_div(img.shape[1], pixel_rescale_xy), round_div(img.shape[2], pixel_rescale_xy))
+    return transform.resize(img, shape)
+
+
 # TODO: Move this function out of I/O code.
-def zoom_xy_and_crop(img, scale_xy, max_img_slice_bytes=6e8):
+def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     """Zoom image in xy dimension and center-crop back to original size.
 
     Occurs on the GPU, so care must be taken about memory allocation.
@@ -66,7 +80,7 @@ def zoom_xy_and_crop(img, scale_xy, max_img_slice_bytes=6e8):
     ----------
     img : ndarray
         3d image to be zoomed in the xy planes.
-    scale_xy : float
+    zoom_xy : float
         Zoom scale.  Must be >1
     max_img_slice_bytes : int
         Images larger than this will be sliced and GPU computations done on each slice.
@@ -76,15 +90,15 @@ def zoom_xy_and_crop(img, scale_xy, max_img_slice_bytes=6e8):
     img_zoom : ndarray
         Image with the same dimension as img.
     """
-    if scale_xy is None or scale_xy == 1:
+    if zoom_xy is None or zoom_xy == 1:
         return img
 
     assert img.ndim == 3
-    assert scale_xy > 1
+    assert zoom_xy > 1
 
     img_mem = img.size * img.itemsize
     if img_mem <= max_img_slice_bytes:
-        return _zoom_xy_and_crop(img, scale_xy)
+        return _zoom_xy_and_crop(img, zoom_xy)
 
     # Too big for GPU, slice along z-dimension.
     num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
@@ -92,20 +106,20 @@ def zoom_xy_and_crop(img, scale_xy, max_img_slice_bytes=6e8):
 
     slices = []
     for start in range(0, img.shape[0], step):
-        slice_scaled = _zoom_xy_and_crop(img[start:start + step], scale_xy)
+        slice_scaled = _zoom_xy_and_crop(img[start:start + step], zoom_xy)
         slices.append(slice_scaled)
     return np.concatenate(slices)
 
 
-def _zoom_xy_and_crop(img, scale_xy):
+def _zoom_xy_and_crop(img, zoom_xy):
     assert img.ndim == 3
-    assert scale_xy > 1
+    assert zoom_xy > 1
 
     import cupy as cp
     from cupyimg.scipy import ndimage
 
     img_cp = cp.asarray(img)
-    scale = (1, scale_xy, scale_xy)
+    scale = (1, zoom_xy, zoom_xy)
 
     # For order>1, boundary conditions only implemented correctly for
     # 'mirror', 'wrap' and 'reflect'.

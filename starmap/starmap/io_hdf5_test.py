@@ -33,3 +33,20 @@ def test_zoom_xy_and_crop_benchmark(benchmark, shape):
     actual = benchmark(io_hdf5.zoom_xy_and_crop, img, 1.1)
     expected = np.zeros(shape, dtype=np.uint16)
     np.testing.assert_equal(actual, expected)
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize('shape, zoom_xy, pixel_rescale_xy, pixel_step_z, expected_shape', [
+    (None, None, None, None, (56, 2048, 2048)),
+    ((24, 60, 60), None, None, None, (24, 60, 60)),
+    (None, None, 1.6, None, (56, 1280, 1280)),
+    (None, None, None, 2, (28, 2048, 2048)),
+    ((24, 60, 60), None, 1.2, None, (24, 50, 50)),
+    ((24, 60, 60), None, 1.2, 3, (8, 50, 50)),
+])
+@pytest.mark.bigdata
+def test_read_hdf5(testdata_big, shape, zoom_xy, pixel_rescale_xy, pixel_step_z, expected_shape):
+    filename = testdata_big / 'models_test' / 'testacq' / 'testacq_round0_2020-02-03_14.16.23_F00.ims'
+    group = 'DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data'
+    result = io_hdf5.read_hdf5(str(filename), group, shape, zoom_xy, pixel_rescale_xy, pixel_step_z)
+    assert result.shape == expected_shape

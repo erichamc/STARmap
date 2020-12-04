@@ -60,3 +60,16 @@ def test_ims2tiff(tmp_path, testdata_big):
         test_file = testdata_big / 'raw_data_test' / 'tiff' / f'test_CH{chn}.tif'
         expected_data = tifffile.imread(str(test_file))
         np.testing.assert_equal(actual_data, expected_data)
+
+
+@pytest.mark.smoke
+def test_stitch_params():
+    lines = ['--sH=1 --sV=2 --sD=3']
+    assert raw_data._stitch_params(lines) == (3, 2, 1)
+
+
+@pytest.mark.smoke
+def test_stitch_params_raises():
+    lines = ['']
+    with pytest.raises(raw_data.RawDataError):
+        raw_data._stitch_params(lines)

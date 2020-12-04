@@ -60,8 +60,8 @@ def stitch_round(tiff_directory,
         Directory to store XML files from the terastitcher stages.
     stitch_channel : int
         Channel to use for stitching
-    stitch_params: list
-        Extra parameters for `displcompute` step of terastitcher command-line, e.g.: ['--sH=x', '--sV=y', '--sD=z']
+    stitch_params: tuple of (z, y, x)
+        Extra parameters for `displcompute` step of terastitcher command-line, e.g.: --sH=x --sV=y --sD=z
     threshold : float between 0 and 1
         Terastitcher threshold level on the quality of the overlap calculations.  Multiple calculations are done
         per boundary, and those with threshold lower than this level are not used.
@@ -205,8 +205,11 @@ class Stitcher:
         base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
         commands = [('import', ['--volin_plugin=TiledXY|3Dseries', '--imout_depth=16'])]
         if compute:
+            dims = ('H', 'V', 'D')  # order probably does not matter, but typical order in .bat file is x, y, z
+            params = self.stitch_params[::-1]  # order is z, y, x
+            stitch_params = ['--s%s=%d' % (d, p) for d, p in zip(dims, params)]
             commands.extend([
-                ('displcompute', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries'] + self.stitch_params),
+                ('displcompute', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries'] + stitch_params),
                 ('displproj', []),
                 ('displthres', [f'--threshold={self.threshold}']),
                 ('placetiles', []),

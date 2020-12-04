@@ -18,6 +18,12 @@ class TiffStackForm(FlaskForm):
                                             validators=[DataRequired()],
                                             default=0,
                                             description='Version 0 is only current option')
+    tiff_stack_pixel_rescale_xy = FloatField('Pixel x-y resize factor',
+                                             validators=[Optional(), NumberRange(1)],
+                                             description='Optional.  Must be > 1')
+    tiff_stack_pixel_step_z = IntegerField('Pixel z-step',
+                                           validators=[Optional(), NumberRange(1)],
+                                           description='Optional.  Must be > 1')
     tiff_stack_fovs = TupleField('Optionally stack only a subet of FOVs', description='Leave empty to stack all FOVs')
 
 

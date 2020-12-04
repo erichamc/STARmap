@@ -153,7 +153,15 @@ def read_round_by_fov(layout, read_fn):
     return xr.concat(data_depths, dim='z')
 
 
-def ims2tiff(round_prefix, num_channels, shape, fov_len, directory, scales_xy=None, fovs=None):
+def ims2tiff(round_prefix,
+             num_channels,
+             shape,
+             fov_len,
+             directory,
+             color_zoom_xy=None,
+             pixel_rescale_xy=None,
+             pixel_step_z=None,
+             fovs=None):
     """Convert a round of IMS files to a TIFF stack, with optional XY rescaling.
 
     Returns
@@ -174,10 +182,11 @@ def ims2tiff(round_prefix, num_channels, shape, fov_len, directory, scales_xy=No
                     continue
                 hdf5_fname = round_prefix + f'_F{fov_str}.ims'
                 for channel in range(num_channels):
-                    scale_xy = None
-                    if scales_xy and channel in scales_xy:
-                        scale_xy = scales_xy[channel]
-                    task = dask.delayed(convert_hdf5)(hdf5_fname, channel, shape, scale_xy, directory, basename)
+                    zoom_xy = None
+                    if color_zoom_xy and channel in color_zoom_xy:
+                        zoom_xy = color_zoom_xy[channel]
+                    task = dask.delayed(convert_hdf5)(hdf5_fname, channel, shape, zoom_xy, pixel_rescale_xy,
+                                                      pixel_step_z, directory, basename)
                     tasks.append(task)
 
     xml_ims = io.fopen(round_prefix + '.xml', 'r').read()
@@ -196,7 +205,7 @@ def ims2tiff(round_prefix, num_channels, shape, fov_len, directory, scales_xy=No
     return tasks
 
 
-def convert_hdf5(fname, channel, shape, scale_xy, directory, basename):
+def convert_hdf5(fname, channel, shape, zoom_xy, pixel_rescale_xy, pixel_step_z, directory, basename):
     import contextlib
     if io.is_local(fname):
         ctx = contextlib.nullcontext()
@@ -211,7 +220,7 @@ def convert_hdf5(fname, channel, shape, scale_xy, directory, basename):
             local_fname = fname
 
         group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
-        data = io_hdf5.read_hdf5(fname, group, shape, scale_xy)
+        data = io_hdf5.read_hdf5(fname, group, shape, zoom_xy, pixel_rescale_xy, pixel_step_z)
         tiff_fname = io.join(directory, f'CH_{channel}', basename)
         io_lib.write_tiff(tiff_fname, data, compression=('DEFLATE', 5))
 
@@ -327,14 +336,22 @@ def ims_metadata(prefix):
     return resolution, tuple(shape), num_channels, dtype.str, fov_len
 
 
-ALIGN_PARAMS_RE = re.compile(r'(--sH=\d+) (--sV=\d+) (--sD=\d+)')
+ALIGN_PARAMS_RE = re.compile(r'--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)')
 
 
 def stitch_params(round_prefix):
     """Parses the BAT file produced by the microscope to find the expected stitching overlap in pixels."""
     with io.fopen(round_prefix + '.bat', 'r') as bat_file:
-        for line in bat_file:
-            match = ALIGN_PARAMS_RE.search(line)
-            if match:
-                return list(match.groups())
-    raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params in %s' % round_prefix)
+        try:
+            return _stitch_params(bat_file)
+        except RawDataError as err:
+            raise RawDataError('Cannot extra params from prefix %s' % round_prefix) from err
+
+
+def _stitch_params(bat_file):
+    for line in bat_file:
+        match = ALIGN_PARAMS_RE.search(line)
+        if match:
+            dct = match.groupdict()
+            return tuple(int(dct[d]) for d in ['z', 'y', 'x'])
+    raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params')

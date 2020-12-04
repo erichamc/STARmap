@@ -138,7 +138,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> ColorCorrectionVersion
             -> Fluorophore
             ---
-            scale_xy: float
+            zoom_xy: float
             """
             contents = [
                 [0, '750', 1.01052],
@@ -276,6 +276,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             -> [nullable] ColorCorrectionVersion
             tiff_stack_fovs = NULL : blob
+            tiff_stack_pixel_rescale_xy = NULL : float
+            tiff_stack_pixel_step_z = NULL : int
             """
 
         @schema
@@ -307,15 +309,17 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 params = (Pipeline.TiffStackParams & key).fetch1()
                 correction_version = params['color_correction_version']
-                tiff_stack_fovs = params['tiff_stack_fovs']
+                fovs = params['tiff_stack_fovs']
+                pixel_rescale_xy = params['tiff_stack_pixel_rescale_xy']
+                pixel_step_z = params['tiff_stack_pixel_step_z']
 
                 if correction_version is None:
-                    scales_xy = None
+                    color_zoom_xy = None
                 else:
                     restrict = {'color_correction_version': correction_version}
                     query = (Pipeline.Acquisition.AcquisitionChannel() & key) * (Pipeline.ColorCorrection() & restrict)
-                    scales_xy = query.fetch('acquisition_channel', 'scale_xy')
-                    scales_xy = dict(zip(*scales_xy))
+                    color_zoom_xy = query.fetch('acquisition_channel', 'zoom_xy')
+                    color_zoom_xy = dict(zip(*color_zoom_xy))
 
                 path = self.path('tiff_stack_round_path', key, PROCESSED)
                 tasks = raw_data.ims2tiff(full_prefix,
@@ -323,8 +327,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                                           shape,
                                           fov_len,
                                           path,
-                                          scales_xy=scales_xy,
-                                          fovs=tiff_stack_fovs)
+                                          color_zoom_xy=color_zoom_xy,
+                                          fovs=fovs,
+                                          pixel_rescale_xy=pixel_rescale_xy,
+                                          pixel_step_z=pixel_step_z)
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -428,19 +434,33 @@ def get_schema_and_models_from_args(prefix, dirs):
                     'acquisition_round_stitch_params', 'acquisition_round_resolution', 'acquisition_round_shape',
                     'acquisition_round_num_channels', 'acquisition_round_dtype', 'acquisition_round_fov_len')
 
+                ts_params = (Pipeline.TiffStackParams & key).fetch1()
+                rescale_xy = ts_params['tiff_stack_pixel_rescale_xy']
+                if rescale_xy is not None:
+                    resolution = tuple(resolution[0], int(resolution[1] * rescale_xy), int(resolution[2] * rescale_xy))
+                    stitch_params = tuple(stitch_params[0], int(stitch_params[1] / rescale_xy),
+                                          int(stitch_params[2] / rescale_xy))
+
                 channel_coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
 
                 path = self.path('stitch_round_path', key, PROCESSED)
                 solutions_path = self.path('stitch_round_solutions_path', key, PROCESSED)
 
                 params = (Pipeline.StitchParams & key).fetch1()
-                del params['stitch_params_name']
 
-                if params.get('layout') is None:
+                algorithm = params['algorithm']
+                layout = params['layout']
+                stitch_channel = params['stitch_channel']
+                chunks = params['chunks']
+                num_threads = params['num_threads']
+                trim = params['trim']
+                use_gpu = params['use_gpu']
+
+                if layout is None:
                     acq_path = (Pipeline.Acquisition & key).fetch1('acquisition_path')
                     round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1('acquisition_round_prefix')
                     full_prefix = io.join(acq_path, round_prefix)
-                    params['layout'] = raw_data.extract_layout(full_prefix)
+                    layout = raw_data.extract_layout(full_prefix)
 
                 tasks = stitch_lib.stitch_round(tiff_path,
                                                 resolution,
@@ -454,7 +474,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                 solutions_path=solutions_path,
                                                 stitch_params=stitch_params,
                                                 overwrite=True,
-                                                **params)
+                                                algorithm=algorithm,
+                                                layout=layout,
+                                                stitch_channel=stitch_channel,
+                                                chunks=chunks,
+                                                num_threads=num_threads,
+                                                trim=trim,
+                                                use_gpu=use_gpu)
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1152,10 +1178,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                     'acquisition_round': 0
                 }  # Use round 0 metadata -- all rounds should have the same metadata.
 
-                # TODO: Once attrs are stored with dataframe, can get the resolution and image shape from there.
+                # TODO: Once attrs are stored with dataframe, can get the resolution (rescaled) and image shape from there.
                 # https://github.com/dask/dask/issues/6730
                 resolution = (Pipeline.AcquisitionRoundMetadata & key
                               & round_restrict).fetch1('acquisition_round_resolution')
+                ts_params = (Pipeline.TiffStackParams & key).fetch1()
+                rescale_xy = ts_params['tiff_stack_pixel_rescale_xy']
+                if rescale_xy is not None:
+                    resolution = tuple(resolution[0], int(resolution[1] * rescale_xy), int(resolution[2] * rescale_xy))
 
                 path = (Pipeline.RegisterShiftRound & key & round_restrict).fetch1('register_shift_round_path')
                 data_reg_rnd = storage.read_array(path)
