@@ -1,0 +1,79 @@
+{
+    "mappings": {
+        "fluor_to_channel": {
+            "405": 3,
+            "488": 1,
+            "594": 4,
+            "647": 2,
+            "750": 0
+        },
+        "reagent_to_location": {
+            "image_only": null,
+            "sR5": 5,
+            "sR6": 6,
+            "sR7": 7,
+            "sR8": 8,
+            "sR9": 9,
+            "sR10": 10,
+            "morph": 13
+        }
+    },
+    "rounds": {
+        "5": {
+            "405": "DAPI",
+            "488": "Cxcl14",
+            "594": "Scn7a",
+            "647": "Pou3f1",
+            "750": "Bmp3",
+            "reagent": "sR5"
+        },
+        "6": {
+            "405": "DAPI",
+            "488": "Cadps2",
+            "594": "Ddit4l",
+            "647": "Deptor",
+            "750": "Enpp2",
+            "reagent": "sR6"
+        },
+        "7": {
+            "405": "DAPI",
+            "488": "Nr4a2",
+            "594": "Cartpt",
+            "647": "Crh",
+            "750": "Cyp26b1",
+            "reagent": "sR7"
+        },
+        "8": {
+            "405": "DAPI",
+            "488": "Nnat",
+            "594": "Nos1",
+            "647": "Nr2f2",
+            "750": "Pcdh17",
+            "reagent": "sR8"
+        },
+        "9": {
+            "405": "DAPI",
+            "488": "Pdyn",
+            "594": "Ptprt",
+            "647": "Rspo1",
+            "750": "Spata13",
+            "reagent": "sR9"
+        },
+        "10": {
+            "405": "DAPI",
+            "488": "Synpr",
+            "594": "Thsd7a",
+            "647": "Timp2",
+            "750": "Timp3",
+            "reagent": "sR10"
+        },
+        "11": {
+            "405": "DAPI",
+            "488": null,
+            "594": null,
+            "647": "RNA",
+            "750": null,
+            "reagent": "morph"
+        }
+    }
+}

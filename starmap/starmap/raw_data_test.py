@@ -1,4 +1,5 @@
 """Tests for raw_data.py module."""
+import json
 import pytest
 
 import dask
@@ -73,3 +74,11 @@ def test_stitch_params_raises():
     lines = ['']
     with pytest.raises(raw_data.RawDataError):
         raw_data._stitch_params(lines)
+
+
+@pytest.mark.smoke
+def test_get_config(testdata):
+    testdir = testdata / 'raw_data' / 'get_config'
+    actual = raw_data.get_config(str(testdir), '20200910OFC2s2')
+    expected = json.load(open(testdir / '20200910OFC2s2_expected.json'))
+    assert actual == expected

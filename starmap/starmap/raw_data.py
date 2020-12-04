@@ -1,6 +1,6 @@
 """Convert raw IMS files to parallelizable formats."""
-import collections
 import json
+import logging
 import re
 import tempfile
 
@@ -16,6 +16,8 @@ from starmap import io_hdf5
 from starmap import io_lib
 from starmap import terastitcher_xml
 
+logger = logging.getLogger(__name__)
+
 
 class RawDataError(Exception):
     """Error occurred accessing raw dataset."""
@@ -25,10 +27,37 @@ def get_config(data_dir, acquisition_name):
     fname_pattern = f'{acquisition_name}_*_config.json'
     pattern = io.join(data_dir, fname_pattern)
     files = io.glob(pattern)
-    if len(files) != 1:
-        raise RawDataError('Could not locate unique config json with pattern %s. Got: %s' % (pattern, files))
-    raw_schema = json.load(io.fopen(files[0], 'r'))
-    return barcode.normalize_schema(raw_schema)
+    if not files:
+        raise RawDataError('Missing config files for %s' % fname_pattern)
+    schemas = [json.load(io.fopen(f, 'r')) for f in files]
+    full_schema = combine_schemas(schemas)
+    if full_schema is None:
+        logger.info('Schema not complete')
+        return None
+    return barcode.normalize_schema(full_schema)
+
+
+def combine_schemas(schemas):
+    mappings = {}
+    keys_to_verify = ['dibase_to_fluor', 'fluor_to_channel', 'gene_to_barcode']
+    for key in keys_to_verify:
+        if key in schemas[0]['mappings']:
+            mapping_0 = schemas[0]['mappings'][key]
+            for schema in schemas[1:]:
+                mapping = schema['mappings'][key]
+                if mapping != mapping_0:
+                    raise RawDataError('Schema mapping mismatch for %s: %s vs %s' % (key, mapping, mapping_0))
+            mappings[key] = mapping_0
+
+    all_rounds = {}
+    for schema in schemas:
+        rounds = schema['rounds']
+        overlap = set(all_rounds) & set(rounds)
+        if overlap:
+            raise RawDataError('Found overlapping rounds in schema: %s' % str(overlap))
+        all_rounds.update(rounds)
+
+    return {'mappings': mappings, 'rounds': all_rounds}
 
 
 def get_round_prefix_map(acq_path):

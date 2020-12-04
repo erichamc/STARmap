@@ -48,3 +48,8 @@ def testqueue():
 def testdata_big():
     dirname = os.environ['TESTDATA_BIG']
     return pathlib.Path(dirname)
+
+
+@pytest.fixture
+def testdata():
+    return pathlib.Path(__file__).parent / 'testdata'

@@ -1,0 +1,61 @@
+{
+    "mappings": {
+        "fluor_to_channel": {
+            "405": 3,
+            "488": 1,
+            "594": 4,
+            "647": 2,
+            "750": 0
+        },
+        "reagent_to_location": {
+            "image_only": null,
+            "sR1": 1,
+            "sR2": 2,
+            "sR3": 3,
+            "sR4": 4,
+            "morph": 13
+        }
+    },
+    "rounds": {
+        "0": {
+            "405": "DAPI",
+            "488": null,
+            "594": "RFP",
+            "647": null,
+            "750": null,
+            "reagent": "image_only"
+        },
+        "1": {
+            "405": "DAPI",
+            "488": "retro1",
+            "594": "retro2",
+            "647": "retro3",
+            "750": "retro6",
+            "reagent": "sR1"
+        },
+        "2": {
+            "405": "DAPI",
+            "488": "Gad1",
+            "594": "Slc17a7",
+            "647": "Sst",
+            "750": "Vip",
+            "reagent": "sR2"
+        },
+        "3": {
+            "405": "DAPI",
+            "488": "Npy",
+            "594": "Pvalb",
+            "647": "Tshz2",
+            "750": "Rasgrf2",
+            "reagent": "sR3"
+        },
+        "4": {
+            "405": "DAPI",
+            "488": "Ndnf",
+            "594": "Calb2",
+            "647": "Cux2",
+            "750": "Rprm",
+            "reagent": "sR4"
+        }
+    }
+}

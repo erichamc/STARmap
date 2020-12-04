@@ -1,5 +1,8 @@
 """Common utilities for multiple piplines."""
+import logging
 from starmap import io, raw_data, viewer
+
+logger = logging.getLogger(__name__)
 
 
 def add_acquisition(models, key):
@@ -7,6 +10,8 @@ def add_acquisition(models, key):
     acquisition_name, done_file = (models.AcquisitionDoneFile & key).fetch1('acquisition_name', 'acquisition_done_file')
     path = io.dirname(done_file)
     schema = raw_data.get_config(path, acquisition_name)
+    if schema is None:
+        logger.info('Done file does not correspond to final JSON file')
     acq_dct = dict(acquisition_path=path, acquisition_barcode_map=schema.get('barcode_map'))
     acq_key = {**key, **acq_dct}
     models.Acquisition.insert1(acq_key)
