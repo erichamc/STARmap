@@ -49,7 +49,7 @@ def main(cluster):
         models.GeneViz: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.GPU_90,
         models.CellSegment: Cluster.GPU_90,
-        models.CellExpand: Cluster.CPU_2_20,
+        models.CellExpand: Cluster.GPU_10,
         models.SegmentViz: Cluster.LOCAL,
         models.ConvexHull: Cluster.CPU_2_20,
         models.FeatureSegmentJoin: Cluster.CPU_2_20,
