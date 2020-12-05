@@ -94,7 +94,7 @@ class ClusterManager:
         try:
             cluster = self.gateway.connect(cluster_id)
             logger.info('Retreived cluster %s', cluster_id)
-        except dask_gateway.GatewayClusterError:
+        except (dask_gateway.GatewayClusterError, ValueError):
             (self.query() & {'name': name}).delete_quick()
             if force:
                 return self.create_cluster(name)
