@@ -4,9 +4,7 @@ The dictionaries created in this module correspond to the proto objects in the c
 https://github.com/googleapis/python-container/blob/master/google/cloud/container_v1/proto/cluster_service.proto
 """
 import argparse
-import enum
 import subprocess
-import tempfile
 import time
 
 from google.cloud import container

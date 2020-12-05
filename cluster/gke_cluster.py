@@ -11,6 +11,8 @@ import time
 
 from google.cloud import container
 
+import gke_node_pools
+
 NO_SCHEDULE = container.NodeTaint.Effect.NO_SCHEDULE
 
 
@@ -25,15 +27,15 @@ def main(service_account_cred_file, project_id, zone, schema):
     cluster_name = f'starmap-{schema_normalized}'
 
     pool_configs = [
-        create_manager_pool('manager-pool'),
-        create_user_pool('jhub-user-pool-small', 'n1-highmem-4'),
-        create_user_pool('jhub-user-pool-large', 'n1-highmem-32'),
-        create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2),
-        create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=500),
-        create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-16', accelerators=1, max_count=1000),
-        create_worker_pool('dask-worker-pool-small-gpu', 'n1-highmem-4', accelerators=1, max_count=500),
-        create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=1000),
-        create_stitcher_pool('dask-worker-pool-stitch'),
+        gke_node_pools.create_manager_pool('manager-pool'),
+        gke_node_pools.create_user_pool('jhub-user-pool-small', 'n1-highmem-4'),
+        gke_node_pools.create_user_pool('jhub-user-pool-large', 'n1-highmem-32'),
+        gke_node_pools.create_user_pool('jhub-user-pool-large-gpu', 'n1-highmem-32', accelerators=2),
+        gke_node_pools.create_worker_pool('dask-worker-pool', 'n1-highmem-32', max_count=500),
+        gke_node_pools.create_worker_pool('dask-worker-pool-gpu', 'n1-highmem-16', accelerators=1, max_count=1000),
+        gke_node_pools.create_worker_pool('dask-worker-pool-small-gpu', 'n1-highmem-4', accelerators=1, max_count=500),
+        gke_node_pools.create_worker_pool('dask-worker-pool-io', 'n1-highmem-4', purpose='io', max_count=1000),
+        gke_node_pools.create_stitcher_pool('dask-worker-pool-stitch'),
     ]
 
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)

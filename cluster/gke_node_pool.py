@@ -1,11 +1,48 @@
-"""Manage the starmap clusters and node pools.
+"""Create and manage starmap node pools.
 
 The dictionaries created in this module correspond to the proto objects in the container API:
 https://github.com/googleapis/python-container/blob/master/google/cloud/container_v1/proto/cluster_service.proto
 """
+import argparse
+import time
+
 from google.cloud import container
 
 NO_SCHEDULE = container.NodeTaint.Effect.NO_SCHEDULE
+
+
+class GkeNodePoolsError(Exception):
+    """Error occurred while starting up a node pool."""
+
+
+def main(service_account_cred_file, project_id, zone, schema, name, machine_type, accelerators, max_count):
+    """Manage the starmap clusters and node pools."""
+
+    schema_normalized = schema.replace('_', '-')
+    cluster_name = f'starmap-{schema_normalized}'
+
+    node_pool = create_worker_pool(name, machine_type, accelerators=accelerators, max_count=max_count)
+    client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
+
+    client.create_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool=node_pool)
+
+    print('Creating node_pool')
+
+    for i in range(60):
+        if i:
+            time.sleep(10)
+            print('...waiting')
+
+        node_pool = client.get_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool_id=name)
+
+        if node_pool.status == container.NodePool.Status.RUNNING:
+            print('...created successfully')
+            break
+    else:
+        raise GkeNodePoolsError('Timed out waiting for node pool %s in state: %s' % (name, node_pool.status))
+
+    print()
+    print('Done')
 
 
 def create_manager_pool(name):
@@ -127,3 +164,26 @@ def create_stitcher_pool(name):
             'max_node_count': 50,
         },
     }
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+
+    parser.add_argument('--service_account_cred_file',
+                        type=str,
+                        help='Path to json file containing service account credentials.')
+
+    parser.add_argument('--project_id',
+                        default='starmap-251322',
+                        help='Google Cloud Project ID to run the cluster under')
+    parser.add_argument('--zone', default='us-central1-f', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--schema', help='Datajoint schema, used for naming cluster', required=True)
+
+    parser.add_argument('--name', help='Name given to the node pool', required=True)
+    parser.add_argument('--machine_type', help='Machine type to use in the node pool', required=True)
+    parser.add_argument('--accelerators', type=int, default=0, help='Number of GPUs per machine')
+    parser.add_argument('--max_count', type=int, default=100, help='Maximum number of machines in the node pool')
+
+    args = parser.parse_args()  # pylint: disable=invalid-name
+    main(args.service_account_cred_file, args.project_id, args.zone, args.schema, args.name, args.machine_type,
+         args.accelerators, args.max_count)
