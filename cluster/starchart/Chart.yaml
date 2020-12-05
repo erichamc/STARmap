@@ -3,3 +3,7 @@ name: starchart
 description: StarMap cluster
 version: 0.0.1
 appVersion: 0.0.1
+dependencies:
+  - name: daskhub
+    repository: https://helm.dask.org/
+    version: 4.5.6

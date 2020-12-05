@@ -234,7 +234,7 @@ daskhub:
                   }
 
               if options.affinity_label == "stitcher":
-                  opts["worker_cmd"] = ["dask-gateway-worker", "--no-nanny"]
+                  opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
                   opts["worker_extra_pod_config"]["tolerations"].append({
                       "key": "starmap.org/role",
                       "operator": "Equal",
@@ -244,6 +244,7 @@ daskhub:
 
 
               if options.num_gpus > 0:
+                  opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
                   if "resources" not in opts["worker_extra_container_config"]:
                       opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
                   opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus

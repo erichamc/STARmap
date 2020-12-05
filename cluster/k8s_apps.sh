@@ -63,6 +63,7 @@ SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
 echo
 echo 'Installing/Updating StarMap cluster'
 echo
+helm dependency update starchart
 helm upgrade \
     --wait \
     --install \

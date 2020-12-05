@@ -20,7 +20,7 @@ clusters:
   - name: gpu-20
     replicas: 4
   - name: gpu-90
-    replicas: 2
+    replicas: 6
   - name: io
     replicas: 3
   - name: stitch
