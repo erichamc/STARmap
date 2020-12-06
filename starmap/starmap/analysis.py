@@ -157,7 +157,10 @@ def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subt
 
     data = {'label': cp.asnumpy(index), 'kind': kind}
 
-    count, total = measurements._stats(image_chunk, labels_chunk, index)
+    # count, total = measurements._stats(image_chunk, labels_chunk, index)
+    count = measurements.sum(cp.ones_like(image_chunk), labels_chunk, index).astype(np.int64)
+    total = measurements.sum(image_chunk, labels_chunk, index)
+
     count = cp.asnumpy(count)
     total = cp.asnumpy(total)
 
@@ -176,7 +179,8 @@ def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subt
         labels_level = labels_chunk.copy()
         for level in levels:
             labels_level[image_chunk < level] = 0
-            count_level, total_level = measurements._stats(image_chunk, labels_level, index)
+            count_level = measurements.sum(cp.ones_like(image_chunk), labels_level, index).astype(np.int64)
+            total_level = measurements.sum(image_chunk, labels_level, index)
             #            if bg_subtract:
             #                total_level -= background * count_level
             data[f'count_{level}'] = cp.asnumpy(count_level)
