@@ -68,6 +68,7 @@ def main(cluster):
         dask_cluster = mgr.get_or_create_cluster(cluster.value)
         logger.info('Getting client')
         dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
+        mgr.scale_cluster(cluster.value, adapt=True)
 
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster)
