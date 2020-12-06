@@ -494,7 +494,7 @@
         },
         "cupyimg": {
             "git": "https://github.com/mritools/cupyimg.git",
-            "ref": "33fdbaec63d575f6ff621f982f8764c0f1bc2935"
+            "ref": "679aed211203fcdb17bc58eb655b907c67aea70c"
         },
         "cycler": {
             "hashes": [

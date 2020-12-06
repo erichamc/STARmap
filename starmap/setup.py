@@ -29,7 +29,7 @@ setuptools.setup(
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101==8.2.0',
-        'cupyimg @ git+https://github.com/mritools/cupyimg.git@33fdbaec63d575f6ff621f982f8764c0f1bc2935',
+        'cupyimg @ git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c',
         'dask[complete]>=2.30',
         'dask_gateway==0.9.0',
         'datajoint>=0.12',
