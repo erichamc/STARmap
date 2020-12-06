@@ -32,8 +32,8 @@ CLUSTER_MAX = {
     Cluster.CPU_2_20: 150,
     Cluster.CPU_8_180: 50,
     Cluster.GPU_10: 300,
-    Cluster.GPU_20: 200,
-    Cluster.GPU_90: 100,
+    Cluster.GPU_20: 300,
+    Cluster.GPU_90: 300,
     Cluster.IO: 100,
     Cluster.STITCH: 1,
 }
