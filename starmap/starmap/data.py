@@ -21,54 +21,101 @@ class DataApi:
         models: object with DataJoint stage models as attributes (often a pipeline.Pipeline)
             References to database tables contain pipeline metadata
         """
-        self.models = models if models is not None else pipeline.get_models()
         self.key = {'acquisition_name': acquisition_name, 'specification_params_name': spec_name}
+        self.models = models if models is not None else pipeline.get_models()
 
-    def stitched_data(self, rounds=None):
+    def metadata(self):
+        """Return the metadata for one round of the acquisition.  Typically, all rounds are identical.
+
+        Parameters
+        ----------
+        rnd: int
+            Round to return data for.
+
+        Returns
+        -------
+        metadata : dict
+            Key-value pairing of
+
+        """
+        fields = [
+            f'acquisition_round_{suffix}'
+            for suffix in ('stitch_params', 'resolution', 'shape', 'num_channels', 'dtype')
+        ]
+        query = self.models.AcquisitionRoundMetadata & self.key
+        return query.fetch(*fields, as_dict=True)[0]
+
+    def stitched_path(self, rnd):
+        """Return path to stitched, but unregistered data.
+
+        Parameters
+        ----------
+        rnd: int
+            The round for which to return data.
+
+        Returns
+        -------
+        path: str
+            The filepath of a xarray.DataArray object.
+        """
+        query = self.models.StitchRound * self.models.Specification & self.key & {'acquisition_round': rnd}
+        return query.fetch1('stitch_round_path')
+
+    def stitched_data(self, rnd):
         """Returns stitched, but unaligned data.
 
         Parameters
         ----------
-        rounds: optional list of int
-            Restrict the returned data to a subset of rounds
+        rnd: int
+            The round for which to return data.
 
         Returns
         -------
         data: xarray.DataArray with shape (rounds, channels, z, y, x)
             Data with each round stitched, but not aligned.
         """
-        query = (self.models.StitchRound * self.models.Specification & self.key)
-        if rounds is not None:
-            query &= dj.AndList([{'acquisition_round': r} for r in rounds])
-        paths = query.fetch('stitch_round_path', order_by='acquisition_round')
-        return storage.read_rounds(paths)
+        path = self.stitched_path(rnd)
+        return storage.read_array(path)
 
-    def registered_data(self, rounds=None, kind='3d'):
-        """Returns aligned data as a lazy xarray.DataArray with shape (rounds, channels, z, y, x).
+    def registered_path(self, rnd, kind='3d'):
+        """Return path to stitched, but unregistered data.
 
         Parameters
         ----------
-        rounds: optional list of int
-            Restrict the returned data to a subset of rounds
+        rnd: int
+            The round for which to return data.
+
+        Returns
+        -------
+         path: str
+            The filepath of a xarray.DataArray object.
+        """
+        kind_map = {'3d': 'register_shift_round_path', 'zmax': 'register_shift_round_z_path'}
+        try:
+            column = kind_map[kind]
+        except KeyError as err:
+            raise ValueError('Unrecognized value of kind: %s.  Expected in: %s' % (kind, kind_map.keys())) from err
+
+        query = self.models.RegisterShiftRound * self.models.Specification & self.key & {'acquisition_round': rnd}
+        return query.fetch1(column)
+
+    def registered_data(self, rnd, kind='3d'):
+        """Returns aligned data.
+
+        Parameters
+        ----------
+        rnd: int
+            The round for which to return data.
         kind: str
             Kind of data to return.  Use 'zmax' to return a maximum intensity projection along the z-axis
 
         Returns
         -------
-        data: xarray.DataArray with shape (rounds, channels, z, y, x) with len(z) = 1
+        data: xarray.DataArray with shape (channels, z, y, x)
             Data registered across all rounds.
         """
-        query = (self.models.RegisterShiftRound * self.models.Specification & self.key)
-        if rounds is not None:
-            query &= dj.AndList([{'acquisition_round': r} for r in rounds])
-
-        kind_map = {'3d': 'register_shift_round_path', 'zmax': 'register_shift_round_z_path'}
-        if kind not in kind_map:
-            raise ValueError('Unrecognized value of kind: %s.  Expected in: %s' % (kind, kind_map.keys()))
-
-        column = kind_map[kind]
-        paths = query.fetch(column, order_by='acquisition_round')
-        return storage.read_rounds(paths)
+        path = self.registered_path(rnd)
+        return storage.read_array(path)
 
     def dot_details(self):
         """Returns dask.DataFrame with per-feature information.
