@@ -2,7 +2,7 @@
 # From https://github.com/ContinuumIO/docker-images/blob/aac2592c2329740989fe8c67db6980414475a353/miniconda3/debian/Dockerfile #
 ################################################################################################################################
 
-FROM nvidia/cuda:10.1-runtime-ubuntu18.04 AS miniconda
+FROM nvidia/cuda:10.1-devel-ubuntu18.04 AS miniconda
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 ENV PATH /opt/conda/bin:$PATH
