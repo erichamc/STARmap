@@ -1425,8 +1425,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 df_convex_hull = convex_hull.find_hulls_arr(cell_expand, diameter_um, footprint_nm, iterations)
 
-                # This is small data, O(30MB), so can be can be consolidated into a few partitions.
-                df_convex_hull = df_convex_hull.repartition(npartitions=1)
+                # This is small-ish data, so can be can be consolidated into a few partitions.
+                # df_convex_hull = df_convex_hull.repartition(npartitions=10)
 
                 convex_hull_path = self.path('convex_hull_path', key, PROCESSED)
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
