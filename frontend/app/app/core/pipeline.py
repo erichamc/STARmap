@@ -15,7 +15,7 @@ import stringcase
 from bokeh import embed, layouts
 from bokeh import models as bokeh_models
 from bokeh import plotting
-from flask import abort, Blueprint, Markup, flash, jsonify, redirect, render_template, request, session
+from flask import abort, Blueprint, Markup, flash, json, jsonify, redirect, render_template, request, session
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
@@ -683,12 +683,27 @@ def segment_viz(key, kind):
 
 
 def viewer_redirect(payload):
-    payload = urllib.parse.quote(payload)
-    data_server = os.environ.get('STARMAP_DATA_SERVER')
-    if data_server:
-        data_path = os.environ['STARMAP_VIZ_DATA_PATH']
-        payload = payload.replace(data_path, data_server)
+    # TODO: Move away from env vars here.
     viewer_url = os.environ['STARMAP_VIEWER']
+    ngauth_server = os.environ.get('STARMAP_NGAUTH_SERVER')
+    data_server = os.environ.get('STARMAP_DATA_SERVER')
+    data_path = os.environ.get('STARMAP_VIZ_DATA_PATH')
+
+    if data_server:
+        if not data_path:
+            raise ValueError('Must specify data_path if data_server provided')
+        if ngauth_server:
+            raise ValueError('Cannot specify both data_server and ngauth_server')
+
+    stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
+    for layer in stage_dct['layers']:
+        for source in layer['source']:
+            if ngauth_server:
+                source['url'] = source['url'].replace('gs://', f'gs+ngauth+{ngauth_server}/')
+            elif data_server:
+                source['url'] = source['url'].replace(data_path, data_server)
+
+    payload = urllib.parse.quote(json.dumps(stage_dct))
     return redirect(f'{viewer_url}/#!{payload}')
 
 
