@@ -698,7 +698,10 @@ def viewer_redirect(payload):
     stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
     for layer in stage_dct['layers']:
         for source in layer['source']:
-            if ngauth_server:
+            # if ngauth_server:
+            # TODO: Remove the following line and re-instate the previous line.
+            # Temporary hack so that old payloads do not go through the ngauth server.
+            if ngauth_server and data_path in source['url']:
                 source['url'] = source['url'].replace('gs://', f'gs+ngauth+{ngauth_server}/')
             elif data_server:
                 source['url'] = source['url'].replace(data_path, data_server)
