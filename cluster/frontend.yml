@@ -66,6 +66,11 @@ spec:
                 secretKeyRef:
                   name: frontend-secrets
                   key: STARMAP_VIEWER
+            - name: STARMAP_NGAUTH_SERVER
+              valueFrom:
+                secretKeyRef:
+                  name: frontend-secrets
+                  key: STARMAP_NGAUTH_SERVER
             - name: FRONTEND_CLIENT_ID
               valueFrom:
                 secretKeyRef:

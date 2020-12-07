@@ -42,9 +42,10 @@ DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 WORKER_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
 
 STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
-STARMAP_VIZ_DATA_PATH="gs://starmap-share/data"
+STARMAP_VIZ_DATA_PATH="gs://starmap-viewer/data"
 
 STARMAP_VIEWER="http://viewer.starmap.dlab.science"
+STARMAP_NGAUTH_SERVER="https://starmap-251322.appspot.com"
 
 SQS_QUEUE="starmap-igneous"
 SQS_REGION_NAME="us-west-1"
@@ -73,6 +74,7 @@ kubectl create secret --namespace=dhub generic frontend-secrets \
     --from-literal="WORKER_TOKEN=${WORKER_TOKEN}" \
     --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
+    --from-literal="STARMAP_NGAUTH_SERVER=${STARMAP_NGAUTH_SERVER}" \
     --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \
     --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
