@@ -5,6 +5,7 @@ verify_ssl = true
 
 [dev-packages]
 pylint = "*"
+pytest = "*"
 pytest-env = "*"
 rope = "*"
 yapf = "*"
@@ -12,7 +13,6 @@ python-dotenv = "*"
 versioneer = "*"
 
 [packages]
-pytest = "*"
 starmap-frontend = {editable = true,path = "."}
 
 [requires]
