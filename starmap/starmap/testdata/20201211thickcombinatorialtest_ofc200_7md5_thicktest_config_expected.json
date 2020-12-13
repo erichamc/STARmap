@@ -1,0 +1,416 @@
+{
+    "barcode_map": {
+        "000001": "Lypd1",
+        "000041": "Phlda1",
+        "000114": "Tac1",
+        "000212": "Slc17a7",
+        "000244": "Nos1",
+        "001200": "Rspo1",
+        "001242": "Nek7",
+        "001414": "Sst",
+        "001424": "Spock3",
+        "002004": "Ndnf",
+        "002024": "Synpr",
+        "002142": "Ddah1",
+        "002400": "Sobp",
+        "004010": "St6galnac5",
+        "004140": "Rhou",
+        "004220": "Cox6a2",
+        "010002": "Sema3e",
+        "010024": "Siglech",
+        "010100": "Cck",
+        "010214": "Lmo3",
+        "010224": "Pdgfra",
+        "012122": "Cux2",
+        "012221": "Trps1",
+        "014044": "Aqp4",
+        "014104": "Gad2",
+        "014114": "C1ql3",
+        "014241": "Ddit4l",
+        "014441": "Sv2c",
+        "020020": "Flt1",
+        "020100": "Nfib",
+        "020222": "Sema3c",
+        "020402": "Cd24a",
+        "020440": "Ptprt",
+        "021110": "Oprk1",
+        "021121": "Bcl6",
+        "021144": "Bmp3",
+        "022112": "Unc5c",
+        "024042": "Fam19a2",
+        "024202": "Lingo2",
+        "040002": "Pcdh7",
+        "040100": "Brinp3",
+        "041000": "Rxfp1",
+        "041140": "Lrrc4c",
+        "042041": "Zbtb18",
+        "042102": "Snca",
+        "042210": "Rasgrf2",
+        "042440": "Penk",
+        "044124": "Fam19a1",
+        "044141": "Alcam",
+        "044240": "Cpne4",
+        "044402": "Socs2",
+        "100010": "Cadps2",
+        "100020": "Cort",
+        "100120": "Timp2",
+        "100242": "Pcp4l1",
+        "101142": "Nov",
+        "101204": "Ccdc3",
+        "101244": "Tenm2",
+        "102042": "Stxbp6",
+        "102110": "Tacr1",
+        "102201": "Lsp1",
+        "104021": "Igfbp5",
+        "104412": "Sebox",
+        "104420": "Olig1",
+        "110104": "Lhx6",
+        "110404": "Tox",
+        "110414": "Cnr1",
+        "112040": "Garnl3",
+        "112241": "Cdh2",
+        "112410": "Tshz2",
+        "114024": "Pitpnc1",
+        "114142": "Cplx3",
+        "114244": "Tnfaip8l3",
+        "114420": "Pdyn",
+        "120010": "Crispld2",
+        "120044": "Chodl",
+        "120444": "S100a6",
+        "122022": "Id2",
+        "122404": "Reln",
+        "124002": "Unc5b",
+        "124040": "Wnt5a",
+        "124110": "Maf",
+        "124201": "Calb1",
+        "124241": "Pvalb",
+        "140001": "Rgs12",
+        "140014": "Serpini1",
+        "140044": "Crim1",
+        "140202": "Pthlh",
+        "141002": "Pou3f1",
+        "141224": "Gnb4",
+        "141240": "Pcdh17",
+        "142000": "Col11a1",
+        "142120": "Kcnn2",
+        "142140": "Sulf1",
+        "142214": "Sncg",
+        "142424": "Rprm",
+        "142441": "Trp53i11",
+        "144004": "Wfs1",
+        "144101": "Pcdh15",
+        "144141": "Cxcl14",
+        "200024": "Camk2d",
+        "200102": "Tiam1",
+        "200220": "Col25a1",
+        "201100": "Crh",
+        "201214": "Vstm2b",
+        "202042": "Etv1",
+        "202101": "Meis2",
+        "202144": "Dpy19l1",
+        "202400": "Ptpru",
+        "204000": "Bcl11b",
+        "204014": "Sox5",
+        "204401": "Prss23",
+        "204420": "Hapln1",
+        "210000": "Grin3a",
+        "210021": "Kit",
+        "210242": "Lamp5",
+        "210420": "Rorb",
+        "212024": "Gpd1",
+        "212142": "Vat1",
+        "212241": "Gpr139",
+        "214202": "Clstn2",
+        "214410": "Dcn",
+        "214441": "Satb1",
+        "220020": "Tac2",
+        "220201": "Zbtb20",
+        "220424": "Th",
+        "221010": "Man1a",
+        "221044": "Nxph4",
+        "222412": "Igsf3",
+        "224002": "Amotl1",
+        "224012": "Parm1",
+        "224101": "Igfbp4",
+        "224141": "Nfia",
+        "224402": "Gnal",
+        "224440": "Scn7a",
+        "240012": "B3gat2",
+        "240141": "Gpc6",
+        "240404": "Npy2r",
+        "240414": "Vip",
+        "241112": "Pnoc",
+        "241210": "Plekha2",
+        "241220": "Rgs4",
+        "241402": "Htr2c",
+        "242104": "Foxp2",
+        "242124": "Enho",
+        "242401": "Npy",
+        "242441": "Btbd3",
+        "244201": "Nell1",
+        "244240": "Pcp4",
+        "244442": "Nnat",
+        "400001": "Enpp2",
+        "400102": "Mgat4c",
+        "400144": "Pcdh11x",
+        "400214": "Gad1",
+        "400442": "Necab1",
+        "401012": "Lpl",
+        "401041": "Elavl2",
+        "401142": "Tmem163",
+        "401420": "Caln1",
+        "402004": "Pcdh19",
+        "402014": "Ptprd",
+        "402421": "Ctgf",
+        "404024": "Serpinb1a",
+        "404044": "Nr4a2",
+        "404104": "Ptprk",
+        "404440": "Nr2f2",
+        "410042": "Shisa6",
+        "410110": "Lypd6",
+        "410414": "Hs3st4",
+        "412200": "Tle4",
+        "412212": "Slit2",
+        "414001": "Nrip3",
+        "414100": "Nxph1",
+        "414204": "Thsd7a",
+        "414444": "Bhlhe40",
+        "420040": "Cartpt",
+        "420104": "Luzp2",
+        "420202": "Ntng1",
+        "420402": "Spon1",
+        "420442": "Cntn5",
+        "421100": "Cyp26b1",
+        "421120": "Cryab",
+        "421222": "Lgals1",
+        "422140": "C1ql1",
+        "424002": "Cbln2",
+        "424124": "Deptor",
+        "424204": "Cdh13",
+        "424242": "Pde1a",
+        "440122": "Ptn",
+        "440242": "Vwc2",
+        "440410": "Calb2",
+        "441214": "Lmo1",
+        "441441": "Crhbp",
+        "442000": "Myl4",
+        "442021": "Car2",
+        "442100": "Inadl",
+        "442224": "Cpne2",
+        "442421": "Nefh",
+        "444041": "Tnnc1",
+        "444202": "Gda"
+    },
+    "rounds": [
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        },
+        {
+            "channels": [
+                {
+                    "display": "combinatorial_750",
+                    "encoding": "combinatorial",
+                    "fluorophore": "750",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_488",
+                    "encoding": "combinatorial",
+                    "fluorophore": "488",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "combinatorial_647",
+                    "encoding": "combinatorial",
+                    "fluorophore": "647",
+                    "kind": "combinatorial"
+                },
+                {
+                    "display": "DAPI",
+                    "encoding": "DAPI",
+                    "fluorophore": "405",
+                    "kind": "stain"
+                },
+                {
+                    "display": "combinatorial_594",
+                    "encoding": "combinatorial",
+                    "fluorophore": "594",
+                    "kind": "combinatorial"
+                }
+            ],
+            "kind": "combinatorial"
+        }
+    ]
+}

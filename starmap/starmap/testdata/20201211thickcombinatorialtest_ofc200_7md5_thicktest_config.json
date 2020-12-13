@@ -1,0 +1,889 @@
+{
+    "mappings": {
+        "dibase_to_fluor": {
+            "AA": "488",
+            "AC": "594",
+            "AG": "750",
+            "AT": "647",
+            "CA": "594",
+            "CC": "488",
+            "CG": "647",
+            "CT": "750",
+            "GA": "750",
+            "GC": "647",
+            "GG": "488",
+            "GT": "594",
+            "TA": "647",
+            "TC": "750",
+            "TG": "594",
+            "TT": "488"
+        },
+        "fluor_to_channel": {
+            "405": 3,
+            "488": 1,
+            "594": 4,
+            "647": 2,
+            "750": 0
+        },
+        "gene_to_barcode": {
+            "Alcam": [
+                "CTGT",
+                "CCAA"
+            ],
+            "Amotl1": [
+                "CGCA",
+                "CTCG"
+            ],
+            "Aqp4": [
+                "CTTG",
+                "CTGT"
+            ],
+            "B3gat2": [
+                "CGTC",
+                "CTTA"
+            ],
+            "Bcl11b": [
+                "CGAC",
+                "CTCT"
+            ],
+            "Bcl6": [
+                "CTAA",
+                "CCGG"
+            ],
+            "Bhlhe40": [
+                "CAAC",
+                "CACA"
+            ],
+            "Bmp3": [
+                "CTAA",
+                "CCAC"
+            ],
+            "Brinp3": [
+                "CTGA",
+                "CCTC"
+            ],
+            "Btbd3": [
+                "CGTA",
+                "CACC"
+            ],
+            "C1ql1": [
+                "CATA",
+                "CCAG"
+            ],
+            "C1ql3": [
+                "CTTG",
+                "CCCA"
+            ],
+            "Cadps2": [
+                "CCTC",
+                "CTTC"
+            ],
+            "Calb1": [
+                "CCGT",
+                "CGAA"
+            ],
+            "Calb2": [
+                "CACT",
+                "CAAG"
+            ],
+            "Caln1": [
+                "CAGG",
+                "CATC"
+            ],
+            "Camk2d": [
+                "CGAG",
+                "CTAC"
+            ],
+            "Car2": [
+                "CACG",
+                "CTAA"
+            ],
+            "Cartpt": [
+                "CATC",
+                "CTGA"
+            ],
+            "Cbln2": [
+                "CATG",
+                "CTCG"
+            ],
+            "Ccdc3": [
+                "CCTT",
+                "CGAC"
+            ],
+            "Cck": [
+                "CTTC",
+                "CCTC"
+            ],
+            "Cd24a": [
+                "CTAG",
+                "CAGC"
+            ],
+            "Cdh13": [
+                "CATG",
+                "CGAC"
+            ],
+            "Cdh2": [
+                "CCCG",
+                "CGTT"
+            ],
+            "Chodl": [
+                "CCGA",
+                "CTGT"
+            ],
+            "Clstn2": [
+                "CGGT",
+                "CGAT"
+            ],
+            "Cnr1": [
+                "CCCT",
+                "CAAC"
+            ],
+            "Cntn5": [
+                "CATC",
+                "CACG"
+            ],
+            "Col11a1": [
+                "CCAT",
+                "CTCT"
+            ],
+            "Col25a1": [
+                "CGAG",
+                "CGCT"
+            ],
+            "Cort": [
+                "CCTC",
+                "CTAG"
+            ],
+            "Cox6a2": [
+                "CTCA",
+                "CGCT"
+            ],
+            "Cplx3": [
+                "CCCA",
+                "CCAT"
+            ],
+            "Cpne2": [
+                "CACG",
+                "CGCA"
+            ],
+            "Cpne4": [
+                "CTGT",
+                "CGTC"
+            ],
+            "Crh": [
+                "CGAA",
+                "CCTC"
+            ],
+            "Crhbp": [
+                "CACC",
+                "CACC"
+            ],
+            "Crim1": [
+                "CCAG",
+                "CTGT"
+            ],
+            "Crispld2": [
+                "CCGA",
+                "CTTC"
+            ],
+            "Cryab": [
+                "CATT",
+                "CCGA"
+            ],
+            "Ctgf": [
+                "CAGC",
+                "CATT"
+            ],
+            "Cux2": [
+                "CTTA",
+                "CCGC"
+            ],
+            "Cxcl14": [
+                "CCAC",
+                "CCAA"
+            ],
+            "Cyp26b1": [
+                "CATT",
+                "CCTC"
+            ],
+            "Dcn": [
+                "CGGT",
+                "CAAG"
+            ],
+            "Ddah1": [
+                "CTCG",
+                "CCAT"
+            ],
+            "Ddit4l": [
+                "CTTG",
+                "CGTT"
+            ],
+            "Deptor": [
+                "CATG",
+                "CCGT"
+            ],
+            "Dpy19l1": [
+                "CGAT",
+                "CCAC"
+            ],
+            "Elavl2": [
+                "CAGG",
+                "CTGG"
+            ],
+            "Enho": [
+                "CGTA",
+                "CCGT"
+            ],
+            "Enpp2": [
+                "CAGA",
+                "CTCC"
+            ],
+            "Etv1": [
+                "CGAT",
+                "CTGC"
+            ],
+            "Fam19a1": [
+                "CTGT",
+                "CCGT"
+            ],
+            "Fam19a2": [
+                "CTAC",
+                "CTGC"
+            ],
+            "Flt1": [
+                "CTAG",
+                "CTAG"
+            ],
+            "Foxp2": [
+                "CGTA",
+                "CCTG"
+            ],
+            "Gad1": [
+                "CAGA",
+                "CGGT"
+            ],
+            "Gad2": [
+                "CTTG",
+                "CCTG"
+            ],
+            "Garnl3": [
+                "CCCG",
+                "CTGA"
+            ],
+            "Gda": [
+                "CACA",
+                "CGAT"
+            ],
+            "Gnal": [
+                "CGCA",
+                "CAGC"
+            ],
+            "Gnb4": [
+                "CCAA",
+                "CGCA"
+            ],
+            "Gpc6": [
+                "CGTC",
+                "CCAA"
+            ],
+            "Gpd1": [
+                "CGGC",
+                "CTAC"
+            ],
+            "Gpr139": [
+                "CGGC",
+                "CGTT"
+            ],
+            "Grin3a": [
+                "CGGA",
+                "CTCT"
+            ],
+            "Hapln1": [
+                "CGAC",
+                "CATC"
+            ],
+            "Hs3st4": [
+                "CAAG",
+                "CAAC"
+            ],
+            "Htr2c": [
+                "CGTT",
+                "CAGC"
+            ],
+            "Id2": [
+                "CCGC",
+                "CTAT"
+            ],
+            "Igfbp4": [
+                "CGCA",
+                "CCTT"
+            ],
+            "Igfbp5": [
+                "CCTG",
+                "CTAA"
+            ],
+            "Igsf3": [
+                "CGCG",
+                "CAAT"
+            ],
+            "Inadl": [
+                "CACG",
+                "CCTC"
+            ],
+            "Kcnn2": [
+                "CCAT",
+                "CCGA"
+            ],
+            "Kit": [
+                "CGGA",
+                "CTAA"
+            ],
+            "Lamp5": [
+                "CGGA",
+                "CGTA"
+            ],
+            "Lgals1": [
+                "CATT",
+                "CGCG"
+            ],
+            "Lhx6": [
+                "CCCT",
+                "CCTG"
+            ],
+            "Lingo2": [
+                "CTAC",
+                "CGAT"
+            ],
+            "Lmo1": [
+                "CACC",
+                "CGGT"
+            ],
+            "Lmo3": [
+                "CTTC",
+                "CGGT"
+            ],
+            "Lpl": [
+                "CAGG",
+                "CTTA"
+            ],
+            "Lrrc4c": [
+                "CTGG",
+                "CCAG"
+            ],
+            "Lsp1": [
+                "CCTA",
+                "CGAA"
+            ],
+            "Luzp2": [
+                "CATC",
+                "CCTG"
+            ],
+            "Lypd1": [
+                "CTCT",
+                "CTCC"
+            ],
+            "Lypd6": [
+                "CAAG",
+                "CCCT"
+            ],
+            "Maf": [
+                "CCGT",
+                "CCCT"
+            ],
+            "Man1a": [
+                "CGCC",
+                "CTTC"
+            ],
+            "Meis2": [
+                "CGAT",
+                "CCTT"
+            ],
+            "Mgat4c": [
+                "CAGA",
+                "CCTA"
+            ],
+            "Myl4": [
+                "CACG",
+                "CTCT"
+            ],
+            "Ndnf": [
+                "CTCG",
+                "CTCA"
+            ],
+            "Necab1": [
+                "CAGA",
+                "CACG"
+            ],
+            "Nefh": [
+                "CACG",
+                "CATT"
+            ],
+            "Nek7": [
+                "CTCC",
+                "CGTA"
+            ],
+            "Nell1": [
+                "CGTG",
+                "CGAA"
+            ],
+            "Nfia": [
+                "CGCA",
+                "CCAA"
+            ],
+            "Nfib": [
+                "CTAG",
+                "CCTC"
+            ],
+            "Nnat": [
+                "CGTG",
+                "CACG"
+            ],
+            "Nos1": [
+                "CTCT",
+                "CGTG"
+            ],
+            "Nov": [
+                "CCTT",
+                "CCAT"
+            ],
+            "Npy": [
+                "CGTA",
+                "CAGG"
+            ],
+            "Npy2r": [
+                "CGTC",
+                "CAGT"
+            ],
+            "Nr2f2": [
+                "CAGT",
+                "CACT"
+            ],
+            "Nr4a2": [
+                "CAGT",
+                "CTGT"
+            ],
+            "Nrip3": [
+                "CAAC",
+                "CTCC"
+            ],
+            "Ntng1": [
+                "CATC",
+                "CGAT"
+            ],
+            "Nxph1": [
+                "CAAC",
+                "CCTC"
+            ],
+            "Nxph4": [
+                "CGCC",
+                "CTGT"
+            ],
+            "Olig1": [
+                "CCTG",
+                "CATC"
+            ],
+            "Oprk1": [
+                "CTAA",
+                "CCCT"
+            ],
+            "Parm1": [
+                "CGCA",
+                "CTTA"
+            ],
+            "Pcdh11x": [
+                "CAGA",
+                "CCAC"
+            ],
+            "Pcdh15": [
+                "CCAC",
+                "CCTT"
+            ],
+            "Pcdh17": [
+                "CCAA",
+                "CGTC"
+            ],
+            "Pcdh19": [
+                "CAGC",
+                "CTCA"
+            ],
+            "Pcdh7": [
+                "CTGA",
+                "CTCG"
+            ],
+            "Pcp4": [
+                "CGTG",
+                "CGTC"
+            ],
+            "Pcp4l1": [
+                "CCTC",
+                "CGTA"
+            ],
+            "Pde1a": [
+                "CATG",
+                "CGTA"
+            ],
+            "Pdgfra": [
+                "CTTC",
+                "CGCA"
+            ],
+            "Pdyn": [
+                "CCCA",
+                "CATC"
+            ],
+            "Penk": [
+                "CTGC",
+                "CACT"
+            ],
+            "Phlda1": [
+                "CTCT",
+                "CTGG"
+            ],
+            "Pitpnc1": [
+                "CCCA",
+                "CTAC"
+            ],
+            "Plekha2": [
+                "CGTT",
+                "CGGA"
+            ],
+            "Pnoc": [
+                "CGTT",
+                "CCCG"
+            ],
+            "Pou3f1": [
+                "CCAA",
+                "CTCG"
+            ],
+            "Prss23": [
+                "CGAC",
+                "CAGG"
+            ],
+            "Pthlh": [
+                "CCAG",
+                "CGAT"
+            ],
+            "Ptn": [
+                "CACT",
+                "CCGC"
+            ],
+            "Ptprd": [
+                "CAGC",
+                "CTTG"
+            ],
+            "Ptprk": [
+                "CAGT",
+                "CCTG"
+            ],
+            "Ptprt": [
+                "CTAG",
+                "CACT"
+            ],
+            "Ptpru": [
+                "CGAT",
+                "CAGA"
+            ],
+            "Pvalb": [
+                "CCGT",
+                "CGTT"
+            ],
+            "Rasgrf2": [
+                "CTGC",
+                "CGGA"
+            ],
+            "Reln": [
+                "CCGC",
+                "CAGT"
+            ],
+            "Rgs12": [
+                "CCAG",
+                "CTCC"
+            ],
+            "Rgs4": [
+                "CGTT",
+                "CGCT"
+            ],
+            "Rhou": [
+                "CTCA",
+                "CCAG"
+            ],
+            "Rorb": [
+                "CGGA",
+                "CATC"
+            ],
+            "Rprm": [
+                "CCAT",
+                "CATG"
+            ],
+            "Rspo1": [
+                "CTCC",
+                "CGAG"
+            ],
+            "Rxfp1": [
+                "CTGG",
+                "CTCT"
+            ],
+            "S100a6": [
+                "CCGA",
+                "CACA"
+            ],
+            "Satb1": [
+                "CGGT",
+                "CACC"
+            ],
+            "Scn7a": [
+                "CGCA",
+                "CACT"
+            ],
+            "Sebox": [
+                "CCTG",
+                "CAAT"
+            ],
+            "Sema3c": [
+                "CTAG",
+                "CGCG"
+            ],
+            "Sema3e": [
+                "CTTC",
+                "CTCG"
+            ],
+            "Serpinb1a": [
+                "CAGT",
+                "CTAC"
+            ],
+            "Serpini1": [
+                "CCAG",
+                "CTTG"
+            ],
+            "Shisa6": [
+                "CAAG",
+                "CTGC"
+            ],
+            "Siglech": [
+                "CTTC",
+                "CTAC"
+            ],
+            "Slc17a7": [
+                "CTCT",
+                "CGGC"
+            ],
+            "Slit2": [
+                "CAAT",
+                "CGGC"
+            ],
+            "Snca": [
+                "CTGC",
+                "CCTA"
+            ],
+            "Sncg": [
+                "CCAT",
+                "CGGT"
+            ],
+            "Sobp": [
+                "CTCG",
+                "CAGA"
+            ],
+            "Socs2": [
+                "CTGT",
+                "CAGC"
+            ],
+            "Sox5": [
+                "CGAC",
+                "CTTG"
+            ],
+            "Spock3": [
+                "CTCC",
+                "CATG"
+            ],
+            "Spon1": [
+                "CATC",
+                "CAGC"
+            ],
+            "Sst": [
+                "CTCC",
+                "CAAC"
+            ],
+            "St6galnac5": [
+                "CTCA",
+                "CTTC"
+            ],
+            "Stxbp6": [
+                "CCTA",
+                "CTGC"
+            ],
+            "Sulf1": [
+                "CCAT",
+                "CCAG"
+            ],
+            "Sv2c": [
+                "CTTG",
+                "CACC"
+            ],
+            "Synpr": [
+                "CTCG",
+                "CTAC"
+            ],
+            "Tac1": [
+                "CTCT",
+                "CCCA"
+            ],
+            "Tac2": [
+                "CGCT",
+                "CTAG"
+            ],
+            "Tacr1": [
+                "CCTA",
+                "CCCT"
+            ],
+            "Tenm2": [
+                "CCTT",
+                "CGTG"
+            ],
+            "Th": [
+                "CGCT",
+                "CATG"
+            ],
+            "Thsd7a": [
+                "CAAC",
+                "CGAC"
+            ],
+            "Tiam1": [
+                "CGAG",
+                "CCTA"
+            ],
+            "Timp2": [
+                "CCTC",
+                "CCGA"
+            ],
+            "Tle4": [
+                "CAAT",
+                "CGAG"
+            ],
+            "Tmem163": [
+                "CAGG",
+                "CCAT"
+            ],
+            "Tnfaip8l3": [
+                "CCCA",
+                "CGTG"
+            ],
+            "Tnnc1": [
+                "CACA",
+                "CTGG"
+            ],
+            "Tox": [
+                "CCCT",
+                "CAGT"
+            ],
+            "Trp53i11": [
+                "CCAT",
+                "CACC"
+            ],
+            "Trps1": [
+                "CTTA",
+                "CGCC"
+            ],
+            "Tshz2": [
+                "CCCG",
+                "CAAG"
+            ],
+            "Unc5b": [
+                "CCGT",
+                "CTCG"
+            ],
+            "Unc5c": [
+                "CTAT",
+                "CCCG"
+            ],
+            "Vat1": [
+                "CGGC",
+                "CCAT"
+            ],
+            "Vip": [
+                "CGTC",
+                "CAAC"
+            ],
+            "Vstm2b": [
+                "CGAA",
+                "CGGT"
+            ],
+            "Vwc2": [
+                "CACT",
+                "CGTA"
+            ],
+            "Wfs1": [
+                "CCAC",
+                "CTCA"
+            ],
+            "Wnt5a": [
+                "CCGT",
+                "CTGA"
+            ],
+            "Zbtb18": [
+                "CTGC",
+                "CTGG"
+            ],
+            "Zbtb20": [
+                "CGCT",
+                "CGAA"
+            ]
+        },
+        "reagent_to_location": {
+            "cR2": 2,
+            "cR3": 3,
+            "cR4": 4,
+            "cR5": 5,
+            "cR6": 6,
+            "image-only": null
+        }
+    },
+    "rounds": {
+        "0": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "image-only"
+        },
+        "1": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR2"
+        },
+        "2": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR3"
+        },
+        "3": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR4"
+        },
+        "4": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR5"
+        },
+        "5": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR6"
+        }
+    }
+}

@@ -7,7 +7,9 @@ from starmap import barcode
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
-BASENAMES = ['ofc200_bc5_t4sm_v2_config', '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config']
+BASENAMES = [
+    '20201211thickcombinatorialtest_ofc200_7md5_thicktest_config',
+]
 
 
 @pytest.mark.smoke

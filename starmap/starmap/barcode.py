@@ -69,33 +69,33 @@ def barcode_to_gene_dict_from_mappings(mappings):
     """
     dibase_to_fluor = mappings['dibase_to_fluor']
     fluor_to_channel = mappings['fluor_to_channel']
-    gene_to_barcode = mappings['gene_to_barcode']
+    gene_to_letter_codes = mappings['gene_to_barcode']
 
     try:
         dibase_to_chn = {db: fluor_to_channel[fluor] for db, fluor in dibase_to_fluor.items()}
     except KeyError as err:
         raise BarcodeError('Fluorophore missing in fluor_to_channel mapping') from err
 
-    # Barcodes are read out reversed, compared to schema.
-    # Letter codes in schema are missing initial and final 'C' base.
-    gene_to_letter_code = {g: f'C{bc[::-1]}C' for g, bc in gene_to_barcode.items()}
-    return barcode_to_gene_dict(dibase_to_chn, gene_to_letter_code)
+    return barcode_to_gene_dict(dibase_to_chn, gene_to_letter_codes)
 
 
-def barcode_to_gene_dict(dibase_to_chn, gene_to_letter_code):
+def barcode_to_gene_dict(dibase_to_chn, gene_to_letter_codes):
     """Create a dict from channel barcode string (e.g. '122031') to gene name.
 
-    Args:
-      dibase_to_chn: map from two-letter base string to an integer channel number.
-      gene_to_letter_code: map from gene name to letter encoding (e.g. 'CACGCAC')
-
+    Parameters
+    ----------
+    dibase_to_chn: map from str->int
+        two-letter base string to an integer channel number
+    gene_to_letter_codes: dct from str->list of str
+        gene name to letter encodings (e.g. ["CTGT", "CCAA"])
     """
     barcode_to_gene = {}
-    for gene, letter_code in gene_to_letter_code.items():
-        # Loop over a window of 2 bases in letter_code, translating into a channel.
+    for gene, letter_codes in gene_to_letter_codes.items():
+        # Loop over a window of 2 bases in each letter_code, translating into a channel.
         barcode = []
-        for idx in range(len(letter_code) - 1):
-            barcode.append(dibase_to_chn[letter_code[idx:idx + 2]])
+        for letter_code in letter_codes:
+            for idx in range(len(letter_code) - 1):
+                barcode.append(dibase_to_chn[letter_code[idx:idx + 2]])
         barcode = ''.join(str(c) for c in barcode)
 
         if barcode in barcode_to_gene:  # Catch errors in the upstream barcoding that could produce duplicate barcodes.
