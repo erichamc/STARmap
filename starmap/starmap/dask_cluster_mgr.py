@@ -119,20 +119,31 @@ class ClusterManager:
         logger.info('Successfully created cluster: %s %s', name, cluster.name)
         return cluster
 
-    def scale_cluster(self, name, num_workers=None, adapt=False):
+    def scale_cluster(self, name, num_workers=None):
         """num_workers == None means scale to default value."""
         if num_workers is None:
-            num_workers = dask_clusters.CLUSTER_MAX[name]
+            num_workers = dask_clusters.CLUSTER_RANGE[name][1]
         cluster = self.get_or_create_cluster(name)
-        if adapt:
-            cluster.adapt(0, num_workers)
-        else:
-            cluster.scale(num_workers)
+        cluster.scale(num_workers)
         logger.info('Successfully scaled cluster %s to %d', name, num_workers)
 
-    def scale_all_clusters(self, num_workers=None, adapt=False):
+    def adapt_cluster(self, name, min_workers=None, max_workers=None):
+        """xxx_workers == None means adapt with default values."""
+        if min_workers is None:
+            min_workers = dask_clusters.CLUSTER_RANGE[name][0]
+        if max_workers is None:
+            max_workers = dask_clusters.CLUSTER_RANGE[name][1]
+        cluster = self.get_or_create_cluster(name)
+        cluster.adapt(min_workers, max_workers)
+        logger.info('Successfully adapted cluster %s to (%d %d)', name, min_workers, max_workers)
+
+    def scale_all_clusters(self, num_workers=None):
         for name in self.query().fetch('name'):
-            self.scale_cluster(name, num_workers, adapt)
+            self.scale_cluster(name, num_workers)
+
+    def adapt_all_clusters(self, min_workers=None, max_workers=None):
+        for name in self.query().fetch('name'):
+            self.adapt_cluster(name, min_workers, max_workers)
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
