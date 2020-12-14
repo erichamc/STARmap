@@ -137,8 +137,11 @@ def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=N
 
 
 def stats_chunk_multi(image_chunk, multi_labels_chunk, kinds, desired_stats, offsets, bg_subtract, levels=None):
+    import cupy as cp
+    image_chunk = cp.asarray(image_chunk)
     frames = []
     for (labels_chunk, kind) in zip(multi_labels_chunk, kinds):
+        labels_chunk = cp.asarray(labels_chunk)
         frame = stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subtract, levels)
         frames.append(frame)
     return pd.concat(frames)
