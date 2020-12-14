@@ -19,6 +19,8 @@ clusters:
     replicas: 4
   - name: gpu-20
     replicas: 4
+  - name: gpu-40
+    replicas: 6
   - name: gpu-90
     replicas: 6
   - name: io

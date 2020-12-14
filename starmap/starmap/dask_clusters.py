@@ -14,6 +14,7 @@ class Cluster(str, enum.Enum):
     IO = 'io'
     STITCH = 'stitch'
     GPU_10 = 'gpu-10'
+    GPU_40 = 'gpu-40'
 
 
 # Resource specifications for each remote dask cluster.
@@ -23,6 +24,7 @@ CLUSTER_RESOURCES = {
     Cluster.GPU_10: dict(worker_cores=1, reserved_cores=1, worker_memory=10, num_gpus=1),
     Cluster.GPU_20: dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
     Cluster.GPU_90: dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
+    Cluster.GPU_40: dict(worker_cores=1, reserved_cores=1, worker_memory=40, num_gpus=1),
     Cluster.IO: dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
     Cluster.STITCH: dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
 }
@@ -33,6 +35,7 @@ CLUSTER_MAX = {
     Cluster.CPU_8_180: 50,
     Cluster.GPU_10: 300,
     Cluster.GPU_20: 300,
+    Cluster.GPU_40: 300,
     Cluster.GPU_90: 300,
     Cluster.IO: 100,
     Cluster.STITCH: 1,

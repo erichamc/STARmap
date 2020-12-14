@@ -47,13 +47,13 @@ def main(cluster):
         models.NormalizeViz: Cluster.LOCAL,
         models.Featurize: Cluster.CPU_8_180,
         models.GeneViz: Cluster.CPU_8_180,
-        models.NucleusSegment: Cluster.GPU_90,
-        models.CellSegment: Cluster.GPU_90,
+        models.NucleusSegment: Cluster.GPU_40,
+        models.CellSegment: Cluster.GPU_40,
         models.CellExpand: Cluster.GPU_10,
         models.SegmentViz: Cluster.LOCAL,
         models.ConvexHull: Cluster.CPU_2_20,
         models.FeatureSegmentJoin: Cluster.CPU_2_20,
-        models.Analyze: Cluster.GPU_90,
+        models.Analyze: Cluster.GPU_40,
     }
 
     table_list = []
