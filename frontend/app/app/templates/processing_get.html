@@ -164,18 +164,14 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body text-break">
-                <button class="clipboard float-right" data-clipboard-text="text">
-                    <i class="far fa-copy"></i>
-                </button>
+            <div class="modal-body">
                 <p>
-                    Filename:
+                    <button id="tiffModalClipboard" type="button" class="btn btn-link clipboard"
+                        data-clipboard-text="text" style="padding: 0">Copy GCS Path to
+                        Clipboard</button>
                 </p>
                 <p>
-                    <span id="tiffModalText">text</span>
-                </p>
-                <p>
-                    <span id="tiffModalLink"><a href="#">Download (must be signed in)</a></span>
+                    <a id="tiffModalLink" href="#">Download (must be signed in)</a>
                 </p>
             </div>
         </div>
@@ -197,9 +193,8 @@
             var modal = $(this)
             var link = tiff.replace('gs://', 'https://storage.cloud.google.com/')
             modal.find('.modal-title').text(kind + ' Tiff for Round ' + rnd);
-            modal.find('.modal-body button').attr('data-clipboard-text', tiff);
-            modal.find('#tiffModalText').text(tiff);
-            modal.find('#tiffModalLink a').attr('href', link);
+            modal.find('#tiffModalClipboard').attr('data-clipboard-text', tiff);
+            modal.find('#tiffModalLink').attr('href', link);
         })
     });
 </script>
