@@ -23,6 +23,8 @@ clusters:
     replicas: 6
   - name: gpu-90
     replicas: 6
+  - name: mxnet-40
+    replicas: 6
   - name: io
     replicas: 3
   - name: stitch
