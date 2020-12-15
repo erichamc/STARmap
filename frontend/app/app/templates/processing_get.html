@@ -1,4 +1,6 @@
 {% extends 'base.html' %}
+{% from "_macros.html" import modal_link %}
+
 
 {% block title %}Processing: {{ key.acquisition_name }} {{ key.specification_params_name }}{% endblock %}
 
@@ -11,12 +13,13 @@
             <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=key.acquisition_name) }}">
                 {{ key.acquisition_name }}
             </a>
-    </td>
+        </td>
     </dd>
     <dt>Specification</dt>
     <dd>
         <td>
-            <a href="{{ url_for('pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
+            <a
+                href="{{ url_for('pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
                 {{ key.specification_params_name }}
             </a>
         </td>
@@ -48,19 +51,22 @@
                     <dt>3d</dt>
                     <dd>
                         {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}"
+                            target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                     <dt>zmax</dt>
                     <dd>
                         {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}"
+                            target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                     <dt>tiff</dt>
                     <dd>
-                        {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}">{{ rnd }}</a>
+                        {% for rnd, tiff in stitch_tiffs %}
+                        <a href="#" data-toggle="modal" data-target="#tiffModal" data-rnd="{{ rnd }}"
+                            data-tiff="{{ tiff }}" data-kind="Stitched">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                 </dl>
@@ -93,19 +99,22 @@
                     <dt>3d</dt>
                     <dd>
                         {% for rnd in reg_viz_rnds %}
-                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}"
+                            target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                     <dt>zmax</dt>
                     <dd>
                         {% for rnd in reg_viz_rnds %}
-                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}" target="_blank">{{ rnd }}</a>
+                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}"
+                            target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                     <dt>tiff</dt>
                     <dd>
-                        {% for rnd in reg_viz_rnds %}
-                        <a href="{{ url_for('pipeline.register_round_viz', key=encoded_key, rnd=rnd, kind='tiff') }}">{{ rnd }}</a>
+                        {% for rnd, tiff in reg_tiffs %}
+                        <a href="#" data-toggle="modal" data-target="#tiffModal" data-rnd="{{ rnd }}"
+                            data-tiff="{{ tiff }}" data-kind="Registered">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                 </dl>
@@ -146,4 +155,41 @@
     </tbody>
 </table>
 
+<div class="modal fade" id="tiffModal" tabindex="-1" role="dialog" aria-labelledby="tiffModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tiffModalLabel">Tiff File</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body text-break clearfix">
+                <button class="clipboard float-right" data-clipboard-text="text">
+                    <i class="far fa-copy"></i>
+                </button>
+                <span id="tiffModalText">text</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/clipboard@2.0.6/dist/clipboard.min.js"></script>
+<script type="text/javascript">
+    $(document).ready(function () {
+        var clipboard = new ClipboardJS('.clipboard', { container: document.getElementById('tiffModal') });
+        $('#tiffModal').on('show.bs.modal', function (event) {
+            var button = $(event.relatedTarget)
+            var rnd = button.data('rnd');
+            var tiff = button.data('tiff');
+            var modal = $(this)
+            modal.find('.modal-title').text('Stitch Tiff for Round ' + rnd);
+            modal.find('.modal-body button').attr('data-clipboard-text', tiff);
+            modal.find('#tiffModalText').text(tiff);
+        })
+    });
+</script>
 {% endblock %}

@@ -459,6 +459,15 @@ def processing_get(acquisition_name, specification_params_name):
     reg_rnds = (models.RegisterFullRound & key).fetch('acquisition_round')
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
+    stitch_tiffs = (models.StitchRoundConvert & key).fetch('acquisition_round',
+                                                           'stitch_round_convert_tiff_path',
+                                                           order_by='acquisition_round')
+    stitch_tiffs = zip(*stitch_tiffs)
+    reg_tiffs = (models.RegisterShiftRound & key).fetch('acquisition_round',
+                                                        'register_shift_round_tiff_path',
+                                                        order_by='acquisition_round')
+    reg_tiffs = zip(*reg_tiffs)
+
     stitch_viz_rnds = (models.StitchRoundViz & key).fetch('acquisition_round')
     reg_viz_rnds = (models.RegisterShiftRoundViz & key).fetch('acquisition_round')
     has_reg_viz = len(models.RegisterViz & key)
@@ -468,9 +477,11 @@ def processing_get(acquisition_name, specification_params_name):
     return render_template('processing_get.html',
                            key=key,
                            encoded_key=encode(key),
+                           stitch_tiffs=stitch_tiffs,
                            stitch_viz_rnds=stitch_viz_rnds,
                            has_stitch_viz=has_stitch_viz,
                            reg_rnds=reg_rnds,
+                           reg_tiffs=reg_tiffs,
                            reg_viz_rnds=reg_viz_rnds,
                            has_reg_viz=has_reg_viz,
                            has_norm_viz=has_norm_viz,
@@ -482,9 +493,9 @@ def stitch_round_viz(key, rnd, kind):
     key = decode(key)
     key['acquisition_round'] = rnd
 
-    if kind == 'tiff':
-        tiff_path = (models.StitchRoundConvert & key).fetch1('stitch_round_convert_tiff_path')
-        return tiff_redirect(tiff_path)
+    # if kind == 'tiff':
+    #     tiff_path = (models.StitchRoundConvert & key).fetch1('stitch_round_convert_tiff_path')
+    #     return tiff_redirect(tiff_path)
 
     if kind == '3d':
         column = 'stitch_round_viz_payload'
@@ -616,9 +627,9 @@ def register_round_viz(key, rnd, kind):
     key = decode(key)
     key['acquisition_round'] = rnd
 
-    if kind == 'tiff':
-        tiff_path = (models.RegisterShiftRound & key).fetch1('register_shift_round_tiff_path')
-        return tiff_redirect(tiff_path)
+    # if kind == 'tiff':
+    #     tiff_path = (models.RegisterShiftRound & key).fetch1('register_shift_round_tiff_path')
+    #     return tiff_redirect(tiff_path)
 
     if kind == '3d':
         column = 'register_shift_round_viz_payload'
@@ -710,11 +721,11 @@ def viewer_redirect(payload):
     return redirect(f'{viewer_url}/#!{payload}')
 
 
-def tiff_redirect(tiff_path):
-    data_server = os.environ.get('STARMAP_DATA_SERVER')
-    if data_server:
-        data_path = os.environ['STARMAP_VIZ_DATA_PATH']
-        tiff_path = tiff_path.replace(data_path, data_server)
-    elif frontend_io.is_gcs(tiff_path):
-        tiff_path = 'https://storage.googleapis.com/' + tiff_path[5:]
-    return redirect(tiff_path)
+# def tiff_redirect(tiff_path):
+#     data_server = os.environ.get('STARMAP_DATA_SERVER')
+#     if data_server:
+#         data_path = os.environ['STARMAP_VIZ_DATA_PATH']
+#         tiff_path = tiff_path.replace(data_path, data_server)
+#     elif frontend_io.is_gcs(tiff_path):
+#         tiff_path = 'https://storage.googleapis.com/' + tiff_path[5:]
+#     return redirect(tiff_path)
