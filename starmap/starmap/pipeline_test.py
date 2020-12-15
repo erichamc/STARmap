@@ -9,9 +9,8 @@ import tifffile
 import xarray as xr
 
 from starmap import pipeline_local
-from starmap import raw_data
 from starmap import storage
-from starmap.pipeline_test_utils import assert_shape, assert_all_shapes, assert_all_stats
+from starmap.pipeline_test_utils import assert_all_shapes, assert_all_stats
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
