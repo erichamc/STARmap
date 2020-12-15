@@ -185,8 +185,9 @@
             var button = $(event.relatedTarget)
             var rnd = button.data('rnd');
             var tiff = button.data('tiff');
+            var kind = button.data('kind');
             var modal = $(this)
-            modal.find('.modal-title').text('Stitch Tiff for Round ' + rnd);
+            modal.find('.modal-title').text(kind + ' Tiff for Round ' + rnd);
             modal.find('.modal-body button').attr('data-clipboard-text', tiff);
             modal.find('#tiffModalText').text(tiff);
         })
