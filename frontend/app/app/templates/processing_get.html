@@ -164,11 +164,19 @@
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
-            <div class="modal-body text-break clearfix">
+            <div class="modal-body text-break">
                 <button class="clipboard float-right" data-clipboard-text="text">
                     <i class="far fa-copy"></i>
                 </button>
-                <span id="tiffModalText">text</span>
+                <p>
+                    Filename:
+                </p>
+                <p>
+                    <span id="tiffModalText">text</span>
+                </p>
+                <p>
+                    <span id="tiffModalLink"><a href="#">Download (must be signed in)</a></span>
+                </p>
             </div>
         </div>
     </div>
@@ -187,9 +195,11 @@
             var tiff = button.data('tiff');
             var kind = button.data('kind');
             var modal = $(this)
+            var link = tiff.replace('gs://', 'https://storage.cloud.google.com/')
             modal.find('.modal-title').text(kind + ' Tiff for Round ' + rnd);
             modal.find('.modal-body button').attr('data-clipboard-text', tiff);
             modal.find('#tiffModalText').text(tiff);
+            modal.find('#tiffModalLink a').attr('href', link);
         })
     });
 </script>
