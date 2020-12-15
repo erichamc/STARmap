@@ -46,6 +46,8 @@ def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barc
     resolution_zyx = np.array(arr.attrs['resolution'])
 
     diameter = tuple(to_odd_int(v) for v in (diameter_nm / resolution_zyx))
+    # Default smoothing is 1 pixel and diameter must be an odd integer larger than that.
+    diameter = tuple(max(d, 3) for d in diameter)
     separation = tuple(separation_nm / resolution_zyx)
     crop = tuple(to_odd_int(v) for v in (crop_nm / resolution_zyx))
 
@@ -151,15 +153,19 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    df_coords = tp.batch(
-        data[0],  # Use the first round (highest SNR) for dot detection
-        diameter=diameter,
-        minmass=minmass,
-        processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
-        separation=separation,
-        engine='numba',
-        characterize=False,  # Characterization is time-intensive (I think)
-    )
+    try:
+        df_coords = tp.batch(
+            data[0],  # Use the first round (highest SNR) for dot detection
+            diameter=diameter,
+            minmass=minmass,
+            processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
+            separation=separation,
+            engine='numba',
+            characterize=False,  # Characterization is time-intensive (I think)
+        )
+    except ValueError as err:
+        raise ValueError('Bad parameters: diameter=%s, minmass=%s, separation=%s' %
+                         (diameter, minmass, separation)) from err
     logger.info('Detected raw number of dots: %s', df_coords.shape[0])
 
     # Remove data with null mass

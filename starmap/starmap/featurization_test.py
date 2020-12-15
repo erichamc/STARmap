@@ -55,6 +55,24 @@ def test_extract_features(img):
 
 
 @pytest.mark.smoke
+def test_extract_features_min_size(img):
+    """Verify that the calculate feature pixel size is greater than the underlying smoothing:
+
+    ValueError: The smoothing length scale must be larger than the noise length scale.
+    """
+    img = da.from_array(img)
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [1000, 600, 600]})
+    df_coords, df_signal = featurization.extract_features_arr(arr,
+                                                              minmass=50000,
+                                                              diameter_nm=1000,
+                                                              separation_nm=1000,
+                                                              crop_nm=1000,
+                                                              barcode_map=barcode_map_0,
+                                                              confidence_threshold=5)
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
+
+
+@pytest.mark.smoke
 def test_extract_features_block(img):
     """Test to verify basic functionality on single chunk of data."""
     channel_map = {0: 0, 1: 1}
