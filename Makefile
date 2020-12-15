@@ -18,6 +18,12 @@ build_viewer:
 push_viewer: build_viewer
 	@TAG=$(TAG) docker-compose push starmap_viewer
 
+build_frontend:
+	@TAG=$(TAG) docker-compose build starmap_frontend
+
+push_frontend: build_frontend
+	@TAG=$(TAG) docker-compose push starmap_frontend
+
 # Env vars needed:
 #  MYSQL_ROOT_PASSWORD
 #  DJ_USER
