@@ -34,8 +34,8 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   dna_rnd=2,
-                  num_hulls=10,
-                  num_analyze_stats=46,
+                  num_hulls=13,
+                  num_analyze_stats=53,
                   num_stains=8)
 
     setup_common_spec(models, params['dna_rnd'])
@@ -73,11 +73,11 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
                   dna_rnd=7,
-                  num_hulls=437,
-                  num_analyze_stats=967,
+                  num_hulls=305,
+                  num_analyze_stats=703,
                   num_stains=4,
                   num_features=610,
-                  num_feature_segments_join=396,
+                  num_feature_segments_join=362,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, params['dna_rnd'])
