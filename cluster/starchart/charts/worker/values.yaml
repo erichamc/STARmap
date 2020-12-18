@@ -1,7 +1,8 @@
 # Variables for the workers template.
 
 # Version of the starmap Docker images to use.
-# NOTE: Needs to match both starmap_worker and starmap_notebook in cluster/daskhub.yml.
+# NOTE: Needs to match dask-gateway.gateway.backend.image.tag and jupyterhub.singleuser.image.tag
+# in cluster/starchart/values.yml.
 image:
   tag: 0.0.1
 

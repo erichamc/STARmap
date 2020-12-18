@@ -94,10 +94,5 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels
 
-# Pick up fix for dask bug that causes duplicate featurization computations.
-# https://github.com/dask/dask/pull/6801
-# TODO: Remove once dask > 2.30.0 released
-RUN pip install git+https://github.com/dask/dask.git@3c64a88034beb9b940102bd5d01414c10e15f032
-
 COPY . /starmap/
 RUN pip install --no-deps /starmap
