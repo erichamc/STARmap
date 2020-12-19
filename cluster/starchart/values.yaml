@@ -380,8 +380,6 @@ runner:
       replicaCount: 4
     - name: gpu-40
       replicaCount: 6
-    - name: gpu-90
-      replicaCount: 6
     - name: mxnet-40
       replicaCount: 6
     - name: io
