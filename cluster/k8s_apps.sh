@@ -67,7 +67,7 @@ helm dependency update starchart
 helm upgrade \
     --wait \
     --install \
-    --namespace dhub \
+    --namespace starmap \
     starchart starchart  \
     --values=starchart/values.yaml \
     --values=starchart_${MODE}.yaml \
@@ -87,8 +87,3 @@ echo '** to restart.                                                            
 echo '***********************************************************************************'
 echo '***********************************************************************************'
 echo
-
-echo
-echo 'Installing/Updating frontend'
-echo
-kubectl apply -f frontend.yml

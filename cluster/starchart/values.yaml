@@ -11,46 +11,14 @@ daskhub:
       services:
         dask-gateway:
           apiToken: UNSET2
-      extraVolumes:
-        - name: frontend-secrets
-          secret:
-            secretName: frontend-secrets
-      extraVolumeMounts:
-        - name: frontend-secrets
-          mountPath: "/frontend-secrets"
-          readOnly: true
       extraEnv:
         WORKER_TOKEN:
           valueFrom:
             secretKeyRef:
-              name: frontend-secrets
+              name: common-secrets
               key: WORKER_TOKEN
       extraConfig:
-        # The following config sets environmental variables from a K8s secret.
-        # https://github.com/jupyterhub/zero-to-jupyterhub-k8s/issues/1103
-        # The following vars need to be in the frontend-secrets secret in secrets.sh
-        10-secretToEnv: |
-          from kubernetes import client
-          def modify_pod_hook(spawner, pod):
-              vars = ['DJ_HOST', 'DJ_USER', 'DJ_PASS', 'STARMAP_DB_PREFIX', 'STARMAP_VIEWER',
-                      'STARMAP_PROCESSED_DATA_PATH', 'STARMAP_VIZ_DATA_PATH',
-                      'SQS_QUEUE', 'SQS_REGION_NAME', 'WORKER_TOKEN',
-                      'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']
-              for var in vars:
-                  pod.spec.containers[0].env.append(
-                      client.V1EnvVar(
-                          name=var,
-                          value_from=client.V1EnvVarSource(
-                              secret_key_ref=client.V1SecretKeySelector(
-                                  name='frontend-secrets',
-                                  key=var,
-                              )
-                          )
-                      )
-                  )
-              return pod
-          c.KubeSpawner.modify_pod_hook = modify_pod_hook
-        20-workerConfig: |
+        10-workerConfig: |
           c.JupyterHub.load_groups.update({'worker': ['worker']})
           c.JupyterHub.api_tokens = {os.environ['WORKER_TOKEN']: 'worker'}
 
@@ -92,6 +60,66 @@ daskhub:
             mountPath: /var/secrets/google
       extraEnv:
         GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
+        DJ_HOST:
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: DJ_HOST
+        DJ_PASS:
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: DJ_PASS
+        DJ_USER:
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: DJ_USER
+        STARMAP_DB_PREFIX:
+          valueFrom:
+            secretKeyRef:
+              name: db-secrets
+              key: STARMAP_DB_PREFIX
+        STARMAP_PROCESSED_DATA_PATH:
+          valueFrom:
+            secretKeyRef:
+              name: common-secrets
+              key: STARMAP_PROCESSED_DATA_PATH
+        STARMAP_VIEWER:
+          valueFrom:
+            secretKeyRef:
+              name: common-secrets
+              key: STARMAP_VIEWER
+        STARMAP_VIZ_DATA_PATH:
+          valueFrom:
+            secretKeyRef:
+              name: common-secrets
+              key: STARMAP_VIZ_DATA_PATH
+        WORKER_TOKEN:
+          valueFrom:
+            secretKeyRef:
+              name: common-secrets
+              key: WORKER_TOKEN
+        AWS_ACCESS_KEY_ID:
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: AWS_ACCESS_KEY_ID
+        AWS_SECRET_ACCESS_KEY:
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: AWS_SECRET_ACCESS_KEY
+        SQS_QUEUE:
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: SQS_QUEUE
+        SQS_REGION_NAME:
+          valueFrom:
+            secretKeyRef:
+              name: aws-secrets
+              key: SQS_REGION_NAME
       lifecycleHooks:
         postStart:
           exec:
@@ -168,7 +196,7 @@ daskhub:
                           "name": "SQS_QUEUE",
                           "valueFrom": {
                               "secretKeyRef": {
-                                  "name": "backend-secrets",
+                                  "name": "aws-secrets",
                                   "key": "SQS_QUEUE"
                               }
                           }
@@ -176,7 +204,7 @@ daskhub:
                           "name": "SQS_REGION_NAME",
                           "valueFrom": {
                               "secretKeyRef": {
-                                  "name": "backend-secrets",
+                                  "name": "aws-secrets",
                                   "key": "SQS_REGION_NAME"
                               }
                           }
@@ -184,7 +212,7 @@ daskhub:
                           "name": "AWS_ACCESS_KEY_ID",
                           "valueFrom": {
                               "secretKeyRef": {
-                                  "name": "backend-secrets",
+                                  "name": "aws-secrets",
                                   "key": "AWS_ACCESS_KEY_ID"
                               }
                           }
@@ -192,7 +220,7 @@ daskhub:
                           "name": "AWS_SECRET_ACCESS_KEY",
                           "valueFrom": {
                               "secretKeyRef": {
-                                  "name": "backend-secrets",
+                                  "name": "aws-secrets",
                                   "key": "AWS_SECRET_ACCESS_KEY"
                               }
                           }
@@ -208,12 +236,7 @@ daskhub:
                       "volumes": [{
                           "name": "workdir",
                           "emptyDir": {}
-                      }, {
-                          "name": "backend-secrets",
-                          "secret": {
-                              "secretName": "backend-secrets"
-                          }
-                      }]
+                      }],
                   }
               }
 
@@ -260,3 +283,189 @@ daskhub:
               Select("affinity_label", ["none", "stitcher", "io"], default="none"),
               handler=options_handler,
           )
+
+frontend:
+  image:
+    repository: gcr.io/starmap-251322/starmap_frontend
+    pullPolicy: Always
+    tag: 0.0.1
+
+  service:
+    type: LoadBalancer
+    loadBalancerIP: 34.70.1.82
+    port: 80
+
+  resources:
+    limits:
+      cpu: 800m
+      memory: 5Gi
+    requests:
+      cpu: 800m
+      memory: 5Gi
+
+  env:
+    - name: DJ_HOST
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_HOST
+    - name: DJ_PASS
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_PASS
+    - name: DJ_USER
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_USER
+    - name: STARMAP_DB_PREFIX
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: STARMAP_DB_PREFIX
+    - name: JUPYTERHUB_API_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: WORKER_TOKEN
+    - name: STARMAP_VIZ_DATA_PATH
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: STARMAP_VIZ_DATA_PATH
+    - name: STARMAP_VIEWER
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: STARMAP_VIEWER
+    - name: STARMAP_NGAUTH_SERVER
+      valueFrom:
+        secretKeyRef:
+          name: frontend-secrets
+          key: STARMAP_NGAUTH_SERVER
+    - name: SECRET_KEY
+      valueFrom:
+        secretKeyRef:
+          name: frontend-secrets
+          key: SECRET_KEY
+    - name: FRONTEND_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: frontend-secrets
+          key: FRONTEND_CLIENT_ID
+    - name: FRONTEND_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: frontend-secrets
+          key: FRONTEND_CLIENT_SECRET
+    - name: DASK_GATEWAY__ADDRESS
+      value: http://proxy-http:8000/services/dask-gateway
+    - name: DASK_GATEWAY__PROXY_ADDRESS
+      value: gateway://traefik-starchart-dask-gateway:80
+    - name: DASK_GATEWAY__AUTH__TYPE
+      value: jupyterhub
+
+runner:
+  clusters:
+    - name: local
+      replicaCount: 3
+    - name: cpu-2-20
+      replicaCount: 2
+    - name: cpu-8-180
+      replicaCount: 2
+    - name: gpu-10
+      replicaCount: 4
+    - name: gpu-20
+      replicaCount: 4
+    - name: gpu-40
+      replicaCount: 6
+    - name: gpu-90
+      replicaCount: 6
+    - name: mxnet-40
+      replicaCount: 6
+    - name: io
+      replicaCount: 3
+    - name: stitch
+      replicaCount: 10
+
+  image:
+    repository: gcr.io/starmap-251322/starmap_worker
+    pullPolicy: Always
+    tag: 0.0.1
+
+  command: ["starmap_worker.py"]
+
+  podAnnotations:
+    timestamp: '{{now | date "20060102150405"}}'
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: cloud.google.com/gke-preemptible
+                operator: DoesNotExist
+
+  env:
+    - name: DJ_HOST
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_HOST
+    - name: DJ_PASS
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_PASS
+    - name: DJ_USER
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: DJ_USER
+    - name: STARMAP_DB_PREFIX
+      valueFrom:
+        secretKeyRef:
+          name: db-secrets
+          key: STARMAP_DB_PREFIX
+    - name: JUPYTERHUB_API_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: WORKER_TOKEN
+    - name: STARMAP_PROCESSED_DATA_PATH
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: STARMAP_PROCESSED_DATA_PATH
+    - name: STARMAP_VIZ_DATA_PATH
+      valueFrom:
+        secretKeyRef:
+          name: common-secrets
+          key: STARMAP_VIZ_DATA_PATH
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: AWS_ACCESS_KEY_ID
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: AWS_SECRET_ACCESS_KEY
+    - name: SQS_QUEUE
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: SQS_QUEUE
+    - name: SQS_REGION_NAME
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: SQS_REGION_NAME
+    - name: DASK_GATEWAY__ADDRESS
+      value: http://proxy-http:8000/services/dask-gateway
+    - name: DASK_GATEWAY__PROXY_ADDRESS
+      value: gateway://traefik-starchart-dask-gateway:80
+    - name: DASK_GATEWAY__AUTH__TYPE
+      value: jupyterhub

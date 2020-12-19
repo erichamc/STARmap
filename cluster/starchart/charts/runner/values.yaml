@@ -1,0 +1,49 @@
+# Default values for runner.
+
+# A worker deployment is launched for each cluster in this map.  Each deployment is lightweight;
+# it maintains a cluster onto which it launches dask task graphs.
+# NOTE: These names must be a subset of the Cluster enums in starmap/dask_clusters.py
+clusters: {}
+
+image:
+  repository: ""
+  pullPolicy: Always
+  tag: ""
+
+command: []
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  # Specifies whether a service account should be created
+  create: true
+  # Annotations to add to the service account
+  annotations: {}
+  # The name of the service account to use.
+  # If not set and create is true, a name is generated using the fullname template
+  name: ""
+
+podAnnotations: {}
+
+podSecurityContext: {}
+  # fsGroup: 2000
+
+securityContext: {}
+  # capabilities:
+  #   drop:
+  #   - ALL
+  # readOnlyRootFilesystem: true
+  # runAsNonRoot: true
+  # runAsUser: 1000
+
+resources: {}
+
+nodeSelector: {}
+
+tolerations: []
+
+affinity: {}
+
+env: {}

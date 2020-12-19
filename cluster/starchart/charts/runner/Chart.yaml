@@ -1,6 +1,6 @@
 apiVersion: v2
-name: starmap-worker
-description: StarMap worker helm chart
+name: runner
+description: StarMap runner helm chart
 type: application
 version: 0.0.1
 appVersion: 0.0.1

@@ -58,39 +58,37 @@ SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
 echo
 echo "Deleting secrets in Kubernetes clusters (errors are expected if they do not already exist)"
 
-kubectl delete secret --namespace=dhub starmap-prod-key frontend-secrets backend-secrets
+kubectl delete secret --namespace=starmap starmap-prod-key db-secrets aws-secrets frontend-secrets common-secrets
 
 echo
 echo "Creating secrets in Kubernetes clusters"
 
-kubectl create secret --namespace=dhub generic starmap-prod-key \
+kubectl create secret --namespace=starmap generic starmap-prod-key \
     --from-literal=key.json="${STARMAP_PROD_KEY}"
 
-# The following variables need to be in sync with the 10-secretToEnv vars in daskhub.yml.
-kubectl create secret --namespace=dhub generic frontend-secrets \
+kubectl create secret --namespace=starmap generic db-secrets \
     --from-literal="DJ_HOST=${DJ_HOST}" \
-    --from-literal="DJ_USER=${DJ_USER}" \
     --from-literal="DJ_PASS=${DJ_PASS}" \
-    --from-literal="WORKER_TOKEN=${WORKER_TOKEN}" \
-    --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}" \
-    --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
-    --from-literal="STARMAP_NGAUTH_SERVER=${STARMAP_NGAUTH_SERVER}" \
-    --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \
-    --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
-    --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
-    --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}" \
-    --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
-    --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
-    --from-literal="SECRET_KEY=${SECRET_KEY}" \
-    --from-literal="FRONTEND_CLIENT_ID=${FRONTEND_CLIENT_ID}" \
-    --from-literal="FRONTEND_CLIENT_SECRET=${FRONTEND_CLIENT_SECRET}"
+    --from-literal="DJ_USER=${DJ_USER}" \
+    --from-literal="STARMAP_DB_PREFIX=${STARMAP_DB_PREFIX}"
 
-kubectl create secret --namespace=dhub generic backend-secrets \
+kubectl create secret --namespace=starmap generic aws-secrets \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
     --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
     --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}"
 
+kubectl create secret --namespace=starmap generic frontend-secrets \
+    --from-literal="STARMAP_NGAUTH_SERVER=${STARMAP_NGAUTH_SERVER}" \
+    --from-literal="SECRET_KEY=${SECRET_KEY}" \
+    --from-literal="FRONTEND_CLIENT_ID=${FRONTEND_CLIENT_ID}" \
+    --from-literal="FRONTEND_CLIENT_SECRET=${FRONTEND_CLIENT_SECRET}"
+
+kubectl create secret --namespace=starmap generic common-secrets \
+    --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \
+    --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
+    --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
+    --from-literal="WORKER_TOKEN=${WORKER_TOKEN}"
 
 echo
 echo "You likely need to restart your jobs"

@@ -15,6 +15,6 @@ git clone https://github.com/GoogleCloudPlatform/k8s-node-termination-handler.gi
 kubectl apply -k ${TEMPDIR}/deploy
 
 echo
-echo 'Creating namespaces'
+echo 'Creating namespace'
 echo
-kubectl create namespace dhub
+kubectl create namespace starmap
