@@ -4,7 +4,6 @@ The dictionaries created in this module correspond to the proto objects in the c
 https://github.com/googleapis/python-container/blob/master/google/cloud/container_v1/proto/cluster_service.proto
 """
 import argparse
-import subprocess
 import time
 
 from google.cloud import container
@@ -24,38 +23,29 @@ def main(service_account_cred_file, project_id, zone, cluster_name):
     print('Creating cluster')
     cluster_config = {
         'name': cluster_name,
-        'initial_cluster_version': '1.16',
+        'initial_cluster_version': '1.17',
+        'release_channel': {'channel': container.ReleaseChannel.Channel.REGULAR},
         'node_pools': pool_configs,
         'ip_allocation_policy': {
             'use_ip_aliases': True,
             'create_subnetwork': True,
         },
     }
-    client.create_cluster(cluster_config, project_id=project_id, zone=zone)
+    client.create_cluster(project_id=project_id, zone=zone, cluster=cluster_config)
 
     for i in range(60):
         if i:
             time.sleep(10)
             print('...waiting')
         cluster = client.get_cluster(project_id=project_id, zone=zone, cluster_id=cluster_name)
-        if cluster.status == container.enums.Cluster.Status.RUNNING:
+        if cluster.status == container.Cluster.Status.RUNNING:
             print('...created successfully')
             break
     else:
         raise DownsampleStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
     print()
-    print('Fetching credentials')
-    subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
-
-    print()
-    print('Updating release channel')
-    cmd = [
-        'gcloud', 'beta', 'container', 'clusters', 'update', '--zone', zone, cluster_name, '--release-channel',
-        'regular'
-    ]
-    subprocess.run(cmd, check=True)
-
+    print(f'To fetch credentials for this cluster, run:\ngcloud container clusters get-credentials --zone {zone} {cluster_name}')
     print()
     print('Done')
 
@@ -116,10 +106,9 @@ if __name__ == '__main__':
     parser.add_argument('--project_id',
                         default='starmap-251322',
                         help='Google Cloud Project ID to run the cluster under')
-    parser.add_argument('--zone', default='us-west1-a', help='Google Cloud Zone to run the cluster within')
+    parser.add_argument('--zone', default='us-central1-f', help='Google Cloud Zone to run the cluster within')
     parser.add_argument('--cluster_name', default='starmap-viewer', help='Name of K8s cluster')
 
     args = parser.parse_args()  # pylint: disable=invalid-name
-    args.pools = [Pool[name] for name in args.pools]
 
     main(args.service_account_cred_file, args.project_id, args.zone, args.cluster_name)

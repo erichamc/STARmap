@@ -9,10 +9,6 @@
       "path": "cluster"
     },
     {
-      "name": "downsample",
-      "path": "downsample"
-    },
-    {
       "name": "frontend",
       "path": "frontend"
     },
@@ -48,9 +44,11 @@
       "**/CVS": false
     },
     "files.insertFinalNewline": true,
-    "editor.formatOnSave": true,
     "python.formatting.provider": "yapf",
-    "python.testing.pytestArgs": ["--basetemp", "/media/ssd/test/tmp"],
+    "python.testing.pytestArgs": [
+      "--basetemp",
+      "/media/ssd/test/tmp"
+    ],
     "python.testing.pytestEnabled": true,
     "files.trimFinalNewlines": true,
     "pythonIndent.trimLinesWithOnlyWhitespace": true,

@@ -1,18 +1,17 @@
 Creating a StarMap Viewer Cluster
 =================================
 
-The viewer cluster runs neuroglancer to view StarMap data.  It also runs downsampling
+The viewer cluster runs neuroglancer to view StarMap data, as well as downsampling
 jobs to create the viewable image pyramids at different scalings (for zooming in/out).
-It can be used by multiple computational clusters (next section).  While cost is a
-main factor in running computation clusters, it is useful to create the viewer cluster
-in a region close to the end-users who will be viewing the data.
+While cost is a main factor in running computation clusters, it is useful to create
+the viewer cluster in a region close to the end-users who will be viewing the data.
 
-The commands for creating the viewer cluster are in the ``downsample`` subdirectory.  In order to run
+The code for managing the viewer cluster are in the ``viewer`` subdirectory.  In order to run
 them, go to that directory and enable its environment with the following:
 
 .. code-block:: bash
 
-    cd downsample
+    cd viewer
     pipenv shell
     pipenv install # Only needs to be done the first time.
 

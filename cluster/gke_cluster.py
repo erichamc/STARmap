@@ -41,16 +41,17 @@ def main(service_account_cred_file, project_id, zone, schema):
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
     print('Creating cluster')
-    cluster = {
+    cluster_config = {
         'name': cluster_name,
-        'initial_cluster_version': '1.16',
+        'initial_cluster_version': '1.17',
+        'release_channel': {'channel': container.ReleaseChannel.Channel.REGULAR},
         'node_pools': pool_configs,
         'ip_allocation_policy': {
             'use_ip_aliases': True,
             'create_subnetwork': True,
         },
     }
-    client.create_cluster(project_id=project_id, zone=zone, cluster=cluster)
+    client.create_cluster(project_id=project_id, zone=zone, cluster=cluster_config)
 
     for i in range(60):
         if i:
@@ -64,17 +65,7 @@ def main(service_account_cred_file, project_id, zone, schema):
         raise GkeStartupError('Timed out waiting for cluster %s in state: %s' % (cluster_name, cluster.status))
 
     print()
-    print('Fetching credentials')
-    subprocess.run(['gcloud', 'container', 'clusters', 'get-credentials', '--zone', zone, cluster_name], check=True)
-
-    print()
-    print('Updating release channel')
-    cmd = [
-        'gcloud', 'beta', 'container', 'clusters', 'update', '--zone', zone, cluster_name, '--release-channel',
-        'regular'
-    ]
-    subprocess.run(cmd, check=True)
-
+    print(f'To fetch credentials for this cluster, run:\ngcloud container clusters get-credentials --zone {zone} {cluster_name}')
     print()
     print('Done')
 

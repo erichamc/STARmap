@@ -8,6 +8,7 @@ yapf = "*"
 
 [packages]
 cloud-volume = "*"
+google-cloud-container = ">=2.3"
 google-cloud-secret-manager = "*"
 igneous = {git = "https://github.com/seung-lab/igneous.git", ref = "e2e1db31f60331420f72c958cedb7932a84fe6ef"}
 task-queue = "*"

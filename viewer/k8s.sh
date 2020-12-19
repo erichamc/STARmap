@@ -1,10 +1,11 @@
 #!/bin/bash
 
 echo
-echo 'Creating namespace'
+echo 'Creating namespaces'
 echo
 
 kubectl create namespace downsample
+kubectl create namespace viewer
 
 echo
 echo "Accessing secrets from Google Cloud"
