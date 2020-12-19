@@ -46,7 +46,7 @@ daskhub:
         guarantee: 3
       image:
         name: gcr.io/starmap-251322/starmap_notebook
-        tag: 0.0.1 # Needs to match starmap_worker and cluster/worker/values.yaml
+        tag: 0.0.1
         pullPolicy: Always
       startTimeout: 600
       storage:
@@ -158,7 +158,7 @@ daskhub:
       backend:
         image:
           name: gcr.io/starmap-251322/starmap_worker
-          tag: 0.0.1 # Needs to match starmap_notebook and cluster/worker/values.yaml
+          tag: 0.0.1
           pullPolicy: Always
         scheduler:
           cores:
@@ -394,7 +394,7 @@ runner:
     pullPolicy: Always
     tag: 0.0.1
 
-  command: ["starmap_worker.py"]
+  command: ["starmap_runner.py"]
 
   podAnnotations:
     timestamp: '{{now | date "20060102150405"}}'

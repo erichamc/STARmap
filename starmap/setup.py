@@ -22,7 +22,7 @@ setuptools.setup(
         'Operating System :: OS Independent',
     ],
     python_requires='>=3.7',
-    scripts=['starmap/starmap_worker.py'],
+    scripts=['starmap/starmap_runner.py'],
     install_requires=[
         # Direct dependencies
         'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@b0acefb7a4ea94085c8668296ea9e2bea154e285',
