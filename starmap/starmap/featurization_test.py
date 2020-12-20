@@ -4,8 +4,10 @@ import pathlib
 
 import dask
 import dask.array as da
+import dask.dataframe as dd
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 import pytest
 from trackpy.artificial import draw_spots
 import xarray as xr
@@ -52,6 +54,24 @@ def test_extract_features(img):
 
     check_frame(df_coords, 'extract_features_coords.csv', barcode_dtype_0)
     check_frame(df_signal, 'extract_features_signal.csv', barcode_dtype_0)
+
+
+@pytest.mark.smoke
+def test_extract_features_to_arrow(tmp_path, img):
+    """Test to verify writing to arrow works with explicit schema."""
+    img = da.from_array(img).rechunk({3: 25, 4: 25})
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [200, 100, 100]})
+    df_coords, _ = featurization.extract_features_arr(arr,
+                                                      minmass=50000,
+                                                      diameter_nm=500,
+                                                      separation_nm=400,
+                                                      crop_nm=200,
+                                                      barcode_map=barcode_map_0,
+                                                      confidence_threshold=5)
+    # The schema parameter is necessary for object columns if any of the underlying dataframes is empty.
+    df_coords.to_parquet(tmp_path, engine='pyarrow', schema={'confidence': pa.list_(pa.float32())})
+    df_coords_read = dd.read_parquet(tmp_path).compute()
+    check_frame(df_coords_read, 'extract_features_coords.csv', barcode_dtype_0)
 
 
 @pytest.mark.smoke
@@ -123,7 +143,7 @@ def check_frame(df, fname_expected, barcode_dtype):
     fname_expected = TESTDATA / fname_expected
 
     # Uncomment to rewrite testdata.
-    df.to_csv(fname_expected, float_format='%.2f')
+    # df.to_csv(fname_expected, float_format='%.2f')
 
     df_expected = pd.read_csv(fname_expected,
                               index_col='feature',

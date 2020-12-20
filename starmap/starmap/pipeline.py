@@ -1140,8 +1140,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_coords.attrs.setdefault('processing', []).append(params)
                 df_signal.attrs.setdefault('processing', []).append(params)
 
+                # Need to explicitly specify a schema for an object column, otherwise pyarrow fails writing
+                # when an underlying dataframe partition is empty (due to "schema mismatch").
+                import pyarrow as pa
                 tasks = [
-                    storage.write_df(df_coords, featurize_coords_path),
+                    storage.write_df(df_coords, featurize_coords_path, schema={'confidence': pa.list_(pa.float32())}),
                     storage.write_df(df_signal, featurize_signal_path),
                 ]
                 dask.compute(tasks)
