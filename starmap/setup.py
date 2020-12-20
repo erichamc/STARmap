@@ -25,7 +25,7 @@ setuptools.setup(
     scripts=['starmap/starmap_runner.py'],
     install_requires=[
         # Direct dependencies
-        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@b0acefb7a4ea94085c8668296ea9e2bea154e285',
+        'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555',
         'cloud-volume>=1.17',
         'csaps>=0.11',
         'cupy-cuda101==8.2.0',

@@ -111,17 +111,17 @@
         },
         "boto3": {
             "hashes": [
-                "sha256:a05614300fd404c7952a55ae92e106b9400ae65886425aaab3104527be833848",
-                "sha256:c7556b0861d982b71043fbc0df024644320c817ad796391c442d0c2f15a77223"
+                "sha256:75326882aa68e003452dcd8f0fcee0339ff63624115927fb71a6b5d15535ace5",
+                "sha256:bbe380ee554cfc998528320578ca2ec152aea3243dd8e82119bc644deb49ec6b"
             ],
-            "version": "==1.16.39"
+            "version": "==1.16.40"
         },
         "botocore": {
             "hashes": [
-                "sha256:449e4196160ff58ee27d2a626a7ce4cfff2640fe1806d7a279e73a30ad286347",
-                "sha256:e0d0386098a072abd7b6c087e6149d997377c969a823ebe01b3f5bfabe9bfac0"
+                "sha256:bb0e4cc5e364785ff8fc380d74ad57dec9857a4093608633616d0acfe84caadc",
+                "sha256:ebfa880ac8cb8132dc6657902bf546f52cf2c43278570f60c8f8a0f894556555"
             ],
-            "version": "==1.19.39"
+            "version": "==1.19.40"
         },
         "brotli": {
             "hashes": [
@@ -210,7 +210,7 @@
         },
         "cellpose": {
             "git": "https://github.com/deisseroth-lab/cellpose.git",
-            "ref": "b0acefb7a4ea94085c8668296ea9e2bea154e285"
+            "ref": "2e738880316ca39c61a5cb39fd9284fcb39ee555"
         },
         "certifi": {
             "hashes": [
@@ -292,11 +292,11 @@
         },
         "cloud-files": {
             "hashes": [
-                "sha256:cf66f910fe7420521b1cefa3fa868ca17d3a171a822c3a0b91cb3621e6cc9301",
-                "sha256:ea8b3d8a88350ab3f161bd87b05decb443963b74683a8b9964765baf633d235f"
+                "sha256:55e24890af3d640774d2e977e5804d09e34c356edd68573a56f14cdc96090774",
+                "sha256:a78fbf6f73561b81b8d9f30aa56bb40a8a6fe26c664005bc3aa301c42ce200a1"
             ],
             "markers": "python_version ~= '3.6'",
-            "version": "==1.22.0"
+            "version": "==1.23.2"
         },
         "cloud-volume": {
             "hashes": [
@@ -351,34 +351,37 @@
         },
         "connected-components-3d": {
             "hashes": [
-                "sha256:0eeb0b5145b1e1baaf4e2a21b005007fcf7fcaebb1b5c1dc22e77ee9f805a571",
-                "sha256:1546f5e0500a8654abf3e447bc9156ed7b5624c363dd0917bd04f1e1cac78101",
-                "sha256:1febc84cac2f8a04b259373d62ab4aac794d6e1483ee9531d3c31f3ddece5fe3",
-                "sha256:2502f0e1eac46bf3597855b207a490124489ccf408516cb40a58758e41bf47da",
-                "sha256:395c5e743dcd1ddf6a4ea019778983b2a330defaf6f132d09170c957d2d4ca2a",
-                "sha256:3fa22e29d6c3a0d5588224b485cd4d496917571aa3992e246fdb9f7b1d7603c8",
-                "sha256:47781a3d850623b1f2343ce7f98a7e145be689d48a085f8f9a949fbd32d9c2a7",
-                "sha256:5162e3d1b85241b275a9b25571855827c33a4cca6b804cad2baafaa3ca25f18e",
-                "sha256:563cd2d41813c0ea14aff9a5110e356a10ba5a84a9428453f28e2e99acaa9a27",
-                "sha256:6bed3873fbc675c0ca44240e579c4faa29292dd2140869cdf5c10f25cdb394ef",
-                "sha256:793e5402abc6f3feedf29836ac2883d3f618fcc2b1ef13f3492118abb0234256",
-                "sha256:7d48429c7f6a78fada08ba5de832b9838f6cc1a98260e7dd043c1684754af361",
-                "sha256:8d17d4a3875112066e74077cf1806e8fc589893a556e65ce3a049e213d7311c0",
-                "sha256:aa3a5ee2bdd0886c4e2897293e18a1c633e97cf419153e8d19da8e8ad0d0f009",
-                "sha256:bbbec34556f9495419940db857ea20c05a2456bcca0fced23339b9cccd9eebb2",
-                "sha256:c6ac1a43709f8c95b199542acba17be1fbee43f7b4f5405337325df6b37208dd",
-                "sha256:c775b36af57fe859a9c2662b5d404735b74ff4beecf1720b5789a58e8314ff92",
-                "sha256:ca88bb0952d9b336e99534fbc55384cd13974e0767e7a245fd84470ce27d5f2f",
-                "sha256:cd629bcc24683b9f3d34b8db8018a08ea01f3006c333c175e4af1e28fb791d51",
-                "sha256:d019116d5ac64d56d0c7cef5e1c521315f2b1969b2c1c45d4fa35a6fdc17cfa5",
-                "sha256:d1b3c6b475149633d3dc92a3f2fcf46d49045193513235f000cd4c8fa894567b",
-                "sha256:d3e57161e368aa94dd86f2266acb27626570ad1e857ebbefabdffb2450d9a9e5",
-                "sha256:d56928f99713edb553e5579386efc9ee679cbd35385f45124b89634c33db507e",
-                "sha256:ee603c69504afb334c1bedc2a5b743047cfa6b9474ac8e788d6a4144cdeb5b77",
-                "sha256:f22d89f84c86d0129a96458a8a3b0ee67ff44234747190c8da44ff6a7f85837c",
-                "sha256:f5478fbb11dbb3e09094fcaccd87ead8baea629b226fe209d5d5be6ecaf78bbb"
+                "sha256:07fe69c0406c20f55c26519f5d0a3fac0d45e4efeacc9c41be5ea8852d82be4f",
+                "sha256:1c7199739647686b3e02428a60c466742761dd08941b54e413af38d359e3d56f",
+                "sha256:232cd30582ca130192e5a776d8476922b0cebee0599eae30ae722690fef97b97",
+                "sha256:2904289ab6cf867c5bb50fd4220fcada99fd3fe1cac7a1084c8da7cba45114f2",
+                "sha256:2fc12647d627b727a1024bd6019c5bf22ac303cefa04f1b7d3327124c6acdd01",
+                "sha256:34d28dd0847bd5ec6c514f68c1bed1eeac88b1dd58c41bbefe3ce70a4a0460c0",
+                "sha256:3fc28176ef831d1d89c2ed8fa93ce9776935c334f2af726053bd083d42787e2d",
+                "sha256:4ca1ae4108a5f6f7c0e859e5c2b72e5cc7ec13ddae4658c39887a01cf2af8d27",
+                "sha256:4d2b12ace7a63dd34a4dbc9321b7b4e4856940e07533edf543a9dd8df8f93e44",
+                "sha256:4d916c06af80a35a6e9d138844e057cbd008eec2509cf86b25665ae9f327bc0e",
+                "sha256:60ed77169604614a2bf54931062851b12dd9a4003951c129358d1abe0b54ccf2",
+                "sha256:6bedb50c83312496266cb25dcac8eb2519c5cbacc2d378b9cab89a6911633978",
+                "sha256:6d6ab57601c13e6d48b2682c81b965699321acba1ff24a93c6ba9f541bdd3889",
+                "sha256:6deae34b44e46ae3191fe229def333efed7dcf03309d0f6dd67dbb6a74a6dc30",
+                "sha256:71ccb9d5ccb263d3b9b7d986112044bf30c86c66399afa918755a1371e5dfe7a",
+                "sha256:7484441af6ce0cceeeeb47b02528ba15e535fc544a0910ca0ad475506c6446cd",
+                "sha256:83e458e9cba2622e44ec016032f500b1ba53dcf895595b96e2ce9faba976c967",
+                "sha256:a0c1f113d2a28b104a00ba626d318e2dde353640eae227f7c9db62b8cca1c866",
+                "sha256:a4da8c3a88663d442b2409b662fbe9a2acd67dee33de7347868a51add66be5dd",
+                "sha256:ba55bb2623715f245e2deaee58bdffdab8c3ed4032b3a5ab27adea4cd6837c40",
+                "sha256:c1a83e893d9404ca0f80746f279b3fcae19252055e4f159db7c0d8811781bc6e",
+                "sha256:c71f149295c53774b9d05d44b5aeefb5bc756b75a9ec0061a992fbfb9470ef68",
+                "sha256:c8bd97593e191f75abf7902d720716c2e69d4910314d2b686554223ff38fd2c5",
+                "sha256:ca3198b6309feeb4350dc80408095f38e049c7c6bf73bc82b8307d7cc4d1abac",
+                "sha256:cbe53534670e64d2fe03ce8093605dd369bbb6853fee748f832cb8c0f6880c1b",
+                "sha256:dba2a59067bfb4e5e1c20b2ab75f99c8d22bb05ad85b7659088d1460634db006",
+                "sha256:e33e7f4dee3f4ea83eb79346cd04593650bf16441375547d417a37b5d6ebbef4",
+                "sha256:ee83314400eceb227607d4765628db95eed8d407d99ea1bec68eb511a01e0314",
+                "sha256:f54220ce3c11477b01257eba284e4f468cc90bed58e769e2be5e9decbc4137ae"
             ],
-            "version": "==2.0.0"
+            "version": "==2.1.0"
         },
         "crc32c": {
             "hashes": [
@@ -594,6 +597,7 @@
         "dijkstra3d": {
             "hashes": [
                 "sha256:1ee0c3de5c0f040f18911c8669f6af8e2aef74d51515f86764c1daca1bb7d150",
+                "sha256:1ff6aef265a172495fdc9e35d97b4f95375085450134a6d108700849d73ae971",
                 "sha256:28cec09ae97ff137e99a4741c1a2de53090a3da249aeb89820f8e602355eeb46",
                 "sha256:33c6919695eaaac6f14589b844828dd0c9cea023ca8d71841b2a7397fc3bd268",
                 "sha256:5165c3330a332d8fd514ed8306937b5d5fadabe0cca7614bdcb5672d20fc74d2",
@@ -611,6 +615,7 @@
                 "sha256:c4599bc3d30406bd14265d2e6f9b5bbc75b19afd6fdeb3739f308825ceb5fc27",
                 "sha256:c6960b0aaa914d0f9fd52d01ccc0ac869e574b5fa8f72d5407e0d9480b67d727",
                 "sha256:cb596878e86fc179ae9e9cf96b4f171f48c25e27c249cf19deef2a9c96f47b55",
+                "sha256:d7ae4963ae3ac6133633d3c87052d9f06c94970aa5736d0657739e9f8ce4889f",
                 "sha256:efb1280927647755f56445cf9f6d18674d2fe4b0cfa8b313edc4a571c52c22ef",
                 "sha256:f632204227a4a7ec9e3d158335cd9c2e98baff7ff42a45a4e0f10787cad92b9d",
                 "sha256:fb3a4b9969e2b2dcfa4f6f1bcfe2326e449df5c5f35b35e39f6a8e75fc2f3b3f"
@@ -3883,11 +3888,11 @@
         },
         "pyfakefs": {
             "hashes": [
-                "sha256:3ec3b9a2be8524ef8ca41175e4aff6444421f978191e2b9e842eedab029f6000",
-                "sha256:dfeed4715e2056e3e56b9c5f51a679ce2934897eef926f3d14e5364e43f19070"
+                "sha256:b2bc190ea65b5b6274c6d1a90c4d71ede9b3178e1ff9bb74c86daf69ffccd185",
+                "sha256:ffb2ab264a0b83af548a2db0c509798e208361df39601ba898ae65cecfb59cbb"
             ],
             "index": "pypi",
-            "version": "==4.3.2"
+            "version": "==4.3.3"
         },
         "pygments": {
             "hashes": [
@@ -4149,11 +4154,11 @@
         },
         "sphinx": {
             "hashes": [
-                "sha256:1e8d592225447104d1172be415bc2972bd1357e3e12fdc76edf2261105db4300",
-                "sha256:d4e59ad4ea55efbb3c05cde3bfc83bfc14f0c95aa95c3d75346fcce186a47960"
+                "sha256:4dcde313801f23ea4789ac31e5405e240cb758b5d375804807f2f3cc3c396bfa",
+                "sha256:77c801947eb86457822e01eadd5c2e2de020db0201f1f9fc98b0927980b6d212"
             ],
             "markers": "python_version >= '3.5'",
-            "version": "==3.3.1"
+            "version": "==3.4.0"
         },
         "sphinxcontrib-applehelp": {
             "hashes": [

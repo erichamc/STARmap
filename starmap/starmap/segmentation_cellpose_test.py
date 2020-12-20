@@ -43,7 +43,7 @@ def test_segment_cellpose():
                                                     cellprob_threshold=0,
                                                     depth=(10, 30, 30))
     actual = actual.compute()
-    # tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x224_expected.tiff'), actual, compress=9)
+    tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x224_expected.tiff'), actual, compress=9)
     assert_eq(actual, expected)
 
 
@@ -88,7 +88,7 @@ def test_segment_cellpose_smooth():
                                                     depth=(10, 30, 30),
                                                     filter_sigma=(1, 3, 3))
     actual = actual.compute()
-    # tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x224_expected_smooth.tiff'), actual, compress=9)
+    tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x224_expected_smooth.tiff'), actual, compress=9)
     assert_eq(actual, expected)
 
 
@@ -138,5 +138,5 @@ def test_segment_cellpose_2blocks():
     with dask.config.set(scheduler='synchronous'):  # Do computations in series to run on single GPU.
         actual = actual.compute()
 
-    # tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x448_expected.tiff'), actual, compress=9)
+    tifffile.imwrite(os.path.join(TESTDATA, 'segment_80x224x448_expected.tiff'), actual, compress=9)
     assert_eq(actual, expected)
