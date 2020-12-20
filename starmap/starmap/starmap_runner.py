@@ -45,7 +45,7 @@ def main(cluster):
         models.NormalizeRound: Cluster.CPU_8_180,
         models.NormalizeDone: Cluster.LOCAL,
         models.NormalizeViz: Cluster.LOCAL,
-        models.Featurize: Cluster.CPU_8_180,
+        models.Featurize: Cluster.CPU_2_20,
         models.GeneViz: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.MXNET_40,
         models.CellSegment: Cluster.MXNET_40,
@@ -63,16 +63,19 @@ def main(cluster):
         elif value == cluster:  # value is a cluster enum
             table_list.append(table)
 
+    mgr = None
     if cluster != Cluster.LOCAL:
         mgr = dask_cluster_mgr.ClusterManager()
         dask_cluster = mgr.get_or_create_cluster(cluster.value)
-        logger.info('Getting client')
-        dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
         mgr.adapt_cluster(cluster.value, min_workers=0)
 
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster)
         start = time.time()
+        if mgr:
+            dask_cluster = mgr.get_or_create_cluster(cluster.value)
+            logger.info('Getting client')
+            dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
         for table in table_list:
             if isinstance(table, tuple):
                 table, restrict_fn = table
