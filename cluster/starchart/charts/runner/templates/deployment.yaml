@@ -40,9 +40,12 @@ spec:
             - "{{ $cluster.name }}"
           resources:
             {{- toYaml $.Values.resources | nindent 12 }}
-          {{- with $.Values.env }}
+          {{- with $.Values.extraEnv }}
           env:
-            {{- toYaml . | nindent 12 }}
+            {{- range $name, $val := . }}
+            - name: {{ $name }}
+              {{- toYaml $val | nindent 14 }}
+            {{- end }}
           {{- end }}
       {{- with $.Values.nodeSelector }}
       nodeSelector:

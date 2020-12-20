@@ -56,4 +56,4 @@ tolerations: []
 
 affinity: {}
 
-env: {}
+extraEnv: {}

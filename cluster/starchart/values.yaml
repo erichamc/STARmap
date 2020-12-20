@@ -1,3 +1,117 @@
+starmap:
+  tag: &starmap_tag 0.0.1
+
+x-db-secrets: &db-secrets
+  DJ_HOST:
+    valueFrom:
+      secretKeyRef:
+        name: db-secrets
+        key: DJ_HOST
+  DJ_PASS:
+    valueFrom:
+      secretKeyRef:
+        name: db-secrets
+        key: DJ_PASS
+  DJ_USER:
+    valueFrom:
+      secretKeyRef:
+        name: db-secrets
+        key: DJ_USER
+  STARMAP_DB_PREFIX:
+    valueFrom:
+      secretKeyRef:
+        name: db-secrets
+        key: STARMAP_DB_PREFIX
+
+x-common-secrets: &common-secrets
+  STARMAP_PROCESSED_DATA_PATH:
+    valueFrom:
+      secretKeyRef:
+        name: common-secrets
+        key: STARMAP_PROCESSED_DATA_PATH
+  STARMAP_VIEWER:
+    valueFrom:
+      secretKeyRef:
+        name: common-secrets
+        key: STARMAP_VIEWER
+  STARMAP_VIZ_DATA_PATH:
+    valueFrom:
+      secretKeyRef:
+        name: common-secrets
+        key: STARMAP_VIZ_DATA_PATH
+
+# The worker token is a special token used in the hub to setup authentication.
+# It is used by different names in different applications, so we have two different
+# anchors below.
+# JUPYTERHUB_API_TOKEN: frontend and runner jobs
+# WORKER_TOKEN: singleuser deployment, where JUPYTERHUB_API_TOKEN already has meaning.
+
+x-jhub-token: &jhub-token
+  JUPYTERHUB_API_TOKEN:
+    valueFrom:
+      secretKeyRef:
+        name: common-secrets
+        key: WORKER_TOKEN
+
+x-worker-token: &worker-token
+  WORKER_TOKEN:
+    valueFrom:
+      secretKeyRef:
+        name: common-secrets
+        key: WORKER_TOKEN
+
+x-aws-secrets: &aws-secrets
+  AWS_ACCESS_KEY_ID:
+    valueFrom:
+      secretKeyRef:
+        name: aws-secrets
+        key: AWS_ACCESS_KEY_ID
+  AWS_SECRET_ACCESS_KEY:
+    valueFrom:
+      secretKeyRef:
+        name: aws-secrets
+        key: AWS_SECRET_ACCESS_KEY
+  SQS_QUEUE:
+    valueFrom:
+      secretKeyRef:
+        name: aws-secrets
+        key: SQS_QUEUE
+  SQS_REGION_NAME:
+    valueFrom:
+      secretKeyRef:
+        name: aws-secrets
+        key: SQS_REGION_NAME
+
+x-frontend-secrets: &frontend-secrets
+  STARMAP_NGAUTH_SERVER:
+    valueFrom:
+      secretKeyRef:
+        name: frontend-secrets
+        key: STARMAP_NGAUTH_SERVER
+  SECRET_KEY:
+    valueFrom:
+      secretKeyRef:
+        name: frontend-secrets
+        key: SECRET_KEY
+  FRONTEND_CLIENT_ID:
+    valueFrom:
+      secretKeyRef:
+        name: frontend-secrets
+        key: FRONTEND_CLIENT_ID
+  FRONTEND_CLIENT_SECRET:
+    valueFrom:
+      secretKeyRef:
+        name: frontend-secrets
+        key: FRONTEND_CLIENT_SECRET
+
+x-gateway-config: &gateway-config
+  DASK_GATEWAY__ADDRESS:
+    value: http://proxy-http:8000/services/dask-gateway
+  DASK_GATEWAY__PROXY_ADDRESS:
+    value: gateway://traefik-starchart-dask-gateway:80
+  DASK_GATEWAY__AUTH__TYPE:
+    value: jupyterhub
+
 daskhub:
   jupyterhub:
     proxy:
@@ -12,11 +126,7 @@ daskhub:
         dask-gateway:
           apiToken: UNSET2
       extraEnv:
-        WORKER_TOKEN:
-          valueFrom:
-            secretKeyRef:
-              name: common-secrets
-              key: WORKER_TOKEN
+        << : *worker-token
       extraConfig:
         10-workerConfig: |
           c.JupyterHub.load_groups.update({'worker': ['worker']})
@@ -46,7 +156,7 @@ daskhub:
         guarantee: 3
       image:
         name: gcr.io/starmap-251322/starmap_notebook
-        tag: 0.0.1
+        tag: *starmap_tag
         pullPolicy: Always
       startTimeout: 600
       storage:
@@ -60,66 +170,10 @@ daskhub:
             mountPath: /var/secrets/google
       extraEnv:
         GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
-        DJ_HOST:
-          valueFrom:
-            secretKeyRef:
-              name: db-secrets
-              key: DJ_HOST
-        DJ_PASS:
-          valueFrom:
-            secretKeyRef:
-              name: db-secrets
-              key: DJ_PASS
-        DJ_USER:
-          valueFrom:
-            secretKeyRef:
-              name: db-secrets
-              key: DJ_USER
-        STARMAP_DB_PREFIX:
-          valueFrom:
-            secretKeyRef:
-              name: db-secrets
-              key: STARMAP_DB_PREFIX
-        STARMAP_PROCESSED_DATA_PATH:
-          valueFrom:
-            secretKeyRef:
-              name: common-secrets
-              key: STARMAP_PROCESSED_DATA_PATH
-        STARMAP_VIEWER:
-          valueFrom:
-            secretKeyRef:
-              name: common-secrets
-              key: STARMAP_VIEWER
-        STARMAP_VIZ_DATA_PATH:
-          valueFrom:
-            secretKeyRef:
-              name: common-secrets
-              key: STARMAP_VIZ_DATA_PATH
-        WORKER_TOKEN:
-          valueFrom:
-            secretKeyRef:
-              name: common-secrets
-              key: WORKER_TOKEN
-        AWS_ACCESS_KEY_ID:
-          valueFrom:
-            secretKeyRef:
-              name: aws-secrets
-              key: AWS_ACCESS_KEY_ID
-        AWS_SECRET_ACCESS_KEY:
-          valueFrom:
-            secretKeyRef:
-              name: aws-secrets
-              key: AWS_SECRET_ACCESS_KEY
-        SQS_QUEUE:
-          valueFrom:
-            secretKeyRef:
-              name: aws-secrets
-              key: SQS_QUEUE
-        SQS_REGION_NAME:
-          valueFrom:
-            secretKeyRef:
-              name: aws-secrets
-              key: SQS_REGION_NAME
+        << : *db-secrets
+        << : *common-secrets
+        << : *aws-secrets
+        << : *worker-token
       lifecycleHooks:
         postStart:
           exec:
@@ -158,7 +212,7 @@ daskhub:
       backend:
         image:
           name: gcr.io/starmap-251322/starmap_worker
-          tag: 0.0.1
+          tag: *starmap_tag
           pullPolicy: Always
         scheduler:
           cores:
@@ -288,7 +342,7 @@ frontend:
   image:
     repository: gcr.io/starmap-251322/starmap_frontend
     pullPolicy: Always
-    tag: 0.0.1
+    tag: *starmap_tag
 
   service:
     type: LoadBalancer
@@ -303,68 +357,12 @@ frontend:
       cpu: 800m
       memory: 5Gi
 
-  env:
-    - name: DJ_HOST
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_HOST
-    - name: DJ_PASS
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_PASS
-    - name: DJ_USER
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_USER
-    - name: STARMAP_DB_PREFIX
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: STARMAP_DB_PREFIX
-    - name: JUPYTERHUB_API_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: WORKER_TOKEN
-    - name: STARMAP_VIZ_DATA_PATH
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: STARMAP_VIZ_DATA_PATH
-    - name: STARMAP_VIEWER
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: STARMAP_VIEWER
-    - name: STARMAP_NGAUTH_SERVER
-      valueFrom:
-        secretKeyRef:
-          name: frontend-secrets
-          key: STARMAP_NGAUTH_SERVER
-    - name: SECRET_KEY
-      valueFrom:
-        secretKeyRef:
-          name: frontend-secrets
-          key: SECRET_KEY
-    - name: FRONTEND_CLIENT_ID
-      valueFrom:
-        secretKeyRef:
-          name: frontend-secrets
-          key: FRONTEND_CLIENT_ID
-    - name: FRONTEND_CLIENT_SECRET
-      valueFrom:
-        secretKeyRef:
-          name: frontend-secrets
-          key: FRONTEND_CLIENT_SECRET
-    - name: DASK_GATEWAY__ADDRESS
-      value: http://proxy-http:8000/services/dask-gateway
-    - name: DASK_GATEWAY__PROXY_ADDRESS
-      value: gateway://traefik-starchart-dask-gateway:80
-    - name: DASK_GATEWAY__AUTH__TYPE
-      value: jupyterhub
+  extraEnv:
+    << : *db-secrets
+    << : *common-secrets
+    << : *frontend-secrets
+    << : *gateway-config
+    << : *jhub-token
 
 runner:
   clusters:
@@ -390,7 +388,7 @@ runner:
   image:
     repository: gcr.io/starmap-251322/starmap_worker
     pullPolicy: Always
-    tag: 0.0.1
+    tag: *starmap_tag
 
   command: ["starmap_runner.py"]
 
@@ -405,65 +403,9 @@ runner:
               - key: cloud.google.com/gke-preemptible
                 operator: DoesNotExist
 
-  env:
-    - name: DJ_HOST
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_HOST
-    - name: DJ_PASS
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_PASS
-    - name: DJ_USER
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: DJ_USER
-    - name: STARMAP_DB_PREFIX
-      valueFrom:
-        secretKeyRef:
-          name: db-secrets
-          key: STARMAP_DB_PREFIX
-    - name: JUPYTERHUB_API_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: WORKER_TOKEN
-    - name: STARMAP_PROCESSED_DATA_PATH
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: STARMAP_PROCESSED_DATA_PATH
-    - name: STARMAP_VIZ_DATA_PATH
-      valueFrom:
-        secretKeyRef:
-          name: common-secrets
-          key: STARMAP_VIZ_DATA_PATH
-    - name: AWS_ACCESS_KEY_ID
-      valueFrom:
-        secretKeyRef:
-          name: aws-secrets
-          key: AWS_ACCESS_KEY_ID
-    - name: AWS_SECRET_ACCESS_KEY
-      valueFrom:
-        secretKeyRef:
-          name: aws-secrets
-          key: AWS_SECRET_ACCESS_KEY
-    - name: SQS_QUEUE
-      valueFrom:
-        secretKeyRef:
-          name: aws-secrets
-          key: SQS_QUEUE
-    - name: SQS_REGION_NAME
-      valueFrom:
-        secretKeyRef:
-          name: aws-secrets
-          key: SQS_REGION_NAME
-    - name: DASK_GATEWAY__ADDRESS
-      value: http://proxy-http:8000/services/dask-gateway
-    - name: DASK_GATEWAY__PROXY_ADDRESS
-      value: gateway://traefik-starchart-dask-gateway:80
-    - name: DASK_GATEWAY__AUTH__TYPE
-      value: jupyterhub
+  extraEnv:
+    << : *db-secrets
+    << : *common-secrets
+    << : *aws-secrets
+    << : *gateway-config
+    << : *jhub-token
