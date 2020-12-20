@@ -203,7 +203,24 @@ daskhub:
               nvidia.com/gpu: 1
             extra_resource_limits:
               nvidia.com/gpu: 1
-
+        - display_name: "Extra Large"
+          description: "92 CPUs, 580GB RAM"
+          kubespawner_override:
+            mem_limit: 580G
+            mem_guarantee: 580G
+            cpu_limit: 92
+            cpu_guarantee: 92
+        - display_name: "Extra Large with GPU"
+          description: "92 CPUs, 580GB RAM, 4 GPU"
+          kubespawner_override:
+            mem_limit: 580G
+            mem_guarantee: 580G
+            cpu_limit: 92
+            cpu_guarantee: 92
+            extra_resource_guarantees:
+              nvidia.com/gpu: 4
+            extra_resource_limits:
+              nvidia.com/gpu: 4
   dask-gateway:
     gateway:
       auth:

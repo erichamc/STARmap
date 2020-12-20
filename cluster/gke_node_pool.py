@@ -15,13 +15,17 @@ class GkeNodePoolsError(Exception):
     """Error occurred while starting up a node pool."""
 
 
-def main(service_account_cred_file, project_id, zone, schema, name, machine_type, accelerators, max_count):
+def main(service_account_cred_file, project_id, zone, schema, name, machine_type, accelerators, max_count, user_pool):
     """Manage the starmap clusters and node pools."""
 
     schema_normalized = schema.replace('_', '-')
     cluster_name = f'starmap-{schema_normalized}'
 
-    node_pool = create_worker_pool(name, machine_type, accelerators=accelerators, max_count=max_count)
+    if user_pool:
+        assert max_count is None
+        node_pool = create_user_pool(name, machine_type, accelerators=accelerators)
+    else:
+        node_pool = create_worker_pool(name, machine_type, accelerators=accelerators, max_count=max_count)
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
     client.create_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool=node_pool)
@@ -182,8 +186,9 @@ if __name__ == '__main__':
     parser.add_argument('--name', help='Name given to the node pool', required=True)
     parser.add_argument('--machine_type', help='Machine type to use in the node pool', required=True)
     parser.add_argument('--accelerators', type=int, default=0, help='Number of GPUs per machine')
-    parser.add_argument('--max_count', type=int, default=100, help='Maximum number of machines in the node pool')
+    parser.add_argument('--max_count', type=int, help='Maximum number of machines in the node pool')
+    parser.add_argument('--user_pool', action='store_true')
 
     args = parser.parse_args()  # pylint: disable=invalid-name
     main(args.service_account_cred_file, args.project_id, args.zone, args.schema, args.name, args.machine_type,
-         args.accelerators, args.max_count)
+         args.accelerators, args.max_count, args.user_pool)
