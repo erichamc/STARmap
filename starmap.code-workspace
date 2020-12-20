@@ -56,6 +56,7 @@
     "prettier.proseWrap": "always",
     "search.exclude": {
       "**/build": true
-    }
+    },
+    "editor.formatOnSave": true
   }
 }
