@@ -30,13 +30,14 @@ class TiffStackForm(FlaskForm):
 class PreprocessForm(FlaskForm):
     """Form used to specify initial preprocessing via background subtraction and deconvolution."""
     preprocess_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    deconv_psf_dirname = StringField('Directory of PSF in xarray-zarr format',
-                                     validators=[DataRequired(), Length(max=PATH_MAX_LEN)])
-    deconv_depth_psf_multiplier = FloatField(
+    preprocess_psf_dirname = StringField('Directory of PSF in xarray-zarr format',
+                                         validators=[DataRequired(), Length(max=PATH_MAX_LEN)])
+    preprocess_depth_psf_multiplier = FloatField(
         'Multiplier (# of PSF diameters) to extend chunk edges during deconvolution', validators=[DataRequired()])
-    deconv_iters = IntegerField('Number of Richardson-Lucy deconvolution iterations to perform',
-                                validators=[DataRequired()])
-    bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution', validators=[DataRequired()])
+    preprocess_deconv_iters = IntegerField('Number of Richardson-Lucy deconvolution iterations to perform',
+                                           validators=[DataRequired()])
+    preprocess_bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution',
+                                        validators=[DataRequired()])
 
 
 class RegisterStainForm(FlaskForm):
