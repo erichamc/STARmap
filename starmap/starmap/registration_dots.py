@@ -129,8 +129,9 @@ def intrachannel_registration(data, upsample_factor, order):
     # Perform FFT outside of registration.phase_cross_correlation and use space='fourier', which avoids
     # having to do multiple FFTs on the base slice.
     for chn in range(num_channels):
-        data_fft_base = cp.asarray(data[0][chn])
-        data_fft_base = fft.fftn(data_fft_base)
+        data_base = cp.asarray(data[0][chn])
+        data_fft_base = fft.fftn(data_base)
+        del data_base
         for rnd in range(num_rounds):
             if rnd == 0:
                 data_shifted[rnd][chn] = data[rnd][chn]
@@ -143,6 +144,7 @@ def intrachannel_registration(data, upsample_factor, order):
                                                                                data_fft,
                                                                                upsample_factor=upsample_factor,
                                                                                space='fourier')
+                del data_fft
                 # TODO: Once order>1 is implemented in the official cupyx, switch to it.
                 # https://github.com/mritools/cupyimg/issues/6
                 # import cupyx.scipy.ndimage.interpolation as interp
@@ -151,6 +153,8 @@ def intrachannel_registration(data, upsample_factor, order):
                 # https://github.com/cupy/cupy/issues/4082
                 data_shifted_cp = interp.shift(data_slice, shift, order=order)
                 data_shifted[rnd][chn] = cp.asnumpy(data_shifted_cp)
+                del data_shifted_cp
+                del data_slice
                 shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
                 if error.shape == (1, ):  # Upsampling > 1 returns an array of size one instead of scalar.
                     error = error[0]
@@ -158,6 +162,7 @@ def intrachannel_registration(data, upsample_factor, order):
             registered['shift'].loc[loc] = shift  # pylint: disable=unsupported-assignment-operation
             registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
             registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
+        del data_fft_base
 
     return registered, data_shifted
 
@@ -198,18 +203,22 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
     # Each round-channel slice is added to GPU in each inner loop to avoid consuming too much memory.
     # Perform FFT outside of registration.phase_cross_correlation and use space='fourier', which avoids
     # having to do multiple FFTs on the base slice.
-    data_fft_base = cp.asarray(data_shifted[chn_idx])
-    data_fft_base = fft.fftn(data_fft_base)
+    data_base = cp.asarray(data_shifted[chn_idx])
+    data_fft_base = fft.fftn(data_base)
+    del data_base
     for chn in range(num_channels):
         if chn == chn_idx:
             shift, error, diffphase = np.zeros(3), np.nan, np.nan
         else:
-            data_fft = fft.fftn(cp.asarray(data_shifted[chn]))
+            data_slice = cp.asarray(data_shifted[chn])
+            data_fft = fft.fftn(data_slice)
+            del data_slice
             from cupyimg.skimage import registration
             shift, error, diffphase = registration.phase_cross_correlation(data_fft_base,
                                                                            data_fft,
                                                                            upsample_factor=upsample_factor,
                                                                            space='fourier')
+            del data_fft
             shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
             if error.shape == (1, ):  # Upsampling > 1 returns an array of size one instead of scalar.
                 error = error[0]
@@ -218,6 +227,7 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
         registered['shift'].loc[loc] = shift  # pylint: disable=unsupported-assignment-operation
         registered['error'].loc[loc] = error  # pylint: disable=unsupported-assignment-operation
         registered['diffphase'].loc[loc] = diffphase  # pylint: disable=unsupported-assignment-operation
+    del data_fft_base
     return registered
 
 
