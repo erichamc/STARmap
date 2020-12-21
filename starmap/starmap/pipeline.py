@@ -101,13 +101,36 @@ def get_schema_and_models_from_args(prefix, dirs):
 
     class Pipeline:
         @schema
-        class DaskClusters(dj.Manual):
+        class DaskCluster(dj.Manual):
+            definition = """
+            cluster_name: varchar(32)
+            ---
+            worker_cores: int
+            reserved_cores: int
+            worker_memory: int  # GB
+            num_gpus: int
+            affinity_label: varchar(30)
+            min_workers: int
+            max_workers: int
+            """
+
+        @schema
+        class DaskClusterId(dj.Manual):
             definition = """
             api_token_hash: char(32)
-            name: varchar(32)
+            -> DaskCluster
             ---
             cluster_id: char(64)
             ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+        @schema
+        class DaskClusterTableJoin(dj.Manual):
+            definition = """
+            -> DaskCluster
+            table_name: varchar(300)
+            ---
+            stitch_algorithm = NULL : varchar(30)
             """
 
         @schema

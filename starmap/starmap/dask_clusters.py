@@ -1,45 +1,96 @@
 """Configuration of the different types of dask clusters to be managed."""
 
-import enum
+from starmap import pipeline
 
+CLUSTERS = [
+    dict(cluster_name='cpu-2-20', worker_cores=2, reserved_cores=2, worker_memory=20, min_workers=10, max_workers=80),
+    dict(cluster_name='cpu-8-180', worker_cores=8, reserved_cores=8, worker_memory=180, min_workers=3, max_workers=15),
+    dict(cluster_name='gpu-10',
+         worker_cores=1,
+         reserved_cores=1,
+         worker_memory=10,
+         num_gpus=1,
+         min_workers=20,
+         max_workers=100),
+    dict(cluster_name='gpu-20',
+         worker_cores=1,
+         reserved_cores=1,
+         worker_memory=20,
+         num_gpus=1,
+         min_workers=20,
+         max_workers=100),
+    dict(cluster_name='gpu-40',
+         worker_cores=1,
+         reserved_cores=1,
+         worker_memory=40,
+         num_gpus=1,
+         min_workers=20,
+         max_workers=100),
+    dict(cluster_name='gpu-90',
+         worker_cores=1,
+         reserved_cores=1,
+         worker_memory=90,
+         num_gpus=1,
+         min_workers=0,
+         max_workers=100),
+    dict(cluster_name='mxnet-40',
+         worker_cores=1,
+         reserved_cores=1,
+         worker_memory=40,
+         num_gpus=1,
+         min_workers=20,
+         max_workers=100),
+    dict(cluster_name='io',
+         worker_cores=1,
+         reserved_cores=3.2,
+         worker_memory=20,
+         affinity_label='io',
+         min_workers=20,
+         max_workers=100),
+    dict(cluster_name='stitch',
+         worker_cores=1,
+         reserved_cores=15,
+         worker_memory=90,
+         num_gpus=1,
+         affinity_label='stitcher',
+         min_workers=0,
+         max_workers=20),
+]
 
-# NOTE: These keys must match the cluster names in cluster/worker/values.yaml
-class Cluster(str, enum.Enum):
-    """Enums naming the different kinds of dask clusters managed."""
-    LOCAL = 'local'  # No cluster, just runs using local threads.
-    CPU_2_20 = 'cpu-2-20'
-    CPU_8_180 = 'cpu-8-180'
-    GPU_20 = 'gpu-20'
-    GPU_90 = 'gpu-90'
-    IO = 'io'
-    STITCH = 'stitch'
-    GPU_10 = 'gpu-10'
-    GPU_40 = 'gpu-40'
-    MXNET_40 = 'mxnet-40'
+CLUSTER_TABLE_JOIN = [
+    dict(table_name='Acquisition', cluster_name='local'),
+    dict(table_name='AcquisitionRoundMetadata', cluster_name='local'),
+    dict(table_name='RawDataQaRound', cluster_name='cpu-2-20'),
+    dict(table_name='TiffStackRound', cluster_name='gpu-10'),
+    dict(table_name='PreprocessRound', cluster_name='gpu-10'),
+    dict(table_name='StitchRound', cluster_name='io', stitch_algorithm='adjacent'),
+    dict(table_name='StitchRound', cluster_name='stitch', stitch_algorithm='terastitch'),
+    dict(table_name='StitchRoundConvert', cluster_name='IO'),
+    dict(table_name='StitchRoundViz', cluster_name='local'),
+    dict(table_name='StitchConvertDone', cluster_name='local'),
+    dict(table_name='StitchDone', cluster_name='local'),
+    dict(table_name='StitchViz', cluster_name='local'),
+    dict(table_name='RegisterStainRound', cluster_name='gpu-20'),
+    dict(table_name='RegisterComb', cluster_name='gpu-20'),
+    dict(table_name='RegisterFullRound', cluster_name='local'),
+    dict(table_name='RegisterShiftRound', cluster_name='gpu-20'),
+    dict(table_name='RegisterShiftRoundViz', cluster_name='local'),
+    dict(table_name='RegisterDone', cluster_name='local'),
+    dict(table_name='RegisterViz', cluster_name='local'),
+    dict(table_name='NormalizeRound', cluster_name='cpu-8-180'),
+    dict(table_name='NormalizeDone', cluster_name='local'),
+    dict(table_name='NormalizeViz', cluster_name='local'),
+    dict(table_name='Featurize', cluster_name='cpu-8-180'),
+    dict(table_name='GeneViz', cluster_name='cpu-8-180'),
+    dict(table_name='NucleusSegment', cluster_name='mxnet-40'),
+    dict(table_name='CellSegment', cluster_name='mxnet-40'),
+    dict(table_name='CellExpand', cluster_name='gpu-10'),
+    dict(table_name='SegmentViz', cluster_name='local'),
+    dict(table_name='ConvexHull', cluster_name='cpu-2-20'),
+    dict(table_name='FeatureSegmentJoin', cluster_name='cpu-2-20'),
+    dict(table_name='Analyze', cluster_name='gpu-40'),
+]
 
-
-# Resource specifications for each remote dask cluster.
-CLUSTER_RESOURCES = {
-    Cluster.CPU_2_20: dict(worker_cores=2, reserved_cores=2, worker_memory=20),
-    Cluster.CPU_8_180: dict(worker_cores=8, reserved_cores=8, worker_memory=180),
-    Cluster.GPU_10: dict(worker_cores=1, reserved_cores=1, worker_memory=10, num_gpus=1),
-    Cluster.GPU_20: dict(worker_cores=1, reserved_cores=1, worker_memory=20, num_gpus=1),
-    Cluster.GPU_40: dict(worker_cores=1, reserved_cores=1, worker_memory=40, num_gpus=1),
-    Cluster.GPU_90: dict(worker_cores=1, reserved_cores=1, worker_memory=90, num_gpus=1),
-    Cluster.MXNET_40: dict(worker_cores=1, reserved_cores=1, worker_memory=40, num_gpus=1),
-    Cluster.IO: dict(worker_cores=1, reserved_cores=3.2, worker_memory=20, affinity_label='io'),
-    Cluster.STITCH: dict(worker_cores=1, reserved_cores=15, worker_memory=90, num_gpus=1, affinity_label='stitcher'),
-}
-
-# Maximum number of workers to allow for each worker type.
-CLUSTER_RANGE = {
-    Cluster.CPU_2_20: (10, 80),
-    Cluster.CPU_8_180: (3, 15),
-    Cluster.GPU_10: (20, 100),
-    Cluster.GPU_20: (20, 100),
-    Cluster.GPU_40: (20, 100),
-    Cluster.MXNET_40: (20, 100),
-    Cluster.GPU_90: (0, 100),
-    Cluster.IO: (20, 100),
-    Cluster.STITCH: (0, 20),
-}
+models = pipeline.get_models()
+models.DaskCluster.insert(CLUSTERS)
+models.DaskClusterTableJoin.insert(CLUSTER_TABLE_JOIN)

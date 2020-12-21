@@ -7,7 +7,6 @@ import time
 import dask_gateway
 import datajoint as dj
 
-from starmap import dask_clusters
 from starmap import pipeline
 
 logger = logging.getLogger(__name__)
@@ -17,29 +16,9 @@ class DaskClusterError(Exception):
     pass
 
 
-def create_cluster(kind=None, worker_options=None):
-    if kind is None and worker_options is None:
-        raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
-    if kind is not None and worker_options is not None:
-        raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
-
-    if kind:
-        if kind not in dask_clusters.CLUSTER_RESOURCES:
-            raise DaskClusterError('Unknown dask cluster kind %s.  Should be one of %s' %
-                                   (kind, list(dask_clusters.CLUSTER_RESOURCES.keys())))
-        worker_options = dask_clusters.CLUSTER_RESOURCES[kind]
-
-    gateway = dask_gateway.Gateway()
-    options = gateway.cluster_options()
-
-    for key, value in worker_options.items():
-        options[key] = value
-
-    return gateway.new_cluster(options, shutdown_on_close=False)
-
-
 def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
     num_iters = wait_time_sec // iter_time_sec
+    current_workers = None
     while num_iters > 0:
         current_workers = len(cluster.scheduler_info['workers'])
         if current_workers >= min_workers:
@@ -54,7 +33,8 @@ class ClusterManager:
     def __init__(self, models=None, as_worker=False):
         if models is None:
             models = pipeline.get_models()
-        self.clusters = models.DaskClusters
+        self.cluster = models.DaskCluster
+        self.cluster_id = models.DaskClusterId
 
         auth = None
         if as_worker:
@@ -76,7 +56,7 @@ class ClusterManager:
         self.api_token_hash = hash_object.hexdigest()
 
     def query(self):
-        return self.clusters & {'api_token_hash': self.api_token_hash}
+        return self.cluster_id & {'api_token_hash': self.api_token_hash}
 
     def list_clusters(self):
         return [(c['name'], c['cluster_id']) for c in self.query().fetch(as_dict=True)]
@@ -108,10 +88,23 @@ class ClusterManager:
             cluster = self.create_cluster(name)
         return cluster
 
-    def create_cluster(self, name):
-        cluster = create_cluster(name)
+    def create_cluster(self, name=None, worker_options=None):
+        if name is None and worker_options is None:
+            raise DaskClusterError('Need to specify one of `kind` or `worker_options`')
+        if name is not None and worker_options is not None:
+            raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
+
+        if name:
+            columns = ['worker_cores', 'reserved_cords', 'worker_memory', 'num_gpus', 'affinity_label']
+            worker_options = (self.cluster & {'cluster_name': name}).fetch1(*columns)
+
+        options = self.gateway.cluster_options()
+        for key, value in worker_options.items():
+            options[key] = value
+        cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
+
         try:
-            self.clusters.insert1(dict(name=name, cluster_id=cluster.name, api_token_hash=self.api_token_hash))
+            self.cluster_id.insert1(dict(name=name, cluster_id=cluster.name, api_token_hash=self.api_token_hash))
         except dj.DataJointError:
             cluster.shutdown()
             raise
@@ -122,17 +115,19 @@ class ClusterManager:
     def scale_cluster(self, name, num_workers=None):
         """num_workers == None means scale to default value."""
         if num_workers is None:
-            num_workers = dask_clusters.CLUSTER_RANGE[name][1]
+            num_workers = (self.cluster & {'cluster_name': name}).fetch1('max_workers')
         cluster = self.get_or_create_cluster(name)
         cluster.scale(num_workers)
         logger.info('Successfully scaled cluster %s to %d', name, num_workers)
 
     def adapt_cluster(self, name, min_workers=None, max_workers=None):
         """xxx_workers == None means adapt with default values."""
-        if min_workers is None:
-            min_workers = dask_clusters.CLUSTER_RANGE[name][0]
-        if max_workers is None:
-            max_workers = dask_clusters.CLUSTER_RANGE[name][1]
+        if min_workers is None or max_workers is None:
+            db_min, db_max = (self.cluster & {'cluster_name': name}).fetch1('min_workers', 'max_workers')
+            if min_workers is None:
+                min_workers = db_min
+            if max_workers is None:
+                max_workers = db_max
         cluster = self.get_or_create_cluster(name)
         cluster.adapt(min_workers, max_workers)
         logger.info('Successfully adapted cluster %s to (%d %d)', name, min_workers, max_workers)

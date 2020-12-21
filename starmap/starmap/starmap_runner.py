@@ -1,18 +1,17 @@
 #!/usr/bin/env python3
 """Pipeline worker that populates keys for a single cluster."""
-
 import argparse
+import inspect
 
 import logging
 import time
 
 from starmap import dask_cluster_mgr, pipeline
-from starmap.dask_clusters import Cluster
 
 logger = logging.getLogger(__name__)
 
 
-def main(cluster):
+def main(cluster_name):
     models = pipeline.get_models()
 
     # The following evaluate to restrictions for the StitchRound table.  Depending
@@ -20,67 +19,27 @@ def main(cluster):
     adjacent = lambda: models.StitchParams() & {'algorithm': 'adjacent'}
     terastitch = lambda: models.StitchParams() & {'algorithm': 'terastitch'}
 
-    table_map = {
-        models.Acquisition: Cluster.LOCAL,
-        models.AcquisitionRoundMetadata: Cluster.LOCAL,
-        models.RawDataQaRound: Cluster.CPU_2_20,
-        models.TiffStackRound: Cluster.GPU_10,
-        models.PreprocessRound: Cluster.GPU_10,
-        models.StitchRound: {
-            Cluster.IO: adjacent,
-            Cluster.STITCH: terastitch
-        },
-        models.StitchRoundConvert: Cluster.IO,
-        models.StitchRoundViz: Cluster.LOCAL,
-        models.StitchConvertDone: Cluster.LOCAL,
-        models.StitchDone: Cluster.LOCAL,
-        models.StitchViz: Cluster.LOCAL,
-        models.RegisterStainRound: Cluster.GPU_20,
-        models.RegisterComb: Cluster.GPU_20,
-        models.RegisterFullRound: Cluster.LOCAL,
-        models.RegisterShiftRound: Cluster.GPU_20,
-        models.RegisterShiftRoundViz: Cluster.LOCAL,
-        models.RegisterDone: Cluster.LOCAL,
-        models.RegisterViz: Cluster.LOCAL,
-        models.NormalizeRound: Cluster.CPU_8_180,
-        models.NormalizeDone: Cluster.LOCAL,
-        models.NormalizeViz: Cluster.LOCAL,
-        models.Featurize: Cluster.CPU_8_180,
-        models.GeneViz: Cluster.CPU_8_180,
-        models.NucleusSegment: Cluster.MXNET_40,
-        models.CellSegment: Cluster.MXNET_40,
-        models.CellExpand: Cluster.GPU_10,
-        models.SegmentViz: Cluster.LOCAL,
-        models.ConvexHull: Cluster.CPU_2_20,
-        models.FeatureSegmentJoin: Cluster.CPU_2_20,
-        models.Analyze: Cluster.GPU_40,
-    }
-
-    table_list = []
-    for table, value in table_map.items():
-        if isinstance(value, dict) and cluster in value:
-            table_list.append((table, value[cluster]))
-        elif value == cluster:  # value is a cluster enum
-            table_list.append(table)
+    table_data = (models.DaskClusterTableJoin & {'cluster_name': cluster_name}).fetch(as_dict=True)
 
     mgr = None
-    if cluster != Cluster.LOCAL:
-        mgr = dask_cluster_mgr.ClusterManager()
-        dask_cluster = mgr.get_or_create_cluster(cluster.value)
-        mgr.adapt_cluster(cluster.value, min_workers=0)
+    if cluster_name != 'local':
+        mgr = dask_cluster_mgr.ClusterManager(models=models)
+        dask_cluster = mgr.get_or_create_cluster(cluster_name)
+        mgr.adapt_cluster(cluster_name, min_workers=0)
 
     while True:
-        logger.info('Beginning populate loop for cluster %s', cluster)
+        logger.info('Beginning populate loop for cluster %s', cluster_name)
         start = time.time()
         if mgr:
-            dask_cluster = mgr.get_or_create_cluster(cluster.value)
+            dask_cluster = mgr.get_or_create_cluster(cluster_name)
             logger.info('Getting client')
             dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
-        for table in table_list:
+        for table_dct in table_data:
+            stitch_algorithm = table_dct.get('stitch_algorithm')
+            table = getattr(models, table_dct['table_name'])
             try:
-                if isinstance(table, tuple):
-                    table, restrict_fn = table
-                    restrict = restrict_fn()
+                if stitch_algorithm:
+                    restrict = models.StitchParams() & {'algorithm': stitch_algorithm}
                     logger.info('populating %s with restrict\n%s', table.table_name, restrict)
                     error_list = table.populate(restrict, reserve_jobs=True)
                 else:
@@ -102,7 +61,9 @@ def main(cluster):
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)
+    models = pipeline.get_models()
+    choices = [name for name in dir(models) if inspect.isclass(getattr(models, name))]
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
-    parser.add_argument('--cluster', type=Cluster, choices=Cluster, required=True, help='Name of cluster to use')
+    parser.add_argument('--cluster', type=str, choices=choices, required=True, help='Name of cluster to use')
     args = parser.parse_args()
     main(args.cluster)
