@@ -3,8 +3,27 @@
 from starmap import pipeline
 
 CLUSTERS = [
-    dict(cluster_name='cpu-2-20', worker_cores=2, reserved_cores=2, worker_memory=20, min_workers=10, max_workers=80),
-    dict(cluster_name='cpu-8-180', worker_cores=8, reserved_cores=8, worker_memory=180, min_workers=3, max_workers=15),
+    dict(cluster_name='local',
+         worker_cores=0,
+         reserved_cores=0,
+         worker_memory=0,
+         num_gpus=0,
+         min_workers=0,
+         max_workers=0),
+    dict(cluster_name='cpu-2-20',
+         worker_cores=2,
+         reserved_cores=2,
+         worker_memory=20,
+         num_gpus=0,
+         min_workers=10,
+         max_workers=80),
+    dict(cluster_name='cpu-8-180',
+         worker_cores=8,
+         reserved_cores=8,
+         worker_memory=180,
+         num_gpus=0,
+         min_workers=3,
+         max_workers=15),
     dict(cluster_name='gpu-10',
          worker_cores=1,
          reserved_cores=1,
@@ -45,6 +64,7 @@ CLUSTERS = [
          reserved_cores=3.2,
          worker_memory=20,
          affinity_label='io',
+         num_gpus=0,
          min_workers=20,
          max_workers=100),
     dict(cluster_name='stitch',
@@ -91,6 +111,10 @@ CLUSTER_TABLE_JOIN = [
     dict(table_name='Analyze', cluster_name='gpu-40'),
 ]
 
+# Insert each row one at a time, since bulk inserts require all dictionaries
+# to have the same set of keys.  (Missing keys above indicate NULL)
 models = pipeline.get_models()
-models.DaskCluster.insert(CLUSTERS)
-models.DaskClusterTableJoin.insert(CLUSTER_TABLE_JOIN)
+for dct in CLUSTERS:
+    models.DaskCluster.insert1(dct, skip_duplicates=True)
+for dct in CLUSTER_TABLE_JOIN:
+    models.DaskClusterTableJoin.insert1(dct, skip_duplicates=True)

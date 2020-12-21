@@ -109,7 +109,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             reserved_cores: int
             worker_memory: int  # GB
             num_gpus: int
-            affinity_label: varchar(30)
+            affinity_label = NULL: varchar(30)
             min_workers: int
             max_workers: int
             """
