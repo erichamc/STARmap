@@ -37,7 +37,7 @@ def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barc
     """
     if arr.dims != ('round', 'channel', 'z', 'y', 'x'):
         raise ValueError('Feature extraction needs dims=(round, channel, z, y, x).  Data has dims=%s' % (arr.dims, ))
-    arr = arr.chunk({'round': -1, 'channel': -1, 'z': 64})
+    arr = arr.chunk({'round': -1, 'channel': -1})
     if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
         raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
 
