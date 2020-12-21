@@ -388,17 +388,17 @@ runner:
     - name: cpu-2-20
       replicaCount: 2
     - name: cpu-8-180
-      replicaCount: 2
+      replicaCount: 1
     - name: gpu-10
-      replicaCount: 2
+      replicaCount: 1
     - name: gpu-20
-      replicaCount: 2
+      replicaCount: 1
     - name: gpu-40
       replicaCount: 2
     - name: mxnet-40
       replicaCount: 2
     - name: io
-      replicaCount: 4
+      replicaCount: 2
     - name: stitch
       replicaCount: 10
 
