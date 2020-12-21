@@ -409,9 +409,6 @@ runner:
 
   command: ["starmap_runner.py"]
 
-  podAnnotations:
-    timestamp: '{{now | date "20060102150405"}}'
-
   affinity:
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:

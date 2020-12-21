@@ -14,8 +14,9 @@ spec:
       {{- include "runner.selectorLabels" $ | nindent 6 }}
   template:
     metadata:
-      {{- with $.Values.podAnnotations }}
       annotations:
+        timestamp: {{ now | date "20060102150405" | quote }}
+      {{- with $.Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
