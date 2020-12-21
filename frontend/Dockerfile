@@ -20,6 +20,7 @@ RUN apt-get update && apt-get install -y \
 # UWSGI_PROCESSES is the maximum number of processes (default 16)
 ENV UWSGI_CHEAPER 0
 ENV UWSGI_PROCESSES 1
+ENV STATIC_PATH /app/app/static
 
 # Setup python environment.
 RUN python3.8 -m pip install --upgrade pip pipenv setuptools

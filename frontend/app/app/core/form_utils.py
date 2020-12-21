@@ -15,7 +15,13 @@ class TupleField(Field):
 
     def process_formdata(self, valuelist):
         if valuelist:
-            self.data = tuple(int(v) for v in valuelist[0].split(','))
+            self.data = tuple(int_or_none(v) for v in valuelist[0].split(','))
+
+
+def int_or_none(value):
+    if value == 'None':
+        return None
+    return int(value)
 
 
 class TupleSize:
