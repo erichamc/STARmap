@@ -113,6 +113,8 @@ x-gateway-config: &gateway-config
     value: jupyterhub
 
 daskhub:
+  enabled: true
+
   jupyterhub:
     proxy:
       secretToken: UNSET1
@@ -356,6 +358,8 @@ daskhub:
           )
 
 frontend:
+  enabled: true
+
   image:
     repository: gcr.io/starmap-251322/starmap_frontend
     pullPolicy: Always
@@ -382,6 +386,8 @@ frontend:
     << : *jhub-token
 
 runner:
+  enabled: true
+
   clusters:
     - name: local
       replicaCount: 3

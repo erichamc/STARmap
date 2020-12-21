@@ -1,6 +1,0 @@
-dependencies:
-- name: daskhub
-  repository: https://helm.dask.org/
-  version: 4.5.6
-digest: sha256:89914a4fb11d970676c570557220062faff5723a59a1708a786ff34eb78ba74c
-generated: "2020-12-05T03:09:23.748584007-08:00"

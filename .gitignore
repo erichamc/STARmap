@@ -112,3 +112,5 @@ dask-worker-space
 .DS_Store
 
 .vscode/
+
+**/secrets.yaml

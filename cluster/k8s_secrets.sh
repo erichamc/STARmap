@@ -55,6 +55,10 @@ AWS_SECRET_ACCESS_KEY="$(gcloud secrets versions access 1 --secret=aws-secret-ac
 
 SECRET_KEY="$(gcloud secrets versions access 1 --secret=frontend-secret-key)"
 
+JHUB_TOKEN="$(gcloud secrets versions access 1 --secret=jhub-token)"
+JHUB_CLIENT_ID="$(gcloud secrets versions access 1 --secret=jhub-client-id)"
+JHUB_CLIENT_SECRET="$(gcloud secrets versions access 1 --secret=jhub-client-secret)"
+
 echo
 echo "Deleting secrets in Kubernetes clusters (errors are expected if they do not already exist)"
 
@@ -89,6 +93,28 @@ kubectl create secret --namespace=starmap generic common-secrets \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
     --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
     --from-literal="WORKER_TOKEN=${WORKER_TOKEN}"
+
+echo "Creating secrets.yaml file"
+
+cat > secrets.yaml << EOF
+daskhub:
+  jupyterhub:
+    proxy:
+      secretToken: ${JHUB_TOKEN}
+    hub:
+      services:
+        dask-gateway:
+          apiToken: ${JHUB_TOKEN}
+    auth:
+      github:
+        clientId: ${JHUB_CLIENT_ID}
+        clientSecret: ${JHUB_CLIENT_SECRET}
+  dask-gateway:
+    gateway:
+      auth:
+        jupyterhub:
+          apiToken: ${JHUB_TOKEN}
+EOF
 
 echo
 echo "You likely need to restart your jobs"
