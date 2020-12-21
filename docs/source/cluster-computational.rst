@@ -74,6 +74,6 @@ JupyterHub and Dask Gateway need to be bootstrapped and the apps redeployed.
 
 .. code-block:: bash
 
-    ./k8s_apps.sh --mode prod
+    ./k8s_apps.sh
 
 .. _GKE Dashboard: https://console.cloud.google.com/kubernetes/list
