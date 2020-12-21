@@ -162,8 +162,8 @@ def job_list():
         else:
             (models.schema.jobs & {'status': 'error'}).delete()
             flash('Error jobs deleted', category='success')
-    clusters = models.DaskClusterId.fetch(as_dict=True, order_by='name')
-    cmap = {c['name']: cid2link(c['cluster_id']) for c in clusters}
+    clusters = models.DaskClusterId.fetch(as_dict=True, order_by='cluster_name')
+    cmap = {c['cluster_name']: cid2link(c['cluster_id']) for c in clusters}
 
     jobs = models.schema.jobs.fetch(as_dict=True, order_by='timestamp desc')
     for j in jobs:
@@ -190,7 +190,7 @@ def cluster_list():
 
     hash_object = hashlib.md5(api_token.encode('utf-8'))
     api_token_hash = hash_object.hexdigest()
-    clusters = (models.DaskClusterId & {'api_token_hash': api_token_hash}).fetch(as_dict=True, order_by='name')
+    clusters = (models.DaskClusterId & {'api_token_hash': api_token_hash}).fetch(as_dict=True, order_by='cluster_name')
     for cluster in clusters:
         cluster['cluster_link'] = cid2link(cluster['cluster_id'])
     return render_template('cluster_list.html', clusters=clusters)
