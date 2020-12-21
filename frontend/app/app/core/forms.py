@@ -205,7 +205,6 @@ class StitchForm(FlaskForm):
     #    layout = TextField('[Adjacent] Layout of Fields of View ',
     #                       description='3-d array, e.g., [[[1,2],[3,4]]]',
     #                       validators=[Optional()])  # TODO: validate
-    fov = IntegerField('[Single Field of View] Field of View', validators=[Optional()])
 
 
 class SpecificationForm(FlaskForm):
