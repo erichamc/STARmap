@@ -77,19 +77,22 @@ def main(cluster):
             logger.info('Getting client')
             dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
         for table in table_list:
-            if isinstance(table, tuple):
-                table, restrict_fn = table
-                restrict = restrict_fn()
-                logger.info('populating %s with restrict\n%s', table.table_name, restrict)
-                error_list = table.populate(restrict, reserve_jobs=True)
-            else:
-                logger.info('populating %s', table.table_name)
-                error_list = table.populate(reserve_jobs=True)
-
-            if error_list:
-                logger.error('Errors during populate call for table %s: %s', table.table_name, error_list)
-            else:
-                logger.info('Successful populate call for table %s', table.table_name)
+            try:
+                if isinstance(table, tuple):
+                    table, restrict_fn = table
+                    restrict = restrict_fn()
+                    logger.info('populating %s with restrict\n%s', table.table_name, restrict)
+                    error_list = table.populate(restrict, reserve_jobs=True)
+                else:
+                    logger.info('populating %s', table.table_name)
+                    error_list = table.populate(reserve_jobs=True)
+            except Exception as err:
+                logger.error('Exception during populate call for table %s: %s', table.table_name, err)
+            else:  # No exception thrown
+                if error_list:
+                    logger.error('Errors during populate call for table %s: %s', table.table_name, error_list)
+                else:
+                    logger.info('Successful populate call for table %s', table.table_name)
         elapsed_sec = time.time() - start
         wait_sec = 60 - elapsed_sec
         if wait_sec > 0:
