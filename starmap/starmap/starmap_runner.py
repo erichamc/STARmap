@@ -45,7 +45,7 @@ def main(cluster):
         models.NormalizeRound: Cluster.CPU_8_180,
         models.NormalizeDone: Cluster.LOCAL,
         models.NormalizeViz: Cluster.LOCAL,
-        models.Featurize: Cluster.CPU_2_20,
+        models.Featurize: Cluster.CPU_8_180,
         models.GeneViz: Cluster.CPU_8_180,
         models.NucleusSegment: Cluster.MXNET_40,
         models.CellSegment: Cluster.MXNET_40,
