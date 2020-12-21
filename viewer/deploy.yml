@@ -140,7 +140,7 @@ metadata:
   namespace: viewer
 spec:
   type: LoadBalancer
-  loadBalancerIP: 34.82.240.13
+  loadBalancerIP: 35.232.78.237
   selector:
     app: viewer
   ports:
