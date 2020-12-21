@@ -390,7 +390,7 @@ runner:
     - name: cpu-8-180
       replicaCount: 1
     - name: gpu-10
-      replicaCount: 1
+      replicaCount: 6
     - name: gpu-20
       replicaCount: 1
     - name: gpu-40
