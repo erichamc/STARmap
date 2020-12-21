@@ -73,11 +73,11 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
                   dna_rnd=7,
-                  num_hulls=305,
-                  num_analyze_stats=703,
+                  num_hulls=229,
+                  num_analyze_stats=519,
                   num_stains=4,
                   num_features=610,
-                  num_feature_segments_join=362,
+                  num_feature_segments_join=270,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, params['dna_rnd'])
