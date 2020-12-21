@@ -136,7 +136,7 @@ def create_shader(ranges, windows, names):
     num_channels = min(len(COLORS), len(ranges))
     for chan in range(num_channels):
         name = names[chan]
-        if name is None or name == 'null' or name == 'empty':
+        if name is None or name == 'null' or name.startswith('empty'):
             continue
         rng = list(ranges[chan])
         window = list(windows[chan])

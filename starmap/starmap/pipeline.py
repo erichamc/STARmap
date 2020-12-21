@@ -1416,12 +1416,17 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class SegmentViz(dj.Computed):
             definition = """
+            -> NucleusSegment
             -> CellExpand
             ---
             segment_viz_payload: longblob
             segment_viz_z_payload: longblob
-            segemtn_viz_end_ts = CURRENT_TIMESTAMP : timestamp
+            segment_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
                 from starmap import pipeline_utils
