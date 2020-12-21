@@ -33,13 +33,13 @@ CLUSTER_RESOURCES = {
 
 # Maximum number of workers to allow for each worker type.
 CLUSTER_RANGE = {
-    Cluster.CPU_2_20: (4, 150),
-    Cluster.CPU_8_180: (4, 50),
-    Cluster.GPU_10: (4, 300),
-    Cluster.GPU_20: (4, 300),
-    Cluster.GPU_40: (4, 300),
-    Cluster.MXNET_40: (4, 300),
-    Cluster.GPU_90: (4, 300),
-    Cluster.IO: (4, 100),
+    Cluster.CPU_2_20: (10, 80),
+    Cluster.CPU_8_180: (3, 15),
+    Cluster.GPU_10: (20, 100),
+    Cluster.GPU_20: (20, 100),
+    Cluster.GPU_40: (20, 100),
+    Cluster.MXNET_40: (20, 100),
+    Cluster.GPU_90: (0, 100),
+    Cluster.IO: (20, 100),
     Cluster.STITCH: (0, 20),
 }

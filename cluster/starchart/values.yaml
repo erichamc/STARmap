@@ -398,7 +398,7 @@ runner:
     - name: mxnet-40
       replicaCount: 2
     - name: io
-      replicaCount: 1
+      replicaCount: 4
     - name: stitch
       replicaCount: 10
 
