@@ -99,11 +99,11 @@ def test_stats_1d_levels():
         'count': [4, 6],
         'sum': [22., 20.],
         'count_2': [4, 6],
-        'sum_2': [22., 20.],
+        'sum_2': [14., 8.],
         'count_4': [4, 2],
-        'sum_4': [22., 8.],
+        'sum_4': [6., 0.],
         'count_6': [2, 0],
-        'sum_6': [12., 0.],
+        'sum_6': [0., 0.],
         'com_0': [9.5, 19.5],
     }
     index = pd.MultiIndex.from_tuples([(1, 'mask'), (2, 'mask')], names=('label', 'kind'))

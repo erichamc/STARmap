@@ -182,12 +182,12 @@ def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subt
         data['sum'] = total
 
     if 'sum' in desired_stats and levels:
-        labels_level = labels_chunk.copy()
         for level in levels:
+            labels_level = labels_chunk.copy()
             labels_level[image_chunk < level] = 0
             # count_level = measurements.sum(cp.ones_like(image_chunk), labels_level, index).astype(np.int64)
             # total_level = measurements.sum(image_chunk, labels_level, index)
-            mean_level, count_level = measurements._ndimage_mean_kernel_2(image_chunk,
+            mean_level, count_level = measurements._ndimage_mean_kernel_2(image_chunk - level,
                                                                           labels_level,
                                                                           index,
                                                                           return_count=True)
