@@ -62,7 +62,7 @@ def main(cluster_name):
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)
     models = pipeline.get_models()
-    choices = [name for name in dir(models) if inspect.isclass(getattr(models, name))]
+    choices = models.DaskCluster().fetch('cluster_name').tolist()
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
     parser.add_argument('--cluster', type=str, choices=choices, required=True, help='Name of cluster to use')
     args = parser.parse_args()

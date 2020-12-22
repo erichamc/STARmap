@@ -96,8 +96,8 @@ class ClusterManager:
 
         if name:
             columns = ['worker_cores', 'reserved_cores', 'worker_memory', 'num_gpus', 'affinity_label']
-            cluster_info = (self.cluster & {'cluster_name': name}).fetch1()
-            worker_options = {k: cluster_info[k] for k in columns}
+            info = (self.cluster & {'cluster_name': name}).fetch1()
+            worker_options = {k: info[k] for k in columns if info[k] is not None}
 
         options = self.gateway.cluster_options()
         for key, value in worker_options.items():
@@ -118,6 +118,8 @@ class ClusterManager:
         """num_workers == None means scale to default value."""
         if num_workers is None:
             num_workers = (self.cluster & {'cluster_name': name}).fetch1('max_workers')
+            # Convert to int: dj returns numpy type by default, which is not serializable.
+            num_workers = int(num_workers)
         cluster = self.get_or_create_cluster(name)
         cluster.scale(num_workers)
         logger.info('Successfully scaled cluster %s to %d', name, num_workers)
@@ -126,6 +128,8 @@ class ClusterManager:
         """xxx_workers == None means adapt with default values."""
         if min_workers is None or max_workers is None:
             db_min, db_max = (self.cluster & {'cluster_name': name}).fetch1('min_workers', 'max_workers')
+            # Convert to int: dj returns numpy type by default, which is not serializable.
+            db_min, db_max = int(db_min), int(db_max)
             if min_workers is None:
                 min_workers = db_min
             if max_workers is None:
