@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Pipeline worker that populates keys for a single cluster."""
 import argparse
-import inspect
 
 import logging
 import time
@@ -13,13 +12,6 @@ logger = logging.getLogger(__name__)
 
 def main(cluster_name):
     models = pipeline.get_models()
-
-    # The following evaluate to restrictions for the StitchRound table.  Depending
-    # on which algorithm is used, a different dask cluster is used.
-    adjacent = lambda: models.StitchParams() & {'algorithm': 'adjacent'}
-    terastitch = lambda: models.StitchParams() & {'algorithm': 'terastitch'}
-
-    table_data = (models.DaskClusterTableJoin & {'cluster_name': cluster_name}).fetch(as_dict=True)
 
     mgr = None
     if cluster_name != 'local':
@@ -34,6 +26,7 @@ def main(cluster_name):
             dask_cluster = mgr.get_or_create_cluster(cluster_name)
             logger.info('Getting client')
             dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
+        table_data = (models.DaskClusterTableJoin & {'cluster_name': cluster_name}).fetch(as_dict=True)
         for table_dct in table_data:
             stitch_algorithm = table_dct.get('stitch_algorithm')
             table = getattr(models, table_dct['table_name'])
