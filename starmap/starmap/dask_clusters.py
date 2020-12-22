@@ -85,7 +85,7 @@ CLUSTER_TABLE_JOIN = [
     dict(table_name='PreprocessRound', cluster_name='gpu-10'),
     dict(table_name='StitchRound', cluster_name='io', stitch_algorithm='adjacent'),
     dict(table_name='StitchRound', cluster_name='stitch', stitch_algorithm='terastitch'),
-    dict(table_name='StitchRoundConvert', cluster_name='IO'),
+    dict(table_name='StitchRoundConvert', cluster_name='io'),
     dict(table_name='StitchRoundViz', cluster_name='local'),
     dict(table_name='StitchConvertDone', cluster_name='local'),
     dict(table_name='StitchDone', cluster_name='local'),
