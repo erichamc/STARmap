@@ -112,6 +112,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             affinity_label = NULL: varchar(30)
             min_workers: int
             max_workers: int
+            run: tinyint
             """
 
         @schema

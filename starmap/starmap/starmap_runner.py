@@ -28,6 +28,10 @@ def main(cluster_name):
             dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
         table_data = (models.DaskClusterTableJoin & {'cluster_name': cluster_name}).fetch(as_dict=True)
         for table_dct in table_data:
+            run = (models.DaskCluster & {'cluster_name': cluster_name}).fetch1('run')
+            if not run:
+                break
+
             stitch_algorithm = table_dct.get('stitch_algorithm')
             table = getattr(models, table_dct['table_name'])
             try:
