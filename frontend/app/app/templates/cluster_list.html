@@ -15,10 +15,10 @@
     <tbody>
         {% for c in clusters %}
         <tr>
-            <td>{{ c.name }}</td>
+            <td>{{ c.cluster_name }}</td>
             <td>
                 <a href="{{ c.cluster_link }}" target="_blank">
-                {{ c.cluster_id }}
+                    {{ c.cluster_id }}
                 </a>
             </td>
             <td>{{ moment(c.ts).format() }}</td>

@@ -59,7 +59,7 @@ class ClusterManager:
         return self.cluster_id & {'api_token_hash': self.api_token_hash}
 
     def list_clusters(self):
-        return [(c['name'], c['cluster_id']) for c in self.query().fetch(as_dict=True)]
+        return [(c['cluster_name'], c['cluster_id']) for c in self.query().fetch(as_dict=True)]
 
     def get_client(self, name):
         cluster = self.get_cluster(name)
@@ -70,12 +70,12 @@ class ClusterManager:
         return cluster.get_client()
 
     def get_cluster(self, name, force=False):
-        cluster_id = (self.query() & {'name': name}).fetch1('cluster_id')
+        cluster_id = (self.query() & {'cluster_name': name}).fetch1('cluster_id')
         try:
             cluster = self.gateway.connect(cluster_id)
             logger.info('Retreived cluster %s', cluster_id)
         except (dask_gateway.GatewayClusterError, ValueError):
-            (self.query() & {'name': name}).delete_quick()
+            (self.query() & {'cluster_name': name}).delete_quick()
             if force:
                 return self.create_cluster(name)
             raise
@@ -96,8 +96,8 @@ class ClusterManager:
 
         if name:
             columns = ['worker_cores', 'reserved_cores', 'worker_memory', 'num_gpus', 'affinity_label']
-            cluster_info = (self.cluster & {'cluster_name': name}).fetch1(*columns)
-            worker_options = {k: v for k, v in zip(columns, cluster_info)}
+            cluster_info = (self.cluster & {'cluster_name': name}).fetch1()
+            worker_options = {k: cluster_info[k] for k in columns}
 
         options = self.gateway.cluster_options()
         for key, value in worker_options.items():
@@ -105,8 +105,9 @@ class ClusterManager:
         cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
 
         try:
-            self.cluster_id.insert1(dict(name=name, cluster_id=cluster.name, api_token_hash=self.api_token_hash))
-        except dj.DataJointError:
+            self.cluster_id.insert1(dict(cluster_name=name, cluster_id=cluster.name,
+                                         api_token_hash=self.api_token_hash))
+        except (dj.DataJointError, KeyError):
             cluster.shutdown()
             raise
 
@@ -134,21 +135,21 @@ class ClusterManager:
         logger.info('Successfully adapted cluster %s to (%d %d)', name, min_workers, max_workers)
 
     def scale_all_clusters(self, num_workers=None):
-        for name in self.query().fetch('name'):
+        for name in self.query().fetch('cluster_name'):
             self.scale_cluster(name, num_workers)
 
     def adapt_all_clusters(self, min_workers=None, max_workers=None):
-        for name in self.query().fetch('name'):
+        for name in self.query().fetch('cluster_name'):
             self.adapt_cluster(name, min_workers, max_workers)
 
     def shutdown_cluster(self, name):
         cluster = self.get_cluster(name)
         cluster.shutdown()
-        (self.query() & {'name': name}).delete_quick()
+        (self.query() & {'cluster_name': name}).delete_quick()
         logger.info('Successfully shutdown cluster: %s', name)
 
     def shutdown_all_clusters(self):
-        for name in self.query().fetch('name'):
+        for name in self.query().fetch('cluster_name'):
             self.shutdown_cluster(name)
 
     def check(self):
@@ -164,7 +165,7 @@ class ClusterManager:
 
         for db_cluster in db_clusters:
             if db_cluster['cluster_id'] not in gw_ids:
-                logger.info('Removing cluster from db: %s %s', db_cluster['name'], db_cluster['cluster_id'])
+                logger.info('Removing cluster from db: %s %s', db_cluster['cluster_name'], db_cluster['cluster_id'])
                 (self.query() & db_cluster).delete_quick()
 
         db_ids = self.query().fetch('cluster_id')
