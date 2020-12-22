@@ -23,6 +23,7 @@ build_frontend:
 
 push_frontend: build_frontend
 	@TAG=$(TAG) docker-compose push starmap_frontend
+	kubectl rollout restart deployment starchart-frontend -n starmap
 
 # Env vars needed:
 #  MYSQL_ROOT_PASSWORD
