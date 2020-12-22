@@ -95,8 +95,9 @@ class ClusterManager:
             raise DaskClusterError('Cannot specify both `kind` and `worker_options`')
 
         if name:
-            columns = ['worker_cores', 'reserved_cords', 'worker_memory', 'num_gpus', 'affinity_label']
-            worker_options = (self.cluster & {'cluster_name': name}).fetch1(*columns)
+            columns = ['worker_cores', 'reserved_cores', 'worker_memory', 'num_gpus', 'affinity_label']
+            cluster_info = (self.cluster & {'cluster_name': name}).fetch1(*columns)
+            worker_options = {k: v for k, v in zip(columns, cluster_info)}
 
         options = self.gateway.cluster_options()
         for key, value in worker_options.items():
