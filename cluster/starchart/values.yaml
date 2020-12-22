@@ -398,7 +398,7 @@ runner:
     - name: gpu-10
       replicaCount: 6
     - name: gpu-20
-      replicaCount: 1
+      replicaCount: 2
     - name: gpu-40
       replicaCount: 2
     - name: mxnet-40
