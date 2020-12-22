@@ -7,6 +7,7 @@
 set -e
 set -x
 
+helm dependency update starchart
 helm upgrade \
     --wait \
     --install \
