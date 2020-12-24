@@ -20,11 +20,19 @@ def dask_synchronous():
 def test_stats_image_zero():
     image = da.zeros(10, dtype=np.float, chunks=5)
 
-    labels = np.zeros((1, 10), dtype=np.int16)
-    labels[0, 1:3] = 1
-    labels = da.asarray(labels, chunks=5)
+    nucleus = np.zeros(10, dtype=np.int16)
+    nucleus[1:3] = 1
+    nucleus = da.asarray(nucleus, chunks=5)
 
-    actual = analysis.stats(image, labels, kinds=['nucleus'], desired_stats=['com', 'sum', 'count'],
+    cell = np.zeros(10, dtype=np.int16)
+    cell[0:4] = 1
+    cell = da.asarray(cell, chunks=5)
+
+    from scipy.ndimage import measurements
+    nuc_objs = [slice(1, 3)], 3
+    cell_objs = [slice(0, 4)], 3
+
+    actual = analysis.stats(image, nucleus, cell, nuc_objs, cell_objs, desired_stats=['com', 'sum', 'count'],
                             bg_subtract=False).compute()
 
     data_expected = {'count': [2], 'sum': [0.], 'com_0': [np.nan]}
@@ -177,17 +185,15 @@ def test_analyze():
     image[1, 0, 1:4] = (5, 6, 2)
     image[1, 1, 1:4] = (2, 3, 1)
     image[1, 2, 1:4] = (4, 5, 1)
-    image = da.asarray(image)
+    data = xr.DataArray(da.asarray(image), dims=['round', 'channel', 'z'], coords=COORDS)
 
-    mask_nucleus = np.zeros(12, dtype=np.int)
-    mask_nucleus[2:3] = 1
-    mask_nucleus = xr.DataArray(mask_nucleus, dims=['z'])
+    mask_nucleus = np.zeros((1, 1, 12), dtype=np.int)
+    mask_nucleus[0, 0, 2:3] = 1
+    mask_nucleus = xr.DataArray(da.asarray(mask_nucleus), dims=['round', 'channel', 'z'])
 
-    mask_cell = np.zeros(12, dtype=np.int)
-    mask_cell[1:4] = 1
-    mask_cell = xr.DataArray(mask_cell, dims=['z'])
-
-    data = xr.DataArray(image, dims=['round', 'channel', 'z'], coords=COORDS)
+    mask_cell = np.zeros((1, 1, 12), dtype=np.int)
+    mask_cell[0, 0, 1:4] = 1
+    mask_cell = xr.DataArray(da.asarray(mask_cell), dims=['round', 'channel', 'z'])
 
     frame_signal, frame_stats = analysis.analyze(data, mask_nucleus, mask_cell)
     frame_signal, frame_stats = dask.compute(frame_signal, frame_stats)
@@ -198,7 +204,7 @@ def test_analyze():
         tuples = [(1, kind, rnd, chn) for rnd in range(2) for chn in range(3)]
         index = pd.MultiIndex.from_tuples(tuples, names=('label', 'kind', 'round', 'channel'))
         data['encoding'] = ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5']
-        return pd.DataFrame(data, index)
+        return pd.DataFrame(data, index).astype({'sum': np.float32})
 
     frame_signal_expected = pd.concat([
         make_df({'sum': [4., 2., 1., 6., 3., 5.]}, 'nucleus'),
@@ -209,7 +215,7 @@ def test_analyze():
 
     def make_df2(data, kind):
         index = pd.MultiIndex.from_tuples([(1, kind)], names=('label', 'kind'))
-        return pd.DataFrame(data, index)
+        return pd.DataFrame(data, index).astype({'sum': np.float32, 'com_0': np.float32})
 
     frame_stats_expected = pd.concat([
         make_df2({

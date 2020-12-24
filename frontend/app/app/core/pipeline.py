@@ -442,7 +442,7 @@ def processing_list():
                 flash(f'Created new processing "{form.acquisition_name.data}" - "{form.specification_params_name.data}',
                       category='success')
 
-    proc_list = models.Processing.fetch(as_dict=True)
+    proc_list = models.Processing.fetch(as_dict=True, order_by='acquisition_name')
     return render_template('processing_list.html', form=form, proc_list=proc_list)
 
 

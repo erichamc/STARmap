@@ -5,29 +5,22 @@ import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
+from scipy import ndimage
+from scipy.ndimage import measurements
 import scipy.stats
+from skimage import segmentation
 import xarray as xr
 
 
 def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
-    mask_nucleus = mask_nucleus.squeeze()
-    mask_cell = mask_cell.squeeze()
+    mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
+    mask_cell = mask_cell.squeeze(['round', 'channel'])
 
-    mask_cell_body_da = mask_cell.data.copy()
-    mask_cell_body_da[mask_nucleus.data > 0] = 0
-    mask_cell_body = xr.DataArray(mask_cell_body_da,
-                                  dims=mask_cell.dims,
-                                  coords=mask_cell.coords,
-                                  attrs=mask_cell.attrs)
+    assert data.chunks[2:] == mask_nucleus.chunks
+    assert data.chunks[2:] == mask_cell.chunks
 
-    chunks = {'kind': -1}  # Single-chunk in mask kind dimension
-    for dim, chunks_dim in zip(data.dims, data.chunks):
-        if dim in {'z', 'y', 'x'}:
-            chunks[dim] = chunks_dim[0]
-
-    kinds = ['nucleus', 'cell', 'cell_body']
-    masks = xr.concat([mask_nucleus, mask_cell, mask_cell_body], dim='kind')
-    masks = masks.chunk(chunks)
+    nucleus_objs = [dask.delayed(find_objects)(c) for c in mask_nucleus.data.to_delayed().ravel()]
+    cell_objs = [dask.delayed(find_objects)(c) for c in mask_cell.data.to_delayed().ravel()]
 
     frames_signal = []
     for rnd in data['round']:
@@ -39,7 +32,7 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
             if encoding in {'combinatorial', 'DAPI', 'RNA', '', 'null', None}:
                 continue
 
-            frame = stats(data_volume, masks, kinds=kinds, desired_stats=['sum'], levels=analyze_levels)
+            frame = stats(data_volume.data, mask_nucleus, mask_cell, nucleus_objs, cell_objs, desired_stats=['sum'], levels=analyze_levels)
             frame['round'] = rnd.item()
             frame['channel'] = channel.item()
             frame['encoding'] = encoding
@@ -47,26 +40,33 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
     frames_signal = dd.concat(frames_signal)
     frames_signal.name = 'signal'
 
-    ones = xr.ones_like(masks[0], dtype=np.float)
+    ones = da.ones_like(data_volume)
 
-    frames_stats = stats(ones, masks, kinds, desired_stats=['count', 'com'])
+    frames_stats = stats(ones, mask_nucleus, mask_cell, nucleus_objs, cell_objs, desired_stats=['count', 'com'])
     frames_stats.name = 'stats'
 
     return frames_signal, frames_stats
 
+def find_objects(mask):
+    relabelled, fmap, _ = segmentation.relabel_sequential(mask)
+    objects = ndimage.find_objects(relabelled)
+    return objects, fmap.in_values[1:]
 
-def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=None):
+def stats(image, mask_nucleus, mask_cell, nucleus_objs, cell_objs, desired_stats, bg_subtract=False, levels=None):
     """Calculate count, sum, and center-of-mass for each non-zero label.
 
     Parameters
     ----------
     image : n-d array
         Data from which to extract statistics about sums and centers of mass
-    multi_labels : (n+1)-d array of integers
-        The first dimension is the diffent kinds of labels.  Each kind must be the same size as `image`.
-        Statistics are calculated for a group of pixels with the same non-zero label.
-    kinds : array of str
-        Names for the 1st dimension of multi_labels
+    mask_nucleus: n-d array
+        Labels of nucleus locations
+    cell_nucleus: n-d array
+        Labels of cells locations
+    nucleus_objs: delayed object of (list of slices, array)
+        Slices containing nucleus objects, and an array with slice labels.
+    cell_objs: delayed object of (list of slices, array)
+        Slices containing cell objects, and an array with slice labels.
     desired_stats : sequence of strings
         Statistics to calculate.  One or more of: 'count', 'sum', 'com'
     bg_subtract: bool
@@ -82,24 +82,23 @@ def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=N
         Columns are `count`, `sum` and `com_<n>` for n in range(image.ndim)
     """
     image = da.asarray(image)
-    multi_labels = da.asarray(multi_labels)
+    mask_nucleus = da.asarray(mask_nucleus)
+    mask_cell = da.asarray(mask_cell)
 
-    if not da.core._check_regular_chunks(image.chunks):  # pylint: disable=protected-access
-        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
-    if not da.core._check_regular_chunks(multi_labels.chunks):  # pylint: disable=protected-access
-        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
-
-    assert image.chunksize == multi_labels.chunksize[1:]
-    assert image.shape == multi_labels.shape[1:]
+    assert image.chunks == mask_nucleus.chunks
+    assert image.chunks == mask_cell.chunks
 
     image_chunks = image.to_delayed().ravel()
-    multi_labels_chunks = multi_labels.to_delayed().ravel()
+    # TODO: This is slow -- avoid this to_delayed.ravel for every round/channel
+    mask_nucleus_chunks = mask_nucleus.to_delayed().ravel()
+    mask_cell_chunks = mask_cell.to_delayed().ravel()
 
     results = []
-    for image_chunk, multi_labels_chunk in zip(image_chunks, multi_labels_chunks):
+    for image_chunk, nucleus_chunk, cell_chunk, nucleus_objs_chunk, cell_objs_chunk in zip(
+        image_chunks, mask_nucleus_chunks, mask_cell_chunks, nucleus_objs, cell_objs):
         offsets = np.array(image_chunk.key[1:]) * np.array(image.chunksize)
-        result = dask.delayed(stats_chunk_multi)(image_chunk, multi_labels_chunk, kinds, desired_stats, offsets,
-                                                 bg_subtract, levels)
+        result = dask.delayed(stats_chunk_multi)(image_chunk, nucleus_chunk, cell_chunk, nucleus_objs_chunk, cell_objs_chunk,
+                                                 desired_stats, offsets, bg_subtract, levels)
         results.append(result)
 
     # All computation is delayed, so downstream comptutions need to know the format of the data.  If the meta
@@ -136,39 +135,29 @@ def stats(image, multi_labels, kinds, desired_stats, bg_subtract=False, levels=N
     return dask_df
 
 
-def stats_chunk_multi(image_chunk, multi_labels_chunk, kinds, desired_stats, offsets, bg_subtract, levels=None):
-    import cupy as cp
-    image_chunk = cp.asarray(image_chunk)
-    frames = []
-    for (labels_chunk, kind) in zip(multi_labels_chunk, kinds):
-        labels_chunk = cp.asarray(labels_chunk)
-        frame = stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subtract, levels)
-        frames.append(frame)
-    return pd.concat(frames)
+def stats_chunk_multi(image_chunk, nucleus_chunk, cell_chunk, nucleus_objs_chunk, cell_objs_chunk, desired_stats, offsets, bg_subtract, levels=None):
+    frame_nucleus = stats_chunk(image_chunk, nucleus_chunk, nucleus_objs_chunk, 'nucleus', desired_stats, offsets, bg_subtract, levels)
+    frame_cell = stats_chunk(image_chunk, cell_chunk, cell_objs_chunk, 'cell', desired_stats, offsets, bg_subtract, levels)
+    cell_body_chunk = cell_chunk.copy()
+    cell_body_chunk[nucleus_chunk > 0] = 0
+    frame_cell_body = stats_chunk(image_chunk, cell_body_chunk, cell_objs_chunk, 'cell_body', desired_stats, offsets, bg_subtract, levels)
+    return pd.concat([frame_nucleus, frame_cell, frame_cell_body])
 
+def stats_chunk(image_chunk, labels_chunk, objs_chunk, kind, desired_stats, offsets, bg_subtract, levels=None):
+    objs, labels = objs_chunk
 
-def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subtract, levels=None):
-    import cupy as cp
-    from cupyimg.scipy.ndimage import measurements
+    data = {'label': labels, 'kind': kind}
 
-    image_chunk = cp.asarray(image_chunk)
-    labels_chunk = cp.asarray(labels_chunk)
+    def stats(img, lbl):
+        cnt = np.empty_like(labels, np.int64)
+        tot = np.empty_like(labels, np.float32)
+        for idx, obj in enumerate(objs):
+            cnt_idx, tot_idx = measurements._stats(img[obj], lbl[obj], idx + 1)
+            cnt[idx] = cnt_idx
+            tot[idx] = tot_idx
+        return cnt, tot
 
-    index = cp.unique(labels_chunk)
-    if index[0] == 0:
-        index = index[1:]
-
-    data = {'label': cp.asnumpy(index), 'kind': kind}
-
-    # count, total = measurements._stats(image_chunk, labels_chunk, index)
-    # count = measurements.sum(cp.ones_like(image_chunk), labels_chunk, index).astype(np.int64)
-    # total = measurements.sum(image_chunk, labels_chunk, index)
-    mean, count = measurements._ndimage_mean_kernel_2(image_chunk, labels_chunk, index, return_count=True)
-    count = count.astype(np.int64)
-    total = mean * count
-
-    count = cp.asnumpy(count)
-    total = cp.asnumpy(total)
+    count, total = stats(image_chunk, labels_chunk)
 
     # if bg_subtract:
     #     # TODO: Use median sigma-clipping from astropy package?
@@ -182,29 +171,20 @@ def stats_chunk(image_chunk, labels_chunk, kind, desired_stats, offsets, bg_subt
         data['sum'] = total
 
     if 'sum' in desired_stats and levels:
-        for level in levels:
-            labels_level = labels_chunk.copy()
-            labels_level[image_chunk < level] = 0
-            # count_level = measurements.sum(cp.ones_like(image_chunk), labels_level, index).astype(np.int64)
-            # total_level = measurements.sum(image_chunk, labels_level, index)
-            mean_level, count_level = measurements._ndimage_mean_kernel_2(image_chunk - level,
-                                                                          labels_level,
-                                                                          index,
-                                                                          return_count=True)
-            count_level = count_level.astype(np.int64)
-            total_level = mean_level * count_level
-
+        for level in sorted(levels):
+            labels_chunk[image_chunk < level] = 0
+            count_level, total_level = stats(image_chunk - level, labels_chunk)
             #            if bg_subtract:
             #                total_level -= background * count_level
             data[f'count_{level}'] = cp.asnumpy(count_level)
             data[f'sum_{level}'] = cp.asnumpy(total_level)
 
     if 'com' in desired_stats:
-        com = measurements.center_of_mass(image_chunk, labels_chunk, index)
-        if com:
-            com = np.asarray(com)
-        else:
-            com = np.zeros((0, image_chunk.ndim))
+        com = np.empty((len(objs), image_chunk.ndim), dtype=np.float32)
+        for idx, obj in enumerate(objs):
+            com_idx = measurements.center_of_mass(image_chunk[obj], labels_chunk[obj], idx + 1)
+            obj_offset = np.array([o.start for o in obj])
+            com[idx] = com_idx + obj_offset
         com += offsets
         com = com.T * total
         for dim in range(image_chunk.ndim):
