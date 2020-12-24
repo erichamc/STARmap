@@ -12,11 +12,6 @@ from skimage import segmentation
 import xarray as xr
 
 
-    # if bg_subtract:
-    #     # TODO: Use median sigma-clipping from astropy package?
-    #     clipped, _, _ = scipy.stats.sigmaclip(image_chunk)
-    #     background = np.median(clipped)
-    #     total -= background * count
 KIND_DTYPE = pd.CategoricalDtype(['nucleus', 'cell', 'cell_body'])
 
 
