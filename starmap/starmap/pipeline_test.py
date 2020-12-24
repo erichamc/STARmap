@@ -34,8 +34,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   dna_rnd=2,
-                  num_hulls=13,
-                  num_analyze_stats=53,
+                  num_hulls=37,
+                  num_analyze_stats=55,
+                  num_analyze_signals=744,
                   num_stains=8)
 
     setup_common_spec(models, params['dna_rnd'])
@@ -74,7 +75,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   subdir='20201028ofc200retro4v2.stamp',
                   dna_rnd=7,
                   num_hulls=229,
-                  num_analyze_stats=519,
+                  num_analyze_stats=290,
+                  num_analyze_signals=2076,
                   num_stains=4,
                   num_features=610,
                   num_feature_segments_join=270,
@@ -168,6 +170,7 @@ def run_pipeline_test(models,
                       dna_rnd,
                       num_hulls,
                       num_analyze_stats,
+                      num_analyze_signals,
                       num_stains,
                       num_features=None,
                       num_feature_segments_join=None,
@@ -300,8 +303,7 @@ def run_pipeline_test(models,
 
     path = (models.Analyze & proc).fetch1('analyze_signal_path')
     frame = storage.read_df(path).compute()
-    num_analyze_signals = num_analyze_stats * num_stains
-    assert frame.shape == (num_analyze_signals, 4)
+    assert frame.shape == (num_analyze_signals, 5)
 
 
 def setup_fake_acq(models, tmp_path, acq_name, json_file):
