@@ -109,7 +109,9 @@ def segment_chunk(chunk,
         maxima = mahotas.regmax(chunk, Bc=maxima_footprint)
         maxima = np.where(mask, maxima, 0)
     elif maxima_method == 'local_max':
-        maxima = feature.peak_local_max(chunk, indices=False, footprint=maxima_footprint, labels=mask)
+        maxima_idx = feature.peak_local_max(chunk, footprint=maxima_footprint, labels=mask)
+        maxima = np.zeros_like(chunk, dtype=bool)
+        maxima[tuple(maxima_idx.T)] = True
     else:
         raise ValueError('Unknown maxima finding method: %s' % maxima_method)
 
