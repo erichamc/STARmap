@@ -46,41 +46,48 @@ def test_analyze():
     frame_signal, frame_stats = analysis.analyze(data, mask_nucleus, mask_cell)
     frame_signal, frame_stats = dask.compute(frame_signal, frame_stats)
 
-    frame_signal = frame_signal.reset_index().set_index(['label', 'kind', 'round', 'channel'])
+    frame_signal = frame_signal.reset_index().set_index(['kind', 'label', 'round', 'channel'])
 
-    def make_df(data, label, kind):
-        tuples = [(label, kind, rnd, chn) for rnd in range(2) for chn in range(3)]
-        index = pd.MultiIndex.from_tuples(tuples, names=('label', 'kind', 'round', 'channel'))
-        data['encoding'] = ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5']
-        return pd.DataFrame(data, index).astype({'sum': np.float32})
+    def make_df(kind, label, count_data, sum_data):
+        df = pd.DataFrame({
+            'kind': kind,
+            'label': label,
+            'count_0': pd.Series(count_data, dtype=np.int32),
+            'sum_0': pd.Series(sum_data, dtype=np.float32),
+            'round': np.array([0, 0, 0, 1, 1, 1], dtype=np.int),
+            'channel': np.array([0, 1, 2, 0, 1, 2], dtype=np.int),
+            'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
+        })
+        df = df.astype({'kind': analysis.KIND_DTYPE})
+        return df.set_index(['kind', 'label', 'round', 'channel'])
 
     frame_signal_expected = pd.concat([
-        make_df({'sum': [4., 2., 1., 6., 3., 5.]}, 4, 'nucleus'),
-        make_df({'sum': [12., 7., 5., 13., 6., 10.]}, 8, 'cell'),
-        make_df({'sum': [8., 5., 4., 7., 3., 5.]}, 8, 'cell_body'),
+        make_df('nucleus', 4, [1, 1, 1, 1, 1, 1], [4, 2, 1, 6, 3, 5]),
+        make_df('cell', 8, [3, 3, 3, 3, 3, 3], [12, 7, 5, 13, 6, 10]),
+        make_df('cell_body', 8, [2, 2, 2, 2, 2, 2], [8, 5, 4, 7, 3, 5]),
     ])
     pd.testing.assert_frame_equal(frame_signal, frame_signal_expected, check_like=True)
 
-    def make_df2(data, label, kind):
-        index = pd.MultiIndex.from_tuples([(label, kind)], names=('label', 'kind'))
-        return pd.DataFrame(data, index).astype({'count': np.int64, 'sum': np.float32, 'com_0': np.float32})
+    def make_df2(data):
+        df = pd.DataFrame(data)
+        df = df.astype({'kind': analysis.KIND_DTYPE, 'count': np.int32, 'weight': np.float32, 'com_0': np.float32})
+        return df.set_index(['kind', 'label'])
 
     frame_stats_expected = pd.concat([
         make_df2({
+            'kind': 'nucleus',
+            'label': 4,
             'count': [1],
-            'sum': [1.],
+            'weight': [1.],
             'com_0': [2.]
-        }, 4, 'nucleus'),
+        }),
         make_df2({
+            'kind': 'cell',
+            'label': 8,
             'count': [3],
-            'sum': [3.],
+            'weight': [3.],
             'com_0': [2.]
-        }, 8, 'cell'),
-        make_df2({
-            'count': [2],
-            'sum': [2.],
-            'com_0': [2.]
-        }, 8, 'cell_body')
+        }),
     ])
     pd.testing.assert_frame_equal(frame_stats, frame_stats_expected, check_like=True)
 
@@ -100,8 +107,10 @@ def test_analyze_benchmark(benchmark, testdata_big):
     df_signal, df_stats = benchmark(dask.compute, df_signal, df_stats)
 
     expected_dir = testdata_big / 'analysis_benchmark' / 'expected'
+
     # df_signal.to_parquet(expected_dir / 'signal')
     # df_stats.to_parquet(expected_dir/ 'stats')
+
     df_signal_expected = pd.read_parquet(expected_dir / 'signal')
     df_stats_expected = pd.read_parquet(expected_dir / 'stats')
 
