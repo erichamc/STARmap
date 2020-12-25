@@ -21,7 +21,7 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
     mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
     mask_cell = mask_cell.squeeze(['round', 'channel'])
 
-    # The code below works on dask-based arrays.  Change numpy-backed arrays
+    # This library works on dask-based arrays.  Change numpy-backed arrays
     # (chunks is None) to single-chunk dask arrays,
     if data.chunks is None:
         data = data.chunk(-1)
@@ -102,6 +102,17 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
 
 @dask.delayed
 def find_objects(mask):
+    """Find object bounding boxes.
+
+    Returns
+    -------
+    objects: list of tuples of slices
+        Object bounding boxes as tuples of slices
+    labels: list of int
+        List of labels for the `objects` list.
+    """
+    # Need to relabel sequentially to `objects` will length len(labels).
+    # Otherwise `objects` will have length of max(label), which can be huge.
     relabelled, fmap, _ = segmentation.relabel_sequential(mask)
     objects = ndimage.find_objects(relabelled)
     return objects, fmap.in_values[1:]
