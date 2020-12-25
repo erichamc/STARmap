@@ -85,7 +85,7 @@ def test_e2e(testdata_big):
 
     df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
 
-    assert df_signal.shape[1] == 4
+    assert df_signal.shape[1] == 5
     assert df_stats.shape[1] == 5
 
     featurize_minmass = 100
