@@ -16,29 +16,36 @@ KIND_DTYPE = pd.CategoricalDtype(['nucleus', 'cell', 'cell_body'])
 
 
 def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
+    analyze_levels = [0] if analyze_levels is None else [0] + analyze_levels
+
     mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
     mask_cell = mask_cell.squeeze(['round', 'channel'])
 
+    # The code below works on dask-based arrays.  Change numpy-backed arrays
+    # (chunks is None) to single-chunk dask arrays,
     if data.chunks is None:
-        assert mask_nucleus.chunks is None
-        assert mask_cell.chunks is None
         data = data.chunk(-1)
+    if mask_nucleus.chunks is None:
         mask_nucleus = mask_nucleus.chunk(-1)
+    if mask_cell.chunks is None:
         mask_cell = mask_cell.chunk(-1)
-    else:
-        assert data.chunks[2:] == mask_nucleus.chunks
-        assert data.chunks[2:] == mask_cell.chunks
 
-    if analyze_levels is None:
-        analyze_levels = [0]
-    else:
-        analyze_levels = [0] + sorted(analyze_levels)
+    # Regular chunking required for correct offset calculations.
+    if not da.core._check_regular_chunks(data.chunks):  # pylint: disable=protected-access
+        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
+
+    assert data.chunks[2:] == mask_nucleus.chunks
+    assert data.chunks[2:] == mask_cell.chunks
 
     # These data are lists of dask delayed objects representing label information for each chunk:
     #  (ndarray of labels, (list of object slices, list of object labels))
     nucleus_data = [(c, find_objects(c)) for c in mask_nucleus.data.to_delayed().ravel()]
     cell_data = [(c, find_objects(c)) for c in mask_cell.data.to_delayed().ravel()]
 
+    # Integer categorical support seems iffy with pyarrow.
+    # https://github.com/apache/arrow/issues/1688#issuecomment-751128963
+    # level_dtype = pd.CategoricalDtype(analyze_levels)
+    level_dtype = np.int16
     ddf_signal = []
     for rnd in data['round']:
         for channel in data['channel']:
@@ -55,13 +62,11 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
                 result = dask.delayed(calc_sum_all)(image_chunk, nucleus_datum, cell_datum, analyze_levels)
                 results.append(result)
 
-            columns = [('label', np.int64), ('kind', KIND_DTYPE)]
-            for level in analyze_levels:
-                columns.extend([(f'count_{level}', np.int32), (f'sum_{level}', np.float32)])
-            meta = dd.utils.make_meta(columns)
+            meta = dd.utils.make_meta([('label', np.int64), ('kind', KIND_DTYPE), ('level', level_dtype),
+                                       ('count', np.int32), ('sum', np.float32)])
             ddf = dd.from_delayed(results, meta=meta)
 
-            ddf = ddf.groupby(['kind', 'label'], observed=True).sum()
+            ddf = ddf.groupby(['kind', 'label', 'level'], observed=True).sum()
 
             ddf['round'] = rnd.item()
             ddf['channel'] = channel.item()
@@ -116,26 +121,25 @@ def calc_sum_all(image, nucleus_datum, cell_datum, levels):
 
 def calc_sum(kind, image, segments, objs_info, levels):
     objs, labels = objs_info
-    levels = sorted(levels)
 
-    count = np.empty((len(levels), len(labels)), np.int32)
-    total = np.empty((len(levels), len(labels)), np.float32)
-
+    count = np.empty(len(levels) * len(labels), np.int32)
+    total = np.empty(len(levels) * len(labels), np.float32)
     for label_idx, (obj, label) in enumerate(zip(objs, labels)):
         img = image[obj]
-        seg = segments[obj].copy()  # modified in loop below
+        seg = segments[obj]
         for level_idx, level in enumerate(levels):
-            seg[img < level] = 0  # ok because `levels` is sorted, so each level is greater than last.
-            cnt, tot  = measurements._stats(img - level, seg, label)
-            count[level_idx, label_idx] = cnt
-            total[level_idx, label_idx] = tot
+            idx = level_idx * len(labels) + label_idx
+            seg = np.where(img > level, seg, 0)
+            cnt, tot  = measurements._stats(img, seg, label)
+            count[idx] = cnt
+            total[idx] = tot
 
-    data = {'label': labels, 'kind': kind}
-    for level_idx, level in enumerate(levels):
-        data[f'count_{level}'] = count[level_idx]
-        data[f'sum_{level}'] = total[level_idx]
-
-    return pd.DataFrame(data).astype({'kind': KIND_DTYPE})
+    label_data = np.tile(labels, len(levels))
+    level_data = np.repeat(levels, len(labels))
+    data = {'label': label_data, 'kind': kind, 'level': level_data, 'count': count, 'sum': total}
+    # level_dtype = pd.CategoricalDtype(levels)
+    level_dtype = np.int16
+    return pd.DataFrame(data).astype({'kind': KIND_DTYPE, 'level': level_dtype})
 
 
 def calc_com_all(nucleus_datum, cell_datum, offsets):
