@@ -244,7 +244,7 @@ def acquisition_list():
     acqs = query.fetch(as_dict=True)
     acqs = {acq['acquisition_name']: acq for acq in acqs}
 
-    acq_infos = models.AcquisitionDoneFile.fetch(as_dict=True, order_by='acquisition_done_file_ts')
+    acq_infos = models.AcquisitionDoneFile.fetch(as_dict=True, order_by='acquisition_name')
     for acq_info in acq_infos:
         acq_info.update(acqs.get(acq_info['acquisition_name'], {}))
 
