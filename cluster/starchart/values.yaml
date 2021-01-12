@@ -146,8 +146,8 @@ daskhub:
         nodeAffinity:
           matchNodePurpose: require
     cull:
-      timeout: 172800 # Cull server older than 48 hours
-      every: 3600 # Check every hour
+      timeout: 604800 # (seconds) Cull server older than 7 days
+      every: 3600 # (seconds) Check every hour
 
     singleuser:
       memory:
