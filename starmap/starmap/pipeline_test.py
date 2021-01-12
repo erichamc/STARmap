@@ -8,6 +8,7 @@ import pytest
 import tifffile
 import xarray as xr
 
+from starmap import data
 from starmap import pipeline_local
 from starmap import storage
 from starmap.pipeline_test_utils import assert_all_shapes, assert_all_stats
@@ -33,11 +34,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     params = dict(acq_name='bOt16smv2',
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
-                  dna_rnd=2,
                   num_hulls=37,
                   num_analyze_stats=55,
-                  num_analyze_signals=744,
-                  num_stains=8)
+                  num_analyze_signals=744)
 
     setup_common_spec(models, params['dna_rnd'])
 
@@ -73,11 +72,9 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
-                  dna_rnd=7,
                   num_hulls=229,
                   num_analyze_stats=290,
                   num_analyze_signals=2076,
-                  num_stains=4,
                   num_features=610,
                   num_feature_segments_join=270,
                   detected_genes=detected_genes)
@@ -167,11 +164,9 @@ def run_pipeline_test(models,
                       acq_name,
                       json_file,
                       subdir,
-                      dna_rnd,
                       num_hulls,
                       num_analyze_stats,
                       num_analyze_signals,
-                      num_stains,
                       num_features=None,
                       num_feature_segments_join=None,
                       detected_genes=None):
@@ -195,6 +190,8 @@ def run_pipeline_test(models,
     comb_indicator = 1 if num_comb_rounds else 0
     num_comb_channels = 4
 
+    api = data.DataApi(acq_name, 'test-params')
+
     assert len(models.PreprocessRound()) == num_rounds
 
     assert len(models.StitchRound()) == num_rounds
@@ -202,8 +199,8 @@ def run_pipeline_test(models,
     assert len(models.StitchRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.StitchRoundConvert & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'stitch_round_convert', rnd, 5, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'stitch_round_convert', rnd, 5)
+        assert_all_shapes(query, 'stitch_round_convert', 5, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'stitch_round_convert', 5)
 
     assert len(models.StitchRoundViz()) == num_rounds
 
@@ -239,8 +236,8 @@ def run_pipeline_test(models,
     assert len(models.RegisterShiftRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterShiftRound & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'register_shift_round', rnd, 5, shape_zyx)
-        assert_all_stats(query, 'register_shift_round', rnd, 5)
+        assert_all_shapes(query, 'register_shift_round', 5, shape_zyx)
+        assert_all_stats(query, 'register_shift_round', 5)
 
     assert len(models.RegisterShiftRoundViz()) == num_rounds
 
@@ -252,8 +249,8 @@ def run_pipeline_test(models,
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'normalize_round', rnd, num_comb_channels, shape_zyx)
-        assert_all_stats(query, 'normalize_round', rnd, num_comb_channels)
+        assert_all_shapes(query, 'normalize_round', num_comb_channels, shape_zyx)
+        assert_all_stats(query, 'normalize_round', num_comb_channels)
 
     if comb_indicator:
         assert len(models.NormalizeDone()) == 1
@@ -276,13 +273,17 @@ def run_pipeline_test(models,
         assert set(gene_calls) == detected_genes
 
     #testqueue.check_and_purge(1)
-    assert_all_shapes(models.NucleusSegment & proc, 'nucleus_segment', 0, 1, shape_zyx)
+    nuc_seg = api.nucleus_segmentation_data()
+    assert nuc_seg.shape == (1, 1) + shape_zyx
+    assert_all_shapes(models.NucleusSegment & proc, 'nucleus_segment', 1, shape_zyx)
 
     #testqueue.check_and_purge(1)
-    assert_all_shapes(models.CellSegment & proc, 'cell_segment', dna_rnd, 1, shape_zyx)
+    cell_seg = api.cell_segmentation_data()
+    assert cell_seg.shape == (1, 1) + shape_zyx
+    assert_all_shapes(models.CellSegment & proc, 'cell_segment', 1, shape_zyx)
 
     #testqueue.check_and_purge(1)
-    assert_all_shapes(models.CellExpand & proc, 'cell_expand', dna_rnd, 1, shape_zyx)
+    assert_all_shapes(models.CellExpand & proc, 'cell_expand', 1, shape_zyx)
 
     assert len(models.SegmentViz & proc) == 1
 

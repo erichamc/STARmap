@@ -24,7 +24,7 @@ def assert_shape_tiff(path, shape):
         assert data.shape == (shape[1], shape[3], shape[4]), path
 
 
-def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx, skip_orig=False):
+def assert_all_shapes(query, prefix, nchan, shape_zyx, skip_orig=False):
     shape_zmax = (1, ) + shape_zyx[1:]
 
     suffixes = ['z_path', 'viz_path', 'viz_z_path', 'tiff_path']
@@ -41,14 +41,14 @@ def assert_all_shapes(query, prefix, rnd, nchan, shape_zyx, skip_orig=False):
         assert_shape(paths[4], (1, nchan) + shape_zyx)  # path
 
 
-def assert_all_stats(query, prefix, rnd, nchan):
+def assert_all_stats(query, prefix, nchan):
     path_names = [f'{prefix}_{suffix}' for suffix in ['viz_path', 'viz_z_path']]
     paths = query.fetch1(*path_names)
     for path in paths:
-        assert_stats_path(path, rnd, nchan)
+        assert_stats_path(path, nchan)
 
 
-def assert_stats_path(path, rnd, nchan):
+def assert_stats_path(path, nchan):
     import dask.array as da
     path_stats = io.join(path, 'stats')
     bins = da.from_zarr(io.join(path_stats, 'bins.zarr')).compute(scheduler='synchronous')

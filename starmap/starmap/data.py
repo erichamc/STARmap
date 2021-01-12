@@ -117,6 +117,30 @@ class DataApi:
         path = self.registered_path(rnd)
         return storage.read_array(path)
 
+    def nucleus_segmentation_data(self):
+        """Returns 3-d array of labels corresponding to nuclear segmentation.
+
+        Returns
+        -------
+        data: xarray.DataArray with shape (z, y, x)
+            Integer array with nucleus segmentation labels, using 0 for background.
+        """
+        query = self.models.NucleusSegment * self.models.Specification & self.key
+        path = query.fetch1('nucleus_segment_path')
+        return storage.read_array(path)
+
+    def cell_segmentation_data(self):
+        """Returns 3-d array of labels corresponding to cell segmentation.
+
+        Returns
+        -------
+        data: xarray.DataArray with shape (z, y, x)
+            Integer array with cell segmentation labels, using 0 for background.
+        """
+        query = self.models.CellSegment * self.models.Specification & self.key
+        path = query.fetch1('cell_segment_path')
+        return storage.read_array(path)
+
     def dot_details(self):
         """Returns dask.DataFrame with per-feature information.
 
