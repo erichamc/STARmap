@@ -38,7 +38,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   num_analyze_stats=55,
                   num_analyze_signals=744)
 
-    setup_common_spec(models, params['dna_rnd'])
+    setup_common_spec(models, dna_rnd=2)
 
     models.PreprocessParams.insert1(dict(preprocess_params_name='preprocess', preprocess_bg_subtract=100))
     models.RegisterCombParams.insert1(dict(register_comb_params_name='reg-comb'))
@@ -79,7 +79,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   num_feature_segments_join=270,
                   detected_genes=detected_genes)
 
-    setup_common_spec(models, params['dna_rnd'])
+    setup_common_spec(models, dna_rnd=7)
 
     psf_dirname = str(TESTDATA / 'psf' / 'config4.ijm')
     models.PreprocessParams.insert1(
