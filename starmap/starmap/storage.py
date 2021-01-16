@@ -126,8 +126,8 @@ def read_array(path, slices=None):
     return obj
 
 
-def write_df(df, path, overwrite=False, schema=None):
-    return df.to_parquet(path, engine='pyarrow', overwrite=overwrite, schema=schema, compute=False)
+def write_df(df, path, **kwargs):
+    return df.to_parquet(path, engine='pyarrow', compute=False, **kwargs)
 
 
 def read_df(path):
