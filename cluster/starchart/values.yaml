@@ -137,16 +137,16 @@ daskhub:
     scheduling:
       userScheduler:
         enabled: true
-      podPriority:
-        enabled: true
-      userPlaceholder:
-        enabled: true
-        replicas: 1
+      # podPriority:
+      #   enabled: true
+      # userPlaceholder:
+      #   enabled: true
+      #   replicas: 1
       userPods:
         nodeAffinity:
           matchNodePurpose: require
     cull:
-      timeout: 604800 # (seconds) Cull server older than 7 days
+      timeout: 259200 # (seconds) Cull server older than 3 days
       every: 3600 # (seconds) Check every hour
 
     singleuser:
