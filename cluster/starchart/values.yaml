@@ -406,7 +406,7 @@ runner:
     - name: io
       replicaCount: 2
     - name: stitch
-      replicaCount: 10
+      replicaCount: 2
 
   image:
     repository: gcr.io/starmap-251322/starmap_worker
