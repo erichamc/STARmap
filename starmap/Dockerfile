@@ -94,5 +94,8 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels
 
+# Pull in latest gcsfs for better error logging.
+RUN pip install git+git://github.com/dask/gcsfs.git@98dbd557a0faa1e29c024230d69ba278ed6a756a
+
 COPY . /starmap/
 RUN pip install --no-deps /starmap
