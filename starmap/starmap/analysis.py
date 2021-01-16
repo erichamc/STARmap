@@ -11,12 +11,11 @@ import scipy.stats
 from skimage import segmentation
 import xarray as xr
 
-
 KIND_DTYPE = pd.CategoricalDtype(['nucleus', 'cell', 'cell_body'])
 
 
 def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
-    analyze_levels = [0] if analyze_levels is None else [0] + analyze_levels
+    analyze_levels = [0] if analyze_levels is None else [0] + list(analyze_levels)
 
     mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
     mask_cell = mask_cell.squeeze(['round', 'channel'])
@@ -124,7 +123,7 @@ def calc_sum_all(image, nucleus_datum, cell_datum, levels):
     cell_body_chunk = cell_chunk.copy()
     cell_body_chunk[nucleus_chunk > 0] = 0
 
-    df_nucleus = calc_sum( 'nucleus', image, nucleus_chunk, nucleus_objs, levels)
+    df_nucleus = calc_sum('nucleus', image, nucleus_chunk, nucleus_objs, levels)
     df_cell = calc_sum('cell', image, cell_chunk, cell_objs, levels)
     df_cell_body = calc_sum('cell_body', image, cell_body_chunk, cell_objs, levels)
     return pd.concat([df_nucleus, df_cell, df_cell_body])
@@ -141,7 +140,7 @@ def calc_sum(kind, image, segments, objs_info, levels):
         for level_idx, level in enumerate(levels):
             idx = level_idx * len(labels) + label_idx
             seg = np.where(img > level, seg, 0)
-            cnt, tot  = measurements._stats(img, seg, label)
+            cnt, tot = measurements._stats(img, seg, label)
             count[idx] = cnt
             total[idx] = tot
 
