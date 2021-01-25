@@ -72,10 +72,17 @@ def test_e2e(testdata_big):
     augment = False  # Default (less accurage, but faster)
     cellprob_threshold = 0
 
-    data_nuc_seg = segmentation_cellpose.segment_cellpose_arr(data_reg.sel(round=[7]), 'DAPI', model_type, diameter,
-                                                              gpu, net_avg, tile, cellprob_threshold, augment)
-    data_cell_seg = segmentation_cellpose.segment_cellpose_arr(data_reg.sel(round=[7]), 'RNA', model_type, diameter,
-                                                               gpu, net_avg, tile, cellprob_threshold, augment)
+    data_nuc = data_reg.sel(round=[7])
+    data_nuc = selection.sel_coord(data_nuc, 'encoding', 'DAPI')
+
+    # TODO: Use data with RNA stain for cell segmentation
+    data_cell = data_reg.sel(round=[7])
+    data_cell = selection.sel_coord(data_nuc, 'encoding', 'DAPI')
+
+    data_nuc_seg = segmentation_cellpose.segment_nucleus_arr(data_nuc, model_type, diameter, gpu, net_avg, tile,
+                                                             cellprob_threshold, augment)
+    data_cell_seg = segmentation_cellpose.segment_cell_arr(data_cell, data_nuc, diameter, gpu, net_avg, tile,
+                                                           cellprob_threshold, augment)
 
     expand_fp = 100
     expand_iters = 3
