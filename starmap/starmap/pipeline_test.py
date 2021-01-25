@@ -34,9 +34,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     params = dict(acq_name='bOt16smv2',
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
-                  num_hulls=37,
-                  num_analyze_stats=55,
-                  num_analyze_signals=744)
+                  num_hulls=38,
+                  num_analyze_stats=56,
+                  num_analyze_signals=760)
 
     setup_common_spec(models, dna_rnd=2)
 
@@ -72,11 +72,11 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
-                  num_hulls=229,
-                  num_analyze_stats=290,
-                  num_analyze_signals=2076,
+                  num_hulls=154,
+                  num_analyze_stats=215,
+                  num_analyze_signals=1476,
                   num_features=610,
-                  num_feature_segments_join=270,
+                  num_feature_segments_join=223,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, dna_rnd=7)
@@ -145,7 +145,8 @@ def setup_common_spec(models, dna_rnd):
         dict(cell_segment_params_name='cell-seg',
              cell_round_base=dna_rnd,
              cell_stain_base='RNA',
-             model_type='cyto',
+             nucleus_round_base=0,
+             nucleus_stain_base='DAPI',
              diameter_um=10,
              gpu=1,
              net_avg=0,

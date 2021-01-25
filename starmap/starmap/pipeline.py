@@ -1287,11 +1287,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': round_base})
                 path_reg = query.fetch1('register_shift_round_path')
                 data_reg = storage.read_array(path_reg)
+                data_reg = selection.sel_coord(data_reg, 'encoding', stain_base)
 
                 from starmap import segmentation_cellpose
-                data = segmentation_cellpose.segment_cellpose_arr(data_reg, stain_base, model_type, diameter_um, gpu,
-                                                                  net_avg, tile, cellprob_threshold, augment,
-                                                                  filter_sigma_nm)
+                data = segmentation_cellpose.segment_nucleus_arr(data_reg, model_type, diameter_um, gpu, net_avg, tile,
+                                                                 cellprob_threshold, augment, filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'nucleus_segment', key, layer_type='segmentation')
@@ -1305,7 +1305,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             cell_round_base: int
             cell_stain_base: varchar(200)
-            model_type = 'cyto' : enum("cyto", "nuclei")
+            nucleus_round_base: int
+            nucleus_stain_base: varchar(200)
             diameter_um: float
             gpu = 1 : tinyint
             net_avg = 1 : tinyint
@@ -1341,9 +1342,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['cell_segment_begin_ts'] = datetime.utcnow()
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
-                round_base = params['cell_round_base']
-                stain_base = params['cell_stain_base']
-                model_type = params['model_type']
+
+                cell_round_base = params['cell_round_base']
+                cell_stain_base = params['cell_stain_base']
+                nucleus_round_base = params['nucleus_round_base']
+                nucleus_stain_base = params['nucleus_stain_base']
+
                 diameter_um = params['diameter_um']
                 gpu = params['gpu']
                 net_avg = params['net_avg']
@@ -1352,14 +1356,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 augment = params['augment']
                 filter_sigma_nm = params['filter_sigma_nm']
 
-                query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': round_base})
-                path_reg = query.fetch1('register_shift_round_path')
-                data_reg = storage.read_array(path_reg)
+                cell_query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': cell_round_base})
+                cell_path = cell_query.fetch1('register_shift_round_path')
+                cell_data_rnd = storage.read_array(cell_path)
+                cell_data = selection.sel_coord(cell_data_rnd, 'encoding', cell_stain_base)
+
+                nucleus_query = (Pipeline.RegisterShiftRound & key & {'acquisition_round': nucleus_round_base})
+                nucleus_path = nucleus_query.fetch1('register_shift_round_path')
+                nucleus_data_rnd = storage.read_array(nucleus_path)
+                nucleus_data = selection.sel_coord(nucleus_data_rnd, 'encoding', nucleus_stain_base)
 
                 from starmap import segmentation_cellpose
-                data = segmentation_cellpose.segment_cellpose_arr(data_reg, stain_base, model_type, diameter_um, gpu,
-                                                                  net_avg, tile, cellprob_threshold, augment,
-                                                                  filter_sigma_nm)
+                data = segmentation_cellpose.segment_cell_arr(cell_data, nucleus_data, diameter_um, gpu, net_avg, tile,
+                                                              cellprob_threshold, augment, filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
                 tasks = self.write_array_all(data, 'cell_segment', key, layer_type='segmentation')
