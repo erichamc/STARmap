@@ -410,7 +410,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     encoding = acq_channel['acquisition_channel_encoding']
                     if encoding in {'', 'null', None}:
                         continue
-                    if encoding in skip_encodings:
+                    if skip_encodings is not None and encoding in skip_encodings:
                         continue
                     channels.append(acq_channel['acquisition_channel'])
 
