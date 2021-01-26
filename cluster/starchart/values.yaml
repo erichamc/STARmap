@@ -238,8 +238,8 @@ daskhub:
             request: 1
             limit: 1
           memory:
-            request: 6G
-            limit: 6G
+            request: 4G
+            limit: 4G
           extraPodConfig:
             affinity:
               nodeAffinity:
