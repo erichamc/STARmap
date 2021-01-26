@@ -4,7 +4,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
-from app.core.form_utils import TupleField, TupleSize
+from app.core.form_utils import StringListField, TupleField, TupleSize
 
 NAME_MAX_LEN = 30
 PATH_MAX_LEN = 2000
@@ -38,6 +38,9 @@ class PreprocessForm(FlaskForm):
                                            validators=[DataRequired()])
     preprocess_bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution',
                                         validators=[DataRequired()])
+    preprocess_skip_deconv_encodings = StringListField(
+        'Encodings for which to skip deconv',
+        description='Comma-separated.  Can use quoting if comma in encoding name.')
 
 
 class RegisterStainForm(FlaskForm):

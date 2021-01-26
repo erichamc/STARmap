@@ -367,6 +367,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             preprocess_depth_psf_multiplier = NULL: float
             preprocess_deconv_iters = NULL: int
             preprocess_bg_subtract = NULL: float
+            preprocess_skip_deconv_encodings = NULL: blob
             """
 
         @schema
@@ -399,6 +400,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 depth_psf_multiplier = params['preprocess_depth_psf_multiplier']
                 deconv_iters = params['preprocess_deconv_iters']
                 bg_subtract = params['preprocess_bg_subtract']
+                skip_encodings = params['preprocess_skip_deconv_encodings']
 
                 # TODO: Find a better way to parameterize this.
                 channels = []
@@ -406,8 +408,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 acq_channels = query.fetch(order_by='acquisition_channel')
                 for acq_channel in acq_channels:
                     encoding = acq_channel['acquisition_channel_encoding']
-                    if encoding not in {'DAPI', 'RNA', '', 'null', None}:
-                        channels.append(acq_channel['acquisition_channel'])
+                    if encoding in {'', 'null', None}:
+                        continue
+                    if encoding in skip_encodings:
+                        continue
+                    channels.append(acq_channel['acquisition_channel'])
 
                 tasks = preprocess_tiff.preprocess_stack(tiff_path, channels, path, psf_path, depth_psf_multiplier,
                                                          deconv_iters, bg_subtract)
