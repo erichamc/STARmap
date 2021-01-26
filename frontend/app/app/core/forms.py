@@ -4,7 +4,7 @@ from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import DataRequired, Length, NumberRange, Optional, ValidationError
 
-from app.core.form_utils import StringListField, TupleField, TupleSize
+from app.core.form_utils import IntTupleField, StringTupleField, TupleSize
 
 NAME_MAX_LEN = 30
 PATH_MAX_LEN = 2000
@@ -24,7 +24,8 @@ class TiffStackForm(FlaskForm):
     tiff_stack_pixel_step_z = IntegerField('Pixel z-step',
                                            validators=[Optional(), NumberRange(1)],
                                            description='Optional.  Must be > 1')
-    tiff_stack_fovs = TupleField('Optionally stack only a subet of FOVs', description='Leave empty to stack all FOVs')
+    tiff_stack_fovs = IntTupleField('Optionally stack only a subet of FOVs',
+                                    description='Leave empty to stack all FOVs')
 
 
 class PreprocessForm(FlaskForm):
@@ -38,7 +39,7 @@ class PreprocessForm(FlaskForm):
                                            validators=[DataRequired()])
     preprocess_bg_subtract = FloatField('Value to subtract from all pixels prior to deconvolution',
                                         validators=[DataRequired()])
-    preprocess_skip_deconv_encodings = StringListField(
+    preprocess_skip_deconv_encodings = StringTupleField(
         'Encodings for which to skip deconv',
         description='Comma-separated.  Can use quoting if comma in encoding name.')
 
@@ -76,9 +77,9 @@ class RegisterFullForm(FlaskForm):
 class RegisterShiftForm(FlaskForm):
     """Form used for creating a new stitch algorithm."""
     register_shift_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    register_shift_depth = TupleField('# Neighboring Pixels to include in parallel chunking',
-                                      validators=[TupleSize(3)],
-                                      description='Comma-separated list of length 3: z, y, x')
+    register_shift_depth = IntTupleField('# Neighboring Pixels to include in parallel chunking',
+                                         validators=[TupleSize(3)],
+                                         description='Comma-separated list of length 3: z, y, x')
     register_shift_interpolation_order = IntegerField('Interpolation order when shifting images',
                                                       validators=[NumberRange(0, 5)],
                                                       default=3)
@@ -166,8 +167,8 @@ class CellExpandForm(FlaskForm):
 class AnalyzeForm(FlaskForm):
     """Form for specifying parameters for analysis."""
     analyze_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    analyze_levels = TupleField('Comma-separated list of signal levels to do sum and count analysis',
-                                validators=[Optional()])
+    analyze_levels = IntTupleField('Comma-separated list of signal levels to do sum and count analysis',
+                                   validators=[Optional()])
 
 
 class JobForm(FlaskForm):
@@ -192,18 +193,18 @@ class StitchForm(FlaskForm):
     """Form used to specify how to stitch fields-of-view together."""
     stitch_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
     algorithm = SelectField('Stitching algorithm', choices=[('terastitch', 'Terastitcher'), ('adjacent', 'Adjacent')])
-    chunks = TupleField('[All] Chunk-size of final output data',
-                        validators=[TupleSize(3)],
-                        description='Comma-separated list of length 3: z, y, x',
-                        default=(512, 512, 512))
+    chunks = IntTupleField('[All] Chunk-size of final output data',
+                           validators=[TupleSize(3)],
+                           description='Comma-separated list of length 3: z, y, x',
+                           default=(512, 512, 512))
     # TODO: Make this the stain?  Allow it to be different per round?
     stitch_channel = IntegerField('[Terastitch] Channel to use for stitching', validators=[Optional(), NumberRange(0)])
     num_threads = IntegerField('[Terastitcher] Number of threads', validators=[Optional()])
     use_gpu = BooleanField('[Terastitcher] Use GPU', validators=[Optional()])
     # TODO: Allow trim to be a tuple of tuples to specify min/max on each tile.
-    trim = TupleField('[Adjacent] Size pixels to make each field of view ',
-                      validators=[Optional(), TupleSize(3)],
-                      description='Comma-separated list of length 3: z, y, x')
+    trim = IntTupleField('[Adjacent] Size pixels to make each field of view ',
+                         validators=[Optional(), TupleSize(3)],
+                         description='Comma-separated list of length 3: z, y, x')
     #    layout = TextField('[Adjacent] Layout of Fields of View ',
     #                       description='3-d array, e.g., [[[1,2],[3,4]]]',
     #                       validators=[Optional()])  # TODO: validate

@@ -7,13 +7,13 @@ from wtforms.validators import ValidationError
 from wtforms.widgets import TextInput
 
 
-class TupleField(Field):
+class IntTupleField(Field):
     """Form field storing data as a tuple of integers.  Parses string 'None' as a python None value."""
     widget = TextInput()
 
     def _value(self):
         if self.data:
-            return ', '.join(str(d) for d in self.data)
+            return ','.join(str(d) for d in self.data)
         return ''
 
     def process_formdata(self, valuelist):
@@ -42,7 +42,7 @@ class TupleSize:
 
 
 # Use csv module to correctly handle things like quoting.
-class StringListField(Field):
+class StringTupleField(Field):
     """Form field that handles comma-separated lists of strings."""
     widget = TextInput()
 
@@ -51,10 +51,10 @@ class StringListField(Field):
             output = io.StringIO()
             writer = csv.writer(output)
             writer.writerow(self.data)
-            return output.getvalue()
+            return output.getvalue().strip()
         return ''
 
     def process_formdata(self, valuelist):
         if valuelist:
             reader = csv.reader([valuelist[0]])
-            self.data = [x.strip() for x in list(reader)[0]]
+            self.data = tuple(x.strip() for x in list(reader)[0])
