@@ -134,13 +134,12 @@ class NucleusSegmentForm(FlaskForm):
 class CellSegmentForm(FlaskForm):
     """Form for specifying how to run cellpose to segment nuclei."""
     cell_segment_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    cell_round_base = IntegerField('Round to use for cell detection', validators=[DataRequired(), NumberRange(0)])
+    cell_round_base = IntegerField('Round to use for cell detection', validators=[NumberRange(0)])
     cell_stain_base = StringField('Stain to use for cell detection',
                                   validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
-    model_type = SelectField('Cellpose model type',
-                             choices=[('cyto', 'Cytoplasm'), ('nuclei', 'Nuclear')],
-                             description='Cytoplasm is often good for nuclei',
-                             default='cyto')
+    nucleus_round_base = IntegerField('Round to use for nucleus stain', validators=[NumberRange(0)])
+    nucleus_stain_base = StringField('Stain to use for nucleus stain',
+                                     validators=[DataRequired(), Length(max=STRING_MAX_LEN)])
     diameter_um = FloatField('Approximate diameter of nuclei (microns)', validators=[NumberRange(0)], default=10)
     gpu = BooleanField('Use GPU', validators=[Optional()], default=True)
     net_avg = BooleanField('Average 4 independent models for final result', validators=[Optional()], default=True)
