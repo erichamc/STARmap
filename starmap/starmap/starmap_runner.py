@@ -13,18 +13,13 @@ logger = logging.getLogger(__name__)
 def main(cluster_name):
     models = pipeline.get_models()
 
-    mgr = None
-    if cluster_name != 'local':
-        mgr = dask_cluster_mgr.ClusterManager(models=models)
-        dask_cluster = mgr.get_or_create_cluster(cluster_name)
-        mgr.adapt_cluster(cluster_name, min_workers=0)
-
     while True:
         logger.info('Beginning populate loop for cluster %s', cluster_name)
         start = time.time()
-        if mgr:
+        if cluster_name != 'local':
+            mgr = dask_cluster_mgr.ClusterManager(models=models)
             dask_cluster = mgr.get_or_create_cluster(cluster_name)
-            logger.info('Getting client')
+            logger.info('Setting dask client')
             dask_cluster.get_client()  # Needed to make cluster the default for subsequent dask work.
         table_data = (models.DaskClusterTableJoin & {'cluster_name': cluster_name}).fetch(as_dict=True)
         for table_dct in table_data:
@@ -58,8 +53,7 @@ def main(cluster_name):
 
 if __name__ == '__main__':
     logging.basicConfig(level=logging.INFO)
-    models = pipeline.get_models()
-    choices = models.DaskCluster().fetch('cluster_name').tolist()
+    choices = pipeline.get_models().DaskCluster().fetch('cluster_name').tolist()
     parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
     parser.add_argument('--cluster', type=str, choices=choices, required=True, help='Name of cluster to use')
     args = parser.parse_args()
