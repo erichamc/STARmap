@@ -1,0 +1,65 @@
+{
+  "imaging": {
+    "optics": {
+      "objective_magnification": 20,
+      "index_of_refraction": 1.365,
+      "numerical_aperture": 0.75
+    },
+    "voxel_dimensions_nm": {
+      "z": 1000,
+      "y": 300,
+      "x": 300
+    },
+    "image_size_px": {
+      "z": 80,
+      "y": 2048,
+      "x": 2048
+    },
+    "data_type": "<u2"
+  },
+  "lasers": {
+    "laserA": {"wavelength_nm": 400, "power_mW": 1},
+    "laserB": {"wavelength_nm": 700, "power_mW": 1},
+    "laserC": {"wavelength_nm": 550, "power_mW": 1},
+    "laserD": {"wavelength_nm": 600, "power_mW": 1},
+    "laserE": {"wavelength_nm": 500, "power_mW": 1}
+  },
+  "filters": {
+    "filterA": {"wavelength_peak_nm": 445},
+    "filterB": {"wavelength_peak_nm": 775},
+    "filterC": {"wavelength_peak_nm": 617},
+    "filterD": {"wavelength_peak_nm": 665},
+    "filterE": {"wavelength_peak_nm": 525}
+  },
+  "channels": [
+    {"camera": "cameraA", "laser": "laserA", "filter": "filterA"},
+    {"camera": "cameraB", "laser": "laserB", "filter": "filterB"},
+    {"camera": "cameraA", "laser": "laserC", "filter": "filterC"},
+    {"camera": "cameraB", "laser": "laserD", "filter": "filterD"},
+    {"camera": "cameraA", "laser": "laserE", "filter": "filterE"}
+  ],
+  "layout": {
+    "step_size_um": {
+      "z": 100,
+      "y": 200,
+      "x": 200
+    },
+    "step_size_error_um": {
+      "z": 1,
+      "y": 1,
+      "x": 1
+    },
+    "ordering": [
+      [
+        [0, 11, 12, 23],
+        [3, 8, 15, 20],
+        [4, 7, 16, 19]
+      ],
+      [
+        [1, 10, 13, 22],
+        [2, 9, 14, 21],
+        [5, 6, 17, 18]
+      ]
+    ]
+  }
+}

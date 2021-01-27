@@ -1,0 +1,15 @@
+{
+  "barcode_map": {
+      "220": "Cpne4",
+      "204": "Npy",
+      "240": "Tox"
+  },
+  "fluorophores": ["750", "488", "647", "405", "594"],
+  "rounds": [
+    ["combinatorial", "combinatorial", "combinatorial", "DAPI", "combinatorial"],
+    ["combinatorial", "combinatorial", "combinatorial", "DAPI", "combinatorial"],
+    ["combinatorial", "combinatorial", "combinatorial", "DAPI", "combinatorial"],
+    ["retro1", "retro2", "retro3", "DAPI", "retro4"],
+    [null, null, "RNA", "DAPI", null]
+  ]
+}
