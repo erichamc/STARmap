@@ -5,12 +5,19 @@ import argparse
 import logging
 import time
 
+import dask
+
 from starmap import dask_cluster_mgr, pipeline
 
 logger = logging.getLogger(__name__)
 
 
 def main(cluster_name):
+    # Hint to dask that certain functions are long-running.  That way, the dask scheduler
+    # can factor that knowledge in immediately, rather than having to wait on a measurement
+    # after the first run of that function to complete.
+    dask.config.config['distributed']['scheduler']['default-task-durations']['segment_chunk'] = '1h'
+
     models = pipeline.get_models()
 
     while True:
