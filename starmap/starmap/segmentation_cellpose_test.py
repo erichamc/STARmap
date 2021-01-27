@@ -95,6 +95,31 @@ def test_segment_cell():
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason='35 seconds')
+def test_segment_cell_filter():
+    """Tests cell segmentation on dask array."""
+    image_nucleus = read('segment_cell_80x224x224_input_dapi.tiff')
+    image_cell = read('segment_cell_80x224x224_input_rna.tiff')
+    image = da.stack([image_cell, image_nucleus], axis=-1)
+
+    expected = read('segment_cell_80x224x224_filter_expected.tiff')
+
+    actual = segmentation_cellpose.segment(image, [1, 2],
+                                           'cyto',
+                                           diameter=30,
+                                           gpu=True,
+                                           net_avg=False,
+                                           augment=False,
+                                           tile=False,
+                                           cellprob_threshold=0,
+                                           depth=(10, 30, 30),
+                                           filter_sigma=(1, 3, 3))
+    actual = actual.compute()
+    tifffile.imwrite(os.path.join(TESTDATA, 'segment_cell_80x224x224_filter_expected.tiff'), actual, compress=9)
+    assert_eq(actual, expected)
+
+
+@pytest.mark.gpu
+@pytest.mark.slow(reason='35 seconds')
 def test_segment_cell_arr():
     """Tests cell segmentation on xarray DataArray, using the same underlying parameters as previous test."""
     image_nucleus = read('segment_cell_80x224x224_input_dapi.tiff')

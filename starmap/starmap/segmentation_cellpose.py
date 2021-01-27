@@ -252,7 +252,14 @@ def segment_chunk(chunk,
         import cupy as cp
         from cupyimg.scipy import ndimage
         chunk_cp = cp.asarray(chunk)
-        chunk_cp = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
+
+        if chunk.ndim == 3:
+            chunk_cp = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
+        else:  # 4d data has the cell/nucleus channel as the final dimension
+            assert chunk.shape[-1] == 2
+            chunk0_cp = ndimage.gaussian_filter(chunk_cp[..., 0], sigma=filter_sigma)
+            chunk1_cp = ndimage.gaussian_filter(chunk_cp[..., 1], sigma=filter_sigma)
+            chunk_cp = cp.stack([chunk0_cp, chunk1_cp], axis=-1)
         chunk = cp.asnumpy(chunk_cp)
 
     # Set random seed for reproducibility.
