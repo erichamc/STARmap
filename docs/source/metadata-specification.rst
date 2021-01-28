@@ -92,15 +92,30 @@ stored in a parallel directory structure::
   <dataset>/psf/CH_<channel>/<dataset>_psf_CH_<channel>.tiff
 
 
+Atomic Files and Directories
+----------------------------
+
+Metadata files and per-round imaging should be written atomicly.  Meaning,
+as the data is written, it should be in a temporary location and then
+atomicly renamed/moved to the final location.
+
+If helpful, the temporary location can be with an agreed upon suffix like
+``.tmp<timestamp>``.  Anything containing this suffix will be ignored by
+downstream processes.
+
+
 Imaging Metadata
 ~~~~~~~~~~~~~~~~
 
 The metadata file is a JSON file with a single dictionary object.  The
 format is currently given by way of example, but may be defined in a
-schema once it is agreed upon.
+schema once it is agreed upon::
+
+  <dataset>/<dataset>.imaging.json
 
 .. literalinclude:: imaging_metadata_example.json
   :language: JSON
+
 
 Acquisition Configuration
 -------------------------
@@ -110,7 +125,10 @@ Acquisition Metadata
 
 The acquisition metadata file is a JSON file with a single dictionary object.  The
 format is currently given by way of example, but may be defined in a
-schema once it is agreed upon.
+schema once it is agreed upon::
+
+  <dataset>/<dataset>.acquisition.json
+
 
 .. literalinclude:: acquisition_metadata_example.json
   :language: JSON
