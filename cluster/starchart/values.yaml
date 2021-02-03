@@ -186,17 +186,17 @@ daskhub:
               - "-c"
               - "gcloud auth activate-service-account --key-file=${GOOGLE_APPLICATION_CREDENTIALS}"
       profileList:
-        - display_name: "Small"
+        - display_name: "Small ($120/month)"
           description: "3 CPUs, 20GB RAM"
           default: true
-        - display_name: "Large"
+        - display_name: "Large ($970/month)"
           description: "30 CPUs, 160GB RAM"
           kubespawner_override:
             mem_limit: 160G
             mem_guarantee: 160G
             cpu_limit: 30
             cpu_guarantee: 30
-        - display_name: "Large with GPU"
+        - display_name: "Large with GPU ($1150/month)"
           description: "30 CPUs, 160GB RAM, 1 GPU"
           kubespawner_override:
             mem_limit: 160G
@@ -207,14 +207,14 @@ daskhub:
               nvidia.com/gpu: 1
             extra_resource_limits:
               nvidia.com/gpu: 1
-        - display_name: "Extra Large"
+        - display_name: "Extra Large ($2900/month)"
           description: "92 CPUs, 580GB RAM"
           kubespawner_override:
             mem_limit: 580G
             mem_guarantee: 580G
             cpu_limit: 92
             cpu_guarantee: 92
-        - display_name: "Extra Large with GPU"
+        - display_name: "Extra Large with GPU ($3600/month)"
           description: "92 CPUs, 580GB RAM, 4 GPU"
           kubespawner_override:
             mem_limit: 580G
