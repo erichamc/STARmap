@@ -112,8 +112,19 @@ def extract_features_arr(arr,
     return df_coords, df_signal
 
 
-def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map,
-                           barcode_map=None, confidence_threshold=None, barcode_dtype=None, gene_dtype=None):
+def extract_features_block(data,
+                           block_idx,
+                           offsets,
+                           depth,
+                           minmass,
+                           diameter,
+                           separation,
+                           crop,
+                           channel_map,
+                           barcode_map=None,
+                           confidence_threshold=None,
+                           barcode_dtype=None,
+                           gene_dtype=None):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -163,14 +174,9 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    if barcode_map:
-        data_to_detect = data[0] # Use the first round (highest SNR) for dot detection
-    else:
-        data_to_detect = data.reshape((-1,) + data.shape[1:])
-
     try:
         df_coords = tp.batch(
-            data_to_detect,
+            data[0],
             diameter=diameter,
             minmass=minmass,
             processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
@@ -209,12 +215,7 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         df_coords = df_coords.iloc[:, keep]
 
     # Set index and column names to be descriptive.
-    if barcode_map:
-        df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
-    else:
-        nchannels = data.shape[1]
-        df_coords['rnd_detected'] = df_coords['frame'] // nchannels
-        df_coords['chn_detected'] = df_coords['frame'] % nchannels
+    df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
 
     df_coords = df_coords.sort_values(['z', 'y', 'x']).reset_index(drop=True)
     df_coords.index.name = 'feature'

@@ -57,6 +57,22 @@ def test_extract_features(img):
 
 
 @pytest.mark.smoke
+def test_extract_features_no_barcode(img):
+    """Test to verify parallization works with no barcoding."""
+    img = da.from_array(img).rechunk({3: 25, 4: 25})
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [200, 100, 100]})
+    df_coords, df_signal = featurization.extract_features_arr(arr,
+                                                              minmass=50000,
+                                                              diameter_nm=500,
+                                                              separation_nm=400,
+                                                              crop_nm=200)
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
+
+    check_frame(df_coords, 'extract_features_no_barcode_coords.csv', barcode_dtype_0)
+    check_frame(df_signal, 'extract_features_signal.csv', barcode_dtype_0)
+
+
+@pytest.mark.smoke
 def test_extract_features_to_arrow(tmp_path, img):
     """Test to verify writing to arrow works with explicit schema."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -78,7 +94,8 @@ def test_extract_features_to_arrow(tmp_path, img):
 def test_extract_features_min_size(img):
     """Verify that the calculate feature pixel size is greater than the underlying smoothing:
 
-    ValueError: The smoothing length scale must be larger than the noise length scale.
+    In earlier code versions, the following would fail with the following:
+        ValueError: The smoothing length scale must be larger than the noise length scale.
     """
     img = da.from_array(img)
     arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [1000, 600, 600]})
@@ -115,6 +132,24 @@ def test_extract_features_block(img):
 
 
 @pytest.mark.smoke
+def test_extract_features_block_no_barcode(img):
+    """Test to functionality without barcoding on single chunk of data."""
+    channel_map = {0: 0, 1: 1}
+    df_coords, df_signal = featurization.extract_features_block(img,
+                                                                block_idx=0,
+                                                                offsets=(0, 0, 0, 0, 0),
+                                                                depth=(0, 0, 0, 0, 0),
+                                                                minmass=50000,
+                                                                diameter=(3, 5, 5),
+                                                                separation=(2, 4, 4),
+                                                                crop=(1, 3, 3),
+                                                                channel_map=channel_map)
+
+    check_frame(df_coords, 'extract_features_block_no_barcode_coords.csv')
+    check_frame(df_signal, 'extract_features_block_signal.csv')  # Signal is no different.
+
+
+@pytest.mark.smoke
 def test_extract_features_channel_map(img):
     """Test channels get mapped properly."""
     arr = xr.DataArray(img,
@@ -134,7 +169,7 @@ def test_extract_features_channel_map(img):
     check_frame(df_signal, 'extract_features_channel_map_signal.csv', barcode_dtype_1)
 
 
-def check_frame(df, fname_expected, barcode_dtype):
+def check_frame(df, fname_expected, barcode_dtype=None):
     # CSV files don't save numpy array columns well.
     # TODO: Figure out how to test confidence with csv files.
     if 'confidence' in df.columns:
@@ -145,19 +180,11 @@ def check_frame(df, fname_expected, barcode_dtype):
     # Uncomment to rewrite testdata.
     # df.to_csv(fname_expected, float_format='%.2f')
 
-    df_expected = pd.read_csv(fname_expected,
-                              index_col='feature',
-                              dtype={
-                                  'mass': np.float64,
-                                  'signal': np.float64,
-                                  'chn_detected': np.int8,
-                                  'round': np.int8,
-                                  'channel': np.int8,
-                                  'nbad': np.int8,
-                                  'barcode': barcode_dtype,
-                                  'gene': gene_dtype,
-                              })
+    dtypes = {'mass': np.float64, 'signal': np.float64, 'chn_detected': np.int8, 'round': np.int8, 'channel': np.int8}
+    if barcode_dtype:
+        dtypes.update({'nbad': np.int8, 'barcode': barcode_dtype, 'gene': gene_dtype})
 
+    df_expected = pd.read_csv(fname_expected, index_col='feature', dtype=dtypes)
     pd.testing.assert_frame_equal(df, df_expected, check_exact=False, atol=0.01)
 
 
