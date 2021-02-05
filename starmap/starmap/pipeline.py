@@ -1016,29 +1016,19 @@ def get_schema_and_models_from_args(prefix, dirs):
             isolate_dots_minmass = NULL : int
             isolate_dots_diameter_nm: int
             isolate_dots_separation_nm: int
-            featurize_crop_nm: int
-            featurize_confidence_threshold: float
+            isolate_dots_crop_nm: int
             """
 
         @schema
-        class IsolatedDotsRound(dj.Computed, PathTableMixin):
-            pass
-
-        @schema
-        class IsolatedDotsDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
+        class IsolateDots(dj.Computed, PathTableMixin):
             definition = """
-            -> Acquisition
-            -> TiffStackParams
-            -> PreprocessParams
-            -> StitchParams
-            -> RegisterStainParams
-            -> RegisterCombParams
-            -> RegisterFullParams
-            -> RegisterShiftParams
-            -> IsolatedDotsParams
+            -> RegisterDone
+            -> IsolateDotsParams
             ---
-            isolated_dots_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            isolate_dots_begin_ts: timestamp
+            isolate_dots_coords_path: varchar(2000)
+            isolate_dots_signal_path: varchar(2000)
+            isolate_dots_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -1046,12 +1036,30 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                num_rounds = len(Pipeline.Acquisition.AcquisitionRound & key)
-                num_isolated_dots_rounds = len(Pipeline.IsolatedDotsRound & key)
-                if num_rounds != num_isolated_dots_rounds:
-                    logger.info('Isolated Dots still in progress -- acquired: %d, normalized: %d, key=%s', num_rounds,
-                                num_isolated_dots_rounds, key)
-                    return
+                key['isolate_dots_begin_ts'] = datetime.utcnow()
+                from starmap import featurization
+
+                coords_path = self.path('isolate_dots_coords_path', key, PROCESSED)
+                signal_path = self.path('isolate_dots_signal_path', key, PROCESSED)
+
+                params = (Pipeline.FeaturizeParams & key).fetch1()
+                minmass = params['featurize_minmass']
+                diameter_nm = params['featurize_diameter_nm']
+                separation_nm = params['featurize_separation_nm']
+                crop_nm = params['featurize_crop_nm']
+
+                paths_reg = (Pipeline.RegisterRound & key).fetch('register_round_path', order_by='acquisition_round')
+                data_reg = storage.read_rounds(paths_reg)
+                df_coords, df_signal = featurization.extract_features_arr(data, minmass, diameter_nm, separation_nm,
+                                                                          crop_nm)
+                df_coords.attrs.setdefault('processing', []).append(params)
+                df_signal.attrs.setdefault('processing', []).append(params)
+
+                tasks = [
+                    storage.write_df(df_coords, featurize_coords_path),
+                    storage.write_df(df_signal, featurize_signal_path),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
