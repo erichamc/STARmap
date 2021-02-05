@@ -1009,6 +1009,52 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class IsolateDotsParams(dj.Manual):
+            definition = """
+            isolate_dots_params_name: varchar(30)
+            ---
+            isolate_dots_minmass = NULL : int
+            isolate_dots_diameter_nm: int
+            isolate_dots_separation_nm: int
+            featurize_crop_nm: int
+            featurize_confidence_threshold: float
+            """
+
+        @schema
+        class IsolatedDotsRound(dj.Computed, PathTableMixin):
+            pass
+
+        @schema
+        class IsolatedDotsDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
+            definition = """
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            -> RegisterStainParams
+            -> RegisterCombParams
+            -> RegisterFullParams
+            -> RegisterShiftParams
+            -> IsolatedDotsParams
+            ---
+            isolated_dots_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                num_rounds = len(Pipeline.Acquisition.AcquisitionRound & key)
+                num_isolated_dots_rounds = len(Pipeline.IsolatedDotsRound & key)
+                if num_rounds != num_isolated_dots_rounds:
+                    logger.info('Isolated Dots still in progress -- acquired: %d, normalized: %d, key=%s', num_rounds,
+                                num_isolated_dots_rounds, key)
+                    return
+                self.insert1(key)
+
+        @schema
         class NormalizeParams(dj.Manual):
             definition = """
             normalize_params_name: varchar(30)

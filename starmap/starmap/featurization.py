@@ -14,7 +14,13 @@ logger = logging.getLogger(__name__)
 
 
 # TODO: Make minmass a per-channel quantitiy.
-def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barcode_map, confidence_threshold):
+def extract_features_arr(arr,
+                         minmass,
+                         diameter_nm,
+                         separation_nm,
+                         crop_nm,
+                         barcode_map=None,
+                         confidence_threshold=None):
     """Perform dot-finding on a StarMap dataset.
 
     Parameters
@@ -59,8 +65,12 @@ def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barc
     #       correct channels.
     channel_map = dict(enumerate(arr['channel'].values))
 
-    barcode_dtype = create_barcode_dtype(len(arr['round']), arr['channel'].values)
-    gene_dtype = pd.CategoricalDtype(barcode_map.values())
+    if barcode_map:
+        barcode_dtype = create_barcode_dtype(len(arr['round']), arr['channel'].values)
+        gene_dtype = pd.CategoricalDtype(barcode_map.values())
+    else:
+        barcode_dtype = None
+        gene_dtype = None
 
     df_coords_list = []
     df_signal_list = []
@@ -103,7 +113,7 @@ def extract_features_arr(arr, minmass, diameter_nm, separation_nm, crop_nm, barc
 
 
 def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, separation, crop, channel_map,
-                           barcode_map, confidence_threshold, barcode_dtype, gene_dtype):
+                           barcode_map=None, confidence_threshold=None, barcode_dtype=None, gene_dtype=None):
     """Run dot-find algorithm on a small chunk of data.
 
     Parameters
@@ -153,9 +163,14 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
+    if barcode_map:
+        data_to_detect = data[0] # Use the first round (highest SNR) for dot detection
+    else:
+        data_to_detect = data.reshape((-1,) + data.shape[1:])
+
     try:
         df_coords = tp.batch(
-            data[0],  # Use the first round (highest SNR) for dot detection
+            data_to_detect,
             diameter=diameter,
             minmass=minmass,
             processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
@@ -194,7 +209,13 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
         df_coords = df_coords.iloc[:, keep]
 
     # Set index and column names to be descriptive.
-    df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
+    if barcode_map:
+        df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
+    else:
+        nchannels = data.shape[1]
+        df_coords['rnd_detected'] = df_coords['frame'] // nchannels
+        df_coords['chn_detected'] = df_coords['frame'] % nchannels
+
     df_coords = df_coords.sort_values(['z', 'y', 'x']).reset_index(drop=True)
     df_coords.index.name = 'feature'
     if block_idx > 0:
@@ -218,6 +239,13 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
         signal = np.sum(feature_pixels, axis=(2, 3, 4)) - num_pixels * bg_median
 
+        for rnd in range(signal.shape[0]):
+            for chn in range(signal.shape[1]):
+                signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
+
+        if not barcode_map:
+            continue
+
         barcode = []
         confidence = np.empty(signal.shape[0], np.float32)
         for rnd in range(signal.shape[0]):
@@ -225,8 +253,6 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
             chan_max = str(channel_map.get(chan_max_idx, chan_max_idx))
             barcode.append(chan_max)
             confidence[rnd] = confidence_rnd
-            for chn in range(signal.shape[1]):
-                signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
 
         nbad = np.count_nonzero(confidence < confidence_threshold)
 
@@ -235,8 +261,12 @@ def extract_features_block(data, block_idx, offsets, depth, minmass, diameter, s
 
         call_data.append([barcode, confidence, nbad, gene])
 
-    df_calls = pd.DataFrame(call_data, columns=['barcode', 'confidence', 'nbad', 'gene'], index=df_coords.index)
-    df_coords = df_coords.join(df_calls)
+    if barcode_map:
+        df_calls = pd.DataFrame(call_data, columns=['barcode', 'confidence', 'nbad', 'gene'], index=df_coords.index)
+        df_coords = df_coords.join(df_calls)
+
+    # If barcode_map is None, so are barcode_dtype and gene_dtype.  So these types should
+    # be correct.
     df_coords = df_coords.astype(dict(calls_dtypes(barcode_dtype, gene_dtype)))
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the
@@ -308,8 +338,10 @@ def signal_dtypes():
 
 
 def calls_dtypes(barcode_dtype, gene_dtype):
-    return [('z', np.float64), ('y', np.float64), ('x', np.float64), ('mass', np.float64), ('chn_detected', np.int8),
-            ('barcode', barcode_dtype), ('confidence', object), ('nbad', np.int8), ('gene', gene_dtype)]
+    dtypes = [('z', np.float64), ('y', np.float64), ('x', np.float64), ('mass', np.float64), ('chn_detected', np.int8)]
+    if barcode_dtype and gene_dtype:
+        dtypes.extend([('barcode', barcode_dtype), ('confidence', object), ('nbad', np.int8), ('gene', gene_dtype)])
+    return dtypes
 
 
 def create_empty_signal():
