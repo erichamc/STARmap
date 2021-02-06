@@ -72,11 +72,11 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
-                  num_hulls=154,
-                  num_analyze_stats=215,
-                  num_analyze_signals=1476,
+                  num_hulls=235,
+                  num_analyze_stats=313,
+                  num_analyze_signals=2192,
                   num_features=610,
-                  num_feature_segments_join=223,
+                  num_feature_segments_join=385,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, dna_rnd=7)
