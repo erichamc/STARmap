@@ -1048,7 +1048,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 separation_nm = params['featurize_sparse_separation_nm']
                 crop_nm = params['featurize_sparse_crop_nm']
 
-                paths_reg = (Pipeline.RegisterRound & key).fetch('register_round_path', order_by='acquisition_round')
+                paths_reg = (Pipeline.RegisterShiftRound & key).fetch('register_round_path',
+                                                                      order_by='acquisition_round')
                 data_reg = storage.read_rounds(paths_reg)
                 df_coords, df_signal = featurization.extract_features_arr(data, minmass, diameter_nm, separation_nm,
                                                                           crop_nm)

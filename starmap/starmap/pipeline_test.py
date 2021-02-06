@@ -34,6 +34,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     params = dict(acq_name='bOt16smv2',
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
+                  num_features_sparse=10,
                   num_hulls=36,
                   num_analyze_stats=56,
                   num_analyze_signals=736)
@@ -50,6 +51,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
+                         featurize_sparse_params_name='featurize_sparse',
                          nucleus_segment_params_name='nuc-seg',
                          cell_segment_params_name='cell-seg',
                          cell_expand_params_name='cell-exp',
@@ -72,6 +74,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
+                  num_features_sparse=10,
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
@@ -90,12 +93,6 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
              preprocess_bg_subtract=100))
     models.RegisterCombParams.insert1(
         dict(register_comb_params_name='reg-comb', register_comb_channel_base=1, register_comb_upsample_factor=2))
-    # models.FeaturizeSparseParams.insert1(
-    #     dict(featurize_sparse_params_name='featurize_sparse',
-    #          featurize_sparse_minmass=50,
-    #          featurize_sparse_diameter_nm=500,
-    #          featurize_sparse_separation_nm=2500,
-    #          featurize_sparse_crop_nm=500))
     models.NormalizeParams.insert1(dict(normalize_params_name='norm', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='featurize',
@@ -112,7 +109,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
-                         # featurize_sparse_params_name='featurize_sparse',
+                         featurize_sparse_params_name='featurize_sparse',
                          normalize_params_name='norm',
                          featurize_params_name='featurize',
                          nucleus_segment_params_name='nuc-seg',
@@ -137,6 +134,12 @@ def setup_common_spec(models, dna_rnd):
         dict(register_shift_params_name='reg-shift',
              register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
+    models.FeaturizeSparseParams.insert1(
+        dict(featurize_sparse_params_name='featurize_sparse',
+             featurize_sparse_minmass=50,
+             featurize_sparse_diameter_nm=500,
+             featurize_sparse_separation_nm=2500,
+             featurize_sparse_crop_nm=500))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='nuc-seg',
              nucleus_round_base=0,
@@ -171,11 +174,11 @@ def run_pipeline_test(models,
                       spec_pipeline,
                       acq_name,
                       json_file,
+                      num_features_sparse,
                       subdir,
                       num_hulls,
                       num_analyze_stats,
                       num_analyze_signals,
-                      #num_features_sparse,
                       num_features=None,
                       num_feature_segments_join=None,
                       detected_genes=None):
@@ -256,14 +259,14 @@ def run_pipeline_test(models,
 
     assert len(models.RegisterViz & proc) == 1
 
-    # path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_coords_path')
-    # frame = storage.read_df(path).compute()
-    # assert frame.shape == (num_features_sparse, 6)
+    path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_coords_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (num_features_sparse, 6)
 
-    # path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_signal_path')
-    # frame = storage.read_df(path).compute()
-    # num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
-    # assert frame.shape == (num_feature_signals_sparse, 3)
+    path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_signal_path')
+    frame = storage.read_df(path).compute()
+    num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
+    assert frame.shape == (num_feature_signals_sparse, 3)
 
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
