@@ -1009,26 +1009,26 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class IsolateDotsParams(dj.Manual):
+        class FeaturizeSparseParams(dj.Manual):
             definition = """
-            isolate_dots_params_name: varchar(30)
+            featurize_sparse_params_name: varchar(30)
             ---
-            isolate_dots_minmass = NULL : int
-            isolate_dots_diameter_nm: int
-            isolate_dots_separation_nm: int
-            isolate_dots_crop_nm: int
+            featurize_sparse_minmass = NULL : int
+            featurize_sparse_diameter_nm: int
+            featurize_sparse_separation_nm: int
+            featurize_sparse_crop_nm: int
             """
 
         @schema
-        class IsolateDots(dj.Computed, PathTableMixin):
+        class FeaturizeSparse(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterDone
-            -> IsolateDotsParams
+            -> FeaturizeSparseParams
             ---
-            isolate_dots_begin_ts: timestamp
-            isolate_dots_coords_path: varchar(2000)
-            isolate_dots_signal_path: varchar(2000)
-            isolate_dots_end_ts = CURRENT_TIMESTAMP : timestamp
+            featurize_sparse_begin_ts: timestamp
+            featurize_sparse_coords_path: varchar(2000)
+            featurize_sparse_signal_path: varchar(2000)
+            featurize_sparse_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             @property
@@ -1036,17 +1036,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
             def make(self, key):
-                key['isolate_dots_begin_ts'] = datetime.utcnow()
+                key['featurize_sparse_begin_ts'] = datetime.utcnow()
                 from starmap import featurization
 
-                coords_path = self.path('isolate_dots_coords_path', key, PROCESSED)
-                signal_path = self.path('isolate_dots_signal_path', key, PROCESSED)
+                coords_path = self.path('featurize_sparse_coords_path', key, PROCESSED)
+                signal_path = self.path('featurize_sparse_signal_path', key, PROCESSED)
 
-                params = (Pipeline.FeaturizeParams & key).fetch1()
-                minmass = params['featurize_minmass']
-                diameter_nm = params['featurize_diameter_nm']
-                separation_nm = params['featurize_separation_nm']
-                crop_nm = params['featurize_crop_nm']
+                params = (Pipeline.FeaturizeSparseParams & key).fetch1()
+                minmass = params['featurize_sparse_minmass']
+                diameter_nm = params['featurize_sparse_diameter_nm']
+                separation_nm = params['featurize_sparse_separation_nm']
+                crop_nm = params['featurize_sparse_crop_nm']
 
                 paths_reg = (Pipeline.RegisterRound & key).fetch('register_round_path', order_by='acquisition_round')
                 data_reg = storage.read_rounds(paths_reg)
@@ -1056,8 +1056,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_signal.attrs.setdefault('processing', []).append(params)
 
                 tasks = [
-                    storage.write_df(df_coords, featurize_coords_path),
-                    storage.write_df(df_signal, featurize_signal_path),
+                    storage.write_df(df_coords, coords_path),
+                    storage.write_df(df_signal, signal_path),
                 ]
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1632,6 +1632,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterCombParams
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
+            -> [nullable] FeaturizeSparseParams
             -> [nullable] NormalizeParams
             -> [nullable] FeaturizeParams
             -> [nullable] NucleusSegmentParams

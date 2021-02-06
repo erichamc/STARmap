@@ -34,9 +34,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     params = dict(acq_name='bOt16smv2',
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
-                  num_hulls=38,
+                  num_hulls=36,
                   num_analyze_stats=56,
-                  num_analyze_signals=760)
+                  num_analyze_signals=736)
 
     setup_common_spec(models, dna_rnd=2)
 
@@ -90,6 +90,12 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
              preprocess_bg_subtract=100))
     models.RegisterCombParams.insert1(
         dict(register_comb_params_name='reg-comb', register_comb_channel_base=1, register_comb_upsample_factor=2))
+    # models.FeaturizeSparseParams.insert1(
+    #     dict(featurize_sparse_params_name='featurize_sparse',
+    #          featurize_sparse_minmass=50,
+    #          featurize_sparse_diameter_nm=500,
+    #          featurize_sparse_separation_nm=2500,
+    #          featurize_sparse_crop_nm=500))
     models.NormalizeParams.insert1(dict(normalize_params_name='norm', normalize_channel_base=1))
     models.FeaturizeParams.insert1(
         dict(featurize_params_name='featurize',
@@ -106,6 +112,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
+                         # featurize_sparse_params_name='featurize_sparse',
                          normalize_params_name='norm',
                          featurize_params_name='featurize',
                          nucleus_segment_params_name='nuc-seg',
@@ -168,6 +175,7 @@ def run_pipeline_test(models,
                       num_hulls,
                       num_analyze_stats,
                       num_analyze_signals,
+                      #num_features_sparse,
                       num_features=None,
                       num_feature_segments_join=None,
                       detected_genes=None):
@@ -187,6 +195,7 @@ def run_pipeline_test(models,
     pipeline_local.run(models)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
+    num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds
     num_comb_rounds = len(models.Acquisition.AcquisitionRound() & {'acquisition_round_kind': 'combinatorial'})
     comb_indicator = 1 if num_comb_rounds else 0
     num_comb_channels = 4
@@ -246,6 +255,15 @@ def run_pipeline_test(models,
     assert len(models.RegisterDone.Round & proc) == num_rounds
 
     assert len(models.RegisterViz & proc) == 1
+
+    # path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_coords_path')
+    # frame = storage.read_df(path).compute()
+    # assert frame.shape == (num_features_sparse, 6)
+
+    # path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_signal_path')
+    # frame = storage.read_df(path).compute()
+    # num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
+    # assert frame.shape == (num_feature_signals_sparse, 3)
 
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
