@@ -34,7 +34,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
     params = dict(acq_name='bOt16smv2',
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
-                  num_features_sparse=10,
+                  num_features_sparse=64,
                   num_hulls=36,
                   num_analyze_stats=56,
                   num_analyze_signals=736)
@@ -74,7 +74,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
-                  num_features_sparse=10,
+                  num_features_sparse=2206,
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
@@ -281,7 +281,7 @@ def run_pipeline_test(models,
 
         path = (models.Featurize & proc).fetch1('featurize_coords_path')
         frame = storage.read_df(path).compute()
-        assert frame.shape == (num_features, 9)
+        assert frame.shape == (num_features, 10)
 
         path = (models.Featurize & proc).fetch1('featurize_signal_path')
         frame = storage.read_df(path).compute()

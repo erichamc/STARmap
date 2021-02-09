@@ -148,7 +148,7 @@ class DataApi:
         -------
         dd: dask.DataFrame
             Index: feature
-            Columns: z, y, x, mass, chn_detected, barcode, confidence, nbad, gene
+            Columns: z, y, x, mass, round_detected, channel_detected, barcode, confidence, nbad, gene
         """
         path = (self.models.Featurize * self.models.Specification & self.key).fetch1('featurize_coords_path')
         return storage.read_df(path)

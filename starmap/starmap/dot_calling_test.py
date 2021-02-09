@@ -9,7 +9,7 @@ from starmap import dot_calling
 
 
 def create_coords(data, as_dask=False):
-    columns = ['feature', 'z', 'y', 'x', 'mass', 'chn_detected', 'barcode', 'confidence', 'nbad', 'gene']
+    columns = ['feature', 'z', 'y', 'x', 'mass', 'channel_detected', 'barcode', 'confidence', 'nbad', 'gene']
     frame = pd.DataFrame(data, columns=columns).set_index('feature')
     frame = frame.astype({'gene': pd.CategoricalDtype(categories=['geneA', 'geneB', 'geneC'])})
     return dd.from_pandas(frame, npartitions=2) if as_dask else frame

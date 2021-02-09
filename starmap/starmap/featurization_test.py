@@ -178,9 +178,16 @@ def check_frame(df, fname_expected, barcode_dtype=None):
     fname_expected = TESTDATA / fname_expected
 
     # Uncomment to rewrite testdata.
-    # df.to_csv(fname_expected, float_format='%.2f')
+    df.to_csv(fname_expected, float_format='%.2f')
 
-    dtypes = {'mass': np.float64, 'signal': np.float64, 'chn_detected': np.int8, 'round': np.int8, 'channel': np.int8}
+    dtypes = {
+        'mass': np.float64,
+        'signal': np.float64,
+        'round_detected': np.int8,
+        'channel_detected': np.int8,
+        'round': np.int8,
+        'channel': np.int8
+    }
     if barcode_dtype:
         dtypes.update({'nbad': np.int8, 'barcode': barcode_dtype, 'gene': gene_dtype})
 

@@ -174,19 +174,30 @@ def extract_features_block(data,
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
-    try:
-        df_coords = tp.batch(
-            data[0],
-            diameter=diameter,
-            minmass=minmass,
-            processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
-            separation=separation,
-            engine='numba',
-            characterize=False,  # Characterization is time-intensive (I think)
-        )
-    except ValueError as err:
-        raise ValueError('Bad parameters: diameter=%s, minmass=%s, separation=%s' %
-                         (diameter, minmass, separation)) from err
+    df_coords = []
+
+    # The presence of barcode_map indicates we should only use dot-finding on the first round with
+    # high SNR.  Otherwise, find dots on all rounds.
+    rounds_to_detect = [0] if barcode_map else range(data.shape[0])
+    for rnd in rounds_to_detect:
+        try:
+            df_coords_rnd = tp.batch(
+                data[rnd],
+                diameter=diameter,
+                minmass=minmass,
+                processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
+                separation=separation,
+                engine='numba',
+                characterize=False,  # Characterization is time-intensive (I think)
+            )
+            df_coords_rnd = remove_dup_frame_column(df_coords_rnd)
+            df_coords_rnd.insert(len(df_coords_rnd.columns) - 1, 'round_detected', rnd)
+            df_coords.append(df_coords_rnd)
+        except ValueError as err:
+            raise ValueError('Bad parameters: diameter=%s, minmass=%s, separation=%s' %
+                             (diameter, minmass, separation)) from err
+
+    df_coords = pd.concat(df_coords)
     logger.info('Detected raw number of dots: %s', df_coords.shape[0])
 
     # Remove data with null mass
@@ -205,17 +216,8 @@ def extract_features_block(data,
     if df_coords.shape[0] >= (1 << 32):
         raise ValueError('Not allowed more than 2^32 features per chunk -- labels will overlap')
 
-    # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
-    # Remove all but the first.
-    frame_dups = [i for i, e in enumerate(df_coords.columns) if e == 'frame']
-    if len(frame_dups) > 1:
-        keep = list(range(len(df_coords.columns)))
-        for frame_dup in frame_dups[1:]:
-            keep.remove(frame_dup)
-        df_coords = df_coords.iloc[:, keep]
-
     # Set index and column names to be descriptive.
-    df_coords = df_coords.rename(columns={'frame': 'chn_detected'})
+    df_coords = df_coords.rename(columns={'frame': 'channel_detected'})
 
     df_coords = df_coords.sort_values(['z', 'y', 'x']).reset_index(drop=True)
     df_coords.index.name = 'feature'
@@ -227,6 +229,9 @@ def extract_features_block(data,
 
     signal_data = []
     call_data = []
+
+    centers = df_coords[['z', 'y', 'x']].values
+
     for row in df_coords.itertuples():
         center = np.asarray([row.z, row.y, row.x], dtype=np.int)
         start = center - crop_zyx // 2
@@ -281,6 +286,20 @@ def extract_features_block(data,
     df_signal = df_signal.astype(dict(signal_dtypes()))
     df_signal = df_signal.set_index('feature')
     return df_coords, df_signal
+
+
+
+def remove_dup_frame_column(frame):
+    # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
+    # Remove all but the first.
+    frame_dups = [i for i, e in enumerate(frame.columns) if e == 'frame']
+    if len(frame_dups) > 1:
+        keep = list(range(len(frame.columns)))
+        for frame_dup in frame_dups[1:]:
+            keep.remove(frame_dup)
+        return frame.iloc[:, keep]
+    return frame
+
 
 
 def calc_confidence(signal):
@@ -339,7 +358,8 @@ def signal_dtypes():
 
 
 def calls_dtypes(barcode_dtype, gene_dtype):
-    dtypes = [('z', np.float64), ('y', np.float64), ('x', np.float64), ('mass', np.float64), ('chn_detected', np.int8)]
+    dtypes = [('z', np.float64), ('y', np.float64), ('x', np.float64), ('mass', np.float64),
+              ('round_detected', np.int8), ('channel_detected', np.int8)]
     if barcode_dtype and gene_dtype:
         dtypes.extend([('barcode', barcode_dtype), ('confidence', object), ('nbad', np.int8), ('gene', gene_dtype)])
     return dtypes
