@@ -1056,10 +1056,77 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_coords.attrs.setdefault('processing', []).append(params)
                 df_signal.attrs.setdefault('processing', []).append(params)
 
+                # TODO: consider writing this as a database blob
                 tasks = [
                     storage.write_df(df_coords, coords_path),
                     storage.write_df(df_signal, signal_path),
                 ]
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class AnalyzeCarryOverParams(dj.Manual):
+            definition = """
+            analyze_carry_over_params_name: varchar(30)
+            ---
+            analyze_carry_over_intensity_nlargest = int
+            analyze_carry_over_intensity_nquantiles = int
+            analyze_carry_over_intensity_min_quantile = float
+            analyze_carry_over_intensity_max_quantile = float
+            """
+
+        @schema
+        class AnalyzeCarryOver(dj.Computed, PathTableMixin):
+            definition = """
+            -> FeaturizeSparse
+            -> AnalyzeCarryOverParams
+            ---
+            analyze_carry_over_begin_ts: timestamp
+
+            analyze_carry_over_path: varchar(2000)
+
+            analyze_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                key['analyze_carry_over_begin_ts'] = datetime.utcnow()
+                from starmap import analysis_carry_over
+                import dask.dataframe as dd
+
+                coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
+                signal_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_signal_path')
+
+                carry_over_path = self.path('analyze_carry_over_path', key, PROCESSED)
+
+                params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
+                nlargest = params['analyze_carry_over_intensity_nlargest']
+                nquantiles = params['analyze_carry_over_intensity_nquantiles']
+                min_quantile = params['analyze_carry_over_intensity_min_quantile']
+                max_quantile = params['analyze_carry_over_intensity_max_quantile']
+
+                df_coords = storage.read_df(coords_path)
+                df_signal = storage.read_df(signal_path)
+
+                # Read the required data into memory.
+                df_joined = df_signal.join(df_coords[['round_detected', 'channel_detected']])
+                df_joined = df_joined[df_joined['channel'] == df_joined['channel_detected']]
+                df_joined = df_joined.compute()
+
+                df_carry_over = analysis_carry_over.analyze(df_joined,
+                                                            min_quantile=min_quantile,
+                                                            max_quantile=max_quantile,
+                                                            nquantiles=nquantiles,
+                                                            nlargest=nlargest)
+
+                # Convert back to dask, for consistency, and write out.
+                df_carry_over = dd.from_pandas(df_carry_over, npartitions=1)
+                df_carry_over.attrs.setdefault('processing', []).append(params)
+
+                tasks = storage.write_df(df_carry_over, carry_over_path)
                 dask.compute(tasks)
                 self.insert1(key)
 
