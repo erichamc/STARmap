@@ -25,15 +25,15 @@ your computer's GPU:
 
 .. code-block:: base
 
-$ cat /etc/docker/daemon.json
-{
-  "runtimes": {
-     "nvidia": {
-         "path": "nvidia-container-runtime",
-          "runtimeArgs": []
-      }
-  }
-}
+    $ cat /etc/docker/daemon.json
+    {
+        "runtimes": {
+            "nvidia": {
+                "path": "nvidia-container-runtime",
+                "runtimeArgs": []
+            }
+        }
+    }
 
 Create AWS SQS Queue
 --------------------

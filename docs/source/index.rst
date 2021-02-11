@@ -15,6 +15,7 @@ StarMap
    development
    docker-containers
    testing
+   metadata-specification
 
 *StarMap is a processing pipeline for processing spatial transcriptomics at scale.*
 
