@@ -178,7 +178,7 @@ def check_frame(df, fname_expected, barcode_dtype=None):
     fname_expected = TESTDATA / fname_expected
 
     # Uncomment to rewrite testdata.
-    df.to_csv(fname_expected, float_format='%.2f')
+    # df.to_csv(fname_expected, float_format='%.2f')
 
     dtypes = {
         'mass': np.float64,
