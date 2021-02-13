@@ -36,6 +36,7 @@ def run(models, reserve_jobs=False):
     models.RegisterViz().populate(reserve_jobs=reserve_jobs)
 
     models.FeaturizeSparse().populate(reserve_jobs=reserve_jobs)
+    models.AnalyzeCarryOver().populate(reserve_jobs=reserve_jobs)
 
     models.NormalizeRound().populate(reserve_jobs=reserve_jobs)
     models.NormalizeDone().populate(reserve_jobs=reserve_jobs)
@@ -51,7 +52,9 @@ def run(models, reserve_jobs=False):
     models.SegmentViz().populate(reserve_jobs=reserve_jobs)
 
     models.ConvexHull().populate(reserve_jobs=reserve_jobs)
+
     models.FeatureSegmentJoin().populate(reserve_jobs=reserve_jobs)
+    models.FeatureSparseSegmentJoin().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler='synchronous'):
         models.Analyze().populate(reserve_jobs=reserve_jobs)

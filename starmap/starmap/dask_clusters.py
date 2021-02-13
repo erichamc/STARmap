@@ -97,6 +97,8 @@ CLUSTER_TABLE_JOIN = [
     dict(table_name='RegisterShiftRoundViz', cluster_name='local'),
     dict(table_name='RegisterDone', cluster_name='local'),
     dict(table_name='RegisterViz', cluster_name='local'),
+    dict(table_name='FeaturizeSparse', cluster_name='cpu-8-180'),
+    dict(table_name='AnalyzeCarryOver', cluster_name='local'),
     dict(table_name='NormalizeRound', cluster_name='cpu-8-180'),
     dict(table_name='NormalizeDone', cluster_name='local'),
     dict(table_name='NormalizeViz', cluster_name='local'),
@@ -108,6 +110,7 @@ CLUSTER_TABLE_JOIN = [
     dict(table_name='SegmentViz', cluster_name='local'),
     dict(table_name='ConvexHull', cluster_name='cpu-2-20'),
     dict(table_name='FeatureSegmentJoin', cluster_name='cpu-2-20'),
+    dict(table_name='FeatureSparseSegmentJoin', cluster_name='cpu-2-20'),
     dict(table_name='Analyze', cluster_name='gpu-40'),
 ]
 

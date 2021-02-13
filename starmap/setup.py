@@ -43,6 +43,7 @@ setuptools.setup(
         'neuroglancer==2.15',
         'numpy>=1.18',
         'pandas>=1.0',
+        'pyarrow>=0.16',
         'pygeos>=0.8',
         'pymysql>=0.9',
         'scikit-image>=0.17',
@@ -66,7 +67,6 @@ setuptools.setup(
         'fsspec>=0.8.4',
         'gcsfs>=0.6',
         'numba>=0.48',
-        'pyarrow>=0.16',
         'tables>=3.6',
 
         # Dependencies of git repos that are not setup to correctly get their deps.

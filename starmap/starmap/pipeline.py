@@ -1069,10 +1069,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             analyze_carry_over_params_name: varchar(30)
             ---
-            analyze_carry_over_intensity_nlargest = int
-            analyze_carry_over_intensity_nquantiles = int
-            analyze_carry_over_intensity_min_quantile = float
-            analyze_carry_over_intensity_max_quantile = float
+            analyze_carry_over_intensity_nlargest: int
+            analyze_carry_over_intensity_nquantiles: int
+            analyze_carry_over_intensity_min_quantile: int
+            analyze_carry_over_intensity_max_quantile: int
             """
 
         @schema
@@ -1083,7 +1083,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             analyze_carry_over_begin_ts: timestamp
 
-            analyze_carry_over_path: varchar(2000)
+            analyze_carry_over: longblob
+            analyze_carry_over_dots_stats: longblob
+            analyze_carry_over_dots_largest: longblob
 
             analyze_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1100,8 +1102,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
                 signal_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_signal_path')
 
-                carry_over_path = self.path('analyze_carry_over_path', key, PROCESSED)
-
                 params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
                 nlargest = params['analyze_carry_over_intensity_nlargest']
                 nquantiles = params['analyze_carry_over_intensity_nquantiles']
@@ -1116,18 +1116,19 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_joined = df_joined[df_joined['channel'] == df_joined['channel_detected']]
                 df_joined = df_joined.compute()
 
-                df_carry_over = analysis_carry_over.analyze(df_joined,
-                                                            min_quantile=min_quantile,
-                                                            max_quantile=max_quantile,
-                                                            nquantiles=nquantiles,
-                                                            nlargest=nlargest)
+                df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_joined,
+                                                                                            min_quantile=min_quantile,
+                                                                                            max_quantile=max_quantile,
+                                                                                            nquantiles=nquantiles,
+                                                                                            nlargest=nlargest)
+                import pyarrow as pa
+                context = pa.default_serialization_context()
+                pd_to_bytes = lambda df: context.serialize(df).to_buffer().to_pybytes()
 
-                # Convert back to dask, for consistency, and write out.
-                df_carry_over = dd.from_pandas(df_carry_over, npartitions=1)
-                df_carry_over.attrs.setdefault('processing', []).append(params)
+                key['analyze_carry_over_dots_stats'] = pd_to_bytes(df_dots_stats)
+                key['analyze_carry_over'] = pd_to_bytes(df_carry_over)
+                key['analyze_carry_over_dots_largest'] = pd_to_bytes(df_dots_largest)
 
-                tasks = storage.write_df(df_carry_over, carry_over_path)
-                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1634,6 +1635,38 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class FeatureSparseSegmentJoin(dj.Computed, PathTableMixin):
+            definition = """
+            -> FeaturizeSparse
+            -> CellExpand
+            ---
+            feature_sparse_segment_join_begin_ts: timestamp
+            feature_sparse_segment_join_path: varchar(2000)
+            feature_sparse_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                key['feature_sparse_segment_join_begin_ts'] = datetime.utcnow()
+
+                featurize_sparse_coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
+                segment_path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
+
+                ddf_coords = storage.read_df(featurize_sparse_coords_path)
+                segment_arr = storage.read_array(segment_path)
+
+                from starmap import feature_segment_join
+                df_join = feature_segment_join.join(ddf_coords, segment_arr.squeeze(['round', 'channel']))
+
+                path = self.path('feature_sparse_segment_join_path', key, PROCESSED)
+                tasks = storage.write_df(df_join, path)
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
         class AnalyzeParams(dj.Manual):
             definition = """
             analyze_params_name: varchar(30)
@@ -1701,6 +1734,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterFullParams
             -> [nullable] RegisterShiftParams
             -> [nullable] FeaturizeSparseParams
+            -> [nullable] AnalyzeCarryOverParams
             -> [nullable] NormalizeParams
             -> [nullable] FeaturizeParams
             -> [nullable] NucleusSegmentParams

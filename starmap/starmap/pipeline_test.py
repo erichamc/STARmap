@@ -4,6 +4,7 @@ import pathlib
 import shutil
 import uuid
 
+import pyarrow as pa
 import pytest
 import tifffile
 import xarray as xr
@@ -14,6 +15,8 @@ from starmap import storage
 from starmap.pipeline_test_utils import assert_all_shapes, assert_all_stats
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+
+PA_CONTEXT = pa.default_serialization_context()
 
 
 @pytest.fixture(name='models')
@@ -35,7 +38,11 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   num_features_sparse=64,
+                  num_carry_over=3,
+                  num_carry_over_dots_stats=4,
+                  num_carry_over_dots_largest=15,
                   num_hulls=36,
+                  num_feature_sparse_segments_join=-1,
                   num_analyze_stats=56,
                   num_analyze_signals=736)
 
@@ -51,7 +58,8 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
-                         featurize_sparse_params_name='featurize_sparse',
+                         featurize_sparse_params_name='featurize-sparse',
+                         analyze_carry_over_params_name='analyze-carry-over',
                          nucleus_segment_params_name='nuc-seg',
                          cell_segment_params_name='cell-seg',
                          cell_expand_params_name='cell-exp',
@@ -75,11 +83,15 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
                   num_features_sparse=2206,
+                  num_carry_over=-1,
+                  num_carry_over_dots_stats=-1,
+                  num_carry_over_dots_largest=-1,
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
                   num_features=610,
                   num_feature_segments_join=385,
+                  num_feature_sparse_segments_join=-1,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, dna_rnd=7)
@@ -109,7 +121,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
-                         featurize_sparse_params_name='featurize_sparse',
+                         featurize_sparse_params_name='featurize-sparse',
+                         analyze_carry_over_params_name='analyze-carry-over',
                          normalize_params_name='norm',
                          featurize_params_name='featurize',
                          nucleus_segment_params_name='nuc-seg',
@@ -135,11 +148,17 @@ def setup_common_spec(models, dna_rnd):
              register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
     models.FeaturizeSparseParams.insert1(
-        dict(featurize_sparse_params_name='featurize_sparse',
+        dict(featurize_sparse_params_name='featurize-sparse',
              featurize_sparse_minmass=50,
              featurize_sparse_diameter_nm=500,
              featurize_sparse_separation_nm=2500,
              featurize_sparse_crop_nm=500))
+    models.AnalyzeCarryOverParams.insert1(
+        dict(analyze_carry_over_params_name='analyze-carry-over',
+             analyze_carry_over_intensity_nlargest=5,
+             analyze_carry_over_intensity_nquantiles=10,
+             analyze_carry_over_intensity_min_quantile=4,
+             analyze_carry_over_intensity_max_quantile=9))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='nuc-seg',
              nucleus_round_base=0,
@@ -174,11 +193,15 @@ def run_pipeline_test(models,
                       spec_pipeline,
                       acq_name,
                       json_file,
-                      num_features_sparse,
                       subdir,
+                      num_features_sparse,
+                      num_carry_over,
+                      num_carry_over_dots_stats,
+                      num_carry_over_dots_largest,
                       num_hulls,
                       num_analyze_stats,
                       num_analyze_signals,
+                      num_feature_sparse_segments_join,
                       num_features=None,
                       num_feature_segments_join=None,
                       detected_genes=None):
@@ -268,6 +291,18 @@ def run_pipeline_test(models,
     num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
     assert frame.shape == (num_feature_signals_sparse, 3)
 
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over, 2)
+
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_stats')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over_dots_stats, 2)
+
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_largest')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over_dots_largest, 1)
+
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
@@ -320,7 +355,10 @@ def run_pipeline_test(models,
     else:
         assert len(models.FeatureSegmentJoin()) == 0
 
-    path = (models.Analyze & proc).fetch1('analyze_stats_path')
+    path = (models.FeatureSparseSegmentJoin & proc).fetch1('feature_sparse_segment_join_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (num_feature_sparse_segments_join, 1)
+
     frame = storage.read_df(path).compute()
     assert frame.shape == (num_analyze_stats, 5)
 
@@ -347,7 +385,7 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
     # Keys for the fake data
     tiff_stack = {**spec_acq, 'tiff_stack_params_name': tiff_stack_params_name}
 
-    data = storage.read_array(str(testdata_big / subdir))
+    data_arr = storage.read_array(str(testdata_big / subdir))
 
     acq_rounds = models.Acquisition.AcquisitionRound() & spec_acq
     for acq_round in acq_rounds.fetch('KEY'):
@@ -359,10 +397,10 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
         md_key = {
             **acq_round,
             'acquisition_round_stitch_params': (0, 0, 0),
-            'acquisition_round_resolution': data.attrs['resolution'],
-            'acquisition_round_shape': data.shape[2:],
-            'acquisition_round_num_channels': data.shape[1],
-            'acquisition_round_dtype': data.dtype.str,
+            'acquisition_round_resolution': data_arr.attrs['resolution'],
+            'acquisition_round_shape': data_arr.shape[2:],
+            'acquisition_round_num_channels': data_arr.shape[1],
+            'acquisition_round_dtype': data_arr.dtype.str,
             'acquisition_round_fov_len': 1,
         }
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
@@ -381,11 +419,11 @@ def setup_fake_data(subdir, spec_acq, tiff_stack_params_name, models, tmp_path, 
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
         # Write fake data to tiff stack.
-        data_rnd = data.sel(round=rnd)
+        data_rnd = data_arr.sel(round=rnd)
         for chn in data_rnd['channel']:
             data_chn = data_rnd.sel(channel=chn)
             tiff_path_chn = tiff_path / f'CH_{chn.item()}' / 'F0.tif'
             tiff_path_chn.parent.mkdir(parents=True)
             tifffile.imwrite(tiff_path_chn, data_chn.data)
 
-    return data.shape[2:]
+    return data_arr.shape[2:]
