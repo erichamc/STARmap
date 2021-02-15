@@ -42,7 +42,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   num_carry_over_dots_stats=4,
                   num_carry_over_dots_largest=15,
                   num_hulls=36,
-                  num_feature_sparse_segments_join=-1,
+                  num_feature_sparse_segments_join=50,
                   num_analyze_stats=56,
                   num_analyze_signals=736)
 
@@ -70,7 +70,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
 
 @pytest.mark.db
 @pytest.mark.bigdata
-@pytest.mark.slow(reason='1 minute')
+@pytest.mark.slow(reason='4 minutes')
 def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     detected_genes = {
         'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn',
@@ -83,15 +83,15 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
                   num_features_sparse=2206,
-                  num_carry_over=-1,
-                  num_carry_over_dots_stats=-1,
-                  num_carry_over_dots_largest=-1,
+                  num_carry_over=26,
+                  num_carry_over_dots_stats=33,
+                  num_carry_over_dots_largest=159,
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
                   num_features=610,
                   num_feature_segments_join=385,
-                  num_feature_sparse_segments_join=-1,
+                  num_feature_sparse_segments_join=1247,
                   detected_genes=detected_genes)
 
     setup_common_spec(models, dna_rnd=7)
@@ -153,12 +153,6 @@ def setup_common_spec(models, dna_rnd):
              featurize_sparse_diameter_nm=500,
              featurize_sparse_separation_nm=2500,
              featurize_sparse_crop_nm=500))
-    models.AnalyzeCarryOverParams.insert1(
-        dict(analyze_carry_over_params_name='analyze-carry-over',
-             analyze_carry_over_intensity_nlargest=5,
-             analyze_carry_over_intensity_nquantiles=10,
-             analyze_carry_over_intensity_min_quantile=4,
-             analyze_carry_over_intensity_max_quantile=9))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='nuc-seg',
              nucleus_round_base=0,
@@ -183,6 +177,12 @@ def setup_common_spec(models, dna_rnd):
              tile=0,
              cellprob_threshold=0))
     models.CellExpandParams.insert1(dict(cell_expand_params_name='cell-exp', footprint_nm=1000, iterations=3))
+    models.AnalyzeCarryOverParams.insert1(
+        dict(analyze_carry_over_params_name='analyze-carry-over',
+             analyze_carry_over_intensity_nlargest=5,
+             analyze_carry_over_intensity_nquantiles=10,
+             analyze_carry_over_intensity_min_quantile=4,
+             analyze_carry_over_intensity_max_quantile=9))
     models.AnalyzeParams.insert1(dict(analyze_params_name='ana'))
 
 
@@ -291,18 +291,6 @@ def run_pipeline_test(models,
     num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
     assert frame.shape == (num_feature_signals_sparse, 3)
 
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over, 2)
-
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_stats')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over_dots_stats, 2)
-
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_largest')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over_dots_largest, 1)
-
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
@@ -359,6 +347,19 @@ def run_pipeline_test(models,
     frame = storage.read_df(path).compute()
     assert frame.shape == (num_feature_sparse_segments_join, 1)
 
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over, 2)
+
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_stats')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over_dots_stats, 2)
+
+    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_largest')
+    frame = PA_CONTEXT.deserialize(frame_bytes)
+    assert frame.shape == (num_carry_over_dots_largest, 1)
+
+    path = (models.Analyze & proc).fetch1('analyze_stats_path')
     frame = storage.read_df(path).compute()
     assert frame.shape == (num_analyze_stats, 5)
 
