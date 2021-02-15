@@ -69,7 +69,7 @@ def test_extract_features_no_barcode(img):
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     check_frame(df_coords, 'extract_features_no_barcode_coords.csv', barcode_dtype_0)
-    check_frame(df_signal, 'extract_features_signal.csv', barcode_dtype_0)
+    check_frame(df_signal, 'extract_features_no_barcode_signal.csv', barcode_dtype_0)
 
 
 @pytest.mark.smoke
@@ -146,7 +146,7 @@ def test_extract_features_block_no_barcode(img):
                                                                 channel_map=channel_map)
 
     check_frame(df_coords, 'extract_features_block_no_barcode_coords.csv')
-    check_frame(df_signal, 'extract_features_block_signal.csv')  # Signal is no different.
+    check_frame(df_signal, 'extract_features_block_no_barcode_signal.csv')  # Signal is no different.
 
 
 @pytest.mark.smoke
