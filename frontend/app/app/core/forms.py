@@ -75,7 +75,7 @@ class RegisterFullForm(FlaskForm):
 
 
 class RegisterShiftForm(FlaskForm):
-    """Form used for creating a new stitch algorithm."""
+    """Form used for applying registration shifts to data."""
     register_shift_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
     register_shift_depth = IntTupleField('# Neighboring Pixels to include in parallel chunking',
                                          validators=[TupleSize(3)],
@@ -87,6 +87,17 @@ class RegisterShiftForm(FlaskForm):
     def validate_depth(self, field):
         if field.data[0] != 0:
             raise ValidationError('Registration depth does not support non-zero z yet')
+
+
+class FeaturizeSparseForm(FlaskForm):
+    """Form for detecting sparse features."""
+    featurize_sparse_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    featurize_sparse_minmass = IntegerField('Trackpy minmass param denoting minimum cutoff of dot signal',
+                                            validators=[NumberRange(0)])
+    featurize_sparse_diameter_nm = IntegerField('Approximate diameter of dots (nm)', validators=[NumberRange(0)])
+    featurize_sparse_separation_nm = IntegerField('Minimum separation of dots (nm)', validators=[NumberRange(0)])
+    featurize_sparse_crop_nm = IntegerField('Width of signal region around dot-center (nm)',
+                                            validators=[NumberRange(0)])
 
 
 class NormalizeForm(FlaskForm):
@@ -103,10 +114,7 @@ class FeaturizeForm(FlaskForm):
                                      validators=[NumberRange(0)])
     featurize_diameter_nm = IntegerField('Approximate diameter of dots (nm)', validators=[NumberRange(0)])
     featurize_separation_nm = IntegerField('Minimum separation of dots (nm)', validators=[NumberRange(0)])
-    featurize_crop_nm = IntegerField(
-        'Width of signal region around dot-center (nm)',
-        validators=[NumberRange(0)],
-    )
+    featurize_crop_nm = IntegerField('Width of signal region around dot-center (nm)', validators=[NumberRange(0)])
     featurize_confidence_threshold = FloatField('Dot calling confidence threshold',
                                                 validators=[DataRequired(), NumberRange(0)],
                                                 default=5)
@@ -162,6 +170,43 @@ class CellExpandForm(FlaskForm):
     cell_expand_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
     footprint_nm = IntegerField('Footprint for iterative expansion (nm)', validators=[NumberRange(0)])
     iterations = IntegerField('Number of iterations', validators=[NumberRange(1)])
+
+
+class AnalyzeCarryOverForm(FlaskForm):
+    """Form used for specifying parameters for round-to-round carry over analysis."""
+    analyze_carry_over_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+    analyze_carry_over_intensity_nlargest = IntegerField('# largest dots to use for QC plots',
+                                                         validators=[NumberRange(1)])
+    analyze_carry_over_intensity_nquantiles = IntegerField('# quantiles to use',
+                                                           validators=[NumberRange(1)],
+                                                           default=10)
+    analyze_carry_over_intensity_min_quantile = IntegerField('Min quantile for analysis',
+                                                             validators=[NumberRange(0)],
+                                                             default=5)
+    analyze_carry_over_intensity_max_quantile = IntegerField('Max quantile for analysis',
+                                                             validators=[NumberRange(1)],
+                                                             default=9)
+
+    def validate(self, extra_validators=None):
+        """Custom validation of quantile fields."""
+        if not super().validate(extra_validators=extra_validators):
+            return False
+
+        result = True
+
+        if self.analyze_carry_over_intensity_max_quantile.data <= self.analyze_carry_over_intensity_min_quantile.data:
+            self.analyze_carry_over_intensity_max_quantile.errors.append('must be > min quantile')
+            result = False
+
+        if self.analyze_carry_over_intensity_min_quantile.data >= self.analyze_carry_over_intensity_nquantiles.data:
+            self.analyze_carry_over_intensity_min_quantile.errors.append('must be < # quantiles')
+            result = False
+
+        if self.analyze_carry_over_intensity_max_quantile.data > self.analyze_carry_over_intensity_nquantiles.data:
+            self.analyze_carry_over_intensity_max_quantile.errors.append('must be <= # quantiles')
+            result = False
+
+        return result
 
 
 class AnalyzeForm(FlaskForm):

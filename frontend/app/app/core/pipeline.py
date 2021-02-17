@@ -71,6 +71,10 @@ config_dct = collections.OrderedDict({
         'form': forms.RegisterShiftForm,
         'params_model': models.RegisterShiftParams
     },
+    'featurize_sparse': {
+        'form': forms.FeaturizeSparseForm,
+        'params_model': models.FeaturizeSparseParams
+    },
     'normalize': {
         'form': forms.NormalizeForm,
         'params_model': models.NormalizeParams
@@ -90,6 +94,10 @@ config_dct = collections.OrderedDict({
     'cell_expand': {
         'form': forms.CellExpandForm,
         'params_model': models.CellExpandParams,
+    },
+    'analyze_carry_over': {
+        'form': forms.AnalyzeCarryOver,
+        'params_model': models.AnalyzeCarryOverParams
     },
     'analyze': {
         'form': forms.AnalyzeForm,
