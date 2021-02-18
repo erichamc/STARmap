@@ -1,5 +1,7 @@
 # Helpful targets for common chores.
-TAG=0.0.1
+
+# All subdirectories should have same version -- use the starmap version.
+TAG := $(shell python starmap/setup.py --version version)
 
 build: build_starmap
 
