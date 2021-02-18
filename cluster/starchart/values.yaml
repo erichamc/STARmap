@@ -153,8 +153,8 @@ daskhub:
 
     singleuser:
       memory:
-        limit: 30G
-        guarantee: 30G
+        limit: 20G
+        guarantee: 20G
       cpu:
         limit: 3
         guarantee: 3
