@@ -96,7 +96,7 @@ config_dct = collections.OrderedDict({
         'params_model': models.CellExpandParams,
     },
     'analyze_carry_over': {
-        'form': forms.AnalyzeCarryOver,
+        'form': forms.AnalyzeCarryOverForm,
         'params_model': models.AnalyzeCarryOverParams
     },
     'analyze': {
