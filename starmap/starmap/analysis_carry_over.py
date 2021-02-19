@@ -10,8 +10,15 @@ def analyze(df_joined, min_quantile, max_quantile, nquantiles=100, nlargest=10):
 
     df_joined['signal_norm'] = df_joined['signal'] / df_detect['signal']
 
-    filter_autofluoresence = lambda df: np.count_nonzero(df['signal_norm'] > 0.5) == 1
-    df_filtered_auto = df_joined.groupby('feature').filter(filter_autofluoresence)
+    # The following groupby/filter is 10x slower than the specialized implementation below,
+    # which is faster due to using numpy arrays (.values) and only using the single column
+    # neccesary (signal_norm).
+    # filter_autofluoresence = lambda df: np.count_nonzero(df['signal_norm'] > 0.5) == 1
+    # df_filtered_auto = df_joined.groupby('feature').filter(filter_autofluoresence)
+    calc_autofluoresence = lambda s: np.count_nonzero(s.values > 0.5)
+    high_signal = df_joined['signal_norm'].groupby('feature').apply(calc_autofluoresence)
+    keep_features = high_signal[high_signal == 1].index.unique()
+    df_filtered_auto = df_joined.loc[keep_features]
 
     df_detect_filtered = df_filtered_auto[df_filtered_auto['round'] == df_filtered_auto['round_detected']]
     df_dots_grouped = df_detect_filtered.groupby(['round', 'channel'])['signal']
