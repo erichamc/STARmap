@@ -1652,8 +1652,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # Read the required data into memory.
                 df_joined = df_signal.join(df_coords[['round_detected', 'channel_detected']])
                 df_joined = df_joined[df_joined['channel'] == df_joined['channel_detected']]
-                df_joined = df_joined.join(df_segment_join)
+                df_joined = df_joined.join(df_segment_join.astype({'segment_id': 'Int64'}))  # Int64 is nullable
+
+                logger.info('Reading sparse features into memory')
                 df_joined = df_joined.compute()
+                logger.info('Done reading sparse features into memory')
 
                 df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_joined,
                                                                                             min_quantile=min_quantile,
