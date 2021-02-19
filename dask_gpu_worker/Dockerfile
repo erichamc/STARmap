@@ -30,21 +30,17 @@ CMD [ "/bin/bash" ]
 
 FROM miniconda AS dask_worker
 
-# pyyaml installed without pinning is older and cannot be uninstalled in later stages because of how
-# it is packaged.
-# https://github.com/yaml/pyyaml/issues/349
 RUN conda install --yes \
     -c conda-forge \
     python=3.8.6 \
     python-blosc \
     cytoolz \
-    dask==2021.1.1 \
-    distributed==2021.1.1 \
+    dask==2021.2.0 \
+    distributed==2021.2.0 \
     lz4 \
     nomkl \
-    numpy==1.18.5 \
-    pandas==1.1.3 \
-    pyyaml==5.3.1 \
+    numpy==1.19.5 \
+    pandas==1.2.2 \
     tini==0.18.0 \
     jupyter-server-proxy=1.5.0 \
     && conda clean -tipsy \

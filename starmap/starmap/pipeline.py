@@ -55,7 +55,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             except KeyError as err:
                 raise PipelineError('Retreiving with setting full primary key.') from err
             toplevel_dir = self._dirs[kind]
-            key_hash = dj.hash.hash_key_values(primary_key)
+            key_hash = dj.hash.key_hash(primary_key)
             path_full = io.join(toplevel_dir, self.database, self.table_name, column, key_hash)
             key[column] = path_full
             return path_full

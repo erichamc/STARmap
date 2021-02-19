@@ -30,17 +30,17 @@ setuptools.setup(
         'csaps>=0.11',
         'cupy-cuda101==8.2.0',
         'cupyimg @ git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c',
-        'dask[complete]==2021.1.1',
+        'dask[complete]==2021.2.0',
         'dask_gateway==0.9.0',
         'datajoint>=0.12',
-        'distributed==2021.1.1',
+        'distributed==2021.2.0',
         'geopandas>0.8',
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
         'lmfit>=1.0.0',
         'mahotas>=1.4',
         'mpi4py==3.0.3',
-        'neuroglancer==2.15',
+        'neuroglancer==2.20',
         'numpy>=1.18',
         'pandas>=1.0',
         'pyarrow>=0.16',
@@ -73,7 +73,7 @@ setuptools.setup(
         # These are the packages not already pulled in by other dependencies.
         # igneous
         'google-cloud-logging',
-        'kimimaro==2.0.0',  # igneous NEEDS numpy in your env first!  BAD!!!!
+        'kimimaro==2.0.3',  # igneous NEEDS numpy in your env first!  BAD!!!!
         'tinybrain',
         'zmesh>=0.3.0',
 

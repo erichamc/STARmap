@@ -64,9 +64,9 @@ WORKDIR ${HOMEDIR}/wheels
 # psutil pinned by cloud-volume
 RUN pip wheel \
     crcmod==1.7 \
-    kimimaro==2.0.0 \
+    kimimaro==2.0.3 \
     mpi4py==3.0.3 \
-    neuroglancer==2.15 \
+    neuroglancer==2.20 \
     psutil==5.4.3
 
 ###############################################################
@@ -81,21 +81,15 @@ COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wh
 USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
-# Uninstalls original fsspec so the github tagged version in requirements.txt will get used.
-# The github tagged version is needed for bugfixes around large xfers on GCS and a pickling problem.
-# It is unclear why requirements.txt does not install.
-RUN pip uninstall -y fsspec
+
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
-    kimimaro==2.0.0 \
+    kimimaro==2.0.3 \
     mpi4py==3.0.3 \
-    neuroglancer==2.15 \
+    neuroglancer==2.20 \
     psutil==5.4.3 \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels
-
-# Pull in latest gcsfs for better error logging.
-RUN pip install git+git://github.com/dask/gcsfs.git@98dbd557a0faa1e29c024230d69ba278ed6a756a
 
 COPY . /starmap/
 RUN pip install --no-deps /starmap
