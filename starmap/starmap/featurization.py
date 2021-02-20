@@ -60,9 +60,10 @@ def extract_features_arr(arr,
     depth = (0, 0) + tuple(np.max([diameter, crop], axis=0))
     data_overlapping_chunks = da.overlap.overlap(arr.data, depth=depth, boundary='reflect')
 
-    # Need to map channel indices back to actual channel numbers.
-    # TODO: Change dask.delayed to be more xarray friendly, so that extract_features_block can know the
-    #       correct channels.
+    # We drop in dask arrays, which do not have the original coordinates.  Need to map round and channel
+    # indices back to original values.
+    # TODO: Stay within xarray so that coordinates are carried along.
+    round_map = dict(enumerate(arr['round'].values))
     channel_map = dict(enumerate(arr['channel'].values))
 
     if barcode_map:
@@ -86,6 +87,7 @@ def extract_features_arr(arr,
                                                                 diameter=diameter,
                                                                 separation=separation,
                                                                 crop=crop,
+                                                                round_map=round_map,
                                                                 channel_map=channel_map,
                                                                 barcode_map=barcode_map,
                                                                 confidence_threshold=confidence_threshold,
@@ -120,7 +122,8 @@ def extract_features_block(data,
                            diameter,
                            separation,
                            crop,
-                           channel_map,
+                           round_map=None,
+                           channel_map=None,
                            barcode_map=None,
                            confidence_threshold=None,
                            barcode_dtype=None,
@@ -165,6 +168,11 @@ def extract_features_block(data,
     if len(crop) != 3:
         raise ValueError('Crop needs to be length 3.  It is: %s' % str(crop))
 
+    if round_map is None:
+        round_map = {}
+    if channel_map is None:
+        channel_map = {}
+
     offsets_zyx = np.asarray(offsets[2:])
     depth_zyx = np.asarray(depth[2:])
     shape_zyx = np.asarray(data.shape[2:])
@@ -191,7 +199,11 @@ def extract_features_block(data,
                 characterize=False,  # Characterization is time-intensive (I think)
             )
             df_coords_rnd = remove_dup_frame_column(df_coords_rnd)
-            df_coords_rnd.insert(len(df_coords_rnd.columns) - 1, 'round_detected', rnd)
+            df_coords_rnd.insert(len(df_coords_rnd.columns) - 1, 'round_detected', round_map.get(rnd, rnd))
+            df_coords_rnd = df_coords_rnd.rename(columns={'frame': 'channel_detected'})
+            if channel_map:
+                cmap = lambda x: channel_map.get(x, x)
+                df_coords_rnd.loc[:, 'channel_detected'] = df_coords_rnd['channel_detected'].map(cmap)
             df_coords.append(df_coords_rnd)
         except ValueError as err:
             raise ValueError('Bad parameters: diameter=%s, minmass=%s, separation=%s' %
@@ -216,9 +228,6 @@ def extract_features_block(data,
     if df_coords.shape[0] >= (1 << 32):
         raise ValueError('Not allowed more than 2^32 features per chunk -- labels will overlap')
 
-    # Set index and column names to be descriptive.
-    df_coords = df_coords.rename(columns={'frame': 'channel_detected'})
-
     df_coords = df_coords.sort_values(['z', 'y', 'x']).reset_index(drop=True)
     df_coords.index.name = 'feature'
     if block_idx > 0:
@@ -230,10 +239,11 @@ def extract_features_block(data,
     signal_data = []
     call_data = []
 
+    indices = df_coords.index.values
     centers = df_coords[['z', 'y', 'x']].values
 
-    for row in df_coords.itertuples():
-        center = np.asarray([row.z, row.y, row.x], dtype=np.int)
+    for index, center in zip(indices, centers):
+        center = np.asarray(center, dtype=np.int)
         start = center - crop_zyx // 2
         end = start + crop_zyx
 
@@ -247,7 +257,7 @@ def extract_features_block(data,
 
         for rnd in range(signal.shape[0]):
             for chn in range(signal.shape[1]):
-                signal_data.append([row.Index, rnd, channel_map[chn], signal[rnd, chn]])
+                signal_data.append([index, round_map.get(rnd, rnd), channel_map.get(chn, chn), signal[rnd, chn]])
 
         if not barcode_map:
             continue
@@ -256,8 +266,8 @@ def extract_features_block(data,
         confidence = np.empty(signal.shape[0], np.float32)
         for rnd in range(signal.shape[0]):
             chan_max_idx, confidence_rnd = calc_confidence(signal[rnd])
-            chan_max = str(channel_map.get(chan_max_idx, chan_max_idx))
-            barcode.append(chan_max)
+            chan_max = channel_map.get(chan_max_idx, chan_max_idx)
+            barcode.append(str(chan_max))
             confidence[rnd] = confidence_rnd
 
         nbad = np.count_nonzero(confidence < confidence_threshold)
@@ -288,7 +298,6 @@ def extract_features_block(data,
     return df_coords, df_signal
 
 
-
 def remove_dup_frame_column(frame):
     # The trackpy algorithm has a duplicate "frame" column on occasion, likely when the dataframe is empty.
     # Remove all but the first.
@@ -299,7 +308,6 @@ def remove_dup_frame_column(frame):
             keep.remove(frame_dup)
         return frame.iloc[:, keep]
     return frame
-
 
 
 def calc_confidence(signal):

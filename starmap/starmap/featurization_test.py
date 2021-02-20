@@ -112,7 +112,6 @@ def test_extract_features_min_size(img):
 @pytest.mark.smoke
 def test_extract_features_block(img):
     """Test to verify basic functionality on single chunk of data."""
-    channel_map = {0: 0, 1: 1}
     df_coords, df_signal = featurization.extract_features_block(img,
                                                                 block_idx=0,
                                                                 offsets=(0, 0, 0, 0, 0),
@@ -121,7 +120,6 @@ def test_extract_features_block(img):
                                                                 diameter=(3, 5, 5),
                                                                 separation=(2, 4, 4),
                                                                 crop=(1, 3, 3),
-                                                                channel_map=channel_map,
                                                                 barcode_map=barcode_map_0,
                                                                 confidence_threshold=5,
                                                                 barcode_dtype=barcode_dtype_0,
@@ -134,7 +132,6 @@ def test_extract_features_block(img):
 @pytest.mark.smoke
 def test_extract_features_block_no_barcode(img):
     """Test to functionality without barcoding on single chunk of data."""
-    channel_map = {0: 0, 1: 1}
     df_coords, df_signal = featurization.extract_features_block(img,
                                                                 block_idx=0,
                                                                 offsets=(0, 0, 0, 0, 0),
@@ -142,19 +139,21 @@ def test_extract_features_block_no_barcode(img):
                                                                 minmass=50000,
                                                                 diameter=(3, 5, 5),
                                                                 separation=(2, 4, 4),
-                                                                crop=(1, 3, 3),
-                                                                channel_map=channel_map)
+                                                                crop=(1, 3, 3))
 
     check_frame(df_coords, 'extract_features_block_no_barcode_coords.csv')
     check_frame(df_signal, 'extract_features_block_no_barcode_signal.csv')  # Signal is no different.
 
 
 @pytest.mark.smoke
-def test_extract_features_channel_map(img):
+def test_extract_features_coord_maps(img):
     """Test channels get mapped properly."""
     arr = xr.DataArray(img,
                        dims=['round', 'channel', 'z', 'y', 'x'],
-                       coords={'channel': [4, 5]},
+                       coords={
+                           'round': [3, 4],
+                           'channel': [4, 5]
+                       },
                        attrs={'resolution': [200, 100, 100]})
     df_coords, df_signal = featurization.extract_features_arr(arr,
                                                               minmass=50000,
@@ -165,8 +164,8 @@ def test_extract_features_channel_map(img):
                                                               confidence_threshold=5)
     df_coords, df_signal = dask.compute(df_coords, df_signal)
 
-    check_frame(df_coords, 'extract_features_channel_map_coords.csv', barcode_dtype_1)
-    check_frame(df_signal, 'extract_features_channel_map_signal.csv', barcode_dtype_1)
+    check_frame(df_coords, 'extract_features_coord_maps_coords.csv', barcode_dtype_1)
+    check_frame(df_signal, 'extract_features_coord_maps_signal.csv', barcode_dtype_1)
 
 
 def check_frame(df, fname_expected, barcode_dtype=None):
