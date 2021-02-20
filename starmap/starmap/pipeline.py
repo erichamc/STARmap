@@ -1663,13 +1663,22 @@ def get_schema_and_models_from_args(prefix, dirs):
                     analyze_rounds = range(rounds_start, rounds_stop)
                     df_data = df_data[df_data['round'].isin(analyze_rounds)
                                       & df_data['round_detected'].isin(analyze_rounds)]
-                if skip_encodings:
-                    df_data = df_data[~df_data['encoding'].isin(skip_encodings)
-                                      & ~df_data['encoding_detected'].isin(skip_encodings)]
 
                 logger.info('Reading sparse features into memory')
                 df_data = df_data.compute()
                 logger.info('Done reading sparse features into memory')
+
+                # Encoding work is done in memory, as its complex to do efficiently in dask and is
+                # not a big inefficiency.
+                encoding_data = (Pipeline.Acquisition.AcquisitionChannel & key).fetch(
+                    'acquisition_round', 'acquisition_channel', 'acquisition_channel_encoding')
+
+                df_data = analysis_carry_over.add_encodings(df_data, encoding_data)
+
+                # Filter out encodings that are not analyzed
+                if skip_encodings:
+                    df_data = df_data[~df_data['encoding'].isin(skip_encodings)
+                                      & ~df_data['encoding_detected'].isin(skip_encodings)]
 
                 df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_data,
                                                                                             min_quantile=min_quantile,

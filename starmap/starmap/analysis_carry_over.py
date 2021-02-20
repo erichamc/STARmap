@@ -4,6 +4,20 @@ import numpy as np
 import pandas as pd
 
 
+def add_encodings(df_data, encoding_data):
+    rnds, chns, encodings = encoding_data
+    rnd_chn = zip(rnds, chns)
+    encoding_map = {k: v for k, v in zip(rnd_chn, encodings)}
+
+    def add_encoding(rnd_name, chn_name, enc_name):
+        df_data[enc_name] = list(zip(df_data[rnd_name], df_data[chn_name]))
+        df_data[enc_name] = df_data[enc_name].map(encoding_map)
+
+    add_encoding('round', 'channel', 'encoding')
+    add_encoding('round_detected', 'channel_detected', 'encoding_detected')
+    return df_data
+
+
 def analyze(df_data, min_quantile, max_quantile, nquantiles=100, nlargest=10):
     """Calculates statistics about the carry-over signal from one round to subequent rounds."""
 
@@ -40,6 +54,10 @@ def analyze(df_data, min_quantile, max_quantile, nquantiles=100, nlargest=10):
     df_carry_over = df_filtered_auto[(df_filtered_auto['round_offset'] == 1)
                                      & (df_filtered_auto['signal_quantile'] >= min_quantile) &
                                      (df_filtered_auto['signal_quantile'] < max_quantile)]
-    df_carry_over = df_carry_over.groupby(['round_detected', 'channel_detected', 'round'])['signal_norm'].agg(['mean', 'std'])
+    df_carry_over = df_carry_over.groupby(['round_detected', 'channel_detected',
+                                           'round'])['signal_norm'].agg(['mean', 'std'])
 
     return df_dots_stats, df_carry_over, df_dots_largest
+
+
+'acquisition_round',
