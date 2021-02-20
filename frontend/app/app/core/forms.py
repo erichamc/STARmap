@@ -186,6 +186,13 @@ class AnalyzeCarryOverForm(FlaskForm):
     analyze_carry_over_intensity_max_quantile = IntegerField('Max quantile for analysis',
                                                              validators=[NumberRange(1)],
                                                              default=9)
+    analyze_carry_over_skip_encodings = StringTupleField(
+        'Encodings for which to skip analysis',
+        description='Comma-separated.  Can use quoting if comma in encoding name.')
+    analyze_carry_over_analyize_round_start = IntegerField('First round to use for carry over analysis',
+                                                           validators=[Optional(), NumberRange(0)])
+    analyze_carry_over_analyize_round_stop = IntegerField('Last round to use for carry over analysis (+1)',
+                                                          validators=[Optional(), NumberRange(0)])
 
     def validate(self, extra_validators=None):
         """Custom validation of quantile fields."""

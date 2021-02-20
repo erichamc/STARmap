@@ -1051,7 +1051,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 paths_reg = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path',
                                                                       order_by='acquisition_round')
                 data_reg = storage.read_rounds(paths_reg)
-                data_reg = data_reg.sel(round=range(2, 11), channel=[0, 1, 2, 4])
                 df_coords, df_signal = featurization.extract_features_arr(data_reg, minmass, diameter_nm, separation_nm,
                                                                           crop_nm)
                 df_coords.attrs.setdefault('processing', []).append(params)
@@ -1609,6 +1608,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             analyze_carry_over_intensity_nquantiles: int
             analyze_carry_over_intensity_min_quantile: int
             analyze_carry_over_intensity_max_quantile: int
+            analyze_carry_over_skip_encodings = NULL: blob
+            analyze_carry_over_analyize_round_start = NULL: int
+            analyze_carry_over_analyize_round_stop = NULL: int
             """
 
         @schema
@@ -1634,7 +1636,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key['analyze_carry_over_begin_ts'] = datetime.utcnow()
                 from starmap import analysis_carry_over
-                import dask.dataframe as dd
 
                 coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
                 signal_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_signal_path')
@@ -1645,21 +1646,32 @@ def get_schema_and_models_from_args(prefix, dirs):
                 nquantiles = params['analyze_carry_over_intensity_nquantiles']
                 min_quantile = params['analyze_carry_over_intensity_min_quantile']
                 max_quantile = params['analyze_carry_over_intensity_max_quantile']
+                skip_encodings = params['analyze_carry_over_skip_encodings']
+                rounds_start = params['analyze_carry_over_analyize_round_start']
+                rounds_stop = params['analyze_carry_over_analyize_round_stop']
 
                 df_coords = storage.read_df(coords_path)
                 df_signal = storage.read_df(signal_path)
                 df_segment_join = storage.read_df(segment_join_path)
 
-                # Read the required data into memory.
-                df_joined = df_signal.join(df_coords[['round_detected', 'channel_detected']])
-                df_joined = df_joined[df_joined['channel'] == df_joined['channel_detected']]
-                df_joined = df_joined.join(df_segment_join.astype({'segment_id': 'Int64'}))  # Int64 is nullable
+                df_data = df_signal.join(df_coords[['round_detected', 'channel_detected']])
+                df_data = df_data.join(df_segment_join.astype({'segment_id': 'Int64'}))  # Int64 is nullable
+
+                # Prior to reading into memory, remove data that will not be used.
+                df_data = df_data[df_data['channel'] == df_data['channel_detected']]
+                if rounds_start is not None and rounds_stop is not None:
+                    analyze_rounds = range(rounds_start, rounds_stop)
+                    df_data = df_data[df_data['round'].isin(analyze_rounds)
+                                      & df_data['round_detected'].isin(analyze_rounds)]
+                if skip_encodings:
+                    df_data = df_data[~df_data['encoding'].isin(skip_encodings)
+                                      & ~df_data['encoding_detected'].isin(skip_encodings)]
 
                 logger.info('Reading sparse features into memory')
-                df_joined = df_joined.compute()
+                df_data = df_data.compute()
                 logger.info('Done reading sparse features into memory')
 
-                df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_joined,
+                df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_data,
                                                                                             min_quantile=min_quantile,
                                                                                             max_quantile=max_quantile,
                                                                                             nquantiles=nquantiles,
