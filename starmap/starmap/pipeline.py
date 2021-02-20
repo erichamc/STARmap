@@ -1051,6 +1051,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 paths_reg = (Pipeline.RegisterShiftRound & key).fetch('register_shift_round_path',
                                                                       order_by='acquisition_round')
                 data_reg = storage.read_rounds(paths_reg)
+                data_reg = data_reg.sel(round=range(2, 11), channel=[0, 1, 2, 4])
                 df_coords, df_signal = featurization.extract_features_arr(data_reg, minmass, diameter_nm, separation_nm,
                                                                           crop_nm)
                 df_coords.attrs.setdefault('processing', []).append(params)
