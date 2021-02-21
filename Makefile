@@ -1,7 +1,9 @@
 # Helpful targets for common chores.
 
 # All subdirectories should have same version -- use the starmap version.
-TAG := $(shell python starmap/setup.py --version version)
+# Tags cannot contain plus sign:
+# https://docs.docker.com/engine/reference/commandline/tag/
+TAG := $(shell python starmap/setup.py --version version | tr + -)
 
 build: build_starmap
 
