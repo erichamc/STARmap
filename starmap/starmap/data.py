@@ -112,7 +112,7 @@ class DataApi:
         data: xarray.DataArray with shape (channels, z, y, x)
             Data registered across all rounds.
         """
-        path = self.registered_path(rnd)
+        path = self.registered_path(rnd, kind=kind)
         return storage.read_array(path)
 
     def nucleus_segmentation_data(self):
