@@ -4,7 +4,6 @@ import pathlib
 import shutil
 import uuid
 
-import pyarrow as pa
 import pytest
 import tifffile
 import xarray as xr
@@ -15,8 +14,6 @@ from starmap import storage
 from starmap.pipeline_test_utils import assert_all_shapes, assert_all_stats
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
-
-PA_CONTEXT = pa.default_serialization_context()
 
 
 @pytest.fixture(name='models')
@@ -39,8 +36,8 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   subdir='bOt16smv2.stamp',
                   num_features_sparse=64,
                   num_carry_over=1,
-                  num_carry_over_dots_stats=3,
-                  num_carry_over_dots_largest=11,
+                  num_carry_over_dots_stats=2,
+                  num_carry_over_dots_largest=6,
                   num_hulls=36,
                   num_feature_sparse_segments_join=50,
                   num_analyze_stats=56,
@@ -50,6 +47,19 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
 
     models.PreprocessParams.insert1(dict(preprocess_params_name='preprocess', preprocess_bg_subtract=100))
     models.RegisterCombParams.insert1(dict(register_comb_params_name='reg-comb'))
+    models.FeaturizeSparseParams.insert1(
+        dict(featurize_sparse_params_name='featurize-sparse',
+             featurize_sparse_minmass=50,
+             featurize_sparse_diameter_nm=500,
+             featurize_sparse_separation_nm=2500,
+             featurize_sparse_crop_nm=500))
+    models.AnalyzeCarryOverParams.insert1(
+        dict(analyze_carry_over_params_name='analyze-carry-over',
+             analyze_carry_over_intensity_nlargest=5,
+             analyze_carry_over_intensity_nquantiles=10,
+             analyze_carry_over_intensity_min_quantile=4,
+             analyze_carry_over_intensity_max_quantile=9,
+             analyze_carry_over_skip_encodings=('RNA', )))
 
     spec_pipeline = dict(tiff_stack_params_name='tiff',
                          preprocess_params_name='preprocess',
@@ -82,10 +92,6 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
                   subdir='20201028ofc200retro4v2.stamp',
-                  num_features_sparse=2206,
-                  num_carry_over=22,
-                  num_carry_over_dots_stats=31,
-                  num_carry_over_dots_largest=140,
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
@@ -121,8 +127,6 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          register_comb_params_name='reg-comb',
                          register_full_params_name='reg-full',
                          register_shift_params_name='reg-shift',
-                         featurize_sparse_params_name='featurize-sparse',
-                         analyze_carry_over_params_name='analyze-carry-over',
                          normalize_params_name='norm',
                          featurize_params_name='featurize',
                          nucleus_segment_params_name='nuc-seg',
@@ -147,12 +151,6 @@ def setup_common_spec(models, dna_rnd):
         dict(register_shift_params_name='reg-shift',
              register_shift_depth=(0, 30, 30),
              register_shift_interpolation_order=3))
-    models.FeaturizeSparseParams.insert1(
-        dict(featurize_sparse_params_name='featurize-sparse',
-             featurize_sparse_minmass=50,
-             featurize_sparse_diameter_nm=500,
-             featurize_sparse_separation_nm=2500,
-             featurize_sparse_crop_nm=500))
     models.NucleusSegmentParams.insert1(
         dict(nucleus_segment_params_name='nuc-seg',
              nucleus_round_base=0,
@@ -177,12 +175,6 @@ def setup_common_spec(models, dna_rnd):
              tile=0,
              cellprob_threshold=0))
     models.CellExpandParams.insert1(dict(cell_expand_params_name='cell-exp', footprint_nm=1000, iterations=3))
-    models.AnalyzeCarryOverParams.insert1(
-        dict(analyze_carry_over_params_name='analyze-carry-over',
-             analyze_carry_over_intensity_nlargest=5,
-             analyze_carry_over_intensity_nquantiles=10,
-             analyze_carry_over_intensity_min_quantile=4,
-             analyze_carry_over_intensity_max_quantile=9))
     models.AnalyzeParams.insert1(dict(analyze_params_name='ana'))
 
 
@@ -194,17 +186,17 @@ def run_pipeline_test(models,
                       acq_name,
                       json_file,
                       subdir,
-                      num_features_sparse,
-                      num_carry_over,
-                      num_carry_over_dots_stats,
-                      num_carry_over_dots_largest,
                       num_hulls,
                       num_analyze_stats,
                       num_analyze_signals,
                       num_feature_sparse_segments_join,
                       num_features=None,
                       num_feature_segments_join=None,
-                      detected_genes=None):
+                      detected_genes=None,
+                      num_features_sparse=None,
+                      num_carry_over=None,
+                      num_carry_over_dots_stats=None,
+                      num_carry_over_dots_largest=None):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
 
@@ -282,15 +274,6 @@ def run_pipeline_test(models,
 
     assert len(models.RegisterViz & proc) == 1
 
-    path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_coords_path')
-    frame = storage.read_df(path).compute()
-    assert frame.shape == (num_features_sparse, 6)
-
-    path = (models.FeaturizeSparse & proc).fetch1('featurize_sparse_signal_path')
-    frame = storage.read_df(path).compute()
-    num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
-    assert frame.shape == (num_feature_signals_sparse, 3)
-
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
@@ -302,12 +285,10 @@ def run_pipeline_test(models,
         assert len(models.NormalizeDone.Round()) == num_comb_rounds
         assert len(models.Featurize()) == 1
 
-        path = (models.Featurize & proc).fetch1('featurize_coords_path')
-        frame = storage.read_df(path).compute()
+        frame = api.dot_details().compute()
         assert frame.shape == (num_features, 10)
 
-        path = (models.Featurize & proc).fetch1('featurize_signal_path')
-        frame = storage.read_df(path).compute()
+        frame = api.dot_signals().compute()
         num_feature_signals = num_features * num_comb_rounds * num_comb_channels
         assert frame.shape == (num_feature_signals, 3)
 
@@ -332,9 +313,8 @@ def run_pipeline_test(models,
 
     assert len(models.SegmentViz & proc) == 1
 
-    hull_path = (models.ConvexHull & proc).fetch1('convex_hull_path')
-    df_hulls = storage.read_df(hull_path).compute()
-    assert df_hulls.shape == (num_hulls, 1)
+    frame = api.cells().compute()
+    assert frame.shape == (num_hulls, 1)
 
     if comb_indicator:
         path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
@@ -343,28 +323,31 @@ def run_pipeline_test(models,
     else:
         assert len(models.FeatureSegmentJoin()) == 0
 
-    path = (models.FeatureSparseSegmentJoin & proc).fetch1('feature_sparse_segment_join_path')
-    frame = storage.read_df(path).compute()
-    assert frame.shape == (num_feature_sparse_segments_join, 1)
+    if num_features_sparse is not None:
+        frame = api.sparse_dots_coords().compute()
+        assert frame.shape == (num_features_sparse, 6)
 
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over, 2)
+        frame = api.sparse_dots_signals().compute()
+        num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
+        assert frame.shape == (num_feature_signals_sparse, 3)
 
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_stats')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over_dots_stats, 2)
+        path = (models.FeatureSparseSegmentJoin & proc).fetch1('feature_sparse_segment_join_path')
+        frame = storage.read_df(path).compute()
+        assert frame.shape == (num_feature_sparse_segments_join, 1)
 
-    frame_bytes = (models.AnalyzeCarryOver & proc).fetch1('analyze_carry_over_dots_largest')
-    frame = PA_CONTEXT.deserialize(frame_bytes)
-    assert frame.shape == (num_carry_over_dots_largest, 1)
+        frame = api.carry_over()
+        assert frame.shape == (num_carry_over, 2)
 
-    path = (models.Analyze & proc).fetch1('analyze_stats_path')
-    frame = storage.read_df(path).compute()
+        frame = api.carry_over_dots_stats()
+        assert frame.shape == (num_carry_over_dots_stats, 2)
+
+        frame = api.carry_over_dots_largest()
+        assert frame.shape == (num_carry_over_dots_largest, 1)
+
+    frame = api.stain_details().compute()
     assert frame.shape == (num_analyze_stats, 5)
 
-    path = (models.Analyze & proc).fetch1('analyze_signal_path')
-    frame = storage.read_df(path).compute()
+    frame = api.stain_signals().compute()
     assert frame.shape == (num_analyze_signals, 5)
 
 

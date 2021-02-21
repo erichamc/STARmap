@@ -1,8 +1,10 @@
 """Simple API for common data access operations."""
-import datajoint as dj
+import pyarrow as pa
 
 from starmap import pipeline
 from starmap import storage
+
+PA_CONTEXT = pa.default_serialization_context()
 
 
 class DataApi:
@@ -213,3 +215,67 @@ class DataApi:
         """
         path = (self.models.Analyze * self.models.Specification & self.key).fetch1('analyze_signal_path')
         return storage.read_df(path)
+
+    def sparse_dots_coords(self):
+        """Returns dask.DataFrame of coordinates for sparse features.
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature
+            Columns: z, y, x, mass, round_detected, channel_detected
+        """
+        query = self.models.FeaturizeSparse * self.models.Specification & self.key
+        path = query.fetch1('featurize_sparse_coords_path')
+        return storage.read_df(path)
+
+    def sparse_dots_signals(self):
+        """Returns dask.DataFrame of per-round per-channel signal intensities for sparse features.
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature
+            Columns: round, channel, signal
+        """
+        query = self.models.FeaturizeSparse * self.models.Specification & self.key
+        path = query.fetch1('featurize_sparse_signal_path')
+        return storage.read_df(path)
+
+    def carry_over(self):
+        """Returns pandas.DataFrame with per-round per-channel carry over fractions in subsequent rounds.
+
+        Returns
+        -------
+        df: pandas.DataFrame
+            Index: round_detected, channel_detected, round
+            Columns: mean, std
+        """
+        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification & self.key).fetch1('analyze_carry_over')
+        return PA_CONTEXT.deserialize(frame_bytes)
+
+    def carry_over_dots_stats(self):
+        """Returns pandas.DataFrame with sparse dot statistics for each round and channel.
+
+        Returns
+        -------
+        df: pandas.DataFrame
+            Index: round, channel
+            Columns: size, median
+        """
+        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
+                       & self.key).fetch1('analyze_carry_over_dots_stats')
+        return PA_CONTEXT.deserialize(frame_bytes)
+
+    def carry_over_dots_largest(self):
+        """Returns pandas.DataFrame with feature ids of brightest dots.  These ids index the sparse features dataframe.
+
+        Returns
+        -------
+        df: pandas.DataFrame
+            Index: feature
+            Columns: feature
+        """
+        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
+                       & self.key).fetch1('analyze_carry_over_dots_largest')
+        return PA_CONTEXT.deserialize(frame_bytes)

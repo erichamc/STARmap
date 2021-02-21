@@ -1676,9 +1676,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_data = analysis_carry_over.add_encodings(df_data, encoding_data)
 
                 # Filter out encodings that are not analyzed
+                df_data = df_data[~(df_data['encoding'].isnull() | df_data['encoding_detected'].isnull())]
                 if skip_encodings:
-                    df_data = df_data[~df_data['encoding'].isin(skip_encodings)
-                                      & ~df_data['encoding_detected'].isin(skip_encodings)]
+                    df_data = df_data[~(df_data['encoding'].isin(skip_encodings)
+                                        | df_data['encoding_detected'].isin(skip_encodings))]
 
                 df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_data,
                                                                                             min_quantile=min_quantile,

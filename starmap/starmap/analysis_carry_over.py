@@ -7,7 +7,7 @@ import pandas as pd
 def add_encodings(df_data, encoding_data):
     rnds, chns, encodings = encoding_data
     rnd_chn = zip(rnds, chns)
-    encoding_map = {k: v for k, v in zip(rnd_chn, encodings)}
+    encoding_map = dict(zip(rnd_chn, encodings))
 
     def add_encoding(rnd_name, chn_name, enc_name):
         df_data[enc_name] = list(zip(df_data[rnd_name], df_data[chn_name]))
