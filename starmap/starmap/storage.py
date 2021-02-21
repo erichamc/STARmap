@@ -19,6 +19,7 @@ import dask.array as da
 import dask.dataframe as dd
 from igneous import task_creation
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 from starmap import io
@@ -132,6 +133,18 @@ def write_df(df, path, **kwargs):
 
 def read_df(path):
     return dd.read_parquet(path)
+
+
+def df_to_bytes(df):
+    import io as _io
+    buffer = _io.BytesIO()
+    df.to_pickle(buffer, compression='gzip')
+    return buffer.getvalue()
+
+
+def bytes_to_df(value):
+    import io as _io
+    return pd.read_pickle(_io.BytesIO(value), compression='gzip')
 
 
 def write_cloud_volume(arr, path, layer_type, overwrite=False):

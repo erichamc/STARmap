@@ -1686,13 +1686,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                                             max_quantile=max_quantile,
                                                                                             nquantiles=nquantiles,
                                                                                             nlargest=nlargest)
-                import pyarrow as pa
-                context = pa.default_serialization_context()
-                pd_to_bytes = lambda df: context.serialize(df).to_buffer().to_pybytes()
-
-                key['analyze_carry_over_dots_stats'] = pd_to_bytes(df_dots_stats)
-                key['analyze_carry_over'] = pd_to_bytes(df_carry_over)
-                key['analyze_carry_over_dots_largest'] = pd_to_bytes(df_dots_largest)
+                key['analyze_carry_over_dots_stats'] = storage.df_to_bytes(df_dots_stats)
+                key['analyze_carry_over'] = storage.df_to_bytes(df_carry_over)
+                key['analyze_carry_over_dots_largest'] = storage.df_to_bytes(df_dots_largest)
 
                 self.insert1(key)
 

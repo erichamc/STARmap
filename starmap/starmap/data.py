@@ -1,10 +1,6 @@
 """Simple API for common data access operations."""
-import pyarrow as pa
-
 from starmap import pipeline
 from starmap import storage
-
-PA_CONTEXT = pa.default_serialization_context()
 
 
 class DataApi:
@@ -252,7 +248,7 @@ class DataApi:
             Columns: mean, std
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification & self.key).fetch1('analyze_carry_over')
-        return PA_CONTEXT.deserialize(frame_bytes)
+        return storage.bytes_to_df(frame_bytes)
 
     def carry_over_dots_stats(self):
         """Returns pandas.DataFrame with sparse dot statistics for each round and channel.
@@ -265,7 +261,7 @@ class DataApi:
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
                        & self.key).fetch1('analyze_carry_over_dots_stats')
-        return PA_CONTEXT.deserialize(frame_bytes)
+        return storage.bytes_to_df(frame_bytes)
 
     def carry_over_dots_largest(self):
         """Returns pandas.DataFrame with feature ids of brightest dots.  These ids index the sparse features dataframe.
@@ -278,4 +274,4 @@ class DataApi:
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
                        & self.key).fetch1('analyze_carry_over_dots_largest')
-        return PA_CONTEXT.deserialize(frame_bytes)
+        return storage.bytes_to_df(frame_bytes)

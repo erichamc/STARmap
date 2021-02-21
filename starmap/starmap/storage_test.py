@@ -3,9 +3,20 @@ import pytest
 import dask
 import dask.array as da
 import numpy as np
+import pandas as pd
 import xarray as xr
 
 from starmap import storage
+
+
+@pytest.mark.smoke
+def test_df_to_bytes_and_back():
+    """Verify serialization/deserialization of dataframes."""
+    arr= np.array([1, 2, 3], dtype=np.float32)
+    frame = pd.DataFrame({'a': [1], 'b': [arr]})
+    value = storage.df_to_bytes(frame)
+    frame_read = storage.bytes_to_df(value)
+    pd.testing.assert_frame_equal(frame, frame_read)
 
 
 @pytest.mark.smoke
