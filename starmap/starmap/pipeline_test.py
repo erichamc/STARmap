@@ -331,8 +331,7 @@ def run_pipeline_test(models,
         num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
         assert frame.shape == (num_feature_signals_sparse, 3)
 
-        path = (models.FeatureSparseSegmentJoin & proc).fetch1('feature_sparse_segment_join_path')
-        frame = storage.read_df(path).compute()
+        frame = api.sparse_dots_cell_join().compute()
         assert frame.shape == (num_feature_sparse_segments_join, 1)
 
         frame = api.carry_over()

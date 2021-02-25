@@ -238,6 +238,19 @@ class DataApi:
         path = query.fetch1('featurize_sparse_signal_path')
         return storage.read_df(path)
 
+    def sparse_dots_cell_join(self):
+        """Returns dask.DataFrame of cell segment ids for sparse feature ids.
+
+        Returns
+        -------
+        dd: dask.DataFrame
+            Index: feature
+            Columns: segment_id
+        """
+        query = self.models.FeatureSparseSegmentJoin * self.models.Specification & self.key
+        path = query.fetch1('feature_sparse_segment_join_path')
+        return storage.read_df(path)
+
     def carry_over(self):
         """Returns pandas.DataFrame with per-round per-channel carry over fractions in subsequent rounds.
 
