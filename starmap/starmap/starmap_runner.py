@@ -38,7 +38,7 @@ def main(cluster_name):
             table = getattr(models, table_dct['table_name'])
             try:
                 if stitch_algorithm:
-                    restrict = models.StitchParams() & {'algorithm': stitch_algorithm}
+                    restrict = (models.StitchParams() & {'algorithm': stitch_algorithm}).fetch('KEY')
                     logger.info('populating %s with restrict\n%s', table.table_name, restrict)
                     error_list = table.populate(restrict, reserve_jobs=True)
                 else:
