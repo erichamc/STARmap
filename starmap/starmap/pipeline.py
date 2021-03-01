@@ -1604,13 +1604,11 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             analyze_carry_over_params_name: varchar(30)
             ---
-            analyze_carry_over_intensity_nlargest: int
-            analyze_carry_over_intensity_nquantiles: int
-            analyze_carry_over_intensity_min_quantile: int
-            analyze_carry_over_intensity_max_quantile: int
-            analyze_carry_over_skip_encodings = NULL: blob
-            analyze_carry_over_analyize_round_start = NULL: int
-            analyze_carry_over_analyize_round_stop = NULL: int
+            analyze_carry_over_round_start: int
+            analyze_carry_over_round_stop: int
+            analyze_carry_over_channels: blob
+            analyze_carry_over_intensity_min_quantile: float
+            analyze_carry_over_intensity_max_quantile: float
             """
 
         @schema
@@ -1622,9 +1620,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             analyze_carry_over_begin_ts: timestamp
 
+            analyze_carry_over_filtered: longblob
             analyze_carry_over: longblob
-            analyze_carry_over_dots_stats: longblob
-            analyze_carry_over_dots_largest: longblob
+            analyze_carry_over_per_channel: longblob
 
             analyze_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1637,58 +1635,36 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['analyze_carry_over_begin_ts'] = datetime.utcnow()
                 from starmap import analysis_carry_over
 
+                params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
+                round_start = params['analyze_carry_over_round_start']
+                round_stop = params['analyze_carry_over_round_stop']
+                channels = params['analyze_carry_channels']
+                min_quantile = params['analyze_carry_over_intensity_min_quantile']
+                max_quantile = params['analyze_carry_over_intensity_max_quantile']
+
                 coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
                 signal_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_signal_path')
                 segment_join_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1('feature_sparse_segment_join_path')
 
-                params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
-                nlargest = params['analyze_carry_over_intensity_nlargest']
-                nquantiles = params['analyze_carry_over_intensity_nquantiles']
-                min_quantile = params['analyze_carry_over_intensity_min_quantile']
-                max_quantile = params['analyze_carry_over_intensity_max_quantile']
-                skip_encodings = params['analyze_carry_over_skip_encodings']
-                rounds_start = params['analyze_carry_over_analyize_round_start']
-                rounds_stop = params['analyze_carry_over_analyize_round_stop']
+                # Read dataframes into memory -- should be small (few GB).
+                # TODO: Verify this will always be small.
+                df_coords = storage.read_df(coords_path).compute()
+                df_signal = storage.read_df(signal_path).compute()
+                df_segment_join = storage.read_df(segment_join_path).compute()
 
-                df_coords = storage.read_df(coords_path)
-                df_signal = storage.read_df(signal_path)
-                df_segment_join = storage.read_df(segment_join_path)
+                rounds = tuple(range(round_start, round_stop))
 
-                df_data = df_signal.join(df_coords[['round_detected', 'channel_detected']])
-                df_data = df_data.join(df_segment_join.astype({'segment_id': 'Int64'}))  # Int64 is nullable
+                df_filtered, df_stats, df_stats_chan = analysis_carry_over.analyze(df_coords,
+                                                                                   df_signal,
+                                                                                   df_segment_join,
+                                                                                   rounds=rounds,
+                                                                                   channels=channels,
+                                                                                   min_quantile=min_quantile,
+                                                                                   max_quantile=max_quantile)
 
-                # Prior to reading into memory, remove data that will not be used.
-                df_data = df_data[df_data['channel'] == df_data['channel_detected']]
-                if rounds_start is not None and rounds_stop is not None:
-                    analyze_rounds = range(rounds_start, rounds_stop)
-                    df_data = df_data[df_data['round'].isin(analyze_rounds)
-                                      & df_data['round_detected'].isin(analyze_rounds)]
-
-                logger.info('Reading sparse features into memory')
-                df_data = df_data.compute()
-                logger.info('Done reading sparse features into memory')
-
-                # Encoding work is done in memory, as its complex to do efficiently in dask and is
-                # not a big inefficiency.
-                encoding_data = (Pipeline.Acquisition.AcquisitionChannel & key).fetch(
-                    'acquisition_round', 'acquisition_channel', 'acquisition_channel_encoding')
-
-                df_data = analysis_carry_over.add_encodings(df_data, encoding_data)
-
-                # Filter out encodings that are not analyzed
-                df_data = df_data[~(df_data['encoding'].isnull() | df_data['encoding_detected'].isnull())]
-                if skip_encodings:
-                    df_data = df_data[~(df_data['encoding'].isin(skip_encodings)
-                                        | df_data['encoding_detected'].isin(skip_encodings))]
-
-                df_dots_stats, df_carry_over, df_dots_largest = analysis_carry_over.analyze(df_data,
-                                                                                            min_quantile=min_quantile,
-                                                                                            max_quantile=max_quantile,
-                                                                                            nquantiles=nquantiles,
-                                                                                            nlargest=nlargest)
-                key['analyze_carry_over_dots_stats'] = storage.df_to_bytes(df_dots_stats)
-                key['analyze_carry_over'] = storage.df_to_bytes(df_carry_over)
-                key['analyze_carry_over_dots_largest'] = storage.df_to_bytes(df_dots_largest)
+                key['analyze_carry_over_filtered'] = storage.df_to_bytes(df_filtered)
+                key['analyze_carry_over'] = storage.df_to_bytes(df_stats)
+                key['analyze_carry_over_per_channel'] = storage.df_to_bytes(df_stats_chan)
 
                 self.insert1(key)
 
