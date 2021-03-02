@@ -257,34 +257,35 @@ class DataApi:
         Returns
         -------
         df: pandas.DataFrame
-            Index: round_detected, channel_detected, round
-            Columns: mean, std
+            Index: round_detected, channel_detected, round, channel
+            Columns: num, median, mad
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification & self.key).fetch1('analyze_carry_over')
         return storage.bytes_to_df(frame_bytes)
 
-    def carry_over_dots_stats(self):
-        """Returns pandas.DataFrame with sparse dot statistics for each round and channel.
+    def carry_over_per_channel(self):
+        """Returns pandas.DataFrame with carry over fractions on a per-channel basis.
 
         Returns
         -------
         df: pandas.DataFrame
-            Index: round, channel
-            Columns: size, median
+            Index: channel_detected, channel
+            Columns: num, median, mad
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
-                       & self.key).fetch1('analyze_carry_over_dots_stats')
+                       & self.key).fetch1('analyze_carry_over_per_channel')
         return storage.bytes_to_df(frame_bytes)
 
-    def carry_over_dots_largest(self):
-        """Returns pandas.DataFrame with feature ids of brightest dots.  These ids index the sparse features dataframe.
+    def carry_over_dots(self):
+        """Returns pandas.DataFrame containing data on dots used for analysis.
 
         Returns
         -------
         df: pandas.DataFrame
             Index: feature
-            Columns: feature
+            Columns: round_detected, channel_detected, segment_id, signal, round, channel,
+                     signal_detected, signal_norm, quantile
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
-                       & self.key).fetch1('analyze_carry_over_dots_largest')
+                       & self.key).fetch1('analyze_carry_over_filtered')
         return storage.bytes_to_df(frame_bytes)

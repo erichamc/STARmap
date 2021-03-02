@@ -175,45 +175,31 @@ class CellExpandForm(FlaskForm):
 class AnalyzeCarryOverForm(FlaskForm):
     """Form used for specifying parameters for round-to-round carry over analysis."""
     analyze_carry_over_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
-    analyze_carry_over_intensity_nlargest = IntegerField('# largest dots to use for QC plots',
-                                                         validators=[NumberRange(1)])
-    analyze_carry_over_intensity_nquantiles = IntegerField('# quantiles to use',
-                                                           validators=[NumberRange(1)],
-                                                           default=10)
-    analyze_carry_over_intensity_min_quantile = IntegerField('Min quantile for analysis',
-                                                             validators=[NumberRange(0)],
-                                                             default=5)
-    analyze_carry_over_intensity_max_quantile = IntegerField('Max quantile for analysis',
-                                                             validators=[NumberRange(1)],
-                                                             default=9)
-    analyze_carry_over_skip_encodings = StringTupleField(
-        'Encodings for which to skip analysis',
-        description='Comma-separated.  Can use quoting if comma in encoding name.')
-    analyze_carry_over_analyize_round_start = IntegerField('First round to use for carry over analysis',
-                                                           validators=[Optional(), NumberRange(0)])
-    analyze_carry_over_analyize_round_stop = IntegerField('Last round to use for carry over analysis (+1)',
-                                                          validators=[Optional(), NumberRange(0)])
+    analyze_carry_over_round_start = IntegerField('First round to use for carry over analysis',
+                                                  validators=[Optional(), NumberRange(0)])
+    analyze_carry_over_round_stop = IntegerField('Last round to use for carry over analysis (+1)',
+                                                 validators=[Optional(), NumberRange(0)])
+    analyze_carry_over_channels = IntTupleField('Channels to use for carry over analysis',
+                                                description='Comma-separate list')
+    analyze_carry_over_min_quantile = IntegerField('Min quantile for analysis',
+                                                   validators=[NumberRange(0, 1)],
+                                                   default=0.9,
+                                                   description='Between 0 and 1, inclusive')
+    analyze_carry_over_max_quantile = IntegerField('Max quantile for analysis',
+                                                   validators=[NumberRange(0, 1)],
+                                                   default=0.999,
+                                                   description='Between 0 and 1, inclusive')
 
     def validate(self, extra_validators=None):
         """Custom validation of quantile fields."""
         if not super().validate(extra_validators=extra_validators):
             return False
 
-        result = True
+        if self.analyze_carry_over_max_quantile.data <= self.analyze_carry_over_min_quantile.data:
+            self.analyze_carry_over_max_quantile.errors.append('must be > min quantile')
+            return False
 
-        if self.analyze_carry_over_intensity_max_quantile.data <= self.analyze_carry_over_intensity_min_quantile.data:
-            self.analyze_carry_over_intensity_max_quantile.errors.append('must be > min quantile')
-            result = False
-
-        if self.analyze_carry_over_intensity_min_quantile.data >= self.analyze_carry_over_intensity_nquantiles.data:
-            self.analyze_carry_over_intensity_min_quantile.errors.append('must be < # quantiles')
-            result = False
-
-        if self.analyze_carry_over_intensity_max_quantile.data > self.analyze_carry_over_intensity_nquantiles.data:
-            self.analyze_carry_over_intensity_max_quantile.errors.append('must be <= # quantiles')
-            result = False
-
-        return result
+        return True
 
 
 class AnalyzeForm(FlaskForm):

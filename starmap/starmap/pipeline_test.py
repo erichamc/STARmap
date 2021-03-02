@@ -35,9 +35,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   num_features_sparse=64,
-                  num_carry_over=1,
-                  num_carry_over_dots_stats=2,
-                  num_carry_over_dots_largest=6,
+                  num_carry_over=2,
+                  num_carry_over_per_channel=1,
+                  num_carry_over_dots=42,
                   num_hulls=36,
                   num_feature_sparse_segments_join=50,
                   num_analyze_stats=56,
@@ -54,12 +54,13 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
              featurize_sparse_separation_nm=2500,
              featurize_sparse_crop_nm=500))
     models.AnalyzeCarryOverParams.insert1(
-        dict(analyze_carry_over_params_name='analyze-carry-over',
-             analyze_carry_over_intensity_nlargest=5,
-             analyze_carry_over_intensity_nquantiles=10,
-             analyze_carry_over_intensity_min_quantile=4,
-             analyze_carry_over_intensity_max_quantile=9,
-             analyze_carry_over_skip_encodings=('RNA', )))
+        dict(
+            analyze_carry_over_params_name='analyze-carry-over',
+            analyze_carry_over_round_start=0,
+            analyze_carry_over_round_stop=3,
+            analyze_carry_over_channels=(1, 2, 3, 4),  # 0 is DAPI
+            analyze_carry_over_min_quantile=0.6,
+            analyze_carry_over_max_quantile=0.99))
 
     spec_pipeline = dict(tiff_stack_params_name='tiff',
                          preprocess_params_name='preprocess',
@@ -195,8 +196,8 @@ def run_pipeline_test(models,
                       detected_genes=None,
                       num_features_sparse=None,
                       num_carry_over=None,
-                      num_carry_over_dots_stats=None,
-                      num_carry_over_dots_largest=None):
+                      num_carry_over_per_channel=None,
+                      num_carry_over_dots=None):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
 
@@ -335,13 +336,13 @@ def run_pipeline_test(models,
         assert frame.shape == (num_feature_sparse_segments_join, 1)
 
         frame = api.carry_over()
-        assert frame.shape == (num_carry_over, 2)
+        assert frame.shape == (num_carry_over, 3)
 
-        frame = api.carry_over_dots_stats()
-        assert frame.shape == (num_carry_over_dots_stats, 2)
+        frame = api.carry_over_per_channel()
+        assert frame.shape == (num_carry_over_per_channel, 3)
 
-        frame = api.carry_over_dots_largest()
-        assert frame.shape == (num_carry_over_dots_largest, 1)
+        frame = api.carry_over_dots()
+        assert frame.shape == (num_carry_over_dots, 13)
 
     frame = api.stain_details().compute()
     assert frame.shape == (num_analyze_stats, 5)

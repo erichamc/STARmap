@@ -1607,8 +1607,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             analyze_carry_over_round_start: int
             analyze_carry_over_round_stop: int
             analyze_carry_over_channels: blob
-            analyze_carry_over_intensity_min_quantile: float
-            analyze_carry_over_intensity_max_quantile: float
+            analyze_carry_over_min_quantile: float
+            analyze_carry_over_max_quantile: float
             """
 
         @schema
@@ -1638,9 +1638,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
                 round_start = params['analyze_carry_over_round_start']
                 round_stop = params['analyze_carry_over_round_stop']
-                channels = params['analyze_carry_channels']
-                min_quantile = params['analyze_carry_over_intensity_min_quantile']
-                max_quantile = params['analyze_carry_over_intensity_max_quantile']
+                channels = params['analyze_carry_over_channels']
+                min_quantile = params['analyze_carry_over_min_quantile']
+                max_quantile = params['analyze_carry_over_max_quantile']
 
                 coords_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_coords_path')
                 signal_path = (Pipeline.FeaturizeSparse & key).fetch1('featurize_sparse_signal_path')
