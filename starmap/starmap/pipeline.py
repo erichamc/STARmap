@@ -1724,6 +1724,40 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class CorrectCarryOver(dj.Computed, PathTableMixin):
+            definition = """
+            -> Analyze
+            -> AnalyzeCarryOver
+            ---
+            correct_carry_over_begin_ts: timestamp
+
+            correct_carry_over_path: varchar(2000)
+
+            correct_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                from starmap import analysis_carry_over
+                key['correct_carry_over_begin_ts'] = datetime.utcnow()
+
+                signal_path = (Pipeline.Analyze & key).fetch1('analyze_signal_path')
+                ddf_signal = storage.read_df(signal_path)
+
+                carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over')
+                df_carry_over = storage.bytes_to_df(carry_over_bytes)
+
+                carry_over_chan_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over_per_channel')
+                df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
+
+                df_signal_corrected = analysis_carry_over.correct(df_signal, df_carry_over, df_carry_over_chan)
+                path = self.path('correct_carry_over_path', key, PROCESSED)
+                storage.write_df(df_signal_corrected, path)
+
+        @schema
         class Specification(dj.Manual):
             definition = """
             specification_params_name: varchar(30)
