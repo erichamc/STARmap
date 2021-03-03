@@ -31,15 +31,14 @@ def correction_matrix(df_stats, df_stats_chan, nrounds, nchannels, max_delta):
         for rnd in range(nrounds):
             rnd2_max = min(nrounds, rnd + max_delta + 1)
             for rnd2 in range(rnd + 1, rnd2_max):
-                df_loc = (rnd, chn, rnd2, chn)
+                mat_loc = (chn, rnd, rnd2)
+                df_loc = (rnd, chn, rnd2)
                 if df_loc in df_stats.index:
-                    mat_loc = (chn, rnd, rnd2)
                     matrix[mat_loc] = df_stats.loc[df_loc]
                 else:
-                    df_chan_loc = (chn, chn)
+                    df_chan_loc = chn
                     if df_chan_loc in df_stats_chan.index:
-                        mat_loc_chan = (chn, chn)
-                        matrix[mat_loc_chan] = df_stats_chan.loc[df_chan_loc]
+                        matrix[mat_loc] = df_stats_chan.loc[df_chan_loc]
     return matrix
 
 

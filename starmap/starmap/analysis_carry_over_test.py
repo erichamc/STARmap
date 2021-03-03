@@ -79,13 +79,13 @@ def test_correction_matrix():
 
     matrix_actual = analysis_carry_over.correction_matrix(df_stats, df_stats_chan, nrounds=4, nchannels=2, max_delta=1)
     matrix_expected = np.array([[
-        [1, 0.2, 0.1, 0.],
-        [0, 1, 0.1, 0.2],
+        [1, 0.2, 0, 0.],
+        [0, 1, 0.01, 0],
         [0, 0, 1, 0.456],
         [0, 0, 0, 1],
     ], [
-        [1, 0.12, 0.01, 0],
-        [0, 1, 0.05, 0.098],
+        [1, 0.123, 0, 0],
+        [0, 1, 0.05, 0],
         [0, 0, 1, 0.123],
         [0, 0, 0, 1],
     ]])
