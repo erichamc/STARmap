@@ -4,6 +4,7 @@ import logging
 import numpy as np
 import pandas as pd
 import scipy.stats
+import xarray as xr
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +13,35 @@ def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantil
     df_filtered = filter_data(df_coords, df_signal, df_segment_join, rounds, channels)
     df_stats, df_stats_chan = calc_stats(df_filtered, min_quantile, max_quantile)
     return df_filtered, df_stats, df_stats_chan
+
+
+def correct(df_signal, df_stats, df_stats_chan, max_delta):
+    nrounds, nchannels = df_signal[['round', 'channel']].nunique()
+    df_signal = df_signal.reset_index().set_index(['channel', 'round', 'feature'])
+    matrix = correction_matrix(df_stats, df_stats_chan, nrounds, nchannels, max_delta)
+    xr.DataArray.from_series(df_signal['signal'])
+    return df_signal
+
+
+def correction_matrix(df_stats, df_stats_chan, nrounds, nchannels, max_delta):
+    matrix = np.empty((nchannels, nrounds, nrounds))
+    matrix[:] = np.identity(nrounds)
+
+    for chn in range(nchannels):
+        for rnd in range(nrounds):
+            rnd2_max = min(nrounds, rnd + max_delta + 1)
+            for rnd2 in range(rnd + 1, rnd2_max):
+                df_loc = (rnd, chn, rnd2, chn)
+                if df_loc in df_stats.index:
+                    mat_loc = (chn, rnd, rnd2)
+                    matrix[mat_loc] = df_stats.loc[df_loc]
+                else:
+                    df_chan_loc = (chn, chn)
+                    if df_chan_loc in df_stats_chan.index:
+                        mat_loc_chan = (chn, chn)
+                        matrix[mat_loc_chan] = df_stats_chan.loc[df_chan_loc]
+    return matrix
+
 
 def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
     """Selects relevant data for carry-over analysis and removes autofluoresence."""

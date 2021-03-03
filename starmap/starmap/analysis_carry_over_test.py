@@ -53,3 +53,62 @@ def test_analyze():
     index = pd.MultiIndex.from_tuples([(0, 0)], names=['channel_detected', 'channel'])
     stats_chan_expected = pd.DataFrame({'num': 4, 'median': 0.080952, 'mad': 0.036905}, index=index)
     pd.testing.assert_frame_equal(df_stats_chan, stats_chan_expected, atol=0.000001)
+
+
+@pytest.mark.smoke
+def test_correction_matrix():
+    """Basic test that correct works."""
+    stats_data = [
+        [0, 0, 1, 0.2],
+        [0, 0, 2, 0.1],
+        [0, 1, 2, 0.1],
+        [0, 1, 3, 0.2],
+        [1, 0, 1, 0.12],
+        [1, 0, 2, 0.01],
+        [1, 1, 2, 0.05],
+    ]
+    df_stats = pd.DataFrame(stats_data, columns=['channel_detected', 'round_detected', 'round', 'median'])
+    df_stats = df_stats.set_index(['channel_detected', 'round_detected', 'round'])['median']
+
+    stats_chan_data = [
+        [0, 0.456],
+        [1, 0.123],
+    ]
+    df_stats_chan = pd.DataFrame(stats_chan_data, columns=['channel_detected', 'median'])
+    df_stats_chan = df_stats_chan.set_index(['channel_detected'])['median']
+
+    matrix_actual = analysis_carry_over.correction_matrix(df_stats, df_stats_chan, nrounds=4, nchannels=2, max_delta=1)
+    matrix_expected = np.array([[
+        [1, 0.2, 0.1, 0.],
+        [0, 1, 0.1, 0.2],
+        [0, 0, 1, 0.456],
+        [0, 0, 0, 1],
+    ], [
+        [1, 0.12, 0.01, 0],
+        [0, 1, 0.05, 0.098],
+        [0, 0, 1, 0.123],
+        [0, 0, 0, 1],
+    ]])
+    np.testing.assert_allclose(matrix_actual, matrix_expected)
+
+
+@pytest.mark.smoke
+def test_correct():
+    """Basic test that correct works."""
+    data = {'signal': [105, 10, 110, 5, 120, 15, 150, 10], 'round': [0, 1, 0, 1, 0, 1, 0, 1], 'channel': 0}
+    index = pd.Index([42, 42, 44, 44, 45, 45, 92, 92], name='feature')
+    df_signal = pd.DataFrame(data, index=index)
+
+    index = pd.MultiIndex.from_tuples([(0, 0, 1, 0)], names=['round_detected', 'channel_detected', 'round', 'channel'])
+    df_stats = pd.DataFrame({'num': 4, 'median': 0.080952, 'mad': 0.036905}, index=index)
+
+    index = pd.MultiIndex.from_tuples([(0, 0)], names=['channel_detected', 'channel'])
+    df_stats_chan = pd.DataFrame({'num': 4, 'median': 0.080952, 'mad': 0.036905}, index=index)
+
+    df_actual = analysis_carry_over.correct(df_signal, df_stats, df_stats_chan, 1)
+
+    data = {'signal': [105, 10, 110, 5, 120, 15, 150, 10], 'round': [0, 1, 0, 1, 0, 1, 0, 1], 'channel': 0}
+    index = pd.Index([42, 42, 44, 44, 45, 45, 92, 92], name='feature')
+    df_expected = pd.DataFrame(data, index=index)
+
+    pd.testing.assert_frame_equal(df_actual, df_expected)
