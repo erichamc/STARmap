@@ -1747,15 +1747,23 @@ def get_schema_and_models_from_args(prefix, dirs):
                 signal_path = (Pipeline.Analyze & key).fetch1('analyze_signal_path')
                 ddf_signal = storage.read_df(signal_path)
 
+                signal = ddf_signal[(ddf_signal['kind'] == 'cell') & (ddf_signal['level'] == 0)]['sum'].compute()
+                signal = signal.set_index(['channel', 'round', 'label'])
+                signal = xr.DataArray.from_series(signal)
+
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over')
                 df_carry_over = storage.bytes_to_df(carry_over_bytes)
 
                 carry_over_chan_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over_per_channel')
                 df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
 
-                df_signal_corrected = analysis_carry_over.correct(df_signal, df_carry_over, df_carry_over_chan)
+                max_delta = 2
+                signal_corrected = analysis_carry_over.correct(signal,
+                                                               df_carry_over,
+                                                               df_carry_over_chan,
+                                                               max_delta=max_delta)
                 path = self.path('correct_carry_over_path', key, PROCESSED)
-                storage.write_df(df_signal_corrected, path)
+                storage.write_array(signal_corrected, path)
 
         @schema
         class Specification(dj.Manual):

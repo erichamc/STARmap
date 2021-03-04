@@ -7,14 +7,37 @@ import numpy as np
 import pandas as pd
 from scipy import ndimage
 from scipy.ndimage import measurements
-import scipy.stats
 from skimage import segmentation
-import xarray as xr
 
 KIND_DTYPE = pd.CategoricalDtype(['nucleus', 'cell', 'cell_body'])
 
 
 def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
+    """Analyze total signal with masks, optionally masking pixels below certain levels.
+
+    Analysis is performed on cells, nuclei, and cells with nuclei removed.
+
+    Parameters
+    ----------
+    data: xr.DataArray
+        Raw signal data
+    mask_nucleus: xr.DataArray
+        Nucleus segment labels.
+    mask_cell: xr.DataArray
+        Cell segment labels.
+    analyze_levels: array of int
+        Optional signal levels to perform the analysis at (deprecated)
+
+    Returns
+    -------
+    ddf_signal: dask.DataFrame
+        index: kind (categorical), label (int64), level (int16), round (int64), channel (int64)
+        columns: count (int32), sum (float32), encoding (string)
+    ddf_stats: dask.DataFrame
+        index: kind (categorical), label (int64)
+        columns: count (int32), weight (float32), com_0 (float32), com_1 (float32), ...
+    """
+
     analyze_levels = [0] if analyze_levels is None else [0] + list(analyze_levels)
 
     mask_nucleus = mask_nucleus.squeeze(['round', 'channel'])
