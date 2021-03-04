@@ -1758,10 +1758,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
 
                 max_delta = 2
-                signal_corrected = analysis_carry_over.correct(signal,
-                                                               df_carry_over,
-                                                               df_carry_over_chan,
-                                                               max_delta=max_delta)
+                signal_corrected = analysis_carry_over.apply_correction(signal,
+                                                                        df_carry_over,
+                                                                        df_carry_over_chan,
+                                                                        max_delta=max_delta)
                 path = self.path('correct_carry_over_path', key, PROCESSED)
                 storage.write_array(signal_corrected, path)
 

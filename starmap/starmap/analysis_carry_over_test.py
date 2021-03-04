@@ -55,13 +55,13 @@ def test_analyze():
 
 def create_stats():
     stats_data = [
-        [0, 0, 1, 0, 0.10],
-        [0, 0, 2, 0, 0.09],
-        [0, 1, 1, 1, 0.08],
-        [0, 1, 2, 1, 0.07],
-        [1, 0, 3, 0, 0.06],
-        [1, 1, 2, 1, 0.05],
-        [1, 0, 2, 0, 0.00],  # Explicit zero should not fall back to stats_chan_data
+        [1, 2, 2, 2, 0.10],
+        [1, 2, 3, 2, 0.09],
+        [1, 4, 2, 4, 0.08],
+        [1, 4, 3, 4, 0.07],
+        [2, 2, 4, 2, 0.06],
+        [2, 4, 3, 4, 0.05],
+        [2, 2, 3, 2, 0.00],  # Explicit zero should not fall back to stats_chan_data
     ]
     df_stats = pd.DataFrame(stats_data, columns=['round_detected', 'channel_detected', 'round', 'channel', 'median'])
     return df_stats.set_index(['round_detected', 'channel_detected', 'round', 'channel'])
@@ -69,9 +69,9 @@ def create_stats():
 
 def create_stats_chan():
     stats_chan_data = [
-        [0, 0, 1, 0.03],
-        [1, 1, 1, 0.02],
-        [1, 1, 2, 0.01],
+        [2, 2, 1, 0.03],
+        [4, 4, 1, 0.02],
+        [4, 4, 2, 0.01],
     ]
     df_stats_chan = pd.DataFrame(stats_chan_data, columns=['channel_detected', 'channel', 'round_delta', 'median'])
     return df_stats_chan.set_index(['channel_detected', 'channel', 'round_delta'])
@@ -82,11 +82,13 @@ def test_correction_matrix_delta1():
     """Tests that correction_matrix works for single round carry-over."""
     df_stats = create_stats()
     df_stats_chan = create_stats_chan()
+    rounds = [1,2,3,4]
+    channels = [2, 4]
     matrix_actual = analysis_carry_over.correction_matrix(df_stats,
-                                                            df_stats_chan,
-                                                            nrounds=4,
-                                                            nchannels=2,
-                                                            max_round_delta=1)
+                                                          df_stats_chan,
+                                                          rounds=rounds,
+                                                          channels=channels,
+                                                          max_round_delta=1)
     matrix_expected = np.array([
         [
             [1.00, 0.10, 0.00, 0.00],
@@ -101,18 +103,23 @@ def test_correction_matrix_delta1():
             [0.00, 0.00, 0.00, 1.00],
         ]
     ])
-    np.testing.assert_allclose(matrix_actual, matrix_expected)
+    coords = [('channel', channels), ('round', rounds), ('round_detect', rounds)]
+    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
+    xr.testing.assert_equal(matrix_actual, matrix_expected)
+
 
 @pytest.mark.smoke
 def test_correction_matrix_delta2():
     """Tests that correction_matrix works for double round carry-over."""
     df_stats = create_stats()
     df_stats_chan = create_stats_chan()
+    rounds = [1,2,3,4]
+    channels = [2, 4]
     matrix_actual = analysis_carry_over.correction_matrix(df_stats,
-                                                            df_stats_chan,
-                                                            nrounds=4,
-                                                            nchannels=2,
-                                                            max_round_delta=2)
+                                                          df_stats_chan,
+                                                          rounds=rounds,
+                                                          channels=channels,
+                                                          max_round_delta=2)
     matrix_expected = np.array([
         [
             [1.00, 0.10, 0.09, 0.00],
@@ -127,26 +134,52 @@ def test_correction_matrix_delta2():
             [0.00, 0.00, 0.00, 1.00],
         ]
     ])
-    np.testing.assert_allclose(matrix_actual, matrix_expected)
+    coords = [('channel', channels), ('round', rounds), ('round_detect', rounds)]
+    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
+    xr.testing.assert_equal(matrix_actual, matrix_expected)
+
 
 @pytest.mark.smoke
-def test_correct():
-    """Basic test that correct works."""
-    df_stats = create_stats()
-    df_stats_chan = create_stats_chan()
+def test_solve():
+    """Basic test that apply correction works."""
+    channels = [2, 5]
+    rounds = [1, 2, 3]
+    labels = [60, 10, 40, 100]
 
-    signal = [[
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
+    matrix = [[
+        [1.00, 0.00, 0.00],
+        [0.10, 1.00, 0.00],
+        [0.01, 0.09, 1.00],
     ], [
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
-        [0, 0, 0, 0, 0],
+        [1.00, 0.00, 0.00],
+        [0.08, 1.00, 0.00],
+        [0.02, 0.07, 1.00],
     ]]
+    matrix = xr.DataArray(matrix,
+                          coords=[('channel', channels), ('round', rounds), ('round_detect', rounds)],
+                          name='mixing_matrix',
+                          attrs={'matrix': 'bar'})
 
-    coords = [('channel', [2, 5]), ('round', [1, 2, 3]), ('label', [60, 10, 40, 100, 1000])]
-    signal = xr.DataArray(signal, coords=coords)
-    actual = analysis_carry_over.correct(signal, df_stats, df_stats_chan, 1)
+    observed = [[[8., 0., 0., 2.], [0.8, 3., 0., 0.2], [0.08, 0.27, 1., 0.02]],
+                [[0., 2., 0., 0.], [1., 0.16, 0., 1.], [0.07, 0.04, 3., 0.07]]]
+    observed = xr.DataArray(observed,
+                            coords=[('channel', channels), ('round', rounds), ('label', labels)],
+                            name='data',
+                            attrs={'test_key': 'test_val'})
 
-    xr.testing.assert_equal(actual, signal)
+    actual = analysis_carry_over.solve(observed, matrix)
+
+    expected = [
+        [[8., 0., 0., 2.],
+        [0., 3., 0., 0.],
+        [0., 0., 1., 0.]],
+       [[0., 2., 0., 0.],
+        [1., 0., 0., 1.],
+        [0., 0., 3., 0.]]
+    ]
+    expected = xr.DataArray(expected,
+                            coords=[('channel', channels), ('round', rounds), ('label', labels)],
+                            name='data',
+                            attrs={'test_key': 'test_val'})
+
+    xr.testing.assert_identical(actual, expected)

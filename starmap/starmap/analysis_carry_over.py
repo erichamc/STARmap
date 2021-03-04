@@ -51,36 +51,50 @@ def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantil
     return df_filtered, df_stats, df_stats_chan
 
 
-def correct(signal, df_stats, df_stats_chan, max_delta):
+def apply_correction(signal, df_stats, df_stats_chan, max_delta):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
     assert signal.dims == ('channel', 'round', 'label')
-    nrounds = len(signal['round'])
-    nchannels = len(signal['channel'])
-    matrix = correction_matrix(df_stats, df_stats_chan, nrounds, nchannels, max_delta)
-    signal_true = np.linalg.solve(matrix, signal.data)
-    return xr.DataArray(signal_true, dims=signal.dims, coords=signal.coords, attrs=signal.attrs,
-                        name=signal.name)
+    rounds = signal['round'].values
+    channels = signal['channel'].values
+    matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta)
+    return solve(signal, matrix)
 
 
-def correction_matrix(df_stats, df_stats_chan, nrounds, nchannels, max_round_delta):
+def solve(signal, matrix):
+    assert signal.dims == ('channel', 'round', 'label')
+    assert matrix.dims == ('channel', 'round', 'round_detect')
+
+    assert (signal['round'] == matrix['round']).all()
+    assert (signal['round'].values == matrix['round_detect'].values).all()
+
+    signal_true = np.linalg.solve(matrix, signal)
+
+    return xr.DataArray(signal_true, dims=signal.dims, coords=signal.coords, attrs=signal.attrs, name=signal.name)
+
+
+def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta):
     df_median = df_stats['median']
     df_median_chan = df_stats_chan['median']
 
-    matrix = np.empty((nchannels, nrounds, nrounds))
-    matrix[:] = np.identity(nrounds)
+    nrounds = len(rounds)
 
-    for chn in range(nchannels):
-        for rnd_detect in range(nrounds):
-            rnd_max = min(nrounds, rnd_detect + max_round_delta + 1)
-            for rnd in range(rnd_detect + 1, rnd_max):
+    matrix = xr.DataArray(0., coords=[('channel', channels), ('round', rounds), ('round_detect', rounds)])
+    matrix[:] = np.identity(len(rounds))
+
+    for chn in channels:
+        for rnd_detect_idx in range(nrounds):
+            rnd_detect = rounds[rnd_detect_idx]
+            rnd_max = min(nrounds, rnd_detect_idx + max_round_delta + 1)
+            for rnd_idx in range(rnd_detect_idx + 1, rnd_max):
+                rnd = rounds[rnd_idx]
                 mat_loc = (chn, rnd_detect, rnd)
                 df_loc = (rnd_detect, chn, rnd, chn)
                 if df_loc in df_median.index:
-                    matrix[mat_loc] = df_median.loc[df_loc]
+                    matrix.loc[mat_loc] = df_median.loc[df_loc]
                 else:  # If missing, fall back to average across rounds.
                     df_chan_loc = (chn, chn, rnd - rnd_detect)
                     if df_chan_loc in df_median_chan.index:
-                        matrix[mat_loc] = df_median_chan.loc[df_chan_loc]
+                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]
     return matrix
 
 
