@@ -1752,12 +1752,21 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import analysis_carry_over
                 key['correct_carry_over_begin_ts'] = datetime.utcnow()
 
+                ana_params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
+                round_start = ana_params['analyze_carry_over_round_start']
+                round_stop = ana_params['analyze_carry_over_round_stop']
+                channels = ana_params['analyze_carry_over_channels']
+                rounds = tuple(range(round_start, round_stop))
+
                 signal_path = (Pipeline.Analyze & key).fetch1('analyze_signal_path')
                 ddf_signal = storage.read_df(signal_path)
 
+                # TODO: Drop multi-index, which isn't really supported, and do this filtering
+                # before reading into memory.
                 df_signal = ddf_signal[['sum', 'round', 'channel']].compute()
                 sig_filt = ((df_signal.index.get_level_values('kind') == 'cell') &
-                            (df_signal.index.get_level_values('level') == 0))
+                            (df_signal.index.get_level_values('level') == 0) &
+                            (df_signal['round'].isin(rounds) & df_signal['channel'].isin(channels)))
                 df_signal = df_signal[sig_filt]
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over')
