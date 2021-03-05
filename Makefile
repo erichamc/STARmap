@@ -3,7 +3,7 @@
 # All subdirectories should have same version -- use the starmap version.
 # Tags cannot contain plus sign:
 # https://docs.docker.com/engine/reference/commandline/tag/
-TAG := $(shell python starmap/setup.py --version version | tr + -)
+TAG := $(shell python3 starmap/setup.py --version version | tr + -)
 
 build: build_starmap
 
