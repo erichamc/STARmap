@@ -35,9 +35,10 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                   json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
                   subdir='bOt16smv2.stamp',
                   num_features_sparse=64,
-                  num_carry_over=2,
-                  num_carry_over_per_channel=2,
-                  num_carry_over_dots=42,
+                  num_carry_over=1,
+                  num_carry_over_per_channel=1,
+                  num_carry_over_dots=12,
+                  num_corrected_labels=36,
                   num_hulls=36,
                   num_feature_sparse_segments_join=50,
                   num_analyze_stats=56,
@@ -57,7 +58,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
         dict(
             analyze_carry_over_params_name='analyze-carry-over',
             analyze_carry_over_round_start=0,
-            analyze_carry_over_round_stop=3,
+            analyze_carry_over_round_stop=2,
             analyze_carry_over_channels=(1, 2, 3, 4),  # 0 is DAPI
             analyze_carry_over_min_quantile=0.6,
             analyze_carry_over_max_quantile=0.99))
@@ -197,7 +198,8 @@ def run_pipeline_test(models,
                       num_features_sparse=None,
                       num_carry_over=None,
                       num_carry_over_per_channel=None,
-                      num_carry_over_dots=None):
+                      num_carry_over_dots=None,
+                      num_corrected_labels=None):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
 
@@ -324,6 +326,12 @@ def run_pipeline_test(models,
     else:
         assert len(models.FeatureSegmentJoin()) == 0
 
+    frame = api.stain_details().compute()
+    assert frame.shape == (num_analyze_stats, 5)
+
+    frame = api.stain_signals().compute()
+    assert frame.shape == (num_analyze_signals, 5)
+
     if num_features_sparse is not None:
         frame = api.sparse_dots_coords().compute()
         assert frame.shape == (num_features_sparse, 6)
@@ -344,11 +352,16 @@ def run_pipeline_test(models,
         frame = api.carry_over_dots()
         assert frame.shape == (num_carry_over_dots, 13)
 
-    frame = api.stain_details().compute()
-    assert frame.shape == (num_analyze_stats, 5)
+        round_start, round_stop, channels = (models.AnalyzeCarryOverParams & proc).fetch1(
+            'analyze_carry_over_round_start', 'analyze_carry_over_round_stop', 'analyze_carry_over_channels')
+        nrounds = round_stop - round_start
+        nchannels = len(channels)
 
-    frame = api.stain_signals().compute()
-    assert frame.shape == (num_analyze_signals, 5)
+        matrix = api.carry_over_matrix()
+        assert matrix.shape == (nchannels, nrounds, nrounds)
+
+        signal_corrected = api.stain_signals_corrected()
+        assert signal_corrected.shape == (nchannels, nrounds, num_corrected_labels)
 
 
 def setup_fake_acq(models, tmp_path, acq_name, json_file):

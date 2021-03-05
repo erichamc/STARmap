@@ -51,13 +51,14 @@ def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantil
     return df_filtered, df_stats, df_stats_chan
 
 
-def apply_correction(signal, df_stats, df_stats_chan, max_delta):
+def apply_correction(df_signal, df_stats, df_stats_chan, max_delta):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
-    assert signal.dims == ('channel', 'round', 'label')
+    df_signal = df_signal.reset_index().set_index(['channel', 'round', 'label'])
+    signal = xr.DataArray.from_series(df_signal['sum'])
     rounds = signal['round'].values
     channels = signal['channel'].values
     matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta)
-    return solve(signal, matrix)
+    return matrix, solve(signal, matrix)
 
 
 def solve(signal, matrix):
@@ -87,7 +88,7 @@ def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta
             rnd_max = min(nrounds, rnd_detect_idx + max_round_delta + 1)
             for rnd_idx in range(rnd_detect_idx + 1, rnd_max):
                 rnd = rounds[rnd_idx]
-                mat_loc = (chn, rnd_detect, rnd)
+                mat_loc = (chn, rnd, rnd_detect)
                 df_loc = (rnd_detect, chn, rnd, chn)
                 if df_loc in df_median.index:
                     matrix.loc[mat_loc] = df_median.loc[df_loc]

@@ -1,4 +1,6 @@
 """Simple API for common data access operations."""
+import xarray as xr
+
 from starmap import pipeline
 from starmap import storage
 
@@ -289,3 +291,11 @@ class DataApi:
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
                        & self.key).fetch1('analyze_carry_over_filtered')
         return storage.bytes_to_df(frame_bytes)
+
+    def carry_over_matrix(self):
+        dct = (self.models.CorrectCarryOver * self.models.Specification & self.key).fetch1('correct_carry_over_matrix')
+        return xr.DataArray.from_dict(dct)
+
+    def stain_signals_corrected(self):
+        dct = (self.models.CorrectCarryOver * self.models.Specification & self.key).fetch1('correct_carry_over_signal')
+        return xr.DataArray.from_dict(dct)

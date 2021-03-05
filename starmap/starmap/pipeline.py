@@ -1731,7 +1731,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             correct_carry_over_begin_ts: timestamp
 
-            correct_carry_over_path: varchar(2000)
+            correct_carry_over_signal: longblob
+            correct_carry_over_matrix: longblob
 
             correct_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1747,9 +1748,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 signal_path = (Pipeline.Analyze & key).fetch1('analyze_signal_path')
                 ddf_signal = storage.read_df(signal_path)
 
-                signal = ddf_signal[(ddf_signal['kind'] == 'cell') & (ddf_signal['level'] == 0)]['sum'].compute()
-                signal = signal.set_index(['channel', 'round', 'label'])
-                signal = xr.DataArray.from_series(signal)
+                df_signal = ddf_signal[['sum', 'round', 'channel']].compute()
+                sig_filt = ((df_signal.index.get_level_values('kind') == 'cell') &
+                            (df_signal.index.get_level_values('level') == 0))
+                df_signal = df_signal[sig_filt]
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over')
                 df_carry_over = storage.bytes_to_df(carry_over_bytes)
@@ -1758,12 +1760,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
 
                 max_delta = 2
-                signal_corrected = analysis_carry_over.apply_correction(signal,
-                                                                        df_carry_over,
-                                                                        df_carry_over_chan,
-                                                                        max_delta=max_delta)
-                path = self.path('correct_carry_over_path', key, PROCESSED)
-                storage.write_array(signal_corrected, path)
+                matrix, signal_corrected = analysis_carry_over.apply_correction(df_signal,
+                                                                                df_carry_over,
+                                                                                df_carry_over_chan,
+                                                                                max_delta=max_delta)
+                key['correct_carry_over_matrix'] = matrix.to_dict()
+                key['correct_carry_over_signal'] = signal_corrected.to_dict()
+
+                self.insert1(key)
 
         @schema
         class Specification(dj.Manual):
