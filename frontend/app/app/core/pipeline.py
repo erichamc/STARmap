@@ -103,6 +103,10 @@ config_dct = collections.OrderedDict({
         'form': forms.AnalyzeForm,
         'params_model': models.AnalyzeParams,
     },
+    'correct_carry_over': {
+        'form': forms.CorrectCarryOverForm,
+        'params_model': models.CorrectCarryOverParams
+    }
 })
 
 acq_bc = lambda: [{'text': '%(acquisition_name)s' % request.view_args}]

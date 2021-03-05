@@ -62,6 +62,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
             analyze_carry_over_channels=(1, 2, 3, 4),  # 0 is DAPI
             analyze_carry_over_min_quantile=0.6,
             analyze_carry_over_max_quantile=0.99))
+    models.CorrectCarryOverParams.insert1(dict(correct_carry_over_params_name='corr_carry'))
 
     spec_pipeline = dict(tiff_stack_params_name='tiff',
                          preprocess_params_name='preprocess',
@@ -75,7 +76,8 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                          nucleus_segment_params_name='nuc-seg',
                          cell_segment_params_name='cell-seg',
                          cell_expand_params_name='cell-exp',
-                         analyze_params_name='ana')
+                         analyze_params_name='ana',
+                         correct_carry_over_params_name='corr_carry')
 
     run_pipeline_test(models, tmp_path, testdata_big, testqueue, spec_pipeline, **params)
 

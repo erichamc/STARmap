@@ -209,6 +209,11 @@ class AnalyzeForm(FlaskForm):
                                    validators=[Optional()])
 
 
+class CorrectCarryOverForm(FlaskForm):
+    """Form for specifying carry-over correction to cell-based signals."""
+    correct_carry_over_params_name = StringField('Params Name', validators=[DataRequired(), Length(max=NAME_MAX_LEN)])
+
+
 class JobForm(FlaskForm):
     """Form used for deleting DataJoint Jobs."""
     all_jobs = BooleanField('Delete all Jobs', description='If not set, only delete error jobs')

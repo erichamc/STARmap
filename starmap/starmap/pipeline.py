@@ -1724,10 +1724,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class CorrectCarryOverParams(dj.Manual):
+            definition = """
+            correct_carry_over_params_name: varchar(30)
+            """
+
+        @schema
         class CorrectCarryOver(dj.Computed, PathTableMixin):
             definition = """
             -> Analyze
             -> AnalyzeCarryOver
+            -> CorrectCarryOverParams
             ---
             correct_carry_over_begin_ts: timestamp
 
@@ -1789,6 +1796,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] CellSegmentParams
             -> [nullable] CellExpandParams
             -> [nullable] AnalyzeParams
+            -> [nullable] CorrectCarryOverParams
             """
 
         @schema
