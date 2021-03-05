@@ -229,17 +229,12 @@ def test_apply_correction():
     ]
     df_signal = pd.DataFrame(data, columns=['label', 'round', 'channel', 'sum']).set_index('label')
 
-    actual_matrix, actual_signal = analysis_carry_over.apply_correction(df_signal,
-                                                                        df_stats,
-                                                                        df_stats_chan,
-                                                                        max_delta=2,
-                                                                        min_frac=0)
+    matrix, df_corr = analysis_carry_over.apply_correction(df_signal, df_stats, df_stats_chan, max_delta=2, min_frac=0)
 
-    expected_matrix = [[[1., 0., 0.], [0.1, 1., 0.], [0.09, 0., 1.]]]
-    expected_matrix = xr.DataArray(expected_matrix,
+    matrix_expected = xr.DataArray([[[1., 0., 0.], [0.1, 1., 0.], [0.09, 0., 1.]]],
                                    coords=[('channel', [2]), ('round', [1, 2, 3]), ('round_detect', [1, 2, 3])])
-    xr.testing.assert_allclose(actual_matrix, expected_matrix)
+    xr.testing.assert_allclose(matrix, matrix_expected)
 
-    expected_signal = xr.DataArray(0., coords=[('channel', [2]), ('round', [1, 2, 3]), ('label', [42])])
-    expected_signal.loc[(2, 1, 42)] = 100
-    xr.testing.assert_allclose(actual_signal, expected_signal)
+    index = pd.MultiIndex.from_tuples([(42, 1, 2), (42, 2, 2), (42, 3, 2)], names=['label', 'round', 'channel'])
+    df_corr_expected = pd.Series([100., 0., 0.], name='sum', index=index)
+    pd.testing.assert_series_equal(df_corr, df_corr_expected)

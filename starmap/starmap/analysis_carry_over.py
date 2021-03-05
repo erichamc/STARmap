@@ -58,7 +58,9 @@ def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
     rounds = signal['round'].values
     channels = signal['channel'].values
     matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta, min_frac)
-    return matrix, solve(signal, matrix)
+    signal_corr = solve(signal, matrix)
+    df_signal_corr = signal_corr.T.to_series()
+    return matrix, df_signal_corr
 
 
 def solve(signal, matrix):

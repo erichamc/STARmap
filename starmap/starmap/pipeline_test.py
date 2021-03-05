@@ -362,8 +362,8 @@ def run_pipeline_test(models,
         matrix = api.carry_over_matrix()
         assert matrix.shape == (nchannels, nrounds, nrounds)
 
-        signal_corrected = api.stain_signals_corrected()
-        assert signal_corrected.shape == (nchannels, nrounds, num_corrected_labels)
+        df_signal_corrected = api.stain_signals_corrected()
+        assert df_signal_corrected.shape == (nchannels * nrounds * num_corrected_labels, 3)
 
 
 def setup_fake_acq(models, tmp_path, acq_name, json_file):

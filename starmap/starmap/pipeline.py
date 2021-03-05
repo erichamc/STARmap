@@ -1662,9 +1662,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                                    min_quantile=min_quantile,
                                                                                    max_quantile=max_quantile)
 
-                key['analyze_carry_over_filtered'] = storage.df_to_bytes(df_filtered)
-                key['analyze_carry_over'] = storage.df_to_bytes(df_stats)
-                key['analyze_carry_over_per_channel'] = storage.df_to_bytes(df_stats_chan)
+                key['analyze_carry_over_filtered'] = storage.pd_to_bytes(df_filtered)
+                key['analyze_carry_over'] = storage.pd_to_bytes(df_stats)
+                key['analyze_carry_over_per_channel'] = storage.pd_to_bytes(df_stats_chan)
 
                 self.insert1(key)
 
@@ -1770,20 +1770,27 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_signal = df_signal[sig_filt]
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over')
-                df_carry_over = storage.bytes_to_df(carry_over_bytes)
+                df_carry_over = storage.bytes_to_pd(carry_over_bytes)
 
                 carry_over_chan_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1('analyze_carry_over_per_channel')
-                df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
+                df_carry_over_chan = storage.bytes_to_pd(carry_over_chan_bytes)
 
                 max_delta = 2
                 min_frac = 0.02
-                matrix, signal_corrected = analysis_carry_over.apply_correction(df_signal,
-                                                                                df_carry_over,
-                                                                                df_carry_over_chan,
-                                                                                max_delta=max_delta,
-                                                                                min_frac=min_frac)
+                matrix, df_signal_corr = analysis_carry_over.apply_correction(df_signal,
+                                                                              df_carry_over,
+                                                                              df_carry_over_chan,
+                                                                              max_delta=max_delta,
+                                                                              min_frac=min_frac)
+
+                # Reduce memory usage by using smaller column types.
+                types_dct = {'round': np.int8, 'channel': np.int8, 'sum': np.float32}
+                cols = list(types_dct.keys())
+                df_signal_corr = df_signal_corr.reset_index(['round', 'channel'])
+                df_signal_corr[cols] = df_signal_corr[cols].astype(types_dct)
+
                 key['correct_carry_over_matrix'] = matrix.to_dict()
-                key['correct_carry_over_signal'] = signal_corrected.to_dict()
+                key['correct_carry_over_signal'] = storage.pd_to_bytes(df_signal_corr)
 
                 self.insert1(key)
 

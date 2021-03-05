@@ -263,7 +263,7 @@ class DataApi:
             Columns: num, median, mad
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification & self.key).fetch1('analyze_carry_over')
-        return storage.bytes_to_df(frame_bytes)
+        return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_per_channel(self):
         """Returns pandas.DataFrame with carry over fractions on a per-channel basis.
@@ -276,7 +276,7 @@ class DataApi:
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
                        & self.key).fetch1('analyze_carry_over_per_channel')
-        return storage.bytes_to_df(frame_bytes)
+        return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_dots(self):
         """Returns pandas.DataFrame containing data on dots used for analysis.
@@ -290,12 +290,13 @@ class DataApi:
         """
         frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
                        & self.key).fetch1('analyze_carry_over_filtered')
-        return storage.bytes_to_df(frame_bytes)
+        return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_matrix(self):
         dct = (self.models.CorrectCarryOver * self.models.Specification & self.key).fetch1('correct_carry_over_matrix')
         return xr.DataArray.from_dict(dct)
 
     def stain_signals_corrected(self):
-        dct = (self.models.CorrectCarryOver * self.models.Specification & self.key).fetch1('correct_carry_over_signal')
-        return xr.DataArray.from_dict(dct)
+        query = self.models.CorrectCarryOver * self.models.Specification & self.key
+        series_bytes = query.fetch1('correct_carry_over_signal')
+        return storage.bytes_to_pd(series_bytes)

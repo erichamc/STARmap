@@ -135,14 +135,14 @@ def read_df(path):
     return dd.read_parquet(path)
 
 
-def df_to_bytes(df):
+def pd_to_bytes(obj):
     import io as _io
     buffer = _io.BytesIO()
-    df.to_pickle(buffer, compression='gzip')
+    obj.to_pickle(buffer, compression='gzip')
     return buffer.getvalue()
 
 
-def bytes_to_df(value):
+def bytes_to_pd(value):
     import io as _io
     return pd.read_pickle(_io.BytesIO(value), compression='gzip')
 
