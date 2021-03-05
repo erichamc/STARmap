@@ -1767,10 +1767,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 df_carry_over_chan = storage.bytes_to_df(carry_over_chan_bytes)
 
                 max_delta = 2
+                min_frac = 0.02
                 matrix, signal_corrected = analysis_carry_over.apply_correction(df_signal,
                                                                                 df_carry_over,
                                                                                 df_carry_over_chan,
-                                                                                max_delta=max_delta)
+                                                                                max_delta=max_delta,
+                                                                                min_frac=min_frac)
                 key['correct_carry_over_matrix'] = matrix.to_dict()
                 key['correct_carry_over_signal'] = signal_corrected.to_dict()
 

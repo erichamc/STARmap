@@ -51,13 +51,13 @@ def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantil
     return df_filtered, df_stats, df_stats_chan
 
 
-def apply_correction(df_signal, df_stats, df_stats_chan, max_delta):
+def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
     df_signal = df_signal.reset_index().set_index(['channel', 'round', 'label'])
     signal = xr.DataArray.from_series(df_signal['sum'])
     rounds = signal['round'].values
     channels = signal['channel'].values
-    matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta)
+    matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta, min_frac)
     return matrix, solve(signal, matrix)
 
 
@@ -73,7 +73,7 @@ def solve(signal, matrix):
     return xr.DataArray(signal_true, dims=signal.dims, coords=signal.coords, attrs=signal.attrs, name=signal.name)
 
 
-def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta):
+def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta, min_frac=0):
     df_median = df_stats[['num', 'median', 'mad']]
     df_median_chan = df_stats_chan[['median', 'mad']]
 
@@ -96,7 +96,9 @@ def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta
                     df_chan_loc = (chn, chn, rnd - rnd_detect)
                     if df_chan_loc in df_median_chan.index:
                         matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]['median']
-    return matrix
+    # Multi-dimensional boolean indexing is not supported in xarray, so use xr.where
+    # matrix[matrix < min_frac] = 0
+    return xr.where(matrix < min_frac, 0, matrix)
 
 
 def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):

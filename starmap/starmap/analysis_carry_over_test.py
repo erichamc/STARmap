@@ -142,6 +142,35 @@ def test_correction_matrix_delta2():
 
 
 @pytest.mark.smoke
+def test_correction_matrix_min_frac():
+    """Tests that correction_matrix works for double round carry-over."""
+    df_stats = create_stats()
+    df_stats_chan = create_stats_chan()
+    rounds = [1, 2, 3, 4]
+    channels = [2, 4]
+    matrix_actual = analysis_carry_over.correction_matrix(df_stats,
+                                                          df_stats_chan,
+                                                          rounds=rounds,
+                                                          channels=channels,
+                                                          max_round_delta=2,
+                                                          min_frac=0.04)
+    matrix_expected = np.array([[
+        [1.00, 0.00, 0.00, 0.00],
+        [0.10, 1.00, 0.00, 0.00],
+        [0.09, 0.00, 1.00, 0.00],
+        [0.00, 0.06, 0.00, 1.00],
+    ], [
+        [1.00, 0.00, 0.00, 0.00],
+        [0.08, 1.00, 0.00, 0.00],
+        [0.07, 0.05, 1.00, 0.00],
+        [0.00, 0.00, 0.00, 1.00],
+    ]])
+    coords = [('channel', channels), ('round', rounds), ('round_detect', rounds)]
+    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
+    xr.testing.assert_equal(matrix_actual, matrix_expected)
+
+
+@pytest.mark.smoke
 def test_solve():
     """Basic test that solve handles metadata like names, attribtues, and coordinates correctly."""
     channels = [2, 5]
@@ -200,7 +229,11 @@ def test_apply_correction():
     ]
     df_signal = pd.DataFrame(data, columns=['label', 'round', 'channel', 'sum']).set_index('label')
 
-    actual_matrix, actual_signal = analysis_carry_over.apply_correction(df_signal, df_stats, df_stats_chan, 2)
+    actual_matrix, actual_signal = analysis_carry_over.apply_correction(df_signal,
+                                                                        df_stats,
+                                                                        df_stats_chan,
+                                                                        max_delta=2,
+                                                                        min_frac=0)
 
     expected_matrix = [[[1., 0., 0.], [0.1, 1., 0.], [0.09, 0., 1.]]]
     expected_matrix = xr.DataArray(expected_matrix,
