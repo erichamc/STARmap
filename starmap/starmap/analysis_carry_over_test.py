@@ -198,9 +198,13 @@ def test_apply_correction():
     ]
     df_signal = pd.DataFrame(data, columns=['label', 'round', 'channel', 'sum']).set_index('label')
 
-    actual = analysis_carry_over.apply_correction(df_signal, df_stats, df_stats_chan, 2)
+    actual_matrix, actual_signal = analysis_carry_over.apply_correction(df_signal, df_stats, df_stats_chan, 2)
 
-    expected = xr.DataArray(0., coords=[('channel', [2]), ('round', [1, 2, 3]), ('label', [42])])
-    expected.loc[(2, 1, 42)] = 100
+    expected_matrix = [[[1., 0., 0.], [0.1, 1., 0.], [0.09, 0., 1.]]]
+    expected_matrix = xr.DataArray(expected_matrix,
+                                   coords=[('channel', [2]), ('round', [1, 2, 3]), ('round_detect', [1, 2, 3])])
+    xr.testing.assert_allclose(actual_matrix, expected_matrix)
 
-    xr.testing.assert_allclose(actual, expected)
+    expected_signal = xr.DataArray(0., coords=[('channel', [2]), ('round', [1, 2, 3]), ('label', [42])])
+    expected_signal.loc[(2, 1, 42)] = 100
+    xr.testing.assert_allclose(actual_signal, expected_signal)
