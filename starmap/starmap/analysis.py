@@ -146,22 +146,22 @@ def calc_sum_all(image, nucleus_datum, cell_datum, levels):
     cell_body_chunk = cell_chunk.copy()
     cell_body_chunk[nucleus_chunk > 0] = 0
 
-    df_nucleus = calc_sum('nucleus', image, nucleus_chunk, nucleus_objs, levels)
-    df_cell = calc_sum('cell', image, cell_chunk, cell_objs, levels)
-    df_cell_body = calc_sum('cell_body', image, cell_body_chunk, cell_objs, levels)
+    # Note: subtracting float32 from uint16 returns float32.
+    image_bg_sub = image - np.median(image).astype(np.float32)
+
+    df_nucleus = calc_sum('nucleus', image_bg_sub, nucleus_chunk, nucleus_objs, levels)
+    df_cell = calc_sum('cell', image_bg_sub, cell_chunk, cell_objs, levels)
+    df_cell_body = calc_sum('cell_body', image_bg_sub, cell_body_chunk, cell_objs, levels)
     return pd.concat([df_nucleus, df_cell, df_cell_body])
 
 
 def calc_sum(kind, image, segments, objs_info, levels):
     objs, labels = objs_info
 
-    # Background subtract
-    image_bg_sub = image - np.median(image)
-
     count = np.empty(len(levels) * len(labels), np.int32)
     total = np.empty(len(levels) * len(labels), np.float32)
     for label_idx, (obj, label) in enumerate(zip(objs, labels)):
-        img = image_bg_sub[obj]
+        img = image[obj]
         seg = segments[obj]
         for level_idx, level in enumerate(levels):
             idx = level_idx * len(labels) + label_idx
