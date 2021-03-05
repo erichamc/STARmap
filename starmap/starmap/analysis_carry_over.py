@@ -74,8 +74,8 @@ def solve(signal, matrix):
 
 
 def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta):
-    df_median = df_stats['median']
-    df_median_chan = df_stats_chan['median']
+    df_median = df_stats[['num', 'median', 'mad']]
+    df_median_chan = df_stats_chan[['median', 'mad']]
 
     nrounds = len(rounds)
 
@@ -91,11 +91,11 @@ def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta
                 mat_loc = (chn, rnd, rnd_detect)
                 df_loc = (rnd_detect, chn, rnd, chn)
                 if df_loc in df_median.index:
-                    matrix.loc[mat_loc] = df_median.loc[df_loc]
+                    matrix.loc[mat_loc] = df_median.loc[df_loc]['median']
                 else:  # If missing, fall back to average across rounds.
                     df_chan_loc = (chn, chn, rnd - rnd_detect)
                     if df_chan_loc in df_median_chan.index:
-                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]
+                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]['median']
     return matrix
 
 

@@ -55,25 +55,27 @@ def test_analyze():
 
 def create_stats():
     stats_data = [
-        [1, 2, 2, 2, 0.10],
-        [1, 2, 3, 2, 0.09],
-        [1, 4, 2, 4, 0.08],
-        [1, 4, 3, 4, 0.07],
-        [2, 2, 4, 2, 0.06],
-        [2, 4, 3, 4, 0.05],
-        [2, 2, 3, 2, 0.00],  # Explicit zero should not fall back to stats_chan_data
+        [1, 2, 2, 2, 10, 0.10, 0.01],
+        [1, 2, 3, 2, 10, 0.09, 0.01],
+        [1, 4, 2, 4, 10, 0.08, 0.01],
+        [1, 4, 3, 4, 10, 0.07, 0.01],
+        [2, 2, 4, 2, 10, 0.06, 0.01],
+        [2, 4, 3, 4, 10, 0.05, 0.01],
+        [2, 2, 3, 2, 10, 0.00, 0.01],  # Explicit zero should not fall back to stats_chan_data
     ]
-    df_stats = pd.DataFrame(stats_data, columns=['round_detected', 'channel_detected', 'round', 'channel', 'median'])
+    df_stats = pd.DataFrame(stats_data,
+                            columns=['round_detected', 'channel_detected', 'round', 'channel', 'num', 'median', 'mad'])
     return df_stats.set_index(['round_detected', 'channel_detected', 'round', 'channel'])
 
 
 def create_stats_chan():
     stats_chan_data = [
-        [2, 2, 1, 0.03],
-        [4, 4, 1, 0.02],
-        [4, 4, 2, 0.01],
+        [2, 2, 1, 10, 0.03, 0.01],
+        [4, 4, 1, 10, 0.02, 0.01],
+        [4, 4, 2, 10, 0.01, 0.01],
     ]
-    df_stats_chan = pd.DataFrame(stats_chan_data, columns=['channel_detected', 'channel', 'round_delta', 'median'])
+    df_stats_chan = pd.DataFrame(stats_chan_data,
+                                 columns=['channel_detected', 'channel', 'round_delta', 'num', 'median', 'mad'])
     return df_stats_chan.set_index(['channel_detected', 'channel', 'round_delta'])
 
 
