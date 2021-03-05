@@ -155,10 +155,13 @@ def calc_sum_all(image, nucleus_datum, cell_datum, levels):
 def calc_sum(kind, image, segments, objs_info, levels):
     objs, labels = objs_info
 
+    # Background subtract
+    image_bg_sub = image - np.median(image)
+
     count = np.empty(len(levels) * len(labels), np.int32)
     total = np.empty(len(levels) * len(labels), np.float32)
     for label_idx, (obj, label) in enumerate(zip(objs, labels)):
-        img = image[obj]
+        img = image_bg_sub[obj]
         seg = segments[obj]
         for level_idx, level in enumerate(levels):
             idx = level_idx * len(labels) + label_idx
