@@ -182,7 +182,7 @@ class Stitcher:
         final_glob = io.join(dirname_stitched_tiff, '*.xml')
         xml_files = io.glob(solutions_glob) + io.glob(final_glob)
         for xml_file in xml_files:
-            io.copy(xml_file, self.solutions_path)
+            io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
 
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)

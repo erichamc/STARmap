@@ -7,7 +7,6 @@ import numpy as np
 import tifffile
 
 from starmap import io
-from starmap import raw_data
 from starmap import stitch_lib
 from starmap import storage
 
