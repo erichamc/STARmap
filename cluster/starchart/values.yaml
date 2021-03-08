@@ -1,5 +1,5 @@
 starmap:
-  tag: &starmap_tag 2021.3.4
+  tag: &starmap_tag 2021.3.5
 
 x-db-secrets: &db-secrets
   DJ_HOST:
