@@ -404,7 +404,7 @@ runner:
     - name: mxnet-40
       replicaCount: 2
     - name: stitch
-      replicaCount: 2
+      replicaCount: 12
 
   image:
     repository: gcr.io/starmap-251322/starmap_worker
