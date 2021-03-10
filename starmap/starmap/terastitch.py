@@ -260,13 +260,18 @@ class Stitcher:
         ])
 
         depth, height, width = self.chunks
-        command.execute([
-            'mpirun',
-            '-n',
-            str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
-            '--allow-run-as-root',
-            'python',
-            '/usr/local/bin/paraconverter.py',
+
+        teraconverter_command = ['teraconverter']
+        # teraconverter_command = [
+        #     'mpirun',
+        #     '-n',
+        #     str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
+        #     '--allow-run-as-root',
+        #     'python',
+        #     '/usr/local/bin/paraconverter.py',
+        # ]
+
+        teraconverter_args = [
             '--sfmt=TIFF (unstitched, 3D)',
             '--dfmt=TIFF (tiled, 4D)',
             '--fixed_tiling',
@@ -275,7 +280,9 @@ class Stitcher:
             f'--height={height}',
             f'--width={width}',
             f'--depth={depth}',
-        ])
+        ]
+
+        command.execute(teraconverter_command + teraconverter_args)
 
 
 class LocalStitcher(Stitcher):
