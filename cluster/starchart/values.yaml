@@ -393,14 +393,10 @@ runner:
   clusters:
     - name: local
       replicaCount: 3
-    - name: cpu-2-20
-      replicaCount: 2
     - name: cpu-8-180
-      replicaCount: 1
-    - name: gpu-10
-      replicaCount: 6
-    - name: gpu-20
       replicaCount: 2
+    - name: gpu-20
+      replicaCount: 6
     - name: mxnet-40
       replicaCount: 2
     - name: stitch
