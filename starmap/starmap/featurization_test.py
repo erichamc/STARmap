@@ -31,11 +31,11 @@ def img_fixture():  # pylint: disable=unused-argument
 
     # Different dots appear in different rounds/channels.
     # Name implies imgRC, where R=round and C=channel
-    img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16)
-    img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16)
-    img10 = draw_spots(shape, pos[np.array([0, 2])], size=4, noise_level=3, bitdepth=16)
-    img11 = draw_spots(shape, pos[np.array([1, 3])], size=5, noise_level=3, bitdepth=16)
-    return np.stack([[img00, img01], [img10, img11]]) + 100
+    img00 = draw_spots(shape, pos[np.array([0, 1])], size=2, noise_level=3, bitdepth=16) + 35
+    img01 = draw_spots(shape, pos[np.array([2, 3])], size=3, noise_level=3, bitdepth=16) + 100
+    img10 = draw_spots(shape, pos[np.array([0, 2])], size=4, noise_level=3, bitdepth=16) + 35
+    img11 = draw_spots(shape, pos[np.array([1, 3])], size=5, noise_level=3, bitdepth=16) + 100
+    return np.stack([[img00, img01], [img10, img11]])
 
 
 @pytest.mark.smoke
