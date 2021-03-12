@@ -602,11 +602,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                     logger.info('Stitch still in process for %s - acquired: %d, stitched: %d', key, num_acq, num_stitch)
                     return
 
-                stitch_limits = storage.stitch_limits(stitch_paths)
-                stitch_base = storage.read_array(stitch_paths[0], stitch_limits)
+                limits = storage.stitch_limits(stitch_paths)
+                z_min, y_min, x_min = limits
+                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+                stitch_base = storage.read_array(stitch_paths[0], stitch_slices)
 
                 primary_key = key.copy()
-                key['stitch_limits'] = stitch_limits
+                key['stitch_limits'] = limits
                 key['stitch_base_chunks'] = stitch_base.chunks
                 self.insert1(key)
 
