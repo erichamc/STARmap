@@ -1,6 +1,3 @@
-starmap:
-  tag: &starmap_tag 2021.3.6
-
 x-db-secrets: &db-secrets
   DJ_HOST:
     valueFrom:
@@ -160,7 +157,7 @@ daskhub:
         guarantee: 3
       image:
         name: gcr.io/starmap-251322/starmap_notebook
-        tag: *starmap_tag
+        tag: null
         pullPolicy: Always
       startTimeout: 600
       storage:
@@ -233,7 +230,7 @@ daskhub:
       backend:
         image:
           name: gcr.io/starmap-251322/starmap_worker
-          tag: *starmap_tag
+          tag: null
           pullPolicy: Always
         scheduler:
           cores:
@@ -365,7 +362,7 @@ frontend:
   image:
     repository: gcr.io/starmap-251322/starmap_frontend
     pullPolicy: Always
-    tag: *starmap_tag
+    tag: null
 
   service:
     type: LoadBalancer
@@ -405,7 +402,7 @@ runner:
   image:
     repository: gcr.io/starmap-251322/starmap_worker
     pullPolicy: Always
-    tag: *starmap_tag
+    tag: null
 
   command: ["starmap_runner.py"]
 
