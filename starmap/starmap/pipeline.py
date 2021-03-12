@@ -42,6 +42,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                    order_by='acquisition_round')
         return storage.read_rounds(register_paths)
 
+    def read_stitch(key):
+        (z_min, y_min, x_min), stitch_chunks = (Pipeline.StitchDone & key).fetch1('stitch_limits', 'stitch_base_chunks')
+        path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
+        stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
+        return storage.read_array(path, stitch_slices).chunk(stitch_chunks)
+
     class PathTableMixin:
         """Provides a `path` method for creating a method unique to a db key."""
 
@@ -572,6 +578,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> StitchParams
             ---
             stitch_limits: blob
+            stitch_base_chunks: blob
             stitch_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -595,8 +602,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                     logger.info('Stitch still in process for %s - acquired: %d, stitched: %d', key, num_acq, num_stitch)
                     return
 
+                stitch_base = storage.read_array(stitch_paths[0])
+
                 primary_key = key.copy()
                 key['stitch_limits'] = storage.stitch_limits(stitch_paths)
+                key['stitch_base_chunks'] = stitch_base.chunks
                 self.insert1(key)
 
                 self.Round.insert([{**primary_key, 'acquisition_round': rnd} for rnd in stitch_rnds])
@@ -692,21 +702,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                     logger.info('Cannot register round %d until base rnd %d is done', rnd, round_base)
                     return
 
-                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
-                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-
-                def read_array(k):
-                    path = (Pipeline.StitchRound & k).fetch1('stitch_round_path')
-                    return storage.read_array(path, stitch_slices)
-
                 def sel(d):
                     d = selection.sel_coord(d, 'encoding', stain_base)
                     return d.squeeze(['round', 'channel'])
 
-                data_stitch_full = read_array(key)
+                data_stitch_full = read_stitch(key)
                 data_stitch = sel(data_stitch_full)
 
-                data_base = sel(read_array(rnd_base_key))
+                data_base = sel(read_stitch(rnd_base_key))
 
                 from starmap import registration_lib
                 # TODO: Add attributes here
@@ -793,13 +796,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                     channel_base = params['register_comb_channel_base']
                     upsample_factor = params['register_comb_upsample_factor']
 
-                    z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
+                    limits, chunks = (Pipeline.StitchDone & key).fetch1('stitch_limits', 'stitch_base_chunks')
+                    z_min, y_min, x_min = limits
                     stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-
-                    from starmap import registration_dots
-                    data = storage.read_rounds(paths, stitch_slices)
+                    data = storage.read_rounds(paths, stitch_slices, chunks)
 
                     data = selection.sel_coord(data, 'encoding', 'combinatorial')
+
+                    from starmap import registration_dots
                     shifts = registration_dots.calculate_shifts(data,
                                                                 chn_base=channel_base,
                                                                 upsample_factor=upsample_factor)
@@ -913,12 +917,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key['register_shift_round_begin_ts'] = datetime.utcnow()
-                from starmap import registration_lib
-                z_min, y_min, x_min = (Pipeline.StitchDone & key).fetch1('stitch_limits')
-                stitch_slices = {'z': slice(z_min), 'y': slice(y_min), 'x': slice(x_min)}
-
-                stitch_path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
-                data_stitch = storage.read_array(stitch_path, stitch_slices)
+                data_stitch = read_stitch(key)
                 data_stitch = data_stitch.squeeze('round')
 
                 params = (Pipeline.RegisterShiftParams & key).fetch1()
@@ -930,6 +929,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # z,y,x shifts (ignore error and diffphase values)
                 shifts = xr.DataArray.from_dict(shifts).sel(shift=[0, 1, 2])
 
+                from starmap import registration_lib
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims('round')
 
