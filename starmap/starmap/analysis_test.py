@@ -33,6 +33,9 @@ def test_analyze():
     image[1, 0, 1:4] = (5, 6, 2)
     image[1, 1, 1:4] = (2, 3, 1)
     image[1, 2, 1:4] = (4, 5, 1)
+    image[:, 0] += 35
+    image[:, 1] += 100
+    image[:, 2] += 100
     data = xr.DataArray(da.asarray(image), dims=['round', 'channel', 'z'], coords=COORDS)
 
     mask_nucleus = np.zeros((1, 1, 12), dtype=np.int)
@@ -107,14 +110,14 @@ def test_analyze_benchmark(benchmark, testdata_big):
     data, nuc, cell = dask.compute(data, nuc, cell)
 
     # Setup dask graph
-    df_signal, df_stats = analysis.analyze(data, nuc, cell, analyze_levels=[20, 100])
+    df_signal, df_stats = analysis.analyze(data, nuc, cell)
 
     df_signal, df_stats = benchmark(dask.compute, df_signal, df_stats)
 
     expected_dir = testdata_big / 'analysis_benchmark' / 'expected'
 
-    df_signal.to_parquet(expected_dir / 'signal.parquet')
-    df_stats.to_parquet(expected_dir/ 'stats.parquet')
+    # df_signal.to_parquet(expected_dir / 'signal.parquet')
+    # df_stats.to_parquet(expected_dir/ 'stats.parquet')
 
     df_signal_expected = pd.read_parquet(expected_dir / 'signal.parquet')
     df_stats_expected = pd.read_parquet(expected_dir / 'stats.parquet')

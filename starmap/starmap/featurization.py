@@ -182,15 +182,22 @@ def extract_features_block(data,
     # TODO: Either use masking or trimming to better deal handle bad pixels.
     data = np.nan_to_num(data)
 
+    # TODO: Remove hardcoded values.
+    shape = (data.shape[1], ) + (1, ) * (data.ndim - 2)
+    bg_subtraction = np.array([35, 100, 100, 0, 100], dtype=data.dtype)[:data.shape[1]]
+    bg_subtraction = bg_subtraction.reshape(shape)
+
     df_coords = []
 
     # The presence of barcode_map indicates we should only use dot-finding on the first round with
     # high SNR.  Otherwise, find dots on all rounds.
     rounds_to_detect = [0] if barcode_map else range(data.shape[0])
     for rnd in rounds_to_detect:
+        data_rnd = data[rnd]
+        data_rnd = np.where(data_rnd > bg_subtraction, data_rnd - bg_subtraction, 0)
         try:
             df_coords_rnd = tp.batch(
-                data[rnd],
+                data_rnd,
                 diameter=diameter,
                 minmass=minmass,
                 processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
@@ -233,9 +240,6 @@ def extract_features_block(data,
     if block_idx > 0:
         df_coords.index += (block_idx << 32)
 
-    # Background estimate for each (round, channel)
-    bg_median = np.nanmedian(data, axis=(2, 3, 4))
-
     signal_data = []
     call_data = []
 
@@ -251,9 +255,7 @@ def extract_features_block(data,
         if np.isnan(feature_pixels).any():
             continue
 
-        num_pixels = np.prod(feature_pixels.shape[2:])
-
-        signal = np.sum(feature_pixels, axis=(2, 3, 4)) - num_pixels * bg_median
+        signal = np.sum(feature_pixels, axis=(2, 3, 4))
 
         for rnd in range(signal.shape[0]):
             for chn in range(signal.shape[1]):

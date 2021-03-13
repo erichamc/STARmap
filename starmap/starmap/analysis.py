@@ -8,6 +8,7 @@ import pandas as pd
 from scipy import ndimage
 from scipy.ndimage import measurements
 from skimage import segmentation
+import xarray as xr
 
 KIND_DTYPE = pd.CategoricalDtype(['nucleus', 'cell', 'cell_body'])
 
@@ -69,6 +70,13 @@ def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
     # level_dtype = pd.CategoricalDtype(analyze_levels)
     level_dtype = np.int16
     ddf_signal = []
+
+    # TODO: Remove hardcoded values.
+    shape = (1, data.shape[1]) + (1, ) * (data.ndim - 2)
+    bg_subtraction = np.array([35, 100, 100, 0, 100], dtype=data.dtype)[:data.shape[1]]
+    bg_subtraction = bg_subtraction.reshape(shape)
+    data = xr.where(data > bg_subtraction, data - bg_subtraction, 0)
+
     for rnd in data['round']:
         for channel in data['channel']:
             data_volume = data.sel(round=rnd, channel=channel)
@@ -146,12 +154,9 @@ def calc_sum_all(image, nucleus_datum, cell_datum, levels):
     cell_body_chunk = cell_chunk.copy()
     cell_body_chunk[nucleus_chunk > 0] = 0
 
-    # Note: subtracting float32 from uint16 returns float32.
-    image_bg_sub = image - np.median(image).astype(np.float32)
-
-    df_nucleus = calc_sum('nucleus', image_bg_sub, nucleus_chunk, nucleus_objs, levels)
-    df_cell = calc_sum('cell', image_bg_sub, cell_chunk, cell_objs, levels)
-    df_cell_body = calc_sum('cell_body', image_bg_sub, cell_body_chunk, cell_objs, levels)
+    df_nucleus = calc_sum('nucleus', image, nucleus_chunk, nucleus_objs, levels)
+    df_cell = calc_sum('cell', image, cell_chunk, cell_objs, levels)
+    df_cell_body = calc_sum('cell_body', image, cell_body_chunk, cell_objs, levels)
     return pd.concat([df_nucleus, df_cell, df_cell_body])
 
 

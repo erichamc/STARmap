@@ -87,11 +87,11 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
 @pytest.mark.slow(reason='4 minutes')
 def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     detected_genes = {
-        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn',
-        'Ddah1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl',
-        'Necab1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcp4',
-        'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Slc17a7',
-        'Sncg', 'Sox5', 'Spon1', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
+        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Dcn', 'Ddah1',
+        'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1', 'Nfia',
+        'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcp4', 'Pcp4l1', 'Pdgfra',
+        'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5',
+        'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
     }
     params = dict(acq_name='20201028ofc200retro4v2',
                   json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
@@ -99,8 +99,8 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                   num_hulls=235,
                   num_analyze_stats=313,
                   num_analyze_signals=2192,
-                  num_features=610,
-                  num_feature_segments_join=385,
+                  num_features=510,
+                  num_feature_segments_join=323,
                   num_feature_sparse_segments_join=1247,
                   detected_genes=detected_genes)
 
