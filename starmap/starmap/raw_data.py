@@ -209,7 +209,10 @@ def ims2tiff(round_prefix,
                 mapping[fov] = basename
                 if fovs is not None and fov not in fovs:
                     continue
-                hdf5_fname = round_prefix + f'_F{fov_str}.ims'
+                if fov_len > 0:
+                    hdf5_fname = round_prefix + f'_F{fov_str}.ims'
+                else:
+                    hdf5_fname = round_prefix + '.ims'
                 for channel in range(num_channels):
                     zoom_xy = None
                     if color_zoom_xy and channel in color_zoom_xy:
