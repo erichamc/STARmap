@@ -31,18 +31,6 @@ def fixture_models(tmp_path, monkeypatch):
 @pytest.mark.bigdata
 @pytest.mark.slow(reason='1 minute')
 def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
-    params = dict(acq_name='bOt16smv2',
-                  json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
-                  subdir='bOt16smv2.stamp',
-                  num_features_sparse=64,
-                  num_carry_over=1,
-                  num_carry_over_per_channel=1,
-                  num_carry_over_dots=12,
-                  num_corrected_labels=36,
-                  num_hulls=36,
-                  num_feature_sparse_segments_join=50,
-                  num_analyze_stats=56,
-                  num_analyze_signals=736)
 
     setup_common_spec(models, dna_rnd=2)
 
@@ -79,7 +67,36 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
                          analyze_params_name='ana',
                          correct_carry_over_params_name='corr_carry')
 
-    run_pipeline_test(models, tmp_path, testdata_big, testqueue, spec_pipeline, **params)
+    acq_name = 'bOt16smv2'
+
+    api = data.DataApi(acq_name, 'test-params')
+
+    proc, shape_zyx, num_rounds, num_channels, _, _ = setup_pipeline(
+        models,
+        tmp_path,
+        testdata_big,
+        spec_pipeline,
+        acq_name=acq_name,
+        json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
+        subdir='bOt16smv2.stamp',
+    )
+
+    check_to_registration(models, proc, num_rounds, shape_zyx)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
+    check_sequential(api, num_analyze_stats=56, num_analyze_signals=736)
+    check_carry_over(
+        models,
+        proc,
+        api,
+        num_rounds,
+        num_channels,
+        num_features_sparse=64,
+        num_feature_sparse_segments_join=50,
+        num_carry_over=1,
+        num_carry_over_per_channel=1,
+        num_carry_over_dots=12,
+        num_corrected_labels=36,
+    )
 
 
 @pytest.mark.db
@@ -93,16 +110,6 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
         'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5',
         'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
     }
-    params = dict(acq_name='20201028ofc200retro4v2',
-                  json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
-                  subdir='20201028ofc200retro4v2.stamp',
-                  num_hulls=235,
-                  num_analyze_stats=313,
-                  num_analyze_signals=2192,
-                  num_features=510,
-                  num_feature_segments_join=323,
-                  num_feature_sparse_segments_join=1247,
-                  detected_genes=detected_genes)
 
     setup_common_spec(models, dna_rnd=7)
 
@@ -138,7 +145,33 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                          cell_expand_params_name='cell-exp',
                          analyze_params_name='ana')
 
-    run_pipeline_test(models, tmp_path, testdata_big, testqueue, spec_pipeline, **params)
+    acq_name = '20201028ofc200retro4v2'
+
+    api = data.DataApi(acq_name, 'test-params')
+
+    proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels = setup_pipeline(
+        models,
+        tmp_path,
+        testdata_big,
+        spec_pipeline,
+        acq_name=acq_name,
+        json_file=TESTDATA / '20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json',
+        subdir='20201028ofc200retro4v2.stamp',
+    )
+
+    check_to_registration(models, proc, num_rounds, shape_zyx)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=235)
+    check_sequential(api, num_analyze_stats=313, num_analyze_signals=2192)
+    check_combinatorial(models,
+                        proc,
+                        api,
+                        num_comb_rounds,
+                        num_comb_channels,
+                        shape_zyx,
+                        num_features=510,
+                        num_feature_signals=None,
+                        detected_genes=detected_genes,
+                        num_feature_segments_join=323)
 
 
 def setup_common_spec(models, dna_rnd):
@@ -182,26 +215,7 @@ def setup_common_spec(models, dna_rnd):
     models.AnalyzeParams.insert1(dict(analyze_params_name='ana'))
 
 
-def run_pipeline_test(models,
-                      tmp_path,
-                      testdata_big,
-                      testqueue,
-                      spec_pipeline,
-                      acq_name,
-                      json_file,
-                      subdir,
-                      num_hulls,
-                      num_analyze_stats,
-                      num_analyze_signals,
-                      num_feature_sparse_segments_join,
-                      num_features=None,
-                      num_feature_segments_join=None,
-                      detected_genes=None,
-                      num_features_sparse=None,
-                      num_carry_over=None,
-                      num_carry_over_per_channel=None,
-                      num_carry_over_dots=None,
-                      num_corrected_labels=None):
+def setup_pipeline(models, tmp_path, testdata_big, spec_pipeline, acq_name, json_file, subdir):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
 
@@ -220,10 +234,12 @@ def run_pipeline_test(models,
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds
     num_comb_rounds = len(models.Acquisition.AcquisitionRound() & {'acquisition_round_kind': 'combinatorial'})
-    comb_indicator = 1 if num_comb_rounds else 0
     num_comb_channels = 4
 
-    api = data.DataApi(acq_name, 'test-params')
+    return proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels
+
+
+def check_to_registration(models, proc, num_rounds, shape_zyx):
 
     assert len(models.PreprocessRound()) == num_rounds
 
@@ -251,14 +267,6 @@ def run_pipeline_test(models,
     assert len(models.RegisterStainDone()) == 1
     assert len(models.RegisterStainDone.Round()) == num_rounds
 
-    assert len(models.RegisterComb()) == 1
-    shifts = (models.RegisterComb & proc).fetch1('register_comb')
-    if comb_indicator:
-        shifts = xr.DataArray.from_dict(shifts)
-        assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
-    else:
-        assert shifts is None
-
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
@@ -279,30 +287,43 @@ def run_pipeline_test(models,
 
     assert len(models.RegisterViz & proc) == 1
 
+
+def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, shape_zyx, num_features,
+                        num_feature_signals, detected_genes, num_feature_segments_join):
+    assert len(models.RegisterComb()) == 1
+    shifts = (models.RegisterComb & proc).fetch1('register_comb')
+    shifts = xr.DataArray.from_dict(shifts)
+    assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
+
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
         assert_all_shapes(query, 'normalize_round', num_comb_channels, shape_zyx)
         assert_all_stats(query, 'normalize_round', num_comb_channels)
 
-    if comb_indicator:
-        assert len(models.NormalizeDone()) == 1
-        assert len(models.NormalizeDone.Round()) == num_comb_rounds
-        assert len(models.Featurize()) == 1
+    assert len(models.NormalizeDone()) == 1
+    assert len(models.NormalizeDone.Round()) == num_comb_rounds
+    assert len(models.Featurize()) == 1
 
-        frame = api.dot_details().compute()
-        assert frame.shape == (num_features, 10)
+    frame = api.dot_details().compute()
+    assert frame.shape == (num_features, 10)
 
-        frame = api.dot_signals().compute()
-        num_feature_signals = num_features * num_comb_rounds * num_comb_channels
-        assert frame.shape == (num_feature_signals, 3)
+    frame = api.dot_signals().compute()
+    num_feature_signals = num_features * num_comb_rounds * num_comb_channels
+    assert frame.shape == (num_feature_signals, 3)
 
-        models.GeneViz().populate()
-        assert len(models.GeneViz() & proc) == 1
+    models.GeneViz().populate()
+    assert len(models.GeneViz() & proc) == 1
 
-        gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
-        assert set(gene_calls) == detected_genes
+    gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
+    assert set(gene_calls) == detected_genes
 
+    path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
+    frame = storage.read_df(path).compute()
+    assert frame.shape == (num_feature_segments_join, 1)
+
+
+def check_segmentation(models, proc, api, shape_zyx, num_hulls):
     #testqueue.check_and_purge(1)
     nuc_seg = api.nucleus_segmentation_data()
     assert nuc_seg.shape == (1, 1) + shape_zyx
@@ -321,49 +342,46 @@ def run_pipeline_test(models,
     frame = api.cells().compute()
     assert frame.shape == (num_hulls, 1)
 
-    if comb_indicator:
-        path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
-        frame = storage.read_df(path).compute()
-        assert frame.shape == (num_feature_segments_join, 1)
-    else:
-        assert len(models.FeatureSegmentJoin()) == 0
 
+def check_sequential(api, num_analyze_stats, num_analyze_signals):
     frame = api.stain_details().compute()
     assert frame.shape == (num_analyze_stats, 5)
 
     frame = api.stain_signals().compute()
     assert frame.shape == (num_analyze_signals, 5)
 
-    if num_features_sparse is not None:
-        frame = api.sparse_dots_coords().compute()
-        assert frame.shape == (num_features_sparse, 6)
 
-        frame = api.sparse_dots_signals().compute()
-        num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
-        assert frame.shape == (num_feature_signals_sparse, 3)
+def check_carry_over(models, proc, api, num_rounds, num_channels, num_features_sparse, num_feature_sparse_segments_join,
+                     num_carry_over, num_carry_over_per_channel, num_carry_over_dots, num_corrected_labels):
+    frame = api.sparse_dots_coords().compute()
+    assert frame.shape == (num_features_sparse, 6)
 
-        frame = api.sparse_dots_cell_join().compute()
-        assert frame.shape == (num_feature_sparse_segments_join, 1)
+    frame = api.sparse_dots_signals().compute()
+    num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
+    assert frame.shape == (num_feature_signals_sparse, 3)
 
-        frame = api.carry_over()
-        assert frame.shape == (num_carry_over, 3)
+    frame = api.sparse_dots_cell_join().compute()
+    assert frame.shape == (num_feature_sparse_segments_join, 1)
 
-        frame = api.carry_over_per_channel()
-        assert frame.shape == (num_carry_over_per_channel, 3)
+    frame = api.carry_over()
+    assert frame.shape == (num_carry_over, 3)
 
-        frame = api.carry_over_dots()
-        assert frame.shape == (num_carry_over_dots, 13)
+    frame = api.carry_over_per_channel()
+    assert frame.shape == (num_carry_over_per_channel, 3)
 
-        round_start, round_stop, channels = (models.AnalyzeCarryOverParams & proc).fetch1(
-            'analyze_carry_over_round_start', 'analyze_carry_over_round_stop', 'analyze_carry_over_channels')
-        nrounds = round_stop - round_start
-        nchannels = len(channels)
+    frame = api.carry_over_dots()
+    assert frame.shape == (num_carry_over_dots, 13)
 
-        matrix = api.carry_over_matrix()
-        assert matrix.shape == (nchannels, nrounds, nrounds)
+    round_start, round_stop, channels = (models.AnalyzeCarryOverParams & proc).fetch1(
+        'analyze_carry_over_round_start', 'analyze_carry_over_round_stop', 'analyze_carry_over_channels')
+    num_carry_over_rounds = round_stop - round_start
+    nchannels = len(channels)
 
-        df_signal_corrected = api.stain_signals_corrected()
-        assert df_signal_corrected.shape == (nchannels * nrounds * num_corrected_labels, 3)
+    matrix = api.carry_over_matrix()
+    assert matrix.shape == (nchannels, num_carry_over_rounds, num_carry_over_rounds)
+
+    df_signal_corrected = api.stain_signals_corrected()
+    assert df_signal_corrected.shape == (nchannels * num_carry_over_rounds * num_corrected_labels, 3)
 
 
 def setup_fake_acq(models, tmp_path, acq_name, json_file):
