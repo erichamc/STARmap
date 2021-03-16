@@ -61,27 +61,32 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
         # The deconvolution is an iterative algorithm using a PSF, which means a pixel
         # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
         # empirically set this multiplier based on their data and PSF size.
+        depth_z = int(psf.sizes['z'] * deconv_depth_psf_multiplier)
         depth_y = int(psf.sizes['y'] * deconv_depth_psf_multiplier)
         depth_x = int(psf.sizes['x'] * deconv_depth_psf_multiplier)
     else:
         psf = None
+        depth_z = 0
         depth_y = 0
         depth_x = 0
 
     if tophat_selem is not None:
         # Note that selem has 3-d shape: no channel dimensions
+        depth_z = max(depth_z, tophat_selem.shape[0])
         depth_y = max(depth_y, tophat_selem.shape[1])
         depth_x = max(depth_x, tophat_selem.shape[2])
 
     if filter_sigma is not None:
         if isinstance(filter_sigma, int):
+            depth_z = max(depth_z, filter_sigma)
             depth_y = max(depth_y, filter_sigma)
             depth_x = max(depth_x, filter_sigma)
         else:
+            depth_z = max(depth_z, filter_sigma[0])
             depth_y = max(depth_y, filter_sigma[1])
             depth_x = max(depth_x, filter_sigma[2])
 
-    depth = (0, 0, 0, depth_y, depth_x)
+    depth = (0, 0, depth_z, depth_y, depth_x)
     logger.info('preprocessing depth is set to %s', depth)
 
     data_da = data.data
@@ -92,21 +97,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     # takes up 12GB on GPU.
     desired_chunk = 256
 
-    # data_da = data_da.rechunk({3: desired_chunk, 4: desired_chunk}, balance=True)
-    # TODO: Use rechunking on previous line and get rid of the monstrosity below.
-    # https://github.com/dask/dask/pull/6708).
-    # Start of rechunking monstrosity.
-    def new_chunk(size, desired_chunk):
-        extra = size % desired_chunk
-        if extra == 0:
-            return desired_chunk
-        num = 1 + size // desired_chunk
-        return int(np.ceil(size / num))
-
-    desired_chunk = 256
-    chunks = {dim: new_chunk(data_da.shape[dim], desired_chunk) for dim in [3, 4]}
-    data_da = data_da.rechunk(chunks, balance=True)
-    # End of rechunking monstrosity.
+    data_da = data_da.rechunk({2: desired_chunk, 3: desired_chunk, 4: desired_chunk}, balance=True)
 
     result = utils.map_overlap_multi(func=preprocess_chunk,
                                      arr=data_da,
