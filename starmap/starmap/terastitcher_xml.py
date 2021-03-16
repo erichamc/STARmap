@@ -57,13 +57,16 @@ def extract_layout(data):
     matrix = np.full((nrows, ncols), -1, dtype=np.int)
 
     stacks = root.find('STACKS')
-    for stack in stacks:
-        img = stack.attrib['IMG_REGEX']
-        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        col = int(stack.attrib['COL'])
-        row = int(stack.attrib['ROW'])
-        field = int(field_search.group('field'))
-        matrix[row, col] = field
+    if len(stacks) == 1:
+        matrix[0, 0] = 0
+    else:
+        for stack in stacks:
+            img = stack.attrib['IMG_REGEX']
+            field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+            col = int(stack.attrib['COL'])
+            row = int(stack.attrib['ROW'])
+            field = int(field_search.group('field'))
+            matrix[row, col] = field
     return matrix
 
 
