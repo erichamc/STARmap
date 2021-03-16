@@ -99,23 +99,24 @@ def update_fields(terastitcher_xml, mapping, mapvalue_is_filename=False):
     """Remap the image field names."""
     root = ElementTree.fromstring(terastitcher_xml)
     stacks = root.find('STACKS')
-    format_len = None
-    for stack in stacks:
-        img = stack.attrib['IMG_REGEX']
-        field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
-        field_str = field_search.group('field')
-        if not format_len:
-            format_len = len(field_str)
-        elif format_len != len(field_str):
-            raise ValueError(
-                'Padded FOV numbers have differing lengths (i.e. "001" vs "02"): expected length: %s, found image: %s' %
-                (format_len, img))
-        field = int(field_str)
-        new_field = mapping[field]
-        if mapvalue_is_filename:
-            stack.attrib['IMG_REGEX'] = new_field
-        else:
-            stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
+    if len(stacks) > 1:
+        format_len = None
+        for stack in stacks:
+            img = stack.attrib['IMG_REGEX']
+            field_search = re.search(r'_F(?P<field>\d+)\.ims$', img)
+            field_str = field_search.group('field')
+            if not format_len:
+                format_len = len(field_str)
+            elif format_len != len(field_str):
+                raise ValueError(
+                    'Padded FOV numbers have differing lengths (i.e. "001" vs "02"): expected length: %s, found image: %s' %
+                    (format_len, img))
+            field = int(field_str)
+            new_field = mapping[field]
+            if mapvalue_is_filename:
+                stack.attrib['IMG_REGEX'] = new_field
+            else:
+                stack.attrib['IMG_REGEX'] = img.replace(f'_F{field:0{format_len}}.ims', f'_F{new_field:0{format_len}}.ims')
     return ElementTree.tostring(root).decode('utf-8')
 
 
