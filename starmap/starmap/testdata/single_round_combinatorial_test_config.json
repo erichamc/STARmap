@@ -1,0 +1,39 @@
+{
+    "mappings": {
+        "dibase_to_fluor": {
+            "AA": "488",
+            "AC": "594",
+            "AG": "750",
+            "AT": "647",
+            "CA": "594",
+            "CC": "488",
+            "CG": "647",
+            "CT": "750",
+            "GA": "750",
+            "GC": "647",
+            "GG": "488",
+            "GT": "594",
+            "TA": "647",
+            "TC": "750",
+            "TG": "594",
+            "TT": "488"
+        },
+        "fluor_to_channel": {
+            "405": 3,
+            "488": 1,
+            "594": 4,
+            "647": 2,
+            "750": 0
+        },
+        "gene_to_barcode": {}
+    },
+    "rounds": {
+        "0": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "594": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial"
+        }
+    }
+}

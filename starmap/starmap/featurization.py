@@ -37,7 +37,11 @@ def extract_features_arr(arr,
     crop_nm : int
         Size of region to crop when measuring signal.
     barcode_map : dict of str->str
-        Mapping from barcode string (e.g. '043423') to gene name
+        Mapping from barcode string (e.g. '043423') to gene name.  Note that an empty dictionary and a None
+        value are semantically different:
+        - A None value means it is not a combinatoric dataset and featurization should run on all rounds.
+        - An empty dictionary means to run initial-round dot-finding only (the same as a non-empty dictionary), but
+          the gene calls will be empty.  This is used for single-round dot-finding testing.
     confidence_threshold:
         Minimum confidence to declare a barcode valid
     """
@@ -66,7 +70,7 @@ def extract_features_arr(arr,
     round_map = dict(enumerate(arr['round'].values))
     channel_map = dict(enumerate(arr['channel'].values))
 
-    if barcode_map:
+    if barcode_map is not None:
         barcode_dtype = create_barcode_dtype(len(arr['round']), arr['channel'].values)
         gene_dtype = pd.CategoricalDtype(barcode_map.values())
     else:
@@ -152,7 +156,11 @@ def extract_features_block(data,
     channel_map : dict of int->int
         Mapping from 0-indexed channel to real channel number
     barcode_map : dict of str->str
-        Mapping from barcode string (e.g. '043423') to gene name
+        Mapping from barcode string (e.g. '043423') to gene name.  Note that an empty dictionary and a None
+        value are semantically different:
+        - A None value means it is not a combinatoric dataset and featurization should run on all rounds.
+        - An empty dictionary means to run initial-round dot-finding only (the same as a non-empty dictionary), but
+          the gene calls will be empty.  This is used for single-round dot-finding testing.
     confidence_threshold:
         Minimum confidence to declare a barcode valid
     barcode_dtype:
@@ -191,7 +199,7 @@ def extract_features_block(data,
 
     # The presence of barcode_map indicates we should only use dot-finding on the first round with
     # high SNR.  Otherwise, find dots on all rounds.
-    rounds_to_detect = [0] if barcode_map else range(data.shape[0])
+    rounds_to_detect = [0] if barcode_map is not None else range(data.shape[0])
     for rnd in rounds_to_detect:
         data_rnd = data[rnd]
         data_rnd = np.where(data_rnd > bg_subtraction, data_rnd - bg_subtraction, 0)
@@ -261,7 +269,7 @@ def extract_features_block(data,
             for chn in range(signal.shape[1]):
                 signal_data.append([index, round_map.get(rnd, rnd), channel_map.get(chn, chn), signal[rnd, chn]])
 
-        if not barcode_map:
+        if barcode_map is None:
             continue
 
         barcode = []
@@ -279,12 +287,11 @@ def extract_features_block(data,
 
         call_data.append([barcode, confidence, nbad, gene])
 
-    if barcode_map:
+    if barcode_map is not None:
         df_calls = pd.DataFrame(call_data, columns=['barcode', 'confidence', 'nbad', 'gene'], index=df_coords.index)
         df_coords = df_coords.join(df_calls)
 
-    # If barcode_map is None, so are barcode_dtype and gene_dtype.  So these types should
-    # be correct.
+    # If barcode_map is None, so are barcode_dtype and gene_dtype.
     df_coords = df_coords.astype(dict(calls_dtypes(barcode_dtype, gene_dtype)))
 
     # Update from chunk coordinates to global coordinates.  Needs to happen at the end, after the

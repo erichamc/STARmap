@@ -4,6 +4,7 @@ import pathlib
 import shutil
 import uuid
 
+import numpy as np
 import pytest
 import tifffile
 import xarray as xr
@@ -25,6 +26,87 @@ def fixture_models(tmp_path, monkeypatch):
     schema, models = pipeline.get_schema_and_models()
     yield models
     schema.drop(force=True)
+
+
+@pytest.mark.db
+@pytest.mark.bigdata
+@pytest.mark.slow(reason='XX minutes')
+def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
+
+    models.TiffStackParams().insert1(dict(tiff_stack_params_name='tiff'))
+
+    psf_dirname = str(TESTDATA / 'psf' / 'config4.ijm')
+    models.PreprocessParams.insert1(
+        dict(preprocess_params_name='preprocess',
+             preprocess_psf_dirname=psf_dirname,
+             preprocess_depth_psf_multiplier=1,
+             preprocess_deconv_iters=15,
+             preprocess_bg_subtract=100))
+
+    models.StitchParams.insert1(
+        dict(stitch_params_name='stitch', algorithm='adjacent', layout=[[[0]]], chunks=(128, 512, 512)))
+    models.RegisterCombParams.insert1(
+        dict(register_comb_params_name='reg-comb', register_comb_channel_base=1, register_comb_upsample_factor=1))
+    models.RegisterStainParams.insert1(
+        dict(register_stain_params_name='reg-stain',
+             register_stain_round_base=0,
+             register_stain_base='DAPI',
+             register_stain_upsample_factor=1))
+    models.RegisterFullParams.insert1(dict(register_full_params_name='reg-full', register_full_smoothing_factor=None))
+    models.RegisterShiftParams.insert1(
+        dict(register_shift_params_name='reg-shift',
+             register_shift_depth=(0, 30, 30),
+             register_shift_interpolation_order=3))
+
+    models.NormalizeParams.insert1(dict(normalize_params_name='norm', normalize_channel_base=1))
+    models.FeaturizeParams.insert1(
+        dict(featurize_params_name='featurize',
+             featurize_minmass=100,
+             featurize_diameter_nm=500,
+             featurize_separation_nm=500,
+             featurize_crop_nm=500,
+             featurize_confidence_threshold=5))
+
+    spec_pipeline = dict(tiff_stack_params_name='tiff',
+                         preprocess_params_name='preprocess',
+                         stitch_params_name='stitch',
+                         register_stain_params_name='reg-stain',
+                         register_comb_params_name='reg-comb',
+                         register_full_params_name='reg-full',
+                         register_shift_params_name='reg-shift',
+                         normalize_params_name='norm',
+                         featurize_params_name='featurize')
+
+    acq_name = 'single_round_combinatorial'
+
+    api = data.DataApi(acq_name, 'test-params')
+
+    proc, shape_zyx, num_rounds, _, num_comb_rounds, num_comb_channels = setup_pipeline(
+        models,
+        tmp_path,
+        testdata_big,
+        spec_pipeline,
+        acq_name=acq_name,
+        json_file=TESTDATA / 'single_round_combinatorial_test_config.json',
+        subdir='single_round_combinatorial.stamp',
+    )
+
+    check_to_registration(models, proc, num_rounds, shape_zyx)
+
+    # Special check that single round has all-zero shifts.
+    shifts = (models.RegisterFullRound & proc & {'acquisition_round': 0}).fetch1('register_full_round')
+    shifts = xr.DataArray.from_dict(shifts)
+    assert np.count_nonzero(shifts) == 0
+
+    check_combinatorial(models,
+                        proc,
+                        api,
+                        num_comb_rounds,
+                        num_comb_channels,
+                        shape_zyx,
+                        num_features=513,
+                        detected_genes=set({}),
+                        num_feature_segments_join=None)
 
 
 @pytest.mark.db
@@ -169,7 +251,6 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
                         num_comb_channels,
                         shape_zyx,
                         num_features=510,
-                        num_feature_signals=None,
                         detected_genes=detected_genes,
                         num_feature_segments_join=323)
 
@@ -288,12 +369,15 @@ def check_to_registration(models, proc, num_rounds, shape_zyx):
     assert len(models.RegisterViz & proc) == 1
 
 
-def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, shape_zyx, num_features,
-                        num_feature_signals, detected_genes, num_feature_segments_join):
+def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, shape_zyx, num_features, detected_genes,
+                        num_feature_segments_join):
     assert len(models.RegisterComb()) == 1
     shifts = (models.RegisterComb & proc).fetch1('register_comb')
-    shifts = xr.DataArray.from_dict(shifts)
-    assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
+    if num_comb_rounds == 1:
+        assert shifts is None
+    else:
+        shifts = xr.DataArray.from_dict(shifts)
+        assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
 
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
@@ -318,9 +402,10 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
     gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
     assert set(gene_calls) == detected_genes
 
-    path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
-    frame = storage.read_df(path).compute()
-    assert frame.shape == (num_feature_segments_join, 1)
+    if num_feature_segments_join is not None:
+        path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
+        frame = storage.read_df(path).compute()
+        assert frame.shape == (num_feature_segments_join, 1)
 
 
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):

@@ -794,7 +794,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 comb = {'acquisition_round_kind': 'combinatorial'}
                 paths = (query & key & comb).fetch('stitch_round_path', order_by='acquisition_round')
 
-                if len(paths):
+                if len(paths) > 1:
                     params = (Pipeline.RegisterCombParams & key).fetch1()
                     channel_base = params['register_comb_channel_base']
                     upsample_factor = params['register_comb_upsample_factor']
@@ -857,8 +857,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 shifts = xr.DataArray.from_dict(shifts)
                 shifts = shifts.sel(shift=range(3))
 
-                if kind == 'combinatorial':
-                    shifts_comb = (Pipeline.RegisterComb & key).fetch1('register_comb')
+                shifts_comb = (Pipeline.RegisterComb & key).fetch1('register_comb')
+                if kind == 'combinatorial' and shifts_comb is not None:
                     shifts_comb = xr.DataArray.from_dict(shifts_comb)
                     # Select current round and shift_kind=2 (full shift)
                     shifts_comb = shifts_comb.sel(round=key['acquisition_round'], shift_kind=2, shift=range(3))

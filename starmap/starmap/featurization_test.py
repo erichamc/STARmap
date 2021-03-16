@@ -20,7 +20,8 @@ barcode_map_0 = {'00': 'geneA', '01': 'geneB', '10': 'geneC'}
 barcode_map_1 = {'44': 'geneA', '45': 'geneB', '54': 'geneC'}
 barcode_dtype_0 = pd.CategoricalDtype(['00', '01', '10', '11'])
 barcode_dtype_1 = pd.CategoricalDtype(['44', '45', '54', '55'])
-gene_dtype = pd.CategoricalDtype(['geneA', 'geneB', 'geneC'])
+gene_dtype_all = pd.CategoricalDtype(['geneA', 'geneB', 'geneC'])
+empty_dtype = pd.CategoricalDtype([])
 
 
 @pytest.fixture(name='img')
@@ -54,6 +55,24 @@ def test_extract_features(img):
 
     check_frame(df_coords, 'extract_features_coords.csv', barcode_dtype_0)
     check_frame(df_signal, 'extract_features_signal.csv', barcode_dtype_0)
+
+
+@pytest.mark.smoke
+def test_extract_features_empty_barcode_map(img):
+    """Test to verify parallization works."""
+    img = da.from_array(img).rechunk({3: 25, 4: 25})
+    arr = xr.DataArray(img, dims=['round', 'channel', 'z', 'y', 'x'], attrs={'resolution': [200, 100, 100]})
+    df_coords, df_signal = featurization.extract_features_arr(arr,
+                                                              minmass=50000,
+                                                              diameter_nm=500,
+                                                              separation_nm=400,
+                                                              crop_nm=200,
+                                                              barcode_map={},
+                                                              confidence_threshold=5)
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
+
+    check_frame(df_coords, 'extract_features_empty_barcode_coords.csv', barcode_dtype_0, empty_dtype)
+    check_frame(df_signal, 'extract_features_signal.csv', barcode_dtype_0, empty_dtype)
 
 
 @pytest.mark.smoke
@@ -123,7 +142,7 @@ def test_extract_features_block(img):
                                                                 barcode_map=barcode_map_0,
                                                                 confidence_threshold=5,
                                                                 barcode_dtype=barcode_dtype_0,
-                                                                gene_dtype=gene_dtype)
+                                                                gene_dtype=gene_dtype_all)
 
     check_frame(df_coords, 'extract_features_block_coords.csv', barcode_dtype_0)
     check_frame(df_signal, 'extract_features_block_signal.csv', barcode_dtype_0)
@@ -168,7 +187,7 @@ def test_extract_features_coord_maps(img):
     check_frame(df_signal, 'extract_features_coord_maps_signal.csv', barcode_dtype_1)
 
 
-def check_frame(df, fname_expected, barcode_dtype=None):
+def check_frame(df, fname_expected, barcode_dtype=None, gene_dtype=gene_dtype_all):
     # CSV files don't save numpy array columns well.
     # TODO: Figure out how to test confidence with csv files.
     if 'confidence' in df.columns:
@@ -177,7 +196,7 @@ def check_frame(df, fname_expected, barcode_dtype=None):
     fname_expected = TESTDATA / fname_expected
 
     # Uncomment to rewrite testdata.
-    # df.to_csv(fname_expected, float_format='%.2f')
+    df.to_csv(fname_expected, float_format='%.2f')
 
     dtypes = {
         'mass': np.float64,
@@ -187,7 +206,7 @@ def check_frame(df, fname_expected, barcode_dtype=None):
         'round': np.int8,
         'channel': np.int8
     }
-    if barcode_dtype:
+    if barcode_dtype and gene_dtype:
         dtypes.update({'nbad': np.int8, 'barcode': barcode_dtype, 'gene': gene_dtype})
 
     df_expected = pd.read_csv(fname_expected, index_col='feature', dtype=dtypes)
