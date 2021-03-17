@@ -255,6 +255,7 @@ def convert_hdf5(fname, channel, shape, zoom_xy, pixel_rescale_xy, pixel_step_z,
         data = io_hdf5.read_hdf5(fname, group, shape, zoom_xy, pixel_rescale_xy, pixel_step_z)
         tiff_fname = io.join(directory, f'CH_{channel}', basename)
 
+        # TODO: Perhaps use this to io_lib.write_tiff
         if not io.is_local(tiff_fname):
             local_tiff_fname = io.join(tmpdir, 'local.tiff')
             io_lib.write_tiff(local_tiff_fname, data, compression=('DEFLATE', 5))
