@@ -1,7 +1,7 @@
 """Reading and writing data files."""
-from io import BytesIO
 import json
 import logging
+import tempfile
 
 import imageio
 import tifffile
@@ -40,12 +40,16 @@ def read_tiff(path):
 def write_tiff(path, arr, **kwargs):
     io.makedirs(io.dirname(path), exist_ok=True)
     if io.is_gcs(path):
-        # Writing a tiff involves seeking around, which GCS files cannot do.
-        # First dump to in-memory object, then stream that to the GCS file.
-        arr_tiff = BytesIO()
-        tifffile.imsave(arr_tiff, arr, **kwargs)
-        arr_tiff.seek(0)
-        with io.fopen(path, 'wb') as tiff_file:
-            tiff_file.write(arr_tiff.read())
+        # # Writing a tiff involves seeking around, which GCS files cannot do.
+        # # First dump to in-memory object, then stream that to the GCS file.
+        # arr_tiff = BytesIO()
+        # tifffile.imsave(arr_tiff, arr, **kwargs)
+        # arr_tiff.seek(0)
+        # with io.fopen(path, 'wb') as tiff_file:
+        #     tiff_file.write(arr_tiff.read())
+        with tempfile.TemporaryDirectory(dir='/workdir') as tmpdir:
+            local_tiff_fname = io.join(tmpdir, 'local.tiff')
+            tifffile.imsave(local_tiff_fname, arr, **kwargs)
+            io.copy(local_tiff_fname, path)
     else:
         tifffile.imsave(path, arr, **kwargs)
