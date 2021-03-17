@@ -254,7 +254,13 @@ def convert_hdf5(fname, channel, shape, zoom_xy, pixel_rescale_xy, pixel_step_z,
         group = f'DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data'
         data = io_hdf5.read_hdf5(fname, group, shape, zoom_xy, pixel_rescale_xy, pixel_step_z)
         tiff_fname = io.join(directory, f'CH_{channel}', basename)
-        io_lib.write_tiff(tiff_fname, data, compression=('DEFLATE', 5))
+
+        if not io.is_local(tiff_fname):
+            local_tiff_fname = io.join(tmpdir, 'local.tiff')
+            io_lib.write_tiff(local_tiff_fname, data, compression=('DEFLATE', 5))
+            io.copy(local_tiff_fname, tiff_fname)
+        else:
+            io_lib.write_tiff(tiff_fname, data, compression=('DEFLATE', 5))
 
 
 def read_fov_tiff(tiff_path, fov, resolution, shape, num_channels, dtype, fov_len, rnd, coords):
