@@ -394,6 +394,8 @@ runner:
       replicaCount: 2
     - name: gpu-20
       replicaCount: 3
+    - name: gpu-40
+      replicaCount: 3
     - name: mxnet-40
       replicaCount: 2
     - name: stitch
