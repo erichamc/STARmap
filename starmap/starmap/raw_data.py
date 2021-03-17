@@ -272,7 +272,7 @@ def read_fov_tiff(tiff_path, fov, resolution, shape, num_channels, dtype, fov_le
 
 def read_fov_channel_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
     if fov_len == 0:
-        fov_str = ''
+        fov_str = 'F0'
     else:
         fov_str = 'F' + str(fov).zfill(fov_len)
     filename = io.join(tiff_path, f'CH_{channel}', f'{fov_str}.tif')
