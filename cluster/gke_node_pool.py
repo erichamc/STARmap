@@ -15,17 +15,28 @@ class GkeNodePoolsError(Exception):
     """Error occurred while starting up a node pool."""
 
 
-def main(service_account_cred_file, project_id, zone, schema, name, machine_type, accelerators, max_count, user_pool):
+def main(service_account_cred_file,
+         project_id,
+         zone,
+         schema,
+         pool_type,
+         name,
+         machine_type,
+         accelerators,
+         max_count=None):
     """Manage the starmap clusters and node pools."""
 
     schema_normalized = schema.replace('_', '-')
     cluster_name = f'starmap-{schema_normalized}'
 
-    if user_pool:
+    if pool_type == 'user':
         assert max_count is None
         node_pool = create_user_pool(name, machine_type, accelerators=accelerators)
-    else:
+    elif pool_type == 'worker':
         node_pool = create_worker_pool(name, machine_type, accelerators=accelerators, max_count=max_count)
+    elif pool_type == 'stitcher':
+        assert accelerators == 0
+        node_pool = create_stitcher_pool(name, machine_type, max_count=max_count)
     client = container.ClusterManagerClient.from_service_account_file(service_account_cred_file)
 
     client.create_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool=node_pool)
@@ -134,7 +145,7 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_cou
     return spec
 
 
-def create_stitcher_pool(name):
+def create_stitcher_pool(name, machine_type, max_count):
     taints = [{
         'key': 'k8s.dask.org/dedicated',
         'value': 'worker',
@@ -148,9 +159,9 @@ def create_stitcher_pool(name):
         'name': name,
         'initial_node_count': 0,
         'config': {
-            'machine_type': 'n1-highmem-16',
+            'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 1500,
+            'disk_size_gb': 5000,
             'disk_type': 'pd-ssd',
             'accelerators': [{
                 'accelerator_count': 1,
@@ -165,7 +176,7 @@ def create_stitcher_pool(name):
         'autoscaling': {
             'enabled': True,
             'min_node_count': 0,
-            'max_node_count': 50,
+            'max_node_count': max_count,
         },
     }
 
@@ -187,8 +198,8 @@ if __name__ == '__main__':
     parser.add_argument('--machine_type', help='Machine type to use in the node pool', required=True)
     parser.add_argument('--accelerators', type=int, default=0, help='Number of GPUs per machine')
     parser.add_argument('--max_count', type=int, help='Maximum number of machines in the node pool')
-    parser.add_argument('--user_pool', action='store_true')
+    parser.add_argument('--pool_type', type=str, choices=['user', 'worker', 'stitcher'], required=True)
 
     args = parser.parse_args()  # pylint: disable=invalid-name
-    main(args.service_account_cred_file, args.project_id, args.zone, args.schema, args.name, args.machine_type,
-         args.accelerators, args.max_count, args.user_pool)
+    main(args.service_account_cred_file, args.project_id, args.zone, args.schema, args.pool_type, args.name,
+         args.machine_type, args.accelerators, args.max_count)
