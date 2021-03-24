@@ -163,14 +163,12 @@ def signal_filter(chunk, tophat_selem, filter_sigma=None):
 def estimate_bg(chunk, seed):
     """Estimate background model as Gaussian baseline with small linear right-tail."""
     random_state = np.random.RandomState(seed)  # pylint: disable=no-member
-    sample = random_state.choice(chunk, 10_000)  # 10k samples is enough stats
+    sample = random_state.choice(chunk.flatten(), 10_000)  # 10k samples is enough stats
     median = np.median(sample)
     mad = stats.median_abs_deviation(sample, scale='normal')
 
     lower = int(median - 6 * mad)
-    lower = max(lower, 50)
     upper = int(median + 6 * mad)
-    upper = min(upper, 300)
 
     data_cut = sample[(sample >= lower) & (sample < upper)]
 
@@ -205,7 +203,7 @@ def estimate_bg(chunk, seed):
     params['bg_slope'].set(value=0)
 
     result = model.fit(data_binned, params, x=data_coords)
-    center = result['gaus_center'].value
+    center = result.params['gaus_center'].value
 
     # TODO: handle bad fits better
     if result.redchi > 400:
