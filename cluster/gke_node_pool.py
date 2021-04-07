@@ -6,12 +6,12 @@ https://github.com/googleapis/python-container/blob/master/google/cloud/containe
 import argparse
 import time
 
-from google.cloud import container
+from google.cloud import container_v1beta1 as container
 
 NO_SCHEDULE = container.NodeTaint.Effect.NO_SCHEDULE
 
 
-class GkeNodePoolsError(Exception):
+class GkeNodePoolError(Exception):
     """Error occurred while starting up a node pool."""
 
 
@@ -41,20 +41,24 @@ def main(service_account_cred_file,
 
     client.create_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool=node_pool)
 
-    print('Creating node_pool')
+    print('Creating node pool')
 
     for i in range(60):
-        if i:
-            time.sleep(10)
-            print('...waiting')
-
         node_pool = client.get_node_pool(project_id=project_id, zone=zone, cluster_id=cluster_name, node_pool_id=name)
 
         if node_pool.status == container.NodePool.Status.RUNNING:
             print('...created successfully')
             break
+
+        if node_pool.status == container.NodePool.Status.ERROR:
+            conditions = '\n'.join(condition.message for condition in node_pool.conditions)
+            raise GkeNodePoolError('Error waiting for node pool %s with conditions:\n%s' % (name, conditions))
+
+        time.sleep(10)
+        print('...waiting, status: %s' % node_pool.status)
+
     else:
-        raise GkeNodePoolsError('Timed out waiting for node pool %s in state: %s' % (name, node_pool.status))
+        raise GkeNodePoolError('Timed out waiting for node pool %s in state: %s' % (name, node_pool.status))
 
     print()
     print('Done')
@@ -161,8 +165,11 @@ def create_stitcher_pool(name, machine_type, max_count):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 5000,
-            'disk_type': 'pd-ssd',
+            'disk_size_gb': 100,
+            'disk_type': 'pd-standard',
+            'ephemeral_storage_config': {
+                'local_ssd_count': 16,  # 375GB each.  Must be 0-8, 16, or 24 for n1-highmem-16.
+            },
             'accelerators': [{
                 'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-t4'
