@@ -113,7 +113,7 @@ def create_user_pool(name, machine_type, accelerators=0):
     return spec
 
 
-def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_count=10):
+def create_worker_pool(name, machine_type, accelerators=0, max_count=10):
     spec = {
         'name': name,
         'initial_node_count': 0,
@@ -135,11 +135,6 @@ def create_worker_pool(name, machine_type, purpose=None, accelerators=0, max_cou
             'max_node_count': max_count,
         },
     }
-
-    if purpose:
-        spec['config']['labels'] = {
-            'starmap.org/node-purpose': purpose,
-        }
 
     if accelerators:
         spec['config']['accelerators'] = [{
@@ -168,7 +163,9 @@ def create_stitcher_pool(name, machine_type, max_count):
             'disk_size_gb': 100,
             'disk_type': 'pd-standard',
             'ephemeral_storage_config': {
-                'local_ssd_count': 16,  # 375GB each.  Must be 0-8, 16, or 24 for n1-highmem-16.
+                # Local SSD are 375GB each.  Must be 0-8, 16, or 24 for n1-highmem-16.
+                # NOTE: Cannot provision nodes with 16 local SSD and a GPU.
+                'local_ssd_count': 8,
             },
             'accelerators': [{
                 'accelerator_count': 1,

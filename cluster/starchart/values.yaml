@@ -247,6 +247,23 @@ daskhub:
                     - matchExpressions:
                         - key: cloud.google.com/gke-preemptible
                           operator: DoesNotExist
+        worker:
+          extraPodConfig:
+            tolerations:
+              - key: "k8s.dask.org/dedicated"
+                operator: "Equal"
+                value: "worker"
+                effect: "NoSchedule"
+            affinity:
+              nodeAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  nodeSelectorTerms:
+                    - matchExpressions:
+                      - key: cloud.google.com/gke-preemptible
+                        operator: Exists
+            volumes:
+              - name: "workdir"
+                emptyDir: {}
 
       extraConfig:
         optionHandler: |
@@ -297,46 +314,18 @@ daskhub:
                               }
                           }
                       }]
-                  },
-                  "worker_extra_pod_config": {
-                      "tolerations": [{
-                          "key": "k8s.dask.org/dedicated",
-                          "operator": "Equal",
-                          "value": "worker",
-                          "effect": "NoSchedule"
-                      }],
-                      "volumes": [{
-                          "name": "workdir",
-                          "emptyDir": {}
-                      }],
                   }
               }
 
-
-              if options.affinity_label != "none":
-                  opts["worker_extra_pod_config"]["affinity"] = {
-                      "nodeAffinity": {
-                          "requiredDuringSchedulingIgnoredDuringExecution": {
-                              "nodeSelectorTerms": [{
-                                  "matchExpressions": [{
-                                      "key": "starmap.org/node-purpose",
-                                      "operator": "In",
-                                      "values": [options.affinity_label]
-                                  }]
-                              }]
-                          }
-                      }
-                  }
-
               if options.affinity_label == "stitcher":
                   opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
-                  opts["worker_extra_pod_config"]["tolerations"].append({
+                  opts["worker_extra_pod_config"]["tolerations"] = [{
                       "key": "starmap.org/role",
                       "operator": "Equal",
                       "value": "stitcher",
                       "effect": "NoSchedule"
-                  })
-
+                  }]
+                  opts["worker_extra_container_config"]["resources"]["requests"]["ephemeral-storage"] = "5Ti"
 
               if options.num_gpus > 0:
                   opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
@@ -352,7 +341,7 @@ daskhub:
               Float("reserved_cores", default=6, label="Reserved Cores"),
               Integer("worker_memory", default=48, label="Worker Memory"),
               Integer("num_gpus", default=0, label="Worker GPUs"),
-              Select("affinity_label", ["none", "stitcher", "io"], default="none"),
+              Select("affinity_label", ["none", "stitcher"], default="none"),
               handler=options_handler,
           )
 
