@@ -247,23 +247,14 @@ daskhub:
                     - matchExpressions:
                         - key: cloud.google.com/gke-preemptible
                           operator: DoesNotExist
-        worker:
-          extraPodConfig:
-            tolerations:
-              - key: "k8s.dask.org/dedicated"
-                operator: "Equal"
-                value: "worker"
-                effect: "NoSchedule"
-            affinity:
-              nodeAffinity:
-                requiredDuringSchedulingIgnoredDuringExecution:
-                  nodeSelectorTerms:
-                    - matchExpressions:
-                      - key: cloud.google.com/gke-preemptible
-                        operator: Exists
-            volumes:
-              - name: "workdir"
-                emptyDir: {}
+          extraContainerConfig:
+            env:
+              - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
+                value: "120s"
+
+      # Note that all worker.extra{Pod,Container}Config is handled in extraConfig below.
+      # One cannot have a YAML stanza above together with the corresponding stanza in
+      # options_handler below.
 
       extraConfig:
         optionHandler: |
@@ -282,6 +273,9 @@ daskhub:
                           "name": "workdir"
                       }],
                       "env": [{
+                          "name": "DASK_TEMPORARY_DIRECTORY",
+                          "value": "/workdir"
+                      }, {
                           "name": "SQS_QUEUE",
                           "valueFrom": {
                               "secretKeyRef": {
@@ -314,18 +308,46 @@ daskhub:
                               }
                           }
                       }]
+                  },
+                  "worker_extra_pod_config": {
+                      "tolerations": [{
+                          "key": "k8s.dask.org/dedicated",
+                          "operator": "Equal",
+                          "value": "worker",
+                          "effect": "NoSchedule"
+                      }],
+                      "affinity": {
+                          "nodeAffinity": {
+                              "requiredDuringSchedulingIgnoredDuringExecution": {
+                                  "nodeSelectorTerms": [{
+                                      "matchExpressions": [{
+                                          "key": "cloud.google.com/gke-preemptible",
+                                          "operator": "Exists"
+                                      }]
+                                  }]
+                              }
+                          }
+                      },
+                      "volumes": [{
+                          "name": "workdir",
+                          "emptyDir": {}
+                      }],
                   }
               }
 
               if options.affinity_label == "stitcher":
                   opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
-                  opts["worker_extra_pod_config"]["tolerations"] = [{
+                  opts["worker_extra_pod_config"]["tolerations"].append({
                       "key": "starmap.org/role",
                       "operator": "Equal",
                       "value": "stitcher",
                       "effect": "NoSchedule"
-                  }]
-                  opts["worker_extra_container_config"]["resources"]["requests"]["ephemeral-storage"] = "5Ti"
+                  })
+                  ephem_storage = "500Gi"
+              else:
+                  ephem_storage = "%sGi" % options.worker_memory
+              opts["worker_extra_container_config"]["resources"]["limits"]["ephemeral-storage"] = ephem_storage
+              opts["worker_extra_container_config"]["resources"]["requests"]["ephemeral-storage"] = ephem_storage
 
               if options.num_gpus > 0:
                   opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)

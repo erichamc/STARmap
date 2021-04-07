@@ -120,8 +120,9 @@ def create_worker_pool(name, machine_type, accelerators=0, max_count=10):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 100,
-            'disk_type': 'pd-ssd',
+            'ephemeral_storage_config': {
+                'local_ssd_count': 1,
+            },
             'preemptible': True,
             'taints': [{
                 'key': 'k8s.dask.org/dedicated',
@@ -160,12 +161,9 @@ def create_stitcher_pool(name, machine_type, max_count):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'disk_size_gb': 100,
-            'disk_type': 'pd-standard',
             'ephemeral_storage_config': {
                 # Local SSD are 375GB each.  Must be 0-8, 16, or 24 for n1-highmem-16.
-                # NOTE: Cannot provision nodes with 16 local SSD and a GPU.
-                'local_ssd_count': 8,
+                'local_ssd_count': 2,
             },
             'accelerators': [{
                 'accelerator_count': 1,
