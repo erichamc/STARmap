@@ -34,7 +34,6 @@ setuptools.setup(
         'dask_gateway==0.9.0',
         'datajoint>=0.12',
         'distributed==2021.2.0',
-        'geopandas>0.8',
         'h5py>=2.10',
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
         'lmfit>=1.0.0',
@@ -43,18 +42,16 @@ setuptools.setup(
         'numpy>=1.18',
         'pandas>=1.0',
         'pyarrow>=0.16',
-        'pygeos>=0.8',
         'pymysql>=0.9',
         'scikit-image>=0.17',
         'scipy>=1.4',
-        'shapely>=1.7.1',
         'task-queue>=2.1.0',
         'tifffile>=2020.2.16',
         'trackpy>=0.4',
         'xarray>=0.15',
         'zarr>=2.4',
 
-        # Analysis depenencies for notebook that might be used in worker as well.
+        # Analysis dependencies for notebook that might be used in worker as well.
         'fastcluster>=1.1',
         'leidenalg>=0.8',
         'scanpy>=1.6',
