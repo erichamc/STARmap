@@ -2,6 +2,7 @@
 import pytest
 
 import dask.array as da
+from dask.array.utils import assert_eq
 import numpy as np
 import xarray as xr
 
@@ -26,3 +27,55 @@ def test_max_z():
                             attrs={'meaning': 42},
                             name='testname')
     xr.testing.assert_identical(actual, expected)
+
+
+@pytest.mark.smoke
+def test_map_overlap_wait():
+    """Copy of test_map_overlap to make sure all functionality is still present."""
+    x = da.arange(10, chunks=5)
+    y = utils.map_overlap_wait(lambda x: x + len(x), x, depth=2, dtype=x.dtype)
+    assert_eq(y, np.arange(10) + 5 + 2 + 2)
+
+    x = da.arange(10, chunks=5)
+    y = utils.map_overlap_wait(lambda x: x + len(x), x, depth=np.int64(2), dtype=x.dtype)
+    assert all([(type(s) is int) for s in y.shape])
+    assert_eq(y, np.arange(10) + 5 + 2 + 2)
+
+    x = da.ones((10, 10), chunks=(3, 4))
+    z = utils.map_overlap_wait(lambda x: x, x, depth={1: 5})
+    assert z.chunks[0] == x.chunks[0]  # don't rechunk the first dimension
+
+    x = np.arange(16).reshape((4, 4))
+    d = da.from_array(x, chunks=(2, 2))
+    exp1 = utils.map_overlap_wait(lambda x: x + x.size, d, depth=1, dtype=d.dtype)
+    exp2 = utils.map_overlap_wait(
+        lambda x: x + x.size,
+        d,
+        depth={
+            0: 1,
+            1: 1
+        },
+        boundary={
+            0: "reflect",
+            1: "none"
+        },
+        dtype=d.dtype,
+    )
+    exp3 = utils.map_overlap_wait(lambda x: x + x.size, d, depth={1: 1}, boundary={1: "reflect"}, dtype=d.dtype)
+    exp4 = utils.map_overlap_wait(
+        lambda x: x + x.size,
+        d,
+        depth={1: (1, 0)},
+        boundary={
+            0: "none",
+            1: "none"
+        },
+        dtype=d.dtype,
+    )
+    assert_eq(exp1, x + 16)
+    assert_eq(exp2, x + 12)
+    assert_eq(exp3, x + 8)
+    assert_eq(
+        exp4,
+        np.block([[x[0:2, 0:2] + 4, x[0:2, 2:4] + 6], [x[2:4, 0:2] + 4, x[2:4, 2:4] + 6]]),
+    )

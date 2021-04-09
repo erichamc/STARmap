@@ -1,4 +1,7 @@
+"""Common utility functions."""
+
 import dask.array as da
+import dask.graph_manipulation as dgm
 import numpy as np
 import xarray as xr
 
@@ -10,6 +13,61 @@ def max_z(arr):
     # dimensions.
     arr_max = arr.max('z', keep_attrs=True).expand_dims('z').transpose(*dims)
     return arr_max.chunk({'channel': -1, 'x': 1024, 'y': 1024})
+
+
+def map_overlap_wait(func, *args, depth=None, boundary=None, trim=True, align_arrays=True, **kwargs):
+    """Variation on map_overlap the completes all the overlap computations before applying func."""
+
+    from dask.array.overlap import (coerce_depth, coerce_boundary, unify_chunks, concat, map_blocks, overlap,
+                                    trim_internal)
+
+    # Coerce depth and boundary arguments to lists of individual
+    # specifications for each array argument
+    def coerce(xs, arg, fn):
+        if not isinstance(arg, list):
+            arg = [arg] * len(xs)
+        return [fn(x.ndim, a) for x, a in zip(xs, arg)]
+
+    depth = coerce(args, depth, coerce_depth)
+    boundary = coerce(args, boundary, coerce_boundary)
+
+    # Align chunks in each array to a common size
+    if align_arrays:
+        # Reverse unification order to allow block broadcasting
+        inds = [list(reversed(range(x.ndim))) for x in args]
+        _, args = unify_chunks(*list(concat(zip(args, inds))), warn=False)
+
+    # Escape to map_blocks if depth is zero (a more efficient computation)
+    if all([all(depth_val == 0 for depth_val in d.values()) for d in depth]):
+        return map_blocks(func, *args, **kwargs)
+
+    for i, x in enumerate(args):
+        for j in range(x.ndim):
+            if isinstance(depth[i][j], tuple) and boundary[i][j] != "none":
+                raise NotImplementedError("Asymmetric overlap is currently only implemented "
+                                          "for boundary='none', however boundary for dimension "
+                                          "{} in array argument {} is {}".format(j, i, boundary[i][j]))
+
+    def assert_int_chunksize(xs):
+        assert all(type(c) is int for x in xs for cc in x.chunks for c in cc)
+
+    assert_int_chunksize(args)
+    if not trim and "chunks" not in kwargs:
+        kwargs["chunks"] = args[0].chunks
+    args_orig = [overlap(x, depth=d, boundary=b) for x, d, b in zip(args, depth, boundary)]
+    assert_int_chunksize(args_orig)
+
+    args_wait = [dgm.wait_on(x) for x in args_orig]
+
+    x = map_blocks(func, *args_wait, **kwargs)
+    assert_int_chunksize([x])
+    if trim:
+        # Find index of array argument with maximum rank and break ties by choosing first provided
+        i = sorted(enumerate(args), key=lambda v: (v[1].ndim, -v[0]))[-1][0]
+        # Trim using depth/boundary setting for array of highest rank
+        return trim_internal(x, depth[i], boundary[i])
+    else:
+        return x
 
 
 # Adapted from dask.array.map_overlap
