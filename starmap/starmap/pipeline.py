@@ -925,6 +925,36 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class RegisterDone(dj.Computed):
+            # TODO: Avoid needing to list all previous params here...
+            definition = """
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
+            -> RegisterStainParams
+            -> RegisterCombParams
+            -> RegisterFullParams
+            -> RegisterShiftParams
+            ---
+            register_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            @property
+            def key_source(self):
+                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
+            def make(self, key):
+                reg_rnds = (Pipeline.RegisterShiftRound & key).fetch('acquisition_round')
+                num_reg = len(reg_rnds)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                if num_reg != num_acq:
+                    logger.info('Registration still in progress -- acquired: %d, registered: %d, key=%s', num_acq,
+                                num_reg, key)
+                    return
+                self.insert1(key)
+
+        @schema
         class RegisterShiftRoundConvert(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterShiftRound
@@ -974,36 +1004,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class RegisterDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
-            definition = """
-            -> Acquisition
-            -> TiffStackParams
-            -> PreprocessParams
-            -> StitchParams
-            -> RegisterStainParams
-            -> RegisterCombParams
-            -> RegisterFullParams
-            -> RegisterShiftParams
-            ---
-            register_done_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
-            def make(self, key):
-                reg_rnds = (Pipeline.RegisterShiftRound & key).fetch('acquisition_round')
-                num_reg = len(reg_rnds)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_reg != num_acq:
-                    logger.info('Registration still in progress -- acquired: %d, registered: %d, key=%s', num_acq,
-                                num_reg, key)
-                    return
-                self.insert1(key)
-
-        @schema
         class RegisterViz(dj.Computed):
             definition = """
             -> RegisterDone
@@ -1014,6 +1014,15 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
+                # Need to wait for all conversions to be done before doing visualizations.
+                reg_rnds = (Pipeline.RegisterShiftRoundConvert & key).fetch('acquisition_round')
+                num_reg = len(reg_rnds)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                if num_reg != num_acq:
+                    logger.info('Registration conversions still in progress -- acquired: %d, registered: %d, key=%s',
+                                num_acq, num_reg, key)
+                    return
+
                 from starmap import pipeline_utils
                 viz = pipeline_utils.MultiRoundViz(Pipeline.RegisterShiftRoundConvert,
                                                    'register_shift_round_convert_viz')
