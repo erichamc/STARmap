@@ -626,12 +626,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             stitch_convert_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            class Round(dj.Part):
-                definition = """
-                -> StitchConvertDone
-                -> StitchRoundConvert
-                """
-
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
@@ -647,7 +641,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                     return
 
                 self.insert1(key)
-                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in stitch_rnds])
 
         @schema
         class StitchViz(dj.Computed):
@@ -742,12 +735,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             register_stain_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            class Round(dj.Part):
-                definition = """
-                -> RegisterStainDone
-                -> RegisterStainRound
-                """
-
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
@@ -761,7 +748,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                                 num_reg)
                     return
                 self.insert1(key)
-                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in reg_rnds])
 
         @schema
         class RegisterCombParams(dj.Manual):
@@ -1003,12 +989,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             register_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            class Round(dj.Part):
-                definition = """
-                -> RegisterDone
-                -> RegisterShiftRound
-                """
-
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
@@ -1022,7 +1002,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                                 num_reg, key)
                     return
                 self.insert1(key)
-                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in reg_rnds])
 
         @schema
         class RegisterViz(dj.Computed):
@@ -1168,12 +1147,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             normalize_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            class Round(dj.Part):
-                definition = """
-                -> NormalizeDone
-                -> NormalizeRound
-                """
-
             @property
             def key_source(self):
                 return super().key_source & (Pipeline.Processing * Pipeline.Specification)
@@ -1188,7 +1161,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                                 num_norm, key)
                     return
                 self.insert1(key)
-                self.Round.insert([{**key, 'acquisition_round': rnd} for rnd in norm_rnds])
 
         @schema
         class NormalizeViz(dj.Computed):

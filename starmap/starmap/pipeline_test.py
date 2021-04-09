@@ -346,7 +346,6 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (num_channels, 1, 1, 1, 5)
     assert len(models.RegisterStainDone()) == 1
-    assert len(models.RegisterStainDone.Round()) == num_rounds
 
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
@@ -370,7 +369,6 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
     assert len(models.RegisterShiftRoundViz()) == num_rounds
 
     assert len(models.RegisterDone & proc) == 1
-    assert len(models.RegisterDone.Round & proc) == num_rounds
 
     assert len(models.RegisterViz & proc) == 1
 
@@ -392,7 +390,6 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
         assert_all_stats(query, 'normalize_round', num_comb_channels)
 
     assert len(models.NormalizeDone()) == 1
-    assert len(models.NormalizeDone.Round()) == num_comb_rounds
     assert len(models.Featurize()) == 1
 
     frame = api.dot_details().compute()
