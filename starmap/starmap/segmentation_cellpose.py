@@ -7,6 +7,7 @@ import xarray as xr
 
 from starmap import random_utils
 from starmap import segmentation_utils
+from starmap import utils
 
 
 def segment_cell_arr(cell_arr,
@@ -205,23 +206,24 @@ def segment(data,
     # so chunks parameter is used to inform `map_overlap` to expect chunks larger by 2*depth.
     chunks = tuple(tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth))
 
-    segments = data.map_overlap(segment_chunk,
-                                depth=depth_full,
-                                boundary=boundary,
-                                trim=False,
-                                chunks=chunks,
-                                drop_axis=drop_axis,
-                                dtype=np.int64,
-                                channels=channels,
-                                model_type=model_type,
-                                diameter=diameter,
-                                gpu=gpu,
-                                net_avg=net_avg,
-                                tile=tile,
-                                cellprob_threshold=cellprob_threshold,
-                                augment=augment,
-                                filter_sigma=filter_sigma,
-                                orig_depth=depth)
+    segments = utils.map_overlap_wait(segment_chunk,
+                                      data,
+                                      depth=depth_full,
+                                      boundary=boundary,
+                                      trim=False,
+                                      chunks=chunks,
+                                      drop_axis=drop_axis,
+                                      dtype=np.int64,
+                                      channels=channels,
+                                      model_type=model_type,
+                                      diameter=diameter,
+                                      gpu=gpu,
+                                      net_avg=net_avg,
+                                      tile=tile,
+                                      cellprob_threshold=cellprob_threshold,
+                                      augment=augment,
+                                      filter_sigma=filter_sigma,
+                                      orig_depth=depth)
 
     depth_intermediate_trim = tuple(d // 2 for d in depth)
     depth_final_trim = tuple(d - d // 2 for d in depth)  # Same as depth_intermediate_trim except for odd depths
