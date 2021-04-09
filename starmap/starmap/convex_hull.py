@@ -77,7 +77,7 @@ def find_hulls(segments, depth):
 def coerce(item, ndim):
     """Coerce item into np.array of size ndim.  If item is None, return array of zeros."""
     if item is None:
-        item = np.zeros(ndim, dtype=np.int)
+        item = np.zeros(ndim, dtype=np.int64)
     else:
         item = np.asarray(item)
         assert item.shape == (ndim, )

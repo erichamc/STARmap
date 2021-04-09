@@ -162,10 +162,10 @@ def calc_stats(df_data, min_quantile, max_quantile):
 
     grouped = df_ana.groupby(['round_detected', 'channel_detected', 'round', 'channel'])
     df_stats = grouped[['signal_norm']].apply(agg_func)
-    df_stats = df_stats.astype({'num': np.int})
+    df_stats = df_stats.astype({'num': np.int64})
 
     df_ana['round_delta'] = df_ana['round'] - df_ana['round_detected']
     df_stats_chan = df_ana.groupby(['channel_detected', 'channel', 'round_delta'])[['signal_norm']].apply(agg_func)
-    df_stats_chan = df_stats_chan.astype({'num': np.int})
+    df_stats_chan = df_stats_chan.astype({'num': np.int64})
 
     return df_stats, df_stats_chan

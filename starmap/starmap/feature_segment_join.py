@@ -83,7 +83,7 @@ def join_chunk(frame, chunk, offsets):
     if (frame.min() < 0).any() or (frame.max() >= chunk.shape).any():
         raise ValueError('Frame and chunks are not coordinate aligned.')
 
-    points = frame.to_numpy().astype(np.int)
+    points = frame.to_numpy().astype(np.int64)
     points = tuple(points.T.tolist())  # format into a tuple of 3 arrays, for multi-dim fancy indexing.
     values = chunk[points]
     result = pd.DataFrame({'segment_id': values}, index=frame.index)

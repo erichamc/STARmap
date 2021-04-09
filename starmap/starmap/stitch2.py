@@ -176,7 +176,7 @@ def get_slices(coords, num_pix):
 
     Does not handle sub-pixel alignment, though the previous steps can calculate it.
     """
-    coords = np.round(coords).astype(np.int)
+    coords = np.round(coords).astype(np.int64)
     boundaries = np.max(coords, axis=0)
 
     last_diff = np.max(coords[:, -1]) - np.min(coords[:, -1])

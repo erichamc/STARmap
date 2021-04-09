@@ -24,10 +24,10 @@ def wrap_xr(arr, coords):
 @pytest.fixture(name='psf')
 def fixture_psf():
     """Fixture to create a 2-channel PSF as 2 different size cubes."""
-    psf0 = np.ones((5, 5, 5), dtype=np.float)
+    psf0 = np.ones((5, 5, 5), dtype=np.float64)
     psf0 /= psf0.sum()
 
-    psf1 = np.zeros((5, 5, 5), dtype=np.float)
+    psf1 = np.zeros((5, 5, 5), dtype=np.float64)
     psf1[1:-1, 1:-1, 1:-1] = 1
     psf1 /= psf1.sum()
 
@@ -46,7 +46,7 @@ def fixture_orig():
     img01 = artificial.draw_spots(shape, pos[np.array([2, 3])], size=3)
     img10 = artificial.draw_spots(shape, pos[np.array([0, 2])], size=4)
     img11 = artificial.draw_spots(shape, pos[np.array([1, 3])], size=5)
-    return wrap_xr(np.stack([[img00, img01], [img10, img11]]).astype(np.float), IMG_COORDS)
+    return wrap_xr(np.stack([[img00, img01], [img10, img11]]).astype(np.float64), IMG_COORDS)
 
 
 @pytest.fixture(name='img')

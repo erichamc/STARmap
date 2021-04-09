@@ -221,7 +221,7 @@ def check_frame(df, fname_expected, barcode_dtype=None, gene_dtype=gene_dtype_al
 ])
 @pytest.mark.smoke
 def test_calc_confidence(signal, chan_expected, confidence_expected):
-    chan, confidence = featurization.calc_confidence(np.array(signal, dtype=np.float))
+    chan, confidence = featurization.calc_confidence(np.array(signal, dtype=np.float64))
     assert chan == chan_expected
     assert confidence == pytest.approx(confidence_expected, abs=0.01)
 

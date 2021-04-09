@@ -38,11 +38,11 @@ def test_analyze():
     image[:, 2] += 100
     data = xr.DataArray(da.asarray(image), dims=['round', 'channel', 'z'], coords=COORDS)
 
-    mask_nucleus = np.zeros((1, 1, 12), dtype=np.int)
+    mask_nucleus = np.zeros((1, 1, 12), dtype=np.int64)
     mask_nucleus[0, 0, 2:3] = 4
     mask_nucleus = xr.DataArray(da.asarray(mask_nucleus), dims=['round', 'channel', 'z'])
 
-    mask_cell = np.zeros((1, 1, 12), dtype=np.int)
+    mask_cell = np.zeros((1, 1, 12), dtype=np.int64)
     mask_cell[0, 0, 1:4] = 8
     mask_cell = xr.DataArray(da.asarray(mask_cell), dims=['round', 'channel', 'z'])
 
@@ -58,8 +58,8 @@ def test_analyze():
             'level': level,
             'count': pd.Series(count_data, dtype=np.int32),
             'sum': pd.Series(sum_data, dtype=np.float32),
-            'round': np.array([0, 0, 0, 1, 1, 1], dtype=np.int),
-            'channel': np.array([0, 1, 2, 0, 1, 2], dtype=np.int),
+            'round': np.array([0, 0, 0, 1, 1, 1], dtype=np.int64),
+            'channel': np.array([0, 1, 2, 0, 1, 2], dtype=np.int64),
             'encoding': ['stain0', 'stain1', 'stain2', 'stain3', 'stain4', 'stain5'],
         })
         # level_dtype = pd.CategoricalDtype([3]])

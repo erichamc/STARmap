@@ -14,7 +14,7 @@ from starmap import feature_segment_join
 
 @pytest.fixture(name='segment')
 def segment_fixture():
-    segment = np.zeros((8, 8, 8), dtype=np.int)
+    segment = np.zeros((8, 8, 8), dtype=np.int64)
     segment[2, 3, 4] = 1
     segment[5, 7, 6] = 2
     segment[3, 0, 1] = 4

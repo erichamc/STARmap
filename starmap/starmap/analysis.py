@@ -204,7 +204,7 @@ def calc_com(kind, segments, objs_info, offsets):
 
         # Using weight=1 for each pixel.
         # TODO: Use data for weights.
-        image_idx = np.ones(segments_idx.shape, dtype=np.int)
+        image_idx = np.ones(segments_idx.shape, dtype=np.int64)
         com_idx = measurements.center_of_mass(image_idx, segments_idx, label)
         # count_idx, weight_idx = measurements._stats(image_idx, segments_idx, label)
         count_idx = weight_idx = np.count_nonzero(segments_idx == label)

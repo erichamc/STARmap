@@ -119,7 +119,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
     """
     import cupy as cp
 
-    chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float)
+    chunk_cp = cp.asarray(chunk.squeeze(axis=(0, 1)), dtype=np.float64)
 
     if bg_subtract is not None:
         if not isinstance(bg_subtract, bool):
@@ -133,7 +133,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
         chunk_cp = signal_filter(chunk_cp, tophat_selem, filter_sigma)
 
     if psf is not None:
-        psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float)
+        psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float64)
         chunk_cp = deconvolution.deconvolve(chunk_cp, psf_cp, deconv_iters)
 
     chunk_cp = chunk_cp[None, None].astype(chunk.dtype)  # Add back in the round and channel dimensions.

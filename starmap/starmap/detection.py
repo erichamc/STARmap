@@ -39,7 +39,7 @@ def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian
 
     result = arr.map_overlap(detect_chunk,
                              depth=depth,
-                             dtype=np.bool,
+                             dtype=np.bool_,
                              boundary='reflect',
                              filter_size=filter_size,
                              gaussian_sigma=gaussian_sigma,

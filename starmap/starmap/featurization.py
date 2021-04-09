@@ -255,7 +255,7 @@ def extract_features_block(data,
     centers = df_coords[['z', 'y', 'x']].values
 
     for index, center in zip(indices, centers):
-        center = np.asarray(center, dtype=np.int)
+        center = np.asarray(center, dtype=np.int64)
         start = center - crop_zyx // 2
         end = start + crop_zyx
 

@@ -54,7 +54,7 @@ def extract_layout(data):
     nslices = int(dims.attrib['stack_slices'])
     assert nslices == -1
 
-    matrix = np.full((nrows, ncols), -1, dtype=np.int)
+    matrix = np.full((nrows, ncols), -1, dtype=np.int64)
 
     stacks = root.find('STACKS')
     if len(stacks) == 1:

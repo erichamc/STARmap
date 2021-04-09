@@ -17,7 +17,7 @@ TESTDATA = os.path.join(os.path.dirname(__file__), 'testdata')
 @pytest.mark.gpu
 def test_constant_dilation_no_dilation():
     """Verify dilation works does nothing in 1-pixel dilation."""
-    data = np.zeros((4, 4, 4), dtype=np.int)
+    data = np.zeros((4, 4, 4), dtype=np.int64)
     data[1:2, 1:2, 1:2] = 1
     footprint = np.array([[[1]]])
     actual = segmentation_dilation.segment_dilation(data, footprint)
@@ -29,7 +29,7 @@ def test_constant_dilation_no_dilation():
 @pytest.mark.gpu
 def test_constant_dilation_no_overlap():
     """Verify dilation works with labels which *do not* overlap on dilation."""
-    data = np.zeros((5, 5), dtype=np.int)
+    data = np.zeros((5, 5), dtype=np.int64)
     data[1, 1] = 1
     data[3, 3] = 2
 
@@ -49,7 +49,7 @@ def test_constant_dilation_no_overlap():
 @pytest.mark.gpu
 def test_constant_dilation_overlap():
     """Verify dilation works with labels which *do* overlap on dilation."""
-    data = np.zeros((5, 5), dtype=np.int)
+    data = np.zeros((5, 5), dtype=np.int64)
     data[2, 2] = 1
     data[3, 3] = 2
 
@@ -69,7 +69,7 @@ def test_constant_dilation_overlap():
 @pytest.mark.gpu
 def test_constant_dilation_overlap_neighbors():
     """Verify dilation works with labels which *do* overlap on dilation."""
-    data = np.zeros((5, 5), dtype=np.int)
+    data = np.zeros((5, 5), dtype=np.int64)
     data[2, 2] = 1
     data[2, 3] = 2
 

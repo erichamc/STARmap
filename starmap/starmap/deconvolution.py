@@ -41,8 +41,8 @@ def conv(data, kernel_fft):
 
 
 def pad_pow2(shape):
-    shape = np.array(shape, dtype=np.float)
-    bases = np.ceil(np.log2(shape)).astype(np.int)
+    shape = np.array(shape, dtype=np.float64)
+    bases = np.ceil(np.log2(shape)).astype(np.int64)
     return tuple(2**bases)
 
 

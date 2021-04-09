@@ -70,8 +70,8 @@ def calculate_shifts_chunk(chunk, chn_idx, upsample_factor, order):
     shift_max = ds_intra['shift'].max(dim=['round', 'channel']).values
     shift_min = ds_intra['shift'].min(dim=['round', 'channel']).values
 
-    shift_max = np.ceil(shift_max).astype(np.int)
-    shift_min = np.floor(shift_min).astype(np.int)
+    shift_max = np.ceil(shift_max).astype(np.int64)
+    shift_min = np.floor(shift_min).astype(np.int64)
     slice_z = slice(shift_max[0], data_shifted.shape[2] + shift_min[0])  # pylint: disable=unsubscriptable-object
     slice_y = slice(shift_max[1], data_shifted.shape[3] + shift_min[1])  # pylint: disable=unsubscriptable-object
     slice_x = slice(shift_max[2], data_shifted.shape[4] + shift_min[2])  # pylint: disable=unsubscriptable-object

@@ -380,7 +380,7 @@ def parse_res_dir(dirname):
     match = RES_RE.search(res_dir)
     if not match:
         raise ValueError('Could not parse resolution directory: %s' % res_dir)
-    return res_dir, np.array(match.group('z', 'y', 'x'), dtype=np.int)
+    return res_dir, np.array(match.group('z', 'y', 'x'), dtype=np.int64)
 
 
 def terastitcher_order(dir_list):
