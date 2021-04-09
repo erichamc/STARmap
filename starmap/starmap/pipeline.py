@@ -863,7 +863,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     shifts = registration_utils.combine_shifts(shifts, shifts_comb, shifts_comb_base)
 
                     # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
-                    shifts = shifts.drop('shift_kind')
+                    shifts = shifts.drop_vars('shift_kind')
 
                 smoothing_chunks = {'channel': 1, 'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
                 shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
