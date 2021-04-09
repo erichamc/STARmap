@@ -371,21 +371,20 @@ def to_zarr(
                          "currently supported by Zarr.%s" % unknown_chunk_message)
 
     if isinstance(url, zarr.Array):
-        store = url
-        if isinstance(store.store, (dict, zarr.DictStore)) and "distributed" in dask.config.get("scheduler", ""):
+        z = url
+        if isinstance(z.store, (dict, zarr.DictStore)) and "distributed" in config.get("scheduler", ""):
             raise RuntimeError("Cannot store into in memory Zarr Array using " "the Distributed Scheduler.")
-        arr = arr.rechunk(store.chunks)
-        return arr.store(store, lock=False, compute=compute, return_stored=return_stored)
+        arr = arr.rechunk(z.chunks)
+        return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
 
-    if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
+    if not da.core._check_regular_chunks(arr.chunks):
         raise ValueError("Attempt to save array to zarr with irregular "
                          "chunking, please call `arr.rechunk(...)` first.")
 
     storage_options = storage_options or {}
 
     if isinstance(url, str):
-        from dask.bytes.core import get_mapper
-
+        from fsspec import get_mapper
         mapper = get_mapper(url, **storage_options)
     else:
         # assume the object passed is already a mapper
@@ -393,14 +392,7 @@ def to_zarr(
 
     chunks = [c[0] for c in arr.chunks]
 
-    # The zarr.create function has the side-effect of immediately
-    # creating metadata on disk.  This may not be desired,
-    # particularly if compute=False.  The caller may be creating many
-    # arrays on a slow filesystem, with the desire that any I/O be
-    # sharded across workers (not done serially on the originating
-    # machine).  Or the caller may decide later to not to do this
-    # computation, and so nothing should be written to disk.
-    store = zarr.create(
+    z = zarr.create(
         shape=arr.shape,
         chunks=chunks,
         dtype=arr.dtype,
@@ -409,4 +401,4 @@ def to_zarr(
         overwrite=overwrite,
         **kwargs,
     )
-    return arr.store(store, lock=False, compute=compute, return_stored=return_stored)
+    return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
