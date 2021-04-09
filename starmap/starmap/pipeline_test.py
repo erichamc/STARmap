@@ -81,7 +81,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
 
     api = data.DataApi(acq_name, 'test-params')
 
-    proc, shape_zyx, num_rounds, _, num_comb_rounds, num_comb_channels = setup_pipeline(
+    proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels = setup_pipeline(
         models,
         tmp_path,
         testdata_big,
@@ -91,7 +91,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         subdir='single_round_combinatorial.stamp',
     )
 
-    check_to_registration(models, proc, num_rounds, shape_zyx)
+    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
 
     # Special check that single round has all-zero shifts.
     shifts = (models.RegisterFullRound & proc & {'acquisition_round': 0}).fetch1('register_full_round')
@@ -163,7 +163,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
         subdir='bOt16smv2.stamp',
     )
 
-    check_to_registration(models, proc, num_rounds, shape_zyx)
+    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
     check_sequential(api, num_analyze_stats=56, num_analyze_signals=736)
     check_carry_over(
@@ -241,7 +241,7 @@ def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, rando
         subdir='20201028ofc200retro4v2.stamp',
     )
 
-    check_to_registration(models, proc, num_rounds, shape_zyx)
+    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=224)
     check_sequential(api, num_analyze_stats=287, num_analyze_signals=2048)
     check_combinatorial(models,
@@ -320,7 +320,7 @@ def setup_pipeline(models, tmp_path, testdata_big, spec_pipeline, acq_name, json
     return proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels
 
 
-def check_to_registration(models, proc, num_rounds, shape_zyx):
+def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
 
     assert len(models.PreprocessRound()) == num_rounds
 
@@ -329,8 +329,8 @@ def check_to_registration(models, proc, num_rounds, shape_zyx):
     assert len(models.StitchRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.StitchRoundConvert & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'stitch_round_convert', 5, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'stitch_round_convert', 5)
+        assert_all_shapes(query, 'stitch_round_convert', num_channels, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'stitch_round_convert', num_channels)
 
     assert len(models.StitchRoundViz()) == num_rounds
 
@@ -344,7 +344,7 @@ def check_to_registration(models, proc, num_rounds, shape_zyx):
         query = (models.RegisterStainRound & proc & {'acquisition_round': rnd})
         shifts = query.fetch1('register_stain_round')
         shifts = xr.DataArray.from_dict(shifts)
-        assert shifts.shape == (5, 1, 1, 1, 5)
+        assert shifts.shape == (num_channels, 1, 1, 1, 5)
     assert len(models.RegisterStainDone()) == 1
     assert len(models.RegisterStainDone.Round()) == num_rounds
 
@@ -353,13 +353,19 @@ def check_to_registration(models, proc, num_rounds, shape_zyx):
         query = (models.RegisterFullRound & proc & {'acquisition_round': rnd})
         shifts = query.fetch1('register_full_round')
         shifts = xr.DataArray.from_dict(shifts)
-        assert shifts.shape == (5, 1, 1, 1, 3)
+        assert shifts.shape == (num_channels, 1, 1, 1, 3)
 
     assert len(models.RegisterShiftRound()) == num_rounds
     for rnd in range(num_rounds):
-        query = (models.RegisterShiftRound & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'register_shift_round', 5, shape_zyx)
-        assert_all_stats(query, 'register_shift_round', 5)
+        path = (models.RegisterShiftRound & proc & {'acquisition_round': rnd}).fetch1('register_shift_round_path')
+        data_reg = storage.read_array(path)
+        assert data_reg.shape == (1, num_channels) + shape_zyx
+
+    assert len(models.RegisterShiftRoundConvert()) == num_rounds
+    for rnd in range(num_rounds):
+        query = (models.RegisterShiftRoundConvert & proc & {'acquisition_round': rnd})
+        assert_all_shapes(query, 'register_shift_round_convert', num_channels, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'register_shift_round_convert', num_channels)
 
     assert len(models.RegisterShiftRoundViz()) == num_rounds
 

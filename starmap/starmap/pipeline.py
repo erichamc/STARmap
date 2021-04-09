@@ -906,10 +906,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             register_shift_round_begin_ts: timestamp
 
             register_shift_round_path: varchar(2000)
-            register_shift_round_viz_path: varchar(2000)
-            register_shift_round_z_path: varchar(2000)
-            register_shift_round_viz_z_path: varchar(2000)
-            register_shift_round_tiff_path: varchar(2000)
 
             register_shift_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -936,15 +932,48 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = registration_lib.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims('round')
 
-                tasks = self.write_array_all(data_reg, 'register_shift_round', key, layer_type='image')
+                path = self.path('register_shift_round_path', key, PROCESSED)
+                tasks = storage.write_array(data_reg, path, overwrite=True)
                 dask.compute(tasks)
 
                 self.insert1(key)
 
         @schema
-        class RegisterShiftRoundViz(dj.Computed):
+        class RegisterShiftRoundConvert(dj.Computed, PathTableMixin):
             definition = """
             -> RegisterShiftRound
+            ---
+            register_shift_round_convert_begin_ts: timestamp
+
+            register_shift_round_convert_path: varchar(2000)
+            register_shift_round_convert_z_path: varchar(2000)
+            register_shift_round_convert_viz_path: varchar(2000)
+            register_shift_round_convert_viz_z_path: varchar(2000)
+            register_shift_round_convert_tiff_path: varchar(2000)
+
+            register_shift_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key['register_shift_round_convert_begin_ts'] = datetime.utcnow()
+                path = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
+                data = storage.read_array(path)
+
+                # Skip rewriting out original data ('path' suffix), and just copy over original path.
+                tasks = self.write_array_all(data,
+                                             'register_shift_round_convert',
+                                             key,
+                                             layer_type='image',
+                                             skip=['path'])
+                key['register_shift_round_convert_path'] = path
+
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class RegisterShiftRoundViz(dj.Computed):
+            definition = """
+            -> RegisterShiftRoundConvert
             ---
             register_shift_round_viz_payload: longblob
             register_shift_round_viz_z_payload: longblob
@@ -952,7 +981,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                viz = pipeline_utils.MultiRoundViz(Pipeline.RegisterShiftRound, 'register_shift_round_viz')
+                viz = pipeline_utils.MultiRoundViz(Pipeline.RegisterShiftRoundConvert,
+                                                   'register_shift_round_convert_viz')
                 key['register_shift_round_viz_payload'] = viz.round_viz(key, kind='3d')
                 key['register_shift_round_viz_z_payload'] = viz.round_viz(key, kind='zmax')
                 self.insert1(key)
@@ -1006,7 +1036,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 from starmap import pipeline_utils
-                viz = pipeline_utils.MultiRoundViz(Pipeline.RegisterShiftRound, 'register_shift_round_viz')
+                viz = pipeline_utils.MultiRoundViz(Pipeline.RegisterShiftRoundConvert,
+                                                   'register_shift_round_convert_viz')
                 key['register_viz_payload'] = viz.full_viz(key, kind='3d')
                 key['register_viz_z_payload'] = viz.full_viz(key, kind='zmax')
                 self.insert1(key)

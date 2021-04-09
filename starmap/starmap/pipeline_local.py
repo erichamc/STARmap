@@ -31,6 +31,7 @@ def run(models, reserve_jobs=False):
 
     with dask.config.set(scheduler='synchronous'):
         models.RegisterShiftRound().populate(reserve_jobs=reserve_jobs)
+    models.RegisterShiftRoundConvert().populate(reserve_jobs=reserve_jobs)
     models.RegisterShiftRoundViz().populate(reserve_jobs=reserve_jobs)
     models.RegisterDone().populate(reserve_jobs=reserve_jobs)
     models.RegisterViz().populate(reserve_jobs=reserve_jobs)
