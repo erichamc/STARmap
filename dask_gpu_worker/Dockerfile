@@ -1,20 +1,41 @@
 ################################################################################################################################
-# From https://github.com/ContinuumIO/docker-images/blob/aac2592c2329740989fe8c67db6980414475a353/miniconda3/debian/Dockerfile #
+# From https://github.com/ContinuumIO/docker-images/blob/f145ec86a6543fa28812d5ed947edf3443d8a88a/miniconda3/debian/Dockerfile #
 ################################################################################################################################
 
 FROM nvidia/cuda:10.1-devel-ubuntu18.04 AS miniconda
 
+LABEL MAINTAINER="croat@stanford.edu"
+
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+RUN apt-get update -q && \
+    apt-get install -q -y \
+    bzip2 \
+    ca-certificates \
+    git \
+    libglib2.0-0 \
+    libsm6 \
+    libxext6 \
+    libxrender1 \
+    mercurial \
+    subversion \
+    wget \
+    && apt-get clean
+
 ENV PATH /opt/conda/bin:$PATH
 
-RUN apt-get update --fix-missing && \
-    apt-get install -y wget bzip2 ca-certificates libglib2.0-0 libxext6 libsm6 libxrender1 git mercurial subversion && \
-    apt-get clean
+CMD [ "/bin/bash" ]
 
-RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86_64.sh -O ~/miniconda.sh && \
-    /bin/bash ~/miniconda.sh -b -p /opt/conda && \
-    rm ~/miniconda.sh && \
-    /opt/conda/bin/conda clean -tipsy && \
+# Leave these args here to better use the Docker build cache
+ARG CONDA_VERSION=py38_4.9.2
+ARG CONDA_MD5=122c8c9beb51e124ab32a0fa6426c656
+
+RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-${CONDA_VERSION}-Linux-x86_64.sh -O miniconda.sh && \
+    echo "${CONDA_MD5}  miniconda.sh" > miniconda.md5 && \
+    if ! md5sum --status -c miniconda.md5; then exit 1; fi && \
+    mkdir -p /opt && \
+    sh miniconda.sh -b -p /opt/conda && \
+    rm miniconda.sh miniconda.md5 && \
     ln -s /opt/conda/etc/profile.d/conda.sh /etc/profile.d/conda.sh && \
     echo ". /opt/conda/etc/profile.d/conda.sh" >> ~/.bashrc && \
     echo "conda activate base" >> ~/.bashrc && \
@@ -22,27 +43,25 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-latest-Linux-x86
     find /opt/conda/ -follow -type f -name '*.js.map' -delete && \
     /opt/conda/bin/conda clean -afy
 
-CMD [ "/bin/bash" ]
-
 ##########################################################################################################
-# From https://github.com/dask/dask-docker/blob/52488547e0d145325637a65b75b6b09608184fb2/base/Dockerfile #
+# From https://github.com/dask/dask-docker/blob/eaa153642cf2e4e4d96bb673429efcdd08421758/base/Dockerfile #
 ##########################################################################################################
 
 FROM miniconda AS dask_worker
 
 RUN conda install --yes \
     -c conda-forge \
-    python=3.8.6 \
-    python-blosc \
-    cytoolz \
-    dask==2021.2.0 \
-    distributed==2021.2.0 \
-    lz4 \
-    nomkl \
-    numpy==1.19.5 \
-    pandas==1.2.2 \
+    python=3.8.9 \
+    python-blosc==1.10.2 \
+    cytoolz==0.11.0 \
+    dask==2021.4.0 \
+    distributed==2021.4.0 \
+    lz4==3.1.3 \
+    nomkl==1.0 \
+    numpy==1.20.2 \
+    pandas==1.2.3 \
     tini==0.18.0 \
-    jupyter-server-proxy=1.5.0 \
+    jupyter-server-proxy=3.0.2 \
     && conda clean -tipsy \
     && find /opt/conda/ -type f,l -name '*.a' -delete \
     && find /opt/conda/ -type f,l -name '*.pyc' -delete \

@@ -1,5 +1,5 @@
 ########################################################################################################################
-# From https://github.com/jupyter/docker-stacks/blob/36d857bb01215cd6ebf67e631092b4c1e81c75f0/base-notebook/Dockerfile #
+# From https://github.com/jupyter/docker-stacks/blob/8d32a5208ca11ffbe1f92a8464aacdd55863698e/base-notebook/Dockerfile #
 # Major difference is the use of nvidia/cuda Ubuntu 18.04 base image instead of plain Ubuntu 20.04.                    #
 ########################################################################################################################
 
@@ -23,24 +23,34 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 USER root
 
-# Miniconda installation
+# ---- Miniforge installer ----
 # Default values can be overridden at build time
 # (ARGS are in lower case to distinguish them from ENV)
-# Check https://repo.anaconda.com/miniconda/
-# Miniconda archive to install
-ARG miniconda_version="4.8.3"
-# Archive MD5 checksum
-ARG miniconda_checksum="d63adf39f2c220950a063e0529d4ff74"
-# Conda version that can be different from the archive
-ARG conda_version="4.8.5"
+# Check https://github.com/conda-forge/miniforge/releases
+# Conda version
+ARG conda_version="4.10.0"
+# Miniforge installer patch version
+ARG miniforge_patch_number="0"
+# Miniforge installer architecture
+ARG miniforge_arch="x86_64"
+# Package Manager and Python implementation to use (https://github.com/conda-forge/miniforge)
+# - conda only: either Miniforge3 to use Python or Miniforge-pypy3 to use PyPy
+# - conda + mamba: either Mambaforge to use Python or Mambaforge-pypy3 to use PyPy
+ARG miniforge_python="Mambaforge"
+
+# Miniforge archive to install
+ARG miniforge_version="${conda_version}-${miniforge_patch_number}"
+# Miniforge installer
+ARG miniforge_installer="${miniforge_python}-${miniforge_version}-Linux-${miniforge_arch}.sh"
+# Miniforge checksum
+ARG miniforge_checksum="c56cc2da96043688c6bdb521d825de27754de0a342d5228ba3155cd94532ff75"
 
 # Install all OS dependencies for notebook server that starts but lacks all
 # features (e.g., download as all possible file formats)
 ENV DEBIAN_FRONTEND noninteractive
-RUN apt-get update \
+RUN apt-get -q update \
     && apt-get install -yq --no-install-recommends \
     wget \
-    bzip2 \
     ca-certificates \
     sudo \
     locales \
@@ -65,7 +75,9 @@ ENV CONDA_DIR=/opt/conda \
     LANG=en_US.UTF-8 \
     LANGUAGE=en_US.UTF-8
 ENV PATH=$CONDA_DIR/bin:$PATH \
-    HOME=/home/$NB_USER
+    HOME=/home/$NB_USER \
+    CONDA_VERSION="${conda_version}" \
+    MINIFORGE_VERSION="${miniforge_version}"
 
 # Copy a script that we will use to correct permissions after running certain commands
 COPY fix-permissions /usr/local/bin/fix-permissions
@@ -83,7 +95,7 @@ RUN sed -i 's/^#force_color_prompt=yes/force_color_prompt=yes/' /etc/skel/.bashr
 RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
     sed -i.bak -e 's/^%admin/#%admin/' /etc/sudoers && \
     sed -i.bak -e 's/^%sudo/#%sudo/' /etc/sudoers && \
-    useradd -m -s /bin/bash -N -u $NB_UID $NB_USER && \
+    useradd -l -m -s /bin/bash -N -u $NB_UID $NB_USER && \
     mkdir -p $CONDA_DIR && \
     chown $NB_USER:$NB_GID $CONDA_DIR && \
     chmod g+w /etc/passwd && \
@@ -91,42 +103,34 @@ RUN echo "auth requisite pam_deny.so" >> /etc/pam.d/su && \
     fix-permissions $CONDA_DIR
 
 USER $NB_UID
-WORKDIR $HOME
 ARG PYTHON_VERSION=default
 
 # Setup work directory for backward-compatibility
-RUN mkdir /home/$NB_USER/work && \
-    fix-permissions /home/$NB_USER
+RUN mkdir "/home/$NB_USER/work" && \
+    fix-permissions "/home/$NB_USER"
 
-# Install conda as jovyan and check the md5 sum provided on the download site
-ENV MINICONDA_VERSION="${miniconda_version}" \
-    CONDA_VERSION="${conda_version}"
-
+# Install conda as jovyan and check the sha256 sum provided on the download site
 WORKDIR /tmp
-RUN wget --quiet https://repo.continuum.io/miniconda/Miniconda3-py38_${MINICONDA_VERSION}-Linux-x86_64.sh && \
-    echo "${miniconda_checksum} *Miniconda3-py38_${MINICONDA_VERSION}-Linux-x86_64.sh" | md5sum -c - && \
-    /bin/bash Miniconda3-py38_${MINICONDA_VERSION}-Linux-x86_64.sh -f -b -p $CONDA_DIR && \
-    rm Miniconda3-py38_${MINICONDA_VERSION}-Linux-x86_64.sh && \
+
+# Prerequisites installation: conda, mamba, pip, tini
+RUN wget --quiet "https://github.com/conda-forge/miniforge/releases/download/${miniforge_version}/${miniforge_installer}" && \
+    echo "${miniforge_checksum} *${miniforge_installer}" | sha256sum --check && \
+    /bin/bash "${miniforge_installer}" -f -b -p $CONDA_DIR && \
+    rm "${miniforge_installer}" && \
     # Conda configuration see https://conda.io/projects/conda/en/latest/configuration.html
     echo "conda ${CONDA_VERSION}" >> $CONDA_DIR/conda-meta/pinned && \
-    conda config --system --prepend channels conda-forge && \
     conda config --system --set auto_update_conda false && \
     conda config --system --set show_channel_urls true && \
-    conda config --system --set channel_priority strict && \
     if [ ! $PYTHON_VERSION = 'default' ]; then conda install --yes python=$PYTHON_VERSION; fi && \
     conda list python | grep '^python ' | tr -s ' ' | cut -d '.' -f 1,2 | sed 's/$/.*/' >> $CONDA_DIR/conda-meta/pinned && \
-    conda install --quiet --yes "conda=${CONDA_VERSION}" && \
-    conda install --quiet --yes pip && \
+    conda install --quiet --yes \
+    "conda=${CONDA_VERSION}" \
+    'pip' \
+    'tini=0.18.0' && \
     conda update --all --quiet --yes && \
-    conda clean --all -f -y && \
-    rm -rf /home/$NB_USER/.cache/yarn && \
-    fix-permissions $CONDA_DIR && \
-    fix-permissions /home/$NB_USER
-
-# Install Tini
-RUN conda install --quiet --yes 'tini=0.18.0' && \
     conda list tini | grep tini | tr -s ' ' | cut -d ' ' -f 1,2 >> $CONDA_DIR/conda-meta/pinned && \
     conda clean --all -f -y && \
+    rm -rf /home/$NB_USER/.cache/yarn && \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
 
@@ -137,13 +141,13 @@ RUN conda install --quiet --yes 'tini=0.18.0' && \
 # Do all this in a single RUN command to avoid duplicating all of the
 # files across image layers when the permissions change
 RUN conda install --quiet --yes \
-    'notebook=6.1.4' \
-    'jupyterhub=1.2.1' \
-    'jupyterlab=2.2.8' && \
+    'notebook=6.3.0' \
+    'jupyterhub=1.3.0' \
+    'jupyterlab=3.0.13' && \
     conda clean --all -f -y && \
     npm cache clean --force && \
     jupyter notebook --generate-config && \
-    rm -rf $CONDA_DIR/share/jupyter/lab/staging && \
+    jupyter lab clean && \
     rm -rf /home/$NB_USER/.cache/yarn && \
     fix-permissions $CONDA_DIR && \
     fix-permissions /home/$NB_USER
@@ -156,10 +160,16 @@ CMD ["start-notebook.sh"]
 
 # Copy local files as late as possible to avoid cache busting
 COPY start.sh start-notebook.sh start-singleuser.sh /usr/local/bin/
+# Currently need to have both jupyter_notebook_config and jupyter_server_config to support classic and lab
 COPY jupyter_notebook_config.py /etc/jupyter/
 
 # Fix permissions on /etc/jupyter as root
 USER root
+
+# Prepare upgrade to JupyterLab V3.0 #1205
+RUN sed -re "s/c.NotebookApp/c.ServerApp/g" \
+    /etc/jupyter/jupyter_notebook_config.py > /etc/jupyter/jupyter_server_config.py
+
 RUN fix-permissions /etc/jupyter/
 
 # Switch back to jovyan to avoid accidental container runs as root
@@ -168,7 +178,7 @@ USER $NB_UID
 WORKDIR $HOME
 
 ##############################################################################################################
-# From https://github.com/dask/dask-docker/blob/52488547e0d145325637a65b75b6b09608184fb2/notebook/Dockerfile #
+# From https://github.com/dask/dask-docker/blob/eaa153642cf2e4e4d96bb673429efcdd08421758/notebook/Dockerfile #
 ##############################################################################################################
 
 FROM jupyter_nb AS dask_nb
@@ -185,20 +195,20 @@ USER $NB_USER
 # mxnet-cu101mkl requires older python-graphviz package
 RUN conda install --yes \
     -c conda-forge \
-    python==3.8 \
-    python-blosc \
-    cytoolz \
-    dask==2021.2.0 \
-    distributed==2021.2.0 \
-    lz4 \
-    nomkl \
-    numpy==1.19.5 \
-    pandas==1.2.2 \
-    seaborn==0.10.1 \
-    ipywidgets \
-    dask-labextension==3.0.0 \
+    python==3.8.9 \
+    python-blosc==1.10.2 \
+    cytoolz==0.11.0 \
+    dask==2021.4.0 \
+    distributed==2021.4.0 \
+    lz4==3.1.3 \
+    nomkl==1.0 \
+    numpy==1.20.2 \
+    pandas==1.2.3 \
+    seaborn==0.11.1 \
+    ipywidgets==7.6.3 \
+    dask-labextension==5.0.1 \
     python-graphviz==0.8.4 \
-    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@3.0.0 \
+    && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@5.0.0 \
     && conda clean -tipsy \
     && jupyter lab clean \
     && jlpm cache clean \

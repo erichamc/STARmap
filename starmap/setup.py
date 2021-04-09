@@ -25,16 +25,20 @@ setuptools.setup(
     scripts=['starmap/starmap_runner.py'],
     install_requires=[
         # Direct dependencies
+        # Cellpose is a custom version which includes the model data as part of the package.
         'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555',
         'cloud-volume>=1.17',
-        'csaps>=0.11',
+        # Released version of csaps pins numpy to earlier version.
+        'csaps @ git+https://github.com/espdev/csaps.git@d9f47f91215919568b3ed1af370eed796bdd2927',
         'cupy-cuda101==8.2.0',
+        # cupyimg is not released.
         'cupyimg @ git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c',
-        'dask[complete]==2021.2.0',
+        'dask[complete]==2021.4.0',
         'dask_gateway==0.9.0',
         'datajoint>=0.12',
-        'distributed==2021.2.0',
+        'distributed==2021.4.0',
         'h5py>=2.10',
+        # igneous is not released.  When updating, verify igenous cluster is also updated.
         'igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef',
         'lmfit>=1.0.0',
         'mpi4py==3.0.3',
