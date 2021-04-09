@@ -51,7 +51,7 @@ def calculate_shifts(data, chn_base, upsample_factor=1, order=3):
                                   upsample_factor=upsample_factor,
                                   order=order)
     # TODO: Create descriptive coordinates for kind and shift
-    coords = [('round', data.coords['round']), ('channel', data.coords['channel'])]
+    coords = [('round', data.coords['round'].data), ('channel', data.coords['channel'].data)]
     for idx, dim in enumerate(['z_chunk', 'y_chunk', 'x_chunk', 'shift_kind', 'shift'], 2):
         coords.append((dim, range(shifts.shape[idx])))
     return xr.DataArray(shifts, coords=coords, name='shifts')
