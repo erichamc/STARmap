@@ -90,7 +90,7 @@ def segment_viz_paths(models, key, z_max=False):
     nucleus_reg_path = reg_rnds[nucleus_rnd]['register_shift_round_convert_viz_' + suffix]
     nucleus_reg_text = text + f'-R{nucleus_rnd}'
 
-    nucleus_seg_path = (models.NucleusSegment & key).fetch1('nucleus_segment_viz_' + suffix)
+    nucleus_seg_path = (models.NucleusSegmentConvert & key).fetch1('nucleus_segment_convert_viz_' + suffix)
     nucleus_seg_text = text + '-nuc-seg'
 
     # Cell stain and segment
@@ -98,11 +98,11 @@ def segment_viz_paths(models, key, z_max=False):
     cell_reg_path = reg_rnds[cell_rnd]['register_shift_round_convert_viz_' + suffix]
     cell_reg_text = text + f'-R{cell_rnd}'
 
-    cell_seg_path = (models.CellSegment & key).fetch1('cell_segment_viz_' + suffix)
+    cell_seg_path = (models.CellSegmentConvert & key).fetch1('cell_segment_convert_viz_' + suffix)
     cell_seg_text = text + '-cell-seg'
 
     # Cell expand
-    cell_expand_seg_path = (models.CellExpand & key).fetch1('cell_expand_viz_' + suffix)
+    cell_expand_seg_path = (models.CellExpandConvert & key).fetch1('cell_expand_convert_viz_' + suffix)
     cell_expand_seg_text = text + '-cell-expand'
 
     return [

@@ -12,7 +12,7 @@ import xarray as xr
 from starmap import data
 from starmap import pipeline_local
 from starmap import storage
-from starmap.pipeline_test_utils import assert_all_shapes, assert_all_stats
+from starmap.pipeline_test_utils import assert_viz_shapes, assert_viz_stats
 
 TESTDATA = pathlib.Path(__file__).parent / 'testdata'
 
@@ -344,8 +344,8 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
     assert len(models.StitchRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.StitchRoundConvert & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'stitch_round_convert', num_channels, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'stitch_round_convert', num_channels)
+        assert_viz_shapes(query, 'stitch_round_convert', num_channels, shape_zyx)
+        assert_viz_stats(query, 'stitch_round_convert', num_channels)
 
     assert len(models.StitchRoundViz()) == num_rounds
 
@@ -378,8 +378,8 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
     assert len(models.RegisterShiftRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
         query = (models.RegisterShiftRoundConvert & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'register_shift_round_convert', num_channels, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'register_shift_round_convert', num_channels)
+        assert_viz_shapes(query, 'register_shift_round_convert', num_channels, shape_zyx)
+        assert_viz_stats(query, 'register_shift_round_convert', num_channels)
 
     assert len(models.RegisterShiftRoundViz()) == num_rounds
 
@@ -407,8 +407,8 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
     assert len(models.NormalizeRoundConvert()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
         query = (models.NormalizeRoundConvert & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'normalize_round_convert', num_comb_channels, shape_zyx, skip_orig=True)
-        assert_all_stats(query, 'normalize_round_convert', num_comb_channels)
+        assert_viz_shapes(query, 'normalize_round_convert', num_comb_channels, shape_zyx)
+        assert_viz_stats(query, 'normalize_round_convert', num_comb_channels)
 
     if num_comb_rounds == 0:
         assert len(models.NormalizeDone() & proc) == 0
@@ -441,18 +441,20 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
 
 
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):
-    #testqueue.check_and_purge(1)
     nuc_seg = api.nucleus_segmentation_data()
     assert nuc_seg.shape == (1, 1) + shape_zyx
-    assert_all_shapes(models.NucleusSegment & proc, 'nucleus_segment', 1, shape_zyx)
-
     #testqueue.check_and_purge(1)
-    cell_seg = api.cell_segmentation_data()
+    assert_viz_shapes(models.NucleusSegmentConvert & proc, 'nucleus_segment_convert', 1, shape_zyx)
+
+    cell_seg = api.cell_segmentation_data(expanded=False)
     assert cell_seg.shape == (1, 1) + shape_zyx
-    assert_all_shapes(models.CellSegment & proc, 'cell_segment', 1, shape_zyx)
-
     #testqueue.check_and_purge(1)
-    assert_all_shapes(models.CellExpand & proc, 'cell_expand', 1, shape_zyx)
+    assert_viz_shapes(models.CellSegmentConvert & proc, 'cell_segment_convert', 1, shape_zyx)
+
+    cell_seg = api.cell_segmentation_data(expanded=True)
+    assert cell_seg.shape == (1, 1) + shape_zyx
+    #testqueue.check_and_purge(1)
+    assert_viz_shapes(models.CellExpandConvert & proc, 'cell_expand_convert', 1, shape_zyx)
 
     assert len(models.SegmentViz & proc) == 1
 

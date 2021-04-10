@@ -48,8 +48,14 @@ def run(models, reserve_jobs=False):
 
     with dask.config.set(scheduler='synchronous'):
         models.NucleusSegment().populate(reserve_jobs=reserve_jobs)
+    models.NucleusSegmentConvert().populate(reserve_jobs=reserve_jobs)
+
+    with dask.config.set(scheduler='synchronous'):
         models.CellSegment().populate(reserve_jobs=reserve_jobs)
+    models.CellSegmentConvert().populate(reserve_jobs=reserve_jobs)
+
     models.CellExpand().populate(reserve_jobs=reserve_jobs)
+    models.CellExpandConvert().populate(reserve_jobs=reserve_jobs)
     models.SegmentViz().populate(reserve_jobs=reserve_jobs)
 
     models.ConvexHull().populate(reserve_jobs=reserve_jobs)

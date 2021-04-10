@@ -24,12 +24,10 @@ def assert_shape_tiff(path, shape):
         assert data.shape == (shape[1], shape[3], shape[4]), path
 
 
-def assert_all_shapes(query, prefix, nchan, shape_zyx, skip_orig=False):
+def assert_viz_shapes(query, prefix, nchan, shape_zyx):
     shape_zmax = (1, ) + shape_zyx[1:]
 
     suffixes = ['z_path', 'viz_path', 'viz_z_path', 'tiff_path']
-    if not skip_orig:
-        suffixes.append('path')
     path_names = [f'{prefix}_{suffix}' for suffix in suffixes]
     paths = query.fetch1(*path_names)
 
@@ -37,11 +35,9 @@ def assert_all_shapes(query, prefix, nchan, shape_zyx, skip_orig=False):
     assert_shape_cv(paths[1], shape_zyx[::-1] + (nchan, ))  # viz_path
     assert_shape_cv(paths[2], shape_zmax[::-1] + (nchan, ))  # viz_z_path
     assert_shape_tiff(paths[3], (1, nchan) + shape_zmax)  # tiff_path
-    if not skip_orig:
-        assert_shape(paths[4], (1, nchan) + shape_zyx)  # path
 
 
-def assert_all_stats(query, prefix, nchan):
+def assert_viz_stats(query, prefix, nchan):
     path_names = [f'{prefix}_{suffix}' for suffix in ['viz_path', 'viz_z_path']]
     paths = query.fetch1(*path_names)
     for path in paths:

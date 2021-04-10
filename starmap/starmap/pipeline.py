@@ -66,7 +66,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             key[column] = path_full
             return path_full
 
-        def write_array_all(self, arr, prefix, key, layer_type, skip=None):
+        def write_array_all(self, arr, prefix, key, layer_type):
             arr_z = utils.max_z(arr)
 
             write_xr = lambda d, p: storage.write_array(d, p, overwrite=True)
@@ -85,7 +85,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 return io.join(dirname, basename)
 
             outputs = [
-                ('path', PROCESSED, arr, write_xr),
                 ('z_path', PROCESSED, arr_z, write_xr),
                 ('viz_path', VIZ, arr, write_cv),
                 ('viz_z_path', VIZ, arr_z, write_cv),
@@ -94,8 +93,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             tasks = []
             for (suffix, location, data, func) in outputs:
-                if skip and suffix in skip:
-                    continue
                 column = f'{prefix}_{suffix}'
                 path = self.path(column, key, location)
                 if suffix == 'tiff_path':
@@ -526,7 +523,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             stitch_round_convert_begin_ts: timestamp
 
-            stitch_round_convert_path: varchar(2000)
             stitch_round_convert_z_path: varchar(2000)
             stitch_round_convert_viz_path: varchar(2000)
             stitch_round_convert_viz_z_path: varchar(2000)
@@ -539,11 +535,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['stitch_round_convert_begin_ts'] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1('stitch_round_path')
                 data = storage.read_array(path)
-
-                # Skip rewriting out original data ('path' suffix), and just copy over original path.
-                tasks = self.write_array_all(data, 'stitch_round_convert', key, layer_type='image', skip=['path'])
-                key['stitch_round_convert_path'] = path
-
+                tasks = self.write_array_all(data, 'stitch_round_convert', key, layer_type='image')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -961,7 +953,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             register_shift_round_convert_begin_ts: timestamp
 
-            register_shift_round_convert_path: varchar(2000)
             register_shift_round_convert_z_path: varchar(2000)
             register_shift_round_convert_viz_path: varchar(2000)
             register_shift_round_convert_viz_z_path: varchar(2000)
@@ -974,15 +965,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 key['register_shift_round_convert_begin_ts'] = datetime.utcnow()
                 path = (Pipeline.RegisterShiftRound & key).fetch1('register_shift_round_path')
                 data = storage.read_array(path)
-
-                # Skip rewriting out original data ('path' suffix), and just copy over original path.
-                tasks = self.write_array_all(data,
-                                             'register_shift_round_convert',
-                                             key,
-                                             layer_type='image',
-                                             skip=['path'])
-                key['register_shift_round_convert_path'] = path
-
+                tasks = self.write_array_all(data, 'register_shift_round_convert', key, layer_type='image')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1172,7 +1155,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             normalize_round_convert_begin_ts: timestamp
 
-            normalize_round_convert_path: varchar(2000)
             normalize_round_convert_z_path: varchar(2000)
             normalize_round_convert_viz_path: varchar(2000)
             normalize_round_convert_viz_z_path: varchar(2000)
@@ -1188,21 +1170,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 channel_base = params['normalize_channel_base']
                 if not channel_base:  # No normalization, just re-use registration data.
                     reg_round = (Pipeline.RegisterShiftRoundConvert & key).fetch1()
-                    for suffix in ['path', 'z_path', 'viz_path', 'viz_z_path', 'tiff_path']:
+                    for suffix in ['z_path', 'viz_path', 'viz_z_path', 'tiff_path']:
                         key['normalize_round_convert_' + suffix] = reg_round['register_shift_round_convert_' + suffix]
                 else:
                     path = (Pipeline.NormalizeRound & key).fetch1('normalize_round_path')
                     data = storage.read_array(path)
-
-                    # Skip rewriting out original data ('path' suffix), and just copy over original path.
-                    tasks = self.write_array_all(data,
-                                                 'normalize_round_convert',
-                                                 key,
-                                                 layer_type='image',
-                                                 skip=['path'])
-                    key['normalize_round_convert_path'] = path
-
-                dask.compute(tasks)
+                    tasks = self.write_array_all(data, 'normalize_round_convert', key, layer_type='image')
+                    dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1373,13 +1347,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> NucleusSegmentParams
             ---
             nucleus_segment_begin_ts: timestamp
-
             nucleus_segment_path: varchar(2000)
-            nucleus_segment_viz_path: varchar(2000)
-            nucleus_segment_z_path: varchar(2000)
-            nucleus_segment_viz_z_path: varchar(2000)
-            nucleus_segment_tiff_path: varchar(2000)
-
             nucleus_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1413,7 +1381,31 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                                  cellprob_threshold, augment, filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
-                tasks = self.write_array_all(data, 'nucleus_segment', key, layer_type='segmentation')
+                path = self.path('nucleus_segment_path', key, PROCESSED)
+                tasks = storage.write_array(data, path)
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class NucleusSegmentConvert(dj.Computed, PathTableMixin):
+            definition = """
+            -> NucleusSegment
+            ---
+            nucleus_segment_convert_begin_ts: timestamp
+
+            nucleus_segment_convert_z_path: varchar(2000)
+            nucleus_segment_convert_viz_path: varchar(2000)
+            nucleus_segment_convert_viz_z_path: varchar(2000)
+            nucleus_segment_convert_tiff_path: varchar(2000)
+
+            nucleus_segment_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key['nucleus_segment_convert_begin_ts'] = datetime.utcnow()
+                path = (Pipeline.NucleusSegment & key).fetch1('nucleus_segment_path')
+                data = storage.read_array(path)
+                tasks = self.write_array_all(data, 'nucleus_segment_convert', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1442,13 +1434,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellSegmentParams
             ---
             cell_segment_begin_ts: timestamp
-
             cell_segment_path: varchar(2000)
-            cell_segment_viz_path: varchar(2000)
-            cell_segment_z_path: varchar(2000)
-            cell_segment_viz_z_path: varchar(2000)
-            cell_segment_tiff_path: varchar(2000)
-
             cell_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1490,7 +1476,31 @@ def get_schema_and_models_from_args(prefix, dirs):
                                                               cellprob_threshold, augment, filter_sigma_nm)
                 data.attrs.setdefault('processing', []).append(params)
 
-                tasks = self.write_array_all(data, 'cell_segment', key, layer_type='segmentation')
+                path = self.path('cell_segment_path', key, PROCESSED)
+                tasks = storage.write_array(data, path)
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class CellSegmentConvert(dj.Computed, PathTableMixin):
+            definition = """
+            -> CellSegment
+            ---
+            cell_segment_convert_begin_ts: timestamp
+
+            cell_segment_convert_z_path: varchar(2000)
+            cell_segment_convert_viz_path: varchar(2000)
+            cell_segment_convert_viz_z_path: varchar(2000)
+            cell_segment_convert_tiff_path: varchar(2000)
+
+            cell_segment_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key['cell_segment_convert_begin_ts'] = datetime.utcnow()
+                path = (Pipeline.CellSegment & key).fetch1('cell_segment_path')
+                data = storage.read_array(path)
+                tasks = self.write_array_all(data, 'cell_segment_convert', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1510,13 +1520,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> CellExpandParams
             ---
             cell_expand_begin_ts: timestamp
-
             cell_expand_path: varchar(2000)
-            cell_expand_z_path: varchar(2000)
-            cell_expand_viz_path: varchar(2000)
-            cell_expand_viz_z_path: varchar(2000)
-            cell_expand_tiff_path: varchar(2000)
-
             cell_expand_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1538,15 +1542,40 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data = segmentation_dilation.segment_dilation_arr(data_seg, footprint_nm, iterations)
                 data.attrs.setdefault('processing', []).append(params)
 
-                tasks = self.write_array_all(data, 'cell_expand', key, layer_type='segmentation')
+                path = self.path('cell_expand_path', key, PROCESSED)
+                tasks = storage.write_array(data, path)
+
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
+        class CellExpandConvert(dj.Computed, PathTableMixin):
+            definition = """
+            -> CellExpand
+            ---
+            cell_expand_convert_begin_ts: timestamp
+
+            cell_expand_convert_z_path: varchar(2000)
+            cell_expand_convert_viz_path: varchar(2000)
+            cell_expand_convert_viz_z_path: varchar(2000)
+            cell_expand_convert_tiff_path: varchar(2000)
+
+            cell_expand_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key['cell_expand_convert_begin_ts'] = datetime.utcnow()
+                path = (Pipeline.CellExpand & key).fetch1('cell_expand_path')
+                data = storage.read_array(path)
+                tasks = self.write_array_all(data, 'cell_expand_convert', key, layer_type='segmentation')
                 dask.compute(tasks)
                 self.insert1(key)
 
         @schema
         class SegmentViz(dj.Computed):
             definition = """
-            -> NucleusSegment
-            -> CellExpand
+            -> NucleusSegmentConvert
+            -> CellExpandConvert
             ---
             segment_viz_payload: longblob
             segment_viz_z_payload: longblob
