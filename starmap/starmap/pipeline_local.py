@@ -39,6 +39,7 @@ def run(models, reserve_jobs=False):
     models.FeaturizeSparse().populate(reserve_jobs=reserve_jobs)
 
     models.NormalizeRound().populate(reserve_jobs=reserve_jobs)
+    models.NormalizeRoundConvert().populate(reserve_jobs=reserve_jobs)
     models.NormalizeDone().populate(reserve_jobs=reserve_jobs)
     models.NormalizeViz().populate(reserve_jobs=reserve_jobs)
 

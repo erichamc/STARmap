@@ -1101,13 +1101,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> NormalizeParams
             ---
             normalize_round_begin_ts: timestamp
-
             normalize_round_path: varchar(2000)
-            normalize_round_viz_path: varchar(2000)
-            normalize_round_z_path: varchar(2000)
-            normalize_round_viz_z_path: varchar(2000)
-            normalize_round_tiff_path: varchar(2000)
-
             normalize_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1125,16 +1119,16 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 reg_round = (Pipeline.RegisterShiftRound & key).fetch1()
 
-                if not channel_base:  # Pass through the registration path names.
-                    for suffix in ['path', 'viz_path', 'z_path', 'viz_z_path', 'tiff_path']:
-                        key['normalize_round_' + suffix] = reg_round['register_shift_round_' + suffix]
+                if not channel_base:  # No normalization, just re-use registration data.
+                    key['normalize_round_path'] = reg_round['register_shift_round_path']
                 else:
                     path_reg = reg_round['register_shift_round_path']
                     data_reg = storage.read_array(path_reg)
                     data_reg = selection.sel_coord(data_reg, 'encoding', 'combinatorial')
                     from starmap import normalization
                     data_norm = normalization.normalize_arr(data_reg, channel_base)
-                    tasks = self.write_array_all(data_norm, 'normalize_round', key, layer_type='image')
+                    path = self.path('normalize_round_path', key, PROCESSED)
+                    tasks = storage.write_array(data_norm, path, PROCESSED)
                     dask.compute(tasks)
 
                 self.insert1(key)
@@ -1172,6 +1166,46 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
+        class NormalizeRoundConvert(dj.Computed, PathTableMixin):
+            definition = """
+            -> NormalizeRound
+            ---
+            normalize_round_convert_begin_ts: timestamp
+
+            normalize_round_convert_path: varchar(2000)
+            normalize_round_convert_z_path: varchar(2000)
+            normalize_round_convert_viz_path: varchar(2000)
+            normalize_round_convert_viz_z_path: varchar(2000)
+            normalize_round_convert_tiff_path: varchar(2000)
+
+            normalize_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key['normalize_round_convert_begin_ts'] = datetime.utcnow()
+
+                params = (Pipeline.NormalizeParams & key).fetch1()
+                channel_base = params['normalize_channel_base']
+                if not channel_base:  # No normalization, just re-use registration data.
+                    reg_round = (Pipeline.RegisterShiftRoundConvert & key).fetch1()
+                    for suffix in ['path', 'z_path', 'viz_path', 'viz_z_path', 'tiff_path']:
+                        key['normalize_round_convert_' + suffix] = reg_round['register_shift_round_convert_' + suffix]
+                else:
+                    path = (Pipeline.NormalizeRound & key).fetch1('normalize_round_path')
+                    data = storage.read_array(path)
+
+                    # Skip rewriting out original data ('path' suffix), and just copy over original path.
+                    tasks = self.write_array_all(data,
+                                                 'normalize_round_convert',
+                                                 key,
+                                                 layer_type='image',
+                                                 skip=['path'])
+                    key['normalize_round_convert_path'] = path
+
+                dask.compute(tasks)
+                self.insert1(key)
+
+        @schema
         class NormalizeViz(dj.Computed):
             definition = """
             -> NormalizeDone
@@ -1182,8 +1216,17 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
+                # Need to wait for all conversions to be done before doing visualizations.
+                norm_rnds = (Pipeline.NormalizeRoundConvert & key).fetch('acquisition_round')
+                num_norm = len(norm_rnds)
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                if num_norm != num_acq:
+                    logger.info('Normalization conversions still in progress -- acquired: %d, normalized: %d, key=%s',
+                                num_acq, num_norm, key)
+                    return
+
                 from starmap import pipeline_utils
-                viz = pipeline_utils.MultiRoundViz(Pipeline.NormalizeRound, 'normalize_round_viz')
+                viz = pipeline_utils.MultiRoundViz(Pipeline.NormalizeRoundConvert, 'normalize_round_convert_viz')
                 key['normalize_viz_payload'] = viz.full_viz(key, kind='3d')
                 key['normalize_viz_z_payload'] = viz.full_viz(key, kind='zmax')
                 self.insert1(key)

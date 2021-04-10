@@ -31,6 +31,7 @@ def fixture_models(tmp_path, monkeypatch):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason='XX minutes')
+@pytest.mark.filterwarnings('ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk')
 def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
 
     models.TiffStackParams().insert1(dict(tiff_stack_params_name='tiff'))
@@ -112,6 +113,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason='1 minute')
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
 
     setup_common_spec(models, dna_rnd=2)
@@ -153,7 +155,7 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
 
     api = data.DataApi(acq_name, 'test-params')
 
-    proc, shape_zyx, num_rounds, num_channels, _, _ = setup_pipeline(
+    proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels = setup_pipeline(
         models,
         tmp_path,
         testdata_big,
@@ -162,6 +164,9 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
         json_file=TESTDATA / 'bOt16smv2_OFC40_odt_config.json',
         subdir='bOt16smv2.stamp',
     )
+
+    assert num_comb_rounds == 0
+    assert num_comb_channels == 0
 
     check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
@@ -179,11 +184,21 @@ def test_bOt16smv2(models, tmp_path, testdata_big, testqueue, random, mxrandom, 
         num_carry_over_dots=12,
         num_corrected_labels=36,
     )
+    check_combinatorial(models,
+                        proc,
+                        api,
+                        0,
+                        0,
+                        shape_zyx,
+                        num_features=None,
+                        detected_genes=None,
+                        num_feature_segments_join=None)
 
 
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason='4 minutes')
+@pytest.mark.filterwarnings('ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk')
 def test_20201028ofc200retro4v2(models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom):
     detected_genes = {
         'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Dcn', 'Ddah1',
@@ -315,7 +330,7 @@ def setup_pipeline(models, tmp_path, testdata_big, spec_pipeline, acq_name, json
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds
     num_comb_rounds = len(models.Acquisition.AcquisitionRound() & {'acquisition_round_kind': 'combinatorial'})
-    num_comb_channels = 4
+    num_comb_channels = 4 if num_comb_rounds else 0  # TODO: Find this from metadata
 
     return proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels
 
@@ -377,7 +392,7 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
                         num_feature_segments_join):
     assert len(models.RegisterComb()) == 1
     shifts = (models.RegisterComb & proc).fetch1('register_comb')
-    if num_comb_rounds == 1:
+    if num_comb_rounds in {0, 1}:
         assert shifts is None
     else:
         shifts = xr.DataArray.from_dict(shifts)
@@ -385,25 +400,39 @@ def check_combinatorial(models, proc, api, num_comb_rounds, num_comb_channels, s
 
     assert len(models.NormalizeRound()) == num_comb_rounds
     for rnd in range(num_comb_rounds):
-        query = (models.NormalizeRound & proc & {'acquisition_round': rnd})
-        assert_all_shapes(query, 'normalize_round', num_comb_channels, shape_zyx)
-        assert_all_stats(query, 'normalize_round', num_comb_channels)
+        path = (models.NormalizeRound & proc & {'acquisition_round': rnd}).fetch1('normalize_round_path')
+        data_norm = storage.read_array(path)
+        assert data_norm.shape == (1, num_comb_channels) + shape_zyx
 
-    assert len(models.NormalizeDone()) == 1
-    assert len(models.Featurize()) == 1
+    assert len(models.NormalizeRoundConvert()) == num_comb_rounds
+    for rnd in range(num_comb_rounds):
+        query = (models.NormalizeRoundConvert & proc & {'acquisition_round': rnd})
+        assert_all_shapes(query, 'normalize_round_convert', num_comb_channels, shape_zyx, skip_orig=True)
+        assert_all_stats(query, 'normalize_round_convert', num_comb_channels)
 
-    frame = api.dot_details().compute()
-    assert frame.shape == (num_features, 10)
+    if num_comb_rounds == 0:
+        assert len(models.NormalizeDone() & proc) == 0
+        assert len(models.Featurize() & proc) == 0
+    else:
+        assert len(models.NormalizeDone() & proc) == 1
+        assert len(models.Featurize() & proc) == 1
 
-    frame = api.dot_signals().compute()
-    num_feature_signals = num_features * num_comb_rounds * num_comb_channels
-    assert frame.shape == (num_feature_signals, 3)
+    if num_features is not None:
+        frame = api.dot_details().compute()
+        assert frame.shape == (num_features, 10)
 
-    models.GeneViz().populate()
-    assert len(models.GeneViz() & proc) == 1
+        frame = api.dot_signals().compute()
+        num_feature_signals = num_features * num_comb_rounds * num_comb_channels
+        assert frame.shape == (num_feature_signals, 3)
 
-    gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
-    assert set(gene_calls) == detected_genes
+    if num_comb_rounds == 0:
+        assert len(models.GeneViz() & proc) == 0
+    else:
+        assert len(models.GeneViz() & proc) == 1
+
+    if detected_genes is not None:
+        gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch('gene_annotation_call')
+        assert set(gene_calls) == detected_genes
 
     if num_feature_segments_join is not None:
         path = (models.FeatureSegmentJoin & proc).fetch1('feature_segment_join_path')
