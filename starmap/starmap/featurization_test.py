@@ -40,6 +40,7 @@ def img_fixture():  # pylint: disable=unused-argument
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -58,6 +59,7 @@ def test_extract_features(img):
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features_empty_barcode_map(img):
     """Test to verify parallization works."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -76,6 +78,8 @@ def test_extract_features_empty_barcode_map(img):
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima found in any frame:UserWarning:trackpy.feature')
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features_no_barcode(img):
     """Test to verify parallization works with no barcoding."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -92,6 +96,7 @@ def test_extract_features_no_barcode(img):
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features_to_arrow(tmp_path, img):
     """Test to verify writing to arrow works with explicit schema."""
     img = da.from_array(img).rechunk({3: 25, 4: 25})
@@ -110,6 +115,8 @@ def test_extract_features_to_arrow(tmp_path, img):
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima found in any frame:UserWarning:trackpy.feature')
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features_min_size(img):
     """Verify that the calculate feature pixel size is greater than the underlying smoothing:
 
@@ -149,6 +156,7 @@ def test_extract_features_block(img):
 
 
 @pytest.mark.smoke
+@pytest.mark.filterwarnings('ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature')
 def test_extract_features_block_no_barcode(img):
     """Test to functionality without barcoding on single chunk of data."""
     df_coords, df_signal = featurization.extract_features_block(img,
