@@ -156,7 +156,8 @@ def test_pipeline_deconvolve(models, testdata_big):
              preprocess_psf_dirname=psf_dir,
              preprocess_depth_psf_multiplier=1,
              preprocess_deconv_iters=1,
-             preprocess_bg_subtract=110))
+             preprocess_bg_subtract=110,
+             preprocess_skip_deconv_encodings=('DAPI', )))
 
     params = {
         'specification_params_name': 'test-params',

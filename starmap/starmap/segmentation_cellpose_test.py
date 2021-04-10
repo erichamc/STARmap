@@ -114,7 +114,7 @@ def test_segment_cell_filter():
                                            depth=(10, 30, 30),
                                            filter_sigma=(1, 3, 3))
     actual = actual.compute()
-    tifffile.imwrite(os.path.join(TESTDATA, 'segment_cell_80x224x224_filter_expected.tiff'), actual, compress=9)
+    # tifffile.imwrite(os.path.join(TESTDATA, 'segment_cell_80x224x224_filter_expected.tiff'), actual, compress=9)
     assert_eq(actual, expected)
 
 
@@ -184,6 +184,7 @@ def test_segment_nucleus_arr_smooth():
                                                            tile=False,
                                                            cellprob_threshold=0,
                                                            filter_sigma_nm=300)
+    xr.testing.assert_identical(actual_arr, expected_arr)
 
 
 @pytest.mark.gpu

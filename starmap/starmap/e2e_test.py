@@ -1,9 +1,6 @@
 """Tests for running all pipeline stages outside of pipeline framework."""
-import pathlib
 import pytest
 
-import dask
-import numpy as np
 import xarray as xr
 
 from starmap import analysis
@@ -16,7 +13,6 @@ from starmap import selection
 from starmap import segmentation_cellpose
 from starmap import segmentation_dilation
 from starmap import storage
-from starmap import utils
 
 
 @pytest.mark.slow  # about 150 seconds
@@ -102,5 +98,5 @@ def test_e2e(testdata_big):
     df_coords, df_signal = featurization.extract_features_arr(data_reg, featurize_minmass, featurize_diameter,
                                                               featurize_separation, featurize_crop, {}, 5)
 
-    assert df_coords.shape[1] == 9
+    assert df_coords.shape[1] == 10
     assert df_signal.shape[1] == 3
