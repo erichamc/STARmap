@@ -4,30 +4,51 @@ import dask.array as da
 import numpy as np
 
 
-def call(signal):
+def call_gene(signal, barcode_to_gene):
     """Calcualates confidences and barcodes for signals.
 
     Parameters
     ----------
-    signal: array of shape (feature, round, channel)
+    signal: array of shape (nfeature, nround, nchannel)
         Measured signals for each feature, round, and channel.
+    barcode_to_gene: obj array with ndim=nround
+        Mapping from barcode, as sequence of per-round integer indices, to gene name
 
     Returns
     -------
-    barcode: int8 array of shape (feature, round)
+    genes: obj array of shape (feature,)
+        Gene call per feature.
+    barcodes: int8 array of shape (feature, round)
         The channel with the highest signal for a given feature in a given round.
-    confidence: float32 array of shape (feature, round)
+    confidences: float32 array of shape (feature, round)
         The confidence in the call.
     """
     # Array must have a single-chunk along the dimension being reduced.
-    return da.apply_gufunc(call_chunk, '(i)->(),()', signal.rechunk({2: -1}), output_dtypes=(np.int8, np.float32))
+    signal = da.asarray(signal).rechunk({1: -1, 2: -1})
+    barcode_to_gene = np.asarray(barcode_to_gene, dtype=object)
+    return da.apply_gufunc(call_gene_chunk,
+                           '(i,j)->(),(i),(i)',
+                           signal,
+                           output_dtypes=(object, np.int8, np.float32),
+                           barcode_to_gene=barcode_to_gene)
 
 
-def call_chunk(chunk):
+def call_gene_chunk(chunk, barcode_to_gene):
     """Calculates barcodes and call confidences for a single chunk of data."""
-    barcode = chunk.argmax(axis=-1).astype(np.int8)
     ordered = np.sort(chunk, axis=-1)
     normed = ordered[..., -2:] - ordered[..., [0]]  # Subtract the lowest signal.
-    chastity = normed[..., 1] / (normed[..., 0] + normed[..., 1])  # highest / (highest + 2nd_highest)
-    confidence = -10 * np.log10(1 - chastity)
-    return barcode, confidence.astype(np.float32)
+    chastities = normed[..., 1] / (normed[..., 0] + normed[..., 1])  # highest / (highest + 2nd_highest)
+    with np.errstate(divide='ignore'):  # When 2nd_highest is zero.
+        confidences = -10 * np.log10(1 - chastities)
+
+    barcodes = chunk.argmax(axis=-1).astype(np.int8)
+    genes = barcode_to_gene[tuple(x for x in barcodes.T)]
+
+    # Check for nan.  Note that np.inf is *not* nan.
+    # nan = 0/0 is no call
+    # inf = 1/0 is still a valid call
+    no_call = np.isnan(confidences)
+    barcodes = np.where(no_call, -1, barcodes)  # Set call for no-call round to -1
+    genes = np.where(np.any(no_call, axis=1), 'nocall', genes)  # Set gene for no-call feature to 'nocall'
+
+    return genes, barcodes, confidences.astype(np.float32)
