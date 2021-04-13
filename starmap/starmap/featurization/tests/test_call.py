@@ -1,4 +1,4 @@
-"""Tests for test_call.py."""
+"""Tests for featurization.call."""
 import dask
 import dask.array as da
 from dask.array.utils import assert_eq
@@ -8,6 +8,7 @@ import pytest
 from starmap import featurization
 
 
+@pytest.mark.smoke
 @pytest.mark.parametrize('chunks', [None, (2, 1, 1)])
 def test_call_gene(chunks):
     """Basic tests of calling barcodes and genes from signal."""

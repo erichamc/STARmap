@@ -1,12 +1,20 @@
 """Algorithms for detecting RNA dots in a multi-round, multi-channel image."""
 
 import dask
+import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import trackpy as tp
 
+META = dd.utils.make_meta([
+    ('z', np.float32),
+    ('y', np.float32),
+    ('x', np.float32),
+    ('mass', np.float32),
+])
 
-def detect(image, diameter, minmass, separation, depth=0):
+
+def detect_features(image, diameter, minmass, separation, depth=None):
     """Detect dots in a dask.array backed image.
 
     Parameters
@@ -18,9 +26,9 @@ def detect(image, diameter, minmass, separation, depth=0):
     minmass : int
         Minimum "mass" (intensity) of dots.  Depends a lot on the SNR, so may be channel dependent.
         Should be set to eliminate a lot of noise, but not to high to cut into signal.
-    separation : int tuple of size 3
+    separation : int sequence of size 3
         Minimum separation required between neighboring dots.
-    depth : int tuple of size 3
+    depth : int sequence of size 3
         Size of neighboring tiles to consider when detecting the extent of dots.
 
     Returns
@@ -31,62 +39,58 @@ def detect(image, diameter, minmass, separation, depth=0):
     ddf_result : pd.DataFrame
         Full DataFrame of all detections in global coordinates.
     """
+    assert image.ndim == 5
     image = image.rechunk({0: 1, 1: 1})
 
-    ddf_orig = np.empty(image.numblocks, dtype=object)
-    meta = dd.utils.make_meta(detect_meta)
+    if depth is not None:
+        assert len(depth) == 3
+        depth = (0, 0) + tuple(depth)
+        image = da.overlap.overlap(image, depth=depth, boundary='reflect')
+
+    chunk_spatial = np.array(image.chunksize[2:])
+
+    ddf_all = np.empty(image.numblocks, dtype=object)
 
     block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
     for idx, chunk in block_iter_all:
-        ddf_detect = dask.delayed(detect_chunk)(chunk, diameter, minmass, separation)
-        ddf_detect = dd.from_delayed(ddf_detect, meta=meta)
-        ddf_detect['round_detected'] = np.int8(idx[0])
-        ddf_detect['channel_detected'] = np.int8(idx[1])
-        ddf_orig[idx] = ddf_detect
+        ddf_chunk = dask.delayed(detect_chunk)(chunk, diameter, minmass, separation)
+        ddf_chunk = dd.from_delayed(ddf_chunk, meta=META)
 
-    chunk_spatial = np.array(image.chunksize[2:])
-    blocks_spatial = image.numblocks[2:]
+        if depth is not None:
+            ddf_spatial = ddf_chunk[['z', 'y', 'x']]
+            keep = (ddf_spatial >= depth) & (ddf_spatial < (chunk_spatial - depth))
+            ddf_chunk = ddf_chunk[keep.all(axis=1)]
 
-    # The internal dataframe uses chunk-centric coordinates.  The result
-    # dataframe is in global coordinates.
-    ddf_chunk = np.empty(blocks_spatial, dtype=object)
-    ddf_global = np.empty(blocks_spatial, dtype=object)
+        ddf_chunk['round_detected'] = np.int8(idx[0])
+        ddf_chunk['channel_detected'] = np.int8(idx[1])
+        ddf_chunk[['z_chunk', 'y_chunk', 'x_chunk']] = ddf_chunk[['z', 'y', 'x']]
+
+        offsets = np.multiply(idx[2:], chunk_spatial)
+        if depth is not None:
+            offsets -= depth
+        ddf_chunk[['z', 'y', 'x']] += offsets.astype(np.float32)
+
+        ddf_all[idx] = ddf_chunk
 
     # Merge together all detections from every round/channel for a given block
-    for idx in np.ndindex(*blocks_spatial):
-        idx_spatial = (..., ) + idx
-        ddf_merged = dd.concat(ddf_orig[idx_spatial].flatten().tolist())
+    ddf_merged = np.empty(image.numblocks[2:], dtype=object)
+    for idx in np.ndindex(*ddf_merged.shape):
+        idx_all = (..., ) + idx
+        ddf_merged[idx] = dd.concat(ddf_all[idx_all].flatten().tolist())
 
-        # Remove detections centered in the overlap regions.
-        ddf_spatial = ddf_merged[['z', 'y', 'x']]
-        keep = (ddf_spatial >= depth) & (ddf_spatial < (chunk_spatial - depth))
-        ddf_merged = ddf_merged[keep.all(axis=1)]
-
-        ddf_chunk[idx] = ddf_merged
-
-        # Final results are in the global coordinates.
-        offsets = np.multiply(idx, chunk_spatial)
-        ddf_adjusted = ddf_merged.copy()
-        ddf_adjusted[['z', 'y', 'x']] += (offsets - depth)
-        ddf_global[idx] = ddf_adjusted
-
-    ddf_result = dd.concat(ddf_global.flatten().tolist())
-
-    return ddf_chunk, ddf_result
-
-
-detect_meta = [('z', np.float32), ('y', np.float32), ('x', np.float32), ('mass', np.float32)]
+    return ddf_merged
 
 
 def detect_chunk(chunk, diameter, minmass, separation):
     """Detects dots on a numpy-backed image."""
-    df_detect = tp.batch(
+    frame = tp.locate(
         chunk,
         diameter=diameter,
         minmass=minmass,
-        processes=1,  # Default is 1, but adding it so it is explicitly clear: must be single-threaded for dask.
         separation=separation,
         engine='numba',
         characterize=False,  # Characterization is time-intensive (I think)
     )
-    return df_detect.dropna().astype(dict(detect_meta))
+    if frame.empty:
+        return META
+    return frame.dropna().astype(META.dtypes).sort_values(['z', 'y', 'x'])
