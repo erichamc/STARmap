@@ -6,21 +6,19 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
-ipympl = "*"
-jupyterlab = "*"
-pyfakefs = "*"
-pylint = "*"
+flake8 = "*"
+isort = "*"
 pytest = "*"
 pytest-env = "*"
-rope = "*"
-seaborn = "*"
-yapf = "*"
-napari = {extras = ["all"], version = "*"}
 pytest-benchmark = "*"
 versioneer = "*"
+black = "*"
 
 [packages]
 starmap = {editable = true,path = "."}
 
 [requires]
 python_version = "3.8"
+
+[pipenv]
+allow_prereleases = true

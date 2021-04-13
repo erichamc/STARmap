@@ -13,10 +13,10 @@ def info2seed(block_info, name):
 
     # Using JSON comes with its challenges: dtypes cannot be serialized by json
     for key in block_info:
-        if isinstance(block_info[key].get('dtype'), np.dtype):
-            block_info[key]['dtype'] = block_info[key]['dtype'].name
-        if isinstance(block_info[key].get('dtype'), type):
-            block_info[key]['dtype'] = block_info[key]['dtype'].__qualname__
+        if isinstance(block_info[key].get("dtype"), np.dtype):
+            block_info[key]["dtype"] = block_info[key]["dtype"].name
+        if isinstance(block_info[key].get("dtype"), type):
+            block_info[key]["dtype"] = block_info[key]["dtype"].__qualname__
 
     # Using JSON comes with its challenges: keys must be strings.
     new_dct = {str(k): v for k, v in block_info.items()}

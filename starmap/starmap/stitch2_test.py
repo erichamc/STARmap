@@ -27,13 +27,19 @@ def test_camera():
     for idx, fov in data.items():
         data[idx] = da.from_array(fov).reshape((1, 1, 256, 256))
 
-    layout = [[
-        [0, 1],
-        [2, 3],
-    ]]
+    layout = [
+        [
+            [0, 1],
+            [2, 3],
+        ]
+    ]
 
-    result = dask.delayed(stitch2.stitch_matrix)(data, layout, stitch_channel, stitch_overlap, upsample_factor=1)
+    result = dask.delayed(stitch2.stitch_matrix)(
+        data, layout, stitch_channel, stitch_overlap, upsample_factor=1
+    )
     result = result.compute()
 
     # Assert identity with cropped region of original image.
-    np.testing.assert_array_equal(result[0, 0], camera[:512 - data_overlap, :512 - data_overlap])
+    np.testing.assert_array_equal(
+        result[0, 0], camera[: 512 - data_overlap, : 512 - data_overlap]
+    )

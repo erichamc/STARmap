@@ -29,16 +29,25 @@ def call_gene(signal, barcode_to_gene):
     # Specifying *both* meta and dtypes avoids output inference by dask library.
     dtypes = (barcode_to_gene.dtype, np.int8, np.float32)
     meta = tuple(np.empty(0, dtype=d) for d in dtypes)
-    return da.apply_gufunc(call_gene_chunk, '(i,j)->(),(i),(i)', signal, output_dtypes=dtypes, meta=meta,
-                           barcode_to_gene=barcode_to_gene)
+    return da.apply_gufunc(
+        call_gene_chunk,
+        "(i,j)->(),(i),(i)",
+        signal,
+        output_dtypes=dtypes,
+        meta=meta,
+        barcode_to_gene=barcode_to_gene,
+    )
 
 
 def call_gene_chunk(chunk, barcode_to_gene):
     """Calculates barcodes and call confidences for a single chunk of data."""
     ordered = np.sort(chunk, axis=-1)
     normed = ordered[..., -2:] - ordered[..., [0]]  # Subtract the lowest signal.
-    with np.errstate(divide='ignore', invalid='ignore'):  # OK to divide by zero (inf) or 0/0 (nan)
-        chastities = normed[..., 1] / (normed[..., 0] + normed[..., 1])  # highest / (highest + 2nd_highest)
+
+    # OK to divide by zero (inf) or 0/0 (nan)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        # highest / (highest + 2nd_highest)
+        chastities = normed[..., 1] / (normed[..., 0] + normed[..., 1])
         confidences = -10 * np.log10(1 - chastities)
 
     barcodes = chunk.argmax(axis=-1)
@@ -49,6 +58,8 @@ def call_gene_chunk(chunk, barcode_to_gene):
     # inf = 1/0 is still a valid call
     no_call = np.isnan(confidences)
     barcodes = np.where(no_call, -1, barcodes)  # Set call for no-call round to -1
-    genes = np.where(np.any(no_call, axis=1), 'nocall', genes)  # Set gene for no-call feature to 'nocall'
+    genes = np.where(
+        np.any(no_call, axis=1), "nocall", genes
+    )  # Set gene for no-call feature to 'nocall'
 
     return genes, barcodes.astype(np.int8), confidences.astype(np.float32)

@@ -13,25 +13,26 @@ logger = logging.getLogger(__name__)
 
 def gcs():
     import gcsfs
+
     return gcsfs.GCSFileSystem()
 
 
 def is_local(fname):
-    return not fname.startswith('gs://')
+    return not fname.startswith("gs://")
 
 
 def is_gcs(fname):
-    return fname.startswith('gs://')
+    return fname.startswith("gs://")
 
 
 def fopen(fname, mode):
-    logger.debug('Opening file %s', fname)
+    logger.debug("Opening file %s", fname)
     if is_gcs(fname):
         try:
             return gcs().open(fname, mode)
         except FileNotFoundError:
             raise FileNotFoundError(fname)
-    if fname.startswith('http://') or fname.startswith('https://'):
+    if fname.startswith("http://") or fname.startswith("https://"):
         return request.urlopen(fname)  # Ignoring mode!
     return open(fname, mode)
 
@@ -39,7 +40,7 @@ def fopen(fname, mode):
 def glob(path, **kwargs):
     if is_gcs(path):
         results = gcs().glob(path, **kwargs)
-        return ['gs://' + r for r in results]
+        return ["gs://" + r for r in results]
     return _glob.glob(path, **kwargs)
 
 
@@ -58,20 +59,20 @@ def makedirs(path, exist_ok=False):
 
 def rmtree(path, ignore_errors):
     if is_gcs(path):
-        command.execute(['gsutil', '-mq', 'rm', '-r', path])
+        command.execute(["gsutil", "-mq", "rm", "-r", path])
     else:
         shutil.rmtree(path, ignore_errors)
 
 
 def listdir(path):
     if is_gcs(path):
-        prefix = path[5:] + '/'
+        prefix = path[5:] + "/"
         paths = []
         for result in gcs().listdir(path):
-            name = result['name']
+            name = result["name"]
             assert name.startswith(prefix)
-            base = name[len(prefix):]
-            paths.append(base.rstrip('/'))
+            base = name[len(prefix) :]
+            paths.append(base.rstrip("/"))
         return paths
     return os.listdir(path)
 
@@ -106,11 +107,11 @@ def copy(src, dst):
     src_gcs = is_gcs(src)
     dst_gcs = is_gcs(dst)
     if src_gcs ^ dst_gcs:  # XOR
-        logger.debug('gsutil copying %s %s', src, dst)
-        command.execute(['gsutil', '-mq', 'cp', src, dst])
+        logger.debug("gsutil copying %s %s", src, dst)
+        command.execute(["gsutil", "-mq", "cp", src, dst])
         # TODO: handle recursive directories.
     elif src_gcs:
-        logger.debug('gcs <--> gcs copying %s %s', src, dst)
+        logger.debug("gcs <--> gcs copying %s %s", src, dst)
         gcs().copy(src, dst)
     else:
         shutil.copy2(src, dst)

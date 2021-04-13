@@ -17,27 +17,29 @@ logger = logging.getLogger(__name__)
 
 # Regex to parse directory created by terastitcher.  It contains the y, x, z resolutions, in that order.
 # Example: RES(4096x2048x32)
-RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
+RES_RE = re.compile(r"RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$")
 
 
-def stitch_round(tiff_directory,
-                 resolution,
-                 dtype,
-                 rnd,
-                 coords,
-                 processed_path,
-                 chunks,
-                 solutions_path,
-                 stitch_channel,
-                 stitch_params,
-                 threshold=0.6,
-                 num_threads=7,
-                 debug=False,
-                 worker_tmp='/workdir',
-                 overwrite=False,
-                 use_gpu=False,
-                 force_remote=False,
-                 **kwargs):
+def stitch_round(
+    tiff_directory,
+    resolution,
+    dtype,
+    rnd,
+    coords,
+    processed_path,
+    chunks,
+    solutions_path,
+    stitch_channel,
+    stitch_params,
+    threshold=0.6,
+    num_threads=7,
+    debug=False,
+    worker_tmp="/workdir",
+    overwrite=False,
+    use_gpu=False,
+    force_remote=False,
+    **kwargs,
+):
     """Stitch fov tiles for all rounds of a dataset.
 
     Parameters
@@ -72,7 +74,7 @@ def stitch_round(tiff_directory,
     debug : bool
         When true, do not delete data from remote workers.  Useful for remote development.
     worker_tmp: str
-        Local location on worker in which to store temporary files.  (Default is prod location.  Overridden for testing.)
+        Local location on worker in which to store temporary files. Default is prod location.  Overridden for testing.
     overwrite : bool
         Whether to overwrite existing stitched data
     use_gpu: bool
@@ -86,24 +88,60 @@ def stitch_round(tiff_directory,
         A delayed task which will run the stitching when computed.
     """
     if io.is_local(tiff_directory) != io.is_local(processed_path):
-        raise ValueError('Raw data (%s) and processed data (%s) have to both be local or remote' %
-                         (tiff_directory, processed_path))
+        raise ValueError(
+            "Raw data (%s) and processed data (%s) have to both be local or remote"
+            % (tiff_directory, processed_path)
+        )
 
     if force_remote or not io.is_local(tiff_directory):
         clz = RemoteStitcher
     else:
         clz = LocalStitcher
 
-    stitcher = clz(tiff_directory, resolution, dtype, rnd, coords, processed_path, solutions_path, chunks,
-                   stitch_channel, stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu)
+    stitcher = clz(
+        tiff_directory,
+        resolution,
+        dtype,
+        rnd,
+        coords,
+        processed_path,
+        solutions_path,
+        chunks,
+        stitch_channel,
+        stitch_params,
+        threshold,
+        num_threads,
+        debug,
+        worker_tmp,
+        overwrite,
+        use_gpu,
+    )
 
     return stitcher.stitch()
 
 
 class Stitcher:
     """Runs terastitcher algorithm to stitch IMS files and output TIFF files."""
-    def __init__(self, tiff_directory, resolution, dtype, rnd, coords, processed_path, solutions_path, chunks,
-                 stitch_channel, stitch_params, threshold, num_threads, debug, worker_tmp, overwrite, use_gpu):
+
+    def __init__(
+        self,
+        tiff_directory,
+        resolution,
+        dtype,
+        rnd,
+        coords,
+        processed_path,
+        solutions_path,
+        chunks,
+        stitch_channel,
+        stitch_params,
+        threshold,
+        num_threads,
+        debug,
+        worker_tmp,
+        overwrite,
+        use_gpu,
+    ):
         self.tiff_directory = tiff_directory
         self.resolution = resolution
         self.dtype = dtype
@@ -150,20 +188,24 @@ class Stitcher:
         io.makedirs(dirname_stitched_tiff)
 
         for channel_dir in io.listdir(data_directory):
-            if not channel_dir.startswith('CH_'):
-                raise ValueError('Bad channel directory: %s' % channel_dir)
+            if not channel_dir.startswith("CH_"):
+                raise ValueError("Bad channel directory: %s" % channel_dir)
             channel = int(channel_dir[3:])
 
-            xml_fname_orig = io.join(data_directory, channel_dir, channel_dir + '.xml')
+            xml_fname_orig = io.join(data_directory, channel_dir, channel_dir + ".xml")
             dirname_solve_channel = io.join(dirname_solve, channel_dir)
             io.makedirs(dirname_solve_channel)
-            xml_fname_solve = io.join(dirname_solve_channel, channel_dir + '.xml')
+            xml_fname_solve = io.join(dirname_solve_channel, channel_dir + ".xml")
 
-            xml_data = io.fopen(xml_fname_orig, 'r').read()
-            xml_data = terastitcher_xml.update_dir(xml_data, io.join(data_directory, f'CH_{channel}'))
-            io.fopen(xml_fname_solve, 'w').write(xml_data)
+            xml_data = io.fopen(xml_fname_orig, "r").read()
+            xml_data = terastitcher_xml.update_dir(
+                xml_data, io.join(data_directory, f"CH_{channel}")
+            )
+            io.fopen(xml_fname_solve, "w").write(xml_data)
 
-            compute = (channel == self.stitch_channel)  # Only do full computation on one channel.
+            compute = (
+                channel == self.stitch_channel
+            )  # Only do full computation on one channel.
 
             fname_channel_xml = self.initial_processing(xml_fname_solve, compute)
             io.copy(fname_channel_xml, dirname_stitched_tiff)
@@ -172,14 +214,18 @@ class Stitcher:
         self.full_stitch(dirname_stitched_tiff)
 
         # Output file format is RES<resolution>/CH_<c>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
-        tiffs = io.glob(io.join(dirname_stitched_tiff, 'RES*', 'CH_*', '*', '*_*', '*_*_*.tif'))
+        tiffs = io.glob(
+            io.join(dirname_stitched_tiff, "RES*", "CH_*", "*", "*_*", "*_*_*.tif")
+        )
         if not tiffs:
-            raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
+            raise RuntimeError(
+                "No output found from terastitcher in %s" % dirname_stitched_tiff
+            )
 
         # Copy XML solution files (including intermediate results) to remote destination.
         io.makedirs(self.solutions_path, exist_ok=True)
-        solutions_glob = io.join(dirname_solve, '*', '*.xml')
-        final_glob = io.join(dirname_stitched_tiff, '*.xml')
+        solutions_glob = io.join(dirname_solve, "*", "*.xml")
+        final_glob = io.join(dirname_stitched_tiff, "*.xml")
         xml_files = io.glob(solutions_glob) + io.glob(final_glob)
         for xml_file in xml_files:
             io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
@@ -188,80 +234,107 @@ class Stitcher:
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
         arr = arr[np.newaxis]  # Add round dimension
         arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.resolution)
-        arr.attrs['processing'] = [{
-            'name': 'stitch',
-            'algorithm': 'terastitch',
-            'stitch_channel': self.stitch_channel,
-            'threshold': self.threshold
-        }]
+        arr.attrs["processing"] = [
+            {
+                "name": "stitch",
+                "algorithm": "terastitch",
+                "stitch_channel": self.stitch_channel,
+                "threshold": self.threshold,
+            }
+        ]
         task = storage.write_array(arr, self.processed_path, self.overwrite)
 
-        logger.debug('Writing out stitched tiff stacks to zarr array')
-        return dask.compute(task, scheduler='processes', num_workers=self.num_threads)
+        logger.debug("Writing out stitched tiff stacks to zarr array")
+        return dask.compute(task, scheduler="processes", num_workers=self.num_threads)
 
     def initial_processing(self, fname_xml, compute):
-        logger.debug('Running terastitcher: %s', fname_xml)
+        logger.debug("Running terastitcher: %s", fname_xml)
 
-        base_cmd = ['terastitcher', '--noprogressbar', '--mdata_bin=/dev/null']
-        commands = [('import', ['--volin_plugin=TiledXY|3Dseries', '--imout_depth=16'])]
+        base_cmd = ["terastitcher", "--noprogressbar", "--mdata_bin=/dev/null"]
+        commands = [("import", ["--volin_plugin=TiledXY|3Dseries", "--imout_depth=16"])]
         if compute:
-            dims = ('H', 'V', 'D')  # order probably does not matter, but typical order in .bat file is x, y, z
+            dims = (
+                "H",
+                "V",
+                "D",
+            )  # order probably does not matter, but typical order in .bat file is x, y, z
             params = self.stitch_params[::-1]  # order is z, y, x
-            stitch_params = ['--s%s=%d' % (d, p) for d, p in zip(dims, params)]
-            commands.extend([
-                ('displcompute', ['--imin_plugin=tiff3D', '--volin_plugin=TiledXY|3Dseries'] + stitch_params),
-                ('displproj', []),
-                ('displthres', [f'--threshold={self.threshold}']),
-                ('placetiles', []),
-            ])
+            stitch_params = ["--s%s=%d" % (d, p) for d, p in zip(dims, params)]
+            commands.extend(
+                [
+                    (
+                        "displcompute",
+                        ["--imin_plugin=tiff3D", "--volin_plugin=TiledXY|3Dseries"]
+                        + stitch_params,
+                    ),
+                    ("displproj", []),
+                    ("displthres", [f"--threshold={self.threshold}"]),
+                    ("placetiles", []),
+                ]
+            )
 
         prev_xml = fname_xml
         for stage, args in commands:
-            logger.debug('Running terastitcher stage: %s', stage)
-            stage_xml = fname_xml[:-4] + f'_{stage}.xml'
+            logger.debug("Running terastitcher stage: %s", stage)
+            stage_xml = fname_xml[:-4] + f"_{stage}.xml"
 
-            cmd_list = base_cmd + [f'--{stage}', f'--projin={prev_xml}', f'--projout={stage_xml}'] + args
+            cmd_list = (
+                base_cmd
+                + [f"--{stage}", f"--projin={prev_xml}", f"--projout={stage_xml}"]
+                + args
+            )
             env = None
-            if stage == 'displcompute':
+            if stage == "displcompute":
                 if self.use_gpu:
                     # Use standard command with USECUDA_X_NCC set.
                     env = os.environ.copy()
-                    env['USECUDA_X_NCC'] = '1'
+                    env["USECUDA_X_NCC"] = "1"
                 else:
                     # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
                     # Use all available CPUs
                     num_cpus = multiprocessing.cpu_count()
                     cmd_list = [
-                        'mpirun', '--use-hwthread-cpus', '-n',
-                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher.py'
+                        "mpirun",
+                        "--use-hwthread-cpus",
+                        "-n",
+                        str(num_cpus),
+                        "--allow-run-as-root",
+                        "python",
+                        "/usr/local/bin/parastitcher.py",
                     ] + cmd_list[2:]
             command.execute(cmd_list, env=env)
             prev_xml = stage_xml
         return prev_xml
 
     def full_stitch(self, dirname_stitched_tiff):
-        xml_glob = io.join(dirname_stitched_tiff, '*xml')
-        xml_file = list(io.glob(xml_glob))[0]  # All XML files should give equivalent results.
-        ref_sys, voxel_dims = terastitcher_xml.extract_coords(io.fopen(xml_file, 'r').read())
+        xml_glob = io.join(dirname_stitched_tiff, "*xml")
+        xml_file = list(io.glob(xml_glob))[
+            0
+        ]  # All XML files should give equivalent results.
+        ref_sys, voxel_dims = terastitcher_xml.extract_coords(
+            io.fopen(xml_file, "r").read()
+        )
 
-        fname_stitch_import_xml = io.join(dirname_stitched_tiff, 'xml_import.xml')
-        command.execute([
-            'terastitcher',
-            '--import',
-            '--volin_plugin=MultiVolume',
-            f'--volin={dirname_stitched_tiff}',
-            f'--ref1={ref_sys[0]}',
-            f'--ref2={ref_sys[1]}',
-            f'--ref3={ref_sys[2]}',
-            f'--vxl1={voxel_dims[0]}',
-            f'--vxl2={voxel_dims[1]}',
-            f'--vxl3={voxel_dims[2]}',
-            f'--imin_channel={self.stitch_channel}',
-        ])
+        fname_stitch_import_xml = io.join(dirname_stitched_tiff, "xml_import.xml")
+        command.execute(
+            [
+                "terastitcher",
+                "--import",
+                "--volin_plugin=MultiVolume",
+                f"--volin={dirname_stitched_tiff}",
+                f"--ref1={ref_sys[0]}",
+                f"--ref2={ref_sys[1]}",
+                f"--ref3={ref_sys[2]}",
+                f"--vxl1={voxel_dims[0]}",
+                f"--vxl2={voxel_dims[1]}",
+                f"--vxl3={voxel_dims[2]}",
+                f"--imin_channel={self.stitch_channel}",
+            ]
+        )
 
         depth, height, width = self.chunks
 
-        teraconverter_command = ['teraconverter']
+        teraconverter_command = ["teraconverter"]
         # teraconverter_command = [
         #     'mpirun',
         #     '-n',
@@ -272,14 +345,14 @@ class Stitcher:
         # ]
 
         teraconverter_args = [
-            '--sfmt=TIFF (unstitched, 3D)',
-            '--dfmt=TIFF (tiled, 4D)',
-            '--fixed_tiling',
-            f'-s={fname_stitch_import_xml}',
-            f'-d={dirname_stitched_tiff}',
-            f'--height={height}',
-            f'--width={width}',
-            f'--depth={depth}',
+            "--sfmt=TIFF (unstitched, 3D)",
+            "--dfmt=TIFF (tiled, 4D)",
+            "--fixed_tiling",
+            f"-s={fname_stitch_import_xml}",
+            f"-d={dirname_stitched_tiff}",
+            f"--height={height}",
+            f"--width={width}",
+            f"--depth={depth}",
         ]
 
         command.execute(teraconverter_command + teraconverter_args)
@@ -287,27 +360,42 @@ class Stitcher:
 
 class LocalStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a machine with direct access to data."""
+
     @dask.delayed
     def stitch(self):
-        dirname_stitched_solve = io.join(self.worker_tmp, 'stitched_solve')
-        dirname_stitched_tiff = io.join(self.worker_tmp, 'stitched_tiff')
-        return self.stitch_common(self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff)
+        dirname_stitched_solve = io.join(self.worker_tmp, "stitched_solve")
+        dirname_stitched_tiff = io.join(self.worker_tmp, "stitched_tiff")
+        return self.stitch_common(
+            self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff
+        )
 
 
 class RemoteStitcher(Stitcher):
     """Implementation of Stitcher to run terastitcher on a remote machine which needs to copy data from Google Cloud."""
+
     @dask.delayed
     def stitch(self):
         with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
             # Copy data files locally.
-            dirname_raw_tiff = io.join(workdir, 'raw_tiff')
-            dirname_stitched_solve = io.join(workdir, 'stitched_solve')
-            dirname_stitched_tiff = io.join(workdir, 'stitched_tiff')
+            dirname_raw_tiff = io.join(workdir, "raw_tiff")
+            dirname_stitched_solve = io.join(workdir, "stitched_solve")
+            dirname_stitched_tiff = io.join(workdir, "stitched_tiff")
 
             io.makedirs(dirname_raw_tiff)
-            command.execute(['gsutil', '-mq', 'cp', '-r', self.tiff_directory + '/*', dirname_raw_tiff])
+            command.execute(
+                [
+                    "gsutil",
+                    "-mq",
+                    "cp",
+                    "-r",
+                    self.tiff_directory + "/*",
+                    dirname_raw_tiff,
+                ]
+            )
 
-            return self.stitch_common(dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff)
+            return self.stitch_common(
+                dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff
+            )
 
 
 def tiff_round(dirname, chunks, dtype):
@@ -332,10 +420,13 @@ def tiff_round(dirname, chunks, dtype):
     res_dir, shape_zyx = parse_res_dir(dirname)
     res_dir = io.join(dirname, res_dir)
 
-    channels = [c for c in sorted(io.listdir(res_dir)) if c != 'cmap.bin']
-    expected = [f'CH_{c}' for c in range(len(channels))]
+    channels = [c for c in sorted(io.listdir(res_dir)) if c != "cmap.bin"]
+    expected = [f"CH_{c}" for c in range(len(channels))]
     if channels != expected:
-        raise RuntimeError('Unexpected set of channel directories found in %s: %s' % (res_dir, channels))
+        raise RuntimeError(
+            "Unexpected set of channel directories found in %s: %s"
+            % (res_dir, channels)
+        )
 
     remainders = shape_zyx % chunks
 
@@ -343,44 +434,58 @@ def tiff_round(dirname, chunks, dtype):
     for chn_name in channels:
         ch_dir = io.join(res_dir, chn_name)
         curr_shape = list(chunks)
-        y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != 'mdata.bin']
-        y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
+        y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != "mdata.bin"]
+        y_dirs = list(
+            reversed(terastitcher_order(y_dirs))
+        )  # Not sure why we need to reverse
         y_arrays = []
         for y_index, y_dir in enumerate(y_dirs):
             is_y_last = y_index == len(y_dirs) - 1
-            curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else chunks[1]
+            curr_shape[1] = (
+                remainders[1] if (is_y_last and remainders[1]) else chunks[1]
+            )
             x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
             x_dirs = terastitcher_order(x_dirs)
             x_arrays = []
             for x_index, x_dir in enumerate(x_dirs):
-                is_x_last = (x_index == len(x_dirs) - 1)
-                curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else chunks[2]
+                is_x_last = x_index == len(x_dirs) - 1
+                curr_shape[2] = (
+                    remainders[2] if (is_x_last and remainders[2]) else chunks[2]
+                )
                 z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):
-                    is_z_last = (z_index == len(z_files) - 1)
-                    curr_shape[0] = remainders[0] if (is_z_last and remainders[0]) else chunks[0]
-                    logger.debug('Expecting shape=%s from filename=%s', curr_shape, filename)
+                    is_z_last = z_index == len(z_files) - 1
+                    curr_shape[0] = (
+                        remainders[0] if (is_z_last and remainders[0]) else chunks[0]
+                    )
+                    logger.debug(
+                        "Expecting shape=%s from filename=%s", curr_shape, filename
+                    )
                     delayed_image = dask.delayed(io_lib.read_tiff)(filename)
-                    z_arrays.append(da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape))
+                    z_arrays.append(
+                        da.from_delayed(delayed_image, dtype=dtype, shape=curr_shape)
+                    )
                 x_arrays.append(da.concatenate(z_arrays, axis=0))
             y_arrays.append(da.concatenate(x_arrays, axis=2))
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
 
-    full_chunks = (1, ) + chunks
+    full_chunks = (1,) + chunks
     return da.stack(ch_arrays).rechunk(full_chunks, balance=True)
 
 
 def parse_res_dir(dirname):
-    res_dirs = [f for f in io.listdir(dirname) if f.startswith('RES(')]
+    res_dirs = [f for f in io.listdir(dirname) if f.startswith("RES(")]
     if len(res_dirs) != 1:
-        raise ValueError('Expect exactly 1 resolution directory in %s, got: %s' % (dirname, res_dirs))
+        raise ValueError(
+            "Expect exactly 1 resolution directory in %s, got: %s" % (dirname, res_dirs)
+        )
     res_dir = res_dirs[0]
     match = RES_RE.search(res_dir)
     if not match:
-        raise ValueError('Could not parse resolution directory: %s' % res_dir)
-    return res_dir, np.array(match.group('z', 'y', 'x'), dtype=np.int64)
+        raise ValueError("Could not parse resolution directory: %s" % res_dir)
+    return res_dir, np.array(match.group("z", "y", "x"), dtype=np.int64)
 
 
 def terastitcher_order(dir_list):
@@ -394,19 +499,19 @@ def terastitcher_order(dir_list):
         basenames = [os.path.splitext(b)[0] for b in basenames]
 
         def tera_str2int(val):
-            index = val.find('-')
+            index = val.find("-")
             if index >= 0:
                 val = val[index:]
             return int(val)
 
-        basenames = [b.split('_') for b in basenames]
+        basenames = [b.split("_") for b in basenames]
         basenames = [[tera_str2int(p) for p in b] for b in basenames]
 
         basenames = sorted(enumerate(basenames), key=lambda x: x[1])
 
         result = [dir_list[b[0]] for b in basenames]
-    except:
-        logger.error('Could not correctly order dir_list: %s\n', '\n'.join(dir_list))
+    except ValueError:
+        logger.error("Could not correctly order dir_list: %s\n", "\n".join(dir_list))
         raise
     return result
 
@@ -415,7 +520,9 @@ def dir_context(basedir, cleanup=True):
     """Creates a temporary directory.  Used for remote workers, which keep temp copies of data during work."""
     io.makedirs(basedir, exist_ok=True)
     if cleanup:
-        return tempfile.TemporaryDirectory(dir=basedir)  # Yields a directory that will be deleted on leaving context.
+        return tempfile.TemporaryDirectory(
+            dir=basedir
+        )  # Yields a directory that will be deleted on leaving context.
     dtemp = tempfile.mkdtemp(dir=basedir)  # Creates directory.
     return contextlib.nullcontext(dtemp)  # Yields the passed-in argument - no cleanup.
 
@@ -423,7 +530,7 @@ def dir_context(basedir, cleanup=True):
 def write_xml(dirname, basename, data):
     """Helper method to write xml for the given round in a specific directory."""
     io.makedirs(dirname, exist_ok=True)
-    fname = io.join(dirname, basename + '.xml')
-    with io.fopen(fname, 'w') as fout:
+    fname = io.join(dirname, basename + ".xml")
+    with io.fopen(fname, "w") as fout:
         fout.write(data)
     return fname

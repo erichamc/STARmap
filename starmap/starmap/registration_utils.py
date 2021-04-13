@@ -9,19 +9,21 @@ def smooth_shifts(shifts, chunks, smooth_factor):
     if smooth_factor is None:
         shifts_smooth = shifts.copy()
     else:
-        shifts_smooth_da = shifts.chunk(chunks).data.map_blocks(spline_smooth,
-                                                                dtype=shifts.dtype,
-                                                                smooth_factor=smooth_factor)
-        shifts_smooth = xr.DataArray(shifts_smooth_da,
-                                     dims=shifts.dims,
-                                     coords=shifts.coords,
-                                     attrs=shifts.attrs,
-                                     name=shifts.name)
+        shifts_smooth_da = shifts.chunk(chunks).data.map_blocks(
+            spline_smooth, dtype=shifts.dtype, smooth_factor=smooth_factor
+        )
+        shifts_smooth = xr.DataArray(
+            shifts_smooth_da,
+            dims=shifts.dims,
+            coords=shifts.coords,
+            attrs=shifts.attrs,
+            name=shifts.name,
+        )
 
     # "None" cannot be serialized within xarray, as it respects the netcdf format.
-    shifts_smooth.attrs['smooth'] = smooth_factor if smooth_factor is not None else -1
+    shifts_smooth.attrs["smooth"] = smooth_factor if smooth_factor is not None else -1
     if shifts_smooth.name:
-        shifts_smooth.name += '_smooth'
+        shifts_smooth.name += "_smooth"
     return shifts_smooth
 
 
@@ -58,10 +60,10 @@ def combine_shifts(shifts_stain, shifts_comb, shifts_comb_base):
         Shifts for the stains, for the initial round of the combinatorial rounds.  All channels should be populated.
     """
     # Dask does not allow in-place update, so need to break out comb/non-comb channels, and then concat.
-    comb_channels = shifts_comb['channel']
+    comb_channels = shifts_comb["channel"]
     shifts_comb_channels = shifts_comb + shifts_comb_base.sel(channel=comb_channels)
     shifts_stain_channels = shifts_stain.drop_sel(channel=comb_channels)
 
     # Need to re-sort by channel, as concat does not sort.
-    shifts = xr.concat([shifts_comb_channels, shifts_stain_channels], 'channel')
-    return shifts.loc[{'channel': sorted(shifts.coords['channel'].values)}]
+    shifts = xr.concat([shifts_comb_channels, shifts_stain_channels], "channel")
+    return shifts.loc[{"channel": sorted(shifts.coords["channel"].values)}]

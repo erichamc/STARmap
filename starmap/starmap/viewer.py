@@ -4,13 +4,13 @@ import json
 import math
 
 import dask.array as da
-import numpy as np
 import neuroglancer as ng
+import numpy as np
 
 from starmap import io
 
 # Default colors for the first 6 channels of an image.
-COLORS = ['red', 'green', 'blue', 'yellow', 'cyan', 'magenta']
+COLORS = ["red", "green", "blue", "yellow", "cyan", "magenta"]
 
 
 class ViewerError(Exception):
@@ -21,8 +21,8 @@ def layout(path, name_prefix, rounds):
     rounds = list(rounds)
     paths = []
     for rnd in rounds:
-        name = f'{name_prefix}-R{rnd}'
-        path_rnd = io.join(path, 'cv', f'R{rnd}')
+        name = f"{name_prefix}-R{rnd}"
+        path_rnd = io.join(path, "cv", f"R{rnd}")
         paths.append((name, path_rnd))
     return paths
 
@@ -42,45 +42,54 @@ def viewer_state(data_paths, annotations=None):
     resolution_xyz = None
 
     state = ng.ViewerState()
-    state.layout = ng.column_layout([ng.row_layout(children=[]) for _ in range(num_rows)])
+    state.layout = ng.column_layout(
+        [ng.row_layout(children=[]) for _ in range(num_rows)]
+    )
 
     for idx, (name, path) in enumerate(data_paths):
-        path_cv = 'precomputed://' + io.join(path, 'cv')
-        path_viz = io.join(path, 'viz')
-        path_stats = io.join(path, 'stats')
+        path_cv = "precomputed://" + io.join(path, "cv")
+        path_viz = io.join(path, "viz")
+        path_stats = io.join(path, "stats")
 
-        with io.fopen(f'{path_viz}/info', 'r') as info_file:
+        with io.fopen(f"{path_viz}/info", "r") as info_file:
             info = json.load(info_file)
-        resolution_xyz = info['scales'][0]['resolution']
-        layer_type = info['type']
-        channel_names = info['metadata']['channel_names']
+        resolution_xyz = info["scales"][0]["resolution"]
+        layer_type = info["type"]
+        channel_names = info["metadata"]["channel_names"]
 
-        if layer_type == 'image':
+        if layer_type == "image":
             shader = round_details(path_stats, channel_names)
             state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
-        elif layer_type == 'segmentation':
+        elif layer_type == "segmentation":
             state.layers[name] = ng.SegmentationLayer(source=path_cv)
         else:
-            raise ValueError('Unknown layer type: %s' % layer_type)
+            raise ValueError("Unknown layer type: %s" % layer_type)
 
         row = idx // num_cols
         layers = [name]
         if annotations:
             layers.extend(annotations.keys())
-        state.layout.children[row].children.append(ng.LayerGroupViewer(layers=layers, layout='xy'))
+        state.layout.children[row].children.append(
+            ng.LayerGroupViewer(layers=layers, layout="xy")
+        )
 
     if annotations:
         # Note that annotation coordinates come in z, y, x order; but neuroglancer shows x, y, z
-        dimensions = ng.CoordinateSpace(names=['x', 'y', 'z'], units='nm', scales=resolution_xyz)
+        dimensions = ng.CoordinateSpace(
+            names=["x", "y", "z"], units="nm", scales=resolution_xyz
+        )
         for name, annotation_layer in annotations.items():
-            color = annotation_layer['color']
-            points = annotation_layer['points']
+            color = annotation_layer["color"]
+            points = annotation_layer["points"]
             annotation_list = [
-                ng.PointAnnotation(id=label, point=point_zyx[::-1]) for label, point_zyx in points.items()
+                ng.PointAnnotation(id=label, point=point_zyx[::-1])
+                for label, point_zyx in points.items()
             ]
-            state.layers[name] = ng.LocalAnnotationLayer(dimensions=dimensions,
-                                                         annotations=annotation_list,
-                                                         annotation_color=color)
+            state.layers[name] = ng.LocalAnnotationLayer(
+                dimensions=dimensions,
+                annotations=annotation_list,
+                annotation_color=color,
+            )
 
     return state
 
@@ -92,22 +101,24 @@ def round_details(path_stats, channel_names):
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
 
-    bins_fname = io.join(path_stats, 'bins.zarr')
+    bins_fname = io.join(path_stats, "bins.zarr")
     try:
-        bins = da.from_zarr(bins_fname).compute(scheduler='synchronous')
+        bins = da.from_zarr(bins_fname).compute(scheduler="synchronous")
     except FileNotFoundError as err:
-        raise FileNotFoundError('Cannot open: %s' % bins_fname) from err
+        raise FileNotFoundError("Cannot open: %s" % bins_fname) from err
 
-    hist_fname = io.join(path_stats, 'hist.zarr')
+    hist_fname = io.join(path_stats, "hist.zarr")
     try:
-        hist = da.from_zarr(hist_fname).compute(scheduler='synchronous')
+        hist = da.from_zarr(hist_fname).compute(scheduler="synchronous")
     except FileNotFoundError as err:
-        raise FileNotFoundError('Cannot open: %s' % hist_fname) from err
+        raise FileNotFoundError("Cannot open: %s" % hist_fname) from err
 
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
 
     def get_quantile(quantile):
-        bin_q = np.apply_along_axis(lambda x: np.searchsorted(x, quantile), axis=0, arr=cumsum)
+        bin_q = np.apply_along_axis(
+            lambda x: np.searchsorted(x, quantile), axis=0, arr=cumsum
+        )
         return bins[bin_q]
 
     range_min = get_quantile(0.9)
@@ -130,25 +141,29 @@ def create_shader(ranges, windows, names):
     assert len(ranges) == len(names)
 
     controls = []
-    calculations = ['vec3 value = vec3(0., 0., 0.);']
+    calculations = ["vec3 value = vec3(0., 0., 0.);"]
 
     # Only display as many channels as there are colors
     num_channels = min(len(COLORS), len(ranges))
     for chan in range(num_channels):
         name = names[chan]
-        if name is None or name == 'null' or name.startswith('empty'):
+        if name is None or name == "null" or name.startswith("empty"):
             continue
         rng = list(ranges[chan])
         window = list(windows[chan])
-        controls.extend([
-            f'#uicontrol bool onoff_{name} checkbox(default=true)',
-            f'#uicontrol vec3 color_{name} color(default="{COLORS[chan]}")',
-            f'#uicontrol invlerp norm_{name}(range={rng}, window={window}, channel={chan})',
-        ])
-        calculations.append(f'value += float(onoff_{name}) * color_{name} * norm_{name}();')
+        controls.extend(
+            [
+                f"#uicontrol bool onoff_{name} checkbox(default=true)",
+                f'#uicontrol vec3 color_{name} color(default="{COLORS[chan]}")',
+                f"#uicontrol invlerp norm_{name}(range={rng}, window={window}, channel={chan})",
+            ]
+        )
+        calculations.append(
+            f"value += float(onoff_{name}) * color_{name} * norm_{name}();"
+        )
 
-    controls = '\n'.join(controls)
-    calculations = '\n  '.join(calculations)
+    controls = "\n".join(controls)
+    calculations = "\n  ".join(calculations)
 
     shader = f"""
 {controls}

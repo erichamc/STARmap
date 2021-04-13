@@ -3,8 +3,8 @@
 import dask.array as da
 import numpy as np
 import pytest
-from skimage import draw
 import xarray as xr
+from skimage import draw
 
 from starmap import detection
 
@@ -21,7 +21,12 @@ def detection_arr(with_hole):
     img += np.random.normal(0, noise_sigma, size=img_size)
 
     arr = da.from_array(img, chunks=8)
-    return xr.DataArray(arr, coords=[(dim, range(dim_size)) for dim, dim_size in zip(['z', 'y', 'x'], img_size)])
+    return xr.DataArray(
+        arr,
+        coords=[
+            (dim, range(dim_size)) for dim, dim_size in zip(["z", "y", "x"], img_size)
+        ],
+    )
 
 
 DETECT_TESTDATA = [
@@ -33,15 +38,17 @@ DETECT_TESTDATA = [
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize('with_hole, fill_volume, expected_nonzero', DETECT_TESTDATA)
+@pytest.mark.parametrize("with_hole, fill_volume, expected_nonzero", DETECT_TESTDATA)
 def test_detect(with_hole, fill_volume, expected_nonzero, random):
     """Verify the basic sigma-clipping algorithm w/hysteresis runs end-to-end."""
     arr = detection_arr(with_hole)
-    result = detection.detect(arr,
-                              filter_size=1,
-                              gaussian_sigma=None,
-                              clip_sigma=(2, 2),
-                              hysteresis_sigma=(2, 4),
-                              fill_volume=fill_volume,
-                              depth=8)
+    result = detection.detect(
+        arr,
+        filter_size=1,
+        gaussian_sigma=None,
+        clip_sigma=(2, 2),
+        hysteresis_sigma=(2, 4),
+        fill_volume=fill_volume,
+        depth=8,
+    )
     assert np.count_nonzero(result) == expected_nonzero

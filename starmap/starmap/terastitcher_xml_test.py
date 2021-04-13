@@ -1,13 +1,13 @@
 """Tests for the terastitcher_xml.py module."""
 import os
 from pathlib import Path
-import pytest
 
 import numpy as np
+import pytest
 
 from starmap import terastitcher_xml
 
-TEST_DATA_DIR = Path(__file__).resolve().parent / 'testdata'
+TEST_DATA_DIR = Path(__file__).resolve().parent / "testdata"
 
 
 @pytest.mark.smoke
@@ -25,26 +25,28 @@ def test_extract_coords():
 @pytest.mark.smoke
 def test_extract_layout():
     """Basic test that extract layout correctly re-arranges the layout on an example xml file."""
-    data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
+    data = open(os.path.join(TEST_DATA_DIR, "terastitcher_3x4.xml")).read()
     actual = terastitcher_xml.extract_layout(data)
-    expected = np.array([
-        [11, 6, 5, 0],
-        [10, 7, 4, 1],
-        [9, 8, 3, 2],
-    ])
+    expected = np.array(
+        [
+            [11, 6, 5, 0],
+            [10, 7, 4, 1],
+            [9, 8, 3, 2],
+        ]
+    )
     assert (actual == expected).all()
 
 
 @pytest.mark.smoke
 def test_extract_spacing():
-    data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
+    data = open(os.path.join(TEST_DATA_DIR, "terastitcher_3x4.xml")).read()
     origin, displacement = terastitcher_xml.extract_spacing(data)
-    assert origin == (0., 0., 0.)
-    assert displacement == (0., -555.9, 555.9)
+    assert origin == (0.0, 0.0, 0.0)
+    assert displacement == (0.0, -555.9, 555.9)
 
 
 @pytest.mark.smoke
 def test_extract_resolution():
-    data = open(os.path.join(TEST_DATA_DIR, 'terastitcher_3x4.xml')).read()
+    data = open(os.path.join(TEST_DATA_DIR, "terastitcher_3x4.xml")).read()
     resolution = terastitcher_xml.extract_resolution(data)
     assert resolution == (1160, 1210, 1210)

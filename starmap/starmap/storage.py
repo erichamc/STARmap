@@ -13,18 +13,16 @@ import os
 
 import cloudvolume
 import cloudvolume.dask
-from cloudvolume.lib import Vec
 import dask
 import dask.array as da
 import dask.dataframe as dd
-from igneous import task_creation
 import numpy as np
 import pandas as pd
 import xarray as xr
+from cloudvolume.lib import Vec
+from igneous import task_creation
 
-from starmap import io
-from starmap import io_lib
-from starmap import aws_queue
+from starmap import aws_queue, io, io_lib
 
 logger = logging.getLogger(__name__)
 
@@ -47,16 +45,24 @@ def stitch_limits(paths):
 
 def write_imagej_tiff(data, path, **kwargs):
     """Write tiff file in imagej format."""
-    if data.dtype not in (np.int32, np.uint32, np.int64, np.uint64):  # imagej does not handle this types
-        kwargs['imagej'] = True
-        kwargs['metadata'] = {'mode': 'composite'}
-        data = data.transpose('round', 'z', 'channel', 'y', 'x')
-        if hasattr(data, 'attrs') and 'resolution' in data.attrs:
-            resolution = data.attrs['resolution']
-            kwargs['resolution'] = (1000 / resolution[2], 1000 / resolution[1])  # x,y resolution
-            kwargs['metadata']['unit'] = 'um'
+    if data.dtype not in (
+        np.int32,
+        np.uint32,
+        np.int64,
+        np.uint64,
+    ):  # imagej does not handle this types
+        kwargs["imagej"] = True
+        kwargs["metadata"] = {"mode": "composite"}
+        data = data.transpose("round", "z", "channel", "y", "x")
+        if hasattr(data, "attrs") and "resolution" in data.attrs:
+            resolution = data.attrs["resolution"]
+            kwargs["resolution"] = (
+                1000 / resolution[2],
+                1000 / resolution[1],
+            )  # x,y resolution
+            kwargs["metadata"]["unit"] = "um"
             if len(data.z) != 1:
-                kwargs['metadata']['spacing'] = resolution[0] / 1000
+                kwargs["metadata"]["spacing"] = resolution[0] / 1000
     return dask.delayed(io_lib.write_tiff)(path, data, **kwargs)
 
 
@@ -64,18 +70,18 @@ def read_rounds(paths, slices=None, chunks=None):
     data = [read_array(p, slices) for p in paths]
     if chunks is not None:
         data = [d.chunk(chunks) for d in data]
-    return xr.concat(data, dim='round')
+    return xr.concat(data, dim="round")
 
 
 def write_array(obj, path, overwrite=False):
-    mode = 'w' if overwrite else None
+    mode = "w" if overwrite else None
 
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            obj.coords[name] = obj.coords[name].compute(scheduler='synchronous')
+            obj.coords[name] = obj.coords[name].compute(scheduler="synchronous")
             obj.coords[name].encoding = {}  # ** See below
 
     path_orig = path
@@ -92,7 +98,9 @@ def write_array(obj, path, overwrite=False):
     try:
         return obj.to_dataset().to_zarr(path, mode=mode, compute=False)
     except ValueError as err:
-        raise ValueError('Failed attempt to write data array to zarr at path: "%s"' % path_orig) from err
+        raise ValueError(
+            'Failed attempt to write data array to zarr at path: "%s"' % path_orig
+        ) from err
 
 
 def read_array(path, slices=None):
@@ -103,10 +111,15 @@ def read_array(path, slices=None):
     try:
         obj = xr.open_zarr(path)
     except ValueError as err:
-        raise ValueError('Failed attempt to read data array from zarr at path: "%s"' % path_orig) from err
+        raise ValueError(
+            'Failed attempt to read data array from zarr at path: "%s"' % path_orig
+        ) from err
 
     var_names = list(obj.keys())
-    assert len(var_names) == 1, 'Found more than 1 data array: %s at "%s"' % (var_names, path_orig)
+    assert len(var_names) == 1, 'Found more than 1 data array: %s at "%s"' % (
+        var_names,
+        path_orig,
+    )
 
     obj = obj[var_names[0]]
 
@@ -116,12 +129,21 @@ def read_array(path, slices=None):
 
         if isinstance(coord.data, da.Array):
             # Do a small calculation on coordinates (which we know are small) to make downstream code happy.
-            logger.info('Computing data array coordinate: %s', coord_name)
-            obj.coords[coord_name] = obj.coords[coord_name].compute(scheduler='synchronous')
+            logger.info("Computing data array coordinate: %s", coord_name)
+            obj.coords[coord_name] = obj.coords[coord_name].compute(
+                scheduler="synchronous"
+            )
 
         # https://github.com/pydata/xarray/issues/3476
-        if coord.dtype == object and coord_name in {'encoding', 'fluorophore', 'display', 'kind'}:
-            logger.info('Changing type of coordinate from object to string: %s', coord_name)
+        if coord.dtype == object and coord_name in {
+            "encoding",
+            "fluorophore",
+            "display",
+            "kind",
+        }:
+            logger.info(
+                "Changing type of coordinate from object to string: %s", coord_name
+            )
             obj.coords[coord_name] = obj.coords[coord_name].astype(str)
 
     if slices:
@@ -130,7 +152,7 @@ def read_array(path, slices=None):
 
 
 def write_df(df, path, **kwargs):
-    return df.to_parquet(path, engine='pyarrow', compute=False, **kwargs)
+    return df.to_parquet(path, engine="pyarrow", compute=False, **kwargs)
 
 
 def read_df(path):
@@ -139,28 +161,30 @@ def read_df(path):
 
 def pd_to_bytes(obj):
     import io as _io
+
     buffer = _io.BytesIO()
-    obj.to_pickle(buffer, compression='gzip')
+    obj.to_pickle(buffer, compression="gzip")
     return buffer.getvalue()
 
 
 def bytes_to_pd(value):
     import io as _io
-    return pd.read_pickle(_io.BytesIO(value), compression='gzip')
+
+    return pd.read_pickle(_io.BytesIO(value), compression="gzip")
 
 
 def write_cloud_volume(arr, path, layer_type, overwrite=False):
-    assert len(arr['round']) == 1, 'Only single-round data arrays can be cloud volumes'
-    arr = arr.squeeze('round')
+    assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
+    arr = arr.squeeze("round")
 
-    if layer_type == 'segmentation':  # No bool or int64 segmentation layers
+    if layer_type == "segmentation":  # No bool or int64 segmentation layers
         # astype removes attributes!
         # https://github.com/pydata/xarray/pull/2070
         if arr.dtype == np.int64:
-            logger.warning('Changing cloudvolume from int64 to uint64')
+            logger.warning("Changing cloudvolume from int64 to uint64")
             arr = arr.astype(np.uint64, keep_attrs=True)
         elif arr.dtype == np.bool:
-            logger.warning('Changing cloudvolume from bool to uint8')
+            logger.warning("Changing cloudvolume from bool to uint8")
             arr = arr.astype(np.uint8)
 
     if overwrite and io.exists(path):
@@ -168,57 +192,63 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
 
     tasks = []
 
-    if layer_type == 'image':
-        path_stats = io.join(path, 'stats')
+    if layer_type == "image":
+        path_stats = io.join(path, "stats")
         tasks.extend(write_stats(arr, path_stats))
 
-    path_cv = io.join(path, 'viz')
-    path_cv_downsample = io.join(path, 'cv')
+    path_cv = io.join(path, "viz")
+    path_cv_downsample = io.join(path, "cv")
     io.makedirs(path_cv)
     io.makedirs(path_cv_downsample)
 
-    arr = arr.chunk({'channel': -1, 'z': 64, 'y': 512, 'x': 512})
+    arr = arr.chunk({"channel": -1, "z": 64, "y": 512, "x": 512})
 
     if io.is_local(path_cv):
-        path_cv = 'file://' + path_cv
-        path_cv_downsample = 'file://' + path_cv_downsample
+        path_cv = "file://" + path_cv
+        path_cv_downsample = "file://" + path_cv_downsample
 
     task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
     tasks.append(task_write)
 
-    if 'SQS_QUEUE' in os.environ:
+    if "SQS_QUEUE" in os.environ:
         downsample_fn = downsample_cloud_volume
     else:
         downsample_fn = downsample_cloud_volume_locally
-    task_downsample = dask.delayed(downsample_fn)(path_cv, path_cv_downsample, dep_task=task_write)
+    task_downsample = dask.delayed(downsample_fn)(
+        path_cv, path_cv_downsample, dep_task=task_write
+    )
     tasks.append(task_downsample)
     return tasks
 
 
 def write_stats(arr, path):
     if arr.dtype not in [np.uint16, np.int16]:
-        raise ValueError('Not implemented for dtype %s' % arr.dtype)
+        raise ValueError("Not implemented for dtype %s" % arr.dtype)
     bins = list(range(65536 + 1))  # +1 for upper edge of bin
-    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr]).rechunk(-1)
-    task_hist = to_zarr(hist, io.join(path, 'hist.zarr'), compute=False)
-    task_bins = to_zarr(da.asarray(bins), io.join(path, 'bins.zarr'), compute=False)
+    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr]).rechunk(
+        -1
+    )
+    task_hist = to_zarr(hist, io.join(path, "hist.zarr"), compute=False)
+    task_bins = to_zarr(da.asarray(bins), io.join(path, "bins.zarr"), compute=False)
     return [task_hist, task_bins]
 
 
 # compress=None means default compression of (gzip)
 def _write_cloud_volume_round(arr, path, layer_type, compress=None):
-    assert arr.dims == ('channel', 'z', 'y', 'x')
+    assert arr.dims == ("channel", "z", "y", "x")
 
-    resolution = arr.attrs['resolution']
-    processing = arr.attrs.get('processing', ['_write_cloud_volume_round'])
+    resolution = arr.attrs["resolution"]
+    processing = arr.attrs.get("processing", ["_write_cloud_volume_round"])
 
-    return to_cloudvolume(arr.T,
-                          path,
-                          resolution=np.flip(resolution),
-                          layer_type=layer_type,
-                          compute=False,
-                          processing=processing,
-                          compress=compress)
+    return to_cloudvolume(
+        arr.T,
+        path,
+        resolution=np.flip(resolution),
+        layer_type=layer_type,
+        compute=False,
+        processing=processing,
+        compress=compress,
+    )
 
 
 def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
@@ -232,7 +262,9 @@ def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argum
     tqueue.insert(tq_tasks)
 
 
-def downsample_cloud_volume_locally(src, dst, **kwargs):  # pylint: disable=unused-argument
+def downsample_cloud_volume_locally(
+    src, dst, **kwargs
+):  # pylint: disable=unused-argument
     """Run cloud-volume downsampling."""
     tasks = create_igneous_tasks(src, dst, compress=False)
     for task in tasks:
@@ -241,34 +273,44 @@ def downsample_cloud_volume_locally(src, dst, **kwargs):  # pylint: disable=unus
 
 def create_igneous_tasks(src, dst, compress=True):
     # log2(2048/128)=4 xy downsamples
-    return task_creation.create_transfer_tasks(src,
-                                               dst,
-                                               chunk_size=(128, 128, 16),
-                                               shape=Vec(2048, 2048, 64),
-                                               compress=compress)
+    return task_creation.create_transfer_tasks(
+        src,
+        dst,
+        chunk_size=(128, 128, 16),
+        shape=Vec(2048, 2048, 64),
+        compress=compress,
+    )
 
 
-def to_cloudvolume(arr,
-                   cloudpath,
-                   resolution=(1, 1, 1),
-                   voxel_offset=(0, 0, 0),
-                   layer_type=None,
-                   encoding='raw',
-                   compute=True,
-                   return_stored=False,
-                   processing=None,
-                   **kwargs):
-    if not da.core._check_regular_chunks(arr.chunks):  # pylint: disable=protected-access
-        raise ValueError('Attempt to save array to cloudvolume with irregular '
-                         'chunking, please call `arr.rechunk(...)` first.')
+def to_cloudvolume(
+    arr,
+    cloudpath,
+    resolution=(1, 1, 1),
+    voxel_offset=(0, 0, 0),
+    layer_type=None,
+    encoding="raw",
+    compute=True,
+    return_stored=False,
+    processing=None,
+    **kwargs,
+):
+    if not da.core._check_regular_chunks(
+        arr.chunks
+    ):  # pylint: disable=protected-access
+        raise ValueError(
+            "Attempt to save array to cloudvolume with irregular "
+            "chunking, please call `arr.rechunk(...)` first."
+        )
 
     if not layer_type:
         if arr.dtype in (np.bool, np.uint32, np.uint64, np.uint16):
-            layer_type = 'segmentation'
-        elif np.issubdtype(arr.dtype, np.integer) or np.issubdtype(arr.dtype, np.floating):
-            layer_type = 'image'
+            layer_type = "segmentation"
+        elif np.issubdtype(arr.dtype, np.integer) or np.issubdtype(
+            arr.dtype, np.floating
+        ):
+            layer_type = "image"
         else:
-            raise ValueError('Unsupported layer_type for CloudVolume: %s' % layer_type)
+            raise ValueError("Unsupported layer_type for CloudVolume: %s" % layer_type)
 
     chunk_size = tuple(c[0] for c in arr.chunks)
 
@@ -278,22 +320,28 @@ def to_cloudvolume(arr,
         num_channels = arr.shape[-1]
         chunk_size = chunk_size[:3]
     else:
-        raise ValueError('CloudVolume only supports 3 or 4 dimensions.  Array has %d.' % arr.ndim)
+        raise ValueError(
+            "CloudVolume only supports 3 or 4 dimensions.  Array has %d." % arr.ndim
+        )
 
-    channel_names = arr['display'].values.tolist()
+    channel_names = arr["display"].values.tolist()
     if len(channel_names) != num_channels:
-        raise StorageError('CloudVolume #channels (%d) does not match channel names: %s' %
-                           (num_channels, channel_names))
+        raise StorageError(
+            "CloudVolume #channels (%d) does not match channel names: %s"
+            % (num_channels, channel_names)
+        )
 
-    info = cloudvolume.CloudVolume.create_new_info(num_channels,
-                                                   layer_type,
-                                                   arr.dtype.name,
-                                                   encoding,
-                                                   resolution,
-                                                   voxel_offset,
-                                                   arr.shape[:3],
-                                                   chunk_size=chunk_size)
-    info['metadata'] = {'channel_names': channel_names}
+    info = cloudvolume.CloudVolume.create_new_info(
+        num_channels,
+        layer_type,
+        arr.dtype.name,
+        encoding,
+        resolution,
+        voxel_offset,
+        arr.shape[:3],
+        chunk_size=chunk_size,
+    )
+    info["metadata"] = {"channel_names": channel_names}
 
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
@@ -301,27 +349,31 @@ def to_cloudvolume(arr,
 
     if not processing:
         vol.provenance.processing.extend(processing)  # pylint: disable=no-member
-    vol.provenance.processing.append({'method': 'starmap.storage.to_cloudvolume'})  # pylint: disable=no-member
+    vol.provenance.processing.append(
+        {"method": "starmap.storage.to_cloudvolume"}
+    )  # pylint: disable=no-member
     vol.commit_provenance()  # pylint: disable=no-member
     return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
-def read_cloud_volume(path, subdir='viz', **kwargs):
+def read_cloud_volume(path, subdir="viz", **kwargs):
     cloudpath = io.join(path, subdir)
     if io.is_local(path):
-        cloudpath = 'file://' + cloudpath
+        cloudpath = "file://" + cloudpath
     return cloudvolume.CloudVolume(cloudpath, progress=False, **kwargs)
 
 
 # Modified version of main library function to avoid the delayed create.
 # https://github.com/dask/dask/blob/c7ee8f74fb47b61725d22c79410c3a514bf17414/dask/array/core.py
 
-unknown_chunk_message = ("\n\n"
-                         "A possible solution: "
-                         "https://docs.dask.org/en/latest/array-chunks.html#unknown-chunks\n"
-                         "Summary: to compute chunks sizes, use\n\n"
-                         "   x.compute_chunk_sizes()  # for Dask Array `x`\n"
-                         "   ddf.to_dask_array(lengths=True)  # for Dask DataFrame `ddf`")
+unknown_chunk_message = (
+    "\n\n"
+    "A possible solution: "
+    "https://docs.dask.org/en/latest/array-chunks.html#unknown-chunks\n"
+    "Summary: to compute chunks sizes, use\n\n"
+    "   x.compute_chunk_sizes()  # for Dask Array `x`\n"
+    "   ddf.to_dask_array(lengths=True)  # for Dask DataFrame `ddf`"
+)
 
 
 def to_zarr(
@@ -367,24 +419,34 @@ def to_zarr(
     import zarr
 
     if np.isnan(arr.shape).any():
-        raise ValueError("Saving a dask array with unknown chunk sizes is not "
-                         "currently supported by Zarr.%s" % unknown_chunk_message)
+        raise ValueError(
+            "Saving a dask array with unknown chunk sizes is not "
+            "currently supported by Zarr.%s" % unknown_chunk_message
+        )
 
     if isinstance(url, zarr.Array):
         z = url
-        if isinstance(z.store, (dict, zarr.DictStore)) and "distributed" in config.get("scheduler", ""):
-            raise RuntimeError("Cannot store into in memory Zarr Array using " "the Distributed Scheduler.")
+        if isinstance(
+            z.store, (dict, zarr.DictStore)
+        ) and "distributed" in dask.config.get("scheduler", ""):
+            raise RuntimeError(
+                "Cannot store into in memory Zarr Array using "
+                "the Distributed Scheduler."
+            )
         arr = arr.rechunk(z.chunks)
         return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
 
     if not da.core._check_regular_chunks(arr.chunks):
-        raise ValueError("Attempt to save array to zarr with irregular "
-                         "chunking, please call `arr.rechunk(...)` first.")
+        raise ValueError(
+            "Attempt to save array to zarr with irregular "
+            "chunking, please call `arr.rechunk(...)` first."
+        )
 
     storage_options = storage_options or {}
 
     if isinstance(url, str):
         from fsspec import get_mapper
+
         mapper = get_mapper(url, **storage_options)
     else:
         # assume the object passed is already a mapper

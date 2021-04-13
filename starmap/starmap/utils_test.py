@@ -1,10 +1,9 @@
 """Tests for utils.py module."""
-import pytest
-
 import dask.array as da
-from dask.array.utils import assert_eq
 import numpy as np
+import pytest
 import xarray as xr
+from dask.array.utils import assert_eq
 
 from starmap import utils
 
@@ -13,19 +12,23 @@ from starmap import utils
 def test_max_z():
     shape = (2, 3, 5, 7, 11)
     data = np.arange(np.prod(shape), dtype=np.uint16).reshape(shape)
-    arr = xr.DataArray(data,
-                       dims=['round', 'channel', 'z', 'y', 'x'],
-                       coords={'encoding': ('channel', ['a', 'b', 'c'])},
-                       attrs={'meaning': 42},
-                       name='testname')
+    arr = xr.DataArray(
+        data,
+        dims=["round", "channel", "z", "y", "x"],
+        coords={"encoding": ("channel", ["a", "b", "c"])},
+        attrs={"meaning": 42},
+        name="testname",
+    )
     actual = utils.max_z(arr)
 
     data_expected = np.max(data, 2).reshape((2, 3, 1, 7, 11))
-    expected = xr.DataArray(data_expected,
-                            dims=['round', 'channel', 'z', 'y', 'x'],
-                            coords={'encoding': ('channel', ['a', 'b', 'c'])},
-                            attrs={'meaning': 42},
-                            name='testname')
+    expected = xr.DataArray(
+        data_expected,
+        dims=["round", "channel", "z", "y", "x"],
+        coords={"encoding": ("channel", ["a", "b", "c"])},
+        attrs={"meaning": 42},
+        name="testname",
+    )
     xr.testing.assert_identical(actual, expected)
 
 
@@ -37,7 +40,9 @@ def test_map_overlap_wait():
     assert_eq(y, np.arange(10) + 5 + 2 + 2)
 
     x = da.arange(10, chunks=5)
-    y = utils.map_overlap_wait(lambda x: x + len(x), x, depth=np.int64(2), dtype=x.dtype)
+    y = utils.map_overlap_wait(
+        lambda x: x + len(x), x, depth=np.int64(2), dtype=x.dtype
+    )
     assert all([(type(s) is int) for s in y.shape])
     assert_eq(y, np.arange(10) + 5 + 2 + 2)
 
@@ -51,25 +56,18 @@ def test_map_overlap_wait():
     exp2 = utils.map_overlap_wait(
         lambda x: x + x.size,
         d,
-        depth={
-            0: 1,
-            1: 1
-        },
-        boundary={
-            0: "reflect",
-            1: "none"
-        },
+        depth={0: 1, 1: 1},
+        boundary={0: "reflect", 1: "none"},
         dtype=d.dtype,
     )
-    exp3 = utils.map_overlap_wait(lambda x: x + x.size, d, depth={1: 1}, boundary={1: "reflect"}, dtype=d.dtype)
+    exp3 = utils.map_overlap_wait(
+        lambda x: x + x.size, d, depth={1: 1}, boundary={1: "reflect"}, dtype=d.dtype
+    )
     exp4 = utils.map_overlap_wait(
         lambda x: x + x.size,
         d,
         depth={1: (1, 0)},
-        boundary={
-            0: "none",
-            1: "none"
-        },
+        boundary={0: "none", 1: "none"},
         dtype=d.dtype,
     )
     assert_eq(exp1, x + 16)
@@ -77,5 +75,7 @@ def test_map_overlap_wait():
     assert_eq(exp3, x + 8)
     assert_eq(
         exp4,
-        np.block([[x[0:2, 0:2] + 4, x[0:2, 2:4] + 6], [x[2:4, 0:2] + 4, x[2:4, 2:4] + 6]]),
+        np.block(
+            [[x[0:2, 0:2] + 4, x[0:2, 2:4] + 6], [x[2:4, 0:2] + 4, x[2:4, 2:4] + 6]]
+        ),
     )

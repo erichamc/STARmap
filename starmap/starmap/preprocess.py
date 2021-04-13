@@ -1,14 +1,12 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
 import logging
 
-from lmfit import models
 import numpy as np
-from scipy import stats
 import xarray as xr
+from lmfit import models
+from scipy import stats
 
-from starmap import deconvolution
-from starmap import random_utils
-from starmap import utils
+from starmap import deconvolution, random_utils, utils
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +15,15 @@ class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
 
 
-def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, tophat_selem, filter_sigma, bg_subtract):
+def preprocess(
+    data,
+    deconv_psf,
+    deconv_depth_psf_multiplier,
+    deconv_iters,
+    tophat_selem,
+    filter_sigma,
+    bg_subtract,
+):
     """Apply background filtering and run deconvolution on a dask.array.
 
     Parameters
@@ -45,25 +51,27 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.  To use the dask algorithm,
     # verify the dimensions are in the correct order.
-    assert data.dims == ('round', 'channel', 'z', 'y', 'x')
+    assert data.dims == ("round", "channel", "z", "y", "x")
 
     # Rechunk data so that each round-channel is processed independently.  The psf is also
     # chunked by channel, so that the map_overlap will broadcast it across all rounds.
-    data = data.chunk({'round': 1, 'channel': 1})
+    data = data.chunk({"round": 1, "channel": 1})
 
     if deconv_psf is not None:
-        assert deconv_psf.dims == ('channel', 'z', 'y', 'x')
-        if data.sizes['channel'] != deconv_psf.sizes['channel']:
-            raise ValueError('PSF wavelength size does not match data channel size\n%s\n%s' %
-                             (data.coords['channel'], deconv_psf.coords['channel']))
-        psf = deconv_psf.chunk({'channel': 1, 'z': -1, 'y': -1, 'x': -1})
+        assert deconv_psf.dims == ("channel", "z", "y", "x")
+        if data.sizes["channel"] != deconv_psf.sizes["channel"]:
+            raise ValueError(
+                "PSF wavelength size does not match data channel size\n%s\n%s"
+                % (data.coords["channel"], deconv_psf.coords["channel"])
+            )
+        psf = deconv_psf.chunk({"channel": 1, "z": -1, "y": -1, "x": -1})
 
         # The deconvolution is an iterative algorithm using a PSF, which means a pixel
         # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
         # empirically set this multiplier based on their data and PSF size.
-        depth_z = int(psf.sizes['z'] * deconv_depth_psf_multiplier)
-        depth_y = int(psf.sizes['y'] * deconv_depth_psf_multiplier)
-        depth_x = int(psf.sizes['x'] * deconv_depth_psf_multiplier)
+        depth_z = int(psf.sizes["z"] * deconv_depth_psf_multiplier)
+        depth_y = int(psf.sizes["y"] * deconv_depth_psf_multiplier)
+        depth_x = int(psf.sizes["x"] * deconv_depth_psf_multiplier)
     else:
         psf = None
         depth_z = 0
@@ -87,7 +95,7 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
             depth_x = max(depth_x, filter_sigma[2])
 
     depth = (0, 0, depth_z, depth_y, depth_x)
-    logger.info('preprocessing depth is set to %s', depth)
+    logger.info("preprocessing depth is set to %s", depth)
 
     data_da = data.data
 
@@ -97,22 +105,30 @@ def preprocess(data, deconv_psf, deconv_depth_psf_multiplier, deconv_iters, toph
     # takes up 12GB on GPU.
     desired_chunk = 256
 
-    data_da = data_da.rechunk({2: desired_chunk, 3: desired_chunk, 4: desired_chunk}, balance=True)
+    data_da = data_da.rechunk(
+        {2: desired_chunk, 3: desired_chunk, 4: desired_chunk}, balance=True
+    )
 
-    result = utils.map_overlap_multi(func=preprocess_chunk,
-                                     arr=data_da,
-                                     aux=psf.data if psf is not None else None,
-                                     depth=depth,
-                                     boundary='reflect',
-                                     dtype=data.dtype,
-                                     deconv_iters=deconv_iters,
-                                     tophat_selem=tophat_selem,
-                                     filter_sigma=filter_sigma,
-                                     bg_subtract=bg_subtract)
-    return xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
+    result = utils.map_overlap_multi(
+        func=preprocess_chunk,
+        arr=data_da,
+        aux=psf.data if psf is not None else None,
+        depth=depth,
+        boundary="reflect",
+        dtype=data.dtype,
+        deconv_iters=deconv_iters,
+        tophat_selem=tophat_selem,
+        filter_sigma=filter_sigma,
+        bg_subtract=bg_subtract,
+    )
+    return xr.DataArray(
+        result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs
+    )
 
 
-def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract, block_info=None):
+def preprocess_chunk(
+    chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract, block_info=None
+):
     """Apply background removal followed by deconvolution for a single chunk.
 
     See `preprocess` for parameter descriptions.
@@ -125,7 +141,7 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
         if not isinstance(bg_subtract, bool):
             chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
         elif bg_subtract:
-            seed = random_utils.info2seed(block_info, 'preprocess')
+            seed = random_utils.info2seed(block_info, "preprocess")
             bg_est = estimate_bg(chunk, seed)
             chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 
@@ -136,7 +152,9 @@ def preprocess_chunk(chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_su
         psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float64)
         chunk_cp = deconvolution.deconvolve(chunk_cp, psf_cp, deconv_iters)
 
-    chunk_cp = chunk_cp[None, None].astype(chunk.dtype)  # Add back in the round and channel dimensions.
+    chunk_cp = chunk_cp[None, None].astype(
+        chunk.dtype
+    )  # Add back in the round and channel dimensions.
     return cp.asnumpy(chunk_cp)
 
 
@@ -152,6 +170,7 @@ def signal_filter(chunk, tophat_selem, filter_sigma=None):
     """
     import cupy as cp
     from cupyimg.scipy import ndimage
+
     img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
     img = ndimage.grey_dilation(img, footprint=tophat_selem)
     if filter_sigma:
@@ -165,7 +184,7 @@ def estimate_bg(chunk, seed):
     random_state = np.random.RandomState(seed)  # pylint: disable=no-member
     sample = random_state.choice(chunk.flatten(), 10_000)  # 10k samples is enough stats
     median = np.median(sample)
-    mad = stats.median_abs_deviation(sample, scale='normal')
+    mad = stats.median_abs_deviation(sample, scale="normal")
 
     lower = int(median - 6 * mad)
     upper = int(median + 6 * mad)
@@ -178,32 +197,34 @@ def estimate_bg(chunk, seed):
     data_coords = hist[1][:-1]
 
     # TODO: Do a Poisson fit?
-    signal_model = models.GaussianModel(prefix='gaus_')
+    signal_model = models.GaussianModel(prefix="gaus_")
 
     # StepModel is a soft step function that turns on a linear model for the right-tail.
     # This is especially useful for non-dots (e.g. stains like RNA or DAPI)
-    bg_model = models.LinearModel(prefix='bg_') * models.StepModel(prefix='step_', form='logistic')
+    bg_model = models.LinearModel(prefix="bg_") * models.StepModel(
+        prefix="step_", form="logistic"
+    )
     model = signal_model + bg_model
 
     params = model.make_params()
 
     # Set reasonable Gaussian starting parameters.
-    params['gaus_amplitude'].set(value=10_000)
-    params['gaus_amplitude'].set(min=500)
-    params['gaus_center'].set(value=median)
-    params['gaus_sigma'].set(value=mad)
+    params["gaus_amplitude"].set(value=10_000)
+    params["gaus_amplitude"].set(min=500)
+    params["gaus_center"].set(value=median)
+    params["gaus_sigma"].set(value=mad)
 
     # Step function occurs at middle of Gaussian and does not change height.
-    params['step_center'].set(expr='gaus_center')
-    params['step_amplitude'].set(vary=False)
-    params['step_sigma'].set(min=0)  # Function is step-up.
+    params["step_center"].set(expr="gaus_center")
+    params["step_amplitude"].set(vary=False)
+    params["step_sigma"].set(min=0)  # Function is step-up.
 
     # Start background as non-existant
-    params['bg_intercept'].set(value=0)
-    params['bg_slope'].set(value=0)
+    params["bg_intercept"].set(value=0)
+    params["bg_slope"].set(value=0)
 
     result = model.fit(data_binned, params, x=data_coords)
-    center = result.params['gaus_center'].value
+    center = result.params["gaus_center"].value
 
     # TODO: handle bad fits better
     if result.redchi > 400:

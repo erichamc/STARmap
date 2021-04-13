@@ -6,12 +6,14 @@ import dask.dataframe as dd
 import numpy as np
 import trackpy as tp
 
-META = dd.utils.make_meta([
-    ('z', np.float32),
-    ('y', np.float32),
-    ('x', np.float32),
-    ('mass', np.float32),
-])
+META = dd.utils.make_meta(
+    [
+        ("z", np.float32),
+        ("y", np.float32),
+        ("x", np.float32),
+        ("mass", np.float32),
+    ]
+)
 
 
 def detect_features(image, diameter, minmass, separation, depth=None):
@@ -45,7 +47,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     if depth is not None:
         assert len(depth) == 3
         depth = (0, 0) + tuple(depth)
-        image = da.overlap.overlap(image, depth=depth, boundary='reflect')
+        image = da.overlap.overlap(image, depth=depth, boundary="reflect")
 
     chunk_spatial = np.array(image.chunksize[2:])
 
@@ -57,25 +59,25 @@ def detect_features(image, diameter, minmass, separation, depth=None):
         ddf_chunk = dd.from_delayed(ddf_chunk, meta=META)
 
         if depth is not None:
-            ddf_spatial = ddf_chunk[['z', 'y', 'x']]
+            ddf_spatial = ddf_chunk[["z", "y", "x"]]
             keep = (ddf_spatial >= depth) & (ddf_spatial < (chunk_spatial - depth))
             ddf_chunk = ddf_chunk[keep.all(axis=1)]
 
-        ddf_chunk['round_detected'] = np.int8(idx[0])
-        ddf_chunk['channel_detected'] = np.int8(idx[1])
-        ddf_chunk[['z_chunk', 'y_chunk', 'x_chunk']] = ddf_chunk[['z', 'y', 'x']]
+        ddf_chunk["round_detected"] = np.int8(idx[0])
+        ddf_chunk["channel_detected"] = np.int8(idx[1])
+        ddf_chunk[["z_chunk", "y_chunk", "x_chunk"]] = ddf_chunk[["z", "y", "x"]]
 
         offsets = np.multiply(idx[2:], chunk_spatial)
         if depth is not None:
             offsets -= depth
-        ddf_chunk[['z', 'y', 'x']] += offsets.astype(np.float32)
+        ddf_chunk[["z", "y", "x"]] += offsets.astype(np.float32)
 
         ddf_all[idx] = ddf_chunk
 
     # Merge together all detections from every round/channel for a given block
     ddf_merged = np.empty(image.numblocks[2:], dtype=object)
     for idx in np.ndindex(*ddf_merged.shape):
-        idx_all = (..., ) + idx
+        idx_all = (...,) + idx
         ddf_merged[idx] = dd.concat(ddf_all[idx_all].flatten().tolist())
 
     return ddf_merged
@@ -88,9 +90,9 @@ def detect_chunk(chunk, diameter, minmass, separation):
         diameter=diameter,
         minmass=minmass,
         separation=separation,
-        engine='numba',
+        engine="numba",
         characterize=False,  # Characterization is time-intensive (I think)
     )
     if frame.empty:
         return META
-    return frame.dropna().astype(META.dtypes).sort_values(['z', 'y', 'x'])
+    return frame.dropna().astype(META.dtypes).sort_values(["z", "y", "x"])

@@ -11,15 +11,24 @@ def max_z(arr):
     dims = arr.dims
     # Transpose is needed because expand_dims puts z into the first slot, changing the order of the
     # dimensions.
-    arr_max = arr.max('z', keep_attrs=True).expand_dims('z').transpose(*dims)
-    return arr_max.chunk({'channel': -1, 'x': 1024, 'y': 1024})
+    arr_max = arr.max("z", keep_attrs=True).expand_dims("z").transpose(*dims)
+    return arr_max.chunk({"channel": -1, "x": 1024, "y": 1024})
 
 
-def map_overlap_wait(func, *args, depth=None, boundary=None, trim=True, align_arrays=True, **kwargs):
+def map_overlap_wait(
+    func, *args, depth=None, boundary=None, trim=True, align_arrays=True, **kwargs
+):
     """Variation on map_overlap the completes all the overlap computations before applying func."""
 
-    from dask.array.overlap import (coerce_depth, coerce_boundary, unify_chunks, concat, map_blocks, overlap,
-                                    trim_internal)
+    from dask.array.overlap import (
+        coerce_boundary,
+        coerce_depth,
+        concat,
+        map_blocks,
+        overlap,
+        trim_internal,
+        unify_chunks,
+    )
 
     # Coerce depth and boundary arguments to lists of individual
     # specifications for each array argument
@@ -44,9 +53,11 @@ def map_overlap_wait(func, *args, depth=None, boundary=None, trim=True, align_ar
     for i, x in enumerate(args):
         for j in range(x.ndim):
             if isinstance(depth[i][j], tuple) and boundary[i][j] != "none":
-                raise NotImplementedError("Asymmetric overlap is currently only implemented "
-                                          "for boundary='none', however boundary for dimension "
-                                          "{} in array argument {} is {}".format(j, i, boundary[i][j]))
+                raise NotImplementedError(
+                    "Asymmetric overlap is currently only implemented "
+                    "for boundary='none', however boundary for dimension "
+                    "{} in array argument {} is {}".format(j, i, boundary[i][j])
+                )
 
     def assert_int_chunksize(xs):
         assert all(type(c) is int for x in xs for cc in x.chunks for c in cc)
@@ -54,7 +65,9 @@ def map_overlap_wait(func, *args, depth=None, boundary=None, trim=True, align_ar
     assert_int_chunksize(args)
     if not trim and "chunks" not in kwargs:
         kwargs["chunks"] = args[0].chunks
-    args_orig = [overlap(x, depth=d, boundary=b) for x, d, b in zip(args, depth, boundary)]
+    args_orig = [
+        overlap(x, depth=d, boundary=b) for x, d, b in zip(args, depth, boundary)
+    ]
     assert_int_chunksize(args_orig)
 
     args_wait = [dgm.wait_on(x) for x in args_orig]
@@ -78,9 +91,11 @@ def map_overlap_multi(func, arr, aux, depth, boundary=None, trim=True, **kwargs)
 
     for i in range(arr.ndim):
         if isinstance(depth2[i], tuple) and boundary2[i] != "none":
-            raise NotImplementedError("Asymmetric overlap is currently only implemented "
-                                      "for boundary='none', however boundary for dimension "
-                                      "{} is {}".format(i, boundary2[i]))
+            raise NotImplementedError(
+                "Asymmetric overlap is currently only implemented "
+                "for boundary='none', however boundary for dimension "
+                "{} is {}".format(i, boundary2[i])
+            )
 
     assert all(type(c) is int for cc in arr.chunks for c in cc)
     arr_overlap = da.overlap.overlap(arr, depth=depth2, boundary=boundary2)
@@ -96,22 +111,28 @@ def map_overlap_multi(func, arr, aux, depth, boundary=None, trim=True, **kwargs)
 
 
 # Adapted from dask.array.map_overlap and dask.array.blockwise
-def blockwise_overlap(func, out_ind, arr, arr_ind, aux, aux_ind, depth, boundary=None, trim=True, **kwargs):
-    """Variation on map_overlap using blockwise that maps both the data array and the aux data, with overlaps in the data array."""
+def blockwise_overlap(
+    func, out_ind, arr, arr_ind, aux, aux_ind, depth, boundary=None, trim=True, **kwargs
+):
+    """Variation on map_overlap using blockwise that maps data and aux data, with overlaps in the data."""
     depth2 = da.overlap.coerce_depth(arr.ndim, depth)
     boundary2 = da.overlap.coerce_boundary(arr.ndim, boundary)
 
     for i in range(arr.ndim):
         if isinstance(depth2[i], tuple) and boundary2[i] != "none":
-            raise NotImplementedError("Asymmetric overlap is currently only implemented "
-                                      "for boundary='none', however boundary for dimension "
-                                      "{} is {}".format(i, boundary2[i]))
+            raise NotImplementedError(
+                "Asymmetric overlap is currently only implemented "
+                "for boundary='none', however boundary for dimension "
+                "{} is {}".format(i, boundary2[i])
+            )
 
     assert all(type(c) is int for cc in arr.chunks for c in cc)
     arr_overlap = da.overlap.overlap(arr, depth=depth2, boundary=boundary2)
     assert all(type(c) is int for cc in arr_overlap.chunks for c in cc)
 
-    arr_result = da.blockwise(func, out_ind, arr_overlap, arr_ind, aux, aux_ind, **kwargs)
+    arr_result = da.blockwise(
+        func, out_ind, arr_overlap, arr_ind, aux, aux_ind, **kwargs
+    )
 
     assert all(type(c) is int for cc in arr_result.chunks for c in cc)
     if trim:
@@ -125,8 +146,12 @@ def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
     num_z = (2 * radius_z + 1) * 1j
     num_y = (2 * radius_y + 1) * 1j
     num_x = (2 * radius_x + 1) * 1j
-    grid_z, grid_y, grid_x = np.mgrid[-radius_z:radius_z:num_z, -radius_y:radius_y:num_y, -radius_x:radius_x:num_x]
-    distance_sq = (grid_z / radius_z)**2 + (grid_y / radius_y)**2 + (grid_x / radius_x)**2
+    grid_z, grid_y, grid_x = np.mgrid[
+        -radius_z:radius_z:num_z, -radius_y:radius_y:num_y, -radius_x:radius_x:num_x
+    ]
+    distance_sq = (
+        (grid_z / radius_z) ** 2 + (grid_y / radius_y) ** 2 + (grid_x / radius_x) ** 2
+    )
     return np.array(distance_sq <= 1, dtype=dtype)
 
 
@@ -136,19 +161,21 @@ def wrap_xr(data, channels, resolution):
     data = data[None]
 
     coords = {
-        'round': [0],
-        'channel': channels,
-        'z': range(data.shape[2]),
-        'y': range(data.shape[3]),
-        'x': range(data.shape[4]),
+        "round": [0],
+        "channel": channels,
+        "z": range(data.shape[2]),
+        "y": range(data.shape[3]),
+        "x": range(data.shape[4]),
     }
-    for coord in ['encoding', 'display', 'fluorophore', 'kind']:
-        coords[coord] = ('channel', [f'{coord}_{chn}' for chn in channels])
+    for coord in ["encoding", "display", "fluorophore", "kind"]:
+        coords[coord] = ("channel", [f"{coord}_{chn}" for chn in channels])
 
-    arr = xr.DataArray(data,
-                       dims=['round', 'channel', 'z', 'y', 'x'],
-                       coords=coords,
-                       attrs={'resolution': resolution},
-                       name='image')
+    arr = xr.DataArray(
+        data,
+        dims=["round", "channel", "z", "y", "x"],
+        coords=coords,
+        attrs={"resolution": resolution},
+        name="image",
+    )
 
     return arr

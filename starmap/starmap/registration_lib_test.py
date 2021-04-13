@@ -1,29 +1,38 @@
 """Tests for registration.py"""
 import pathlib
-import pytest
 
 import numpy as np
-from scipy import ndimage
+import pytest
 import tifffile
+from scipy import ndimage
 
 from starmap import registration_lib
 
-TESTDATA = pathlib.Path(__file__).parent / 'testdata'
+TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
 
 @pytest.mark.smoke
 @pytest.mark.gpu
 @pytest.mark.bigdata
-@pytest.mark.parametrize('upsample_factor,expected_shift', [
-    (1, (-3, 22, -13)),
-    (10, (-3.2, 22.4, -13.3)),
-    (100, (-3.19, 22.42, -13.32)),
-])
-def test_calculate_shifts_chunk(benchmark, testdata_big, upsample_factor, expected_shift):
-    chunk_base = tifffile.imread(testdata_big / 'cells.tiff')
-    chunk = tifffile.imread(testdata_big / 'cells_shifted.tiff')  # shift = (3.19, -22.42, 13.32)
+@pytest.mark.parametrize(
+    "upsample_factor,expected_shift",
+    [
+        (1, (-3, 22, -13)),
+        (10, (-3.2, 22.4, -13.3)),
+        (100, (-3.19, 22.42, -13.32)),
+    ],
+)
+def test_calculate_shifts_chunk(
+    benchmark, testdata_big, upsample_factor, expected_shift
+):
+    chunk_base = tifffile.imread(testdata_big / "cells.tiff")
+    chunk = tifffile.imread(
+        testdata_big / "cells_shifted.tiff"
+    )  # shift = (3.19, -22.42, 13.32)
 
-    actual = benchmark(registration_lib.calculate_shifts_chunk, chunk_base, chunk, upsample_factor)
+    actual = benchmark(
+        registration_lib.calculate_shifts_chunk, chunk_base, chunk, upsample_factor
+    )
     expected = np.array(expected_shift).reshape((1, 1, 1, 3))
 
     np.testing.assert_allclose(actual[..., :3], expected)  # shift
@@ -34,14 +43,18 @@ def test_calculate_shifts_chunk(benchmark, testdata_big, upsample_factor, expect
 @pytest.mark.smoke
 @pytest.mark.gpu
 @pytest.mark.bigdata
-@pytest.mark.parametrize('order', [1, 3])
+@pytest.mark.parametrize("order", [1, 3])
 def test_apply_shift_chunk(benchmark, testdata_big, order):
-    data = tifffile.imread(testdata_big / 'cells.tiff')
+    data = tifffile.imread(testdata_big / "cells.tiff")
     shift = (2.2, -1.1, 3.2)
 
     data_in = np.expand_dims(data, 0)  # Give it a channel dimension of size 1
-    shift_in = np.array(shift).reshape((1, 1, 1, 1, 3))  # Expected to have size=1 z/y/x dimensions.
-    actual = benchmark(registration_lib.apply_shift_chunk, data_in, shift_in, order=order)
+    shift_in = np.array(shift).reshape(
+        (1, 1, 1, 1, 3)
+    )  # Expected to have size=1 z/y/x dimensions.
+    actual = benchmark(
+        registration_lib.apply_shift_chunk, data_in, shift_in, order=order
+    )
 
     actual = np.squeeze(actual)
     expected = ndimage.shift(data, shift, order=order)

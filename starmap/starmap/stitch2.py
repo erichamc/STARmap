@@ -31,14 +31,19 @@ def stitch_matrix(data, layout, stitch_channel, overlap, upsample_factor, zslice
     """
     layout = np.asarray(layout)
     if layout.ndim != 3:
-        raise ValueError('Layout should be 3-d, but shape is %s' % layout.shape)
+        raise ValueError("Layout should be 3-d, but shape is %s" % layout.shape)
     if layout.shape[0] != 1:
-        raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
+        raise ValueError(
+            "Stitching not fully implemented for 3-d tiling.  Tiling shape: %s"
+            % layout.shape
+        )
     if zslice is None:
         zslice = slice(None)
 
     data_to_register = {fov: d[stitch_channel, zslice] for fov, d in data.items()}
-    coefficients, const_vec = register(data_to_register, layout, overlap, upsample_factor)
+    coefficients, const_vec = register(
+        data_to_register, layout, overlap, upsample_factor
+    )
 
     results = solve(coefficients, const_vec, layout.shape)
 
@@ -82,11 +87,13 @@ def register(data, layout, overlap, upsample_factor):
                     data_tgt = data[tgt_fov][tuple(tgt_slices)]
 
                     # Note: this is delayed, and will be computed in the `dask.compute` call below.
-                    offset = register_fov(data_src, data_tgt, dim, overlap, upsample_factor)
+                    offset = register_fov(
+                        data_src, data_tgt, dim, overlap, upsample_factor
+                    )
                     results.append((src_coords, tgt_coords, offset))
 
     # Note that dask.compute returns a tuple, so the comma after results is necessary.
-    results, = dask.compute(results)
+    (results,) = dask.compute(results)
     coefficients = np.zeros((layout.ndim, len(results), layout.size))
     const_vec = np.zeros((layout.ndim, len(results)))
 
@@ -111,7 +118,10 @@ def register(data, layout, overlap, upsample_factor):
 def register_fov(src_img, tgt_img, dim, overlap, upsample_factor):
     """Return offset between two images."""
     from skimage import registration
-    offset, _, _ = registration.phase_cross_correlation(tgt_img, src_img, upsample_factor=upsample_factor)
+
+    offset, _, _ = registration.phase_cross_correlation(
+        tgt_img, src_img, upsample_factor=upsample_factor
+    )
 
     # offset, num_match = calc_shift(src_img, tgt_img)
     # if num_match < min_match:
@@ -166,7 +176,9 @@ def solve(coefficients, const_vec, shape):
     results = []
     for dim in range(len(shape)):
         result, _, _, _ = np.linalg.lstsq(coefficients[dim], const_vec[dim], rcond=None)
-        result = (result - result[0]).reshape(shape)  # Normalize so that the first array is at 0,0,0.
+        result = (result - result[0]).reshape(
+            shape
+        )  # Normalize so that the first array is at 0,0,0.
         results.append(result)
     return np.stack(results)
 
@@ -203,9 +215,15 @@ def get_slices(coords, num_pix):
 def stitch_slices(data, layout, y_slicing, x_slicing):
     """Stitches an array of matrices together given a set y/x slices."""
     if layout.shape[0] != 1:
-        raise ValueError('Stitching not fully implemented for 3-d tiling.  Tiling shape: %s' % layout.shape)
+        raise ValueError(
+            "Stitching not fully implemented for 3-d tiling.  Tiling shape: %s"
+            % layout.shape
+        )
     if y_slicing.shape != x_slicing.shape:
-        raise ValueError('Slicing data has inconsistent shape: y=%s, x=%s' % (y_slicing.shape, x_slicing.shape))
+        raise ValueError(
+            "Slicing data has inconsistent shape: y=%s, x=%s"
+            % (y_slicing.shape, x_slicing.shape)
+        )
 
     num_row, num_col = y_slicing.shape
 

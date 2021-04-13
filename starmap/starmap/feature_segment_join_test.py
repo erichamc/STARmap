@@ -1,18 +1,17 @@
 """Tests for feature_hull_join.py."""
-import pytest
-
 import dask
 import dask.array as da
 import dask.dataframe as dd
-from dask.dataframe.utils import assert_eq
 import numpy as np
 import pandas as pd
+import pytest
 import xarray as xr
+from dask.dataframe.utils import assert_eq
 
 from starmap import feature_segment_join
 
 
-@pytest.fixture(name='segment')
+@pytest.fixture(name="segment")
 def segment_fixture():
     segment = np.zeros((8, 8, 8), dtype=np.int64)
     segment[2, 3, 4] = 1
@@ -21,13 +20,13 @@ def segment_fixture():
     return segment
 
 
-@pytest.fixture(name='segment_xr')
+@pytest.fixture(name="segment_xr")
 def segment_xr_fixture(segment):
     segment = da.from_array(segment)
-    return xr.DataArray(segment, dims=['z', 'y', 'x'])
+    return xr.DataArray(segment, dims=["z", "y", "x"])
 
 
-@pytest.fixture(name='frame')
+@pytest.fixture(name="frame")
 def frame_fixture():
     pnts = [
         [2.5, 3.9, 4.2],  # segment 1
@@ -37,12 +36,14 @@ def frame_fixture():
         [5.5, 4.9, 2.1],  # no segment
     ]
     features = [8, 35, 67, 42, 0]
-    return pd.DataFrame(pnts, columns=['z', 'y', 'x'], index=pd.Index(features, name='feature'))
+    return pd.DataFrame(
+        pnts, columns=["z", "y", "x"], index=pd.Index(features, name="feature")
+    )
 
 
-@pytest.fixture(name='df_expected')
+@pytest.fixture(name="df_expected")
 def df_expected_fixutre():
-    return pd.DataFrame({'segment_id': [1, 4]}, index=pd.Index([8, 42], name='feature'))
+    return pd.DataFrame({"segment_id": [1, 4]}, index=pd.Index([8, 42], name="feature"))
 
 
 @pytest.mark.smoke
@@ -90,7 +91,7 @@ def test_join_chunk_oob0():
         [3, 7, 8],
         [1, 5, 8],  # oob
     ]
-    frame = pd.DataFrame(pnts, columns=['z', 'y', 'x'], index=pd.Index([1, 2]))
+    frame = pd.DataFrame(pnts, columns=["z", "y", "x"], index=pd.Index([1, 2]))
     chunk = np.zeros((4, 4, 4))
     with pytest.raises(ValueError):
         feature_segment_join.join_chunk(frame, chunk, offsets)
@@ -104,7 +105,7 @@ def test_join_chunk_oob1():
         [3, 7, 8],
         [3, 5, 10],  # oob
     ]
-    frame = pd.DataFrame(pnts, columns=['z', 'y', 'x'], index=pd.Index([1, 2]))
+    frame = pd.DataFrame(pnts, columns=["z", "y", "x"], index=pd.Index([1, 2]))
     chunk = np.zeros((4, 4, 4))
     with pytest.raises(ValueError):
         feature_segment_join.join_chunk(frame, chunk, offsets)

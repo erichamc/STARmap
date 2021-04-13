@@ -8,8 +8,6 @@ from scipy import ndimage
 from scipy.spatial import qhull
 from skimage import segmentation
 
-from starmap import utils
-
 
 def find_hulls_arr(segments, diameter_um, footprint_nm, iterations):
     """Find the convex hulls of each labelled region in a segmentation image.
@@ -31,8 +29,8 @@ def find_hulls_arr(segments, diameter_um, footprint_nm, iterations):
         Dataframe index is the segmentation label.  Each convex hull is stored as a
         array of n-d points in the `hull` column.
     """
-    segments = segments.squeeze(['round', 'channel'])
-    resolution_zyx = np.array(segments.attrs['resolution'])
+    segments = segments.squeeze(["round", "channel"])
+    resolution_zyx = np.array(segments.attrs["resolution"])
     footprint = iterations * (footprint_nm / resolution_zyx).astype(int)
     diameter = (1000 * diameter_um / resolution_zyx).astype(int)
     depth = tuple(footprint + diameter)
@@ -59,8 +57,12 @@ def find_hulls(segments, depth):
     """
     segments = da.asarray(segments)
 
-    if not da.core._check_regular_chunks(segments.chunks):  # pylint: disable=protected-access
-        raise ValueError('Irregular chunking not supported, please call `.rechunk(...)` first.')
+    if not da.core._check_regular_chunks(
+        segments.chunks
+    ):  # pylint: disable=protected-access
+        raise ValueError(
+            "Irregular chunking not supported, please call `.rechunk(...)` first."
+        )
 
     overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
     chunks = overlapping.to_delayed().ravel()
@@ -70,7 +72,11 @@ def find_hulls(segments, depth):
         chunk_offset = np.array(chunk.key[1:]) * np.array(segments.chunksize)
         result = dask.delayed(find_hulls_chunk)(chunk, depth, chunk_offset)
         results.append(result)
-    df_meta = pd.DataFrame(columns=['hull'], index=pd.Index([], dtype=np.int64, name='hull_id'), dtype=object)
+    df_meta = pd.DataFrame(
+        columns=["hull"],
+        index=pd.Index([], dtype=np.int64, name="hull_id"),
+        dtype=object,
+    )
     return dd.from_delayed(results, meta=df_meta)
 
 
@@ -80,7 +86,7 @@ def coerce(item, ndim):
         item = np.zeros(ndim, dtype=np.int64)
     else:
         item = np.asarray(item)
-        assert item.shape == (ndim, )
+        assert item.shape == (ndim,)
     return item
 
 
@@ -118,7 +124,9 @@ def find_hulls_chunk(segments, depth=None, chunk_offset=None):
                 label_orig = new2orig[label_new]
                 index.append(label_orig)
 
-    return pd.DataFrame({'hull': hulls}, index=pd.Index(index, name='hull_id'), dtype=object)
+    return pd.DataFrame(
+        {"hull": hulls}, index=pd.Index(index, name="hull_id"), dtype=object
+    )
 
 
 def get_hull_points(pnts):

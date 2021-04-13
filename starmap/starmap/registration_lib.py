@@ -29,33 +29,42 @@ def calculate_shifts(base, data, upsample_factor=1):
     """
     # Need dask since xarray.map_blocks does not support changing chunks or axes.
     # Verify dimension ordering before dropping out of xarray into dask.
-    assert base.dims == ('z', 'y', 'x'), 'Base dimensions are %s' % str(base.dims)
-    assert data.dims == ('z', 'y', 'x'), 'Data dimensions are %s' % str(data.dims)
+    assert base.dims == ("z", "y", "x"), "Base dimensions are %s" % str(base.dims)
+    assert data.dims == ("z", "y", "x"), "Data dimensions are %s" % str(data.dims)
     assert base.chunks == data.chunks
 
     # TODO: Use xr.apply_ufunc
-    shifts = da.map_blocks(calculate_shifts_chunk,
-                           base.data,
-                           data.data,
-                           dtype=np.float32,
-                           chunks=(1, 1, 1, 5),
-                           new_axis=3,
-                           upsample_factor=upsample_factor)
+    shifts = da.map_blocks(
+        calculate_shifts_chunk,
+        base.data,
+        data.data,
+        dtype=np.float32,
+        chunks=(1, 1, 1, 5),
+        new_axis=3,
+        upsample_factor=upsample_factor,
+    )
     # TODO: Create descriptive coordinates for shift
-    dims = ['z_chunk', 'y_chunk', 'x_chunk', 'shift']
+    dims = ["z_chunk", "y_chunk", "x_chunk", "shift"]
     coords = {dim: range(shape) for dim, shape in zip(dims, shifts.shape)}
-    coords['round'] = data['round']
-    return xr.DataArray(shifts, dims=dims, coords=coords, name='shifts')
+    coords["round"] = data["round"]
+    return xr.DataArray(shifts, dims=dims, coords=coords, name="shifts")
 
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
     import cupy as cp
     from cupyimg.skimage import registration
+
     chunk_base = cp.asarray(chunk_base)
     chunk = cp.asarray(chunk)
-    shift, error, diffphase = registration.phase_cross_correlation(chunk_base, chunk, upsample_factor=upsample_factor)
-    shift, error, diffphase = cp.asnumpy(shift), cp.asnumpy(error), cp.asnumpy(diffphase)
+    shift, error, diffphase = registration.phase_cross_correlation(
+        chunk_base, chunk, upsample_factor=upsample_factor
+    )
+    shift, error, diffphase = (
+        cp.asnumpy(shift),
+        cp.asnumpy(error),
+        cp.asnumpy(diffphase),
+    )
     # Note that error can be either 0-d or size=1 1-d, so we squeeze to always make it 0-d.
     error = error.squeeze()
     result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
@@ -80,13 +89,17 @@ def apply_shifts(data, shifts, depth, order):
     -------
     xarray.DataArray with same shape as `data`
     """
-    data = data.chunk({'channel': 1})
-    shifts = shifts.chunk({'channel': 1, 'z_chunk': 1, 'y_chunk': 1, 'x_chunk': 1, 'shift': -1})
+    data = data.chunk({"channel": 1})
+    shifts = shifts.chunk(
+        {"channel": 1, "z_chunk": 1, "y_chunk": 1, "x_chunk": 1, "shift": -1}
+    )
 
     # The # of channel, z_chunk, y_chunk, and x_chunk chunks should be the same for this blockwise calculation.
-    assert tuple(len(c) for c in data.chunks) == tuple(len(c) for c in shifts.chunks[:-1])
+    assert tuple(len(c) for c in data.chunks) == tuple(
+        len(c) for c in shifts.chunks[:-1]
+    )
 
-    depth = (0, ) + tuple(depth)
+    depth = (0,) + tuple(depth)
 
     # Note the use of .data to get underlying dask arrays.  There is limited xarray support
     # for overlapping computations, so dask is used instead.
@@ -97,17 +110,19 @@ def apply_shifts(data, shifts, depth, order):
     #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
     #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
     #               called function.
-    result = utils.blockwise_overlap(apply_shift_chunk,
-                                     'czyx',
-                                     data.data,
-                                     'czyx',
-                                     shifts.data,
-                                     'czyxs',
-                                     depth=depth,
-                                     dtype=data.dtype,
-                                     align_arrays=False,
-                                     concatenate=True,
-                                     order=order)
+    result = utils.blockwise_overlap(
+        apply_shift_chunk,
+        "czyx",
+        data.data,
+        "czyx",
+        shifts.data,
+        "czyxs",
+        depth=depth,
+        dtype=data.dtype,
+        align_arrays=False,
+        concatenate=True,
+        order=order,
+    )
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
@@ -120,13 +135,17 @@ def apply_shift_chunk(data, shift, order):
         return data
 
     data = data.squeeze(0)  # channel dimension.
-    shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk dimensions.
+    shift = shift.squeeze(
+        (0, 1, 2, 3)
+    )  # channel, z_chunk, y_chunk, x_chunk dimensions.
 
     import cupy as cp
+
     # TODO: Once order>1 is implemented in the official cupyx, switch to it.
     # https://github.com/mritools/cupyimg/issues/6
     # import cupyx.scipy.ndimage.interpolation as interp
     import cupyimg.scipy.ndimage.interpolation as interp
+
     # TODO: Once nan cval supported, switch to it.
     # https://github.com/cupy/cupy/issues/4082
 

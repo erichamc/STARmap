@@ -44,7 +44,7 @@
       "**/CVS": false
     },
     "files.insertFinalNewline": true,
-    "python.formatting.provider": "yapf",
+    "python.formatting.provider": "black",
     "python.testing.pytestArgs": [
       "--basetemp",
       "/media/ssd/test/tmp"
@@ -57,6 +57,8 @@
     "search.exclude": {
       "**/build": true
     },
-    "editor.formatOnSave": true
+    "python.linting.flake8Enabled": true,
+    "editor.formatOnSave": true,
+    "python.linting.pylintEnabled": false
   }
 }

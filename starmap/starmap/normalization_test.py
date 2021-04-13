@@ -1,10 +1,6 @@
 """Tests for normalization.py module."""
-import pytest
-
-import dask.array as da
-from dask.array.utils import assert_eq
 import numpy as np
-from skimage import data as skdata
+import pytest
 import xarray as xr
 
 from starmap import normalization
@@ -62,12 +58,20 @@ def test_normalize_arr():
     ]
     data = np.stack(data)[None]
 
-    coords = {'round': [2], 'channel': [3, 4, 1], 'z': range(6), 'y': [0, 1], 'x': [0, 1]}
-    arr = xr.DataArray(data,
-                       dims=['round', 'channel', 'z', 'y', 'x'],
-                       coords=coords,
-                       name='test_image',
-                       attrs={'foo': 'bar'})
+    coords = {
+        "round": [2],
+        "channel": [3, 4, 1],
+        "z": range(6),
+        "y": [0, 1],
+        "x": [0, 1],
+    }
+    arr = xr.DataArray(
+        data,
+        dims=["round", "channel", "z", "y", "x"],
+        coords=coords,
+        name="test_image",
+        attrs={"foo": "bar"},
+    )
     arr_norm = normalization.normalize_arr(arr, 4)  # channel 4 is the channel index 1
 
     data_expected = [
@@ -76,10 +80,12 @@ def test_normalize_arr():
         np.arange(33, 9, -1).reshape((6, 2, 2)),
     ]
     data_expected = np.stack(data_expected)[None]
-    arr_expected = xr.DataArray(data_expected,
-                                dims=['round', 'channel', 'z', 'y', 'x'],
-                                coords=coords,
-                                name='test_image',
-                                attrs={'foo': 'bar'})
+    arr_expected = xr.DataArray(
+        data_expected,
+        dims=["round", "channel", "z", "y", "x"],
+        coords=coords,
+        name="test_image",
+        attrs={"foo": "bar"},
+    )
 
     xr.testing.assert_identical(arr_norm, arr_expected)

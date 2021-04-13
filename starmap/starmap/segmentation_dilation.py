@@ -1,5 +1,4 @@
 """Segments detected regions in an image."""
-import logging
 import dask.array as da
 import numpy as np
 import xarray as xr
@@ -8,25 +7,27 @@ from starmap import utils
 
 
 def segment_dilation_arr(nucleus_labels, footprint_nm, iterations=1):
-    nucleus_labels = nucleus_labels.squeeze(['round', 'channel'])
+    nucleus_labels = nucleus_labels.squeeze(["round", "channel"])
 
-    resolution_zyx = np.array(nucleus_labels.attrs['resolution'])
+    resolution_zyx = np.array(nucleus_labels.attrs["resolution"])
     footprint = np.ceil(footprint_nm / resolution_zyx).astype(int)
     footprint = utils.ellipsoid(*footprint)
 
     segments = segment_dilation(nucleus_labels.data, footprint, iterations)
 
-    segments_arr = xr.DataArray(segments,
-                                dims=nucleus_labels.dims,
-                                coords=nucleus_labels.coords,
-                                name=nucleus_labels.name,
-                                attrs=nucleus_labels.attrs)
+    segments_arr = xr.DataArray(
+        segments,
+        dims=nucleus_labels.dims,
+        coords=nucleus_labels.coords,
+        name=nucleus_labels.name,
+        attrs=nucleus_labels.attrs,
+    )
 
-    segments_arr = segments_arr.expand_dims(['round', 'channel'])
+    segments_arr = segments_arr.expand_dims(["round", "channel"])
     # TODO: Find a way to expand encoding along with channel
-    for coord in {'encoding', 'display', 'fluorophore', 'kind'}:
+    for coord in {"encoding", "display", "fluorophore", "kind"}:
         if coord in segments_arr.coords:
-            segments_arr.coords[coord] = ('channel', [segments_arr[coord].item()])
+            segments_arr.coords[coord] = ("channel", [segments_arr[coord].item()])
 
     return segments_arr
 
@@ -50,11 +51,13 @@ def segment_dilation(nucleus_labels, footprint, iterations=1):
     """
     labels = da.asarray(nucleus_labels)
     depth = tuple(iterations * (np.array(footprint.shape) // 2))
-    return labels.map_overlap(constant_dilation_chunk,
-                              footprint=footprint,
-                              iterations=iterations,
-                              depth=depth,
-                              dtype=labels.dtype)
+    return labels.map_overlap(
+        constant_dilation_chunk,
+        footprint=footprint,
+        iterations=iterations,
+        depth=depth,
+        dtype=labels.dtype,
+    )
 
 
 def constant_dilation_chunk(labels, footprint, iterations):
@@ -73,7 +76,9 @@ def constant_dilation_chunk(labels, footprint, iterations):
         labels_max = ndimage.maximum_filter(labels, footprint=footprint)
 
         # Create a corresponding image where the minimum label "wins" in contested regions.
-        labels_min = np.where(labels == 0, dtype_max, labels)  # Make all unlabelled (label=0) regions the maximum
+        labels_min = np.where(
+            labels == 0, dtype_max, labels
+        )  # Make all unlabelled (label=0) regions the maximum
         labels_min = ndimage.minimum_filter(labels_min, footprint=footprint)
 
         # Find regions where max & min agree.  This are where the regions between labels are correct.

@@ -9,7 +9,9 @@ import xarray as xr
 logger = logging.getLogger(__name__)
 
 
-def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantile, max_quantile):
+def analyze(
+    df_coords, df_signal, df_segment_join, rounds, channels, min_quantile, max_quantile
+):
     """Analyze amount of signal present in later rounds for a detected dot.
 
     Analyzes is filtered for same-channel analysis with autofluoresence removed.  Quantiles
@@ -53,35 +55,47 @@ def analyze(df_coords, df_signal, df_segment_join, rounds, channels, min_quantil
 
 def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
-    df_signal = df_signal.reset_index().set_index(['channel', 'round', 'label'])
-    signal = xr.DataArray.from_series(df_signal['sum'])
-    rounds = signal['round'].values
-    channels = signal['channel'].values
-    matrix = correction_matrix(df_stats, df_stats_chan, rounds, channels, max_delta, min_frac)
+    df_signal = df_signal.reset_index().set_index(["channel", "round", "label"])
+    signal = xr.DataArray.from_series(df_signal["sum"])
+    rounds = signal["round"].values
+    channels = signal["channel"].values
+    matrix = correction_matrix(
+        df_stats, df_stats_chan, rounds, channels, max_delta, min_frac
+    )
     signal_corr = solve(signal, matrix)
     df_signal_corr = signal_corr.T.to_series()
     return matrix, df_signal_corr
 
 
 def solve(signal, matrix):
-    assert signal.dims == ('channel', 'round', 'label')
-    assert matrix.dims == ('channel', 'round', 'round_detect')
+    assert signal.dims == ("channel", "round", "label")
+    assert matrix.dims == ("channel", "round", "round_detect")
 
-    assert (signal['round'] == matrix['round']).all()
-    assert (signal['round'].values == matrix['round_detect'].values).all()
+    assert (signal["round"] == matrix["round"]).all()
+    assert (signal["round"].values == matrix["round_detect"].values).all()
 
     signal_true = np.linalg.solve(matrix, signal)
 
-    return xr.DataArray(signal_true, dims=signal.dims, coords=signal.coords, attrs=signal.attrs, name=signal.name)
+    return xr.DataArray(
+        signal_true,
+        dims=signal.dims,
+        coords=signal.coords,
+        attrs=signal.attrs,
+        name=signal.name,
+    )
 
 
-def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta, min_frac=0):
-    df_median = df_stats[['num', 'median', 'mad']]
-    df_median_chan = df_stats_chan[['median', 'mad']]
+def correction_matrix(
+    df_stats, df_stats_chan, rounds, channels, max_round_delta, min_frac=0
+):
+    df_median = df_stats[["num", "median", "mad"]]
+    df_median_chan = df_stats_chan[["median", "mad"]]
 
     nrounds = len(rounds)
 
-    matrix = xr.DataArray(0., coords=[('channel', channels), ('round', rounds), ('round_detect', rounds)])
+    matrix = xr.DataArray(
+        0.0, coords=[("channel", channels), ("round", rounds), ("round_detect", rounds)]
+    )
     matrix[:] = np.identity(len(rounds))
 
     for chn in channels:
@@ -93,11 +107,11 @@ def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta
                 mat_loc = (chn, rnd, rnd_detect)
                 df_loc = (rnd_detect, chn, rnd, chn)
                 if df_loc in df_median.index:
-                    matrix.loc[mat_loc] = df_median.loc[df_loc]['median']
+                    matrix.loc[mat_loc] = df_median.loc[df_loc]["median"]
                 else:  # If missing, fall back to average across rounds.
                     df_chan_loc = (chn, chn, rnd - rnd_detect)
                     if df_chan_loc in df_median_chan.index:
-                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]['median']
+                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]["median"]
     # Multi-dimensional boolean indexing is not supported in xarray, so use xr.where
     # matrix[matrix < min_frac] = 0
     return xr.where(matrix < min_frac, 0, matrix)
@@ -105,31 +119,36 @@ def correction_matrix(df_stats, df_stats_chan, rounds, channels, max_round_delta
 
 def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
     """Selects relevant data for carry-over analysis and removes autofluoresence."""
-    logger.debug('Total number of sparse features: %d', len(df_coords.index))
+    logger.debug("Total number of sparse features: %d", len(df_coords.index))
 
-    df_coords = df_coords.join(df_segment_join.astype({'segment_id': 'Int64'}))
-    df_coords = df_coords[df_coords['segment_id'].isnull()]
-    df_coords = df_coords[df_coords['round_detected'].isin(rounds) & df_coords['channel_detected'].isin(channels)]
-    logger.debug('Number of selected dots: %d', len(df_coords.index))
+    df_coords = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
+    df_coords = df_coords[df_coords["segment_id"].isnull()]
+    df_coords = df_coords[
+        df_coords["round_detected"].isin(rounds)
+        & df_coords["channel_detected"].isin(channels)
+    ]
+    logger.debug("Number of selected dots: %d", len(df_coords.index))
 
-    df_signal = df_signal[df_signal['round'].isin(rounds) & df_signal['channel'].isin(channels)]
+    df_signal = df_signal[
+        df_signal["round"].isin(rounds) & df_signal["channel"].isin(channels)
+    ]
 
     df_full = df_coords.join(df_signal)
-    df_full = df_full[df_full['channel_detected'] == df_full['channel']]
+    df_full = df_full[df_full["channel_detected"] == df_full["channel"]]
 
     # Add detected signal and normalize.
-    df_detect = df_full[df_full['round'] == df_full['round_detected']]
-    df_full['signal_detected'] = df_detect['signal']
-    df_full['signal_norm'] = df_full['signal'] / df_full['signal_detected']
+    df_detect = df_full[df_full["round"] == df_full["round_detected"]]
+    df_full["signal_detected"] = df_detect["signal"]
+    df_full["signal_norm"] = df_full["signal"] / df_full["signal_detected"]
 
     # Remove auto-fluoresence
     df_filtered = filter_autofluoresence(df_full)
-    logger.debug('Number of filtered dots: %d', len(df_filtered.index.unique()))
+    logger.debug("Number of filtered dots: %d", len(df_filtered.index.unique()))
 
     # Add quantile for later analysis.
-    df_detect = df_filtered[df_filtered['round'] == df_filtered['round_detected']]
-    grouped = df_detect.groupby(['round_detected', 'channel_detected'])
-    df_filtered['quantile'] = grouped['signal'].rank(pct=True)
+    df_detect = df_filtered[df_filtered["round"] == df_filtered["round_detected"]]
+    grouped = df_detect.groupby(["round_detected", "channel_detected"])
+    df_filtered["quantile"] = grouped["signal"].rank(pct=True)
 
     return df_filtered
 
@@ -141,31 +160,38 @@ def filter_autofluoresence(df_norm):
     # filter_autofluoresence = lambda df: np.count_nonzero(df['signal_norm'] > 0.5) == 1
     # df_filtered_auto = df_norm.groupby('feature').filter(filter_autofluoresence)
     calc_autofluoresence = lambda s: np.count_nonzero(s.values > 0.5)
-    high_signal = df_norm['signal_norm'].groupby('feature').apply(calc_autofluoresence)
+    high_signal = df_norm["signal_norm"].groupby("feature").apply(calc_autofluoresence)
     keep_features = high_signal[high_signal == 1].index.unique()
     return df_norm.loc[keep_features]
 
 
 def calc_stats(df_data, min_quantile, max_quantile):
-    df_ana = df_data[(df_data['quantile'] >= min_quantile) & (df_data['quantile'] <= max_quantile) &
-                     (df_data['round'] > df_data['round_detected'])]
-    df_ana = df_ana.copy()  # Copy to avoid problems with adding column to view later on...
+    df_ana = df_data[
+        (df_data["quantile"] >= min_quantile)
+        & (df_data["quantile"] <= max_quantile)
+        & (df_data["round"] > df_data["round_detected"])
+    ]
+    df_ana = (
+        df_ana.copy()
+    )  # Copy to avoid problems with adding column to view later on...
 
     # Do stats using median to avoid outlier problems.
     # TODO: Use to Poisson stats
     def agg_func(frame):
-        data = frame['signal_norm']
+        data = frame["signal_norm"]
         num = len(data)
         median = np.median(data)
-        mad = scipy.stats.median_abs_deviation(data, scale='normal')
-        return pd.Series({'num': num, 'median': median, 'mad': mad})
+        mad = scipy.stats.median_abs_deviation(data, scale="normal")
+        return pd.Series({"num": num, "median": median, "mad": mad})
 
-    grouped = df_ana.groupby(['round_detected', 'channel_detected', 'round', 'channel'])
-    df_stats = grouped[['signal_norm']].apply(agg_func)
-    df_stats = df_stats.astype({'num': np.int64})
+    grouped = df_ana.groupby(["round_detected", "channel_detected", "round", "channel"])
+    df_stats = grouped[["signal_norm"]].apply(agg_func)
+    df_stats = df_stats.astype({"num": np.int64})
 
-    df_ana['round_delta'] = df_ana['round'] - df_ana['round_detected']
-    df_stats_chan = df_ana.groupby(['channel_detected', 'channel', 'round_delta'])[['signal_norm']].apply(agg_func)
-    df_stats_chan = df_stats_chan.astype({'num': np.int64})
+    df_ana["round_delta"] = df_ana["round"] - df_ana["round_detected"]
+    df_stats_chan = df_ana.groupby(["channel_detected", "channel", "round_delta"])[
+        ["signal_norm"]
+    ].apply(agg_func)
+    df_stats_chan = df_stats_chan.astype({"num": np.int64})
 
     return df_stats, df_stats_chan

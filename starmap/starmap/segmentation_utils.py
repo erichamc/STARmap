@@ -8,8 +8,8 @@ from scipy import ndimage
 
 def label_offset(block_info):
     if block_info is not None:
-        num = block_info[None]['num-chunks']
-        loc = block_info[None]['chunk-location']
+        num = block_info[None]["num-chunks"]
+        loc = block_info[None]["chunk-location"]
         offset = np.ravel_multi_index(loc, num)
         if offset > 0:
             return offset << 32
@@ -36,8 +36,12 @@ def remove_oob_and_offset(segments, depth, block_info=None):
         value = label + offset if inside else 0
         segments[oslice][segments[oslice] == label] = value
     if missing_labels:
-        logging.warning('Found %d missing labels for block_info=%s:\n%s', len(missing_labels), block_info,
-                        missing_labels)
+        logging.warning(
+            "Found %d missing labels for block_info=%s:\n%s",
+            len(missing_labels),
+            block_info,
+            missing_labels,
+        )
 
 
 def merge_segments(segments, depth, boundary):
@@ -71,14 +75,15 @@ def merge_segments(segments, depth, boundary):
         depth=depth,
         boundary=0,  # No segments outside of image
         dtype=segments.dtype,
-        orig_depth=depth)
+        orig_depth=depth,
+    )
 
     return da.overlap.trim_overlap(segments, depth, boundary)
 
 
 def merge_segments_chunk(data, orig_depth):
     if data.ndim > 3:
-        raise NotImplementedError('Segment merging not implemented for >3 dimensions')
+        raise NotImplementedError("Segment merging not implemented for >3 dimensions")
 
     out = data.copy()
 
@@ -101,8 +106,12 @@ def merge_segments_chunk(data, orig_depth):
             out[:, p23] = np.where(out[:, p23] == 0, data[:, :depth], out[:, p23])
             out[:, n23] = np.where(out[:, n23] == 0, data[:, -depth:], out[:, n23])
         elif dim == 2:
-            out[:, :, p23] = np.where(out[:, :, p23] == 0, data[:, :, :depth], out[:, :, p23])
-            out[:, :, n23] = np.where(out[:, :, n23] == 0, data[:, :, -depth:], out[:, :, n23])
+            out[:, :, p23] = np.where(
+                out[:, :, p23] == 0, data[:, :, :depth], out[:, :, p23]
+            )
+            out[:, :, n23] = np.where(
+                out[:, :, n23] == 0, data[:, :, -depth:], out[:, :, n23]
+            )
 
     for dim_0 in range(data.ndim):
         depth_0, p23_0, n23_0 = slices(dim_0)
@@ -115,28 +124,62 @@ def merge_segments_chunk(data, orig_depth):
                 continue
 
             if (dim_0, dim_1) == (0, 1):
-                out[p23_0, p23_1] = np.where(out[p23_0, p23_1] == 0, data[:depth_0, :depth_1], out[p23_0, p23_1])
-                out[p23_0, n23_1] = np.where(out[p23_0, n23_1] == 0, data[:depth_0, -depth_1:], out[p23_0, n23_1])
-                out[n23_0, p23_1] = np.where(out[n23_0, p23_1] == 0, data[-depth_0:, :depth_1], out[n23_0, p23_1])
-                out[n23_0, n23_1] = np.where(out[n23_0, n23_1] == 0, data[-depth_0:, -depth_1:], out[n23_0, n23_1])
+                out[p23_0, p23_1] = np.where(
+                    out[p23_0, p23_1] == 0, data[:depth_0, :depth_1], out[p23_0, p23_1]
+                )
+                out[p23_0, n23_1] = np.where(
+                    out[p23_0, n23_1] == 0, data[:depth_0, -depth_1:], out[p23_0, n23_1]
+                )
+                out[n23_0, p23_1] = np.where(
+                    out[n23_0, p23_1] == 0, data[-depth_0:, :depth_1], out[n23_0, p23_1]
+                )
+                out[n23_0, n23_1] = np.where(
+                    out[n23_0, n23_1] == 0,
+                    data[-depth_0:, -depth_1:],
+                    out[n23_0, n23_1],
+                )
             elif (dim_0, dim_1) == (0, 2):
-                out[p23_0, :, p23_1] = np.where(out[p23_0, :, p23_1] == 0, data[:depth_0, :, :depth_1], out[p23_0, :,
-                                                                                                            p23_1])
-                out[p23_0, :, n23_1] = np.where(out[p23_0, :, n23_1] == 0, data[:depth_0, :, -depth_1:], out[p23_0, :,
-                                                                                                             n23_1])
-                out[n23_0, :, p23_1] = np.where(out[n23_0, :, p23_1] == 0, data[-depth_0:, :, :depth_1], out[n23_0, :,
-                                                                                                             p23_1])
-                out[n23_0, :, n23_1] = np.where(out[n23_0, :, n23_1] == 0, data[-depth_0:, :, -depth_1:], out[n23_0, :,
-                                                                                                              n23_1])
+                out[p23_0, :, p23_1] = np.where(
+                    out[p23_0, :, p23_1] == 0,
+                    data[:depth_0, :, :depth_1],
+                    out[p23_0, :, p23_1],
+                )
+                out[p23_0, :, n23_1] = np.where(
+                    out[p23_0, :, n23_1] == 0,
+                    data[:depth_0, :, -depth_1:],
+                    out[p23_0, :, n23_1],
+                )
+                out[n23_0, :, p23_1] = np.where(
+                    out[n23_0, :, p23_1] == 0,
+                    data[-depth_0:, :, :depth_1],
+                    out[n23_0, :, p23_1],
+                )
+                out[n23_0, :, n23_1] = np.where(
+                    out[n23_0, :, n23_1] == 0,
+                    data[-depth_0:, :, -depth_1:],
+                    out[n23_0, :, n23_1],
+                )
             elif (dim_0, dim_1) == (1, 2):
-                out[:, p23_0, p23_1] = np.where(out[:, p23_0, p23_1] == 0, data[:, :depth_0, :depth_1], out[:, p23_0,
-                                                                                                            p23_1])
-                out[:, p23_0, n23_1] = np.where(out[:, p23_0, n23_1] == 0, data[:, :depth_0, -depth_1:], out[:, p23_0,
-                                                                                                             n23_1])
-                out[:, n23_0, p23_1] = np.where(out[:, n23_0, p23_1] == 0, data[:, -depth_0:, :depth_1], out[:, n23_0,
-                                                                                                             p23_1])
-                out[:, n23_0, n23_1] = np.where(out[:, n23_0, n23_1] == 0, data[:, -depth_0:, -depth_1:], out[:, n23_0,
-                                                                                                              n23_1])
+                out[:, p23_0, p23_1] = np.where(
+                    out[:, p23_0, p23_1] == 0,
+                    data[:, :depth_0, :depth_1],
+                    out[:, p23_0, p23_1],
+                )
+                out[:, p23_0, n23_1] = np.where(
+                    out[:, p23_0, n23_1] == 0,
+                    data[:, :depth_0, -depth_1:],
+                    out[:, p23_0, n23_1],
+                )
+                out[:, n23_0, p23_1] = np.where(
+                    out[:, n23_0, p23_1] == 0,
+                    data[:, -depth_0:, :depth_1],
+                    out[:, n23_0, p23_1],
+                )
+                out[:, n23_0, n23_1] = np.where(
+                    out[:, n23_0, n23_1] == 0,
+                    data[:, -depth_0:, -depth_1:],
+                    out[:, n23_0, n23_1],
+                )
     for dim_0 in range(data.ndim):
         depth_0, p23_0, n23_0 = slices(dim_0)
         if depth_0 == 0:
@@ -153,21 +196,45 @@ def merge_segments_chunk(data, orig_depth):
 
             assert (dim_0, dim_1, dim_2) == (0, 1, 2)
 
-            out[p23_0, p23_1, p23_2] = np.where(out[p23_0, p23_1, p23_2] == 0, data[:depth_0, :depth_1, :depth_2],
-                                                out[p23_0, p23_1, p23_2])
-            out[p23_0, p23_1, n23_2] = np.where(out[p23_0, p23_1, n23_2] == 0, data[:depth_0, :depth_1, -depth_2:],
-                                                out[p23_0, p23_1, n23_2])
-            out[p23_0, n23_1, p23_2] = np.where(out[p23_0, n23_1, p23_2] == 0, data[:depth_0, -depth_1:, :depth_2],
-                                                out[p23_0, n23_1, p23_2])
-            out[p23_0, n23_1, n23_2] = np.where(out[p23_0, n23_1, n23_2] == 0, data[:depth_0, -depth_1:, -depth_2:],
-                                                out[p23_0, n23_1, n23_2])
-            out[n23_0, p23_1, p23_2] = np.where(out[n23_0, p23_1, p23_2] == 0, data[-depth_0:, :depth_1, :depth_2],
-                                                out[n23_0, p23_1, p23_2])
-            out[n23_0, p23_1, n23_2] = np.where(out[n23_0, p23_1, n23_2] == 0, data[-depth_0:, :depth_1, -depth_2:],
-                                                out[n23_0, p23_1, n23_2])
-            out[n23_0, n23_1, p23_2] = np.where(out[n23_0, n23_1, p23_2] == 0, data[-depth_0:, -depth_1:, :depth_2],
-                                                out[n23_0, n23_1, p23_2])
-            out[n23_0, n23_1, n23_2] = np.where(out[n23_0, n23_1, n23_2] == 0, data[-depth_0:, -depth_1:, -depth_2:],
-                                                out[n23_0, n23_1, n23_2])
+            out[p23_0, p23_1, p23_2] = np.where(
+                out[p23_0, p23_1, p23_2] == 0,
+                data[:depth_0, :depth_1, :depth_2],
+                out[p23_0, p23_1, p23_2],
+            )
+            out[p23_0, p23_1, n23_2] = np.where(
+                out[p23_0, p23_1, n23_2] == 0,
+                data[:depth_0, :depth_1, -depth_2:],
+                out[p23_0, p23_1, n23_2],
+            )
+            out[p23_0, n23_1, p23_2] = np.where(
+                out[p23_0, n23_1, p23_2] == 0,
+                data[:depth_0, -depth_1:, :depth_2],
+                out[p23_0, n23_1, p23_2],
+            )
+            out[p23_0, n23_1, n23_2] = np.where(
+                out[p23_0, n23_1, n23_2] == 0,
+                data[:depth_0, -depth_1:, -depth_2:],
+                out[p23_0, n23_1, n23_2],
+            )
+            out[n23_0, p23_1, p23_2] = np.where(
+                out[n23_0, p23_1, p23_2] == 0,
+                data[-depth_0:, :depth_1, :depth_2],
+                out[n23_0, p23_1, p23_2],
+            )
+            out[n23_0, p23_1, n23_2] = np.where(
+                out[n23_0, p23_1, n23_2] == 0,
+                data[-depth_0:, :depth_1, -depth_2:],
+                out[n23_0, p23_1, n23_2],
+            )
+            out[n23_0, n23_1, p23_2] = np.where(
+                out[n23_0, n23_1, p23_2] == 0,
+                data[-depth_0:, -depth_1:, :depth_2],
+                out[n23_0, n23_1, p23_2],
+            )
+            out[n23_0, n23_1, n23_2] = np.where(
+                out[n23_0, n23_1, n23_2] == 0,
+                data[-depth_0:, -depth_1:, -depth_2:],
+                out[n23_0, n23_1, n23_2],
+            )
 
     return out

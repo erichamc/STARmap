@@ -3,10 +3,10 @@ import logging
 import operator
 import tempfile
 
-from aiohttp import ClientPayloadError
-from gcsfs.utils import HttpError
 import h5py
 import numpy as np
+from aiohttp import ClientPayloadError
+from gcsfs.utils import HttpError
 from skimage import transform
 
 from starmap import io
@@ -14,7 +14,9 @@ from starmap import io
 logger = logging.getLogger(__name__)
 
 
-def read_hdf5(filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, pixel_step_z=None):
+def read_hdf5(
+    filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, pixel_step_z=None
+):
     """Read HDF file, applying optional zoom in the x-y direction, pixels rescaling, and z-slice stepping.
 
     Parameters
@@ -42,10 +44,15 @@ def read_hdf5(filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, 
         # it needs a seek, which throws an AttributeError if reading a GCS file.  In this case, we return zeros.
         # This seems to happen in 1 in ~2000 files.
         logger.debug(
-            'Error accessing HDF5 group within GCS file.  Falling back to gsutil:\nfile: %s\ngroup: %s\nerror:%s',
-            filename, group, err)
-        with tempfile.TemporaryDirectory(dir='/workdir') as dirname:  # TODO: parameterize
-            local_filename = io.join(dirname, 'local.hdf5')
+            "Error accessing HDF5 group within GCS file.  Falling back to gsutil:\nfile: %s\ngroup: %s\nerror:%s",
+            filename,
+            group,
+            err,
+        )
+        with tempfile.TemporaryDirectory(
+            dir="/workdir"
+        ) as dirname:  # TODO: parameterize
+            local_filename = io.join(dirname, "local.hdf5")
             io.copy(filename, local_filename)
             arr = get_array(local_filename, group, shape, pixel_step_z)
 
@@ -54,10 +61,10 @@ def read_hdf5(filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, 
 
 
 def get_array(filename, group, shape, pixel_step_z):
-    h5f = h5py.File(io.fopen(filename, 'rb'), 'r')
+    h5f = h5py.File(io.fopen(filename, "rb"), "r")
     arr = h5f.get(group)
     if shape:
-        arr = arr[:shape[0]:pixel_step_z, :shape[1], :shape[2]]
+        arr = arr[: shape[0] : pixel_step_z, : shape[1], : shape[2]]
     else:
         arr = arr[::pixel_step_z]
     return arr
@@ -67,7 +74,11 @@ def coarsen(img, pixel_rescale_xy):
     if pixel_rescale_xy is None:
         return img
     round_div = lambda num, den: int(round(num / den))
-    shape = (img.shape[0], round_div(img.shape[1], pixel_rescale_xy), round_div(img.shape[2], pixel_rescale_xy))
+    shape = (
+        img.shape[0],
+        round_div(img.shape[1], pixel_rescale_xy),
+        round_div(img.shape[2], pixel_rescale_xy),
+    )
     return transform.resize(img, shape)
 
 
@@ -108,7 +119,7 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
 
     slices = []
     for start in range(0, img.shape[0], step):
-        slice_scaled = _zoom_xy_and_crop(img[start:start + step], zoom_xy)
+        slice_scaled = _zoom_xy_and_crop(img[start : start + step], zoom_xy)
         slices.append(slice_scaled)
     return np.concatenate(slices)
 
@@ -126,7 +137,7 @@ def _zoom_xy_and_crop(img, zoom_xy):
     # For order>1, boundary conditions only implemented correctly for
     # 'mirror', 'wrap' and 'reflect'.
     # https://github.com/mritools/cupyimg/blob/dd6f8fa6ef394ddf93d2c02ca320e7f99fb0c57a/cupyimg/scipy/ndimage/interpolation.py#L849
-    img_resize = ndimage.zoom(img_cp, scale, order=3, mode='mirror')
+    img_resize = ndimage.zoom(img_cp, scale, order=3, mode="mirror")
 
     # Crop out center of image to make it the same size.
     start = tuple(map(lambda a, da: (a - da) // 2, img_resize.shape, img.shape))

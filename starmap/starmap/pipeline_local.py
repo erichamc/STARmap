@@ -5,13 +5,13 @@ import dask
 def run(models, reserve_jobs=False):
     models.RawDataQaRound.populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.TiffStackRound().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.PreprocessRound().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.StitchRound().populate(reserve_jobs=reserve_jobs)
     models.StitchDone().populate(reserve_jobs=reserve_jobs)
 
@@ -20,16 +20,16 @@ def run(models, reserve_jobs=False):
     models.StitchConvertDone().populate(reserve_jobs=reserve_jobs)
     models.StitchViz().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.RegisterStainRound().populate(reserve_jobs=reserve_jobs)
     models.RegisterStainDone().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.RegisterComb().populate(reserve_jobs=reserve_jobs)
 
     models.RegisterFullRound().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.RegisterShiftRound().populate(reserve_jobs=reserve_jobs)
     models.RegisterShiftRoundConvert().populate(reserve_jobs=reserve_jobs)
     models.RegisterShiftRoundViz().populate(reserve_jobs=reserve_jobs)
@@ -46,11 +46,11 @@ def run(models, reserve_jobs=False):
     models.Featurize().populate(reserve_jobs=reserve_jobs)
     models.GeneViz().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.NucleusSegment().populate(reserve_jobs=reserve_jobs)
     models.NucleusSegmentConvert().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.CellSegment().populate(reserve_jobs=reserve_jobs)
     models.CellSegmentConvert().populate(reserve_jobs=reserve_jobs)
 
@@ -64,7 +64,7 @@ def run(models, reserve_jobs=False):
     models.FeatureSparseSegmentJoin().populate(reserve_jobs=reserve_jobs)
     models.AnalyzeCarryOver().populate(reserve_jobs=reserve_jobs)
 
-    with dask.config.set(scheduler='synchronous'):
+    with dask.config.set(scheduler="synchronous"):
         models.Analyze().populate(reserve_jobs=reserve_jobs)
 
     models.CorrectCarryOver().populate(reserve_jobs=reserve_jobs)

@@ -21,18 +21,20 @@ def measure_signal(image, ddf_array, crop):
     signal : array of np.float with shape (rounds, channels, num_features)
         Signal measurement for each dot in ddf_array
     """
-    image = da.asarray(image).rechunk({0: 1, 1: 1})  # Do each round x channel separately.
+    image = da.asarray(image).rechunk(
+        {0: 1, 1: 1}
+    )  # Do each round x channel separately.
     crop = np.asarray(crop)
     block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
     signal = np.empty(image.numblocks, dtype=object)
     for idx, chunk in block_iter_all:
         ddf = ddf_array[idx[2:]]
         signal_chunk = dask.delayed(measure_chunk)(chunk[0, 0], ddf, crop)
-        signal[idx] = da.from_delayed(signal_chunk, shape=(np.nan, ), dtype=np.float32)
+        signal[idx] = da.from_delayed(signal_chunk, shape=(np.nan,), dtype=np.float32)
 
     result = []
     for idx in np.ndindex(*signal.shape[2:]):
-        idx_spatial = (..., ) + idx
+        idx_spatial = (...,) + idx
         signal_spatial = signal[idx_spatial]
         # Multi-dim stack not working, so stack channels and rounds in two steps.
         # https://github.com/dask/dask/issues/7546
@@ -45,7 +47,7 @@ def measure_signal(image, ddf_array, crop):
 def measure_chunk(chunk, frame, crop):
     """Measures statistics of dots in a numpy-based image."""
     signal = np.empty(len(frame.index), dtype=np.float32)
-    centers = frame[['z', 'y', 'x']].values
+    centers = frame[["z", "y", "x"]].values
     for index, center in enumerate(centers):
         start = center - crop // 2
         end = start + crop

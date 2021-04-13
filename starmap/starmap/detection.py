@@ -2,12 +2,9 @@
 
 import dask.array as da
 import numpy as np
-from scipy import ndimage
-from scipy import stats
-from skimage import exposure
-from skimage import filters
-from skimage import morphology
 import xarray as xr
+from scipy import ndimage, stats
+from skimage import exposure, filters, morphology
 
 
 class DetectionError(Exception):
@@ -15,7 +12,15 @@ class DetectionError(Exception):
 
 
 # TODO: Require all multi-dim parameters to be dicts with keys equal to dimension names.
-def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian_sigma=None, fill_volume=None):
+def detect(
+    data,
+    clip_sigma,
+    hysteresis_sigma,
+    depth,
+    filter_size=None,
+    gaussian_sigma=None,
+    fill_volume=None,
+):
     """Applies preprocessing filters, threshold-based detection, and post-process hole-filling.
 
     Parameters
@@ -37,35 +42,43 @@ def detect(data, clip_sigma, hysteresis_sigma, depth, filter_size=None, gaussian
     """
     arr = da.asarray(data)
 
-    result = arr.map_overlap(detect_chunk,
-                             depth=depth,
-                             dtype=np.bool_,
-                             boundary='reflect',
-                             filter_size=filter_size,
-                             gaussian_sigma=gaussian_sigma,
-                             clip_sigma=clip_sigma,
-                             hysteresis_sigma=hysteresis_sigma,
-                             fill_volume=fill_volume)
+    result = arr.map_overlap(
+        detect_chunk,
+        depth=depth,
+        dtype=np.bool_,
+        boundary="reflect",
+        filter_size=filter_size,
+        gaussian_sigma=gaussian_sigma,
+        clip_sigma=clip_sigma,
+        hysteresis_sigma=hysteresis_sigma,
+        fill_volume=fill_volume,
+    )
 
     if isinstance(data, xr.DataArray):
-        result = xr.DataArray(result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs)
-        if 'processing' not in result.attrs:
-            result.attrs['processing'] = []
-        result.attrs['processing'].append({
-            'name': 'detect',
-            'clip_sigma': clip_sigma,
-            'hysteresis_sigma': hysteresis_sigma,
-            'depth': depth,
-            'filter_size': filter_size,
-            'gaussian_sigma': gaussian_sigma,
-            'fill_volume': fill_volume
-        })
+        result = xr.DataArray(
+            result, dims=data.dims, coords=data.coords, name=data.name, attrs=data.attrs
+        )
+        if "processing" not in result.attrs:
+            result.attrs["processing"] = []
+        result.attrs["processing"].append(
+            {
+                "name": "detect",
+                "clip_sigma": clip_sigma,
+                "hysteresis_sigma": hysteresis_sigma,
+                "depth": depth,
+                "filter_size": filter_size,
+                "gaussian_sigma": gaussian_sigma,
+                "fill_volume": fill_volume,
+            }
+        )
     if isinstance(data, np.ndarray):
         result = result.compute()
     return result
 
 
-def detect_chunk(chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume):
+def detect_chunk(
+    chunk, filter_size, gaussian_sigma, clip_sigma, hysteresis_sigma, fill_volume
+):
     """Run detection on one chunk of an image.  See `detect`."""
     data = exposure.rescale_intensity(chunk.astype(np.float32))
 

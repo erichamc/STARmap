@@ -1,28 +1,29 @@
 """Tests for running all pipeline stages outside of pipeline framework."""
 import pytest
-
 import xarray as xr
 
-from starmap import analysis
-from starmap import convex_hull
-from starmap import featurization
-from starmap import registration_lib
-from starmap import registration_dots
-from starmap import registration_utils
-from starmap import selection
-from starmap import segmentation_cellpose
-from starmap import segmentation_dilation
-from starmap import storage
+from starmap import (
+    analysis,
+    convex_hull,
+    featurization,
+    registration_dots,
+    registration_lib,
+    registration_utils,
+    segmentation_cellpose,
+    segmentation_dilation,
+    selection,
+    storage,
+)
 
 
 @pytest.mark.slow  # about 150 seconds
 @pytest.mark.gpu
 @pytest.mark.bigdata
 def test_e2e(testdata_big):
-    data_stitch = storage.read_array(str(testdata_big / '20201028ofc200retro4v2.stamp'))
+    data_stitch = storage.read_array(str(testdata_big / "20201028ofc200retro4v2.stamp"))
 
     data_base = data_stitch.sel(round=0)
-    data_base = selection.sel_coord(data_base, 'encoding', 'DAPI').squeeze('channel')
+    data_base = selection.sel_coord(data_base, "encoding", "DAPI").squeeze("channel")
 
     comb_channels = [0, 1, 2, 4]
     data_comb = data_stitch.sel(round=range(6), channel=comb_channels)
@@ -34,33 +35,41 @@ def test_e2e(testdata_big):
     shifts_comb_base = None
     for rnd in range(data_stitch.shape[0]):
         data_stitch_rnd = data_stitch.sel(round=rnd)
-        data_rnd_base = selection.sel_coord(data_stitch_rnd, 'encoding', 'DAPI').squeeze('channel')
+        data_rnd_base = selection.sel_coord(
+            data_stitch_rnd, "encoding", "DAPI"
+        ).squeeze("channel")
         shifts_rnd = registration_lib.calculate_shifts(data_base, data_rnd_base)
         shifts_rnd = shifts_rnd[..., :3]
 
-        num_channels = len(data_stitch['channel'])
-        shifts_rnd = xr.concat([shifts_rnd for _ in range(num_channels)], dim='channel')
-        shifts_rnd['channel'] = range(num_channels)
+        num_channels = len(data_stitch["channel"])
+        shifts_rnd = xr.concat([shifts_rnd for _ in range(num_channels)], dim="channel")
+        shifts_rnd["channel"] = range(num_channels)
         if rnd == 0:
             shifts_comb_base = shifts_rnd
 
         if rnd < 6:
-            shifts = registration_utils.combine_shifts(shifts_rnd, shifts_comb.sel(round=rnd), shifts_comb_base)
+            shifts = registration_utils.combine_shifts(
+                shifts_rnd, shifts_comb.sel(round=rnd), shifts_comb_base
+            )
         else:
             shifts = shifts_rnd
 
-        smoothing_chunks = {'z_chunk': 1, 'y_chunk': -1, 'x_chunk': -1, 'shift': -1}
+        smoothing_chunks = {"z_chunk": 1, "y_chunk": -1, "x_chunk": -1, "shift": -1}
         smoothing_factor = 0.2
-        shifts_smoothed = registration_utils.smooth_shifts(shifts, smoothing_chunks, smoothing_factor)
+        shifts_smoothed = registration_utils.smooth_shifts(
+            shifts, smoothing_chunks, smoothing_factor
+        )
 
         depth = (0, 5, 5)
         order = 3
-        data_reg_rnd = registration_lib.apply_shifts(data_stitch_rnd, shifts_smoothed, depth, order)
+        data_reg_rnd = registration_lib.apply_shifts(
+            data_stitch_rnd, shifts_smoothed, depth, order
+        )
 
         data_reg.append(data_reg_rnd)
-    data_reg = xr.concat(data_reg, 'round')
+    data_reg = xr.concat(data_reg, "round")
 
-    model_type = 'cyto'
+    model_type = "cyto"
     diameter = 5
     gpu = True
     net_avg = False  # Testing only: less accurate, but faster.
@@ -69,22 +78,29 @@ def test_e2e(testdata_big):
     cellprob_threshold = 0
 
     data_nuc = data_reg.sel(round=[7])
-    data_nuc = selection.sel_coord(data_nuc, 'encoding', 'DAPI')
+    data_nuc = selection.sel_coord(data_nuc, "encoding", "DAPI")
 
     # TODO: Use data with RNA stain for cell segmentation
     data_cell = data_reg.sel(round=[7])
-    data_cell = selection.sel_coord(data_nuc, 'encoding', 'DAPI')
+    data_cell = selection.sel_coord(data_nuc, "encoding", "DAPI")
 
-    data_nuc_seg = segmentation_cellpose.segment_nucleus_arr(data_nuc, model_type, diameter, gpu, net_avg, tile,
-                                                             cellprob_threshold, augment)
-    data_cell_seg = segmentation_cellpose.segment_cell_arr(data_cell, data_nuc, diameter, gpu, net_avg, tile,
-                                                           cellprob_threshold, augment)
+    data_nuc_seg = segmentation_cellpose.segment_nucleus_arr(
+        data_nuc, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment
+    )
+    data_cell_seg = segmentation_cellpose.segment_cell_arr(
+        data_cell, data_nuc, diameter, gpu, net_avg, tile, cellprob_threshold, augment
+    )
 
     expand_fp = 100
     expand_iters = 3
-    data_cell_expand_seg = segmentation_dilation.segment_dilation_arr(data_cell_seg, expand_fp, expand_iters)
+    data_cell_expand_seg = segmentation_dilation.segment_dilation_arr(
+        data_cell_seg, expand_fp, expand_iters
+    )
 
-    df_hulls = convex_hull.find_hulls_arr(data_cell_expand_seg, diameter, expand_fp, expand_iters)
+    df_hulls = convex_hull.find_hulls_arr(
+        data_cell_expand_seg, diameter, expand_fp, expand_iters
+    )
+    assert df_hulls.shape[1] == 1
 
     df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
 
@@ -95,8 +111,15 @@ def test_e2e(testdata_big):
     featurize_diameter = 500
     featurize_separation = 500
     featurize_crop = 500
-    df_coords, df_signal = featurization.extract_features_arr(data_reg, featurize_minmass, featurize_diameter,
-                                                              featurize_separation, featurize_crop, {}, 5)
+    df_coords, df_signal = featurization.extract_features_arr(
+        data_reg,
+        featurize_minmass,
+        featurize_diameter,
+        featurize_separation,
+        featurize_crop,
+        {},
+        5,
+    )
 
     assert df_coords.shape[1] == 10
     assert df_signal.shape[1] == 3

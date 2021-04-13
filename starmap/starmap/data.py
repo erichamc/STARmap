@@ -1,12 +1,12 @@
 """Simple API for common data access operations."""
 import xarray as xr
 
-from starmap import pipeline
-from starmap import storage
+from starmap import pipeline, storage
 
 
 class DataApi:
     """Methods for accessing StarMap Data for a given processing run."""
+
     def __init__(self, acquisition_name, spec_name, models=None):
         """Construct an api object for a processing run with a database.
 
@@ -21,7 +21,10 @@ class DataApi:
         models: object with DataJoint stage models as attributes (often a pipeline.Pipeline)
             References to database tables contain pipeline metadata
         """
-        self.key = {'acquisition_name': acquisition_name, 'specification_params_name': spec_name}
+        self.key = {
+            "acquisition_name": acquisition_name,
+            "specification_params_name": spec_name,
+        }
         self.models = models if models is not None else pipeline.get_models()
 
     def metadata(self):
@@ -39,8 +42,14 @@ class DataApi:
 
         """
         fields = [
-            f'acquisition_round_{suffix}'
-            for suffix in ('stitch_params', 'resolution', 'shape', 'num_channels', 'dtype')
+            f"acquisition_round_{suffix}"
+            for suffix in (
+                "stitch_params",
+                "resolution",
+                "shape",
+                "num_channels",
+                "dtype",
+            )
         ]
         query = self.models.AcquisitionRoundMetadata & self.key
         return query.fetch(*fields, as_dict=True)[0]
@@ -58,8 +67,12 @@ class DataApi:
         path: str
             The filepath of a xarray.DataArray object.
         """
-        query = self.models.StitchRound * self.models.Specification & self.key & {'acquisition_round': rnd}
-        return query.fetch1('stitch_round_path')
+        query = (
+            self.models.StitchRound * self.models.Specification
+            & self.key
+            & {"acquisition_round": rnd}
+        )
+        return query.fetch1("stitch_round_path")
 
     def stitched_data(self, rnd):
         """Returns stitched, but unaligned data.
@@ -77,7 +90,7 @@ class DataApi:
         path = self.stitched_path(rnd)
         return storage.read_array(path)
 
-    def registered_path(self, rnd, kind='3d'):
+    def registered_path(self, rnd, kind="3d"):
         """Return path to stitched, but unregistered data.
 
         Parameters
@@ -90,16 +103,26 @@ class DataApi:
          path: str
             The filepath of a xarray.DataArray object.
         """
-        kind_map = {'3d': 'register_shift_round_path', 'zmax': 'register_shift_round_z_path'}
+        kind_map = {
+            "3d": "register_shift_round_path",
+            "zmax": "register_shift_round_z_path",
+        }
         try:
             column = kind_map[kind]
         except KeyError as err:
-            raise ValueError('Unrecognized value of kind: %s.  Expected in: %s' % (kind, kind_map.keys())) from err
+            raise ValueError(
+                "Unrecognized value of kind: %s.  Expected in: %s"
+                % (kind, kind_map.keys())
+            ) from err
 
-        query = self.models.RegisterShiftRound * self.models.Specification & self.key & {'acquisition_round': rnd}
+        query = (
+            self.models.RegisterShiftRound * self.models.Specification
+            & self.key
+            & {"acquisition_round": rnd}
+        )
         return query.fetch1(column)
 
-    def registered_data(self, rnd, kind='3d'):
+    def registered_data(self, rnd, kind="3d"):
         """Returns aligned data.
 
         Parameters
@@ -126,7 +149,7 @@ class DataApi:
             Integer array with nucleus segmentation labels, using 0 for background.
         """
         query = self.models.NucleusSegment * self.models.Specification & self.key
-        path = query.fetch1('nucleus_segment_path')
+        path = query.fetch1("nucleus_segment_path")
         return storage.read_array(path)
 
     def cell_segmentation_data(self, expanded=True):
@@ -139,10 +162,10 @@ class DataApi:
         """
         if expanded:
             model = self.models.CellExpand
-            column = 'cell_expand_path'
+            column = "cell_expand_path"
         else:
             model = self.models.CellSegment
-            column = 'cell_segment_path'
+            column = "cell_segment_path"
 
         query = model * self.models.Specification & self.key
         path = query.fetch1(column)
@@ -157,7 +180,9 @@ class DataApi:
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected, barcode, confidence, nbad, gene
         """
-        path = (self.models.Featurize * self.models.Specification & self.key).fetch1('featurize_coords_path')
+        path = (self.models.Featurize * self.models.Specification & self.key).fetch1(
+            "featurize_coords_path"
+        )
         return storage.read_df(path)
 
     def dot_signals(self):
@@ -169,7 +194,9 @@ class DataApi:
             Index: feature
             Columns: round, channel, signal
         """
-        path = (self.models.Featurize * self.models.Specification & self.key).fetch1('featurize_signal_path')
+        path = (self.models.Featurize * self.models.Specification & self.key).fetch1(
+            "featurize_signal_path"
+        )
         return storage.read_df(path)
 
     def cells(self):
@@ -181,7 +208,9 @@ class DataApi:
             Index: hull_id
             Column: hull (list of coordinates)
         """
-        path = (self.models.ConvexHull * self.models.Specification & self.key).fetch1('convex_hull_path')
+        path = (self.models.ConvexHull * self.models.Specification & self.key).fetch1(
+            "convex_hull_path"
+        )
         return storage.read_df(path)
 
     def dot_cell_join(self):
@@ -193,8 +222,9 @@ class DataApi:
             Index: feature
             Column: hull_id
         """
-        path = (self.models.FeatureSegmentJoin * self.models.Specification
-                & self.key).fetch1('feature_segment_join_path')
+        path = (
+            self.models.FeatureSegmentJoin * self.models.Specification & self.key
+        ).fetch1("feature_segment_join_path")
         return storage.read_df(path)
 
     def stain_details(self):
@@ -206,7 +236,9 @@ class DataApi:
             Index: kind, label
             Columns: count, sum, com_0, com_1, com_2
         """
-        path = (self.models.Analyze * self.models.Specification & self.key).fetch1('analyze_stats_path')
+        path = (self.models.Analyze * self.models.Specification & self.key).fetch1(
+            "analyze_stats_path"
+        )
         return storage.read_df(path)
 
     def stain_signals(self):
@@ -218,7 +250,9 @@ class DataApi:
             Index: kind, label
             Columns: round, channel, sum, encoding
         """
-        path = (self.models.Analyze * self.models.Specification & self.key).fetch1('analyze_signal_path')
+        path = (self.models.Analyze * self.models.Specification & self.key).fetch1(
+            "analyze_signal_path"
+        )
         return storage.read_df(path)
 
     def sparse_dots_coords(self):
@@ -231,7 +265,7 @@ class DataApi:
             Columns: z, y, x, mass, round_detected, channel_detected
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        path = query.fetch1('featurize_sparse_coords_path')
+        path = query.fetch1("featurize_sparse_coords_path")
         return storage.read_df(path)
 
     def sparse_dots_signals(self):
@@ -244,7 +278,7 @@ class DataApi:
             Columns: round, channel, signal
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        path = query.fetch1('featurize_sparse_signal_path')
+        path = query.fetch1("featurize_sparse_signal_path")
         return storage.read_df(path)
 
     def sparse_dots_cell_join(self):
@@ -256,8 +290,10 @@ class DataApi:
             Index: feature
             Columns: segment_id
         """
-        query = self.models.FeatureSparseSegmentJoin * self.models.Specification & self.key
-        path = query.fetch1('feature_sparse_segment_join_path')
+        query = (
+            self.models.FeatureSparseSegmentJoin * self.models.Specification & self.key
+        )
+        path = query.fetch1("feature_sparse_segment_join_path")
         return storage.read_df(path)
 
     def carry_over(self):
@@ -269,7 +305,9 @@ class DataApi:
             Index: round_detected, channel_detected, round, channel
             Columns: num, median, mad
         """
-        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification & self.key).fetch1('analyze_carry_over')
+        frame_bytes = (
+            self.models.AnalyzeCarryOver * self.models.Specification & self.key
+        ).fetch1("analyze_carry_over")
         return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_per_channel(self):
@@ -281,8 +319,9 @@ class DataApi:
             Index: channel_detected, channel
             Columns: num, median, mad
         """
-        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
-                       & self.key).fetch1('analyze_carry_over_per_channel')
+        frame_bytes = (
+            self.models.AnalyzeCarryOver * self.models.Specification & self.key
+        ).fetch1("analyze_carry_over_per_channel")
         return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_dots(self):
@@ -295,15 +334,18 @@ class DataApi:
             Columns: round_detected, channel_detected, segment_id, signal, round, channel,
                      signal_detected, signal_norm, quantile
         """
-        frame_bytes = (self.models.AnalyzeCarryOver * self.models.Specification
-                       & self.key).fetch1('analyze_carry_over_filtered')
+        frame_bytes = (
+            self.models.AnalyzeCarryOver * self.models.Specification & self.key
+        ).fetch1("analyze_carry_over_filtered")
         return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_matrix(self):
-        dct = (self.models.CorrectCarryOver * self.models.Specification & self.key).fetch1('correct_carry_over_matrix')
+        dct = (
+            self.models.CorrectCarryOver * self.models.Specification & self.key
+        ).fetch1("correct_carry_over_matrix")
         return xr.DataArray.from_dict(dct)
 
     def stain_signals_corrected(self):
         query = self.models.CorrectCarryOver * self.models.Specification & self.key
-        series_bytes = query.fetch1('correct_carry_over_signal')
+        series_bytes = query.fetch1("correct_carry_over_signal")
         return storage.bytes_to_pd(series_bytes)

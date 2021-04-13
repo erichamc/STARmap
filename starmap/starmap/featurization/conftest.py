@@ -1,18 +1,17 @@
 """Shared featurization testing configuration."""
-import pytest
-
 import dask.array as da
 import numpy as np
+import pytest
 from trackpy.artificial import draw_spots
 
 
-@pytest.fixture(name='positions')
+@pytest.fixture(name="positions")
 def positions_fixture():
     """Fixture of dot locations."""
     return np.array([[5, 14, 28], [8, 24, 11], [8, 26, 29], [44, 41, 29]])
 
 
-@pytest.fixture(name='image')
+@pytest.fixture(name="image")
 def image_fixture(positions):
     """Fixture to create rounds of a dataset containing barcoded dots."""
     shape = (50, 50, 50)
