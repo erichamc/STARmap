@@ -1,42 +1,29 @@
 """Tests for featurization.detection."""
-import pathlib
-
 import dask.dataframe as dd
-import numpy as np
-import pandas as pd
 import pytest
+from dask.dataframe.utils import assert_eq
 
 from starmap import featurization
 
-TESTDATA = pathlib.Path(__file__).parent / "testdata"
-
 
 @pytest.mark.smoke
-def test_detect_features(image):
-    ddf_merged = featurization.detect_features(
-        image, diameter=11, minmass=1000, separation=11
+@pytest.mark.parametrize(
+    "use_chunks, depth", [(False, None), (False, (9, 9, 9)), (True, (9, 9, 9))]
+)
+def test_detect_features(image, df_detect, use_chunks, depth):
+    if use_chunks:
+        image = image.rechunk({2: 25, 3: 25, 4: 25})
+        df_detect.loc[df_detect["z_chunk"] > 25, "z_chunk"] -= 25
+        df_detect.loc[df_detect["y_chunk"] > 25, "y_chunk"] -= 25
+        df_detect.loc[df_detect["x_chunk"] > 25, "x_chunk"] -= 25
+
+    ddf_array = featurization.detect_features(
+        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=depth
     )
-    df_actual = dd.concat(ddf_merged.flatten().tolist())
-
-    fname_expected = TESTDATA / "detect_features.csv"
-
-    # Uncomment to rewrite testdata.
-    # df_actual.to_csv(fname_expected, float_format='%.2f')
-
-    dtypes = {
-        "z": np.float32,
-        "y": np.float32,
-        "x": np.float32,
-        "z_chunk": np.float32,
-        "y_chunk": np.float32,
-        "x_chunk": np.float32,
-        "mass": np.float32,
-        "round_detected": np.int8,
-        "channel_detected": np.int8,
-    }
-
-    df_expected = pd.read_csv(fname_expected, index_col=0, dtype=dtypes)
-    # assert_eq(df_actual, df_expected, check_exact=False, atol=1)  # check_exact not working
-    pd.testing.assert_frame_equal(
-        df_actual.compute(), df_expected, check_exact=False, atol=0.01
+    assert ddf_array.shape == image.numblocks[2:]
+    df_actual = dd.concat(ddf_array.flatten().tolist()).compute()
+    df_actual = df_actual.sort_values(
+        ["round_detected", "channel_detected", "z", "y", "x"]
     )
+    df_actual = df_actual.reset_index(drop=True)
+    assert_eq(df_actual, df_detect)

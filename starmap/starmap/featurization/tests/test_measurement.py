@@ -1,9 +1,5 @@
 """Tests for featurization.measurement."""
-
-import dask.array as da
-import dask.dataframe as dd
 import numpy as np
-import pandas as pd
 import pytest
 from dask.array.utils import assert_eq
 
@@ -11,20 +7,32 @@ from starmap import featurization
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize("chunks", [None, (2, 2, 25, 25, 25)])
-def test_measure_signal(positions, image, chunks):
+@pytest.mark.parametrize(
+    "use_chunks, depth", [(False, None), (False, (1, 1, 1)), (True, (1, 1, 1))]
+)
+def test_measure_signal(
+    positions, image, df_detect0, signal_measure, use_chunks, depth
+):
     """Basic tests of measure signal of dots."""
-    ddf_array = np.empty(image.numblocks[2:], dtype=object)
-    frame = pd.DataFrame(positions, columns=["z", "y", "x"])
-    ddf_array[0, 0, 0] = dd.from_pandas(frame, npartitions=1)
 
-    if chunks is not None:
-        image = da.asarray(image, chunks=chunks)
-    signal = featurization.measure_signal(image, ddf_array, crop=(1, 2, 1))
+    if use_chunks:
+        image = image.rechunk({2: 25, 3: 25, 4: 25})
+        ddf_array = np.empty((2, 2, 2), dtype=object)
 
-    expected = [
-        [[257, 257, 0, 0], [0, 0, 369, 369]],
-        [[424, 0, 424, 0], [0, 452, 0, 452]],
-    ]
-    expected = np.array(expected, dtype=np.float32)
-    assert_eq(signal, expected)
+        def cut(df, dim, idx):
+            df = df[(df[dim] > (25 * idx)) & (df[dim] < (25 * (idx + 1)))]
+            df.loc[:, f"{dim}_chunk"] = df[f"{dim}_chunk"] - 25 * idx
+            return df
+
+        for z in range(2):
+            dfz = cut(df_detect0, "z", z)
+            for y in range(2):
+                dfy = cut(dfz, "y", y)
+                for x in range(2):
+                    ddf_array[z, y, x] = cut(dfy, "x", x)
+    else:
+        ddf_array = np.empty((1, 1, 1), dtype=object)
+        ddf_array[0, 0, 0] = df_detect0
+
+    signal = featurization.measure_signal(image, ddf_array, crop=(3, 3, 3), depth=depth)
+    assert_eq(signal, signal_measure)

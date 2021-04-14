@@ -8,10 +8,13 @@ import trackpy as tp
 
 META = dd.utils.make_meta(
     [
+        ("z_chunk", np.float32),
+        ("y_chunk", np.float32),
+        ("x_chunk", np.float32),
+        ("mass", np.float32),
         ("z", np.float32),
         ("y", np.float32),
         ("x", np.float32),
-        ("mass", np.float32),
     ]
 )
 
@@ -35,55 +38,46 @@ def detect_features(image, diameter, minmass, separation, depth=None):
 
     Returns
     -------
-    ddf_chunk : ndarray of pd.DataFrame
-        Array with shape image.numblocks[2:] containing the detections in each chunk in
-        chunk-centric coordinates.  Useful for later statistic measurements of detections.
-    ddf_result : pd.DataFrame
-        Full DataFrame of all detections in global coordinates.
+    ddf_array : ndarray of pd.DataFrame
+        Array with shape image.numblocks[2:] containing the detections in each chunk.
     """
     assert image.ndim == 5
-    image = image.rechunk({0: 1, 1: 1})
+    image = da.asarray(image).rechunk({0: 1, 1: 1})
+
+    # Need pre-overlap chunk size for global coordinates.
+    chunk_spatial = np.array(image.chunksize[2:])
 
     if depth is not None:
         assert len(depth) == 3
-        depth = (0, 0) + tuple(depth)
-        image = da.overlap.overlap(image, depth=depth, boundary="reflect")
-
-    chunk_spatial = np.array(image.chunksize[2:])
+        depth_overlap = (0, 0) + tuple(depth)
+        image = da.overlap.overlap(image, depth=depth_overlap, boundary="reflect")
 
     ddf_all = np.empty(image.numblocks, dtype=object)
 
     block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
     for idx, chunk in block_iter_all:
-        ddf_chunk = dask.delayed(detect_chunk)(chunk, diameter, minmass, separation)
+        offsets = np.multiply(idx[2:], chunk_spatial)
+        ddf_chunk = dask.delayed(detect_chunk)(
+            chunk, diameter, minmass, separation, offsets, depth
+        )
         ddf_chunk = dd.from_delayed(ddf_chunk, meta=META)
-
-        if depth is not None:
-            ddf_spatial = ddf_chunk[["z", "y", "x"]]
-            keep = (ddf_spatial >= depth) & (ddf_spatial < (chunk_spatial - depth))
-            ddf_chunk = ddf_chunk[keep.all(axis=1)]
 
         ddf_chunk["round_detected"] = np.int8(idx[0])
         ddf_chunk["channel_detected"] = np.int8(idx[1])
-        ddf_chunk[["z_chunk", "y_chunk", "x_chunk"]] = ddf_chunk[["z", "y", "x"]]
-
-        offsets = np.multiply(idx[2:], chunk_spatial)
-        if depth is not None:
-            offsets -= depth
-        ddf_chunk[["z", "y", "x"]] += offsets.astype(np.float32)
+        # ddf_chunk["chunk_idx"] = str(idx)
 
         ddf_all[idx] = ddf_chunk
 
     # Merge together all detections from every round/channel for a given block
-    ddf_merged = np.empty(image.numblocks[2:], dtype=object)
-    for idx in np.ndindex(*ddf_merged.shape):
+    ddf_array = np.empty(image.numblocks[2:], dtype=object)
+    for idx in np.ndindex(*ddf_array.shape):
         idx_all = (...,) + idx
-        ddf_merged[idx] = dd.concat(ddf_all[idx_all].flatten().tolist())
+        ddf_array[idx] = dd.concat(ddf_all[idx_all].flatten().tolist())
 
-    return ddf_merged
+    return ddf_array
 
 
-def detect_chunk(chunk, diameter, minmass, separation):
+def detect_chunk(chunk, diameter, minmass, separation, offsets, depth):
     """Detects dots on a numpy-backed image."""
     frame = tp.locate(
         chunk,
@@ -93,6 +87,23 @@ def detect_chunk(chunk, diameter, minmass, separation):
         engine="numba",
         characterize=False,  # Characterization is time-intensive (I think)
     )
+
+    # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
+    # so return a correct one.
     if frame.empty:
         return META
-    return frame.dropna().astype(META.dtypes).sort_values(["z", "y", "x"])
+
+    frame = frame.dropna()
+
+    if depth is not None:
+        ddf_spatial = frame[["z", "y", "x"]]
+        max_extent = np.subtract(chunk.shape[2:], depth)
+        keep = (ddf_spatial >= depth) & (ddf_spatial < max_extent)
+        frame = frame[keep.all(axis=1)]
+        frame[["z", "y", "x"]] -= depth
+
+    frame = frame.rename(columns={"z": "z_chunk", "y": "y_chunk", "x": "x_chunk"})
+    frame[["z", "y", "x"]] = frame[["z_chunk", "y_chunk", "x_chunk"]]
+    frame[["z_chunk", "y_chunk", "x_chunk"]] += offsets
+
+    return frame.astype(META.dtypes).sort_values(["z", "y", "x"]).reset_index(drop=True)
