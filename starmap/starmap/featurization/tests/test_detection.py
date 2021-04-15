@@ -7,23 +7,51 @@ from starmap import featurization
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize(
-    "use_chunks, depth", [(False, None), (False, (9, 9, 9)), (True, (9, 9, 9))]
-)
-def test_detect_features(image, df_detect, use_chunks, depth):
-    if use_chunks:
-        image = image.rechunk({2: 25, 3: 25, 4: 25})
-        df_detect.loc[df_detect["z_chunk"] > 25, "z_chunk"] -= 25
-        df_detect.loc[df_detect["y_chunk"] > 25, "y_chunk"] -= 25
-        df_detect.loc[df_detect["x_chunk"] > 25, "x_chunk"] -= 25
-
+@pytest.mark.parametrize("depth", [None, (9, 9, 9)])
+def test_detect_features_combinatorial(data_combinatorial, depth):
+    image, df_expected, _ = data_combinatorial
+    image = image[[0]]
     ddf_array = featurization.detect_features(
         image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=depth
     )
-    assert ddf_array.shape == image.numblocks[2:]
-    df_actual = dd.concat(ddf_array.flatten().tolist()).compute()
-    df_actual = df_actual.sort_values(
-        ["round_detected", "channel_detected", "z", "y", "x"]
+    df_actual = dd.concat(ddf_array.flatten().tolist())
+    assert_eq(df_actual, df_expected)
+
+
+@pytest.mark.smoke
+@pytest.mark.filterwarnings(
+    "ignore:All local maxima were in the margins.:UserWarning:trackpy.find"
+)
+def test_detect_features_combinatorial_chunked(data_combinatorial_chunked):
+    image, df_expected, _ = data_combinatorial_chunked
+    image = image[[0]]
+    ddf_array = featurization.detect_features(
+        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=(9, 9, 9)
     )
-    df_actual = df_actual.reset_index(drop=True)
-    assert_eq(df_actual, df_detect)
+    df_actual = dd.concat(ddf_array.flatten().tolist())
+    assert_eq(df_actual, df_expected)
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize("depth", [None, (9, 9, 9)])
+def test_detect_features_sequential(data_sequential, depth):
+    image, df_expected, _ = data_sequential
+    ddf_array = featurization.detect_features(
+        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=depth
+    )
+    df_actual = dd.concat(ddf_array.flatten().tolist()).compute()
+    assert_eq(df_actual, df_expected)
+
+
+@pytest.mark.smoke
+@pytest.mark.filterwarnings(
+    "ignore:Image is completely black.:UserWarning:trackpy.find",
+    "ignore:All local maxima were in the margins.:UserWarning:trackpy.find",
+)
+def test_detect_features_sequential_chunked(data_sequential_chunked):
+    image, df_expected, _ = data_sequential_chunked
+    ddf_array = featurization.detect_features(
+        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=(9, 9, 9)
+    )
+    df_actual = dd.concat(ddf_array.flatten().tolist()).compute()
+    assert_eq(df_actual, df_expected)

@@ -6,15 +6,14 @@ import dask.dataframe as dd
 import numpy as np
 import trackpy as tp
 
+SEQUENTIAL_INDICES = False
+
 META = dd.utils.make_meta(
     [
-        ("z_chunk", np.float32),
-        ("y_chunk", np.float32),
-        ("x_chunk", np.float32),
-        ("mass", np.float32),
         ("z", np.float32),
         ("y", np.float32),
         ("x", np.float32),
+        ("mass", np.float32),
     ]
 )
 
@@ -44,8 +43,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     assert image.ndim == 5
     image = da.asarray(image).rechunk({0: 1, 1: 1})
 
-    # Need pre-overlap chunk size for global coordinates.
-    chunk_spatial = np.array(image.chunksize[2:])
+    chunk_spatial_orig = np.array(image.chunksize[2:])
 
     if depth is not None:
         assert len(depth) == 3
@@ -53,18 +51,27 @@ def detect_features(image, diameter, minmass, separation, depth=None):
         image = da.overlap.overlap(image, depth=depth_overlap, boundary="reflect")
 
     ddf_all = np.empty(image.numblocks, dtype=object)
-
-    block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
-    for idx, chunk in block_iter_all:
-        offsets = np.multiply(idx[2:], chunk_spatial)
-        ddf_chunk = dask.delayed(detect_chunk)(
-            chunk, diameter, minmass, separation, offsets, depth
+    total = None
+    block_iter = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
+    for idx, chunk in block_iter:
+        ddf_chunk, num = detect_chunk_delayed(
+            chunk, diameter, minmass, separation, depth
         )
-        ddf_chunk = dd.from_delayed(ddf_chunk, meta=META)
-
         ddf_chunk["round_detected"] = np.int8(idx[0])
         ddf_chunk["channel_detected"] = np.int8(idx[1])
-        # ddf_chunk["chunk_idx"] = str(idx)
+
+        ddf_chunk[["z_chunk", "y_chunk", "x_chunk"]] = ddf_chunk[["z", "y", "x"]]
+        offsets = np.multiply(idx[2:], chunk_spatial_orig).astype(np.float32)
+        ddf_chunk[["z", "y", "x"]] += offsets
+
+        if SEQUENTIAL_INDICES:
+            if total is None:
+                total = num
+            else:
+                ddf_chunk.index += total
+                total += num
+        else:
+            ddf_chunk.index += np.ravel_multi_index(idx, image.numblocks) << 32
 
         ddf_all[idx] = ddf_chunk
 
@@ -77,9 +84,18 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     return ddf_array
 
 
-def detect_chunk(chunk, diameter, minmass, separation, offsets, depth):
+def detect_chunk_delayed(chunk, diameter, minmass, separation, depth):
+    ddf_delayed, num_delayed = dask.delayed(detect_chunk, nout=2)(
+        chunk, diameter, minmass, separation, depth
+    )
+    ddf = dd.from_delayed(ddf_delayed, meta=META)
+    num = dask.array.from_delayed(num_delayed, shape=(), dtype=np.int64)
+    return ddf, num
+
+
+def detect_chunk(chunk, diameter, minmass, separation, depth):
     """Detects dots on a numpy-backed image."""
-    frame = tp.locate(
+    df = tp.locate(
         chunk,
         diameter=diameter,
         minmass=minmass,
@@ -89,21 +105,22 @@ def detect_chunk(chunk, diameter, minmass, separation, offsets, depth):
     )
 
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
-    # so return a correct one.
-    if frame.empty:
-        return META
+    # so return an (empty) frame with correct metadata.
+    if df.empty:
+        return META, 0
 
-    frame = frame.dropna()
+    df = df.dropna()
 
+    # Need to filter out detections in the overlap-borders so that the reset_index
+    # creates an index that is correctly numbered.
     if depth is not None:
-        ddf_spatial = frame[["z", "y", "x"]]
+        ddf_spatial = df[["z", "y", "x"]]
         max_extent = np.subtract(chunk.shape[2:], depth)
         keep = (ddf_spatial >= depth) & (ddf_spatial < max_extent)
-        frame = frame[keep.all(axis=1)]
-        frame[["z", "y", "x"]] -= depth
+        df = df[keep.all(axis=1)]
+        df[["z", "y", "x"]] -= depth
 
-    frame = frame.rename(columns={"z": "z_chunk", "y": "y_chunk", "x": "x_chunk"})
-    frame[["z", "y", "x"]] = frame[["z_chunk", "y_chunk", "x_chunk"]]
-    frame[["z_chunk", "y_chunk", "x_chunk"]] += offsets
+    df = df.sort_values(["z", "y", "x"])
+    df = df.reset_index(drop=True)
 
-    return frame.astype(META.dtypes).sort_values(["z", "y", "x"]).reset_index(drop=True)
+    return df.astype(META.dtypes), len(df.index)
