@@ -1,7 +1,8 @@
 """Tests for featurization.measurement."""
+import numpy as np
 import pytest
 from dask.array.utils import assert_eq
-import numpy as np
+
 from starmap import featurization
 
 

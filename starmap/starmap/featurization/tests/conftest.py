@@ -3,8 +3,8 @@ import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-from trackpy.artificial import draw_spots
 import pytest
+from trackpy.artificial import draw_spots
 
 
 def df_create(data):

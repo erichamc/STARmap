@@ -1,8 +1,8 @@
 import dask
 import numpy as np
+import pytest
 from dask.array.utils import assert_eq as da_assert_eq
 from dask.dataframe.utils import assert_eq as ddf_assert_eq
-import pytest
 
 from starmap import featurization
 
