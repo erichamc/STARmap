@@ -26,3 +26,22 @@ def featurize(image, diameter, minmass, separation, crop, barcode_to_gene=None):
         return ddf, signal, genes, barcodes, confidences
     else:
         return ddf, signal
+
+
+def featurize_xr(image, diameter_nm, minmass, separation_nm, crop_nm, barcode_to_gene):
+    def to_odd_int(x):
+        return int(np.ceil(x) // 2 * 2 + 1)
+
+    resolution_zyx = np.array(image.attrs["resolution"])
+
+    diameter = tuple(to_odd_int(v) for v in diameter_nm / resolution_zyx)
+    # Default smoothing is 1 pixel and diameter must be an odd integer larger than that.
+    diameter = tuple(max(d, 3) for d in diameter)
+    separation = tuple(separation_nm / resolution_zyx)
+    crop = tuple(to_odd_int(v) for v in crop_nm / resolution_zyx)
+
+    df, signal, genes, barcodes, confidences = featurize(
+        image.data, diameter, minmass, separation, crop, barcode_to_gene.data
+    )
+
+    return df, signal, genes, barcodes, confidences
