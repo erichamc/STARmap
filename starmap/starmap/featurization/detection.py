@@ -84,7 +84,13 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     ddf_array = np.empty(image.numblocks[2:], dtype=object)
     for idx in np.ndindex(*ddf_array.shape):
         idx_all = (...,) + idx
-        ddf_array[idx] = dd.concat(ddf_all[idx_all].flatten().tolist())
+        ddf = dd.concat(ddf_all[idx_all].flatten().tolist())
+        # Make a single partition per block:
+        # - Downstream code operates per-block
+        # - Aligns dataframe partitions with gene call array blocks
+        # - Minimizes number of files when doing output
+        ddf = ddf.repartition(npartitions=1)
+        ddf_array[idx] = ddf
 
     return ddf_array
 

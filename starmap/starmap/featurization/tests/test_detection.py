@@ -1,33 +1,9 @@
 """Tests for featurization.detection."""
-import dask.dataframe as dd
 import numpy as np
 import pytest
 from dask.dataframe.utils import assert_eq
 
 from starmap import featurization
-
-
-@pytest.mark.smoke
-@pytest.mark.parametrize("depth", [None, (9, 9, 9)])
-def test_detect_features_combinatorial(data_combinatorial, depth):
-    image, df_expected, _ = data_combinatorial
-    image = image[[0]]
-    ddf_array = featurization.detect_features(
-        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=depth
-    )
-    df_actual = dd.concat(ddf_array.flatten().tolist())
-    assert_eq(df_actual, df_expected)
-
-
-def test_detect_features_combinatorial_chunked(data_combinatorial_chunked):
-    image, ddf_array_expected, _ = data_combinatorial_chunked
-    image = image[[0]]
-    ddf_array = featurization.detect_features(
-        image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=(9, 9, 9)
-    )
-    assert ddf_array.shape == ddf_array_expected.shape
-    for idx in np.ndindex(*ddf_array.shape):
-        assert_eq(ddf_array[idx], ddf_array_expected[idx], check_divisions=False)
 
 
 @pytest.mark.smoke
@@ -38,6 +14,7 @@ def test_sequential(data_sequential, depth):
         image, diameter=(9, 9, 9), minmass=1000, separation=(9, 9, 9), depth=depth
     )
     assert ddf_array.shape == (1, 1, 1)
+    assert ddf_array[0, 0, 0].npartitions == 1
     assert_eq(ddf_array[0, 0, 0], df_expected)
 
 
@@ -49,4 +26,5 @@ def test_sequential_chunked(data_sequential_chunked):
     )
     assert ddf_array.shape == ddf_array_expected.shape
     for idx in np.ndindex(*ddf_array.shape):
+        assert ddf_array[idx].npartitions == 1
         assert_eq(ddf_array[idx], ddf_array_expected[idx], check_divisions=False)

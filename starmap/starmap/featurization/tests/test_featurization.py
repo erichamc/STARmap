@@ -9,24 +9,36 @@ from starmap import featurization
 
 
 @pytest.mark.smoke
-def test_combinatorial(data_combinatorial):
-    image, df_expected, signal_expected = data_combinatorial
+def test_sequential(data_sequential):
+    image, df_expected, signal_expected = data_sequential
 
     diameter = (9, 9, 9)
     minmass = 1000
     separation = (9, 9, 9)
     crop = (3, 3, 3)
-    bc2g = [["gene00", "gene01"], ["gene10", "gene11"]]
+    df, signal = featurization.featurize(image, diameter, minmass, separation, crop)
+    assert df.npartitions == 1
+    ddf_assert_eq(df, df_expected)
+    da_assert_eq(signal.compute(), signal_expected)
 
-    result = featurization.featurize(image, diameter, minmass, separation, crop, bc2g)
-    df, signal, genes, barcodes, confidences = dask.compute(*result)
+
+@pytest.mark.smoke
+def test_combinatorial(data_combinatorial):
+    image, df_expected, signal_expected, barcode_to_gene = data_combinatorial
+
+    diameter = (9, 9, 9)
+    minmass = 1000
+    separation = (9, 9, 9)
+    crop = (3, 3, 3)
+
+    result = featurization.featurize_combinatorial(
+        image, diameter, minmass, separation, crop, barcode_to_gene
+    )
+    df, signal, barcodes, confidences = dask.compute(*result)
 
     ddf_assert_eq(df, df_expected)
 
     da_assert_eq(signal, signal_expected)
-
-    genes_expected = ["gene01", "gene00", "gene10", "gene11"]
-    da_assert_eq(genes, genes_expected)
 
     barcodes_expected = [[0, 1], [0, 0], [1, 0], [1, 1]]
     da_assert_eq(barcodes, barcodes_expected)
@@ -38,18 +50,16 @@ def test_combinatorial(data_combinatorial):
 @pytest.mark.smoke
 def test_combinatorial_xr(data_combinatorial):
     """Test featurization with xarray inputs."""
-    image, df_expected, signal_expected = data_combinatorial
+    image, df_expected, signal_expected, barcode_to_gene = data_combinatorial
 
     arr = xr.DataArray(
         image,
         dims=["round", "channel", "z", "y", "x"],
         attrs={"resolution": [100, 100, 100]},
     )
-    barcode_to_gene = xr.DataArray(
-        [["gene00", "gene01"], ["gene10", "gene11"]], dims=["round0", "round1"]
-    )
+    barcode_to_gene = xr.DataArray(barcode_to_gene, dims=["round0", "round1"])
 
-    result = featurization.featurize_xr(
+    result = featurization.featurize_combinatorial_xr(
         arr,
         diameter_nm=900,
         minmass=1000,
@@ -57,14 +67,11 @@ def test_combinatorial_xr(data_combinatorial):
         crop_nm=300,
         barcode_to_gene=barcode_to_gene,
     )
-    df, signal, genes, barcodes, confidences = dask.compute(*result)
+    df, signal, barcodes, confidences = dask.compute(*result)
 
     ddf_assert_eq(df, df_expected)
 
     da_assert_eq(signal, signal_expected)
-
-    genes_expected = ["gene01", "gene00", "gene10", "gene11"]
-    da_assert_eq(genes, genes_expected)
 
     barcodes_expected = [[0, 1], [0, 0], [1, 0], [1, 1]]
     da_assert_eq(barcodes, barcodes_expected)

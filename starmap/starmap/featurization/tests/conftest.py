@@ -46,7 +46,8 @@ def data_combinatorial(request):
     img01 = draw_spots(shape, positions[np.array([2, 3])], size=3)
     img10 = draw_spots(shape, positions[np.array([0, 2])], size=4)
     img11 = draw_spots(shape, positions[np.array([1, 3])], size=5)
-    image = da.asarray(np.stack([[img00, img01], [img10, img11]]))
+    image = np.stack([[img00, img01], [img10, img11]])
+    barcode2gene = [["gene00", "gene01"], ["gene10", "gene11"]]
     df = df_create(
         [
             [0, 10, 24, 11, 3860.12, 0, 0, 10, 24, 11],
@@ -55,6 +56,7 @@ def data_combinatorial(request):
             [4294967297, 39, 20, 29, 9360.46, 0, 1, 39, 20, 29],
         ]
     )
+    df["gene"] = ["gene01", "gene00", "gene10", "gene11"]
 
     signal = np.array(
         [
@@ -66,7 +68,7 @@ def data_combinatorial(request):
         dtype=np.float32,
     )
 
-    return image, df, signal
+    return da.asarray(image), df, da.asarray(signal), barcode2gene
 
 
 @pytest.fixture
@@ -90,7 +92,7 @@ def data_sequential():
     img01 = draw_spots(shape, positions[[2]], size=3)
     img10 = draw_spots(shape, positions[[0]], size=4)
     img11 = draw_spots(shape, positions[[1]], size=5)
-    image = da.asarray(np.stack([[img00, img01], [img10, img11]]))
+    image = np.stack([[img00, img01], [img10, img11]])
 
     df = df_create(
         [
@@ -111,7 +113,7 @@ def data_sequential():
         dtype=np.float32,
     )
 
-    return image, df, signal
+    return da.asarray(image), df, da.asarray(signal)
 
 
 @pytest.fixture
