@@ -6,6 +6,11 @@ import dask.dataframe as dd
 import numpy as np
 import trackpy as tp
 
+IGNORE_TRACKPY_WARNINGS = {
+    "All local maxima were in the margins.",
+    "Image is completely black.",
+}
+
 SEQUENTIAL_INDICES = False
 
 META = dd.utils.make_meta(
@@ -95,14 +100,24 @@ def detect_chunk_delayed(chunk, diameter, minmass, separation, depth):
 
 def detect_chunk(chunk, diameter, minmass, separation, depth):
     """Detects dots on a numpy-backed image."""
-    df = tp.locate(
-        chunk,
-        diameter=diameter,
-        minmass=minmass,
-        separation=separation,
-        engine="numba",
-        characterize=False,  # Characterization is time-intensive (I think)
-    )
+    import warnings
+
+    with warnings.catch_warnings():
+        for msg in IGNORE_TRACKPY_WARNINGS:
+            warnings.filterwarnings(
+                action="ignore",
+                category=UserWarning,
+                message=msg,
+                module="trackpy.find",
+            )
+        df = tp.locate(
+            chunk,
+            diameter=diameter,
+            minmass=minmass,
+            separation=separation,
+            engine="numba",
+            characterize=False,  # Characterization is time-intensive (I think)
+        )
 
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
     # so return an (empty) frame with correct metadata.

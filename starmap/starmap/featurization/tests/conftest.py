@@ -1,5 +1,6 @@
-"""Shared featurization testing configuration."""
+"""Shared featurization test data and configuration."""
 import dask.array as da
+import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 from trackpy.artificial import draw_spots
@@ -71,15 +72,10 @@ def data_combinatorial(request):
 @pytest.fixture
 def data_combinatorial_chunked(data_combinatorial):
     image, df, signal = data_combinatorial
-
     image = image.rechunk({2: 25, 3: 25, 4: 25})
-
     df.index = [0, 4294967296, 47244640256, 55834574848]
-    df.loc[df["z_chunk"] > 25, "z_chunk"] -= 25
-    df.loc[df["y_chunk"] > 25, "y_chunk"] -= 25
-    df.loc[df["x_chunk"] > 25, "x_chunk"] -= 25
-
-    return image, df, signal
+    ddf_array = df2array(df)
+    return image, ddf_array, signal
 
 
 @pytest.fixture
@@ -107,10 +103,10 @@ def data_sequential():
 
     signal = np.array(
         [
-            [[3401, 0], [0, 6103]],
-            [[3401, 0], [5715, 0]],
-            [[0, 4961], [5715, 0]],
-            [[0, 4961], [0, 6103]],
+            [[3401, 0], [0, 0]],
+            [[0, 4961], [0, 0]],
+            [[0, 0], [5715, 0]],
+            [[0, 0], [0, 6103]],
         ],
         dtype=np.float32,
     )
@@ -121,12 +117,29 @@ def data_sequential():
 @pytest.fixture
 def data_sequential_chunked(data_sequential):
     image, df, signal = data_sequential
-
     image = image.rechunk({2: 25, 3: 25, 4: 25})
-
     df.index = [21474836480, 47244640256, 73014444032, 103079215104]
-    df.loc[df["z_chunk"] > 25, "z_chunk"] -= 25
-    df.loc[df["y_chunk"] > 25, "y_chunk"] -= 25
-    df.loc[df["x_chunk"] > 25, "x_chunk"] -= 25
+    ddf_array = df2array(df)
 
-    return image, df, signal
+    # Signals get reordered by chunking.  They will be in the order of
+    # dd.concat(ddf_array.flatten())
+    signal = signal[[3, 2, 1, 0]]
+    return image, ddf_array, signal
+
+
+def df2array(df):
+    ddf_array = np.empty((2, 2, 2), dtype=object)
+    for z in range(2):
+        dfz = cut(df, "z", z)
+        for y in range(2):
+            dfy = cut(dfz, "y", y)
+            for x in range(2):
+                dfx = cut(dfy, "x", x)
+                ddf_array[z, y, x] = dd.from_pandas(dfx, npartitions=1)
+    return ddf_array
+
+
+def cut(df, dim, idx):
+    df = df[(df[dim] > (25 * idx)) & (df[dim] < (25 * (idx + 1)))]
+    df.loc[:, f"{dim}_chunk"] = df[f"{dim}_chunk"] - 25 * idx
+    return df

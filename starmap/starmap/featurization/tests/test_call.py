@@ -18,6 +18,7 @@ def test_call_gene(chunks):
         [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
         [[1.0, 1.0, 1.0], [1, 9, 0.0]],
     ]
+    signal = da.asarray(signal)
     barcode_to_gene = [
         ["gene00", "gene01", "gene02"],
         ["gene10", "gene11", "gene12"],
@@ -25,15 +26,30 @@ def test_call_gene(chunks):
     ]
 
     if chunks is not None:
-        signal = da.asarray(signal, chunks=chunks)
+        signal = signal.rechunk(chunks)
     result = featurization.call_gene(signal, barcode_to_gene)
     genes, barcodes, confidences = dask.compute(*result)
     assert_eq(genes, ["gene01", "gene02", "gene21", "nocall"])
     assert_eq(barcodes, [[0, 1], [0, 2], [2, 1], [-1, 1]])
+    confs_expected = [[10, 10], [20, 10], [np.inf, np.inf], [np.nan, 10]]
     assert_eq(
         confidences,
-        np.array(
-            [[10, 10], [20, 10], [np.inf, np.inf], [np.nan, 10]], dtype=np.float32
-        ),
+        np.array(confs_expected, dtype=np.float32),
         equal_nan=True,
     )
+
+
+@pytest.mark.smoke
+def test_combinatorial(data_combinatorial):
+    """Tests barcode calling on combinatorial test fixture."""
+    _, _, signal = data_combinatorial
+    barcode_to_gene = [
+        ["gene00", "gene01", "gene02"],
+        ["gene10", "gene11", "gene12"],
+        ["gene20", "gene21", "gene22"],
+    ]
+    result = featurization.call_gene(signal, barcode_to_gene)
+    genes, barcodes, confidences = dask.compute(*result)
+    assert_eq(genes, ["gene01", "gene00", "gene10", "gene11"])
+    assert_eq(barcodes, [[0, 1], [0, 0], [1, 0], [1, 1]])
+    assert_eq(confidences, np.full((4, 2), np.inf, dtype=np.float32))

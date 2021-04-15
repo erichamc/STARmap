@@ -1,38 +1,47 @@
 """Tests for featurization.measurement."""
-import numpy as np
 import pytest
 from dask.array.utils import assert_eq
-
+import numpy as np
 from starmap import featurization
 
 
 @pytest.mark.smoke
-@pytest.mark.parametrize(
-    "use_chunks, depth", [(False, None), (False, (1, 1, 1)), (True, (1, 1, 1))]
-)
-def test_measure_signal(
-    positions, image, df_detect0, signal_measure, use_chunks, depth
-):
+@pytest.mark.parametrize("depth", [None, (1, 1, 1)])
+def test_sequential(data_sequential, depth):
     """Basic tests of measure signal of dots."""
-
-    if use_chunks:
-        image = image.rechunk({2: 25, 3: 25, 4: 25})
-        ddf_array = np.empty((2, 2, 2), dtype=object)
-
-        def cut(df, dim, idx):
-            df = df[(df[dim] > (25 * idx)) & (df[dim] < (25 * (idx + 1)))]
-            df.loc[:, f"{dim}_chunk"] = df[f"{dim}_chunk"] - 25 * idx
-            return df
-
-        for z in range(2):
-            dfz = cut(df_detect0, "z", z)
-            for y in range(2):
-                dfy = cut(dfz, "y", y)
-                for x in range(2):
-                    ddf_array[z, y, x] = cut(dfy, "x", x)
-    else:
-        ddf_array = np.empty((1, 1, 1), dtype=object)
-        ddf_array[0, 0, 0] = df_detect0
-
+    image, df, signal_expected = data_sequential
+    ddf_array = np.empty(image.numblocks[2:], dtype=object)
+    ddf_array[0, 0, 0] = df
     signal = featurization.measure_signal(image, ddf_array, crop=(3, 3, 3), depth=depth)
-    assert_eq(signal, signal_measure)
+    assert_eq(signal, signal_expected)
+
+
+@pytest.mark.smoke
+def test_sequential_chunked(data_sequential_chunked):
+    """Basic tests of measure signal of dots with a chunked image."""
+    image, ddf_array, signal_expected = data_sequential_chunked
+    signal = featurization.measure_signal(
+        image, ddf_array, crop=(3, 3, 3), depth=(1, 1, 1)
+    )
+    assert_eq(signal, signal_expected)
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize("depth", [None, (1, 1, 1)])
+def test_combinatorial(data_combinatorial, depth):
+    """Basic tests of measure signal of dots."""
+    image, df, signal_expected = data_combinatorial
+    ddf_array = np.empty(image.numblocks[2:], dtype=object)
+    ddf_array[0, 0, 0] = df
+    signal = featurization.measure_signal(image, ddf_array, crop=(3, 3, 3), depth=depth)
+    assert_eq(signal, signal_expected)
+
+
+@pytest.mark.smoke
+def test_combinatorial_chunked(data_combinatorial_chunked):
+    """Basic tests of measure signal of dots with a chunked image."""
+    image, ddf_array, signal_expected = data_combinatorial_chunked
+    signal = featurization.measure_signal(
+        image, ddf_array, crop=(3, 3, 3), depth=(1, 1, 1)
+    )
+    assert_eq(signal, signal_expected)
