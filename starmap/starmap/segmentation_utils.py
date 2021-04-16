@@ -10,16 +10,14 @@ def label_offset(block_info):
     if block_info is not None:
         num = block_info[None]["num-chunks"]
         loc = block_info[None]["chunk-location"]
+        shift = int(np.ceil(np.log2(np.prod(num))))
         offset = np.ravel_multi_index(loc, num)
-        if offset > 0:
-            return offset << 32
-    return 0
+        return shift, offset
+    return 0, 0
 
 
-def remove_oob_and_offset(segments, depth, block_info=None):
+def remove_oob(segments, depth):
     """In-place removal of objects near the edges of segmentation array."""
-    offset = label_offset(block_info)
-
     depth = da.overlap.coerce_depth(segments.ndim, depth)
     maxes = [segments.shape[d] - depth[d] for d in range(segments.ndim)]
 
@@ -33,8 +31,8 @@ def remove_oob_and_offset(segments, depth, block_info=None):
         for dim in range(segments.ndim):
             mid = (oslice[dim].start + oslice[dim].stop) // 2
             inside &= (mid >= depth[dim]) & (mid < maxes[dim])
-        value = label + offset if inside else 0
-        segments[oslice][segments[oslice] == label] = value
+        if not inside:
+            segments[oslice][segments[oslice] == label] = 0
     if missing_labels:
         logging.warning(
             "Found %d missing labels for block_info=%s:\n%s",

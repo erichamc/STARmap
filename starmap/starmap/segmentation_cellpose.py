@@ -45,7 +45,7 @@ def segment_cell_arr(
 
     Returns
     -------
-    segments : array of int64 with same shape as input
+    segments : array of int32 with same shape as input
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     cell_arr_squeeze = cell_arr.squeeze(["round", "channel"])
@@ -131,7 +131,7 @@ def segment_nucleus_arr(
 
     Returns
     -------
-    segments : array of int64 with same shape as input
+    segments : array of int32 with same shape as input
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     nucleus_arr_squeeze = nucleus_arr.squeeze(["round", "channel"])
@@ -220,7 +220,7 @@ def segment(
 
 
     Returns:
-        segments : array of int64 with same shape as input
+        segments : array of int32 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     assert data.ndim in {3, 4}
@@ -252,7 +252,7 @@ def segment(
         trim=False,
         chunks=chunks,
         drop_axis=drop_axis,
-        dtype=np.int64,
+        dtype=np.int32,
         channels=channels,
         model_type=model_type,
         diameter=diameter,
@@ -296,7 +296,7 @@ def segment_chunk(
     # Until templates are allowed in map_blocks, use this hack.
     # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
-        return np.zeros(chunk.shape, dtype=np.int64)
+        return np.zeros(chunk.shape, dtype=np.int32)
 
     if filter_sigma is not None:
         import cupy as cp
@@ -345,14 +345,20 @@ def segment_chunk(
     # Cellpose leaves a lot of garbage to be collected.
     gc.collect()
 
-    # The upper 32 bits of the 64-bit segmentation space is reserved for identifying which chunk the
-    # segmentation was done in.
-    if segments.max() >= (1 << 32):  # Not likely to happen
+    # Some bits are reserved for identifying which chunk the segmentation was done in.
+    segments_max = segments.max()
+    shift, offset = segmentation_utils.label_offset(block_info)
+    allowed_segments = (1 << (31 - shift)) - 1
+    if segments_max >= allowed_segments:
         raise ValueError(
-            "Not allowed more than 2^32 features per chunk -- labels will overlap"
+            "Too many features in chunk; found %s, allowed %d"
+            % (segments_max, allowed_segments)
         )
 
-    segmentation_utils.remove_oob_and_offset(
-        segments, orig_depth, block_info
-    )  # Modifies in-place
+    segments = segments.astype(np.int32)
+
+    segmentation_utils.remove_oob(segments, orig_depth)  # Modifies in-place
+    segments <<= shift
+    segments[segments > 0] += offset
+
     return segments

@@ -7,14 +7,14 @@ from starmap import segmentation_utils
 
 
 @pytest.mark.smoke
-def test_remove_oob_and_offset():
+def test_remove_oob():
     """Verify objects near borders are removed, but not in center region."""
     data = np.zeros((5, 5), dtype=np.int64)
     data[2, 2] = 1
     data[4, 4] = 2
     data[0:2, 0:2] = 3
 
-    segmentation_utils.remove_oob_and_offset(data, depth=2)
+    segmentation_utils.remove_oob(data, depth=2)
 
     expected = np.zeros((5, 5), dtype=np.int64)
     expected[2, 2] = 1
