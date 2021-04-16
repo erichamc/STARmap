@@ -32,23 +32,19 @@ def measure_signal(image, ddf_array, crop, depth=None):
         assert len(depth) == 3
         depth_overlap = (0, 0) + tuple(depth)
         image = da.overlap.overlap(image, depth=depth_overlap, boundary="reflect")
-        depth32 = np.asarray(depth, dtype=np.float32)
-
-        def add_depth(ddf):
-            ddf = ddf.copy()
-            ddf[["z_chunk", "y_chunk", "x_chunk"]] += depth32
-            return ddf
-
-        ddf_array = np.vectorize(add_depth, otypes=[object])(ddf_array)
 
     crop = np.asarray(crop)
     block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
     signal = np.empty(image.numblocks, dtype=object)
-    for idx, chunk in block_iter_all:
-        ddf = ddf_array[idx[2:]]
+    for idx_chunk, chunk in block_iter_all:
+        ddf = ddf_array[idx_chunk[2:]]
         chunk = chunk.squeeze(axis=(0, 1))
-        signal_chunk = dask.delayed(measure_chunk)(chunk, ddf, crop, idx)
-        signal[idx] = da.from_delayed(signal_chunk, shape=(np.nan,), dtype=np.float32)
+        signal_chunk = dask.delayed(measure_chunk)(
+            chunk, ddf, crop, depth, idx_chunk, image.numblocks
+        )
+        signal[idx_chunk] = da.from_delayed(
+            signal_chunk, shape=(np.nan,), dtype=np.float32
+        )
 
     result = []
     for idx in np.ndindex(*signal.shape[2:]):
@@ -63,10 +59,18 @@ def measure_signal(image, ddf_array, crop, depth=None):
     return da.moveaxis(result, 2, 0)
 
 
-def measure_chunk(chunk, frame, crop, idx):
+def measure_chunk(chunk, df, crop, depth, idx_chunk, num_blocks):
     """Measures statistics of dots in a numpy-based image."""
-    signal = np.empty(len(frame.index), dtype=np.float32)
-    centers = frame[["z_chunk", "y_chunk", "x_chunk"]].values
+    signal = np.empty(len(df.index), dtype=np.float32)
+
+    if depth is None:
+        offsets = np.multiply(idx_chunk[2:], chunk.shape)
+    else:
+        chunk_shape = chunk.shape - 2 * np.array(depth)
+        offsets = np.multiply(idx_chunk[2:], chunk_shape) - depth
+
+    centers = df[["z", "y", "x"]].values - offsets
+
     for index, center in enumerate(centers):
         start = (center - crop // 2).astype(np.int64)
         end = (start + crop).astype(np.int64)

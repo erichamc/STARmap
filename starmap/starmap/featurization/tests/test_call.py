@@ -45,16 +45,16 @@ def test_call_gene(chunks, blocks_expected):
 @pytest.mark.smoke
 def test_combinatorial(data_combinatorial):
     """Tests barcode calling on combinatorial test fixture."""
-    _, df_expected, signal, barcode2gene = data_combinatorial
-    genes, barcodes, confidences = featurization.call_gene(signal, barcode2gene)
+    df_expected, signal, barcode_expected, barcode2gene = data_combinatorial[1:]
+    gene, barcode, confidence = featurization.call_gene(signal, barcode2gene)
 
-    assert genes.numblocks[0] == signal.numblocks[0]
-    assert_eq(genes, df_expected["gene"].values)
+    assert gene.numblocks[0] == signal.numblocks[0]
+    assert_eq(gene, df_expected["gene"].values)
 
-    assert barcodes.numblocks[0] == signal.numblocks[0]
-    assert barcodes.dtype == np.int8
-    assert_eq(barcodes, [[0, 1], [0, 0], [1, 0], [1, 1]])
+    assert barcode.numblocks[0] == signal.numblocks[0]
+    assert barcode.dtype == np.int8
+    assert_eq(barcode, barcode_expected)
 
-    assert confidences.numblocks[0] == signal.numblocks[0]
-    assert confidences.dtype == np.float32
-    assert_eq(confidences, np.full((4, 2), np.inf, dtype=np.float32))
+    assert confidence.numblocks[0] == signal.numblocks[0]
+    assert confidence.dtype == np.float32
+    assert_eq(confidence, np.full((4, 2), np.inf, dtype=np.float32))

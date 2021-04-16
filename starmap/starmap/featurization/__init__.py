@@ -12,7 +12,10 @@ from .measurement import measure_signal
 
 
 def featurize(image, diameter, minmass, separation, crop, detect_first_round=False):
-    depth = np.max([diameter, separation, crop], axis=0)
+    depth = np.max([diameter, crop], axis=0) // 2
+    depth = np.max([depth, separation], axis=0)
+    depth = depth.astype(np.int64)
+
     image_detect = image[[0]] if detect_first_round else image
     ddf_array = detection.detect_features(
         image_detect, diameter, minmass, separation, depth

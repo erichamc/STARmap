@@ -10,48 +10,51 @@ from starmap import featurization
 
 @pytest.mark.smoke
 def test_sequential(data_sequential):
-    image, df_expected, signal_expected = data_sequential
+    image, df_true, signal_true = data_sequential
     diameter = (9, 9, 9)
     minmass = 1000
     separation = (9, 9, 9)
     crop = (3, 3, 3)
     df, signal = featurization.featurize(image, diameter, minmass, separation, crop)
     assert df.npartitions == 1
-    ddf_assert_eq(df, df_expected)
-    da_assert_eq(signal.compute(), signal_expected)
+    ddf_assert_eq(df, df_true)
+    da_assert_eq(signal.compute(), signal_true)
 
 
 @pytest.mark.smoke
 def test_combinatorial(data_combinatorial):
-    image, df_expected, signal_expected, barcode_to_gene = data_combinatorial
-    diameter = (9, 9, 9)
-    minmass = 1000
-    separation = (9, 9, 9)
-    crop = (3, 3, 3)
-    result = featurization.featurize_combinatorial(
-        image, diameter, minmass, separation, crop, barcode_to_gene
-    )
-    df, signal, barcodes, confidences = dask.compute(*result)
+    image, df_true, signal_true, barcode_true, barcode2gene = data_combinatorial
 
-    ddf_assert_eq(df, df_expected)
-    da_assert_eq(signal, signal_expected)
-    barcodes_expected = [[0, 1], [0, 0], [1, 0], [1, 1]]
-    da_assert_eq(barcodes, barcodes_expected)
-    confidences_expected = np.full((4, 2), np.inf)
-    da_assert_eq(confidences, confidences_expected)
+    result = featurization.featurize_combinatorial(
+        image,
+        diameter=(9, 9, 9),
+        minmass=1000,
+        separation=(9, 9, 9),
+        crop=(3, 3, 3),
+        barcode2gene=barcode2gene,
+        confidence_threshold=5,
+    )
+    df, signal, barcode, confidences = dask.compute(*result)
+    swap = np.argsort(df.index)  # True signals are in dataframe-order
+
+    ddf_assert_eq(df, df_true)
+    da_assert_eq(signal[swap], signal_true)
+    da_assert_eq(barcode[swap], barcode_true)
+    confidences_true = np.full((4, 2), np.inf)
+    da_assert_eq(confidences[swap], confidences_true)
 
 
 @pytest.mark.smoke
 def test_combinatorial_xr(data_combinatorial):
     """Test featurization with xarray inputs."""
-    image, df_expected, signal_expected, barcode_to_gene = data_combinatorial
+    image, df_true, signal_true, barcode_true, bc2g = data_combinatorial
     arr = xr.DataArray(
         image,
         dims=["round", "channel", "z", "y", "x"],
         coords={"round": [3, 4], "channel": [0, 2]},
         attrs={"resolution": [100, 100, 100]},
     )
-    barcode_to_gene = xr.DataArray(barcode_to_gene, dims=["round0", "round1"])
+    bc2g = xr.DataArray(bc2g, dims=["round0", "round1"])
 
     ddf, signal, barcode, confidence = featurization.featurize_combinatorial_xr(
         arr,
@@ -59,7 +62,7 @@ def test_combinatorial_xr(data_combinatorial):
         minmass=1000,
         separation_nm=900,
         crop_nm=300,
-        barcode_to_gene=barcode_to_gene,
+        barcode_to_gene=bc2g,
         confidence_threshold=5,
     )
     ddf, signal, barcode, confidence = dask.compute(ddf, signal, barcode, confidence)
@@ -68,16 +71,15 @@ def test_combinatorial_xr(data_combinatorial):
         coords={"feature": ddf.index},
     )
 
-    ddf_assert_eq(ddf, df_expected)
+    ddf_assert_eq(ddf, df_true)
 
-    coords = [("feature", [0, 1, 4294967296, 4294967297]), ("round", [3, 4])]
-    dataset_expected = xr.Dataset(
+    coords = [("feature", df_true.index), ("round", [3, 4])]
+    coords_all = coords + [("channel", [0, 2])]
+    dataset_true = xr.Dataset(
         {
-            "signal": xr.DataArray(
-                signal_expected, coords=coords + [("channel", [0, 2])]
-            ),
-            "barcode": xr.DataArray([[0, 1], [0, 0], [1, 0], [1, 1]], coords=coords),
-            "confidence": xr.DataArray(np.full((4, 2), np.inf), coords=coords),
+            "signal": xr.DataArray(signal_true, coords_all),
+            "barcode": xr.DataArray(barcode_true, coords),
+            "confidence": xr.DataArray(np.full((4, 2), np.inf), coords),
         }
     )
-    xr.testing.assert_allclose(dataset, dataset_expected)
+    xr.testing.assert_allclose(dataset.sortby("feature"), dataset_true)
