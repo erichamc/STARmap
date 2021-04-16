@@ -57,6 +57,7 @@ def data_combinatorial(request):
         ]
     )
     df["gene"] = ["gene01", "gene00", "gene10", "gene11"]
+    df["num_bad_calls"] = [0, 0, 0, 0]
 
     signal = np.array(
         [

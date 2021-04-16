@@ -2,6 +2,7 @@
 
 import dask.dataframe as dd
 import numpy as np
+import xarray as xr
 
 from starmap.featurization import call, detection, measurement
 
@@ -21,17 +22,26 @@ def featurize(image, diameter, minmass, separation, crop, detect_first_round=Fal
     return ddf, signal
 
 
-def featurize_combinatorial(image, diameter, minmass, separation, crop, barcode2gene):
+def featurize_combinatorial(
+    image, diameter, minmass, separation, crop, barcode2gene, confidence_threshold
+):
     ddf, signal = featurize(
         image, diameter, minmass, separation, crop, detect_first_round=True
     )
-    genes, barcodes, confidences = call.call_gene(signal, barcode2gene)
+    genes, barcode, confidence = call.call_gene(signal, barcode2gene)
     ddf["gene"] = genes
-    return ddf, signal, barcodes, confidences
+    ddf["num_bad_calls"] = np.count_nonzero(confidence < confidence_threshold, axis=1)
+    return ddf, signal, barcode, confidence
 
 
 def featurize_combinatorial_xr(
-    image, diameter_nm, minmass, separation_nm, crop_nm, barcode_to_gene
+    image,
+    diameter_nm,
+    minmass,
+    separation_nm,
+    crop_nm,
+    barcode_to_gene,
+    confidence_threshold,
 ):
     def to_odd_int(x):
         return int(np.ceil(x) // 2 * 2 + 1)
@@ -44,8 +54,26 @@ def featurize_combinatorial_xr(
     separation = tuple(separation_nm / resolution_zyx)
     crop = tuple(to_odd_int(v) for v in crop_nm / resolution_zyx)
 
-    ddf, signal, barcodes, confidences = featurize_combinatorial(
-        image.data, diameter, minmass, separation, crop, barcode_to_gene.data
+    ddf, signal, barcode, confidence = featurize_combinatorial(
+        image.data,
+        diameter,
+        minmass,
+        separation,
+        crop,
+        barcode_to_gene.data,
+        confidence_threshold,
     )
 
-    return ddf, signal, barcodes, confidences
+    signal = xr.DataArray(
+        signal,
+        dims=("feature", "round", "channel"),
+        coords={"round": image["round"], "channel": image["channel"]},
+    )
+    barcode = xr.DataArray(
+        barcode, dims=("feature", "round"), coords={"round": image["round"]}
+    )
+    confidence = xr.DataArray(
+        confidence, dims=("feature", "round"), coords={"round": image["round"]}
+    )
+
+    return ddf, signal, barcode, confidence
