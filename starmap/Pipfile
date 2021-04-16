@@ -13,6 +13,7 @@ pytest-env = "*"
 pytest-benchmark = "*"
 versioneer = "*"
 black = "*"
+rope = "*"
 
 [packages]
 starmap = {editable = true,path = "."}
