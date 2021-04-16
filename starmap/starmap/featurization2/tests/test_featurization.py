@@ -5,7 +5,7 @@ import xarray as xr
 from dask.array.utils import assert_eq as da_assert_eq
 from dask.dataframe.utils import assert_eq as ddf_assert_eq
 
-from starmap import featurization
+from starmap import featurization2
 
 
 @pytest.mark.smoke
@@ -15,7 +15,7 @@ def test_sequential(data_sequential):
     minmass = 1000
     separation = (9, 9, 9)
     crop = (3, 3, 3)
-    df, signal = featurization.featurize(image, diameter, minmass, separation, crop)
+    df, signal = featurization2.featurize(image, diameter, minmass, separation, crop)
     assert df.npartitions == 1
     ddf_assert_eq(df, df_true)
     da_assert_eq(signal.compute(), signal_true)
@@ -25,7 +25,7 @@ def test_sequential(data_sequential):
 def test_combinatorial(data_combinatorial):
     image, df_true, signal_true, barcode_true, barcode2gene = data_combinatorial
 
-    result = featurization.featurize_combinatorial(
+    result = featurization2.featurize_combinatorial(
         image,
         diameter=(9, 9, 9),
         minmass=1000,
@@ -56,7 +56,7 @@ def test_combinatorial_xr(data_combinatorial):
     )
     bc2g = xr.DataArray(bc2g, dims=["round0", "round1"])
 
-    ddf, signal, barcode, confidence = featurization.featurize_combinatorial_xr(
+    ddf, signal, barcode, confidence = featurization2.featurize_combinatorial_xr(
         arr,
         diameter_nm=900,
         minmass=1000,

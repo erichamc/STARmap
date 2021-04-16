@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from dask.array.utils import assert_eq
 
-from starmap import featurization
+from starmap.featurization2 import call
 
 
 @pytest.mark.smoke
@@ -24,7 +24,7 @@ def test_call_gene(chunks, blocks_expected):
         ["gene20", "gene21", "gene22"],
     ]
 
-    genes, barcodes, confidences = featurization.call_gene(signal, barcode_to_gene)
+    genes, barcodes, confidences = call.call_gene(signal, barcode_to_gene)
 
     assert genes.numblocks[0] == signal.numblocks[0]
     assert_eq(genes, ["gene01", "gene02", "gene21", "nocall"])
@@ -46,7 +46,7 @@ def test_call_gene(chunks, blocks_expected):
 def test_combinatorial(data_combinatorial):
     """Tests barcode calling on combinatorial test fixture."""
     df_expected, signal, barcode_expected, barcode2gene = data_combinatorial[1:]
-    gene, barcode, confidence = featurization.call_gene(signal, barcode2gene)
+    gene, barcode, confidence = call.call_gene(signal, barcode2gene)
 
     assert gene.numblocks[0] == signal.numblocks[0]
     assert_eq(gene, df_expected["gene"].values)

@@ -4,11 +4,7 @@ import dask.dataframe as dd
 import numpy as np
 import xarray as xr
 
-from starmap.featurization import call, detection, measurement
-
-from .call import call_gene
-from .detection import detect_features
-from .measurement import measure_signal
+from . import call, detection, measurement
 
 
 def featurize(image, diameter, minmass, separation, crop, detect_first_round=False):
