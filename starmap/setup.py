@@ -27,7 +27,7 @@ setuptools.setup(
         # Direct dependencies
         'cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555',
         'cloud-volume>=1.17',
-        'csaps>=0.11',
+        'csaps @ git+https://github.com/espdev/csaps.git@d9f47f91215919568b3ed1af370eed796bdd2927',
         'cupy-cuda101==8.2.0',
         'cupyimg @ git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c',
         'dask[complete]==2021.2.0',
@@ -41,7 +41,7 @@ setuptools.setup(
         'mahotas>=1.4',
         'mpi4py==3.0.3',
         'neuroglancer==2.20',
-        'numpy>=1.18',
+        'numpy==1.20.2',
         'pandas>=1.0',
         'pyarrow>=0.16',
         'pygeos>=0.8',
@@ -64,8 +64,8 @@ setuptools.setup(
         'cloudpickle>=1.3',
         'cython>=0.29',
         'imagecodecs>=2020.2.18',
-        'fsspec>=0.8.4',
-        'gcsfs>=0.6',
+        'fsspec>=2021.4.0',
+        'gcsfs>=0.8.0',
         'numba>=0.48',
         'tables>=3.6',
 
