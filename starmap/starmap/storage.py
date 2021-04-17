@@ -183,7 +183,7 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
         if arr.dtype == np.int64:
             logger.warning("Changing cloudvolume from int64 to uint64")
             arr = arr.astype(np.uint64, keep_attrs=True)
-        elif arr.dtype == np.bool:
+        elif arr.dtype == np.bool_:
             logger.warning("Changing cloudvolume from bool to uint8")
             arr = arr.astype(np.uint8)
 
