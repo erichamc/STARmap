@@ -35,9 +35,8 @@ def remove_oob(segments, depth):
             segments[oslice][segments[oslice] == label] = 0
     if missing_labels:
         logging.warning(
-            "Found %d missing labels for block_info=%s:\n%s",
+            "Found %d missing labels:\n%s",
             len(missing_labels),
-            block_info,
             missing_labels,
         )
 
