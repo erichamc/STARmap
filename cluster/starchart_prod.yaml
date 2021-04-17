@@ -43,6 +43,7 @@ daskhub:
           - deissero
           - erichamc
           - weallen
+          - yiming7chen
           - worker
       admin:
         users:

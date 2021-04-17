@@ -26,6 +26,7 @@ allowed_github_users = [
     'deissero',
     'erichamc',
     'weallen',
+    'yiming7chen',
 ]
 
 if 'FRONTEND_CLIENT_ID' in os.environ:
