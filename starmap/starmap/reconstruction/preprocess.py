@@ -1,12 +1,14 @@
 """Library for doing background removal and deconvolution on parallel chunks."""
 import logging
 
+import dask
 import numpy as np
 import xarray as xr
-from lmfit import models
-from scipy import stats
 
-from starmap import deconvolution, random_utils, utils
+from starmap import io, io_lib, storage, terastitcher_xml
+from starmap import random_utils, utils
+from . import deconvolution
+from . import filters
 
 logger = logging.getLogger(__name__)
 
@@ -15,7 +17,98 @@ class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
 
 
-def preprocess(
+def preprocess_tiff_stack(
+    in_path,
+    channels,
+    out_path,
+    psf_dirname,
+    depth_psf_multiplier,
+    deconv_iters,
+    bg_subtract,
+):
+    """Copies over updated terastitcher XML files and returns dasks tasks to deconvolve a tiff stack."""
+
+    # Read PSF once into memory and send to workers.
+    # If each worker tries to read this, it overwhelms GCS.
+    psf_arr = storage.read_array(psf_dirname).compute() if psf_dirname else None
+
+    tasks = []
+    for channel_dir in io.listdir(in_path):
+
+        channel = int(channel_dir[3:])  # e.g., CH_1
+
+        in_subdir = io.join(in_path, channel_dir)
+        out_subdir = io.join(out_path, channel_dir)
+        io.makedirs(out_subdir, exist_ok=True)
+
+        for filename in io.listdir(in_subdir):
+            in_file = io.join(in_subdir, filename)
+            out_file = io.join(out_subdir, filename)
+
+            if in_file.endswith(".xml"):
+                xml_data = io.fopen(in_file, "r").read()
+                xml_data = terastitcher_xml.update_dir(xml_data, out_subdir)
+                io.fopen(out_file, "w").write(xml_data)
+            else:
+                if channel in channels:
+                    if psf_arr is None:
+                        psf_chn = None
+                    else:
+                        psf_chn = psf_arr.sel(channel=[channel])
+                    task = dask.delayed(preprocess_tiff)(
+                        in_file,
+                        out_file,
+                        psf_chn,
+                        channel,
+                        depth_psf_multiplier,
+                        deconv_iters,
+                        bg_subtract,
+                    )
+                else:
+                    task = dask.delayed(io.copy)(in_file, out_file)
+                tasks.append(task)
+
+    return tasks
+
+
+def preprocess_tiff(
+    in_file,
+    out_file,
+    psf_arr,
+    channel,
+    deconv_depth_psf_multiplier,
+    deconv_iters,
+    bg_subtract,
+):
+    tiff_data = io_lib.read_tiff(in_file)
+
+    tiff_arr = xr.DataArray(
+        tiff_data[None, None],
+        dims=["round", "channel", "z", "y", "x"],
+        coords={"channel": [channel]},
+    )
+
+    deconv_arr = preprocess_image(
+        tiff_arr,
+        psf_arr,
+        deconv_depth_psf_multiplier=deconv_depth_psf_multiplier,
+        deconv_iters=deconv_iters,
+        tophat_selem=None,
+        filter_sigma=None,
+        bg_subtract=bg_subtract,
+    )
+
+    # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially
+    # using 'synchronous'
+    deconv_arr = deconv_arr.squeeze(["round", "channel"]).compute(
+        scheduler="synchronous"
+    )
+
+    deconv_data = deconv_arr.data.astype(np.uint16)
+    io_lib.write_tiff(out_file, deconv_data, compression=("DEFLATE", 5))
+
+
+def preprocess_image(
     data,
     deconv_psf,
     deconv_depth_psf_multiplier,
@@ -142,11 +235,11 @@ def preprocess_chunk(
             chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
         elif bg_subtract:
             seed = random_utils.info2seed(block_info, "preprocess")
-            bg_est = estimate_bg(chunk, seed)
+            bg_est = filters.background(chunk, seed)
             chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 
     if tophat_selem is not None:
-        chunk_cp = signal_filter(chunk_cp, tophat_selem, filter_sigma)
+        chunk_cp = filters.dots(chunk_cp, tophat_selem, filter_sigma)
 
     if psf is not None:
         psf_cp = cp.asarray(psf.squeeze(axis=0), dtype=np.float64)
@@ -156,77 +249,3 @@ def preprocess_chunk(
         chunk.dtype
     )  # Add back in the round and channel dimensions.
     return cp.asnumpy(chunk_cp)
-
-
-def signal_filter(chunk, tophat_selem, filter_sigma=None):
-    """Remove background, using a top-hat transform followed by a Gaussian filter for background estimation.
-
-    Tophat background is an erosion followed by a dilation.
-
-    Runs on GPU via cupy.
-
-    If the structuring elements is small, it can leave jagged edges, so an optional Gaussian blur
-    can be applied to the background estimate.
-    """
-    import cupy as cp
-    from cupyimg.scipy import ndimage
-
-    img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
-    img = ndimage.grey_dilation(img, footprint=tophat_selem)
-    if filter_sigma:
-        img = ndimage.gaussian_filter(img, sigma=filter_sigma)
-    cp.subtract(chunk, img, out=img)
-    return img
-
-
-def estimate_bg(chunk, seed):
-    """Estimate background model as Gaussian baseline with small linear right-tail."""
-    random_state = np.random.RandomState(seed)  # pylint: disable=no-member
-    sample = random_state.choice(chunk.flatten(), 10_000)  # 10k samples is enough stats
-    median = np.median(sample)
-    mad = stats.median_abs_deviation(sample, scale="normal")
-
-    lower = int(median - 6 * mad)
-    upper = int(median + 6 * mad)
-
-    data_cut = sample[(sample >= lower) & (sample < upper)]
-
-    hist = np.histogram(data_cut, bins=upper - lower, range=(lower, upper))
-
-    data_binned = hist[0]
-    data_coords = hist[1][:-1]
-
-    # TODO: Do a Poisson fit?
-    signal_model = models.GaussianModel(prefix="gaus_")
-
-    # StepModel is a soft step function that turns on a linear model for the right-tail.
-    # This is especially useful for non-dots (e.g. stains like RNA or DAPI)
-    bg_model = models.LinearModel(prefix="bg_") * models.StepModel(
-        prefix="step_", form="logistic"
-    )
-    model = signal_model + bg_model
-
-    params = model.make_params()
-
-    # Set reasonable Gaussian starting parameters.
-    params["gaus_amplitude"].set(value=10_000)
-    params["gaus_amplitude"].set(min=500)
-    params["gaus_center"].set(value=median)
-    params["gaus_sigma"].set(value=mad)
-
-    # Step function occurs at middle of Gaussian and does not change height.
-    params["step_center"].set(expr="gaus_center")
-    params["step_amplitude"].set(vary=False)
-    params["step_sigma"].set(min=0)  # Function is step-up.
-
-    # Start background as non-existant
-    params["bg_intercept"].set(value=0)
-    params["bg_slope"].set(value=0)
-
-    result = model.fit(data_binned, params, x=data_coords)
-    center = result.params["gaus_center"].value
-
-    # TODO: handle bad fits better
-    if result.redchi > 400:
-        return median
-    return center

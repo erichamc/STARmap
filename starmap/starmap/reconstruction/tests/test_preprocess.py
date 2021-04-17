@@ -1,13 +1,19 @@
 """Tests of deconvolution library."""
+import pathlib
 
 import dask.array as da
 import numpy as np
 import pytest
+import tifffile
 import xarray as xr
 from scipy import ndimage
 from trackpy import artificial
 
-from starmap import preprocess, utils
+from starmap import storage, utils
+from starmap.reconstruction import preprocess
+
+TESTDATA = pathlib.Path(__file__).parent / "testdata"
+
 
 SPHERE = utils.ellipsoid(10, 10, 10)
 IMG_COORDS = ("round", "channel", "z", "y", "x")
@@ -58,6 +64,32 @@ def fixture_img(orig, psf):
         for chn in range(orig.shape[1]):
             img[rnd, chn] = ndimage.convolve(orig[rnd, chn], psf[chn])
     return wrap_xr(img, IMG_COORDS)
+
+
+@pytest.mark.smoke
+@pytest.mark.gpu
+def test_preprocess_file(tmp_path):
+    psf_file = TESTDATA / "psf"
+    psf_arr = storage.read_array(str(psf_file)).compute()
+
+    expected_file = TESTDATA / "output.tif"
+    expected = tifffile.imread(expected_file)
+
+    in_file = TESTDATA / "input.tif"
+    out_file = tmp_path / "output.tif"
+
+    preprocess.preprocess_tiff(
+        str(in_file),
+        str(out_file),
+        psf_arr,
+        channel=0,
+        deconv_depth_psf_multiplier=1.3,
+        deconv_iters=15,
+        bg_subtract=110,
+    )
+    actual = tifffile.imread(out_file)
+
+    np.testing.assert_equal(actual, expected)
 
 
 @pytest.mark.smoke
@@ -123,7 +155,7 @@ def test_preprocess_chunk_tophat(orig, psf, img):
 def test_preprocess(orig, psf, img):
     """Verify the processing of a full dataset."""
     img = img.chunk({"y": 25, "x": 25})
-    actual = preprocess.preprocess(
+    actual = preprocess.preprocess_image(
         img,
         psf,
         deconv_iters=35,
@@ -140,7 +172,7 @@ def test_preprocess_tophat_and_3dfilter(orig, psf, img):
     """Verify the tophat transform removes background."""
     img += 100  # Add background, which tophat will remove
     img = img.chunk({"y": 25, "x": 25})
-    actual = preprocess.preprocess(
+    actual = preprocess.preprocess_image(
         img,
         psf,
         deconv_iters=35,

@@ -432,7 +432,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["preprocess_round_begin_ts"] = datetime.utcnow()
 
-                from starmap import preprocess_tiff
+                from starmap import reconstruction
 
                 path = self.path("preprocess_round_path", key, PROCESSED)
 
@@ -459,7 +459,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                         continue
                     channels.append(acq_channel["acquisition_channel"])
 
-                tasks = preprocess_tiff.preprocess_stack(
+                tasks = reconstruction.preprocess_tiff_stack(
                     tiff_path,
                     channels,
                     path,
