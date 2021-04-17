@@ -125,7 +125,7 @@ daskhub:
         dask-gateway:
           apiToken: UNSET2
       extraEnv:
-        << : *worker-token
+        <<: *worker-token
       extraConfig:
         10-workerConfig: |
           c.JupyterHub.load_groups.update({'worker': ['worker']})
@@ -135,10 +135,10 @@ daskhub:
       userScheduler:
         enabled: true
       podPriority:
-#        enabled: true
+        # enabled: true
         enabled: false
       userPlaceholder:
-#        enabled: true
+        # enabled: true
         enabled: false
         replicas: 1
       userPods:
@@ -171,10 +171,10 @@ daskhub:
             mountPath: /var/secrets/google
       extraEnv:
         GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
-        << : *db-secrets
-        << : *common-secrets
-        << : *aws-secrets
-        << : *worker-token
+        <<: *db-secrets
+        <<: *common-secrets
+        <<: *aws-secrets
+        <<: *worker-token
       lifecycleHooks:
         postStart:
           exec:
@@ -378,11 +378,11 @@ frontend:
       memory: 5Gi
 
   extraEnv:
-    << : *db-secrets
-    << : *common-secrets
-    << : *frontend-secrets
-    << : *gateway-config
-    << : *jhub-token
+    <<: *db-secrets
+    <<: *common-secrets
+    <<: *frontend-secrets
+    <<: *gateway-config
+    <<: *jhub-token
 
 runner:
   enabled: true
@@ -395,8 +395,6 @@ runner:
     - name: gpu-20
       replicaCount: 3
     - name: gpu-40
-      replicaCount: 3
-    - name: gpu-90
       replicaCount: 3
     - name: mxnet-40
       replicaCount: 2
@@ -419,8 +417,8 @@ runner:
                 operator: DoesNotExist
 
   extraEnv:
-    << : *db-secrets
-    << : *common-secrets
-    << : *aws-secrets
-    << : *gateway-config
-    << : *jhub-token
+    <<: *db-secrets
+    <<: *common-secrets
+    <<: *aws-secrets
+    <<: *gateway-config
+    <<: *jhub-token
