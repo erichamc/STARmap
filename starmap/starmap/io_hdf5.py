@@ -34,7 +34,7 @@ def read_hdf5(filename, group, shape=None, zoom_xy=None, pixel_rescale_xy=None, 
     """
     try:
         arr = get_array(filename, group, shape, pixel_step_z)
-    except (AttributeError, HttpError, ClientPayloadError) as err:
+    except (AttributeError, HttpError, ClientPayloadError, OSError) as err:
         if not io.is_gcs(filename):
             raise  # Reraise for non-gcs files, as it is a different error
 
