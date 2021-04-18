@@ -55,7 +55,7 @@ def main(service_account_cred_file,
             raise GkeNodePoolError('Error waiting for node pool %s with conditions:\n%s' % (name, conditions))
 
         time.sleep(10)
-        print('...waiting, status: %s' % node_pool.status)
+        print('... waiting: %s' % node_pool.status)
 
     else:
         raise GkeNodePoolError('Timed out waiting for node pool %s in state: %s' % (name, node_pool.status))
@@ -72,6 +72,7 @@ def create_manager_pool(name):
             'machine_type': 'n1-highmem-4',
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 50,
+            'image_type': 'cos_containerd',
         },
         'autoscaling': {
             'enabled': True,
@@ -90,6 +91,7 @@ def create_user_pool(name, machine_type, accelerators=0):
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
             'disk_size_gb': 200,
             'disk_type': 'pd-ssd',
+            'image_type': 'cos_containerd',
             'labels': {
                 'hub.jupyter.org/node-purpose': 'user',
             },
@@ -120,9 +122,7 @@ def create_worker_pool(name, machine_type, accelerators=0, max_count=10):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'ephemeral_storage_config': {
-                'local_ssd_count': 1,
-            },
+            'image_type': 'cos_containerd',
             'preemptible': True,
             'taints': [{
                 'key': 'k8s.dask.org/dedicated',
@@ -161,10 +161,8 @@ def create_stitcher_pool(name, machine_type, max_count):
         'config': {
             'machine_type': machine_type,
             'oauth_scopes': ['https://www.googleapis.com/auth/devstorage.full_control'],
-            'ephemeral_storage_config': {
-                # Local SSD are 375GB each.  Must be 0-8, 16, or 24 for n1-highmem-16.
-                'local_ssd_count': 2,
-            },
+            'disk_size_gb': 5000,
+            'image_type': 'cos_containerd',
             'accelerators': [{
                 'accelerator_count': 1,
                 'accelerator_type': 'nvidia-tesla-t4'
