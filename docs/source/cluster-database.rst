@@ -32,6 +32,10 @@ Create Google Cloud Database
    - Go to ``Connections > Connectivity`` and setup a ``Private IP``.
    - Add it to the :ref:`Secrets`
 
+#. Update database flags to be amenable for use with datajoint.
+
+   - `gcloud sql instances patch <instance_name> --flags-file cluster/google_cloud_sql_flags.yaml`
+
 Database Secrets
 ----------------
 
