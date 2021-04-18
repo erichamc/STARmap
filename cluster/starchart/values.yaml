@@ -247,6 +247,10 @@ daskhub:
                     - matchExpressions:
                         - key: cloud.google.com/gke-preemptible
                           operator: DoesNotExist
+          extraContainerConfig:
+            env:
+              - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
+                value: "120s"
 
       extraConfig:
         optionHandler: |
