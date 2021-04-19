@@ -228,12 +228,12 @@ class Stitcher:
                     env = os.environ.copy()
                     env['USECUDA_X_NCC'] = '1'
                 else:
-                    # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
+                    # Run on CPU in parallel using mpirun and Parastitcher instead of 'terastitcher --noprogressbar'
                     # Use all available CPUs
                     num_cpus = multiprocessing.cpu_count()
                     cmd_list = [
                         'mpirun', '--use-hwthread-cpus', '-n',
-                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/parastitcher.py'
+                        str(num_cpus), '--allow-run-as-root', 'python', '/usr/local/bin/Parastitcher.py'
                     ] + cmd_list[2:]
             command.execute(cmd_list, env=env)
             prev_xml = stage_xml
@@ -261,15 +261,14 @@ class Stitcher:
 
         depth, height, width = self.chunks
 
-        teraconverter_command = ['teraconverter']
-        # teraconverter_command = [
-        #     'mpirun',
-        #     '-n',
-        #     str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
-        #     '--allow-run-as-root',
-        #     'python',
-        #     '/usr/local/bin/paraconverter.py',
-        # ]
+        teraconverter_command = [
+            'mpirun',
+            '-n',
+            str(self.num_threads),
+            '--allow-run-as-root',
+            'python',
+            '/usr/local/bin/paraconverter.py',
+        ]
 
         teraconverter_args = [
             '--sfmt=TIFF (unstitched, 3D)',

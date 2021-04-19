@@ -16,6 +16,7 @@ StarMap
    docker-containers
    testing
    metadata-specification
+   terastitcher
 
 *StarMap is a processing pipeline for processing spatial transcriptomics at scale.*
 

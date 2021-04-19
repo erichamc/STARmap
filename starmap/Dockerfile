@@ -23,9 +23,9 @@ RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
 
 # Install terastitcher
 WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.11-szbuf-1-Linux.tar.gz ./tstitcher.tgz \
+RUN gsutil cp gs://starmap-prod/source_code/terastitcher-75508b0.tgz ./tstitcher.tgz \
     && tar -zxvf ./tstitcher.tgz \
-    && mv bin/terastitcher bin/teraconverter bin/mergedisplacements pyscripts/parastitcher.py pyscripts/paraconverter.py /usr/local/bin
+    && mv terastitcher teraconverter mergedisplacements Parastitcher.py paraconverter.py /usr/local/bin
 
 ENV PATH /usr/local/bin:$PATH
 
