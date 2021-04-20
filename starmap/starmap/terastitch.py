@@ -279,6 +279,7 @@ class Stitcher:
             f'--height={height}',
             f'--width={width}',
             f'--depth={depth}',
+            '--libtiff_uncompress',
         ]
 
         command.execute(teraconverter_command + teraconverter_args)
