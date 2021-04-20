@@ -37,3 +37,4 @@ def execute(cmd, env=None):
     logger.info('Return code is %d', return_code)
     if return_code:
         raise subprocess.CalledProcessError(return_code, cmd, ''.join(output_lines))
+    return output_lines

@@ -20,6 +20,10 @@ logger = logging.getLogger(__name__)
 RES_RE = re.compile(r'RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$')
 
 
+class TerastitchError(Exception):
+    """An error occurred during stitching with terastitcher."""
+
+
 def stitch_round(tiff_directory,
                  resolution,
                  dtype,
@@ -174,7 +178,7 @@ class Stitcher:
         # Output file format is RES<resolution>/CH_<c>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
         tiffs = io.glob(io.join(dirname_stitched_tiff, 'RES*', 'CH_*', '*', '*_*', '*_*_*.tif'))
         if not tiffs:
-            raise RuntimeError('No output found from terastitcher in %s' % dirname_stitched_tiff)
+            raise TerastitchError('No output found from terastitcher in %s' % dirname_stitched_tiff)
 
         # Copy XML solution files (including intermediate results) to remote destination.
         io.makedirs(self.solutions_path, exist_ok=True)
@@ -282,7 +286,23 @@ class Stitcher:
             '--libtiff_uncompress',
         ]
 
-        command.execute(teraconverter_command + teraconverter_args)
+        output = command.execute(teraconverter_command + teraconverter_args)
+
+        # Check the output for problems, since paraconverter does not fail properly.
+
+        # Failures may leave directories starting with a 'V_'.
+        leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "*", "V_*"))
+
+        # Check the output for problems.
+        core_dump = False
+        for line in output:
+            if 'munmap_chunk(): invalid pointer' in line or 'Aborted (core dumped)' in line:
+                core_dump = True
+                break
+
+        if leftover_dirs or core_dump:
+            raise TerastitchError('teraconverter failure:\nleftover_dirs:\n%s\noutput:\m%s',
+                                  (leftover_dirs, ''.join(output)))
 
 
 class LocalStitcher(Stitcher):
@@ -335,27 +355,34 @@ def tiff_round(dirname, chunks, dtype):
     channels = [c for c in sorted(io.listdir(res_dir)) if c != 'cmap.bin']
     expected = [f'CH_{c}' for c in range(len(channels))]
     if channels != expected:
-        raise RuntimeError('Unexpected set of channel directories found in %s: %s' % (res_dir, channels))
+        raise TerastitchError('Unexpected set of channel directories found in %s: %s' % (res_dir, channels))
 
     remainders = shape_zyx % chunks
+    expected_counts = np.ceil(np.array(shape_zyx) / chunks).astype(np.int64)
 
     ch_arrays = []
     for chn_name in channels:
         ch_dir = io.join(res_dir, chn_name)
         curr_shape = list(chunks)
         y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != 'mdata.bin']
+        if len(y_dirs) != expected_counts[1]:
+            raise TerastitchError('Expected %s y-dirs, found: %s' % (expected_counts[1], y_dirs))
         y_dirs = list(reversed(terastitcher_order(y_dirs)))  # Not sure why we need to reverse
         y_arrays = []
         for y_index, y_dir in enumerate(y_dirs):
             is_y_last = y_index == len(y_dirs) - 1
             curr_shape[1] = remainders[1] if (is_y_last and remainders[1]) else chunks[1]
             x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
+            if len(x_dirs) != expected_counts[2]:
+                raise TerastitchError('Expected %s x-dirs, found: %s' % (expected_counts[2], x_dirs))
             x_dirs = terastitcher_order(x_dirs)
             x_arrays = []
             for x_index, x_dir in enumerate(x_dirs):
                 is_x_last = (x_index == len(x_dirs) - 1)
                 curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else chunks[2]
                 z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
+                if len(z_files) != expected_counts[0]:
+                    raise TerastitchError('Expected %s z-files, found: %s' % (expected_counts[2], z_files))
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):
