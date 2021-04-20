@@ -28,10 +28,12 @@ def execute(cmd, env=None):
     #                          preexec_fn=set_pdeathsig(signal.SIGTERM))
 
     popen = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True, env=env)
+    output_lines = []
     for stdout_line in iter(popen.stdout.readline, ''):
-        logger.debug(stdout_line.rstrip('\n'))
+        output_lines.append(stdout_line)
+        logger.info(stdout_line.rstrip('\n'))
     popen.stdout.close()
     return_code = popen.wait()
-    logger.debug('Return code is %d', return_code)
+    logger.info('Return code is %d', return_code)
     if return_code:
-        raise subprocess.CalledProcessError(return_code, cmd)
+        raise subprocess.CalledProcessError(return_code, cmd, ''.join(output_lines))
