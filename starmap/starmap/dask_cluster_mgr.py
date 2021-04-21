@@ -115,7 +115,15 @@ class ClusterManager:
 
         def setup_logging(dask_worker):
             import logging
-            logging.getLogger().setLevel(logging.DEBUG)
+
+            root_logger = logging.getLogger()
+            root_logger.setLevel(logging.DEBUG)
+            stream_handler = root_logger.handlers[0]
+            formatter = logging.Formatter(
+                '%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s',
+                datefmt='%Y-%m-%d %H:%M:%S',
+            )
+            stream_handler.setFormatter(formatter)
 
         client.register_worker_callbacks(setup=setup_logging)
 
