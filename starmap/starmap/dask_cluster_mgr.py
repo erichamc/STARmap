@@ -117,7 +117,7 @@ class ClusterManager:
             import logging
 
             root_logger = logging.getLogger()
-            root_logger.setLevel(logging.DEBUG)
+            root_logger.setLevel(logging.INFO)
             stream_handler = root_logger.handlers[0]
             formatter = logging.Formatter(
                 '%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s',
