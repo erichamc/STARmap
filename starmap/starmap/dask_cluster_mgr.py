@@ -111,6 +111,14 @@ class ClusterManager:
             cluster.shutdown()
             raise
 
+        client = cluster.get_client()
+
+        # def logging_setup(dask_worker):
+        #     import logging
+        #     logging.getLogger().setLevel(logging.DEBUG)
+
+        # client.register_worker_callbacks(logging_setup)
+
         logger.info('Successfully created cluster: %s %s', name, cluster.name)
         return cluster
 
