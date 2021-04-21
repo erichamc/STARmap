@@ -31,7 +31,7 @@ ENV PATH /usr/local/bin:$PATH
 WORKDIR /terastitcher
 RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
     && cd TeraStitcher \
-    && git checkout 75508b08cd0bbbdeaaa4f089ff11840831cab9b6 \
+    && git checkout 429d4bde5344a9251a72d3e3456da0b38b142c38 \
     && cmake \
     -DWITH_CUDA=1 \
     -DWITH_UTILITY_MODULE_teraconverter:BOOL=1 \
