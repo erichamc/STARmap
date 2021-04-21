@@ -296,15 +296,15 @@ class Stitcher:
         leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "V_*"))
 
         # Check the output for problems.
-        core_dump = False
+        memory_problem = False
         for line in output:
             if 'munmap_chunk(): invalid pointer' in line or 'Aborted (core dumped)' in line:
-                core_dump = True
+                memory_problem = True
                 break
 
-        if leftover_dirs or core_dump:
-            raise TerastitchError('teraconverter failure:\nleftover_dirs:\n%s\noutput:\m%s',
-                                  (leftover_dirs, ''.join(output)))
+        if leftover_dirs or memory_problem:
+            raise TerastitchError('teraconverter failure. memory problem: %s leftover_dirs:%s' %
+                                  (memory_problem, leftover_dirs))
 
 
 class LocalStitcher(Stitcher):
