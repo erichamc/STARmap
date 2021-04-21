@@ -184,7 +184,8 @@ class Stitcher:
         io.makedirs(self.solutions_path, exist_ok=True)
         solutions_glob = io.join(dirname_solve, '*', '*.xml')
         final_glob = io.join(dirname_stitched_tiff, '*.xml')
-        xml_files = io.glob(solutions_glob) + io.glob(final_glob)
+        txt_glob = io.join(dirname_stitched_tiff, '*.txt')
+        xml_files = io.glob(solutions_glob) + io.glob(final_glob) + io.glob(txt_glob)
         for xml_file in xml_files:
             io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
 
@@ -287,11 +288,12 @@ class Stitcher:
         ]
 
         output = command.execute(teraconverter_command + teraconverter_args)
+        io_lib.write_text(io.join(dirname_stitched_tiff, 'teraconverter.txt'), ''.join(output))
 
         # Check the output for problems, since paraconverter does not fail properly.
 
         # Failures may leave directories starting with a 'V_'.
-        leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "*", "V_*"))
+        leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "V_*"))
 
         # Check the output for problems.
         core_dump = False
@@ -382,7 +384,7 @@ def tiff_round(dirname, chunks, dtype):
                 curr_shape[2] = remainders[2] if (is_x_last and remainders[2]) else chunks[2]
                 z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
                 if len(z_files) != expected_counts[0]:
-                    raise TerastitchError('Expected %s z-files, found: %s' % (expected_counts[2], z_files))
+                    raise TerastitchError('Expected %s z-files, found: %s' % (expected_counts[0], z_files))
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):

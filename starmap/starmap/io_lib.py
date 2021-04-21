@@ -11,6 +11,11 @@ from starmap import io
 logger = logging.getLogger(__name__)
 
 
+def write_text(path, data):
+    with io.fopen(path, 'w') as outfile:
+        outfile.write(data)
+
+
 def read_json(path):
     """Read in a file containing a JSON object."""
     return json.load(io.fopen(path, 'r'))

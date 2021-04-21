@@ -113,7 +113,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     xml_files = io.listdir(stitch_solutions_path)
     expected_xml_files = {
         'CH_0_displproj.xml', 'CH_0_import.xml', 'CH_0_placetiles.xml', 'CH_0_displthres.xml', 'CH_0_displcompute.xml',
-        'CH_0.xml', 'CH_1.xml', 'CH_1_import.xml', 'xml_import.xml'
+        'CH_0.xml', 'CH_1.xml', 'CH_1_import.xml', 'xml_import.xml', 'teraconverter.txt'
     }
     assert set(xml_files) == expected_xml_files
 
