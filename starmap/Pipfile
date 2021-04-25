@@ -10,10 +10,11 @@ flake8 = "*"
 isort = "*"
 pytest = "*"
 pytest-env = "*"
-pytest-benchmark = "*"
 versioneer = "*"
 black = "*"
 rope = "*"
+pytest-benchmark = "*"
+pip-licenses = "*"
 
 [packages]
 starmap = {editable = true,path = "."}

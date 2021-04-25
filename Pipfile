@@ -8,8 +8,9 @@ sphinx = "*"
 sphinx-autobuild = "*"
 rstcheck = "*"
 sphinx-rtd-theme = "*"
+pip-licenses = "*"
 
 [packages]
 
 [requires]
-python_version = "3.7"
+python_version = "3.8"

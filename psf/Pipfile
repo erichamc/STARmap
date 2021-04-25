@@ -4,13 +4,11 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
-yapf = "*"
-pylint = "*"
+flake8 = "*"
+isort = "*"
+black = "*"
 pytest = "*"
-jupyter = "*"
-seaborn = "*"
-matplotlib = "*"
-napari = {extras = ["all"], version = "*"}
+pip-licenses = "*"
 
 [packages]
 numpy = "*"
@@ -23,3 +21,6 @@ zarr = "*"
 
 [requires]
 python_version = "3.8"
+
+[pipenv]
+allow_prereleases = true

@@ -4,10 +4,16 @@ url = "https://pypi.org/simple"
 verify_ssl = true
 
 [dev-packages]
-yapf = "*"
+flake8 = "*"
+isort = "*"
+black = "*"
+pip-licenses = "*"
 
 [packages]
 google-cloud-container = ">=2.3"
 
 [requires]
-python_version = "3.7"
+python_version = "3.8"
+
+[pipenv]
+allow_prereleases = true

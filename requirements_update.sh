@@ -1,0 +1,35 @@
+#!/bin/bash
+#
+# Updates dependencies, and then regenerates the requirements.txt and
+# licenses.csv file from the Pipfile.lock file.
+#
+# Uses '-r' flag to output pip requirements.txt file, but removes the
+# line "-e .", which corresponds to the editable starmap install.  Thus,
+# the requirements file specifies only the starmap dependencies, and
+# not starmap itself.
+#
+# Dumps lock file in requirements format.
+
+set -e
+
+
+if (( $# != 1 ))
+then
+  echo "Usage: Please supply a subdirectory as an argument"
+  exit 1
+fi
+
+subdir=$1
+shift
+
+pushd ${subdir}
+
+rm -f Pipfile.lock requirements.txt licenses.csv
+
+pipenv --rm
+pipenv lock
+pipenv install --dev
+
+pipenv lock -r | grep -v "-e \." > requirements.txt
+pipenv run pip-licenses --from=mixed --format=csv --order=license --with-authors \
+     --with-url > licenses.csv
