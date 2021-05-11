@@ -5,6 +5,7 @@ import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
+import pandas as pd
 import trackpy as tp
 
 IGNORE_TRACKPY_WARNINGS = {
@@ -20,7 +21,8 @@ META = dd.utils.make_meta(
         ("mass", np.float32),
         ("round_detected", np.int8),
         ("channel_detected", np.int8),
-    ]
+    ],
+    index=pd.Int64Index([0], name="feature"),
 )
 
 
@@ -137,5 +139,6 @@ def detect_chunk(chunk, diameter, minmass, separation, depth, idx_chunk, num_blo
     block_index = np.ravel_multi_index(idx_chunk, num_blocks)
 
     df.index = (df.index.values << shift) + block_index
+    df.index.name = "feature"
 
     return df.astype(META.dtypes)

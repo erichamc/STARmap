@@ -104,9 +104,8 @@ def barcode_to_gene_dict(dibase_to_chn, gene_to_letter_codes):
                 barcode.append(dibase_to_chn[letter_code[idx : idx + 2]])
         barcode = "".join(str(c) for c in barcode)
 
-        if (
-            barcode in barcode_to_gene
-        ):  # Catch errors in the upstream barcoding that could produce duplicate barcodes.
+        # Catch errors in the upstream barcoding that could produce duplicate barcodes.
+        if barcode in barcode_to_gene:
             orig_gene = barcode_to_gene[barcode]
             raise RuntimeError(
                 f"Attemped to overwite existing channel-set {barcode}->{orig_gene} with gene {gene}"

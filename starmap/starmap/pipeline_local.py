@@ -44,7 +44,6 @@ def run(models, reserve_jobs=False):
     models.NormalizeViz().populate(reserve_jobs=reserve_jobs)
 
     models.Featurize().populate(reserve_jobs=reserve_jobs)
-    models.GeneViz().populate(reserve_jobs=reserve_jobs)
 
     with dask.config.set(scheduler="synchronous"):
         models.NucleusSegment().populate(reserve_jobs=reserve_jobs)

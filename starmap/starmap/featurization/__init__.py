@@ -16,9 +16,29 @@ def featurize(image, diameter, minmass, separation, crop, detect_first_round=Fal
     ddf_array = detection.detect_features(
         image_detect, diameter, minmass, separation, depth
     )
-    signal = measurement.measure_signal(image, ddf_array, crop, depth=depth)
-    ddf = dd.concat(ddf_array.flatten().tolist())
-    return ddf, signal
+    ddf_coords = dd.concat(ddf_array.flatten().tolist())
+    ddf_signal = measurement.measure_signal(image, ddf_array, crop, depth=depth)
+    return ddf_coords, ddf_signal
+
+
+def featurize_xr(image, diameter_nm, minmass, separation_nm, crop_nm):
+    def to_odd_int(x):
+        return int(np.ceil(x) // 2 * 2 + 1)
+
+    resolution_zyx = np.array(image.attrs["resolution"])
+
+    diameter = tuple(to_odd_int(v) for v in diameter_nm / resolution_zyx)
+    # Default smoothing is 1 pixel and diameter must be an odd integer larger than that.
+    diameter = tuple(max(d, 3) for d in diameter)
+    separation = tuple(separation_nm / resolution_zyx)
+    crop = tuple(to_odd_int(v) for v in crop_nm / resolution_zyx)
+
+    ddf_coords, ddf_signal = featurize(image.data, diameter, minmass, separation, crop)
+
+    ddf_coords[["round_detected", "channel_detected"]]
+    ddf_signal[["round", "channel"]]
+
+    return ddf_coords, ddf_signal
 
 
 def featurize_combinatorial(
@@ -59,7 +79,7 @@ def featurize_combinatorial_xr(
         minmass,
         separation,
         crop,
-        barcode_to_gene.data,
+        barcode_to_gene,
         confidence_threshold,
     )
 

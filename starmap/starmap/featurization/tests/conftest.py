@@ -4,12 +4,13 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 import pytest
+import xarray as xr
 from trackpy.artificial import draw_spots
 
 
 def df_create(data):
     columns = [
-        None,
+        "feature",
         "z",
         "y",
         "x",
@@ -19,6 +20,7 @@ def df_create(data):
     ]
 
     dtypes = {
+        "feature": np.int64,
         "z": np.float32,
         "y": np.float32,
         "x": np.float32,
@@ -27,7 +29,7 @@ def df_create(data):
         "channel_detected": np.int8,
     }
 
-    return pd.DataFrame(data, columns=columns).astype(dtypes).set_index(None)
+    return pd.DataFrame(data, columns=columns).astype(dtypes).set_index("feature")
 
 
 @pytest.fixture
@@ -59,21 +61,26 @@ def data_combinatorial(request):
         ],
         dtype=np.float32,
     )
-    barcode2gene = [["gene00", "gene01"], ["gene10", "gene11"]]
+    df_signal = array_to_dataframe(signal)
+
+    barcode_to_gene = {"00": "geneA", "02": "geneB", "20": "geneC", "22": "geneD"}
     barcode = np.array([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=np.int8)
-    df["gene"] = ["gene01", "gene10", "gene00", "gene11"]
+    df["gene"] = ["geneB", "geneC", "geneA", "geneD"]
     df["num_bad_calls"] = [0, 0, 0, 0]
-    return da.asarray(image), df, da.asarray(signal), barcode, barcode2gene
+    gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
+    df = df.astype({"gene": gene_dtype})
+    return da.asarray(image), df, df_signal, barcode, barcode_to_gene
 
 
 @pytest.fixture
 def data_combinatorial_chunked(data_combinatorial):
-    image, df, signal, barcode, barcode2gene = data_combinatorial
+    image, df, df_signal, barcode, barcode_to_gene = data_combinatorial
     image = image.rechunk({2: 25, 3: 25, 4: 25})
     df.index = [0, 11, 1, 13]  # In chunk-order
-    swap = np.argsort(df.index)
+    df.index.name = "feature"
     ddf_array = df2array(df)
-    return image, ddf_array, signal[swap], barcode[swap], barcode2gene
+    df_signal.index = df_signal.index.map(pd.Series([0, 11, 1, 13]))
+    return image, ddf_array, df_signal, barcode, barcode_to_gene
 
 
 @pytest.fixture
@@ -87,7 +94,7 @@ def data_sequential():
     img10 = draw_spots(shape, positions[[2]], size=4)
     img11 = draw_spots(shape, positions[[3]], size=5)
     image = np.stack([[img00, img01], [img10, img11]])
-    df = df_create(
+    df_coords = df_create(
         [
             [0, 20, 14, 28, 3860.12, 0, 0],
             [1, 10, 24, 11, 9360.47, 0, 1],
@@ -104,16 +111,25 @@ def data_sequential():
         ],
         dtype=np.float32,
     )
-    return da.asarray(image), df, da.asarray(signal)
+    df_signal = array_to_dataframe(signal)
+    return da.asarray(image), df_coords, df_signal
 
 
 @pytest.fixture
 def data_sequential_chunked(data_sequential):
-    image, df, signal = data_sequential
+    image, df_coords, df_signal = data_sequential
     image = image.rechunk({2: 25, 3: 25, 4: 25})
-    df.index = [1, 8, 19, 29]
-    ddf_array = df2array(df)
-    return image, ddf_array, signal
+    df_coords.index = [1, 8, 19, 29]
+    df_coords.index.name = "feature"
+    ddf_array = df2array(df_coords)
+    df_signal.index = df_signal.index.map(pd.Series([1, 8, 19, 29]))
+    return image, ddf_array, df_signal
+
+
+def array_to_dataframe(signal):
+    signal = xr.DataArray(signal, dims=["feature", "round", "channel"])
+    df_signal = signal.to_dataframe(name="signal")
+    return df_signal.reset_index(level=["round", "channel"])
 
 
 def df2array(df):

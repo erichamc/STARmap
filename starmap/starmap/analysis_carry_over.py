@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def analyze(
-    df_coords, df_signal, df_segment_join, rounds, channels, min_quantile, max_quantile
+    df_coords, signal, df_segment_join, rounds, channels, min_quantile, max_quantile
 ):
     """Analyze amount of signal present in later rounds for a detected dot.
 
@@ -26,7 +26,7 @@ def analyze(
     Parameters
     ----------
     df_coords: pd.DataFrame
-    df_signal: pd.DataFrame
+    signal: xr.DataArray
     df_segment_join: pd.DataFrame
     rounds: list of int
     channels: list of int
@@ -48,7 +48,7 @@ def analyze(
         index: channel_detected, channel, round_delta
         columns: num, median, mad
     """
-    df_filtered = filter_data(df_coords, df_signal, df_segment_join, rounds, channels)
+    df_filtered = filter_data(df_coords, signal, df_segment_join, rounds, channels)
     df_stats, df_stats_chan = calc_stats(df_filtered, min_quantile, max_quantile)
     return df_filtered, df_stats, df_stats_chan
 
@@ -117,9 +117,12 @@ def correction_matrix(
     return xr.where(matrix < min_frac, 0, matrix)
 
 
-def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
+def filter_data(df_coords, signal, df_segment_join, rounds, channels):
     """Selects relevant data for carry-over analysis and removes autofluoresence."""
     logger.debug("Total number of sparse features: %d", len(df_coords.index))
+
+    rounds = list(rounds)
+    channels = list(channels)
 
     df_coords = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
     df_coords = df_coords[df_coords["segment_id"].isnull()]
@@ -129,9 +132,9 @@ def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
     ]
     logger.debug("Number of selected dots: %d", len(df_coords.index))
 
-    df_signal = df_signal[
-        df_signal["round"].isin(rounds) & df_signal["channel"].isin(channels)
-    ]
+    signal = signal.sel(round=rounds, channel=channels)
+    df_signal = signal.to_dataframe(name="signal")
+    df_signal = df_signal.reset_index(level=("round", "channel"))
 
     df_full = df_coords.join(df_signal)
     df_full = df_full[df_full["channel_detected"] == df_full["channel"]]
@@ -150,6 +153,7 @@ def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
     grouped = df_detect.groupby(["round_detected", "channel_detected"])
     df_filtered["quantile"] = grouped["signal"].rank(pct=True)
 
+    asdf
     return df_filtered
 
 

@@ -41,7 +41,6 @@ CLUSTER_TABLE_JOIN = np.array(
         ("cpu-8-180", "FeatureSparseSegmentJoin", None),
         ("cpu-8-180", "Featurize", None),
         ("cpu-8-180", "FeaturizeSparse", None),
-        ("cpu-8-180", "GeneViz", None),
         ("cpu-8-180", "NormalizeRound", None),
         ("cpu-8-180", "RawDataQaRound", None),
         ("cpu-8-180", "StitchRound", "adjacent"),

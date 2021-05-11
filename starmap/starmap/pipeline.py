@@ -1232,7 +1232,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             featurize_sparse_begin_ts: timestamp
             featurize_sparse_coords_path: varchar(2000)
-            featurize_sparse_signal_path: varchar(2000)
+            featurize_sparse_signal: longblob
             featurize_sparse_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1244,10 +1244,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["featurize_sparse_begin_ts"] = datetime.utcnow()
-                from starmap import featurization
 
                 coords_path = self.path("featurize_sparse_coords_path", key, PROCESSED)
-                signal_path = self.path("featurize_sparse_signal_path", key, PROCESSED)
 
                 params = (Pipeline.FeaturizeSparseParams & key).fetch1()
                 minmass = params["featurize_sparse_minmass"]
@@ -1259,18 +1257,18 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "register_shift_round_path", order_by="acquisition_round"
                 )
                 data_reg = storage.read_rounds(paths_reg)
-                df_coords, df_signal = featurization.extract_features_arr(
-                    data_reg, minmass, diameter_nm, separation_nm, crop_nm
-                )
-                df_coords.attrs.setdefault("processing", []).append(params)
-                df_signal.attrs.setdefault("processing", []).append(params)
 
-                # TODO: consider writing this as a database blob
-                tasks = [
-                    storage.write_df(df_coords, coords_path),
-                    storage.write_df(df_signal, signal_path),
-                ]
-                dask.compute(tasks)
+                from starmap import featurization
+
+                ddf_coords, arr_signal = featurization.featurize_xr(
+                    data_reg, diameter_nm, minmass, separation_nm, crop_nm
+                )
+                ddf_coords.attrs.setdefault("processing", []).append(params)
+
+                task = storage.write_df(ddf_coords, coords_path)
+                _, arr_signal = dask.compute(task, arr_signal)
+
+                key["featurize_sparse_signal"] = storage.xr_to_bytes(arr_signal)
                 self.insert1(key)
 
         @schema
@@ -1456,7 +1454,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             ---
             featurize_begin_ts: timestamp
             featurize_coords_path: varchar(2000)
-            featurize_signal_path: varchar(2000)
+            featurize_signal: longblob
+            featurize_barcode: longblob
+            featurize_confidence: longblob
             featurize_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1468,13 +1468,8 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["featurize_begin_ts"] = datetime.utcnow()
-                from starmap import featurization
-
                 featurize_coords_path = self.path(
                     "featurize_coords_path", key, PROCESSED
-                )
-                featurize_signal_path = self.path(
-                    "featurize_signal_path", key, PROCESSED
                 )
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1(
@@ -1492,101 +1487,30 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "normalize_round_path", order_by="acquisition_round"
                 )
                 data_norm = storage.read_rounds(paths_norm)
-                df_coords, df_signal = featurization.extract_features_arr(
+                from starmap import featurization
+
+                result = featurization.featurize_combinatorial_xr(
                     data_norm,
-                    minmass,
                     diameter_nm,
+                    minmass,
                     separation_nm,
                     crop_nm,
                     barcode_map,
                     confidence_threshold,
                 )
-                df_coords.attrs.setdefault("processing", []).append(params)
-                df_signal.attrs.setdefault("processing", []).append(params)
+                ddf_coords, signal, barcode, confidence = result
 
-                # Need to explicitly specify a schema for an object column, otherwise pyarrow fails writing
-                # when an underlying dataframe partition is empty (due to "schema mismatch").
-                import pyarrow as pa
+                ddf_coords.attrs.setdefault("processing", []).append(params)
+                task = storage.write_df(ddf_coords, featurize_coords_path)
 
-                tasks = [
-                    storage.write_df(
-                        df_coords,
-                        featurize_coords_path,
-                        schema={"confidence": pa.list_(pa.float32())},
-                    ),
-                    storage.write_df(df_signal, featurize_signal_path),
-                ]
-                dask.compute(tasks)
-                self.insert1(key)
-
-        @schema
-        class GeneViz(dj.Computed, PathTableMixin):
-            definition = """
-            -> Featurize
-            ---
-            gene_viz_begin_ts: timestamp
-            gene_viz_path: varchar(2000)
-            gene_viz_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            class GeneAnnotation(dj.Part):
-                definition = """
-                -> GeneViz
-                gene_annotation_call: varchar(200)
-                ---
-                gene_annotation_path: varchar(2000)
-                """
-
-            def make(self, key):
-                key_orig = key.copy()
-
-                key["gene_viz_begin_ts"] = datetime.utcnow()
-                gene_viz_path = self.path("gene_viz_path", key, VIZ)
-
-                path_coords = (Pipeline.Featurize & key).fetch1("featurize_coords_path")
-                df_coords = storage.read_df(path_coords)
-
-                round_restrict = {
-                    "acquisition_round": 0
-                }  # Use round 0 metadata -- all rounds should have the same metadata.
-
-                # TODO: Once attrs are stored with dataframe, use it for resolution (rescaled) and image shape.
-                # https://github.com/dask/dask/issues/6730
-                resolution = (
-                    Pipeline.AcquisitionRoundMetadata & key & round_restrict
-                ).fetch1("acquisition_round_resolution")
-                ts_params = (Pipeline.TiffStackParams & key).fetch1()
-                rescale_xy = ts_params["tiff_stack_pixel_rescale_xy"]
-                if rescale_xy is not None:
-                    resolution = tuple(
-                        resolution[0],
-                        int(resolution[1] * rescale_xy),
-                        int(resolution[2] * rescale_xy),
-                    )
-
-                path = (Pipeline.RegisterShiftRound & key & round_restrict).fetch1(
-                    "register_shift_round_path"
+                _, signal, barcode, confidence = dask.compute(
+                    task, signal, barcode, confidence
                 )
-                data_reg_rnd = storage.read_array(path)
-                shape = data_reg_rnd.shape[2:]
-
-                barcode_map = (Pipeline.Acquisition & key).fetch1(
-                    "acquisition_barcode_map"
-                )
-                genes = list(barcode_map.values())
-
-                from starmap import dot_calling
-
-                df_annotation = dot_calling.write_all_annotations(
-                    df_coords, gene_viz_path, genes, resolution, shape
-                )
-                (df_annotation,) = dask.compute(df_annotation)
+                key["featurize_signal"] = storage.xr_to_bytes(signal)
+                key["featurize_barcode"] = storage.xr_to_bytes(signal)
+                key["featurize_confidence"] = storage.xr_to_bytes(signal)
 
                 self.insert1(key)
-                self.GeneAnnotation.insert(
-                    dict(key_orig, gene_annotation_call=gene, gene_annotation_path=path)
-                    for gene, path in df_annotation.iteritems()
-                )
 
         @schema
         class NucleusSegmentParams(dj.Manual):
@@ -1969,12 +1893,12 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["feature_segment_join_begin_ts"] = datetime.utcnow()
 
-                featurize_coords_path = (Pipeline.Featurize & key).fetch1(
+                ddf_coords_path = (Pipeline.Featurize & key).fetch1(
                     "featurize_coords_path"
                 )
-                segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
+                ddf_coords = storage.read_df(ddf_coords_path)
 
-                ddf_coords = storage.read_df(featurize_coords_path)
+                segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
                 segment_arr = storage.read_array(segment_path)
 
                 from starmap import feature_segment_join
@@ -2010,12 +1934,12 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["feature_sparse_segment_join_begin_ts"] = datetime.utcnow()
 
-                featurize_sparse_coords_path = (Pipeline.FeaturizeSparse & key).fetch1(
+                ddf_coords_path = (Pipeline.FeaturizeSparse & key).fetch1(
                     "featurize_sparse_coords_path"
                 )
-                segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
+                ddf_coords = storage.read_df(ddf_coords_path)
 
-                ddf_coords = storage.read_df(featurize_sparse_coords_path)
+                segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
                 segment_arr = storage.read_array(segment_path)
 
                 from starmap import feature_segment_join
@@ -2074,27 +1998,28 @@ def get_schema_and_models_from_args(prefix, dirs):
                 min_quantile = params["analyze_carry_over_min_quantile"]
                 max_quantile = params["analyze_carry_over_max_quantile"]
 
-                coords_path = (Pipeline.FeaturizeSparse & key).fetch1(
+                df_coords_path = (Pipeline.FeaturizeSparse & key).fetch1(
                     "featurize_sparse_coords_path"
                 )
-                signal_path = (Pipeline.FeaturizeSparse & key).fetch1(
-                    "featurize_sparse_signal_path"
+                df_coords = storage.read_df(df_coords_path).compute()
+
+                signal_bytes = (Pipeline.FeaturizeSparse & key).fetch1(
+                    "featurize_sparse_signal"
                 )
+                signal = storage.bytes_to_xr(signal_bytes)
+
                 segment_join_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join_path"
                 )
 
                 # Read dataframes into memory -- should be small (few GB).
-                # TODO: Verify this will always be small.
-                df_coords = storage.read_df(coords_path).compute()
-                df_signal = storage.read_df(signal_path).compute()
                 df_segment_join = storage.read_df(segment_join_path).compute()
 
-                rounds = tuple(range(round_start, round_stop))
+                rounds = list(range(round_start, round_stop))
 
                 df_filtered, df_stats, df_stats_chan = analysis_carry_over.analyze(
                     df_coords,
-                    df_signal,
+                    signal,
                     df_segment_join,
                     rounds=rounds,
                     channels=channels,

@@ -171,33 +171,37 @@ class DataApi:
         path = query.fetch1(column)
         return storage.read_array(path)
 
-    def dot_details(self):
-        """Returns dask.DataFrame with per-feature information.
+    def dot_info(self):
+        """Returns details about detected features.
 
         Returns
         -------
-        dd: dask.DataFrame
+        ddf_coords: dask.DataFrame
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected, barcode, confidence, nbad, gene
+        signal: xr.DataArray
+            The coordinates are (feature, round, channel)
         """
-        path = (self.models.Featurize * self.models.Specification & self.key).fetch1(
-            "featurize_coords_path"
-        )
-        return storage.read_df(path)
+        query = self.models.Featurize * self.models.Specification & self.key
+        path_coords, signal = query.fetch1("featurize_coords_path", "featurize_signal")
 
-    def dot_signals(self):
-        """Returns dask.DataFrame of feature signals for every round and channel.
+        ddf_coords = storage.read_df(path_coords)
+        signal = storage.bytes_to_xr(signal)
+
+        return ddf_coords, signal
+
+    def dot_cell_join(self):
+        """Returns the dot to cell mapping.
 
         Returns
         -------
-        dd: dask.DataFrame
+        ddf_cell_join: dask.DataFrame
             Index: feature
-            Columns: round, channel, signal
+            Column: hull_id
         """
-        path = (self.models.Featurize * self.models.Specification & self.key).fetch1(
-            "featurize_signal_path"
-        )
-        return storage.read_df(path)
+        query = self.models.FeatureSegmentJoin * self.models.Specification & self.key
+        path_cell_join = query.fetch1("feature_segment_join_path")
+        return storage.read_df(path_cell_join)
 
     def cells(self):
         """Returns dask.DataFrame of convex_hulls of cells.
@@ -213,80 +217,53 @@ class DataApi:
         )
         return storage.read_df(path)
 
-    def dot_cell_join(self):
-        """Returns dask.DataFrame of dot to cell mapping.
-
-        Returns
-        -------
-        dd: dask.DataFrame
-            Index: feature
-            Column: hull_id
-        """
-        path = (
-            self.models.FeatureSegmentJoin * self.models.Specification & self.key
-        ).fetch1("feature_segment_join_path")
-        return storage.read_df(path)
-
-    def stain_details(self):
+    def stain_info(self):
         """Returns dask.DataFrame of details for stain measurements.
 
         Returns
         -------
-        dd: dask.DataFrame
+        ddf_coords: dask.DataFrame
             Index: kind, label
             Columns: count, sum, com_0, com_1, com_2
-        """
-        path = (self.models.Analyze * self.models.Specification & self.key).fetch1(
-            "analyze_stats_path"
-        )
-        return storage.read_df(path)
-
-    def stain_signals(self):
-        """Returns dask.DataFrame of details for stain measurements.
-
-        Returns
-        -------
-        dd: dask.DataFrame
+        ddf_signal: dask.DataFrame
             Index: kind, label
             Columns: round, channel, sum, encoding
         """
-        path = (self.models.Analyze * self.models.Specification & self.key).fetch1(
-            "analyze_signal_path"
+        query = self.models.Analyze * self.models.Specification & self.key
+        path_coords, path_signal = query.fetch1(
+            "analyze_stats_path", "analyze_signal_path"
         )
-        return storage.read_df(path)
+        ddf_coords = storage.read_df(path_coords)
+        ddf_signal = storage.read_df(path_signal)
+        return ddf_coords, ddf_signal
 
-    def sparse_dots_coords(self):
-        """Returns dask.DataFrame of coordinates for sparse features.
+    def sparse_dot_info(self):
+        """Returns details about sparse features.
 
         Returns
         -------
-        dd: dask.DataFrame
+        ddf_coords: dask.DataFrame
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected
+        signal: xr.DataArray
+            The coordinates are (feature, round, channel)
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        path = query.fetch1("featurize_sparse_coords_path")
-        return storage.read_df(path)
+        path, signal = query.fetch1(
+            "featurize_sparse_coords_path", "featurize_sparse_signal"
+        )
 
-    def sparse_dots_signals(self):
-        """Returns dask.DataFrame of per-round per-channel signal intensities for sparse features.
+        ddf_coords = storage.read_df(path)
+        signal = storage.bytes_to_xr(signal)
+
+        return ddf_coords, signal
+
+    def sparse_dot_cell_join(self):
+        """Returns sparse dot to cell mapping.
 
         Returns
         -------
-        dd: dask.DataFrame
-            Index: feature
-            Columns: round, channel, signal
-        """
-        query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        path = query.fetch1("featurize_sparse_signal_path")
-        return storage.read_df(path)
-
-    def sparse_dots_cell_join(self):
-        """Returns dask.DataFrame of cell segment ids for sparse feature ids.
-
-        Returns
-        -------
-        dd: dask.DataFrame
+        ddf_cell_join: dask.DataFrame
             Index: feature
             Columns: segment_id
         """

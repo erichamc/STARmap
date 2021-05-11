@@ -5,43 +5,30 @@ import xarray as xr
 from dask.array.utils import assert_eq as da_assert_eq
 from dask.dataframe.utils import assert_eq as ddf_assert_eq
 
-from starmap import featurization2
+from starmap import featurization
 
 
 @pytest.mark.smoke
-def test_sequential(data_sequential):
+def test_sequential_xr(data_sequential):
     image, df_true, signal_true = data_sequential
-    diameter = (9, 9, 9)
-    minmass = 1000
-    separation = (9, 9, 9)
-    crop = (3, 3, 3)
-    df, signal = featurization2.featurize(image, diameter, minmass, separation, crop)
+    arr = xr.DataArray(
+        image,
+        dims=["round", "channel", "z", "y", "x"],
+        coords={"round": [3, 4], "channel": [0, 2]},
+        attrs={"resolution": [100, 100, 100]},
+    )
+
+    df, signal = featurization.featurize_xr(
+        arr, diameter_nm=900, minmass=1000, separation_nm=900, crop_nm=300
+    )
+
+    coords = [("feature", df_true.index), ("round", [3, 4]), ("channel", [0, 2])]
+    signal_true = xr.DataArray(signal_true, coords)
+
     assert df.npartitions == 1
     ddf_assert_eq(df, df_true)
-    da_assert_eq(signal.compute(), signal_true)
 
-
-@pytest.mark.smoke
-def test_combinatorial(data_combinatorial):
-    image, df_true, signal_true, barcode_true, barcode2gene = data_combinatorial
-
-    result = featurization2.featurize_combinatorial(
-        image,
-        diameter=(9, 9, 9),
-        minmass=1000,
-        separation=(9, 9, 9),
-        crop=(3, 3, 3),
-        barcode2gene=barcode2gene,
-        confidence_threshold=5,
-    )
-    df, signal, barcode, confidences = dask.compute(*result)
-    swap = np.argsort(df.index)  # True signals are in dataframe-order
-
-    ddf_assert_eq(df, df_true)
-    da_assert_eq(signal[swap], signal_true)
-    da_assert_eq(barcode[swap], barcode_true)
-    confidences_true = np.full((4, 2), np.inf)
-    da_assert_eq(confidences[swap], confidences_true)
+    xr.testing.assert_allclose(signal, signal_true)
 
 
 @pytest.mark.smoke
@@ -54,9 +41,8 @@ def test_combinatorial_xr(data_combinatorial):
         coords={"round": [3, 4], "channel": [0, 2]},
         attrs={"resolution": [100, 100, 100]},
     )
-    bc2g = xr.DataArray(bc2g, dims=["round0", "round1"])
 
-    ddf, signal, barcode, confidence = featurization2.featurize_combinatorial_xr(
+    ddf, signal, barcode, confidence = featurization.featurize_combinatorial_xr(
         arr,
         diameter_nm=900,
         minmass=1000,

@@ -2,7 +2,18 @@
 
 import dask
 import dask.array as da
+import dask.dataframe as dd
 import numpy as np
+import pandas as pd
+
+META = dd.utils.make_meta(
+    [
+        ("round", np.int8),
+        ("channel", np.int8),
+        ("signal", np.float32),
+    ],
+    index=pd.Int64Index([0], name="feature"),
+)
 
 
 def measure_signal(image, ddf_array, crop, depth=None):
@@ -12,7 +23,7 @@ def measure_signal(image, ddf_array, crop, depth=None):
     ----------
     image: dask.Array with shape (rounds, channels, z, y, x)
         Data array to use for detection
-    ddf_array: ndarray of pd.DataFrame
+    ddf_array: ndarray of dask.DataFrame
         Array with shape image.numblocks[2:] containing the detections in each spatial chunk in
         chunk-centric coordinates.  Useful for later statistic measurements of detections.
     crop: int sequence of size 3
@@ -22,8 +33,10 @@ def measure_signal(image, ddf_array, crop, depth=None):
 
     Returns
     -------
-    signal : array of np.float with shape (rounds, channels, num_features)
-        Signal measurement for each dot in ddf_array
+    ddf_signal: dask.DataFrame
+        Signal measurement for each dot in ddf_array.
+        Index matches ddf_array
+        Columns are "round", "channel", "signal"
     """
     assert image.numblocks[2:] == ddf_array.shape
 
@@ -35,31 +48,19 @@ def measure_signal(image, ddf_array, crop, depth=None):
 
     crop = np.asarray(crop)
     block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
-    signal = np.empty(image.numblocks, dtype=object)
+    signal = []
     for idx_chunk, chunk in block_iter_all:
         ddf = ddf_array[idx_chunk[2:]]
         chunk = chunk.squeeze(axis=(0, 1))
-        signal_chunk = dask.delayed(measure_chunk)(
-            chunk, ddf, crop, depth, idx_chunk, image.numblocks
+        ddf_signal_chunk = dask.delayed(measure_chunk)(
+            chunk, ddf, crop, depth, idx_chunk
         )
-        signal[idx_chunk] = da.from_delayed(
-            signal_chunk, shape=(np.nan,), dtype=np.float32
-        )
+        signal.append(ddf_signal_chunk)
 
-    result = []
-    for idx in np.ndindex(*signal.shape[2:]):
-        idx_spatial = (...,) + idx
-        signal_spatial = signal[idx_spatial].tolist()
-        # Multi-dim stack not working, so stack channels and rounds in two steps.
-        # https://github.com/dask/dask/issues/7546
-        stacked = [da.stack(x, allow_unknown_chunksizes=True) for x in signal_spatial]
-        result.append(da.stack(stacked, allow_unknown_chunksizes=True))
-
-    result = da.block(result)
-    return da.moveaxis(result, 2, 0)
+    return dd.from_delayed(signal, meta=META)
 
 
-def measure_chunk(chunk, df, crop, depth, idx_chunk, num_blocks):
+def measure_chunk(chunk, df, crop, depth, idx_chunk):
     """Measures statistics of dots in a numpy-based image."""
     signal = np.empty(len(df.index), dtype=np.float32)
 
@@ -76,4 +77,8 @@ def measure_chunk(chunk, df, crop, depth, idx_chunk, num_blocks):
         end = (start + crop).astype(np.int64)
         slices = tuple(slice(s, e) for s, e in zip(start, end))
         signal[index] = np.sum(chunk[slices])
-    return signal
+
+    return pd.DataFrame(
+        {"round": idx_chunk[0], "channel": idx_chunk[1], "signal": signal},
+        index=df.index,
+    )

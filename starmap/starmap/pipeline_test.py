@@ -4,6 +4,7 @@ import shutil
 import uuid
 from datetime import datetime
 
+import dask
 import numpy as np
 import pytest
 import tifffile
@@ -145,8 +146,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         num_comb_rounds,
         num_comb_channels,
         shape_zyx,
-        num_features=519,
-        detected_genes=set({}),
+        num_features=613,
         num_feature_segments_join=None,
     )
 
@@ -255,7 +255,6 @@ def test_bOt16smv2(
         0,
         shape_zyx,
         num_features=None,
-        detected_genes=None,
         num_feature_segments_join=None,
     )
 
@@ -269,66 +268,6 @@ def test_bOt16smv2(
 def test_20201028ofc200retro4v2(
     models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
-    detected_genes = {
-        "Bcl11b",
-        "Calb2",
-        "Caln1",
-        "Camk2d",
-        "Chodl",
-        "Clstn2",
-        "Col25a1",
-        "Cort",
-        "Cox6a2",
-        "Cryab",
-        "Dcn",
-        "Ddah1",
-        "Dpy19l1",
-        "Gad1",
-        "Garnl3",
-        "Gnal",
-        "Gnb4",
-        "Gpc6",
-        "Gpr139",
-        "Id2",
-        "Igfbp5",
-        "Inadl",
-        "Lgals1",
-        "Lpl",
-        "Necab1",
-        "Nfia",
-        "Nfib",
-        "Nnat",
-        "Nr2f2",
-        "Ntng1",
-        "Nxph1",
-        "Nxph4",
-        "Olig1",
-        "Pcdh11x",
-        "Pcdh17",
-        "Pcp4",
-        "Pcp4l1",
-        "Pdgfra",
-        "Pdyn",
-        "Penk",
-        "Pitpnc1",
-        "Ptn",
-        "Ptprd",
-        "Ptpru",
-        "Rhou",
-        "Serpini1",
-        "Shisa6",
-        "Slc17a7",
-        "Sncg",
-        "Sox5",
-        "Spon1",
-        "Stxbp6",
-        "Sv2c",
-        "Tac2",
-        "Timp2",
-        "Tox",
-        "Vwc2",
-    }
-
     setup_common_spec(models, dna_rnd=7)
 
     psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
@@ -410,7 +349,6 @@ def test_20201028ofc200retro4v2(
         num_comb_channels,
         shape_zyx,
         num_features=515,
-        detected_genes=detected_genes,
         num_feature_segments_join=345,
     )
 
@@ -574,7 +512,6 @@ def check_combinatorial(
     num_comb_channels,
     shape_zyx,
     num_features,
-    detected_genes,
     num_feature_segments_join,
 ):
     assert len(models.RegisterComb()) == 1
@@ -609,28 +546,15 @@ def check_combinatorial(
         assert len(models.Featurize() & proc) == 1
 
     if num_features is not None:
-        frame = api.dot_details().compute()
-        assert frame.shape == (num_features, 10)
+        df_coords, signal = api.dot_info()
+        df_coords, signal = dask.compute(df_coords, signal)
 
-        frame = api.dot_signals().compute()
-        num_feature_signals = num_features * num_comb_rounds * num_comb_channels
-        assert frame.shape == (num_feature_signals, 3)
+        assert df_coords.shape == (num_features, 8)
+        assert signal.shape == (num_features, num_comb_rounds, num_comb_channels)
 
-    if num_comb_rounds == 0:
-        assert len(models.GeneViz() & proc) == 0
-    else:
-        assert len(models.GeneViz() & proc) == 1
-
-    if detected_genes is not None:
-        gene_calls = (models.GeneViz.GeneAnnotation & proc).fetch(
-            "gene_annotation_call"
-        )
-        assert set(gene_calls) == detected_genes
-
-    if num_feature_segments_join is not None:
-        path = (models.FeatureSegmentJoin & proc).fetch1("feature_segment_join_path")
-        frame = storage.read_df(path).compute()
-        assert frame.shape == (num_feature_segments_join, 1)
+        if num_feature_segments_join is not None:
+            df_cell_join = api.dot_cell_join().compute()
+            assert df_cell_join.shape == (num_feature_segments_join, 1)
 
 
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):
@@ -662,11 +586,10 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 
 
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
-    frame = api.stain_details().compute()
-    assert frame.shape == (num_analyze_stats, 5)
-
-    frame = api.stain_signals().compute()
-    assert frame.shape == (num_analyze_signals, 5)
+    df_coords, df_signal = api.stain_details()
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
+    assert df_coords.shape == (num_analyze_stats, 5)
+    assert df_signal.shape == (num_analyze_signals, 5)
 
 
 def check_carry_over(
@@ -682,15 +605,14 @@ def check_carry_over(
     num_carry_over_dots,
     num_corrected_labels,
 ):
-    frame = api.sparse_dots_coords().compute()
-    assert frame.shape == (num_features_sparse, 6)
+    df_coords, signal = api.sparse_dot_info()
+    df_coords, signal = dask.compute(df_coords, signal)
 
-    frame = api.sparse_dots_signals().compute()
-    num_feature_signals_sparse = num_features_sparse * num_rounds * num_channels
-    assert frame.shape == (num_feature_signals_sparse, 3)
+    assert df_coords.shape == (num_features_sparse, 6)
+    assert signal.shape == (num_features_sparse, num_rounds, num_channels)
 
-    frame = api.sparse_dots_cell_join().compute()
-    assert frame.shape == (num_feature_sparse_segments_join, 1)
+    df_cell_join = api.sparse_dot_cell_join().compute()
+    assert df_cell_join.shape == (num_feature_sparse_segments_join, 1)
 
     frame = api.carry_over()
     assert frame.shape == (num_carry_over, 3)

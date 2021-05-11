@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 from dask.dataframe.utils import assert_eq
 
-from starmap.featurization2 import detection
+from starmap.featurization import detection
 
 
 @pytest.mark.smoke

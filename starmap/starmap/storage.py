@@ -10,6 +10,7 @@ For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, w
 """
 import logging
 import os
+import pickle
 
 import cloudvolume
 import cloudvolume.dask
@@ -171,6 +172,16 @@ def bytes_to_pd(value):
     import io as _io
 
     return pd.read_pickle(_io.BytesIO(value), compression="gzip")
+
+
+def xr_to_bytes(obj):
+    # use the highest protocol (-1) because it is way faster than the default
+    # text based pickle format
+    return pickle.dumps(obj, protocol=-1)
+
+
+def bytes_to_xr(value):
+    return pickle.loads(value)
 
 
 def write_cloud_volume(arr, path, layer_type, overwrite=False):
