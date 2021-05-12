@@ -37,27 +37,28 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
         Index is "feature"
         Columns are "round", "call", "confidence"
     """
-    ddf_gene_list = []
-    ddf_barcode_list = []
+    # The partitions are by round/channel, and barcodes need to be called per feature.
+    # The simplest way to accomplish this is to repartition to a single partition, if
+    # memory permits.  Otherwise, a full sort needs to be triggered by removing and
+    # re-adding the feature index.
+    ddf_signal = ddf_signal.repartition(npartitions=1)
+    # This removes the unsorted "feature" index, and then re-adds it (which triggers sorting).
+    # ddf_signal = ddf_signal.reset_index().set_index("feature", npartitions="auto")
 
     gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
-
-    for df_partition in ddf_signal.to_delayed():
-        df_gene_d, df_barcode_d = dask.delayed(call_gene_partition, nout=2)(
-            df_partition,
-            barcode_to_gene=barcode_to_gene,
-            gene_dtype=gene_dtype,
-            confidence_threshold=confidence_threshold,
-        )
-        ddf_gene_list.append(df_gene_d)
-        ddf_barcode_list.append(df_barcode_d)
+    ddf_gene_delayed, ddf_barcode_delayed = dask.delayed(call_gene_partition, nout=2)(
+        ddf_signal,
+        barcode_to_gene=barcode_to_gene,
+        gene_dtype=gene_dtype,
+        confidence_threshold=confidence_threshold,
+    )
 
     meta_gene = dd.utils.make_meta(
         [("gene", gene_dtype), ("num_bad_calls", np.int8)],
         index=pd.Int64Index([0], name="feature"),
     )
-    ddf_gene = dd.from_delayed(ddf_gene_list, meta=meta_gene)
-    ddf_barcode = dd.from_delayed(ddf_barcode_list, meta=META_BARCODE)
+    ddf_gene = dd.from_delayed(ddf_gene_delayed, meta=meta_gene)
+    ddf_barcode = dd.from_delayed(ddf_barcode_delayed, meta=META_BARCODE)
 
     return ddf_gene, ddf_barcode
 
@@ -92,7 +93,7 @@ def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
     rounds = signal["round"].values
 
     df_gene = pd.DataFrame({"gene": genes, "num_bad_calls": nbad_calls}, index=features)
-    df_gene = df_gene.astype({"gene": gene_dtype})
+    df_gene = df_gene.astype({"gene": gene_dtype, "num_bad_calls": np.int8})
     df_gene.index.name = "feature"
 
     coords = [("feature", features), ("round", rounds)]

@@ -1,4 +1,5 @@
 """Shared featurization test data and configuration."""
+import collections
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
@@ -7,18 +8,17 @@ import pytest
 import xarray as xr
 from trackpy.artificial import draw_spots
 
+CombinatorialTestData = collections.namedtuple(
+    "CombinatorialTestData",
+    ["image", "barcode_to_gene", "df_coords", "df_signal", "df_gene", "df_barcode"],
+)
+SequentialTestData = collections.namedtuple(
+    "CombinatorialTestData",
+    ["image", "df_coords", "df_signal"],
+)
+
 
 def df_create(data):
-    columns = [
-        "feature",
-        "z",
-        "y",
-        "x",
-        "mass",
-        "round_detected",
-        "channel_detected",
-    ]
-
     dtypes = {
         "feature": np.int64,
         "z": np.float32,
@@ -28,12 +28,11 @@ def df_create(data):
         "round_detected": np.int8,
         "channel_detected": np.int8,
     }
-
-    return pd.DataFrame(data, columns=columns).astype(dtypes).set_index("feature")
+    return pd.DataFrame(data, columns=dtypes.keys()).astype(dtypes).set_index("feature")
 
 
 @pytest.fixture
-def data_combinatorial(request):
+def comb_testdata(request):
     """Fixture with combinatorial testdata."""
     positions = np.array([[20, 14, 28], [10, 24, 11], [10, 26, 29], [39, 20, 29]])
     shape = (50, 50, 50)
@@ -43,8 +42,10 @@ def data_combinatorial(request):
     img10 = draw_spots(shape, positions[np.array([0, 2])], size=4)
     img11 = draw_spots(shape, positions[np.array([1, 3])], size=5)
     image = np.stack([[img00, img01], [img10, img11]])
+    image = da.asarray(image)
+
     # Even indices are channel0 chunk, odd indices are channel1 chunk
-    df = df_create(
+    df_coords = df_create(
         [
             [0, 10, 24, 11, 3860.12, 0, 0],  # positions[1]
             [1, 10, 26, 29, 9360.46, 0, 1],  # positions[2]
@@ -63,24 +64,59 @@ def data_combinatorial(request):
     )
     df_signal = array_to_dataframe(signal)
 
-    barcode_to_gene = {"00": "geneA", "02": "geneB", "20": "geneC", "22": "geneD"}
-    barcode = np.array([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=np.int8)
-    df["gene"] = ["geneB", "geneC", "geneA", "geneD"]
-    df["num_bad_calls"] = [0, 0, 0, 0]
-    gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
-    df = df.astype({"gene": gene_dtype})
-    return da.asarray(image), df, df_signal, barcode, barcode_to_gene
+    barcode_to_gene = {"00": "geneA", "01": "geneB", "10": "geneC", "11": "geneD"}
+
+    dtypes = {
+        "gene": pd.CategoricalDtype(barcode_to_gene.values()),
+        "num_bad_calls": np.int8,
+    }
+    gene = ["geneB", "geneC", "geneA", "geneD"]
+    num_bad = [0, 0, 0, 0]
+    df_gene = pd.DataFrame({"gene": gene, "num_bad_calls": num_bad}).astype(dtypes)
+    df_gene.index.name = "feature"
+    calls = np.array([[0, 1], [1, 0], [0, 0], [1, 1]], dtype=np.int8).flatten()
+    confidences = np.full(8, np.inf, dtype=np.float32)
+
+    df_barcode = pd.DataFrame(
+        {
+            "feature": [0, 0, 1, 1, 2, 2, 3, 3],
+            "round": [0, 1, 0, 1, 0, 1, 0, 1],
+            "call": calls,
+            "confidence": confidences,
+        }
+    )
+    df_barcode = df_barcode.astype(
+        {"round": np.int8, "call": np.int8, "confidence": np.float32}
+    )
+    df_barcode = df_barcode.set_index("feature")
+
+    return CombinatorialTestData(
+        image, barcode_to_gene, df_coords, df_signal, df_gene, df_barcode
+    )
 
 
 @pytest.fixture
-def data_combinatorial_chunked(data_combinatorial):
-    image, df, df_signal, barcode, barcode_to_gene = data_combinatorial
-    image = image.rechunk({2: 25, 3: 25, 4: 25})
-    df.index = [0, 11, 1, 13]  # In chunk-order
-    df.index.name = "feature"
-    ddf_array = df2array(df)
-    df_signal.index = df_signal.index.map(pd.Series([0, 11, 1, 13]))
-    return image, ddf_array, df_signal, barcode, barcode_to_gene
+def comb_testdata_chunked(comb_testdata):
+    image = comb_testdata.image.rechunk({2: 25, 3: 25, 4: 25})
+
+    chunked_index = [0, 11, 1, 13]
+
+    df_coords = comb_testdata.df_coords
+    df_coords.index = chunked_index
+    df_coords.index.name = "feature"
+    df_coords = df2array(comb_testdata.df_coords)
+
+    df_signal = comb_testdata.df_signal
+    df_signal.index = df_signal.index.map(pd.Series(chunked_index))
+
+    return CombinatorialTestData(
+        image,
+        comb_testdata.barcode_to_gene,
+        df_coords,
+        df_signal,
+        comb_testdata.df_gene,
+        comb_testdata.df_barcode,
+    )
 
 
 @pytest.fixture

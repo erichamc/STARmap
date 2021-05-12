@@ -31,7 +31,11 @@ def test_call_gene():
     ]
     signal_dct = {"feature": range(4), "round": range(2), "channel": range(3)}
     df_signal = df_prod_cols(signal_dct, signal=signal).set_index("feature")
-    df_signal = dd.from_pandas(df_signal, npartitions=1)
+
+    # Partition across round/channel, to check that all rounds/channels are
+    # aggregated when determining barcodes.
+    df_signal = df_signal.sort_values(["round", "channel"])
+    df_signal = dd.from_pandas(df_signal, npartitions=6, sort=False)
 
     barcode_to_gene = {
         "00": "gene00",
@@ -55,7 +59,9 @@ def test_call_gene():
         "num_bad_calls": [0, 0, 0, 0],
     }
     index = pd.Index([0, 1, 2, 3], name="feature")
-    df_gene_expected = pd.DataFrame(data, index=index).astype({"gene": gene_dtype})
+    df_gene_expected = pd.DataFrame(data, index=index).astype(
+        {"gene": gene_dtype, "num_bad_calls": np.int8}
+    )
     assert_eq(df_gene, df_gene_expected)
 
     calls = [[0, 1], [0, 2], [2, 1], [0, 1]]
@@ -71,24 +77,11 @@ def test_call_gene():
 
 
 @pytest.mark.smoke
-def test_combinatorial(data_combinatorial):
+def test_combinatorial(comb_testdata):
     """Tests barcode calling on combinatorial test fixture."""
-    df_expected, df_signal, barcode_expected, barcode_to_gene = data_combinatorial[1:]
-    df_signal = dd.from_pandas(df_signal, npartitions=1)
-
-    conf_thresh = 5
-    df_gene, df_barcode = call.call_gene(df_signal, barcode_to_gene, conf_thresh)
-    df_gene, df_barcode = dask.compute(df_gene, df_barcode)
-
-    assert_eq(df_gene, df_expected[["gene", "num_bad_calls"]])
-
-    # assert gene.numblocks[0] == signal.numblocks[0]
-    # assert_eq(gene, df_expected["gene"].values)
-
-    # assert barcode.numblocks[0] == signal.numblocks[0]
-    # assert barcode.dtype == np.int8
-    # assert_eq(barcode, barcode_expected)
-
-    # assert confidence.numblocks[0] == signal.numblocks[0]
-    # assert confidence.dtype == np.float32
-    # assert_eq(confidence, np.full((4, 2), np.inf, dtype=np.float32))
+    df_signal = dd.from_pandas(comb_testdata.df_signal, npartitions=1)
+    df_gene, df_barcode = call.call_gene(
+        df_signal, comb_testdata.barcode_to_gene, confidence_threshold=5
+    )
+    assert_eq(df_gene, comb_testdata.df_gene)
+    assert_eq(df_barcode, comb_testdata.df_barcode)
