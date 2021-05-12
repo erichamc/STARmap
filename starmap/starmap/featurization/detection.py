@@ -46,7 +46,10 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     Returns
     -------
     ddf_array : ndarray of pd.DataFrame
-        Array with shape image.numblocks[2:] containing the detections in each chunk.
+        Coordinate information about detected dots.
+        Array of dataframes with shape image.numblocks[2:] containing the detections in each chunk.
+        Columns are z, y, x, mass, round_detected, channel_detected
+        Index is feature
     """
     assert image.ndim == 5
     image = da.asarray(image).rechunk({0: 1, 1: 1})
@@ -59,7 +62,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     ddf_all = np.empty(image.numblocks, dtype=object)
     block_iter = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
     for idx_chunk, chunk in block_iter:
-        ddf_delayed = dask.delayed(detect_chunk)(
+        ddf_delayed = dask.delayed(detect_features_chunk)(
             chunk,
             diameter,
             minmass,
@@ -84,7 +87,9 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     return ddf_array
 
 
-def detect_chunk(chunk, diameter, minmass, separation, depth, idx_chunk, num_blocks):
+def detect_features_chunk(
+    chunk, diameter, minmass, separation, depth, idx_chunk, num_blocks
+):
     """Detects dots on a numpy-backed image."""
     with warnings.catch_warnings():
         for msg in IGNORE_TRACKPY_WARNINGS:

@@ -1,7 +1,6 @@
 """Tests for featurization.call."""
 import itertools
 
-import dask
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
@@ -48,31 +47,30 @@ def test_call_gene():
         "21": "gene21",
         "22": "gene22",
     }
-    gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
 
     conf_thresh = 5
     df_gene, df_barcode = call.call_gene(df_signal, barcode_to_gene, conf_thresh)
-    df_gene, df_barcode = dask.compute(df_gene, df_barcode)
 
-    data = {
-        "gene": ["gene01", "gene02", "gene21", "nocall"],
-        "num_bad_calls": [0, 0, 0, 0],
-    }
-    index = pd.Index([0, 1, 2, 3], name="feature")
-    df_gene_expected = pd.DataFrame(data, index=index).astype(
-        {"gene": gene_dtype, "num_bad_calls": np.int8}
+    gtype = pd.CategoricalDtype(barcode_to_gene.values())
+    df_gene_expected = pd.DataFrame(
+        {
+            "gene": pd.Series(["gene01", "gene02", "gene21", "nocall"], dtype=gtype),
+            "num_bad_calls": np.int8(0),
+        },
+        index=pd.Series([0, 1, 2, 3], name="feature"),
     )
     assert_eq(df_gene, df_gene_expected)
 
-    calls = [[0, 1], [0, 2], [2, 1], [0, 1]]
-    confidences = [[10, 10], [20, 10], [np.inf, np.inf], [np.nan, 10]]
-    expected_dct = {"feature": range(4), "round": range(2)}
-    df_barcode_expected = df_prod_cols(expected_dct, call=calls, confidence=confidences)
-    df_barcode_expected = df_barcode_expected.set_index("feature")
-    df_barcode_expected = df_barcode_expected.astype(
-        {"round": np.int8, "call": np.int8, "confidence": np.float32}
+    df_barcode_expected = pd.DataFrame(
+        {
+            "round": np.array([0, 1, 0, 1, 0, 1, 0, 1], np.int8),
+            "call": np.array([0, 1, 0, 2, 2, 1, 0, 1], np.int8),
+            "confidence": np.array(
+                [10, 10, 20, 10, np.inf, np.inf, np.nan, 10], np.float32
+            ),
+        },
+        index=pd.Series([0, 0, 1, 1, 2, 2, 3, 3], name="feature"),
     )
-
     assert_eq(df_barcode, df_barcode_expected)
 
 

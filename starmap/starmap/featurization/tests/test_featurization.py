@@ -1,4 +1,3 @@
-import dask
 import numpy as np
 import pandas as pd
 import pytest
@@ -9,27 +8,27 @@ from starmap import featurization
 
 
 @pytest.mark.smoke
-def test_sequential_xr(data_sequential):
-    image, dfc_exp, dfs_exp = data_sequential
+def test_sequential_xr(seq_testdata):
     rounds = pd.Series([3, 4], dtype=np.int8)
     channels = pd.Series([0, 2], dtype=np.int8)
     arr = xr.DataArray(
-        image,
+        seq_testdata.image,
         dims=["round", "channel", "z", "y", "x"],
         coords={"round": rounds, "channel": channels},
         attrs={"resolution": [100, 100, 100]},
     )
-    dfc_exp["round_detected"] = dfc_exp["round_detected"].map(rounds)
-    dfc_exp["channel_detected"] = dfc_exp["channel_detected"].map(channels)
-    dfs_exp["round"] = dfs_exp["round"].map(rounds)
-    dfs_exp["channel"] = dfs_exp["channel"].map(channels)
-
     ddf_coords, ddf_signal = featurization.featurize_xr(
         arr, diameter_nm=900, minmass=1000, separation_nm=900, crop_nm=300
     )
+    df_coords_exp = seq_testdata.df_coords
+    df_signal_exp = seq_testdata.df_signal
+    featurization.remap_column(df_coords_exp, "round_detected", rounds)
+    featurization.remap_column(df_coords_exp, "channel_detected", channels)
+    featurization.remap_column(df_signal_exp, "round", rounds)
+    featurization.remap_column(df_signal_exp, "channel", channels)
 
-    assert_eq(ddf_coords, dfc_exp)
-    assert_eq(ddf_signal, dfs_exp)
+    assert_eq(ddf_coords, df_coords_exp)
+    assert_eq(ddf_signal, df_signal_exp)
 
 
 @pytest.mark.smoke
@@ -63,7 +62,8 @@ def test_combinatorial_xr(comb_testdata):
         barcode_to_gene=comb_testdata.barcode_to_gene,
         confidence_threshold=5,
     )
-    ddf_coords, ddf_signal, ddf_gene, ddf_barcode = dask.compute(*result)
+    ddf_coords, ddf_signal, ddf_gene, ddf_barcode = result
 
     assert_eq(ddf_coords, comb_testdata.df_coords)
     assert_eq(ddf_signal, comb_testdata.df_signal)
+    assert_eq(ddf_gene, comb_testdata.df_gene)

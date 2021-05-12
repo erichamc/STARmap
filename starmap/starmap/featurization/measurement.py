@@ -79,6 +79,10 @@ def measure_chunk(chunk, df, crop, depth, idx_chunk):
         signal[index] = np.sum(chunk[slices])
 
     return pd.DataFrame(
-        {"round": idx_chunk[0], "channel": idx_chunk[1], "signal": signal},
+        {
+            "round": np.int8(idx_chunk[0]),
+            "channel": np.int8(idx_chunk[1]),
+            "signal": signal,
+        },
         index=df.index,
     )
