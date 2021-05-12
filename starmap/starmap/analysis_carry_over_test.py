@@ -14,11 +14,13 @@ def test_analyze():
     index = pd.Index([42, 44, 45, 92], name="feature")
     df_coords = pd.DataFrame({"round_detected": 0, "channel_detected": 0}, index=index)
 
-    signal = np.array([[[105], [10]], [[110], [5]], [[120], [15]], [[150], [10]]])
-    signal = xr.DataArray(
-        signal,
-        dims=["feature", "round", "channel"],
-        coords={"feature": [42, 44, 45, 92], "round": [0, 1], "channel": [0]},
+    df_signal = pd.DataFrame(
+        {
+            "round": np.array([0, 1, 0, 1, 0, 1, 0, 1], np.int8),
+            "channel": np.int8(0),
+            "signal": np.array([105, 10, 110, 5, 120, 15, 150, 10]),
+        },
+        index=pd.Index([42, 42, 44, 44, 45, 45, 92, 92], name="feature"),
     )
 
     df_segment_join = pd.DataFrame(
@@ -27,7 +29,7 @@ def test_analyze():
 
     df_dots, df_stats, df_stats_chan = analysis_carry_over.analyze(
         df_coords,
-        signal,
+        df_signal,
         df_segment_join,
         rounds=[0, 1],
         channels=[0],
@@ -40,8 +42,8 @@ def test_analyze():
         "round_detected": 0,
         "channel_detected": 0,
         "segment_id": pd.NA,
-        "round": [0, 1, 0, 1, 0, 1, 0, 1],
-        "channel": 0,
+        "round": np.array([0, 1, 0, 1, 0, 1, 0, 1], np.int8),
+        "channel": np.int8(0),
         "signal": [105, 10, 110, 5, 120, 15, 150, 10],
         "signal_detected": [105, 105, 110, 110, 120, 120, 150, 150],
         "signal_norm": [1, 0.095238, 1, 0.045455, 1, 0.125, 1, 0.066667],

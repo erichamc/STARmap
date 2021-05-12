@@ -241,10 +241,10 @@ def test_bOt16smv2(
         num_rounds,
         num_channels,
         num_features_sparse=64,
-        num_feature_sparse_segments_join=50,
+        num_feature_sparse_segments_join=51,
         num_carry_over=1,
         num_carry_over_per_channel=1,
-        num_carry_over_dots=12,
+        num_carry_over_dots=10,
         num_corrected_labels=36,
     )
     check_combinatorial(
@@ -348,8 +348,8 @@ def test_20201028ofc200retro4v2(
         num_comb_rounds,
         num_comb_channels,
         shape_zyx,
-        num_features=515,
-        num_feature_segments_join=345,
+        num_features=615,
+        num_feature_segments_join=414,
     )
 
 
@@ -546,11 +546,14 @@ def check_combinatorial(
         assert len(models.Featurize() & proc) == 1
 
     if num_features is not None:
-        df_coords, signal = api.dot_info()
-        df_coords, signal = dask.compute(df_coords, signal)
+        dot_info = api.dot_info()
+        df_coords, df_signal, df_gene, df_barcode = dask.compute(*dot_info)
 
-        assert df_coords.shape == (num_features, 8)
-        assert signal.shape == (num_features, num_comb_rounds, num_comb_channels)
+        assert df_coords.shape == (num_features, 6)
+        num_signal_rows = num_features * num_comb_rounds * num_comb_channels
+        assert df_signal.shape == (num_signal_rows, 3)
+        assert df_gene.shape == (num_features, 2)
+        assert df_barcode.shape == (num_features * num_comb_rounds, 3)
 
         if num_feature_segments_join is not None:
             df_cell_join = api.dot_cell_join().compute()
@@ -586,7 +589,7 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 
 
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
-    df_coords, df_signal = api.stain_details()
+    df_coords, df_signal = api.stain_info()
     df_coords, df_signal = dask.compute(df_coords, df_signal)
     assert df_coords.shape == (num_analyze_stats, 5)
     assert df_signal.shape == (num_analyze_signals, 5)
@@ -605,11 +608,12 @@ def check_carry_over(
     num_carry_over_dots,
     num_corrected_labels,
 ):
-    df_coords, signal = api.sparse_dot_info()
-    df_coords, signal = dask.compute(df_coords, signal)
+    df_coords, df_signal = api.sparse_dot_info()
+    df_coords, df_signal = dask.compute(df_coords, df_signal)
 
     assert df_coords.shape == (num_features_sparse, 6)
-    assert signal.shape == (num_features_sparse, num_rounds, num_channels)
+    num_signal_rows = num_features_sparse * num_rounds * num_channels
+    assert df_signal.shape == (num_signal_rows, 3)
 
     df_cell_join = api.sparse_dot_cell_join().compute()
     assert df_cell_join.shape == (num_feature_sparse_segments_join, 1)

@@ -1260,15 +1260,16 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 from starmap import featurization
 
-                ddf_coords, arr_signal = featurization.featurize_xr(
+                ddf_coords, ddf_signal = featurization.featurize_xr(
                     data_reg, diameter_nm, minmass, separation_nm, crop_nm
                 )
                 ddf_coords.attrs.setdefault("processing", []).append(params)
+                ddf_signal.attrs.setdefault("processing", []).append(params)
 
                 task = storage.write_df(ddf_coords, coords_path)
-                _, arr_signal = dask.compute(task, arr_signal)
+                _, df_signal = dask.compute(task, ddf_signal)
 
-                key["featurize_sparse_signal"] = storage.xr_to_bytes(arr_signal)
+                key["featurize_sparse_signal"] = storage.pd_to_bytes(df_signal)
                 self.insert1(key)
 
         @schema
@@ -1455,8 +1456,8 @@ def get_schema_and_models_from_args(prefix, dirs):
             featurize_begin_ts: timestamp
             featurize_coords_path: varchar(2000)
             featurize_signal: longblob
+            featurize_gene: longblob
             featurize_barcode: longblob
-            featurize_confidence: longblob
             featurize_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1498,17 +1499,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                     barcode_map,
                     confidence_threshold,
                 )
-                ddf_coords, signal, barcode, confidence = result
+                ddf_coords, ddf_signal, ddf_gene, ddf_barcode = result
 
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 task = storage.write_df(ddf_coords, featurize_coords_path)
 
-                _, signal, barcode, confidence = dask.compute(
-                    task, signal, barcode, confidence
+                _, df_signal, df_gene, df_barcode = dask.compute(
+                    task, ddf_signal, ddf_gene, ddf_barcode
                 )
-                key["featurize_signal"] = storage.xr_to_bytes(signal)
-                key["featurize_barcode"] = storage.xr_to_bytes(signal)
-                key["featurize_confidence"] = storage.xr_to_bytes(signal)
+                key["featurize_signal"] = storage.pd_to_bytes(df_signal)
+                key["featurize_gene"] = storage.pd_to_bytes(df_gene)
+                key["featurize_barcode"] = storage.pd_to_bytes(df_barcode)
 
                 self.insert1(key)
 
@@ -2003,10 +2004,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 df_coords = storage.read_df(df_coords_path).compute()
 
-                signal_bytes = (Pipeline.FeaturizeSparse & key).fetch1(
+                df_signal_bytes = (Pipeline.FeaturizeSparse & key).fetch1(
                     "featurize_sparse_signal"
                 )
-                signal = storage.bytes_to_xr(signal_bytes)
+                df_signal = storage.bytes_to_pd(df_signal_bytes)
 
                 segment_join_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join_path"
@@ -2019,7 +2020,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 df_filtered, df_stats, df_stats_chan = analysis_carry_over.analyze(
                     df_coords,
-                    signal,
+                    df_signal,
                     df_segment_join,
                     rounds=rounds,
                     channels=channels,

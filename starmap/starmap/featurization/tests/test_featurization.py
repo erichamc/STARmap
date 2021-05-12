@@ -1,3 +1,4 @@
+import dask
 import numpy as np
 import pandas as pd
 import pytest
@@ -34,24 +35,20 @@ def test_sequential_xr(seq_testdata):
 @pytest.mark.smoke
 def test_combinatorial_xr(comb_testdata):
     """Test featurization with xarray inputs."""
+    td = comb_testdata
     rounds = pd.Series([3, 4], dtype=np.int8)
     channels = pd.Series([0, 2], dtype=np.int8)
     arr = xr.DataArray(
         comb_testdata.image,
         dims=["round", "channel", "z", "y", "x"],
-        coords={"round": [3, 4], "channel": [0, 2]},
+        coords={"round": rounds, "channel": channels},
         attrs={"resolution": [100, 100, 100]},
     )
-    comb_testdata.df_coords["round_detected"] = comb_testdata.df_coords[
-        "round_detected"
-    ].map(rounds)
-    comb_testdata.df_coords["channel_detected"] = comb_testdata.df_coords[
-        "channel_detected"
-    ].map(channels)
-    comb_testdata.df_signal["round"] = comb_testdata.df_signal["round"].map(rounds)
-    comb_testdata.df_signal["channel"] = comb_testdata.df_signal["channel"].map(
-        channels
-    )
+    featurization.remap_column(td.df_coords, "round_detected", rounds)
+    featurization.remap_column(td.df_coords, "channel_detected", channels)
+    featurization.remap_column(td.df_signal, "round", rounds)
+    featurization.remap_column(td.df_signal, "channel", channels)
+    featurization.remap_column(td.df_barcode, "round", rounds)
 
     result = featurization.featurize_combinatorial_xr(
         arr,
@@ -62,8 +59,9 @@ def test_combinatorial_xr(comb_testdata):
         barcode_to_gene=comb_testdata.barcode_to_gene,
         confidence_threshold=5,
     )
-    ddf_coords, ddf_signal, ddf_gene, ddf_barcode = result
+    df_coords, df_signal, df_gene, df_barcode = dask.compute(*result)
 
-    assert_eq(ddf_coords, comb_testdata.df_coords)
-    assert_eq(ddf_signal, comb_testdata.df_signal)
-    assert_eq(ddf_gene, comb_testdata.df_gene)
+    assert_eq(df_coords, comb_testdata.df_coords)
+    assert_eq(df_signal, comb_testdata.df_signal)
+    assert_eq(df_gene, comb_testdata.df_gene)
+    assert_eq(df_barcode, comb_testdata.df_barcode)

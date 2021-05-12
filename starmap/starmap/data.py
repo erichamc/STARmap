@@ -179,16 +179,24 @@ class DataApi:
         ddf_coords: dask.DataFrame
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected, barcode, confidence, nbad, gene
-        signal: xr.DataArray
-            The coordinates are (feature, round, channel)
+        df_signal: pd.DataFrame
+            Index: feature
+            Columns: round, channel, signal
         """
         query = self.models.Featurize * self.models.Specification & self.key
-        path_coords, signal = query.fetch1("featurize_coords_path", "featurize_signal")
+        path_coords, df_signal_bytes, df_gene_byets, df_barcode_bytes = query.fetch1(
+            "featurize_coords_path",
+            "featurize_signal",
+            "featurize_gene",
+            "featurize_barcode",
+        )
 
         ddf_coords = storage.read_df(path_coords)
-        signal = storage.bytes_to_xr(signal)
+        df_signal = storage.bytes_to_pd(df_signal_bytes)
+        df_gene = storage.bytes_to_pd(df_gene_byets)
+        df_barcode = storage.bytes_to_pd(df_barcode_bytes)
 
-        return ddf_coords, signal
+        return ddf_coords, df_signal, df_gene, df_barcode
 
     def dot_cell_join(self):
         """Returns the dot to cell mapping.
@@ -218,7 +226,7 @@ class DataApi:
         return storage.read_df(path)
 
     def stain_info(self):
-        """Returns dask.DataFrame of details for stain measurements.
+        """Returns coordinates and signals of stain measurements.
 
         Returns
         -------
@@ -245,18 +253,19 @@ class DataApi:
         ddf_coords: dask.DataFrame
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected
-        signal: xr.DataArray
-            The coordinates are (feature, round, channel)
+        df_signal: pd.DataFrame
+            Index: feature
+            Columns: round, channel, signal
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        path, signal = query.fetch1(
+        ddf_coords_path, df_signal_bytes = query.fetch1(
             "featurize_sparse_coords_path", "featurize_sparse_signal"
         )
 
-        ddf_coords = storage.read_df(path)
-        signal = storage.bytes_to_xr(signal)
+        ddf_coords = storage.read_df(ddf_coords_path)
+        df_signal = storage.bytes_to_pd(df_signal_bytes)
 
-        return ddf_coords, signal
+        return ddf_coords, df_signal
 
     def sparse_dot_cell_join(self):
         """Returns sparse dot to cell mapping.
