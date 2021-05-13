@@ -65,7 +65,12 @@ def comb_testdata():
     )
     df_signal = array_to_dataframe(signal)
 
-    barcode_to_gene = {"00": "geneA", "01": "geneB", "10": "geneC", "11": "geneD"}
+    barcode_to_gene = {
+        (0, 0): "geneA",
+        (0, 1): "geneB",
+        (1, 0): "geneC",
+        (1, 1): "geneD",
+    }
 
     gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
     df_gene = pd.DataFrame(

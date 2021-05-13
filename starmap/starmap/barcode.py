@@ -102,7 +102,7 @@ def barcode_to_gene_dict(dibase_to_chn, gene_to_letter_codes):
         for letter_code in letter_codes:
             for idx in range(len(letter_code) - 1):
                 barcode.append(dibase_to_chn[letter_code[idx : idx + 2]])
-        barcode = "".join(str(c) for c in barcode)
+        barcode = tuple(barcode)
 
         # Catch errors in the upstream barcoding that could produce duplicate barcodes.
         if barcode in barcode_to_gene:

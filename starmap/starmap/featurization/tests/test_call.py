@@ -10,66 +10,62 @@ from dask.dataframe.utils import assert_eq
 from starmap.featurization import call
 
 
-def df_prod_cols(prod_dct, **kwargs):
-    product = itertools.product(*prod_dct.values())
-    prod_data = np.array(list(product))
-    df = pd.DataFrame(prod_data, columns=prod_dct.keys())
-    for key, value in kwargs.items():
-        df[key] = np.array(value).flatten()
-    return df
-
-
 @pytest.mark.smoke
 def test_call_gene():
     """Basic tests of calling barcodes and genes from signal."""
-    signal = [
+    signal = [  # 4 features x 2 rounds x 3 channels
         [[0.9, 0.1, 0], [0, 9, 1]],
         [[1.99, 1.01, 1], [-1, -0.9, -0.1]],
         [[0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
         [[1.0, 1.0, 1.0], [1, 9, 0.0]],
     ]
-    signal_dct = {"feature": range(4), "round": range(2), "channel": range(3)}
-    df_signal = df_prod_cols(signal_dct, signal=signal).set_index("feature")
+    data = np.array(list(itertools.product([20, 42, 90, 3], [0, 1], [0, 1, 2])))
+    df_signal = pd.DataFrame(
+        data[:, 1:], pd.Index(data[:, 0], name="feature"), ["round", "channel"]
+    )
+    df_signal["signal"] = np.array(signal).flatten()
+    df_signal = df_signal.astype({"round": np.int8, "channel": np.int8})
 
-    # Partition across round/channel, to check that all rounds/channels are
-    # aggregated when determining barcodes.
+    # Partition across round/channel.  This mimicks the true behavior, where the
+    # feature is not sorted, and the same feature occurs in multiple partitions.
+    # This tests that the aggregation across features occurs correctly, as using
+    # a single partition would not test that aggregation was working.
     df_signal = df_signal.sort_values(["round", "channel"])
     df_signal = dd.from_pandas(df_signal, npartitions=6, sort=False)
 
     barcode_to_gene = {
-        "00": "gene00",
-        "01": "gene01",
-        "02": "gene02",
-        "10": "gene10",
-        "11": "gene11",
-        "12": "gene12",
-        "20": "gene20",
-        "21": "gene21",
-        "22": "gene22",
+        (0, 0): "geneA",
+        (0, 1): "geneB",
+        (0, 2): "geneC",
+        (1, 1): "geneD",
+        (1, 2): "geneE",
+        (2, 0): "geneF",
+        (2, 1): "geneG",
     }
 
     conf_thresh = 5
     df_gene, df_barcode = call.call_gene(df_signal, barcode_to_gene, conf_thresh)
 
-    gtype = pd.CategoricalDtype(barcode_to_gene.values())
+    gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
+    index = pd.Index([20, 42, 90], name="feature")
     df_gene_expected = pd.DataFrame(
         {
-            "gene": pd.Series(["gene01", "gene02", "gene21", "nocall"], dtype=gtype),
+            "gene": pd.Series(["geneB", "geneC", "geneG"], index, gene_dtype),
             "num_bad_calls": np.int8(0),
         },
-        index=pd.Series([0, 1, 2, 3], name="feature"),
+        index=index,
     )
     assert_eq(df_gene, df_gene_expected)
 
     df_barcode_expected = pd.DataFrame(
         {
             "round": np.array([0, 1, 0, 1, 0, 1, 0, 1], np.int8),
-            "call": np.array([0, 1, 0, 2, 2, 1, 0, 1], np.int8),
+            "call": np.array([0, 1, 0, 2, 2, 1, -1, 1], np.int8),
             "confidence": np.array(
                 [10, 10, 20, 10, np.inf, np.inf, np.nan, 10], np.float32
             ),
         },
-        index=pd.Series([0, 0, 1, 1, 2, 2, 3, 3], name="feature"),
+        index=pd.Series([20, 20, 42, 42, 90, 90, 3, 3], name="feature"),
     )
     assert_eq(df_barcode, df_barcode_expected)
 

@@ -148,6 +148,8 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         shape_zyx,
         num_features=613,
         num_feature_segments_join=None,
+        num_gene_calls=None,
+        detected_genes=None,
     )
 
 
@@ -256,6 +258,8 @@ def test_bOt16smv2(
         shape_zyx,
         num_features=None,
         num_feature_segments_join=None,
+        nium_gene_calls=None,
+        detected_genes=None,
     )
 
 
@@ -268,6 +272,17 @@ def test_bOt16smv2(
 def test_20201028ofc200retro4v2(
     models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
+    # fmt: off
+    detected_genes = {
+        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort',
+        'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Dpy19l1', 'Gad1', 'Garnl3', 'Gnal',
+        'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1',
+        'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x',
+        'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn',
+        'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5',
+        'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
+    }
+    # fmt: on
     setup_common_spec(models, dna_rnd=7)
 
     psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
@@ -350,6 +365,8 @@ def test_20201028ofc200retro4v2(
         shape_zyx,
         num_features=615,
         num_feature_segments_join=414,
+        num_gene_calls=260,
+        detected_genes=detected_genes,
     )
 
 
@@ -513,6 +530,8 @@ def check_combinatorial(
     shape_zyx,
     num_features,
     num_feature_segments_join,
+    num_gene_calls,
+    detected_genes,
 ):
     assert len(models.RegisterComb()) == 1
     shifts = (models.RegisterComb & proc).fetch1("register_comb")
@@ -552,12 +571,15 @@ def check_combinatorial(
         assert df_coords.shape == (num_features, 6)
         num_signal_rows = num_features * num_comb_rounds * num_comb_channels
         assert df_signal.shape == (num_signal_rows, 3)
-        assert df_gene.shape == (num_features, 2)
+        assert df_gene.shape == (num_gene_calls, 2)
         assert df_barcode.shape == (num_features * num_comb_rounds, 3)
 
         if num_feature_segments_join is not None:
             df_cell_join = api.dot_cell_join().compute()
             assert df_cell_join.shape == (num_feature_segments_join, 1)
+
+        if detected_genes is not None:
+            assert set(df_gene["gene"].unique()) == set(detected_genes)
 
 
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):

@@ -3,7 +3,6 @@
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-import xarray as xr
 
 from . import call, detection, measurement
 
@@ -119,57 +118,6 @@ def featurize_xr(
     remap_column(ddf_signal, "channel", channels)
 
     return ddf_coords, ddf_signal
-
-
-def featurize_combinatorial(
-    image, diameter, minmass, separation, crop, barcode_to_gene, confidence_threshold
-):
-    """Run dot detection, dot measurment, and barcode calling on a 5-d image.
-
-    Parameters
-    -----------
-    image: dask.Array with dims (round, channel, z, y, x)
-        Image intensity.
-    diameter: tuple of length 3
-        Rough diameter of dots.
-    minmass: float
-        The `trackpy` parameter for minimum dot intensity.
-    separation: tuple of length 3
-        Minimum separation between dots
-    crop: tuple of length 3
-        Lengths of the sides of a volume to measure dot intensity.
-    barcode_to_gene: dict
-        Mapping from an integer string of channel numbers (i.e. "12052") to a gene name.
-    confidence_threshold: float
-        Minimum confidence value to consider a base call "good".
-        See `measurement` module for details.
-
-    Returns
-    -------
-    ddf_coords : dask.DataFrame
-        Coordinate information about detected dots.
-        Columns are z, y, x, mass, round_detected, channel_detected
-        Index is feature
-    ddf_signal: dask.DataFrame
-        Signal measurement for each dot in ddf_array.
-        Index matches ddf_array
-        Columns are "round", "channel", "signal"
-    ddf_gene: dask.DataFrame
-        Gene call per feature.
-        Index is "feature"
-        Columns are "gene", "num_bad_calls"
-    ddf_barcode: dask.DataFrame
-        Base call per feature-round.
-        Index is "feature"
-        Columns are "round", "call", "confidence"
-    """
-    ddf_coords, ddf_signal = featurize(
-        image, diameter, minmass, separation, crop, detect_first_round=True
-    )
-    ddf_gene, ddf_barcode = call.call_gene(
-        ddf_signal, barcode_to_gene, confidence_threshold
-    )
-    return ddf_coords, ddf_signal, ddf_gene, ddf_barcode
 
 
 def featurize_combinatorial_xr(

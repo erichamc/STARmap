@@ -3,7 +3,6 @@ import dask
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-import xarray as xr
 
 
 META_BARCODE = dd.utils.make_meta(
@@ -39,11 +38,10 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
     """
     # The partitions are by round/channel, and barcodes need to be called per feature.
     # The simplest way to accomplish this is to repartition to a single partition, if
-    # memory permits.  Otherwise, a full sort needs to be triggered by removing and
-    # re-adding the feature index.
+    # memory permits.
+    # If memory becomes an issue, a full sort needs to be triggered by removing and re-adding
+    # the feature index; and the delayed call needs to be applied per-partition.
     ddf_signal = ddf_signal.repartition(npartitions=1)
-    # This removes the unsorted "feature" index, and then re-adds it (which triggers sorting).
-    # ddf_signal = ddf_signal.reset_index().set_index("feature", npartitions="auto")
 
     gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
     ddf_gene_delayed, ddf_barcode_delayed = dask.delayed(call_gene_partition, nout=2)(
@@ -65,7 +63,13 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
 
 def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
     """Calculates barcodes and call confidences for a single partition of data."""
+    # Use xarray here for convenience.  It allows the creation of a labelled array for
+    # easy base calling and confidence calculations.  The array coordinates also track
+    # the original round and channel numbers of the dataset.
     signal = df.set_index(["round", "channel"], append=True).to_xarray()["signal"]
+
+    features = pd.Index(signal["feature"].values, name="feature")
+    rounds = pd.Index(signal["round"].values, name="round")
 
     ordered = np.sort(signal, axis=-1)
     normed = ordered[..., -2:] - ordered[..., [0]]  # Subtract the lowest signal.
@@ -77,30 +81,26 @@ def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
         confidences = -10 * np.log10(1 - chastities)
     confidences = confidences.astype(np.float32)
     nbad_calls = np.count_nonzero(confidences < confidence_threshold, axis=1)
+    nbad_calls = nbad_calls.astype(np.int8)
 
     # Check for nan.  Note that np.inf is *not* nan.
     # nan = 0/0 is no call
     # inf = 1/0 is still a valid call
     no_call = np.isnan(confidences)
 
-    calls = signal.argmax("channel").astype(np.int8)
-
-    calls_str = np.char.mod("%d", calls)  # Convert to string
-    calls_str = np.where(no_call, "X", calls)  # Invalid calls get an "X"
-    genes = np.array([barcode_to_gene.get("".join(row)) for row in calls_str])
-
-    features = signal["feature"].values
-    rounds = signal["round"].values
+    argmax = signal.argmax(["channel"])
+    calls = signal["channel"].isel(argmax).astype(np.int8)
+    calls = np.where(no_call, -1, calls)  # Invalid calls get -1
+    genes = [barcode_to_gene.get(tuple(row)) for row in calls]
 
     df_gene = pd.DataFrame({"gene": genes, "num_bad_calls": nbad_calls}, index=features)
-    df_gene = df_gene.astype({"gene": gene_dtype, "num_bad_calls": np.int8})
-    df_gene.index.name = "feature"
+    df_gene = df_gene.astype({"gene": gene_dtype})
+    df_gene = df_gene.dropna()
 
-    coords = [("feature", features), ("round", rounds)]
-    calls_xr = xr.DataArray(calls, coords=coords)
-    confidences_xr = xr.DataArray(confidences, coords=coords)
-    dataset = xr.Dataset({"call": calls_xr, "confidence": confidences_xr})
-    df_barcode = dataset.to_dataframe()
+    df_barcode = pd.DataFrame(
+        {"call": calls.flatten(), "confidence": confidences.flatten()},
+        index=pd.MultiIndex.from_product([features, rounds]),
+    )
     df_barcode = df_barcode.reset_index(level="round").astype({"round": np.int8})
 
     return df_gene, df_barcode

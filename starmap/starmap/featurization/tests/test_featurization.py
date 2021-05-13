@@ -49,6 +49,12 @@ def test_combinatorial_xr(comb_testdata):
     featurization.remap_column(td.df_signal, "round", rounds)
     featurization.remap_column(td.df_signal, "channel", channels)
     featurization.remap_column(td.df_barcode, "round", rounds)
+    featurization.remap_column(td.df_barcode, "call", channels)
+
+    barcode_to_gene = {
+        tuple(map(lambda x: channels[x], key)): value
+        for key, value in td.barcode_to_gene.items()
+    }
 
     result = featurization.featurize_combinatorial_xr(
         arr,
@@ -56,7 +62,7 @@ def test_combinatorial_xr(comb_testdata):
         minmass=1000,
         separation_nm=900,
         crop_nm=300,
-        barcode_to_gene=comb_testdata.barcode_to_gene,
+        barcode_to_gene=barcode_to_gene,
         confidence_threshold=5,
     )
     df_coords, df_signal, df_gene, df_barcode = dask.compute(*result)
