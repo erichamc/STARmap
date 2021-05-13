@@ -124,26 +124,14 @@ def apply_shifts(data, shifts, depth, order):
     -------
     xarray.DataArray with same shape as `data`
     """
-    # Assert dimensions are in a certain order for the indexing operations.
-    # TODO: Do this without requiring the dimensions in this order.
-    assert shifts.dims == ("channel", "z_chunk", "y_chunk", "x_chunk", "shift")
-    assert data.dims == ("channel", "z", "y", "x")
-
-    assert shifts["channel"].shape == data["channel"].shape
-
-    data = data.chunk({"channel": 1})
     shifts = shifts.chunk(
         {"channel": 1, "z_chunk": 1, "y_chunk": 1, "x_chunk": 1, "shift": -1}
     )
+    data = data.chunk({"channel": 1})
 
-    # Clip any excess chunks in either the shifts or the data.
-    shifts_nchunks = tuple(len(c) for c in shifts.chunks[1:-1])
-    data_nchunks = tuple(len(c) for c in data.chunks[1:])
-    nchunks = np.minimum(shifts_nchunks, data_nchunks)
-    ncoords = [np.sum(chunks[:num]) for num, chunks in zip(nchunks, data.chunks[1:])]
-
-    shifts = shifts[:, : nchunks[0], : nchunks[1], : nchunks[2], :]
-    data = data[:, : ncoords[0], : ncoords[1], : ncoords[2]]
+    data_chunks = [len(c) for c in data.chunks]
+    shifts_chunks = [len(c) for c in shifts.chunks[:-1]]
+    assert data_chunks == shifts_chunks
 
     depth = (0,) + tuple(depth)
 
@@ -170,6 +158,30 @@ def apply_shifts(data, shifts, depth, order):
         order=order,
     )
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
+
+
+def align(data, shifts):
+    """Align shifts {dim}_chunk dimensions with data {dim} chunk counts."""
+    # Assert dimensions are in a certain order to use integer indexing.
+    # TODO: Do this without requiring the dimensions in this order.
+    assert shifts.dims == ("channel", "z_chunk", "y_chunk", "x_chunk", "shift")
+    assert data.dims == ("channel", "z", "y", "x")
+
+    shifts_size = shifts.shape[1:4]
+    if data.chunks is None:
+        data_chunks = [(s,) for s in data.shape[1:]]
+    else:
+        data_chunks = data.chunks[1:]
+
+    shifts_nchunks = [s for s in shifts_size]
+    data_nchunks = [len(c) for c in data_chunks]
+    nchunks = np.minimum(shifts_nchunks, data_nchunks)
+    ncoords = [np.sum(chunks[:num]) for chunks, num in zip(data_chunks, nchunks)]
+
+    shifts_aligned = shifts[:, : nchunks[0], : nchunks[1], : nchunks[2]]
+    data_aligned = data[:, : ncoords[0], : ncoords[1], : ncoords[2]]
+
+    return data_aligned, shifts_aligned
 
 
 def apply_shift_chunk(data, shift, order):

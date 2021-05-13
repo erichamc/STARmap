@@ -746,9 +746,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_base_full = storage.read_array(stitch_base_path)
                 data_base = sel(data_base_full)
 
-                ms = np.minimum(data_stitch.shape, data_base.shape)
-                data_stitch = data_stitch[: ms[0], : ms[1], : ms[2]]
-                data_base = data_base[: ms[0], : ms[1], : ms[2]]
+                data_base, data_stitch = xr.align(data_base, data_stitch, copy=False)
 
                 from starmap import registration
 
@@ -962,9 +960,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_stitch = data_stitch.squeeze("round")
 
                 # z,y,x shifts (ignore error and diffphase values)
-                data_reg = registration.apply_shifts(
-                    data_stitch, shifts.sel(shift=[0, 1, 2]), depth, order
-                )
+                shifts = shifts.sel(shift=[0, 1, 2])
+                data_stitch, shifts = registration.align(data_stitch, shifts)
+                data_reg = registration.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims("round")
 
                 path = self.path("register_full_round_path", key, PROCESSED)

@@ -69,36 +69,42 @@ def test_combine_shifts():
 @pytest.mark.smoke
 @pytest.mark.gpu
 def test_apply_shifts():
-    # Note that shifts has 2 y_chunks and data has 2 chunks in the x coordinate.
-    # Both will be trimmed to the same chunking.  For example, the shifts of 99
-    # are all the 2nd y_chunk and will not be used.
-    shifts = [[[[[0, 1, 0]], [[99, 99, 99]]]], [[[[-1, 0, 0]], [[99, 99, 99]]]]]
+    shifts = [[0, 1, 0], [-1, 0, 0]]
     shifts = create_array(
-        (2, 1, 2, 1, 3), ["channel", "z_chunk", "y_chunk", "x_chunk", "shift"], shifts
+        (2, 1, 1, 1, 3), ["channel", "z_chunk", "y_chunk", "x_chunk", "shift"], shifts
     )
-
-    data = [
-        [
-            [[0, 1, 2, 3], [4, 5, 6, 7]],
-            [[8, 9, 10, 11], [12, 13, 14, 15]],
-        ],
-        [
-            [[16, 17, 18, 19], [20, 21, 22, 23]],
-            [[24, 25, 26, 27], [28, 29, 30, 31]],
-        ],
-    ]
-    data = create_array((2, 2, 2, 4), ["channel", "z", "y", "x"], data)
-    data = data.chunk(2)
+    data = create_array((2, 2, 2, 2), ["channel", "z", "y", "x"])
     actual = registration_lib.apply_shifts(data, shifts, depth=(1, 1, 1), order=1)
 
     expected = [
-        [[[0, 1], [0, 1]], [[8, 9], [8, 9]]],
-        [[[24, 25], [28, 29]], [[24, 25], [28, 29]]],
+        [[[0, 1], [0, 1]], [[4, 5], [4, 5]]],
+        [[[12, 13], [14, 15]], [[12, 13], [14, 15]]],
     ]
     expected = create_array((2, 2, 2, 2), ["channel", "z", "y", "x"], expected)
 
     actual = actual.compute(scheduler="synchronous")
     xr.testing.assert_equal(actual, expected)
+
+
+@pytest.mark.smoke
+def test_align():
+    data_in = create_array((2, 2, 2, 4), ["channel", "z", "y", "x"])
+    data_in = data_in.chunk(2)
+
+    shifts_in = [[[[[0, 1, 0]], [[99, 99, 99]]]], [[[[-1, 0, 0]], [[99, 99, 99]]]]]
+    shifts_in = create_array(
+        (2, 1, 2, 1, 3),
+        ["channel", "z_chunk", "y_chunk", "x_chunk", "shift"],
+        shifts_in,
+    )
+
+    data_out, shifts_out = registration_lib.align(data_in, shifts_in)
+
+    data_expected = data_in[:, :, :, :2]
+    shifts_expected = shifts_in[:, :, :1]
+
+    xr.testing.assert_equal(data_out, data_expected)
+    xr.testing.assert_equal(shifts_out, shifts_expected)
 
 
 @pytest.mark.smoke

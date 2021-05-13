@@ -54,6 +54,7 @@ def test_e2e(testdata_big):
 
         depth = (0, 5, 5)
         order = 3
+        data_stitch_rnd, shifts = registration.align(data_stitch_rnd, shifts)
         data_reg_rnd = registration.apply_shifts(data_stitch_rnd, shifts, depth, order)
         data_reg.append(data_reg_rnd)
     data_reg = xr.concat(data_reg, "round")
