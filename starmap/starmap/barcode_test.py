@@ -3,6 +3,7 @@ import json
 import pathlib
 
 import pytest
+import yaml
 
 from starmap import barcode
 
@@ -22,8 +23,8 @@ def test_normalize_schema(basename):
     schema_raw = json.load(schema_fname.open())
     actual_schema = barcode.normalize_schema(schema_raw)
 
-    expected_fname = TESTDATA / (basename + "_expected.json")
-    # json.dump(actual_schema, expected_fname.open('w'), indent=4, sort_keys=True)
-    expected_schema = json.load(expected_fname.open())
+    expected_fname = TESTDATA / (basename + "_expected.yaml")
+    yaml.dump(actual_schema, expected_fname.open("w"))
+    expected_schema = yaml.load(expected_fname.open())
 
     assert actual_schema == expected_schema
