@@ -10,7 +10,7 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def calculate_shifts(data, chn_base, upsample_factor=1, order=3):
+def calculate_dot_shifts(data, chn_base, upsample_factor=1, order=3):
     """Calculate shifts for each (round, channel) relative to the base round and channel.
 
     Two shifts are applied:
@@ -44,7 +44,7 @@ def calculate_shifts(data, chn_base, upsample_factor=1, order=3):
     # Verify dimension ordering before dropping out of xarray into dask.
     assert data.dims == ("round", "channel", "z", "y", "x")
     shifts = data.data.map_blocks(
-        calculate_shifts_chunk,
+        calculate_dot_shifts_chunk,
         dtype=np.float32,
         chunks=(data.shape[0], data.shape[1], 1, 1, 1, 3, 5),
         new_axis=(5, 6),
@@ -64,7 +64,7 @@ def calculate_shifts(data, chn_base, upsample_factor=1, order=3):
     return xr.DataArray(shifts, coords=coords, name="shifts")
 
 
-def calculate_shifts_chunk(chunk, chn_idx, upsample_factor, order):
+def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor, order):
     """Calculate registration shifts for a single chunk.  See `calculate_shifts` for details."""
     # TODO: equalize?
     if chunk.ndim != 5:

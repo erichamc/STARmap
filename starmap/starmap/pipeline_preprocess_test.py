@@ -169,9 +169,6 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
     models.StitchRoundViz().populate()
     assert len(models.StitchRoundViz & params) == 1
 
-    models.StitchDone().populate()
-    assert len(models.StitchDone & params) == 1
-
 
 @pytest.mark.db
 @pytest.mark.bigdata

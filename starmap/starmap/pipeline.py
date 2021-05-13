@@ -33,20 +33,6 @@ def get_schema_and_models_from_args(prefix, dirs):
     db_name = f"{prefix}_starmap"
     schema = dj.schema(db_name)
 
-    def read_register(key):
-        register_paths = (Pipeline.RegisterShiftRound & key).fetch(
-            "register_shift_round_path", order_by="acquisition_round"
-        )
-        return storage.read_rounds(register_paths)
-
-    def read_stitch(key):
-        (z_min, y_min, x_min), stitch_chunks = (Pipeline.StitchDone & key).fetch1(
-            "stitch_limits", "stitch_base_chunks"
-        )
-        path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-        stitch_slices = {"z": slice(z_min), "y": slice(y_min), "x": slice(x_min)}
-        return storage.read_array(path, stitch_slices).chunk(stitch_chunks)
-
     class PathTableMixin:
         """Provides a `path` method for creating a method unique to a db key."""
 
@@ -646,67 +632,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class StitchDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
-            definition = """
-            -> Acquisition
-            -> TiffStackParams
-            -> PreprocessParams
-            -> StitchParams
-            ---
-            stitch_limits: blob
-            stitch_base_chunks: blob
-            stitch_done_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            class Round(dj.Part):
-                definition = """
-                -> StitchDone
-                -> StitchRound
-                """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
-            def make(self, key):
-                stitch_paths, stitch_rnds = (Pipeline.StitchRound & key).fetch(
-                    "stitch_round_path",
-                    "acquisition_round",
-                    order_by="acquisition_round",
-                )
-                num_stitch = len(stitch_paths)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_stitch != num_acq:
-                    logger.info(
-                        "Stitch still in process for %s - acquired: %d, stitched: %d",
-                        key,
-                        num_acq,
-                        num_stitch,
-                    )
-                    return
-
-                limits = storage.stitch_limits(stitch_paths)
-                z_min, y_min, x_min = limits
-                stitch_slices = {
-                    "z": slice(z_min),
-                    "y": slice(y_min),
-                    "x": slice(x_min),
-                }
-                stitch_base = storage.read_array(stitch_paths[0], stitch_slices)
-
-                primary_key = key.copy()
-                key["stitch_limits"] = limits
-                key["stitch_base_chunks"] = stitch_base.chunks
-                self.insert1(key)
-
-                self.Round.insert(
-                    [{**primary_key, "acquisition_round": rnd} for rnd in stitch_rnds]
-                )
-
-        @schema
         class StitchConvertDone(dj.Computed):
             # TODO: Avoid needing to list all previous params here...
             definition = """
@@ -774,7 +699,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class RegisterStainRound(dj.Computed, PathTableMixin):
             definition = """
-            -> StitchDone.Round
+            -> StitchRound
             -> RegisterStainParams
             ---
             register_stain_round_begin_ts: timestamp
@@ -797,6 +722,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 upsample_factor = params["register_stain_upsample_factor"]
 
                 rnd_base_key = {**key, "acquisition_round": round_base}
+                # TODO: Can this check be moved up into the key_source.
                 if len(Pipeline.StitchRound & rnd_base_key) == 0:
                     rnd = key["acquisition_round"]
                     logger.info(
@@ -810,15 +736,24 @@ def get_schema_and_models_from_args(prefix, dirs):
                     d = selection.sel_coord(d, "encoding", stain_base)
                     return d.squeeze(["round", "channel"])
 
-                data_stitch_full = read_stitch(key)
+                stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
+                data_stitch_full = storage.read_array(stitch_path)
                 data_stitch = sel(data_stitch_full)
 
-                data_base = sel(read_stitch(rnd_base_key))
+                stitch_base_path = (Pipeline.StitchRound & rnd_base_key).fetch1(
+                    "stitch_round_path"
+                )
+                data_base_full = storage.read_array(stitch_base_path)
+                data_base = sel(data_base_full)
 
-                from starmap import registration_lib
+                ms = np.minimum(data_stitch.shape, data_base.shape)
+                data_stitch = data_stitch[: ms[0], : ms[1], : ms[2]]
+                data_base = data_base[: ms[0], : ms[1], : ms[2]]
+
+                from starmap import registration
 
                 # TODO: Add attributes here
-                shifts = registration_lib.calculate_shifts(
+                shifts = registration.calculate_shifts(
                     data_base, data_stitch, upsample_factor
                 )
 
@@ -879,8 +814,12 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         @schema
         class RegisterComb(dj.Computed, PathTableMixin):
+            # TODO: Avoid needing to list all previous params here...
             definition = """
-            -> StitchDone
+            -> Acquisition
+            -> TiffStackParams
+            -> PreprocessParams
+            -> StitchParams
             -> RegisterCombParams
             ---
             register_comb_begin_ts: timestamp
@@ -890,40 +829,39 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             @property
             def key_source(self):
-                # TODO: Only needs the rounds of combinatorial kind to be done here.
                 return super().key_source & (
                     Pipeline.Processing * Pipeline.Specification
                 )
 
             def make(self, key):
                 key["register_comb_begin_ts"] = datetime.utcnow()
-                query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
-                comb = {"acquisition_round_kind": "combinatorial"}
-                paths = (query & key & comb).fetch(
-                    "stitch_round_path", order_by="acquisition_round"
-                )
 
-                if len(paths) > 1:
+                query = Pipeline.Acquisition.AcquisitionRound
+                comb = {"acquisition_round_kind": "combinatorial"}
+                num_comb_rounds = len(query & key & comb)
+
+                if num_comb_rounds > 1:
+                    query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
+                    comb = {"acquisition_round_kind": "combinatorial"}
+                    paths = (query & key & comb).fetch(
+                        "stitch_round_path", order_by="acquisition_round"
+                    )
+                    if len(paths) != num_comb_rounds:
+                        logger.info(
+                            "Cannot do combinatorial registration until combinatorial rounds are stitched"
+                        )
+                        return
+
                     params = (Pipeline.RegisterCombParams & key).fetch1()
                     channel_base = params["register_comb_channel_base"]
                     upsample_factor = params["register_comb_upsample_factor"]
 
-                    limits, chunks = (Pipeline.StitchDone & key).fetch1(
-                        "stitch_limits", "stitch_base_chunks"
-                    )
-                    z_min, y_min, x_min = limits
-                    stitch_slices = {
-                        "z": slice(z_min),
-                        "y": slice(y_min),
-                        "x": slice(x_min),
-                    }
-                    data = storage.read_rounds(paths, stitch_slices, chunks)
-
+                    data = storage.read_rounds(paths, trim=True)
                     data = selection.sel_coord(data, "encoding", "combinatorial")
 
-                    from starmap import registration_dots
+                    from starmap import registration
 
-                    shifts = registration_dots.calculate_shifts(
+                    shifts = registration.calculate_dot_shifts(
                         data, chn_base=channel_base, upsample_factor=upsample_factor
                     )
                     (shifts,) = dask.compute(shifts)
@@ -936,8 +874,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             register_full_params_name: varchar(30)
             ---
-            register_full_smoothing_factor = NULL: float
-            register_full_params_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_full_depth: blob
+            register_full_interpolation_order: int
+            register_full_params_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -948,7 +887,10 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterFullParams
             ---
             register_full_round_begin_ts: timestamp
-            register_full_round: longblob
+
+            register_full_round_shifts: longblob
+            register_full_round_path: varchar(2000)
+
             register_full_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -961,14 +903,12 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["register_full_round_begin_ts"] = datetime.utcnow()
-                from starmap import registration_utils
 
-                smoothing_factor = (Pipeline.RegisterFullParams & key).fetch1(
-                    "register_full_smoothing_factor"
-                )
-                # nan is returned for NULL numerics, which we want to be 'None'.
-                if np.isnan(smoothing_factor):
-                    smoothing_factor = None
+                params = (Pipeline.RegisterFullParams & key).fetch1()
+                depth = params["register_full_depth"]
+                order = params["register_full_interpolation_order"]
+
+                from starmap import registration
 
                 kind = (Pipeline.Acquisition.AcquisitionRound & key).fetch1(
                     "acquisition_round_kind"
@@ -1008,83 +948,26 @@ def get_schema_and_models_from_args(prefix, dirs):
                     shifts_comb_base = xr.DataArray.from_dict(shifts_comb_base_all[0])
                     shifts_comb_base = shifts_comb_base.sel(shift=range(3))
 
-                    # Calculate full registration.
-                    shifts = registration_utils.combine_shifts(
+                    shifts = registration.combine_shifts(
                         shifts, shifts_comb, shifts_comb_base
                     )
 
                     # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
                     shifts = shifts.drop_vars("shift_kind")
 
-                smoothing_chunks = {
-                    "channel": 1,
-                    "z_chunk": 1,
-                    "y_chunk": -1,
-                    "x_chunk": -1,
-                    "shift": -1,
-                }
-                shifts_smoothed = registration_utils.smooth_shifts(
-                    shifts, smoothing_chunks, smoothing_factor
-                )
+                key["register_full_round_shifts"] = shifts.to_dict()
 
-                (shifts_smoothed,) = dask.compute(shifts_smoothed)
-                key["register_full_round"] = shifts_smoothed.to_dict()
-
-                self.insert1(key)
-
-        @schema
-        class RegisterShiftParams(dj.Manual):
-            definition = """
-            register_shift_params_name: varchar(30)
-            ---
-            register_shift_depth: blob
-            register_shift_interpolation_order: int
-            register_shift_params_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-        @schema
-        class RegisterShiftRound(dj.Computed, PathTableMixin):
-            definition = """
-            -> RegisterFullRound
-            -> RegisterShiftParams
-            ---
-            register_shift_round_begin_ts: timestamp
-
-            register_shift_round_path: varchar(2000)
-
-            register_shift_round_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
-            def make(self, key):
-                key["register_shift_round_begin_ts"] = datetime.utcnow()
-                data_stitch = read_stitch(key)
+                stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
+                data_stitch = storage.read_array(stitch_path)
                 data_stitch = data_stitch.squeeze("round")
 
-                params = (Pipeline.RegisterShiftParams & key).fetch1()
-                depth = params["register_shift_depth"]
-                order = params["register_shift_interpolation_order"]
-
-                shifts = (Pipeline.RegisterFullRound & key).fetch1(
-                    "register_full_round"
-                )
-
                 # z,y,x shifts (ignore error and diffphase values)
-                shifts = xr.DataArray.from_dict(shifts).sel(shift=[0, 1, 2])
-
-                from starmap import registration_lib
-
-                data_reg = registration_lib.apply_shifts(
-                    data_stitch, shifts, depth, order
+                data_reg = registration.apply_shifts(
+                    data_stitch, shifts.sel(shift=[0, 1, 2]), depth, order
                 )
                 data_reg = data_reg.expand_dims("round")
 
-                path = self.path("register_shift_round_path", key, PROCESSED)
+                path = self.path("register_full_round_path", key, PROCESSED)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
                 dask.compute(tasks)
 
@@ -1101,7 +984,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterStainParams
             -> RegisterCombParams
             -> RegisterFullParams
-            -> RegisterShiftParams
             ---
             register_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1113,9 +995,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
 
             def make(self, key):
-                reg_rnds = (Pipeline.RegisterShiftRound & key).fetch(
-                    "acquisition_round"
-                )
+                reg_rnds = (Pipeline.RegisterFullRound & key).fetch("acquisition_round")
                 num_reg = len(reg_rnds)
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
                 if num_reg != num_acq:
@@ -1129,50 +1009,50 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class RegisterShiftRoundConvert(dj.Computed, PathTableMixin):
+        class RegisterFullRoundConvert(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterShiftRound
+            -> RegisterFullRound
             ---
-            register_shift_round_convert_begin_ts: timestamp
+            register_full_round_convert_begin_ts: timestamp
 
-            register_shift_round_convert_z_path: varchar(2000)
-            register_shift_round_convert_viz_path: varchar(2000)
-            register_shift_round_convert_viz_z_path: varchar(2000)
-            register_shift_round_convert_tiff_path: varchar(2000)
+            register_full_round_convert_z_path: varchar(2000)
+            register_full_round_convert_viz_path: varchar(2000)
+            register_full_round_convert_viz_z_path: varchar(2000)
+            register_full_round_convert_tiff_path: varchar(2000)
 
-            register_shift_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_full_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
-                key["register_shift_round_convert_begin_ts"] = datetime.utcnow()
-                path = (Pipeline.RegisterShiftRound & key).fetch1(
-                    "register_shift_round_path"
+                key["register_full_round_convert_begin_ts"] = datetime.utcnow()
+                path = (Pipeline.RegisterFullRound & key).fetch1(
+                    "register_full_round_path"
                 )
                 data = storage.read_array(path)
                 tasks = self.write_array_all(
-                    data, "register_shift_round_convert", key, layer_type="image"
+                    data, "register_full_round_convert", key, layer_type="image"
                 )
                 dask.compute(tasks)
                 self.insert1(key)
 
         @schema
-        class RegisterShiftRoundViz(dj.Computed):
+        class RegisterFullRoundViz(dj.Computed):
             definition = """
-            -> RegisterShiftRoundConvert
+            -> RegisterFullRoundConvert
             ---
-            register_shift_round_viz_payload: longblob
-            register_shift_round_viz_z_payload: longblob
+            register_full_round_viz_payload: longblob
+            register_full_round_viz_z_payload: longblob
             """
 
             def make(self, key):
                 from starmap import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterShiftRoundConvert,
-                    "register_shift_round_convert_viz",
+                    Pipeline.RegisterFullRoundConvert,
+                    "register_full_round_convert_viz",
                 )
-                key["register_shift_round_viz_payload"] = viz.round_viz(key, kind="3d")
-                key["register_shift_round_viz_z_payload"] = viz.round_viz(
+                key["register_full_round_viz_payload"] = viz.round_viz(key, kind="3d")
+                key["register_full_round_viz_z_payload"] = viz.round_viz(
                     key, kind="zmax"
                 )
                 self.insert1(key)
@@ -1189,7 +1069,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 # Need to wait for all conversions to be done before doing visualizations.
-                reg_rnds = (Pipeline.RegisterShiftRoundConvert & key).fetch(
+                reg_rnds = (Pipeline.RegisterFullRoundConvert & key).fetch(
                     "acquisition_round"
                 )
                 num_reg = len(reg_rnds)
@@ -1206,8 +1086,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 from starmap import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterShiftRoundConvert,
-                    "register_shift_round_convert_viz",
+                    Pipeline.RegisterFullRoundConvert,
+                    "register_full_round_convert_viz",
                 )
                 key["register_viz_payload"] = viz.full_viz(key, kind="3d")
                 key["register_viz_z_payload"] = viz.full_viz(key, kind="zmax")
@@ -1253,10 +1133,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 separation_nm = params["featurize_sparse_separation_nm"]
                 crop_nm = params["featurize_sparse_crop_nm"]
 
-                paths_reg = (Pipeline.RegisterShiftRound & key).fetch(
-                    "register_shift_round_path", order_by="acquisition_round"
+                paths_reg = (Pipeline.RegisterFullRound & key).fetch(
+                    "register_full_round_path", order_by="acquisition_round"
                 )
-                data_reg = storage.read_rounds(paths_reg)
+                data_reg = storage.read_rounds(paths_reg, trim=True)
 
                 from starmap import featurization
 
@@ -1283,7 +1163,7 @@ def get_schema_and_models_from_args(prefix, dirs):
         @schema
         class NormalizeRound(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterShiftRound
+            -> RegisterFullRound
             -> NormalizeParams
             ---
             normalize_round_begin_ts: timestamp
@@ -1306,12 +1186,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params["normalize_channel_base"]
 
-                reg_round = (Pipeline.RegisterShiftRound & key).fetch1()
+                reg_round = (Pipeline.RegisterFullRound & key).fetch1()
 
                 if not channel_base:  # No normalization, just re-use registration data.
-                    key["normalize_round_path"] = reg_round["register_shift_round_path"]
+                    key["normalize_round_path"] = reg_round["register_full_round_path"]
                 else:
-                    path_reg = reg_round["register_shift_round_path"]
+                    path_reg = reg_round["register_full_round_path"]
                     data_reg = storage.read_array(path_reg)
                     data_reg = selection.sel_coord(
                         data_reg, "encoding", "combinatorial"
@@ -1336,7 +1216,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> RegisterStainParams
             -> RegisterCombParams
             -> RegisterFullParams
-            -> RegisterShiftParams
             -> NormalizeParams
             ---
             normalize_done_end_ts = CURRENT_TIMESTAMP : timestamp
@@ -1384,10 +1263,10 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params["normalize_channel_base"]
                 if not channel_base:  # No normalization, just re-use registration data.
-                    reg_round = (Pipeline.RegisterShiftRoundConvert & key).fetch1()
+                    reg_round = (Pipeline.RegisterFullRoundConvert & key).fetch1()
                     for suffix in ["z_path", "viz_path", "viz_z_path", "tiff_path"]:
                         key["normalize_round_convert_" + suffix] = reg_round[
-                            "register_shift_round_convert_" + suffix
+                            "register_full_round_convert_" + suffix
                         ]
                 else:
                     path = (Pipeline.NormalizeRound & key).fetch1(
@@ -1488,6 +1367,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "normalize_round_path", order_by="acquisition_round"
                 )
                 data_norm = storage.read_rounds(paths_norm)
+
                 from starmap import featurization
 
                 result = featurization.featurize_combinatorial_xr(
@@ -1564,11 +1444,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 filter_sigma_nm = params["filter_sigma_nm"]
 
                 query = (
-                    Pipeline.RegisterShiftRound
-                    & key
-                    & {"acquisition_round": round_base}
+                    Pipeline.RegisterFullRound & key & {"acquisition_round": round_base}
                 )
-                path_reg = query.fetch1("register_shift_round_path")
+                path_reg = query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
                 data_reg = selection.sel_coord(data_reg, "encoding", stain_base)
 
@@ -1672,22 +1550,22 @@ def get_schema_and_models_from_args(prefix, dirs):
                 filter_sigma_nm = params["filter_sigma_nm"]
 
                 cell_query = (
-                    Pipeline.RegisterShiftRound
+                    Pipeline.RegisterFullRound
                     & key
                     & {"acquisition_round": cell_round_base}
                 )
-                cell_path = cell_query.fetch1("register_shift_round_path")
+                cell_path = cell_query.fetch1("register_full_round_path")
                 cell_data_rnd = storage.read_array(cell_path)
                 cell_data = selection.sel_coord(
                     cell_data_rnd, "encoding", cell_stain_base
                 )
 
                 nucleus_query = (
-                    Pipeline.RegisterShiftRound
+                    Pipeline.RegisterFullRound
                     & key
                     & {"acquisition_round": nucleus_round_base}
                 )
-                nucleus_path = nucleus_query.fetch1("register_shift_round_path")
+                nucleus_path = nucleus_query.fetch1("register_full_round_path")
                 nucleus_data_rnd = storage.read_array(nucleus_path)
                 nucleus_data = selection.sel_coord(
                     nucleus_data_rnd, "encoding", nucleus_stain_base
@@ -2080,7 +1958,11 @@ def get_schema_and_models_from_args(prefix, dirs):
                 params = (Pipeline.AnalyzeParams & key).fetch1()
                 analyze_levels = params["analyze_levels"]
 
-                data_reg = read_register(key)
+                register_paths = (Pipeline.RegisterFullRound & key).fetch(
+                    "register_full_round_path", order_by="acquisition_round"
+                )
+                data_reg = storage.read_rounds(register_paths, trim=True)
+
                 data_nuc_seg = storage.read_array(nuc_seg_path)
                 data_cell_seg = storage.read_array(cell_seg_path)
 
@@ -2193,7 +2075,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> [nullable] RegisterStainParams
             -> [nullable] RegisterCombParams
             -> [nullable] RegisterFullParams
-            -> [nullable] RegisterShiftParams
             -> [nullable] FeaturizeSparseParams
             -> [nullable] AnalyzeCarryOverParams
             -> [nullable] NormalizeParams

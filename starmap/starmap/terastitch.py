@@ -472,7 +472,7 @@ def tiff_round(dirname, chunks, dtype):
         ch_arrays.append(da.concatenate(y_arrays, axis=1))
 
     full_chunks = (1,) + chunks
-    return da.stack(ch_arrays).rechunk(full_chunks, balance=True)
+    return da.stack(ch_arrays).rechunk(full_chunks)
 
 
 def parse_res_dir(dirname):

@@ -72,6 +72,41 @@ def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     return np.expand_dims(result, (0, 1, 2)).astype(np.float32)  # shape = (1, 1, 1, 5)
 
 
+def combine_shifts(stain, comb, comb_base):
+    """Combine the stain and combinatorial shifts for a round.
+
+    All inputs have channel and shift dimensions, along with X_chunk dimensions, where
+    X is usually z, y, and/or x.
+
+    Parameters
+    ----------
+    stain: xr.DataArray
+        Shifts for the stains, usually determined from DAPI.
+        Non-combinatorial channels need to be populated.
+    comb: xr.DataArray
+        Combinatorial shifts for all the combinatorial rounds.
+        Combinatorial channels should be populated.
+    comb_base: xr.DataArray with dims
+        Shifts for the stains, for the initial round of the combinatorial rounds.
+        Combinatorial channels should be populated.
+    """
+    # TODO: upstream stages should do these selections.
+    comb_channels = comb["channel"]
+    stain = stain.drop_sel(channel=comb_channels)
+    comb = comb.sel(channel=comb_channels)
+    comb_base = comb_base.sel(channel=comb_channels)
+
+    # Exclude extra chunks if any of the rounds was slightly bigger and went over a chunk boundary.
+    stain, comb, comb_base = xr.align(
+        stain, comb, comb_base, exclude=["channel", "shift"]
+    )
+    # Now do an "outer" align so they can be merged in the channel dimension.
+    stain, comb, comb_base = xr.align(
+        stain, comb, comb_base, join="outer", fill_value=0
+    )
+    return stain + comb + comb_base
+
+
 def apply_shifts(data, shifts, depth, order):
     """Apply chunked shifts to each channel of the data.
 
@@ -89,15 +124,26 @@ def apply_shifts(data, shifts, depth, order):
     -------
     xarray.DataArray with same shape as `data`
     """
+    # Assert dimensions are in a certain order for the indexing operations.
+    # TODO: Do this without requiring the dimensions in this order.
+    assert shifts.dims == ("channel", "z_chunk", "y_chunk", "x_chunk", "shift")
+    assert data.dims == ("channel", "z", "y", "x")
+
+    assert shifts["channel"].shape == data["channel"].shape
+
     data = data.chunk({"channel": 1})
     shifts = shifts.chunk(
         {"channel": 1, "z_chunk": 1, "y_chunk": 1, "x_chunk": 1, "shift": -1}
     )
 
-    # The # of channel, z_chunk, y_chunk, and x_chunk chunks should be the same for this blockwise calculation.
-    assert tuple(len(c) for c in data.chunks) == tuple(
-        len(c) for c in shifts.chunks[:-1]
-    )
+    # Clip any excess chunks in either the shifts or the data.
+    shifts_nchunks = tuple(len(c) for c in shifts.chunks[1:-1])
+    data_nchunks = tuple(len(c) for c in data.chunks[1:])
+    nchunks = np.minimum(shifts_nchunks, data_nchunks)
+    ncoords = [np.sum(chunks[:num]) for num, chunks in zip(nchunks, data.chunks[1:])]
+
+    shifts = shifts[:, : nchunks[0], : nchunks[1], : nchunks[2], :]
+    data = data[:, : ncoords[0], : ncoords[1], : ncoords[2]]
 
     depth = (0,) + tuple(depth)
 

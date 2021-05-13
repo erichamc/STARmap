@@ -104,8 +104,8 @@ class DataApi:
             The filepath of a xarray.DataArray object.
         """
         kind_map = {
-            "3d": "register_shift_round_path",
-            "zmax": "register_shift_round_z_path",
+            "3d": "register_full_round_path",
+            "zmax": "register_full_round_z_path",
         }
         try:
             column = kind_map[kind]
@@ -116,7 +116,7 @@ class DataApi:
             ) from err
 
         query = (
-            self.models.RegisterShiftRound * self.models.Specification
+            self.models.RegisterFullRound * self.models.Specification
             & self.key
             & {"acquisition_round": rnd}
         )

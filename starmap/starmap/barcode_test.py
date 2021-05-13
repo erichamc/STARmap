@@ -24,7 +24,7 @@ def test_normalize_schema(basename):
     actual_schema = barcode.normalize_schema(schema_raw)
 
     expected_fname = TESTDATA / (basename + "_expected.yaml")
-    yaml.dump(actual_schema, expected_fname.open("w"))
-    expected_schema = yaml.load(expected_fname.open())
+    # yaml.dump(actual_schema, expected_fname.open("w"))
+    expected_schema = yaml.load(expected_fname.open(), Loader=yaml.FullLoader)
 
     assert actual_schema == expected_schema

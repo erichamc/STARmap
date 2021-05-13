@@ -90,14 +90,14 @@ def segment_viz(models, key, z_max=False):
 def segment_viz_paths(models, key, z_max=False):
     suffix = "z_path" if z_max else "path"
     text = key2text(key)
-    reg_rnds = (models.RegisterShiftRoundConvert & key).fetch(
+    reg_rnds = (models.RegisterFullRoundConvert & key).fetch(
         as_dict=True, order_by="acquisition_round"
     )
 
     # Nucleus stain and segment
     nucleus_rnd = (models.NucleusSegmentParams & key).fetch1("nucleus_round_base")
     nucleus_reg_path = reg_rnds[nucleus_rnd][
-        "register_shift_round_convert_viz_" + suffix
+        "register_full_round_convert_viz_" + suffix
     ]
     nucleus_reg_text = text + f"-R{nucleus_rnd}"
 
@@ -108,7 +108,7 @@ def segment_viz_paths(models, key, z_max=False):
 
     # Cell stain and segment
     cell_rnd = (models.CellSegmentParams & key).fetch1("cell_round_base")
-    cell_reg_path = reg_rnds[cell_rnd]["register_shift_round_convert_viz_" + suffix]
+    cell_reg_path = reg_rnds[cell_rnd]["register_full_round_convert_viz_" + suffix]
     cell_reg_text = text + f"-R{cell_rnd}"
 
     cell_seg_path = (models.CellSegmentConvert & key).fetch1(

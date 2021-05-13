@@ -10,7 +10,6 @@ For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, w
 """
 import logging
 import os
-import pickle
 
 import cloudvolume
 import cloudvolume.dask
@@ -30,18 +29,6 @@ logger = logging.getLogger(__name__)
 
 class StorageError(Exception):
     """Error occurred while access dataset storage."""
-
-
-def stitch_limits(paths):
-    data = [read_array(p) for p in paths]
-
-    # Trim all rounds to be the same size in zyx to create a uniform
-    # volume.  This is needed, as each round's final stitched volume
-    # may have a few pixels different size in each direction.
-    z_min = min(len(data_rnd.z) for data_rnd in data)
-    y_min = min(len(data_rnd.y) for data_rnd in data)
-    x_min = min(len(data_rnd.x) for data_rnd in data)
-    return z_min, y_min, x_min
 
 
 def write_imagej_tiff(data, path, **kwargs):
@@ -67,10 +54,11 @@ def write_imagej_tiff(data, path, **kwargs):
     return dask.delayed(io_lib.write_tiff)(path, data, **kwargs)
 
 
-def read_rounds(paths, slices=None, chunks=None):
-    data = [read_array(p, slices) for p in paths]
-    if chunks is not None:
-        data = [d.chunk(chunks) for d in data]
+def read_rounds(paths, trim=False):
+    data = [read_array(p) for p in paths]
+    if trim:
+        ms = np.minimum.reduce([d.shape for d in data])
+        data = [d[:, :, : ms[2], : ms[3], : ms[4]] for d in data]
     return xr.concat(data, dim="round")
 
 
@@ -104,7 +92,7 @@ def write_array(obj, path, overwrite=False):
         ) from err
 
 
-def read_array(path, slices=None):
+def read_array(path):
     path_orig = path
     if io.is_gcs(path):
         path = io.gcs().get_mapper(path)
@@ -147,8 +135,6 @@ def read_array(path, slices=None):
             )
             obj.coords[coord_name] = obj.coords[coord_name].astype(str)
 
-    if slices:
-        return obj[slices]
     return obj
 
 
@@ -172,16 +158,6 @@ def bytes_to_pd(value):
     import io as _io
 
     return pd.read_pickle(_io.BytesIO(value), compression="gzip")
-
-
-def xr_to_bytes(obj):
-    # use the highest protocol (-1) because it is way faster than the default
-    # text based pickle format
-    return pickle.dumps(obj, protocol=-1)
-
-
-def bytes_to_xr(value):
-    return pickle.loads(value)
 
 
 def write_cloud_volume(arr, path, layer_type, overwrite=False):

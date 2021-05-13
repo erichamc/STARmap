@@ -43,8 +43,7 @@ def test_adjacent(tmp_path):
     check_metadata(actual)
     expected = tifffile.imread(TESTDATA / "output" / "adjacent.tif")
     np.testing.assert_array_equal(actual.data, expected)
-    # using balance=True, so yx chunks are not exactly 40, 40.
-    assert actual.chunks == ((1,), (1, 1), (5,), (48, 48), (48, 48))
+    assert actual.chunks == ((1,), (1, 1), (5,), (40, 40, 16), (40, 40, 16))
 
 
 @pytest.mark.smoke
@@ -71,8 +70,7 @@ def test_adjacent_trim(tmp_path):
     check_metadata(actual)
     expected = tifffile.imread(TESTDATA / "output" / "adjacent_trim.tif")
     np.testing.assert_array_equal(actual.data, expected)
-    # using balance=True, so yx chunks are not 13, 30
-    assert actual.chunks == ((1,), (1, 1), (2,), (10, 10), (28, 28))
+    assert actual.chunks == ((1,), (1, 1), (2,), (13, 7), (30, 26))
 
 
 TERASTITCH_TEST_CASES = [

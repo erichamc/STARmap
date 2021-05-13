@@ -7,7 +7,7 @@ import xarray as xr
 from scipy import ndimage
 from trackpy import artificial
 
-from starmap import registration_dots
+from starmap.registration import registration_dots
 
 
 @pytest.fixture(name="vol")
@@ -66,7 +66,7 @@ def test_calculate_shifts(vol):
     }
 
     for chn_idx, chn_base in enumerate(vol["channel"]):
-        actual = registration_dots.calculate_shifts(vol, chn_base, upsample_factor=1)
+        actual = registration_dots.calculate_dot_shifts(vol, chn_base, upsample_factor=1)
         actual = actual[
             :, :, :, :, :, 2, :3
         ]  # Test only total shift (shift_kind=2) and zyx coords (shift=[0,1,2])
@@ -92,7 +92,7 @@ def test_calculate_shifts_chunk(vol):
     ]
 
     for chn_idx in range(vol.shape[1]):
-        shifts = registration_dots.calculate_shifts_chunk(
+        shifts = registration_dots.calculate_dot_shifts_chunk(
             vol, chn_idx, upsample_factor=1, order=3
         )
         actual = shifts[

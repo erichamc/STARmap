@@ -6,9 +6,7 @@ from starmap import (
     analysis,
     convex_hull,
     featurization,
-    registration_dots,
-    registration_lib,
-    registration_utils,
+    registration,
     segmentation_cellpose,
     segmentation_dilation,
     selection,
@@ -27,7 +25,7 @@ def test_e2e(testdata_big):
 
     comb_channels = [0, 1, 2, 4]
     data_comb = data_stitch.sel(round=range(6), channel=comb_channels)
-    shifts_comb = registration_dots.calculate_shifts(data_comb, chn_base=1)
+    shifts_comb = registration.calculate_dot_shifts(data_comb, chn_base=1)
     shifts_comb = shifts_comb[..., 2, :3]
 
     data_reg = []
@@ -38,7 +36,7 @@ def test_e2e(testdata_big):
         data_rnd_base = selection.sel_coord(
             data_stitch_rnd, "encoding", "DAPI"
         ).squeeze("channel")
-        shifts_rnd = registration_lib.calculate_shifts(data_base, data_rnd_base)
+        shifts_rnd = registration.calculate_shifts(data_base, data_rnd_base)
         shifts_rnd = shifts_rnd[..., :3]
 
         num_channels = len(data_stitch["channel"])
@@ -48,24 +46,15 @@ def test_e2e(testdata_big):
             shifts_comb_base = shifts_rnd
 
         if rnd < 6:
-            shifts = registration_utils.combine_shifts(
+            shifts = registration.combine_shifts(
                 shifts_rnd, shifts_comb.sel(round=rnd), shifts_comb_base
             )
         else:
             shifts = shifts_rnd
 
-        smoothing_chunks = {"z_chunk": 1, "y_chunk": -1, "x_chunk": -1, "shift": -1}
-        smoothing_factor = 0.2
-        shifts_smoothed = registration_utils.smooth_shifts(
-            shifts, smoothing_chunks, smoothing_factor
-        )
-
         depth = (0, 5, 5)
         order = 3
-        data_reg_rnd = registration_lib.apply_shifts(
-            data_stitch_rnd, shifts_smoothed, depth, order
-        )
-
+        data_reg_rnd = registration.apply_shifts(data_stitch_rnd, shifts, depth, order)
         data_reg.append(data_reg_rnd)
     data_reg = xr.concat(data_reg, "round")
 

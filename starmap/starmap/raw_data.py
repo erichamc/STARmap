@@ -126,7 +126,7 @@ def read_round_adjacent_tiff(
         return data
 
     data = read_round_by_fov(layout, read_one)
-    data.data = data.data.rechunk((1, 1) + chunks, balance=True)
+    data.data = data.data.rechunk((1, 1) + chunks)
     return data
 
 

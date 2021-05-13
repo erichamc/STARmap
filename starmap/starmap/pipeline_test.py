@@ -73,13 +73,10 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         )
     )
     models.RegisterFullParams.insert1(
-        dict(register_full_params_name="reg-full", register_full_smoothing_factor=None)
-    )
-    models.RegisterShiftParams.insert1(
         dict(
-            register_shift_params_name="reg-shift",
-            register_shift_depth=(0, 30, 30),
-            register_shift_interpolation_order=3,
+            register_full_params_name="reg-full",
+            register_full_depth=(0, 30, 30),
+            register_full_interpolation_order=3,
         )
     )
 
@@ -104,7 +101,6 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         register_stain_params_name="reg-stain",
         register_comb_params_name="reg-comb",
         register_full_params_name="reg-full",
-        register_shift_params_name="reg-shift",
         normalize_params_name="norm",
         featurize_params_name="featurize",
     )
@@ -130,11 +126,11 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         subdir="single_round_combinatorial.stamp",
     )
 
-    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
+    check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
 
     # Special check that single round has all-zero shifts.
     shifts = (models.RegisterFullRound & proc & {"acquisition_round": 0}).fetch1(
-        "register_full_round"
+        "register_full_round_shifts"
     )
     shifts = xr.DataArray.from_dict(shifts)
     assert np.count_nonzero(shifts) == 0
@@ -199,7 +195,6 @@ def test_bOt16smv2(
         register_stain_params_name="reg-stain",
         register_comb_params_name="reg-comb",
         register_full_params_name="reg-full",
-        register_shift_params_name="reg-shift",
         featurize_sparse_params_name="featurize-sparse",
         analyze_carry_over_params_name="analyze-carry-over",
         nucleus_segment_params_name="nuc-seg",
@@ -233,7 +228,7 @@ def test_bOt16smv2(
     assert num_comb_rounds == 0
     assert num_comb_channels == 0
 
-    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
+    check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
     check_sequential(api, num_analyze_stats=56, num_analyze_signals=736)
     check_carry_over(
@@ -258,7 +253,7 @@ def test_bOt16smv2(
         shape_zyx,
         num_features=None,
         num_feature_segments_join=None,
-        nium_gene_calls=None,
+        num_gene_calls=None,
         detected_genes=None,
     )
 
@@ -323,7 +318,6 @@ def test_20201028ofc200retro4v2(
         register_stain_params_name="reg-stain",
         register_comb_params_name="reg-comb",
         register_full_params_name="reg-full",
-        register_shift_params_name="reg-shift",
         normalize_params_name="norm",
         featurize_params_name="featurize",
         nucleus_segment_params_name="nuc-seg",
@@ -353,7 +347,7 @@ def test_20201028ofc200retro4v2(
         subdir="20201028ofc200retro4v2.stamp",
     )
 
-    check_to_registration(models, proc, num_rounds, num_channels, shape_zyx)
+    check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=224)
     check_sequential(api, num_analyze_stats=287, num_analyze_signals=2048)
     check_combinatorial(
@@ -389,13 +383,10 @@ def setup_common_spec(models, dna_rnd):
         )
     )
     models.RegisterFullParams.insert1(
-        dict(register_full_params_name="reg-full", register_full_smoothing_factor=None)
-    )
-    models.RegisterShiftParams.insert1(
         dict(
-            register_shift_params_name="reg-shift",
-            register_shift_depth=(0, 30, 30),
-            register_shift_interpolation_order=3,
+            register_full_params_name="reg-full",
+            register_full_depth=(0, 30, 30),
+            register_full_interpolation_order=3,
         )
     )
     models.NucleusSegmentParams.insert1(
@@ -464,7 +455,7 @@ def setup_pipeline(
     return proc, shape_zyx, num_rounds, num_channels, num_comb_rounds, num_comb_channels
 
 
-def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
+def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx):
 
     assert len(models.PreprocessRound()) == num_rounds
 
@@ -477,9 +468,6 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
         assert_viz_stats(query, "stitch_round_convert", num_channels)
 
     assert len(models.StitchRoundViz()) == num_rounds
-
-    assert len(models.StitchDone()) == 1
-    assert len(models.StitchDone.Round()) == num_rounds
 
     assert len(models.StitchViz()) == 1
 
@@ -494,27 +482,19 @@ def check_to_registration(models, proc, num_rounds, num_channels, shape_zyx):
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
         query = models.RegisterFullRound & proc & {"acquisition_round": rnd}
-        shifts = query.fetch1("register_full_round")
+        shifts = query.fetch1("register_full_round_shifts")
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (num_channels, 1, 1, 1, 3)
-
-    assert len(models.RegisterShiftRound()) == num_rounds
-    for rnd in range(num_rounds):
-        path = (models.RegisterShiftRound & proc & {"acquisition_round": rnd}).fetch1(
-            "register_shift_round_path"
-        )
-        data_reg = storage.read_array(path)
+        data_reg = api.registered_data(rnd)
         assert data_reg.shape == (1, num_channels) + shape_zyx
 
-    assert len(models.RegisterShiftRoundConvert()) == num_rounds
+    assert len(models.RegisterFullRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
-        query = models.RegisterShiftRoundConvert & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(
-            query, "register_shift_round_convert", num_channels, shape_zyx
-        )
-        assert_viz_stats(query, "register_shift_round_convert", num_channels)
+        query = models.RegisterFullRoundConvert & proc & {"acquisition_round": rnd}
+        assert_viz_shapes(query, "register_full_round_convert", num_channels, shape_zyx)
+        assert_viz_stats(query, "register_full_round_convert", num_channels)
 
-    assert len(models.RegisterShiftRoundViz()) == num_rounds
+    assert len(models.RegisterFullRoundViz()) == num_rounds
 
     assert len(models.RegisterDone & proc) == 1
 
@@ -571,12 +551,14 @@ def check_combinatorial(
         assert df_coords.shape == (num_features, 6)
         num_signal_rows = num_features * num_comb_rounds * num_comb_channels
         assert df_signal.shape == (num_signal_rows, 3)
-        assert df_gene.shape == (num_gene_calls, 2)
         assert df_barcode.shape == (num_features * num_comb_rounds, 3)
 
         if num_feature_segments_join is not None:
             df_cell_join = api.dot_cell_join().compute()
             assert df_cell_join.shape == (num_feature_segments_join, 1)
+
+        if num_gene_calls is not None:
+            assert df_gene.shape == (num_gene_calls, 2)
 
         if detected_genes is not None:
             assert set(df_gene["gene"].unique()) == set(detected_genes)

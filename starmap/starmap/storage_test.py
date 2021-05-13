@@ -19,19 +19,6 @@ def test_pd_conversion():
 
 
 @pytest.mark.smoke
-def test_xr_conversion():
-    """Verify serialization/deserialization of dataframes."""
-    arr = xr.DataArray(
-        np.arange(16).reshape((2, 8)).astype(np.float32),
-        dims=["y", "x"],
-        coords={"w": ("y", [42, 43])},
-    )
-    value = storage.xr_to_bytes(arr)
-    arr_read = storage.bytes_to_xr(value)
-    xr.testing.assert_identical(arr, arr_read)
-
-
-@pytest.mark.smoke
 @pytest.mark.parametrize(
     "shape, expected_mips",
     [((1, 2, 16, 128, 128), (0,)), ((1, 2, 32, 256, 256), (0, 1))],
