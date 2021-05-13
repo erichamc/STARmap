@@ -74,19 +74,9 @@ def test_adjacent_trim(tmp_path):
 
 
 TERASTITCH_TEST_CASES = [
-    (False, 0, False, (1, 2, 55, 3973, 3964)),  # Single-channel stitching locally
-    (
-        False,
-        0,
-        True,
-        (1, 2, 55, 3973, 3964),
-    ),  # Single-channel stitching locally with GPU
-    (
-        True,
-        0,
-        True,
-        (1, 2, 55, 3973, 3964),
-    ),  # Single-channel stitching, force remote behavior (copies files)
+    (False, 0, False, (1, 2, 55, 3973, 3964)),
+    (False, 0, True, (1, 2, 55, 3973, 3964)),
+    (True, 0, True, (1, 2, 55, 3973, 3964)),
 ]
 
 
@@ -147,8 +137,8 @@ def test_terastitch(
         (1,),
         (1, 1),
         (55,),
-        (497, 497, 497, 497, 497, 497, 497, 494),
-        (496, 496, 496, 496, 496, 496, 496, 492),
+        (512, 512, 512, 512, 512, 512, 512, 389),
+        (512, 512, 512, 512, 512, 512, 512, 380),
     )
 
 

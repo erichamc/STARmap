@@ -100,15 +100,18 @@ def test_e2e(testdata_big):
     featurize_diameter = 500
     featurize_separation = 500
     featurize_crop = 500
-    df_coords, df_signal = featurization.extract_features_arr(
+    result = featurization.featurize_combinatorial_xr(
         data_reg,
-        featurize_minmass,
         featurize_diameter,
+        featurize_minmass,
         featurize_separation,
         featurize_crop,
         {},
         5,
     )
+    df_coords, df_signal, df_gene, df_barcode = result
 
-    assert df_coords.shape[1] == 10
+    assert df_coords.shape[1] == 6
     assert df_signal.shape[1] == 3
+    assert df_gene.shape[1] == 2
+    assert df_barcode.shape[1] == 3
