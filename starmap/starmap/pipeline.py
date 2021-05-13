@@ -856,7 +856,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     channel_base = params["register_comb_channel_base"]
                     upsample_factor = params["register_comb_upsample_factor"]
 
-                    data = storage.read_rounds(paths, trim=True)
+                    data = storage.read_rounds(paths)
                     data = selection.sel_coord(data, "encoding", "combinatorial")
 
                     from starmap import registration
@@ -1136,7 +1136,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 paths_reg = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
                 )
-                data_reg = storage.read_rounds(paths_reg, trim=True)
+                data_reg = storage.read_rounds(paths_reg)
 
                 from starmap import featurization
 
@@ -1961,7 +1961,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
                 )
-                data_reg = storage.read_rounds(register_paths, trim=True)
+                data_reg = storage.read_rounds(register_paths)
 
                 data_nuc_seg = storage.read_array(nuc_seg_path)
                 data_cell_seg = storage.read_array(cell_seg_path)

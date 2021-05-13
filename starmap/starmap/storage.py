@@ -33,12 +33,8 @@ class StorageError(Exception):
 
 def write_imagej_tiff(data, path, **kwargs):
     """Write tiff file in imagej format."""
-    if data.dtype not in (
-        np.int32,
-        np.uint32,
-        np.int64,
-        np.uint64,
-    ):  # imagej does not handle this types
+    # imagej does not handle this types
+    if data.dtype not in (np.int32, np.uint32, np.int64, np.uint64):
         kwargs["imagej"] = True
         kwargs["metadata"] = {"mode": "composite"}
         data = data.transpose("round", "z", "channel", "y", "x")
@@ -54,12 +50,9 @@ def write_imagej_tiff(data, path, **kwargs):
     return dask.delayed(io_lib.write_tiff)(path, data, **kwargs)
 
 
-def read_rounds(paths, trim=False):
+def read_rounds(paths):
     data = [read_array(p) for p in paths]
-    if trim:
-        ms = np.minimum.reduce([d.shape for d in data])
-        data = [d[:, :, : ms[2], : ms[3], : ms[4]] for d in data]
-    return xr.concat(data, dim="round")
+    return xr.concat(data, "round", join="inner")
 
 
 def write_array(obj, path, overwrite=False):
