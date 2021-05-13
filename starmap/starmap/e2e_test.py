@@ -7,8 +7,7 @@ from starmap import (
     convex_hull,
     featurization,
     registration,
-    segmentation_cellpose,
-    segmentation_dilation,
+    segmentation,
     selection,
     storage,
 )
@@ -74,16 +73,16 @@ def test_e2e(testdata_big):
     data_cell = data_reg.sel(round=[7])
     data_cell = selection.sel_coord(data_nuc, "encoding", "DAPI")
 
-    data_nuc_seg = segmentation_cellpose.segment_nucleus_arr(
+    data_nuc_seg = segmentation.segment_nucleus_arr(
         data_nuc, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment
     )
-    data_cell_seg = segmentation_cellpose.segment_cell_arr(
+    data_cell_seg = segmentation.segment_cell_arr(
         data_cell, data_nuc, diameter, gpu, net_avg, tile, cellprob_threshold, augment
     )
 
     expand_fp = 100
     expand_iters = 3
-    data_cell_expand_seg = segmentation_dilation.segment_dilation_arr(
+    data_cell_expand_seg = segmentation.segment_dilation_arr(
         data_cell_seg, expand_fp, expand_iters
     )
 

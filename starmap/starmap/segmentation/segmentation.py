@@ -5,7 +5,8 @@ import dask.array as da
 import numpy as np
 import xarray as xr
 
-from starmap import random_utils, segmentation_utils, utils
+from starmap import random_utils, utils
+from starmap.segmentation.utils import merge_segments, label_offset, remove_oob
 
 
 def segment_cell_arr(
@@ -273,9 +274,7 @@ def segment(
     segments = da.overlap.trim_overlap(
         segments, depth_intermediate_trim, boundary=boundary
     )
-    return segmentation_utils.merge_segments(
-        segments, depth_final_trim, boundary=boundary
-    )
+    return merge_segments(segments, depth_final_trim, boundary=boundary)
 
 
 def segment_chunk(
@@ -347,7 +346,7 @@ def segment_chunk(
 
     # Some bits are reserved for identifying which chunk the segmentation was done in.
     segments_max = segments.max()
-    shift, offset = segmentation_utils.label_offset(block_info)
+    shift, offset = label_offset(block_info)
     allowed_segments = (1 << (31 - shift)) - 1
     if segments_max >= allowed_segments:
         raise ValueError(
@@ -357,7 +356,7 @@ def segment_chunk(
 
     segments = segments.astype(np.int32)
 
-    segmentation_utils.remove_oob(segments, orig_depth)  # Modifies in-place
+    remove_oob(segments, orig_depth)  # Modifies in-place
     segments <<= shift
     segments[segments > 0] += offset
 

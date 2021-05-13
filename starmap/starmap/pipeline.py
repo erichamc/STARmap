@@ -1448,9 +1448,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = storage.read_array(path_reg)
                 data_reg = selection.sel_coord(data_reg, "encoding", stain_base)
 
-                from starmap import segmentation_cellpose
+                from starmap import segmentation
 
-                data = segmentation_cellpose.segment_nucleus_arr(
+                data = segmentation.segment_nucleus_arr(
                     data_reg,
                     model_type,
                     diameter_um,
@@ -1569,9 +1569,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                     nucleus_data_rnd, "encoding", nucleus_stain_base
                 )
 
-                from starmap import segmentation_cellpose
+                from starmap import segmentation
 
-                data = segmentation_cellpose.segment_cell_arr(
+                data = segmentation.segment_cell_arr(
                     cell_data,
                     nucleus_data,
                     diameter_um,
@@ -1650,9 +1650,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                 segment_path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
                 data_seg = storage.read_array(segment_path)
 
-                from starmap import segmentation_dilation
+                from starmap import segmentation
 
-                data = segmentation_dilation.segment_dilation_arr(
+                data = segmentation.segment_dilation_arr(
                     data_seg, footprint_nm, iterations
                 )
                 data.attrs.setdefault("processing", []).append(params)

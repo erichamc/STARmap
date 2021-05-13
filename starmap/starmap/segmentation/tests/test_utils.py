@@ -1,9 +1,9 @@
-"""Tests for segmentation_utils.py."""
+"""Tests for utils.py."""
 import dask.array as da
 import numpy as np
 import pytest
 
-from starmap import segmentation_utils
+from starmap.segmentation import utils
 
 
 @pytest.mark.smoke
@@ -14,7 +14,7 @@ def test_remove_oob():
     data[4, 4] = 2
     data[0:2, 0:2] = 3
 
-    segmentation_utils.remove_oob(data, depth=2)
+    utils.remove_oob(data, depth=2)
 
     expected = np.zeros((5, 5), dtype=np.int64)
     expected[2, 2] = 1
@@ -65,7 +65,7 @@ def test_merge_segments():
         ]
     )
 
-    actual = segmentation_utils.merge_segments(data, depth=depth, boundary="reflect")
+    actual = utils.merge_segments(data, depth=depth, boundary="reflect")
     np.testing.assert_equal(actual, expected)
 
 
@@ -97,5 +97,5 @@ def test_merge_segments_across_corners():
         ]
     )
 
-    actual = segmentation_utils.merge_segments(data, depth=depth, boundary="reflect")
+    actual = utils.merge_segments(data, depth=depth, boundary="reflect")
     np.testing.assert_equal(actual, expected)
