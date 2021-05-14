@@ -1,1 +1,1 @@
-from .preprocess import preprocess_tiff_stack
+from .preprocess_tiff import preprocess_tiff_stack  # noqa

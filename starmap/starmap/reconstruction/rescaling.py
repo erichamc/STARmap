@@ -1,0 +1,85 @@
+import operator
+
+import numpy as np
+from skimage import transform
+
+
+def rescale_image(data, zoom_xy, pixel_rescale_xy, pixel_step_z):
+    if pixel_step_z is not None:
+        data = data[::pixel_step_z]
+    if zoom_xy is not None:
+        data = zoom_xy_and_crop(data, zoom_xy)
+    if pixel_rescale_xy is not None:
+        data = coarsen(data, pixel_rescale_xy)
+    return data
+
+
+# TODO: Move this function out of I/O code.
+def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
+    """Zoom image in xy dimension and center-crop back to original size.
+
+    Occurs on the GPU, so care must be taken about memory allocation.
+    A max_img_slice_bytes of ~600MB keeps GPU usage below ~8GB.
+
+    Parameters
+    ----------
+    img : ndarray
+        3d image to be zoomed in the xy planes.
+    zoom_xy : float
+        Zoom scale.  Must be >1
+    max_img_slice_bytes : int
+        Images larger than this will be sliced and GPU computations done on each slice.
+
+    Returns
+    -------
+    img_zoom : ndarray
+        Image with the same dimension as img.
+    """
+    assert img.ndim == 3
+    assert zoom_xy > 1
+
+    img_mem = img.size * img.itemsize
+    if img_mem <= max_img_slice_bytes:
+        return _zoom_xy_and_crop(img, zoom_xy)
+
+    # Too big for GPU, slice along z-dimension.
+    num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
+    step = int(np.ceil(img.shape[0] / num_slices))
+
+    slices = []
+    for start in range(0, img.shape[0], step):
+        slice_scaled = _zoom_xy_and_crop(img[start : start + step], zoom_xy)
+        slices.append(slice_scaled)
+    return np.concatenate(slices)
+
+
+def _zoom_xy_and_crop(img, zoom_xy):
+    import cupy as cp
+    from cupyimg.scipy import ndimage
+
+    img_cp = cp.asarray(img)
+    scale = (1, zoom_xy, zoom_xy)
+
+    # For order>1, boundary conditions only implemented correctly for
+    # 'mirror', 'wrap' and 'reflect'.
+    # https://github.com/mritools/cupyimg/blob/dd6f8fa6ef394ddf93d2c02ca320e7f99fb0c57a/cupyimg/scipy/ndimage/interpolation.py#L849
+    img_resize = ndimage.zoom(img_cp, scale, order=3, mode="mirror")
+
+    # Crop out center of image to make it the same size.
+    start = tuple(map(lambda a, da: (a - da) // 2, img_resize.shape, img.shape))
+    end = tuple(map(operator.add, start, img.shape))
+    slices = tuple(map(slice, start, end))
+
+    return cp.asnumpy(img_resize[slices])
+
+
+def coarsen(img, pixel_rescale_xy):
+    if pixel_rescale_xy is None:
+        return img
+    round_div = lambda num, den: int(round(num / den))
+    shape = (
+        img.shape[0],
+        round_div(img.shape[1], pixel_rescale_xy),
+        round_div(img.shape[2], pixel_rescale_xy),
+    )
+    return transform.resize(img, shape)

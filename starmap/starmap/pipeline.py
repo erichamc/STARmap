@@ -256,72 +256,12 @@ def get_schema_and_models_from_args(prefix, dirs):
                 self.insert1(key)
 
         @schema
-        class RawDataQaRound(dj.Computed):
-            definition = """
-            -> AcquisitionRoundPrefix
-            ---
-            raw_data_qa_round_begin_ts: timestamp
-            raw_data_qa_round_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            class Fov(dj.Part):
-                definition = """
-                -> master
-                ---
-                raw_data_qa_round_fov_num: int
-                raw_data_qa_round_fov: longblob
-                """
-
-            def make(self, key):
-                primary_key = key.copy()
-
-                key["raw_data_qa_round_begin_ts"] = datetime.utcnow()
-                self.insert1(key)
-
-                rnd = key["acquisition_round"]
-
-                dirname = (Pipeline.Acquisition & key).fetch1("acquisition_path")
-                prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
-                    "acquisition_round_prefix"
-                )
-                acq_prefix = io.join(dirname, prefix)
-
-                coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
-
-                from starmap import raw_data_qa
-
-                num, arr = raw_data_qa.middle_fov_downsample_maxz(
-                    acq_prefix, rnd, coords
-                )
-                (arr,) = dask.compute(arr)
-
-                fov_data = {
-                    **primary_key,
-                    "raw_data_qa_round_fov_num": num,
-                    "raw_data_qa_round_fov": arr.to_dict(),
-                }
-                self.Fov.insert1(fov_data)
-
-        @schema
-        class TiffStackParams(dj.Manual):
-            definition = """
-            tiff_stack_params_name: varchar(30)
-            ---
-            -> [nullable] ColorCorrectionVersion
-            tiff_stack_fovs = NULL : blob
-            tiff_stack_pixel_rescale_xy = NULL : float
-            tiff_stack_pixel_step_z = NULL : int
-            """
-
-        @schema
         class TiffStackRound(dj.Computed, PathTableMixin):
             definition = """
             -> AcquisitionRoundMetadata
-            -> TiffStackParams
             ---
-            tiff_stack_round_begin_ts: timestamp
-            tiff_stack_round_path: varchar(2000)
-
+            tiff_stack_round_begin_ts : timestamp
+            tiff_stack_round_path = NULL : varchar(2000)
             tiff_stack_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -333,12 +273,11 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["tiff_stack_round_begin_ts"] = datetime.utcnow()
-                acq_path = (Pipeline.Acquisition & key).fetch1("acquisition_path")
 
+                acq_path = (Pipeline.Acquisition & key).fetch1("acquisition_path")
                 round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
                     "acquisition_round_prefix"
                 )
-
                 full_prefix = io.join(acq_path, round_prefix)
 
                 num_channels, shape, fov_len = (
@@ -349,46 +288,76 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "acquisition_round_fov_len",
                 )
 
-                params = (Pipeline.TiffStackParams & key).fetch1()
-                correction_version = params["color_correction_version"]
-                fovs = params["tiff_stack_fovs"]
-                pixel_rescale_xy = params["tiff_stack_pixel_rescale_xy"]
-                pixel_step_z = params["tiff_stack_pixel_step_z"]
-
-                if correction_version is None:
-                    color_zoom_xy = None
-                else:
-                    restrict = {"color_correction_version": correction_version}
-                    query = (Pipeline.Acquisition.AcquisitionChannel() & key) * (
-                        Pipeline.ColorCorrection() & restrict
-                    )
-                    color_zoom_xy = query.fetch("acquisition_channel", "zoom_xy")
-                    color_zoom_xy = dict(zip(*color_zoom_xy))
-
                 path = self.path("tiff_stack_round_path", key, PROCESSED)
-                tasks = raw_data.ims2tiff(
-                    full_prefix,
-                    num_channels,
-                    shape,
-                    fov_len,
-                    path,
-                    color_zoom_xy=color_zoom_xy,
-                    fovs=fovs,
-                    pixel_rescale_xy=pixel_rescale_xy,
-                    pixel_step_z=pixel_step_z,
+                tasks = raw_data.ims_to_tiff_stack(
+                    full_prefix, num_channels, shape, fov_len, path
                 )
                 dask.compute(tasks)
                 self.insert1(key)
+
+        # @schema
+        # class RawDataQaRound(dj.Computed):
+        #     definition = """
+        #     -> AcquisitionRoundPrefix
+        #     ---
+        #     raw_data_qa_round_begin_ts: timestamp
+        #     raw_data_qa_round_end_ts = CURRENT_TIMESTAMP : timestamp
+        #     """
+
+        #     class Fov(dj.Part):
+        #         definition = """
+        #         -> master
+        #         ---
+        #         raw_data_qa_round_fov_num: int
+        #         raw_data_qa_round_fov: longblob
+        #         """
+
+        #     def make(self, key):
+        #         primary_key = key.copy()
+
+        #         key["raw_data_qa_round_begin_ts"] = datetime.utcnow()
+        #         self.insert1(key)
+
+        #         rnd = key["acquisition_round"]
+
+        #         dirname = (Pipeline.Acquisition & key).fetch1("acquisition_path")
+        #         prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
+        #             "acquisition_round_prefix"
+        #         )
+        #         acq_prefix = io.join(dirname, prefix)
+
+        #         coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
+
+        #         from starmap import raw_data_qa
+
+        #         num, arr = raw_data_qa.middle_fov_downsample_maxz(
+        #             acq_prefix, rnd, coords
+        #         )
+        #         (arr,) = dask.compute(arr)
+
+        #         fov_data = {
+        #             **primary_key,
+        #             "raw_data_qa_round_fov_num": num,
+        #             "raw_data_qa_round_fov": arr.to_dict(),
+        #         }
+        #         self.Fov.insert1(fov_data)
 
         @schema
         class PreprocessParams(dj.Manual):
             definition = """
             preprocess_params_name: varchar(30)
             ---
+            -> [nullable] ColorCorrectionVersion
+
+            preprocess_pixel_rescale_xy = NULL : float
+            preprocess_pixel_step_z = NULL : int
+
             preprocess_psf_dirname = NULL: varchar(2000)
             preprocess_depth_psf_multiplier = NULL: float
             preprocess_deconv_iters = NULL: int
+
             preprocess_bg_subtract = NULL: float
+
             preprocess_skip_deconv_encodings = NULL: blob
             """
 
@@ -422,14 +391,16 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 params = (Pipeline.PreprocessParams & key).fetch1()
 
+                pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
+                pixel_step_z = params["preprocess_pixel_step_z"]
                 psf_path = params["preprocess_psf_dirname"]
                 depth_psf_multiplier = params["preprocess_depth_psf_multiplier"]
                 deconv_iters = params["preprocess_deconv_iters"]
                 bg_subtract = params["preprocess_bg_subtract"]
                 skip_encodings = params["preprocess_skip_deconv_encodings"]
 
-                # TODO: Find a better way to parameterize this.
-                channels = []
+                # TODO: Find a better way to get this?
+                deconv_channels = []
                 query = Pipeline.Acquisition.AcquisitionChannel & key
                 acq_channels = query.fetch(order_by="acquisition_channel")
                 for acq_channel in acq_channels:
@@ -438,12 +409,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                         continue
                     if skip_encodings is not None and encoding in skip_encodings:
                         continue
-                    channels.append(acq_channel["acquisition_channel"])
+                    deconv_channels.append(acq_channel["acquisition_channel"])
 
                 tasks = reconstruction.preprocess_tiff_stack(
                     tiff_path,
-                    channels,
+                    deconv_channels,
                     path,
+                    pixel_rescale_xy,
+                    pixel_step_z,
                     psf_path,
                     depth_psf_multiplier,
                     deconv_iters,

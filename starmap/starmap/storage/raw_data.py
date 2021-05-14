@@ -2,15 +2,15 @@
 import json
 import logging
 import re
-import tempfile
 
 import dask
 import dask.array as da
 import h5py
 import numpy as np
+import tifffile
 import xarray as xr
 
-from starmap import barcode, io, io_hdf5, io_lib, terastitcher_xml
+from starmap import barcode, io, io_lib, terastitcher_xml
 
 logger = logging.getLogger(__name__)
 
@@ -120,23 +120,13 @@ def read_round_by_fov(layout, read_fn):
     return xr.concat(data_depths, dim="z")
 
 
-def ims2tiff(
-    round_prefix,
-    num_channels,
-    shape,
-    fov_len,
-    directory,
-    color_zoom_xy=None,
-    pixel_rescale_xy=None,
-    pixel_step_z=None,
-    fovs=None,
-):
-    """Convert a round of IMS files to a TIFF stack, with optional XY rescaling.
+def ims_to_tiff_stack(round_prefix, num_channels, shape, fov_len, path, fovs=None):
+    """Convert a round of IMS files to a TIFF stack.
 
     Returns
     -------
     tasks: list of dask tasks
-        Each task writes one channel from the IMS file to a 3d TIFF
+        Each task writes all the channels from one FOV.
     """
     tasks = []
     layout = extract_layout(round_prefix)
@@ -153,21 +143,11 @@ def ims2tiff(
                     hdf5_fname = round_prefix + f"_F{fov_str}.ims"
                 else:
                     hdf5_fname = round_prefix + ".ims"
-                for channel in range(num_channels):
-                    zoom_xy = None
-                    if color_zoom_xy and channel in color_zoom_xy:
-                        zoom_xy = color_zoom_xy[channel]
-                    task = dask.delayed(convert_hdf5)(
-                        hdf5_fname,
-                        channel,
-                        shape,
-                        zoom_xy,
-                        pixel_rescale_xy,
-                        pixel_step_z,
-                        directory,
-                        basename,
-                    )
-                    tasks.append(task)
+
+                task = dask.delayed(convert_hdf5)(
+                    hdf5_fname, num_channels, shape, path, basename
+                )
+                tasks.append(task)
 
     xml_ims = io.fopen(round_prefix + ".xml", "r").read()
     for channel in range(num_channels):
@@ -176,49 +156,46 @@ def ims2tiff(
         # the microscope and terastitcher XML formats).
         xml_channel = terastitcher_xml.flip(xml_ims)
         xml_channel = terastitcher_xml.update_dir(
-            xml_channel, io.join(directory, f"CH_{channel}")
+            xml_channel, io.join(path, f"CH_{channel}")
         )
         xml_channel = terastitcher_xml.update_num_channels(xml_channel, 1)
         xml_tiff = terastitcher_xml.update_fields(
             xml_channel, mapping, mapvalue_is_filename=True
         )
-        xml_fname = io.join(directory, f"CH_{channel}", f"CH_{channel}.xml")
+        xml_fname = io.join(path, f"CH_{channel}", f"CH_{channel}.xml")
         io.makedirs(io.dirname(xml_fname), exist_ok=True)
         io.fopen(xml_fname, "w").write(xml_tiff)
 
     return tasks
 
 
-def convert_hdf5(
-    fname, channel, shape, zoom_xy, pixel_rescale_xy, pixel_step_z, directory, basename
-):
-    import contextlib
+def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
+    if io.is_local(h5_path):
+        import contextlib
 
-    if io.is_local(fname):
         ctx = contextlib.nullcontext()
     else:
+        import tempfile
+
         ctx = tempfile.TemporaryDirectory(dir="/workdir")
 
     with ctx as tmpdir:
-        if not io.is_local(fname):
-            local_fname = io.join(tmpdir, "local.hdf5")
-            io.copy(fname, local_fname)
+        if io.is_local(h5_path):
+            local_h5_path = h5_path
         else:
-            local_fname = fname
+            local_h5_path = io.join(tmpdir, "local.h5")
+            io.gcs().get_file(h5_path, local_h5_path)
 
-        group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
-        data = io_hdf5.read_hdf5(
-            fname, group, shape, zoom_xy, pixel_rescale_xy, pixel_step_z
-        )
-        tiff_fname = io.join(directory, f"CH_{channel}", basename)
+        for channel in range(num_channels):
+            group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
+            with h5py.File(local_h5_path, "r") as h5file:
+                arr = h5file[group]
+                arr = arr[: shape[0], : shape[1], : shape[2]]
+            local_tiff_path = io.join(tmpdir, "tiff", f"CH_{channel}", basename)
+            tifffile.imsave(local_tiff_path, arr, compression=("DEFLATE", 5))
 
-        # TODO: Perhaps use this to io_lib.write_tiff
-        if not io.is_local(tiff_fname):
-            local_tiff_fname = io.join(tmpdir, "local.tiff")
-            io_lib.write_tiff(local_tiff_fname, data, compression=("DEFLATE", 5))
-            io.copy(local_tiff_fname, tiff_fname)
-        else:
-            io_lib.write_tiff(tiff_fname, data, compression=("DEFLATE", 5))
+        if not io.is_local(tiff_path):
+            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
 
 
 def read_fov_tiff(
@@ -241,51 +218,6 @@ def read_fov_channel_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
         fov_str = "F" + str(fov).zfill(fov_len)
     filename = io.join(tiff_path, f"CH_{channel}", f"{fov_str}.tif")
     delayed = dask.delayed(io_lib.read_tiff)(filename)
-    return da.from_delayed(delayed, shape=shape, dtype=dtype)
-
-
-def read_fov(round_prefix, rnd, coords, fov):
-    """Read a single FOV into a dask.Array with dims (round, channel, z, y, x).
-
-    The shape, num_channels, and dtype need to be known in advance, as the data is
-    lazily loaded.
-    """
-    resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
-    return _read_fov(
-        round_prefix, rnd, coords, fov, resolution, shape, num_channels, dtype, fov_len
-    )
-
-
-def _read_fov(
-    round_prefix, rnd, coords, fov, resolution, shape, num_channels, dtype, fov_len
-):
-    """Read a single IMS file into a dask.Array with dims (round, channel, z, y, x).
-
-    The shape, num_channels, and dtype need to be known in advance, as the data is
-    lazily loaded.
-    """
-    arr = da.stack(
-        [
-            read_fov_channel(round_prefix, fov, shape, dtype, fov_len, chn)
-            for chn in range(num_channels)
-        ]
-    )
-    arr = arr[np.newaxis]  # Add round dimension
-    arr = create_xarray(arr, rnd, coords, resolution)
-    arr.attrs["round_prefix"] = round_prefix
-    arr.attrs["fov"] = fov
-    return arr
-
-
-def read_fov_channel(round_prefix, fov, shape, dtype, fov_len, channel, scales_xy=None):
-    if fov_len == 0:
-        assert fov == 0, "FOV must be zero if single FOV collected"
-        fov_str = ""
-    else:
-        fov_str = "_F" + str(fov).zfill(fov_len)
-    filename = f"{round_prefix}{fov_str}.ims"
-    group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
-    delayed = dask.delayed(io_hdf5.read_hdf5)(filename, group, shape, scales_xy)
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
 
