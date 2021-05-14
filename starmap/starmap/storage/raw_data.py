@@ -59,21 +59,6 @@ def combine_schemas(schemas):
     return {"mappings": mappings, "rounds": all_rounds}
 
 
-def get_round_prefix_map(acq_path):
-    dct = {}
-    regex = r".*_round(?P<rnd>\d+)_?.done$"
-    for fname in io.glob(io.join(acq_path, "*round*.done")):
-        match = re.match(regex, fname)
-        if match:
-            rnd = int(match.group("rnd"))
-            xml_fnames = io.glob(fname[:-5] + "_*.xml")
-            if len(xml_fnames) != 1:
-                raise ValueError("Could not find xml file for done file: %s" % fname)
-            xml_fname = xml_fnames[0]
-            dct[rnd] = io.basename(xml_fname[:-4])
-    return dct
-
-
 def extract_layout(round_prefix):
     """Return the layout of the fovs as a 3d numpy matrix, read from the XML metadata.
 
@@ -91,12 +76,6 @@ def extract_layout(round_prefix):
         matrix
     )  # Microscope writes out matrix flipped, so we need to correct it.
     return np.expand_dims(matrix, 0).tolist()  # Add z-axis
-
-
-def extract_spacing(round_prefix):
-    """Return 3-d origin of and 3-d spacing between the images in a round."""
-    data = io.fopen(round_prefix + ".xml", "r").read()
-    return terastitcher_xml.extract_spacing(data)
 
 
 def read_round_adjacent_tiff(
@@ -128,62 +107,6 @@ def read_round_adjacent_tiff(
     data = read_round_by_fov(layout, read_one)
     data.data = data.data.rechunk((1, 1) + chunks)
     return data
-
-
-def read_round_adjacent(round_prefix, rnd, coords, layout, trim=None):
-    """Read IMS files for a single round, returning data and metadata.
-
-    Parameters
-    ----------
-    round_prefix : str
-        Prefix (including absolute directory) for a round of data from the microscope.
-    rnd : int
-        Round number to associate to returned data array
-    coords : map from str to list of str.
-        A map of lists of encodings for each channel (e.g. names of nucleotides, dyes, stains)
-    layout : nd.array
-        A 3-d array with entries corresponding to FOV numbers.  Indicates how to layout
-        the data from each FOV in the entire volume.  It is possible to only include a
-        subset of data.  If None, use XML metadata to determine full, expected layout.
-    trim : dct from str to int or 2-tuple of int
-        Keys are dimensions (channel, z, y, x)
-        Values are range to keep on a dimension.  A tuple indicates the start/end coordinates,
-        while a single number indicates the end coordinate.
-
-    Returns
-    -------
-    arr: xr.DataArray with dims (channel, z, y, x)
-        Data array containing data from the round lain out according to layout
-    """
-    # Read the metadata once and use _read_fov, rather than using read_fov which would open metadata
-    # for each fov.
-    resolution, shape, num_channels, dtype, fov_len = ims_metadata(round_prefix)
-
-    if layout is None:
-        layout = extract_layout(round_prefix)
-
-    trim_sel = {}
-    if trim:
-        for dim, val in trim.items():
-            trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
-
-    def read_one(fov):
-        data = _read_fov(
-            round_prefix,
-            rnd,
-            coords,
-            fov,
-            resolution,
-            shape,
-            num_channels,
-            dtype,
-            fov_len,
-        )
-        if trim_sel:
-            data = data[trim_sel]
-        return data
-
-    return read_round_by_fov(layout, read_one)
 
 
 def read_round_by_fov(layout, read_fn):

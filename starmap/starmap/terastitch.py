@@ -11,7 +11,8 @@ import dask
 import dask.array as da
 import numpy as np
 
-from starmap import command, io, io_lib, raw_data, storage, terastitcher_xml
+from starmap import command, io, io_lib, storage, terastitcher_xml
+from starmap.storage import raw_data
 
 logger = logging.getLogger(__name__)
 

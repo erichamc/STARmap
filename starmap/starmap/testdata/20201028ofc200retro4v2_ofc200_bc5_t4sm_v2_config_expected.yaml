@@ -1601,178 +1601,98 @@ barcode_map:
   : Man1a
 rounds:
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: combinatorial_750
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '750'
-    kind: combinatorial
-  - display: combinatorial_488
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '488'
-    kind: combinatorial
-  - display: combinatorial_647
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '647'
-    kind: combinatorial
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: combinatorial_594
-    encoding: combinatorial
+  - encoding: combinatorial
     fluorophore: '594'
-    kind: combinatorial
   kind: combinatorial
 - channels:
-  - display: retro6
-    encoding: retro6
+  - encoding: retro6
     fluorophore: '750'
-    kind: stain
-  - display: retro1
-    encoding: retro1
+  - encoding: retro1
     fluorophore: '488'
-    kind: stain
-  - display: retro3
-    encoding: retro3
+  - encoding: retro3
     fluorophore: '647'
-    kind: stain
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: retro2
-    encoding: retro2
+  - encoding: retro2
     fluorophore: '594'
-    kind: stain
   kind: stain
 - channels:
-  - display: empty_750
-    encoding: null
+  - encoding: null
     fluorophore: '750'
-    kind: empty
-  - display: empty_488
-    encoding: null
+  - encoding: null
     fluorophore: '488'
-    kind: empty
-  - display: RNA
-    encoding: RNA
+  - encoding: RNA
     fluorophore: '647'
-    kind: stain
-  - display: DAPI
-    encoding: DAPI
+  - encoding: DAPI
     fluorophore: '405'
-    kind: stain
-  - display: empty_594
-    encoding: null
+  - encoding: null
     fluorophore: '594'
-    kind: empty
   kind: stain

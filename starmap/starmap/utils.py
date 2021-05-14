@@ -167,7 +167,7 @@ def wrap_xr(data, channels, resolution):
         "y": range(data.shape[3]),
         "x": range(data.shape[4]),
     }
-    for coord in ["encoding", "display", "fluorophore", "kind"]:
+    for coord in ["encoding", "fluorophore"]:
         coords[coord] = ("channel", [f"{coord}_{chn}" for chn in channels])
 
     arr = xr.DataArray(

@@ -1,12 +1,14 @@
 """Tests for raw_data.py module."""
 import json
+import pathlib
 
 import dask
 import numpy as np
 import pytest
 import tifffile
 
-from starmap import command, raw_data
+from starmap import command
+from starmap.storage import raw_data
 
 ROUND_NAME = "2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct"
 
@@ -88,8 +90,8 @@ def test_stitch_params_raises():
 
 
 @pytest.mark.smoke
-def test_get_config(testdata):
-    testdir = testdata / "raw_data" / "get_config"
+def test_get_config():
+    testdir = pathlib.Path(__file__).parent / "testdata"
     actual = raw_data.get_config(str(testdir), "20200910OFC2s2")
     expected = json.load(open(testdir / "20200910OFC2s2_expected.json"))
     assert actual == expected

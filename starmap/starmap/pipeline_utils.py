@@ -1,7 +1,8 @@
 """Common utilities for multiple piplines."""
 import logging
 
-from starmap import io, raw_data, viewer
+from starmap import io, viewer
+from starmap.storage import raw_data
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +33,6 @@ def add_acquisition(models, key):
                 acquisition_channel=channel,
                 fluorophore=channel_info["fluorophore"],
                 acquisition_channel_encoding=channel_info["encoding"],
-                acquisition_channel_display=channel_info["display"],
-                acquisition_channel_kind=channel_info["kind"],
             )
             chn_key = {**key, **chn_dct}
             models.Acquisition.AcquisitionChannel.insert1(chn_key)

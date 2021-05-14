@@ -1,6 +1,7 @@
 """Stitching library."""
 
-from starmap import raw_data, storage, terastitch
+from starmap import storage, terastitch
+from starmap.storage import raw_data
 
 
 def stitch_round(

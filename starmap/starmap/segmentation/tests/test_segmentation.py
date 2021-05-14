@@ -3,6 +3,7 @@ import pathlib
 
 import dask
 import dask.array as da
+import numpy as np
 import pytest
 import tifffile
 import xarray as xr
@@ -239,3 +240,29 @@ def test_segment_cellpose_2blocks():
 
     maybe_update("segment_80x224x448_expected.tiff", actual)
     assert_eq(actual, expected)
+
+
+@pytest.mark.gpu
+@pytest.mark.slow(reason="25 seconds")
+def test_segment_big():
+    """Tests segmentation on dask array."""
+    shape = (8, 32, 32)
+    chunks = (5, 16, 16)
+    depth = (3, 5, 5)
+
+    image = da.zeros(shape, dtype=np.uint16, chunks=chunks)
+    actual = segmentation.segment(
+        image,
+        [0, 0],
+        "cyto",
+        diameter=30,
+        gpu=True,
+        net_avg=False,
+        augment=False,
+        tile=False,
+        cellprob_threshold=0,
+        depth=depth,
+    )
+    assert actual.shape == shape
+    actual = actual.compute()
+    assert actual.shape == shape

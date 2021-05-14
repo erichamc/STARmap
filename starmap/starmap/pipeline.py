@@ -8,8 +8,9 @@ import datajoint as dj
 import numpy as np
 import xarray as xr
 
-from starmap import io, raw_data, selection, storage, utils
+from starmap import io, selection, storage, utils
 from starmap.constants import OUTPUT_DIRS, PROCESSED, VIZ
+from starmap.storage import raw_data
 
 dj.config["enable_python_native_blobs"] = True
 logger = logging.getLogger(__name__)
@@ -207,23 +208,17 @@ def get_schema_and_models_from_args(prefix, dirs):
                 ---
                 -> Fluorophore
                 acquisition_channel_encoding = NULL: varchar(200)
-                acquisition_channel_display: varchar(200)
-                acquisition_channel_kind: varchar(200)
                 """
 
                 def encoding_coords(self, key):
-                    fluorophore, encoding, display, kind = (self & key).fetch(
+                    fluorophore, encoding = (self & key).fetch(
                         "fluorophore",
                         "acquisition_channel_encoding",
-                        "acquisition_channel_display",
-                        "acquisition_channel_kind",
                         order_by="acquisition_channel",
                     )
                     return {
                         "fluorophore": fluorophore.tolist(),
                         "encoding": encoding.tolist(),
-                        "display": display.tolist(),
-                        "kind": kind.tolist(),
                     }
 
             def make(self, key):

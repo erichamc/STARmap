@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from starmap import raw_data
+from starmap.storage import raw_data
 
 
 def middle_fov_downsample_maxz(prefix, rnd, coords):

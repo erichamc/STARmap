@@ -87,7 +87,7 @@ def segment_cell_arr(
 
     segments_arr = segments_arr.expand_dims(["round", "channel"])
     # TODO: Find a way to expand encoding along with channel
-    for coord in {"encoding", "display", "fluorophore", "kind"}:
+    for coord in {"encoding", "fluorophore"}:
         if coord in segments_arr.coords:
             segments_arr.coords[coord] = (
                 "channel",
@@ -169,7 +169,7 @@ def segment_nucleus_arr(
 
     segments_arr = segments_arr.expand_dims(["round", "channel"])
     # TODO: Find a way to expand encoding along with channel
-    for coord in {"encoding", "display", "fluorophore", "kind"}:
+    for coord in {"encoding", "fluorophore"}:
         if coord in segments_arr.coords:
             segments_arr.coords[coord] = (
                 "channel",

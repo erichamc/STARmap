@@ -70,21 +70,6 @@ def extract_layout(data):
     return matrix
 
 
-def extract_spacing(data):
-    """Return the 3-d origin of and 3-d displacment between images in a round."""
-    root = ElementTree.fromstring(data)
-
-    origin = root.find("origin")
-    origin = [origin.attrib[v] for v in ["D", "V", "H"]]
-    origin = tuple(map(float, origin))
-
-    displacement = root.find("mechanical_displacements")
-    displacement = [0] + [displacement.attrib[v] for v in ["V", "H"]]
-    displacement = tuple(map(float, displacement))
-
-    return origin, displacement
-
-
 def extract_resolution(data):
     """Return the 3-d resolution in nm."""
     root = ElementTree.fromstring(data)

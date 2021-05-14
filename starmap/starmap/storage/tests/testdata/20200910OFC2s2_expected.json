@@ -1,0 +1,304 @@
+{
+    "rounds": [
+        {
+            "channels": [
+                {
+                    "encoding": null,
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": null,
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": null,
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "RFP",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "retro6",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "retro1",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "retro3",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "retro2",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Vip",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Gad1",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Sst",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Slc17a7",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Rasgrf2",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Npy",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Tshz2",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Pvalb",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Rprm",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Ndnf",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Cux2",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Calb2",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Bmp3",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Cxcl14",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Pou3f1",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Scn7a",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Enpp2",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Cadps2",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Deptor",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Ddit4l",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Cyp26b1",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Nr4a2",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Crh",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Cartpt",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Pcdh17",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Nnat",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Nr2f2",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Nos1",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Spata13",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Pdyn",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Rspo1",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Ptprt",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": "Timp3",
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": "Synpr",
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "Timp2",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": "Thsd7a",
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        },
+        {
+            "channels": [
+                {
+                    "encoding": null,
+                    "fluorophore": "750"
+                },
+                {
+                    "encoding": null,
+                    "fluorophore": "488"
+                },
+                {
+                    "encoding": "RNA",
+                    "fluorophore": "647"
+                },
+                {
+                    "encoding": "DAPI",
+                    "fluorophore": "405"
+                },
+                {
+                    "encoding": null,
+                    "fluorophore": "594"
+                }
+            ],
+            "kind": "stain"
+        }
+    ]
+}
