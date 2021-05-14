@@ -5,6 +5,7 @@ from skimage import transform
 
 
 def rescale_image(data, zoom_xy, pixel_rescale_xy, pixel_step_z):
+    data = data.astype(np.float64)
     if pixel_step_z is not None:
         data = data[::pixel_step_z]
     if zoom_xy is not None:
@@ -14,7 +15,6 @@ def rescale_image(data, zoom_xy, pixel_rescale_xy, pixel_step_z):
     return data
 
 
-# TODO: Move this function out of I/O code.
 def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     """Zoom image in xy dimension and center-crop back to original size.
 
@@ -33,7 +33,7 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     Returns
     -------
     img_zoom : ndarray
-        Image with the same dimension as img.
+        Image of dtype np.float64 with the same dimension as img.
     """
     assert img.ndim == 3
     assert zoom_xy > 1
@@ -73,13 +73,20 @@ def _zoom_xy_and_crop(img, zoom_xy):
     return cp.asnumpy(img_resize[slices])
 
 
-def coarsen(img, pixel_rescale_xy):
-    if pixel_rescale_xy is None:
-        return img
+def coarsen(image, pixel_rescale_xy):
+    assert image.ndim == 3
+    assert pixel_rescale_xy > 1
+
+    if isinstance(pixel_rescale_xy, (int, np.integer)):
+        factors = (1, pixel_rescale_xy, pixel_rescale_xy)
+        return transform.downscale_local_mean(image, factors)
+
     round_div = lambda num, den: int(round(num / den))
     shape = (
-        img.shape[0],
-        round_div(img.shape[1], pixel_rescale_xy),
-        round_div(img.shape[2], pixel_rescale_xy),
+        image.shape[0],
+        round_div(image.shape[1], pixel_rescale_xy),
+        round_div(image.shape[2], pixel_rescale_xy),
     )
-    return transform.resize(img, shape)
+    return transform.resize(
+        image, shape, order=3, preserve_range=True, anti_aliasing=True
+    )

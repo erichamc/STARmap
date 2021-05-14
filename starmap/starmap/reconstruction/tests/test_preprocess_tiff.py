@@ -24,15 +24,15 @@ def test_preprocess_file(tmp_path):
         str(in_file),
         str(out_file),
         zoom_xy=1.05,
-        pixel_rescale_xy=4,
+        pixel_rescale_xy=2,
         pixel_step_z=2,
         deconv_psf=psf,
         deconv_depth_psf_multiplier=1.3,
-        deconv_iters=15,
+        deconv_iters=5,
         bg_subtract=110,
     )
     actual = tifffile.imread(out_file)
-
     expected_file = testdata / "output.tif"
+    # tifffile.imwrite(expected_file, actual)
     expected = tifffile.imread(expected_file)
     np.testing.assert_array_equal(actual, expected)

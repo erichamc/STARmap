@@ -90,5 +90,6 @@ def preprocess_tiff(
 
     # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially
     # using 'synchronous'
-    result = result.astype(raw_data.dtype).compute(scheduler="synchronous")
+    result = result.compute(scheduler="synchronous")
+    result = result.astype(raw_data.dtype)
     io_lib.write_tiff(out_file, result, compression=("DEFLATE", 5))

@@ -15,7 +15,7 @@ class PreprocessError(Exception):
 
 
 def preprocess_image(
-    data,
+    image,
     deconv_psf,
     deconv_depth_psf_multiplier,
     deconv_iters,
@@ -27,7 +27,7 @@ def preprocess_image(
 
     Parameters
     ----------
-    data : 3d np.array
+    image : 3d np.array
         Data to filter and deconvolve.
     deconv_psf : 3d np.array
         PSF for deconvolutions
@@ -44,9 +44,12 @@ def preprocess_image(
 
     Returns
     -------
-    data_preprocessed: np.array shaped like `data`
+    data_preprocessed: dask.Array shaped like `data`
     """
+    image = image.astype(np.float64)
+
     if deconv_psf is not None:
+        deconv_psf = deconv_psf.astype(np.float64)
         # The deconvolution is an iterative algorithm using a PSF, which means a pixel
         # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
         # empirically set this multiplier based on their data and PSF size.
@@ -82,15 +85,15 @@ def preprocess_image(
     # takes up 12GB on GPU.
     # TODO: get more intelligent about how big our chunking should be.
     desired_chunks = 256
-    data = da.asarray(data).rechunk(desired_chunks)
+    image = da.asarray(image).rechunk(desired_chunks)
 
     return utils.map_overlap_multi(
         func=preprocess_chunk,
-        arr=data,
+        arr=image,
         aux=deconv_psf,
         depth=depth,
         boundary="reflect",
-        dtype=data.dtype,
+        dtype=np.float64,
         deconv_iters=deconv_iters,
         tophat_selem=tophat_selem,
         filter_sigma=filter_sigma,
