@@ -3,7 +3,6 @@
 import dask.array as da
 import dask.graph_manipulation as dgm
 import numpy as np
-import xarray as xr
 
 
 def max_z(arr):
@@ -153,29 +152,3 @@ def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
         (grid_z / radius_z) ** 2 + (grid_y / radius_y) ** 2 + (grid_x / radius_x) ** 2
     )
     return np.array(distance_sq <= 1, dtype=dtype)
-
-
-def wrap_xr(data, channels, resolution):
-
-    data = da.stack([data for _ in range(len(channels))])
-    data = data[None]
-
-    coords = {
-        "round": [0],
-        "channel": channels,
-        "z": range(data.shape[2]),
-        "y": range(data.shape[3]),
-        "x": range(data.shape[4]),
-    }
-    for coord in ["encoding", "fluorophore"]:
-        coords[coord] = ("channel", [f"{coord}_{chn}" for chn in channels])
-
-    arr = xr.DataArray(
-        data,
-        dims=["round", "channel", "z", "y", "x"],
-        coords=coords,
-        attrs={"resolution": resolution},
-        name="image",
-    )
-
-    return arr

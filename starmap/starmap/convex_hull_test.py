@@ -3,9 +3,10 @@ import dask.array as da
 import numpy as np
 import pandas as pd
 import pytest
+import xarray as xr
 from skimage import draw
 
-from starmap import convex_hull, utils
+from starmap import convex_hull
 
 
 @pytest.mark.smoke
@@ -96,11 +97,15 @@ def test_find_hulls_chunk_3d(do_dask):
 
 @pytest.mark.smoke
 def test_find_hulls_chunk_arr():
-    segments = np.zeros((16, 16, 16), dtype=np.int64)
+    segments = np.zeros((1, 1, 16, 16, 16), dtype=np.int64)
     ellipsoid = draw.ellipsoid(2, 1, 3)
-    segments[2:9, 3:8, 1:10] = ellipsoid * 2
+    segments[0, 0, 2:9, 3:8, 1:10] = ellipsoid * 2
 
-    segments_arr = utils.wrap_xr(segments, [0], resolution=[1000, 1000, 1000])
+    segments_arr = xr.DataArray(
+        segments,
+        dims=["round", "channel", "z", "y", "x"],
+        attrs={"resolution": [1000, 1000, 1000]},
+    )
     segments_arr = segments_arr.chunk(8)
     df_actual = convex_hull.find_hulls_arr(
         segments_arr, diameter_um=2, footprint_nm=1000, iterations=1

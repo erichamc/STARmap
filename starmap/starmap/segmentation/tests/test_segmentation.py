@@ -9,7 +9,7 @@ import tifffile
 import xarray as xr
 from dask.array.utils import assert_eq
 
-from starmap import segmentation, utils
+from starmap import segmentation
 
 
 TESTDATA = pathlib.Path(__file__).parent / "testdata"
@@ -62,10 +62,10 @@ def test_segment_nucleus():
 def test_segment_nucleus_arr():
     """Tests segmentation on xarray DataArray, using the same underlying parameters as previous test."""
     image = read("segment_80x224x224_input.tiff")
-    image_arr = utils.wrap_xr(image, [2], resolution=[300, 100, 100])
+    image_arr = wrap_xr(image)
 
     expected = read("segment_80x224x224_expected.tiff")
-    expected_arr = utils.wrap_xr(expected, [2], resolution=[300, 100, 100])
+    expected_arr = wrap_xr(expected)
 
     actual_arr = segmentation.segment_nucleus_arr(
         image_arr,
@@ -141,13 +141,13 @@ def test_segment_cell_filter():
 def test_segment_cell_arr():
     """Tests cell segmentation on xarray DataArray, using the same underlying parameters as previous test."""
     image_nucleus = read("segment_cell_80x224x224_input_dapi.tiff")
-    image_nucleus_arr = utils.wrap_xr(image_nucleus, [2], resolution=[300, 100, 100])
+    image_nucleus_arr = wrap_xr(image_nucleus)
 
     image_cell = read("segment_cell_80x224x224_input_rna.tiff")
-    image_cell_arr = utils.wrap_xr(image_cell, [2], resolution=[300, 100, 100])
+    image_cell_arr = wrap_xr(image_cell)
 
     expected = read("segment_cell_80x224x224_expected.tiff")
-    expected_arr = utils.wrap_xr(expected, [2], resolution=[300, 100, 100])
+    expected_arr = wrap_xr(expected)
 
     actual_arr = segmentation.segment_cell_arr(
         image_cell_arr,
@@ -193,10 +193,10 @@ def test_segment_smooth():
 def test_segment_nucleus_arr_smooth():
     """Tests smoothing prior to segmentation with xarray input, using the same parameters as previous test."""
     image = read("segment_80x224x224_input.tiff")
-    image_arr = utils.wrap_xr(image, [2], resolution=[300, 100, 100])
+    image_arr = wrap_xr(image)
 
     expected = read("segment_80x224x224_expected_smooth.tiff")
-    expected_arr = utils.wrap_xr(expected, [2], resolution=[300, 100, 100])
+    expected_arr = wrap_xr(expected)
 
     actual_arr = segmentation.segment_nucleus_arr(
         image_arr,
@@ -266,3 +266,12 @@ def test_segment_big():
     assert actual.shape == shape
     actual = actual.compute()
     assert actual.shape == shape
+
+
+def wrap_xr(data):
+    return xr.DataArray(
+        data[None, None],
+        dims=["round", "channel", "z", "y", "x"],
+        attrs={"resolution": [300, 100, 100]},
+        name="image",
+    )

@@ -7,7 +7,7 @@ import pytest
 import xarray as xr
 from scipy import ndimage
 
-from starmap import segmentation, utils
+from starmap import segmentation
 
 
 TESTDATA = os.path.join(os.path.dirname(__file__), "testdata")
@@ -172,20 +172,30 @@ def test_constant_dilation_overlap_iterations_2_asym_chunked():
 @pytest.mark.gpu
 def test_constant_dilation_arr():
     """Verify dilation works with xarray."""
-    data = np.zeros((7, 11, 11), dtype=np.int64)
-    data[3, 5, 5] = 1
-    data_arr = utils.wrap_xr(data, [0], resolution=[200, 100, 100])
+    data = np.zeros((1, 1, 7, 11, 11), dtype=np.int64)
+    data[0, 0, 3, 5, 5] = 1
+    data_arr = xr.DataArray(
+        data,
+        dims=["round", "channel", "z", "y", "x"],
+        attrs={"resolution": [200, 100, 100]},
+        name="image",
+    )
 
     actual_arr = segmentation.segment_dilation_arr(
         data_arr, footprint_nm=200, iterations=2
     )
-    expected_arr = utils.wrap_xr(arr_testdata(), [0], resolution=[200, 100, 100])
+    expected_arr = xr.DataArray(
+        TESTDATA,
+        dims=["round", "channel", "z", "y", "x"],
+        attrs={"resolution": [200, 100, 100]},
+        name="image",
+    )
 
     xr.testing.assert_identical(actual_arr, expected_arr)
 
 
-def arr_testdata():
-    return np.array(
+TESTDATA = [
+    [
         [
             [
                 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -279,4 +289,5 @@ def arr_testdata():
                 [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
             ],
         ]
-    )
+    ]
+]
