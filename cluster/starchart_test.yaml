@@ -10,6 +10,7 @@ jupyterhub:
         - deissero
         - erichamc
         - weallen
+        - yiming7chen
     admin:
       users:
         - chrisroat

@@ -21,6 +21,10 @@ logger = logging.getLogger(__name__)
 RES_RE = re.compile(r"RES\((?P<y>\d+)x(?P<x>\d+)x(?P<z>\d+)\)$")
 
 
+class TerastitchError(Exception):
+    """An error occurred during stitching with terastitcher."""
+
+
 def stitch_round(
     tiff_directory,
     resolution,
@@ -219,7 +223,7 @@ class Stitcher:
             io.join(dirname_stitched_tiff, "RES*", "CH_*", "*", "*_*", "*_*_*.tif")
         )
         if not tiffs:
-            raise RuntimeError(
+            raise TerastitchError(
                 "No output found from terastitcher in %s" % dirname_stitched_tiff
             )
 
@@ -227,7 +231,8 @@ class Stitcher:
         io.makedirs(self.solutions_path, exist_ok=True)
         solutions_glob = io.join(dirname_solve, "*", "*.xml")
         final_glob = io.join(dirname_stitched_tiff, "*.xml")
-        xml_files = io.glob(solutions_glob) + io.glob(final_glob)
+        txt_glob = io.join(dirname_stitched_tiff, "*.txt")
+        xml_files = io.glob(solutions_glob) + io.glob(final_glob) + io.glob(txt_glob)
         for xml_file in xml_files:
             io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
 
@@ -291,7 +296,7 @@ class Stitcher:
                     env = os.environ.copy()
                     env["USECUDA_X_NCC"] = "1"
                 else:
-                    # Run on CPU in parallel using mpirun and parastitcher instead of 'terastitcher --noprogressbar'
+                    # Run on CPU in parallel using mpirun and Parastitcher instead of 'terastitcher --noprogressbar'
                     # Use all available CPUs
                     num_cpus = multiprocessing.cpu_count()
                     cmd_list = [
@@ -301,7 +306,7 @@ class Stitcher:
                         str(num_cpus),
                         "--allow-run-as-root",
                         "python",
-                        "/usr/local/bin/parastitcher.py",
+                        "/usr/local/bin/Parastitcher.py",
                     ] + cmd_list[2:]
             command.execute(cmd_list, env=env)
             prev_xml = stage_xml
@@ -335,15 +340,15 @@ class Stitcher:
 
         depth, height, width = self.chunks
 
-        teraconverter_command = ["teraconverter"]
-        # teraconverter_command = [
-        #     'mpirun',
-        #     '-n',
-        #     str(self.num_threads + 1),  # Add 1 for the master thread which schedules other threads.
-        #     '--allow-run-as-root',
-        #     'python',
-        #     '/usr/local/bin/paraconverter.py',
-        # ]
+        # teraconverter_command = ["teraconverter"]
+        teraconverter_command = [
+            "mpirun",
+            "-n",
+            str(self.num_threads),
+            "--allow-run-as-root",
+            "python",
+            "/usr/local/bin/paraconverter.py",
+        ]
 
         teraconverter_args = [
             "--sfmt=TIFF (unstitched, 3D)",
@@ -354,9 +359,34 @@ class Stitcher:
             f"--height={height}",
             f"--width={width}",
             f"--depth={depth}",
+            "--libtiff_uncompress",
         ]
 
-        command.execute(teraconverter_command + teraconverter_args)
+        output = command.execute(teraconverter_command + teraconverter_args)
+        io_lib.write_text(
+            io.join(dirname_stitched_tiff, "teraconverter.txt"), "".join(output)
+        )
+
+        # Check the output for problems, since paraconverter does not fail properly.
+
+        # Failures may leave directories starting with a 'V_'.
+        leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "V_*"))
+
+        # Check the output for problems.
+        memory_problem = False
+        for line in output:
+            if (
+                "munmap_chunk(): invalid pointer" in line
+                or "Aborted (core dumped)" in line
+            ):
+                memory_problem = True
+                break
+
+        if leftover_dirs or memory_problem:
+            raise TerastitchError(
+                "teraconverter failure. memory problem: %s leftover_dirs:%s"
+                % (memory_problem, leftover_dirs)
+            )
 
 
 class LocalStitcher(Stitcher):
@@ -424,18 +454,23 @@ def tiff_round(dirname, chunks, dtype):
     channels = [c for c in sorted(io.listdir(res_dir)) if c != "cmap.bin"]
     expected = [f"CH_{c}" for c in range(len(channels))]
     if channels != expected:
-        raise RuntimeError(
+        raise TerastitchError(
             "Unexpected set of channel directories found in %s: %s"
             % (res_dir, channels)
         )
 
     remainders = shape_zyx % chunks
+    expected_counts = np.ceil(np.array(shape_zyx) / chunks).astype(np.int64)
 
     ch_arrays = []
     for chn_name in channels:
         ch_dir = io.join(res_dir, chn_name)
         curr_shape = list(chunks)
         y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != "mdata.bin"]
+        if len(y_dirs) != expected_counts[1]:
+            raise TerastitchError(
+                "Expected %s y-dirs, found: %s" % (expected_counts[1], y_dirs)
+            )
         y_dirs = list(
             reversed(terastitcher_order(y_dirs))
         )  # Not sure why we need to reverse
@@ -446,6 +481,10 @@ def tiff_round(dirname, chunks, dtype):
                 remainders[1] if (is_y_last and remainders[1]) else chunks[1]
             )
             x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
+            if len(x_dirs) != expected_counts[2]:
+                raise TerastitchError(
+                    "Expected %s x-dirs, found: %s" % (expected_counts[2], x_dirs)
+                )
             x_dirs = terastitcher_order(x_dirs)
             x_arrays = []
             for x_index, x_dir in enumerate(x_dirs):
@@ -454,6 +493,10 @@ def tiff_round(dirname, chunks, dtype):
                     remainders[2] if (is_x_last and remainders[2]) else chunks[2]
                 )
                 z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
+                if len(z_files) != expected_counts[0]:
+                    raise TerastitchError(
+                        "Expected %s z-files, found: %s" % (expected_counts[0], z_files)
+                    )
                 z_files = terastitcher_order(z_files)
                 z_arrays = []
                 for z_index, filename in enumerate(z_files):

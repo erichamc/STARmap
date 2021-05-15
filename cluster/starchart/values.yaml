@@ -135,10 +135,10 @@ daskhub:
       userScheduler:
         enabled: true
       podPriority:
-        #        enabled: true
+        # enabled: true
         enabled: false
       userPlaceholder:
-        #        enabled: true
+        # enabled: true
         enabled: false
         replicas: 1
       userPods:

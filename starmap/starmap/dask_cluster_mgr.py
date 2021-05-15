@@ -129,6 +129,22 @@ class ClusterManager:
             cluster.shutdown()
             raise
 
+        client = cluster.get_client()
+
+        def setup_logging(dask_worker):
+            import logging
+
+            root_logger = logging.getLogger()
+            root_logger.setLevel(logging.INFO)
+            stream_handler = root_logger.handlers[0]
+            formatter = logging.Formatter(
+                "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
+            )
+            stream_handler.setFormatter(formatter)
+
+        client.register_worker_callbacks(setup=setup_logging)
+
         logger.info("Successfully created cluster: %s %s", name, cluster.name)
         return cluster
 

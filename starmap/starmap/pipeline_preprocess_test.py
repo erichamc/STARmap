@@ -126,6 +126,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
         "CH_1.xml",
         "CH_1_import.xml",
         "xml_import.xml",
+        "teraconverter.txt",
     }
     assert set(xml_files) == expected_xml_files
 

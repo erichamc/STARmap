@@ -10,6 +10,7 @@ ENV HOMEDIR=${HOME:-/root}
 
 RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
+    cmake \
     curl \
     openmpi-bin \
     && apt-get clean \
@@ -21,13 +22,27 @@ RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.
 RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
 RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
 
-# Install terastitcher
-WORKDIR /terastitcher
-RUN gsutil cp gs://starmap-prod/source_code/TeraStitcher-portable-1.11.11-szbuf-1-Linux.tar.gz ./tstitcher.tgz \
-    && tar -zxvf ./tstitcher.tgz \
-    && mv bin/terastitcher bin/teraconverter bin/mergedisplacements pyscripts/parastitcher.py pyscripts/paraconverter.py /usr/local/bin
-
 ENV PATH /usr/local/bin:$PATH
+
+# Install terastitcher
+# Checkout commit that patches a memory allocation error.
+# While volumeconverter is not directly needed, the build
+# will not work without specifying it.
+WORKDIR /terastitcher
+RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
+    && cd TeraStitcher \
+    && git checkout 2afbd77a7a194331ad198003237af4bd61502fd6 \
+    && cmake \
+    -DWITH_CUDA=1 \
+    -DWITH_UTILITY_MODULE_teraconverter:BOOL=1 \
+    -DWITH_UTILITY_MODULE_volumeconverter:BOOL=1 \
+    -DWITH_UTILITY_MODULE_mergedisplacements:BOOL=1 \
+    -S src/ \
+    && make \
+    && cp bin/terastitcher bin/teraconverter bin/mergedisplacements \
+    src/utils/pyscripts/paraconverter.py src/utils/pyscripts/Parastitcher.py \
+    /usr/local/bin \
+    && rm -rf /terastitcher
 
 WORKDIR ${HOMEDIR}
 
