@@ -51,7 +51,7 @@ FROM miniconda AS dask_worker
 
 RUN conda install --yes \
     -c conda-forge \
-    python=3.8.9 \
+    python=3.8.10 \
     python-blosc==1.10.2 \
     cytoolz==0.11.0 \
     dask==2021.5.0 \
