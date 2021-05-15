@@ -428,3 +428,27 @@ runner:
     <<: *aws-secrets
     <<: *gateway-config
     <<: *jhub-token
+
+viewer:
+  enabled: true
+
+  serviceAccount:
+    create: false
+
+  image:
+    repository: gcr.io/starmap-251322/starmap_viewer
+    pullPolicy: Always
+    tag: null
+
+  service:
+    type: LoadBalancer
+    loadBalancerIP: 35.232.78.237
+    port: 80
+
+  resources:
+    limits:
+      cpu: 100m
+      memory: 3Gi
+    requests:
+      cpu: 100m
+      memory: 3Gi

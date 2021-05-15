@@ -19,3 +19,7 @@ dependencies:
     repository: "file://subcharts/runner"
     version: 0.0.1
     condition: runner.enabled
+  - name: viewer
+    repository: "file://subcharts/viewer"
+    version: 0.0.1
+    condition: viewer.enabled
