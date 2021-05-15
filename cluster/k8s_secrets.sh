@@ -49,6 +49,7 @@ STARMAP_NGAUTH_SERVER="https://starmap-251322.appspot.com"
 
 SQS_QUEUE="starmap-igneous"
 SQS_REGION_NAME="us-west-1"
+SQS_URL="https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
 
 AWS_ACCESS_KEY_ID="$(gcloud secrets versions access 1 --secret=aws-access-key-id)"
 AWS_SECRET_ACCESS_KEY="$(gcloud secrets versions access 1 --secret=aws-secret-access-key)"
@@ -80,7 +81,8 @@ kubectl create secret --namespace=starmap generic aws-secrets \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
     --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
     --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
-    --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}"
+    --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}" \
+    --from-literal="SQS_URL=${SQS_URL}"
 
 kubectl create secret --namespace=starmap generic frontend-secrets \
     --from-literal="STARMAP_NGAUTH_SERVER=${STARMAP_NGAUTH_SERVER}" \

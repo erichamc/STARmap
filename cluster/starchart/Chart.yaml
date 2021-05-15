@@ -23,3 +23,7 @@ dependencies:
     repository: "file://subcharts/viewer"
     version: 0.0.1
     condition: viewer.enabled
+  - name: igneous
+    repository: "file://subcharts/igneous"
+    version: 0.0.1
+    condition: igneous.enabled

@@ -452,3 +452,91 @@ viewer:
     requests:
       cpu: 100m
       memory: 3Gi
+
+igneous:
+  enabled: true
+
+  serviceAccount:
+    create: false
+
+  image:
+    repository: seunglab/igneous@sha256
+    pullPolicy: Always
+    tag: 896dd8db6d7d3bf53bbe12623653eb6d4eb485fcb632ef5c426caa65b25d3ad3
+
+  resources:
+    limits:
+      cpu: "15.5"
+      memory: 12G
+    requests:
+      cpu: 15.5
+      memory: 12G
+
+  autoscaling:
+    enabled: true
+    minReplicas: 1
+    maxReplicas: 500
+    targetCPUUtilizationPercentage: 60
+
+  tolerations:
+    - key: starmap.org/role
+      value: igneous
+      operator: Equal
+      effect: NoSchedule
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: starmap.org/node-purpose
+                operator: In
+                values:
+                  - igneous
+
+  volumes:
+    - name: backend-secrets
+      secret:
+        secretName: backend-secrets
+    - name: tmp
+      emptyDir: { medium: "Memory" }
+    - name: dshm
+      emptyDir:
+        medium: Memory
+
+  volumeMounts:
+    - name: backend-secrets
+      mountPath: "/backend-secrets"
+      readOnly: true
+    - name: tmp
+      mountPath: "/tmp"
+      readOnly: false
+    - mountPath: /dev/shm
+      name: dshm
+      readOnly: false
+
+  env:
+    - name: QUEUE_TYPE
+      value: aws
+    - name: LEASE_SECONDS
+      value: "3600"
+    - name: SQS_URL
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: SQS_URL
+    - name: SQS_REGION_NAME
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: SQS_REGION_NAME
+    - name: AWS_ACCESS_KEY_ID
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: AWS_ACCESS_KEY_ID
+    - name: AWS_SECRET_ACCESS_KEY
+      valueFrom:
+        secretKeyRef:
+          name: aws-secrets
+          key: AWS_SECRET_ACCESS_KEY
