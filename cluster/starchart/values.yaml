@@ -125,7 +125,7 @@ daskhub:
         dask-gateway:
           apiToken: UNSET2
       extraEnv:
-        << : *worker-token
+        <<: *worker-token
       extraConfig:
         10-workerConfig: |
           c.JupyterHub.load_groups.update({'worker': ['worker']})
@@ -135,10 +135,10 @@ daskhub:
       userScheduler:
         enabled: true
       podPriority:
-#        enabled: true
+        #        enabled: true
         enabled: false
       userPlaceholder:
-#        enabled: true
+        #        enabled: true
         enabled: false
         replicas: 1
       userPods:
@@ -171,10 +171,10 @@ daskhub:
             mountPath: /var/secrets/google
       extraEnv:
         GOOGLE_APPLICATION_CREDENTIALS: /var/secrets/google/key.json
-        << : *db-secrets
-        << : *common-secrets
-        << : *aws-secrets
-        << : *worker-token
+        <<: *db-secrets
+        <<: *common-secrets
+        <<: *aws-secrets
+        <<: *worker-token
       lifecycleHooks:
         postStart:
           exec:
@@ -343,11 +343,6 @@ daskhub:
                       "value": "stitcher",
                       "effect": "NoSchedule"
                   })
-                  ephem_storage = "500Gi"
-              else:
-                  ephem_storage = "%sGi" % options.worker_memory
-              opts["worker_extra_container_config"]["resources"]["limits"]["ephemeral-storage"] = ephem_storage
-              opts["worker_extra_container_config"]["resources"]["requests"]["ephemeral-storage"] = ephem_storage
 
               if options.num_gpus > 0:
                   opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
@@ -389,11 +384,11 @@ frontend:
       memory: 5Gi
 
   extraEnv:
-    << : *db-secrets
-    << : *common-secrets
-    << : *frontend-secrets
-    << : *gateway-config
-    << : *jhub-token
+    <<: *db-secrets
+    <<: *common-secrets
+    <<: *frontend-secrets
+    <<: *gateway-config
+    <<: *jhub-token
 
 runner:
   enabled: true
@@ -428,8 +423,8 @@ runner:
                 operator: DoesNotExist
 
   extraEnv:
-    << : *db-secrets
-    << : *common-secrets
-    << : *aws-secrets
-    << : *gateway-config
-    << : *jhub-token
+    <<: *db-secrets
+    <<: *common-secrets
+    <<: *aws-secrets
+    <<: *gateway-config
+    <<: *jhub-token
