@@ -17,18 +17,6 @@ PATH_MAX_LEN = 2000
 STRING_MAX_LEN = 200
 
 
-class TiffStackForm(FlaskForm):
-    """Form used to specify how to create initial tiff stacks."""
-
-    tiff_stack_params_name = StringField(
-        "Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
-    )
-    tiff_stack_fovs = IntTupleField(
-        "Optionally stack only a subet of FOVs",
-        description="Leave empty to stack all FOVs",
-    )
-
-
 class PreprocessForm(FlaskForm):
     """Form used to specify initial preprocessing via background subtraction and deconvolution."""
 

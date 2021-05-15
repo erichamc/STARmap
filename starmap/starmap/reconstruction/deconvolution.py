@@ -7,7 +7,7 @@ def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constan
     import cupy as cp
     from cupyx.scipy import fft
 
-    psf /= psf.sum()
+    psf = psf / psf.sum()
 
     target_shape = pad_pow2(data.shape)
     data_padded = pad_around_center(data, target_shape, mode="reflect")

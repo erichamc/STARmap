@@ -36,12 +36,11 @@ def fixture_models(tmp_path, monkeypatch):
 )
 def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
 
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name="tiff"))
-
     psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
             preprocess_params_name="preprocess",
+            color_correction_version=0,
             preprocess_psf_dirname=psf_dirname,
             preprocess_depth_psf_multiplier=1,
             preprocess_deconv_iters=15,
@@ -95,7 +94,6 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
     )
 
     spec_pipeline = dict(
-        tiff_stack_params_name="tiff",
         preprocess_params_name="preprocess",
         stitch_params_name="stitch",
         register_stain_params_name="reg-stain",
@@ -189,7 +187,6 @@ def test_bOt16smv2(
     )
 
     spec_pipeline = dict(
-        tiff_stack_params_name="tiff",
         preprocess_params_name="preprocess",
         stitch_params_name="stitch",
         register_stain_params_name="reg-stain",
@@ -267,17 +264,6 @@ def test_bOt16smv2(
 def test_20201028ofc200retro4v2(
     models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
-    # fmt: off
-    detected_genes = {
-        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort',
-        'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Dpy19l1', 'Gad1', 'Garnl3', 'Gnal',
-        'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1',
-        'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x',
-        'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn',
-        'Ptprd', 'Ptpru', 'Rhou', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5',
-        'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
-    }
-    # fmt: on
     setup_common_spec(models, dna_rnd=7)
 
     psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
@@ -312,7 +298,6 @@ def test_20201028ofc200retro4v2(
     )
 
     spec_pipeline = dict(
-        tiff_stack_params_name="tiff",
         preprocess_params_name="preprocess",
         stitch_params_name="stitch",
         register_stain_params_name="reg-stain",
@@ -348,8 +333,20 @@ def test_20201028ofc200retro4v2(
     )
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=224)
-    check_sequential(api, num_analyze_stats=287, num_analyze_signals=2048)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=222)
+    check_sequential(api, num_analyze_stats=298, num_analyze_signals=2080)
+
+    # fmt: off
+    detected_genes = {
+        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2',
+        'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139',
+        'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2',
+        'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1',
+        'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1',
+        'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2',
+        'Tox', 'Vwc2', 'Wnt5a'
+    }
+    # fmt: on
     check_combinatorial(
         models,
         proc,
@@ -357,15 +354,14 @@ def test_20201028ofc200retro4v2(
         num_comb_rounds,
         num_comb_channels,
         shape_zyx,
-        num_features=615,
-        num_feature_segments_join=414,
-        num_gene_calls=260,
+        num_features=617,
+        num_feature_segments_join=394,
+        num_gene_calls=254,
         detected_genes=detected_genes,
     )
 
 
 def setup_common_spec(models, dna_rnd):
-    models.TiffStackParams().insert1(dict(tiff_stack_params_name="tiff"))
     models.StitchParams.insert1(
         dict(
             stitch_params_name="stitch",
@@ -438,9 +434,7 @@ def setup_pipeline(
     models.Processing.insert1(proc)
 
     # Insert fake metadata and data for everything up to stitch.
-    shape_zyx = setup_fake_data(
-        subdir, spec_acq, spec["tiff_stack_params_name"], models, tmp_path, testdata_big
-    )
+    shape_zyx = setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big)
 
     pipeline_local.run(models)
 
@@ -458,6 +452,10 @@ def setup_pipeline(
 def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx):
 
     assert len(models.PreprocessRound()) == num_rounds
+
+    assert len(models.RawDataQaRound()) == num_rounds
+    # 1 QA Fov per round per channel
+    assert len(models.RawDataQaRound.Fov()) == num_rounds * num_channels
 
     assert len(models.StitchRound()) == num_rounds
 
@@ -665,12 +663,7 @@ def setup_fake_acq(models, tmp_path, acq_name, json_file):
     return {"acquisition_name": acq_name}
 
 
-def setup_fake_data(
-    subdir, spec_acq, tiff_stack_params_name, models, tmp_path, testdata_big
-):
-    # Keys for the fake data
-    tiff_stack = {**spec_acq, "tiff_stack_params_name": tiff_stack_params_name}
-
+def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big):
     data_arr = storage.read_array(str(testdata_big / subdir))
 
     acq_rounds = models.Acquisition.AcquisitionRound() & spec_acq
@@ -693,18 +686,9 @@ def setup_fake_data(
         }
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
-        qa_round = {**acq_round, "raw_data_qa_round_begin_ts": datetime.utcnow()}
-        models.RawDataQaRound.insert1(qa_round, allow_direct_insert=True)
-        qa_round_fov = {
-            **acq_round,
-            "raw_data_qa_round_fov_num": -1,
-            "raw_data_qa_round_fov": "",
-        }
-        models.RawDataQaRound.Fov.insert1(qa_round_fov, allow_direct_insert=True)
-
         tiff_path = tmp_path / "tiff_stack" / f"rnd{rnd}"
         tiff_stack_round_key = {
-            **tiff_stack,
+            **acq_round,
             "acquisition_round": rnd,
             "tiff_stack_round_path": str(tiff_path),
             "tiff_stack_round_begin_ts": datetime.utcnow(),

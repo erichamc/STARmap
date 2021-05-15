@@ -1,25 +1,28 @@
 """Methods for creating initial QA data."""
-
 import numpy as np
+from skimage import transform
+from starmap import io, io_lib
 
-from starmap.storage import raw_data
 
+def downsampled(path, prefix):
+    """Calculate downsampled, max-z projection of FOV of an acquisition."""
+    result = []
+    channel_paths = sorted(io.listdir(path))
+    for channel_path in channel_paths:
+        fov_paths = sorted(io.glob(io.join(path, channel_path, "*.tif")))
+        fov_path = fov_paths[len(fov_paths) // 2]
 
-def middle_fov_downsample_maxz(prefix, rnd, coords):
-    """Calculate downsampled, max-z projection of  the center FOV of an acquisition."""
-    # Use the FOV in the middle of the acquisition
-    layout = raw_data.extract_layout(prefix)
-    layout = np.array(layout)
-    fov_num = layout[tuple(s // 2 for s in layout.shape)]
+        image = io_lib.read_tiff(fov_path)
+        image = image.max(0)
+        factors = tuple(int(np.ceil(s / 512)) for s in image.shape)
+        image = transform.downscale_local_mean(image, factors)
 
-    arr = raw_data.read_fov(prefix, rnd, coords, fov_num)
-    arr = arr.squeeze("round")
+        result.append(
+            {
+                f"{prefix}_channel": channel_path,
+                f"{prefix}_num": io.basename(fov_path),
+                f"{prefix}_image": image,
+            }
+        )
 
-    # Downsample to 512x512 in yx, the max-project in z
-    windows = {dim: arr.sizes[dim] // 512 for dim in ["y", "x"]}
-    arr = arr.coarsen(
-        windows, boundary="trim", keep_attrs=True
-    ).mean()  # pylint: disable=no-member
-    arr = arr.max("z")
-
-    return fov_num, arr
+    return result

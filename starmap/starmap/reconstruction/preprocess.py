@@ -14,6 +14,12 @@ class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
 
 
+# Found deconv uses 12GB on GPU when:
+# - ~300 z-slices
+# - xy chunks for 256
+# - PSF 32x96x96
+# - multiplier of 1.3
+# This is about the largest we want, so keep the block size below near 256^3.
 def preprocess_image(
     image,
     deconv_psf,
@@ -22,6 +28,7 @@ def preprocess_image(
     tophat_selem,
     filter_sigma,
     bg_subtract,
+    block_size_voxels=2 ** 24,
 ):
     """Apply background filtering and run deconvolution on a dask.array.
 
@@ -80,12 +87,9 @@ def preprocess_image(
     depth = (0, 0, depth_z, depth_y, depth_x)
     logger.info("preprocessing depth is set to %s", depth)
 
-    # Hardcoding to number of chunks.
-    # With ~300 z-slices and a PSF 32x96x96 with multiplier of 1.3 (depth=124), xy chunking of 256
-    # takes up 12GB on GPU.
-    # TODO: get more intelligent about how big our chunking should be.
-    desired_chunks = 256
-    image = da.asarray(image).rechunk(desired_chunks)
+    block_size_limit = block_size_voxels * image.itemsize
+    image = da.asarray(image).rechunk("auto", block_size_limit=block_size_limit)
+    logger.info("deconv chunks set to %s", image.chunks)
 
     return utils.map_overlap_multi(
         func=preprocess_chunk,

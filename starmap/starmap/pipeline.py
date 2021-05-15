@@ -265,12 +265,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             tiff_stack_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
             def make(self, key):
                 key["tiff_stack_round_begin_ts"] = datetime.utcnow()
 
@@ -295,52 +289,35 @@ def get_schema_and_models_from_args(prefix, dirs):
                 dask.compute(tasks)
                 self.insert1(key)
 
-        # @schema
-        # class RawDataQaRound(dj.Computed):
-        #     definition = """
-        #     -> AcquisitionRoundPrefix
-        #     ---
-        #     raw_data_qa_round_begin_ts: timestamp
-        #     raw_data_qa_round_end_ts = CURRENT_TIMESTAMP : timestamp
-        #     """
+        @schema
+        class RawDataQaRound(dj.Computed):
+            definition = """
+            -> TiffStackRound
+            ---
+            raw_data_qa_round_begin_ts: timestamp
+            raw_data_qa_round_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
 
-        #     class Fov(dj.Part):
-        #         definition = """
-        #         -> master
-        #         ---
-        #         raw_data_qa_round_fov_num: int
-        #         raw_data_qa_round_fov: longblob
-        #         """
+            class Fov(dj.Part):
+                definition = """
+                -> master
+                raw_data_qa_round_channel: varchar(10)
+                raw_data_qa_round_num: varchar(30)
+                ---
+                raw_data_qa_round_image: longblob
+                """
 
-        #     def make(self, key):
-        #         primary_key = key.copy()
+            def make(self, key):
+                primary_key = key.copy()
+                key["raw_data_qa_round_begin_ts"] = datetime.utcnow()
+                path = (Pipeline.TiffStackRound & key).fetch1("tiff_stack_round_path")
 
-        #         key["raw_data_qa_round_begin_ts"] = datetime.utcnow()
-        #         self.insert1(key)
+                from starmap import raw_data_qa
 
-        #         rnd = key["acquisition_round"]
-
-        #         dirname = (Pipeline.Acquisition & key).fetch1("acquisition_path")
-        #         prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
-        #             "acquisition_round_prefix"
-        #         )
-        #         acq_prefix = io.join(dirname, prefix)
-
-        #         coords = Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
-
-        #         from starmap import raw_data_qa
-
-        #         num, arr = raw_data_qa.middle_fov_downsample_maxz(
-        #             acq_prefix, rnd, coords
-        #         )
-        #         (arr,) = dask.compute(arr)
-
-        #         fov_data = {
-        #             **primary_key,
-        #             "raw_data_qa_round_fov_num": num,
-        #             "raw_data_qa_round_fov": arr.to_dict(),
-        #         }
-        #         self.Fov.insert1(fov_data)
+                data = raw_data_qa.downsampled(path, prefix="raw_data_qa_round")
+                fov_data = [{**primary_key, **dct} for dct in data]
+                self.insert1(key)
+                self.Fov.insert(fov_data)
 
         @schema
         class PreprocessParams(dj.Manual):
@@ -391,6 +368,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 params = (Pipeline.PreprocessParams & key).fetch1()
 
+                corr_version = params["color_correction_version"]
                 pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
                 pixel_step_z = params["preprocess_pixel_step_z"]
                 psf_path = params["preprocess_psf_dirname"]
@@ -398,6 +376,14 @@ def get_schema_and_models_from_args(prefix, dirs):
                 deconv_iters = params["preprocess_deconv_iters"]
                 bg_subtract = params["preprocess_bg_subtract"]
                 skip_encodings = params["preprocess_skip_deconv_encodings"]
+
+                query = (
+                    Pipeline.Acquisition.AcquisitionChannel()
+                    * Pipeline.ColorCorrection()
+                )
+                query = query & key & {"color_correction_version": corr_version}
+                zoom_xy = query.fetch("acquisition_channel", "zoom_xy")
+                zoom_xy = dict(zip(*zoom_xy))
 
                 # TODO: Find a better way to get this?
                 deconv_channels = []
@@ -415,6 +401,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     tiff_path,
                     deconv_channels,
                     path,
+                    zoom_xy,
                     pixel_rescale_xy,
                     pixel_step_z,
                     psf_path,
@@ -485,8 +472,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "acquisition_round_fov_len",
                 )
 
-                ts_params = (Pipeline.TiffStackParams & key).fetch1()
-                rescale_xy = ts_params["tiff_stack_pixel_rescale_xy"]
+                ts_params = (Pipeline.PreprocessParams & key).fetch1()
+                rescale_xy = ts_params["preprocess_pixel_rescale_xy"]
                 if rescale_xy is not None:
                     resolution = tuple(
                         resolution[0],
@@ -604,7 +591,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
-            -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
             ---
@@ -739,7 +725,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
-            -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
             -> RegisterStainParams
@@ -783,7 +768,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
-            -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
             -> RegisterCombParams
@@ -944,7 +928,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
-            -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
             -> RegisterStainParams
@@ -1176,7 +1159,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             # TODO: Avoid needing to list all previous params here...
             definition = """
             -> Acquisition
-            -> TiffStackParams
             -> PreprocessParams
             -> StitchParams
             -> RegisterStainParams
@@ -2035,7 +2017,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             definition = """
             specification_params_name: varchar(30)
             ---
-            -> [nullable] TiffStackParams
             -> [nullable] PreprocessParams
             -> [nullable] StitchParams
             -> [nullable] RegisterStainParams

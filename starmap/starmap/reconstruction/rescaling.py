@@ -35,6 +35,8 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     img_zoom : ndarray
         Image of dtype np.float64 with the same dimension as img.
     """
+    if abs(zoom_xy - 1) < 1e-5:
+        return img
     assert img.ndim == 3
     assert zoom_xy > 1
 

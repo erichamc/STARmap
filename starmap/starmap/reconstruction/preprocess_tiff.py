@@ -41,11 +41,13 @@ def preprocess_tiff_stack(
                 io.fopen(out_file, "w").write(xml_data)
             else:
                 if channel in channels:
-                    psf = psf_full.sel(channel=[channel]) if psf_full else None
+                    psf = None
+                    if psf_full is not None:
+                        psf = psf_full.sel(channel=channel)
                     task = dask.delayed(preprocess_tiff)(
                         in_file,
                         out_file,
-                        zoom_xy,
+                        zoom_xy.get(channel),
                         pixel_rescale_xy,
                         pixel_step_z,
                         psf,

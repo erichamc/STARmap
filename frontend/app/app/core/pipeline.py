@@ -57,10 +57,6 @@ default_breadcrumb_root(pipeline_bp, ".")
 
 config_dct = collections.OrderedDict(
     {
-        "tiff_stack": {
-            "form": forms.TiffStackForm,
-            "params_model": models.TiffStackParams,
-        },
         "preprocess": {
             "form": forms.PreprocessForm,
             "params_model": models.PreprocessParams,
