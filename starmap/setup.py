@@ -40,7 +40,7 @@ setuptools.setup(
         "igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef",
         "lmfit>=1.0.0",
         "mpi4py==3.0.3",
-        "neuroglancer==2.20",
+        "neuroglancer>=2.21",
         "numpy>=1.20.2",
         "pandas>=1.0",
         "pyarrow>=0.16",

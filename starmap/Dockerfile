@@ -75,13 +75,11 @@ WORKDIR ${HOMEDIR}/wheels
 # crcmod needs to be compiled for gsutil chunked upload/download.
 # kimimaro needed by igneous
 # mpi4py needed to run terastitcher in parallel mode
-# neuroglancer is direct dependency without wheels
 # psutil pinned by cloud-volume
 RUN pip wheel \
     crcmod==1.7 \
     kimimaro==2.0.3 \
     mpi4py==3.0.3 \
-    neuroglancer==2.20 \
     psutil==5.4.3
 
 ###############################################################
@@ -101,7 +99,6 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     kimimaro==2.0.3 \
     mpi4py==3.0.3 \
-    neuroglancer==2.20 \
     psutil==5.4.3 \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels
