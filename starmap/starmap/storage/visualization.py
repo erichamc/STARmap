@@ -1,13 +1,4 @@
-"""Methods to retreive and store processed datasets.
-
-This module does not interface with the raw datasets.  See the `raw_data` module.
-
-Processed data is stored as single xarray.Datasets in zarr format, except for the initial stitched data.
-Initial stitched data is written round-by-round into zarr Storage, with an independent xarray.Dataset
-per round using zarr group names 'R{round}'.
-
-For viewing in neuroglancer, processed datasets are rewritten as CloudVolumes, with finer chunking.
-"""
+"""Methods to write cloud-volume datasets with optional downsampled pyramids."""
 import logging
 import os
 
@@ -33,11 +24,9 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
     arr = arr.squeeze("round")
 
     if layer_type == "segmentation":  # No bool or int64 segmentation layers
-        # astype removes attributes!
-        # https://github.com/pydata/xarray/pull/2070
         if arr.dtype == np.int64:
             logger.warning("Changing cloudvolume from int64 to uint64")
-            arr = arr.astype(np.uint64, keep_attrs=True)
+            arr = arr.astype(np.uint64)
         elif arr.dtype == np.bool_:
             logger.warning("Changing cloudvolume from bool to uint8")
             arr = arr.astype(np.uint8)
@@ -106,7 +95,7 @@ def _write_cloud_volume_round(arr, path, layer_type, compress=None):
     )
 
 
-def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argument
+def downsample_cloud_volume(src, dst, **kwargs):
     """Submit tasks to AWS SQS queue to start downsampling jobs.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
@@ -117,9 +106,7 @@ def downsample_cloud_volume(src, dst, **kwargs):  # pylint: disable=unused-argum
     tqueue.insert(tq_tasks)
 
 
-def downsample_cloud_volume_locally(
-    src, dst, **kwargs
-):  # pylint: disable=unused-argument
+def downsample_cloud_volume_locally(src, dst, **kwargs):
     """Run cloud-volume downsampling."""
     tasks = create_igneous_tasks(src, dst, compress=False)
     for task in tasks:
@@ -149,9 +136,7 @@ def to_cloudvolume(
     processing=None,
     **kwargs,
 ):
-    if not da.core._check_regular_chunks(
-        arr.chunks
-    ):  # pylint: disable=protected-access
+    if not da.core._check_regular_chunks(arr.chunks):
         raise ValueError(
             "Attempt to save array to cloudvolume with irregular "
             "chunking, please call `arr.rechunk(...)` first."
@@ -209,14 +194,12 @@ def to_cloudvolume(
 
     vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
 
-    vol.commit_info()  # pylint: disable=no-member
+    vol.commit_info()
 
     if not processing:
-        vol.provenance.processing.extend(processing)  # pylint: disable=no-member
-    vol.provenance.processing.append(
-        {"method": "starmap.storage.to_cloudvolume"}
-    )  # pylint: disable=no-member
-    vol.commit_provenance()  # pylint: disable=no-member
+        vol.provenance.processing.extend(processing)
+    vol.provenance.processing.append({"method": "starmap.storage.to_cloudvolume"})
+    vol.commit_provenance()
     return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
 
 
