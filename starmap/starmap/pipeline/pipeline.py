@@ -57,45 +57,34 @@ def get_schema_and_models_from_args(prefix, dirs):
             key[column] = path_full
             return path_full
 
-        def write_array_all(self, arr, prefix, key, layer_type):
-            arr_z = utils.max_z(arr)
+        def write_z_proj(self, arr_z, prefix, key):
+            column_z = f"{prefix}_z_path"
+            path_z = self.path(column_z, key, PROCESSED)
+            task_z = storage.write_array(arr_z, path_z, overwrite=True)
 
-            write_xr = lambda d, p: storage.write_array(d, p, overwrite=True)
-            write_cv = lambda d, p: storage.write_cloud_volume(
-                d, p, layer_type=layer_type, overwrite=True
+            column_tiff = f"{prefix}_tiff_path"
+            path_tiff = self.path(column_tiff, key, VIZ)
+            # Make tiff filename readable, as they are often downloaded.
+            path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
+            key[column_tiff] = path_tiff
+            task_tiff = storage.write_imagej_tiff(
+                arr_z, path_tiff, compression=("DEFLATE", 5)
             )
-            write_tiff = lambda d, p: storage.write_imagej_tiff(
-                d, p, compression=("DEFLATE", 5)
+            return task_z, task_tiff
+
+        def write_viz(self, arr, arr_z, prefix, key, layer_type):
+            column = f"{prefix}_viz_path"
+            path = self.path(column, key, VIZ)
+            task = storage.write_cloud_volume(
+                arr, path, layer_type=layer_type, overwrite=True
             )
 
-            def make_readable_tiff_path(tp):
-                dirname = io.dirname(tp)
-                basename = io.basename(tp)
-                acq = key["acquisition_name"]
-                if "acquisition_round" in key:
-                    rnd = key["acquisition_round"]
-                    basename = f"{acq}-R{rnd}-{basename}.tiff"
-                else:
-                    basename = f"{acq}-{basename}.tiff"
-                return io.join(dirname, basename)
-
-            outputs = [
-                ("z_path", PROCESSED, arr_z, write_xr),
-                ("viz_path", VIZ, arr, write_cv),
-                ("viz_z_path", VIZ, arr_z, write_cv),
-                ("tiff_path", VIZ, arr_z, write_tiff),
-            ]
-
-            tasks = []
-            for (suffix, location, data, func) in outputs:
-                column = f"{prefix}_{suffix}"
-                path = self.path(column, key, location)
-                if suffix == "tiff_path":
-                    path = make_readable_tiff_path(path)
-                    key[column] = path
-                task = func(data, path)
-                tasks.append(task)
-            return tasks
+            column_z = f"{prefix}_viz_z_path"
+            path_z = self.path(column_z, key, VIZ)
+            task_z = storage.write_cloud_volume(
+                arr_z, path_z, layer_type=layer_type, overwrite=True
+            )
+            return task, task_z
 
     class Pipeline:
         @schema
@@ -551,10 +540,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["stitch_round_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-                data = storage.read_array(path)
-                tasks = self.write_array_all(
-                    data, "stitch_round_convert", key, layer_type="image"
-                )
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "stitch_round_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -969,10 +961,13 @@ def get_schema_and_models_from_args(prefix, dirs):
                 path = (Pipeline.RegisterFullRound & key).fetch1(
                     "register_full_round_path"
                 )
-                data = storage.read_array(path)
-                tasks = self.write_array_all(
-                    data, "register_full_round_convert", key, layer_type="image"
-                )
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "register_full_round_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1195,24 +1190,15 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["normalize_round_convert_begin_ts"] = datetime.utcnow()
-
-                params = (Pipeline.NormalizeParams & key).fetch1()
-                channel_base = params["normalize_channel_base"]
-                if not channel_base:  # No normalization, just re-use registration data.
-                    reg_round = (Pipeline.RegisterFullRoundConvert & key).fetch1()
-                    for suffix in ["z_path", "viz_path", "viz_z_path", "tiff_path"]:
-                        key["normalize_round_convert_" + suffix] = reg_round[
-                            "register_full_round_convert_" + suffix
-                        ]
-                else:
-                    path = (Pipeline.NormalizeRound & key).fetch1(
-                        "normalize_round_path"
-                    )
-                    data = storage.read_array(path)
-                    tasks = self.write_array_all(
-                        data, "normalize_round_convert", key, layer_type="image"
-                    )
-                    dask.compute(tasks)
+                path = (Pipeline.NormalizeRound & key).fetch1("normalize_round_path")
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "normalize_round_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1422,10 +1408,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["nucleus_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
-                data = storage.read_array(path)
-                tasks = self.write_array_all(
-                    data, "nucleus_segment_convert", key, layer_type="segmentation"
-                )
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "nucleus_segment_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1543,10 +1532,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["cell_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
-                data = storage.read_array(path)
-                tasks = self.write_array_all(
-                    data, "cell_segment_convert", key, layer_type="segmentation"
-                )
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "cell_segment_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 
@@ -1617,10 +1609,13 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["cell_expand_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
-                data = storage.read_array(path)
-                tasks = self.write_array_all(
-                    data, "cell_expand_convert", key, layer_type="segmentation"
-                )
+                arr = storage.read_array(path)
+                arr_z = utils.max_z(arr)
+                prefix = "cell_expand_convert"
+                tasks = [
+                    self.write_z_proj(arr_z, prefix, key),
+                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
+                ]
                 dask.compute(tasks)
                 self.insert1(key)
 

@@ -64,6 +64,19 @@ def update_metadata_key(models, key):
     return key
 
 
+def make_readable_tiff_path(key, tp):
+    """Add helpful filename prefix to tiffs that are downloaded."""
+    dirname = io.dirname(tp)
+    basename = io.basename(tp)
+    acq = key["acquisition_name"]
+    if "acquisition_round" in key:
+        rnd = key["acquisition_round"]
+        basename = f"{acq}-R{rnd}-{basename}.tiff"
+    else:
+        basename = f"{acq}-{basename}.tiff"
+    return io.join(dirname, basename)
+
+
 class MultiRoundViz:
     def __init__(self, model, col_prefix):
         self.model = model
