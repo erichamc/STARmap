@@ -10,8 +10,8 @@ import numpy as np
 import tifffile
 import xarray as xr
 
-from starmap import barcode, io, io_lib
-from . import terastitcher_xml
+from starmap import io, io_lib
+from . import barcode, terastitcher_xml
 
 logger = logging.getLogger(__name__)
 

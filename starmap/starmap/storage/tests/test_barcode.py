@@ -5,7 +5,7 @@ import pathlib
 import pytest
 import yaml
 
-from starmap import barcode
+from starmap.storage import barcode
 
 TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
