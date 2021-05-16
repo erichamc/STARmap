@@ -222,7 +222,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     }
 
             def make(self, key):
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 pipeline_utils.add_acquisition(Pipeline, key)
 
@@ -250,7 +250,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 pipeline_utils.update_metadata_key(Pipeline, key)
                 self.insert1(key)
@@ -577,7 +577,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["stitch_round_viz_begin_ts"] = datetime.utcnow()
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
@@ -631,7 +631,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
@@ -994,7 +994,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterFullRoundConvert,
@@ -1032,7 +1032,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     )
                     return
 
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterFullRoundConvert,
@@ -1253,7 +1253,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     )
                     return
 
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.NormalizeRoundConvert, "normalize_round_convert_viz"
@@ -1656,7 +1656,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
 
             def make(self, key):
-                from starmap import pipeline_utils
+                from starmap.pipeline import pipeline_utils
 
                 key["segment_viz_payload"] = pipeline_utils.segment_viz(Pipeline, key)
                 key["segment_viz_z_payload"] = pipeline_utils.segment_viz(

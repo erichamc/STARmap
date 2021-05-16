@@ -10,8 +10,10 @@ import pytest
 import tifffile
 import xarray as xr
 
-from starmap import data, pipeline_local, storage
-from starmap.pipeline_test_utils import assert_viz_shapes, assert_viz_stats
+from starmap import data, storage
+from starmap.pipeline import execute, table_metadata
+
+from utils import assert_viz_shapes, assert_viz_stats
 
 TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
@@ -35,20 +37,17 @@ def models(schema_models):
 
 @pytest.fixture
 def table_info(schema_models):
-    return pipeline_local.get_table_info(*schema_models)
+    return table_metadata.sorted_table_info(*schema_models)
 
 
 @pytest.mark.db
 @pytest.mark.bigdata
-@pytest.mark.slow(reason="XX minutes")
-@pytest.mark.filterwarnings(
-    "ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk"
-)
+@pytest.mark.slow(reason="20 seconds")
 def test_single_round_combinatorial(
     models, table_info, tmp_path, testdata_big, testqueue
 ):
 
-    psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
+    psf_dirname = str(TESTDATA / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
             preprocess_params_name="preprocess",
@@ -162,7 +161,7 @@ def test_single_round_combinatorial(
 
 @pytest.mark.db
 @pytest.mark.bigdata
-@pytest.mark.slow(reason="1 minute")
+@pytest.mark.slow(reason="45 seconds")
 @pytest.mark.filterwarnings(
     "ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature"
 )
@@ -272,15 +271,12 @@ def test_bOt16smv2(
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason="4 minutes")
-@pytest.mark.filterwarnings(
-    "ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk"
-)
 def test_20201028ofc200retro4v2(
     models, table_info, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
     setup_common_spec(models, dna_rnd=7)
 
-    psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
+    psf_dirname = str(TESTDATA / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
             preprocess_params_name="preprocess",
@@ -458,7 +454,7 @@ def setup_pipeline(
     # Insert fake metadata and data for everything up to stitch.
     shape_zyx = setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big)
 
-    pipeline_local.run(models, table_info)
+    execute.local(models, table_info)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds

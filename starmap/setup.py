@@ -22,7 +22,7 @@ setuptools.setup(
         "Operating System :: OS Independent",
     ],
     python_requires=">=3.7",
-    scripts=["starmap/starmap_runner.py"],
+    scripts=["starmap/pipeline/pipeline_runner.py"],
     install_requires=[
         # Direct dependencies
         # Cellpose is a custom version which includes the model data as part of the package.

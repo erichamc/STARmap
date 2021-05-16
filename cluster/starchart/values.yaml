@@ -412,7 +412,7 @@ runner:
     pullPolicy: Always
     tag: null
 
-  command: ["starmap_runner.py"]
+  command: ["pipeline_runner.py"]
 
   affinity:
     nodeAffinity:
