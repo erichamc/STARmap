@@ -8,9 +8,10 @@ import datajoint as dj
 import numpy as np
 import xarray as xr
 
-from starmap import io, selection, storage, utils
+from starmap import io, storage, utils
 from starmap.constants import OUTPUT_DIRS, PROCESSED, VIZ
 from starmap.storage import raw_data
+from . import pipeline_utils
 
 dj.config["enable_python_native_blobs"] = True
 logger = logging.getLogger(__name__)
@@ -222,8 +223,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                     }
 
             def make(self, key):
-                from starmap.pipeline import pipeline_utils
-
                 pipeline_utils.add_acquisition(Pipeline, key)
 
         @schema
@@ -250,8 +249,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap.pipeline import pipeline_utils
-
                 pipeline_utils.update_metadata_key(Pipeline, key)
                 self.insert1(key)
 
@@ -576,8 +573,6 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["stitch_round_viz_begin_ts"] = datetime.utcnow()
-                from starmap.pipeline import pipeline_utils
-
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
                 )
@@ -630,8 +625,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap.pipeline import pipeline_utils
-
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
                 )
@@ -686,7 +679,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     return
 
                 def sel(d):
-                    d = selection.sel_coord(d, "encoding", stain_base)
+                    d = pipeline_utils.sel_coord(d, "encoding", stain_base)
                     return d.squeeze(["round", "channel"])
 
                 stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
@@ -806,7 +799,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     upsample_factor = params["register_comb_upsample_factor"]
 
                     data = storage.read_rounds(paths)
-                    data = selection.sel_coord(data, "encoding", "combinatorial")
+                    data = pipeline_utils.sel_coord(data, "encoding", "combinatorial")
 
                     from starmap import registration
 
@@ -993,8 +986,6 @@ def get_schema_and_models_from_args(prefix, dirs):
             """
 
             def make(self, key):
-                from starmap.pipeline import pipeline_utils
-
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterFullRoundConvert,
                     "register_full_round_convert_viz",
@@ -1030,8 +1021,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                         key,
                     )
                     return
-
-                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterFullRoundConvert,
@@ -1141,7 +1130,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 else:
                     path_reg = reg_round["register_full_round_path"]
                     data_reg = storage.read_array(path_reg)
-                    data_reg = selection.sel_coord(
+                    data_reg = pipeline_utils.sel_coord(
                         data_reg, "encoding", "combinatorial"
                     )
                     from starmap import normalization
@@ -1251,8 +1240,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                         key,
                     )
                     return
-
-                from starmap.pipeline import pipeline_utils
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.NormalizeRoundConvert, "normalize_round_convert_viz"
@@ -1395,7 +1382,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 path_reg = query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
-                data_reg = selection.sel_coord(data_reg, "encoding", stain_base)
+                data_reg = pipeline_utils.sel_coord(data_reg, "encoding", stain_base)
 
                 from starmap import segmentation
 
@@ -1503,7 +1490,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 cell_path = cell_query.fetch1("register_full_round_path")
                 cell_data_rnd = storage.read_array(cell_path)
-                cell_data = selection.sel_coord(
+                cell_data = pipeline_utils.sel_coord(
                     cell_data_rnd, "encoding", cell_stain_base
                 )
 
@@ -1514,7 +1501,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 nucleus_path = nucleus_query.fetch1("register_full_round_path")
                 nucleus_data_rnd = storage.read_array(nucleus_path)
-                nucleus_data = selection.sel_coord(
+                nucleus_data = pipeline_utils.sel_coord(
                     nucleus_data_rnd, "encoding", nucleus_stain_base
                 )
 
@@ -1655,8 +1642,6 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
 
             def make(self, key):
-                from starmap.pipeline import pipeline_utils
-
                 key["segment_viz_payload"] = pipeline_utils.segment_viz(Pipeline, key)
                 key["segment_viz_z_payload"] = pipeline_utils.segment_viz(
                     Pipeline, key, z_max=True

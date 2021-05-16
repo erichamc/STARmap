@@ -38,6 +38,16 @@ def add_acquisition(models, key):
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 
+def sel_coord(data, coord, value):
+    """Select by single coord value from a xr.DataArray.  Dimensions of size 1 are not squeezed.
+
+    This does not (yet) support non-full-rank subset selection on a multi-dimensional coordinate.
+    """
+    coord_where = data[coord].where(data[coord] == value, drop=True)
+    indexer = {d: coord_where[d] for d in data[coord].dims}
+    return data.sel(indexer)
+
+
 def update_metadata_key(models, key):
     path = (models.Acquisition & key).fetch1("acquisition_path")
     prefix = (models.AcquisitionRoundPrefix & key).fetch1("acquisition_round_prefix")

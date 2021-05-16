@@ -8,9 +8,9 @@ from starmap import (
     featurization,
     registration,
     segmentation,
-    selection,
     storage,
 )
+from starmap.pipeline import pipeline_utils
 
 
 @pytest.mark.slow  # about 150 seconds
@@ -20,7 +20,9 @@ def test_e2e(testdata_big):
     data_stitch = storage.read_array(str(testdata_big / "20201028ofc200retro4v2.stamp"))
 
     data_base = data_stitch.sel(round=0)
-    data_base = selection.sel_coord(data_base, "encoding", "DAPI").squeeze("channel")
+    data_base = pipeline_utils.sel_coord(data_base, "encoding", "DAPI").squeeze(
+        "channel"
+    )
 
     comb_channels = [0, 1, 2, 4]
     data_comb = data_stitch.sel(round=range(6), channel=comb_channels)
@@ -32,7 +34,7 @@ def test_e2e(testdata_big):
     shifts_comb_base = None
     for rnd in range(data_stitch.shape[0]):
         data_stitch_rnd = data_stitch.sel(round=rnd)
-        data_rnd_base = selection.sel_coord(
+        data_rnd_base = pipeline_utils.sel_coord(
             data_stitch_rnd, "encoding", "DAPI"
         ).squeeze("channel")
         shifts_rnd = registration.calculate_shifts(data_base, data_rnd_base)
@@ -67,11 +69,11 @@ def test_e2e(testdata_big):
     cellprob_threshold = 0
 
     data_nuc = data_reg.sel(round=[7])
-    data_nuc = selection.sel_coord(data_nuc, "encoding", "DAPI")
+    data_nuc = pipeline_utils.sel_coord(data_nuc, "encoding", "DAPI")
 
     # TODO: Use data with RNA stain for cell segmentation
     data_cell = data_reg.sel(round=[7])
-    data_cell = selection.sel_coord(data_nuc, "encoding", "DAPI")
+    data_cell = pipeline_utils.sel_coord(data_nuc, "encoding", "DAPI")
 
     data_nuc_seg = segmentation.segment_nucleus_arr(
         data_nuc, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment
