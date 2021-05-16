@@ -16,16 +16,26 @@ from starmap.pipeline_test_utils import assert_viz_shapes, assert_viz_stats
 TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
 
-@pytest.fixture(name="models")
-def fixture_models(tmp_path, monkeypatch):
+@pytest.fixture
+def schema_models(tmp_path, monkeypatch):
     monkeypatch.setenv("STARMAP_PROCESSED_DATA_PATH", str(tmp_path / "processed"))
     monkeypatch.setenv("STARMAP_VIZ_DATA_PATH", str(tmp_path / "viz"))
     monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
     from starmap import pipeline
 
     schema, models = pipeline.get_schema_and_models()
-    yield models
+    yield schema, models
     schema.drop(force=True)
+
+
+@pytest.fixture
+def models(schema_models):
+    return schema_models[1]
+
+
+@pytest.fixture
+def table_info(schema_models):
+    return pipeline_local.get_table_info(*schema_models)
 
 
 @pytest.mark.db
@@ -34,7 +44,9 @@ def fixture_models(tmp_path, monkeypatch):
 @pytest.mark.filterwarnings(
     "ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk"
 )
-def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
+def test_single_round_combinatorial(
+    models, table_info, tmp_path, testdata_big, testqueue
+):
 
     psf_dirname = str(TESTDATA / "psf" / "config4.ijm")
     models.PreprocessParams.insert1(
@@ -116,6 +128,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
         num_comb_channels,
     ) = setup_pipeline(
         models,
+        table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -154,7 +167,7 @@ def test_single_round_combinatorial(models, tmp_path, testdata_big, testqueue):
     "ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature"
 )
 def test_bOt16smv2(
-    models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
+    models, table_info, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
 
     setup_common_spec(models, dna_rnd=2)
@@ -214,6 +227,7 @@ def test_bOt16smv2(
         num_comb_channels,
     ) = setup_pipeline(
         models,
+        table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -262,7 +276,7 @@ def test_bOt16smv2(
     "ignore:chunk size balancing not possible with given chunks:UserWarning:dask.array.rechunk"
 )
 def test_20201028ofc200retro4v2(
-    models, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
+    models, table_info, tmp_path, testdata_big, testqueue, random, mxrandom, darandom
 ):
     setup_common_spec(models, dna_rnd=7)
 
@@ -324,6 +338,7 @@ def test_20201028ofc200retro4v2(
         num_comb_channels,
     ) = setup_pipeline(
         models,
+        table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -421,7 +436,14 @@ def setup_common_spec(models, dna_rnd):
 
 
 def setup_pipeline(
-    models, tmp_path, testdata_big, spec_pipeline, acq_name, json_file, subdir
+    models,
+    table_info,
+    tmp_path,
+    testdata_big,
+    spec_pipeline,
+    acq_name,
+    json_file,
+    subdir,
 ):
     # Setup the parameters for the pipeline
     spec_acq = setup_fake_acq(models, tmp_path, acq_name, json_file)
@@ -436,7 +458,7 @@ def setup_pipeline(
     # Insert fake metadata and data for everything up to stitch.
     shape_zyx = setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big)
 
-    pipeline_local.run(models)
+    pipeline_local.run(models, table_info)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds
