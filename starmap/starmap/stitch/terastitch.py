@@ -11,8 +11,8 @@ import dask
 import dask.array as da
 import numpy as np
 
-from starmap import command, io, io_lib, storage, terastitcher_xml
-from starmap.storage import raw_data
+from starmap import command, io, io_lib, storage
+from starmap.storage import raw_data, terastitcher_xml
 
 logger = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ class TerastitchError(Exception):
     """An error occurred during stitching with terastitcher."""
 
 
-def stitch_round(
+def terastitch_round(
     tiff_directory,
     resolution,
     dtype,

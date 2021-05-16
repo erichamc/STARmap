@@ -1,6 +1,7 @@
 import dask
 
-from starmap import io, io_lib, storage, terastitcher_xml
+from starmap import io, io_lib, storage
+from starmap.storage import terastitcher_xml
 from . import preprocess, rescaling
 
 

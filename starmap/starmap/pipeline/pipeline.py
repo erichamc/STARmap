@@ -447,10 +447,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
             def make(self, key):
                 key["stitch_round_begin_ts"] = datetime.utcnow()
-                from starmap import stitch_lib
-
                 rnd = key["acquisition_round"]
-
                 tiff_path = (Pipeline.PreprocessRound & key).fetch1(
                     "preprocess_round_path"
                 )
@@ -513,7 +510,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                     full_prefix = io.join(acq_path, round_prefix)
                     layout = raw_data.extract_layout(full_prefix)
 
-                tasks = stitch_lib.stitch_round(
+                from starmap import stitch
+
+                tasks = stitch.stitch_round(
                     tiff_path,
                     resolution,
                     shape,

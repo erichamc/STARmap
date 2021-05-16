@@ -29,6 +29,10 @@ ENV PATH /usr/local/bin:$PATH
 # While volumeconverter is not directly needed, the build
 # will not work without specifying it.
 WORKDIR /terastitcher
+# Only supports through gcc 8.  Extra cmake args to use when building on
+# newer systems with later versions of gcc:
+#   -DCMAKE_C_COMPILER=/usr/bin/gcc-8
+#   -DCMAKE_CXX_COMPILER=/usr/bin/g++-8
 RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
     && cd TeraStitcher \
     && git checkout 2afbd77a7a194331ad198003237af4bd61502fd6 \

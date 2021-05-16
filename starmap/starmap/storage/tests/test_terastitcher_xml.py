@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from starmap import terastitcher_xml
+from starmap.storage import terastitcher_xml
 
 TEST_DATA_DIR = Path(__file__).resolve().parent / "testdata"
 

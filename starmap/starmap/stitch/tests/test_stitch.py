@@ -6,13 +6,13 @@ import numpy as np
 import pytest
 import tifffile
 
-from starmap import io, stitch_lib, storage
+from starmap import io, stitch, storage
 
 DEBUG = False
 STAINS = {"encoding": ["stain%i" % s for s in range(2)]}
 LAYOUT = [[[0, 7], [1, 6]]]
 TESTDIR = pathlib.Path(__file__).parent.absolute()
-TESTDATA = TESTDIR / "testdata" / "stitch_lib_test"
+TESTDATA = TESTDIR / "testdata"
 RESOLUTION = (1964, 301, 301)
 SHAPE = (5, 48, 48)
 NUM_CHANNELS = 2
@@ -23,7 +23,7 @@ FOV_LEN = 2
 @pytest.mark.smoke
 def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    task = stitch_lib.stitch_round(
+    task = stitch.stitch_round(
         str(TESTDATA / "input"),
         RESOLUTION,
         SHAPE,
@@ -49,7 +49,7 @@ def test_adjacent(tmp_path):
 @pytest.mark.smoke
 def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
-    task = stitch_lib.stitch_round(
+    task = stitch.stitch_round(
         str(TESTDATA / "input"),
         RESOLUTION,
         SHAPE,
@@ -94,7 +94,7 @@ def test_terastitch(
     solutions_path = str(tmp_path / "solutions")
     shape = (55, 2048, 2048)
 
-    result = stitch_lib.stitch_round(
+    result = stitch.stitch_round(
         str(testdata_big / "stitch_lib_test"),
         RESOLUTION,
         shape,
@@ -127,6 +127,7 @@ def test_terastitch(
         "CH_1.xml",
         "CH_1_import.xml",
         "xml_import.xml",
+        "teraconverter.txt",
     }
     assert set(xml_files) == expected_xml_files
 

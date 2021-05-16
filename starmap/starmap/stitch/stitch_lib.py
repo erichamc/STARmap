@@ -1,7 +1,8 @@
 """Stitching library."""
 
-from starmap import storage, terastitch
+from starmap import storage
 from starmap.storage import raw_data
+from . import terastitch
 
 
 def stitch_round(
@@ -46,7 +47,7 @@ def stitch_round(
         stitch_channel = kwargs["stitch_channel"]
         if isinstance(stitch_channel, dict):
             kwargs["stitch_channel"] = stitch_channel[str(rnd)]
-        return terastitch.stitch_round(
+        return terastitch.terastitch_round(
             tiff_path, resolution, dtype, rnd, coords, processed_path, chunks, **kwargs
         )
     raise ValueError("Unknown stitch algorithm: %s" % algorithm)
