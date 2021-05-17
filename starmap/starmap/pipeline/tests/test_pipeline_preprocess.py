@@ -61,7 +61,7 @@ def test_qa(models, testdata_big):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow
-def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
+def test_pipeline_stitch_nodeconv(models, testdata_big):
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = testdata_big / "models_test" / acq_name / (prefix + ".done")
@@ -136,7 +136,6 @@ def test_pipeline_stitch_nodeconv(models, testdata_big, testqueue):
 
     models.StitchRoundConvert().populate()
     assert len(models.StitchRoundConvert & params) == 1
-    testqueue.check_and_purge(2)
 
     models.StitchConvertDone().populate()
     assert len(models.StitchConvertDone & params) == 1

@@ -1,3 +1,5 @@
+import shutil
+
 import cloudvolume
 import dask
 import dask.array as da
@@ -8,7 +10,7 @@ import xarray as xr
 from starmap import io, storage
 
 
-@pytest.mark.smoke
+@pytest.mark.skipif(not shutil.which("igneous"), reason="requires igneous install")
 @pytest.mark.parametrize(
     "shape, expected_mips",
     [((1, 3, 16, 128, 128), (0,)), ((1, 3, 32, 256, 256), (0, 1))],

@@ -1,4 +1,6 @@
 """Common methods for pipeline tests."""
+import shutil
+
 import cloudvolume
 import numpy as np
 from starmap import io, io_lib, storage
@@ -10,9 +12,10 @@ def assert_shape(path, shape):
 
 
 def assert_shape_cv(path, shape):
-    cloudpath = "file://" + io.join(path, "viz")
-    data = cloudvolume.CloudVolume(cloudpath, progress=False)
-    assert data.shape == shape, path  # pylint: disable=no-member
+    if shutil.which("igneous"):
+        cloudpath = "file://" + io.join(path, "viz")
+        data = cloudvolume.CloudVolume(cloudpath, progress=False)
+        assert data.shape == shape, path  # pylint: disable=no-member
 
 
 def assert_shape_tiff(path, shape):

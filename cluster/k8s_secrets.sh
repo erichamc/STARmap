@@ -47,7 +47,6 @@ STARMAP_VIZ_DATA_PATH="gs://starmap-viewer/data"
 STARMAP_VIEWER="http://viewer.starmap.dlab.science"
 STARMAP_NGAUTH_SERVER="https://starmap-251322.appspot.com"
 
-SQS_QUEUE="starmap-igneous"
 SQS_REGION_NAME="us-west-1"
 SQS_URL="https://sqs.us-west-1.amazonaws.com/533153483787/starmap-igneous"
 
@@ -80,7 +79,6 @@ kubectl create secret --namespace=starmap generic db-secrets \
 kubectl create secret --namespace=starmap generic aws-secrets \
     --from-literal="AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}" \
     --from-literal="AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}" \
-    --from-literal="SQS_QUEUE=${SQS_QUEUE}" \
     --from-literal="SQS_REGION_NAME=${SQS_REGION_NAME}" \
     --from-literal="SQS_URL=${SQS_URL}"
 

@@ -68,11 +68,11 @@ x-aws-secrets: &aws-secrets
       secretKeyRef:
         name: aws-secrets
         key: AWS_SECRET_ACCESS_KEY
-  SQS_QUEUE:
+  SQS_URL:
     valueFrom:
       secretKeyRef:
         name: aws-secrets
-        key: SQS_QUEUE
+        key: SQS_URL
   SQS_REGION_NAME:
     valueFrom:
       secretKeyRef:
@@ -276,11 +276,11 @@ daskhub:
                           "name": "DASK_TEMPORARY_DIRECTORY",
                           "value": "/workdir"
                       }, {
-                          "name": "SQS_QUEUE",
+                          "name": "SQS_URL",
                           "valueFrom": {
                               "secretKeyRef": {
                                   "name": "aws-secrets",
-                                  "key": "SQS_QUEUE"
+                                  "key": "SQS_URL"
                               }
                           }
                       }, {

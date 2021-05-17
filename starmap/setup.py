@@ -36,8 +36,6 @@ setuptools.setup(
         "datajoint>=0.12",
         "distributed==2021.5.0",
         "h5py>=2.10",
-        # igneous is not released.  When updating, verify igenous cluster is also updated.
-        "igneous @ git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef",
         "lmfit>=1.0.0",
         "mpi4py==3.0.3",
         "neuroglancer>=2.21",
@@ -47,7 +45,6 @@ setuptools.setup(
         "pymysql>=0.9",
         "scikit-image>=0.17",
         "scipy>=1.4",
-        "task-queue>=2.1.0",
         "tifffile>=2020.2.16",
         "trackpy>=0.4",
         "xarray>=0.15",
@@ -60,12 +57,5 @@ setuptools.setup(
         "gcsfs>=0.8",
         "numba>=0.48",
         "tables>=3.6",
-        # Dependencies of git repos that are not setup to correctly get their deps.
-        # These are the packages not already pulled in by other dependencies.
-        # igneous
-        "google-cloud-logging",
-        "kimimaro==2.0.3",  # igneous NEEDS numpy in your env first!  BAD!!!!
-        "tinybrain",
-        "zmesh>=0.3.0",
     ],
 )

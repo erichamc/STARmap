@@ -1,16 +1,16 @@
 """Methods to write cloud-volume datasets with optional downsampled pyramids."""
 import logging
 import os
+import shutil
+import tempfile
 
 import cloudvolume
 import cloudvolume.dask
 import dask
 import dask.array as da
 import numpy as np
-from cloudvolume.lib import Vec
-from igneous import task_creation
 
-from starmap import aws_queue, io
+from starmap import command, io
 
 logger = logging.getLogger(__name__)
 
@@ -54,14 +54,20 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
     task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
     tasks.append(task_write)
 
-    if "SQS_QUEUE" in os.environ:
-        downsample_fn = downsample_cloud_volume
+    if not shutil.which("igneous"):
+        logging.info("No igneous installation found; skipping cloudvolume downsampling")
     else:
-        downsample_fn = downsample_cloud_volume_locally
-    task_downsample = dask.delayed(downsample_fn)(
-        path_cv, path_cv_downsample, dep_task=task_write
-    )
-    tasks.append(task_downsample)
+        logging.info("Igneous installation found; performing cloudvolume downsampling")
+        queue = os.environ.get("SQS_URL")
+        if queue:
+            task_downsample = dask.delayed(igneous_xfer)(
+                path_cv, path_cv_downsample, queue, dep_task=task_write
+            )
+        else:
+            task_downsample = dask.delayed(igneous_local)(
+                path_cv, path_cv_downsample, dep_task=task_write
+            )
+        tasks.append(task_downsample)
     return tasks
 
 
@@ -95,33 +101,37 @@ def _write_cloud_volume_round(arr, path, layer_type, compress=None):
     )
 
 
-def downsample_cloud_volume(src, dst, **kwargs):
-    """Submit tasks to AWS SQS queue to start downsampling jobs.
+def igneous_xfer(src, dst, queue, **kwargs):
+    """Submit tasks for transfer/downsampling jobs.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the data in the cloudvolume.ls
     """
-    tqueue = aws_queue.create()
-    tq_tasks = create_igneous_tasks(src, dst)
-    tqueue.insert(tq_tasks)
-
-
-def downsample_cloud_volume_locally(src, dst, **kwargs):
-    """Run cloud-volume downsampling."""
-    tasks = create_igneous_tasks(src, dst, compress=False)
-    for task in tasks:
-        task.execute()
-
-
-def create_igneous_tasks(src, dst, compress=True):
-    # log2(2048/128)=4 xy downsamples
-    return task_creation.create_transfer_tasks(
-        src,
-        dst,
-        chunk_size=(128, 128, 16),
-        shape=Vec(2048, 2048, 64),
-        compress=compress,
+    command.execute(
+        [
+            "igneous",
+            "xfer",
+            src,
+            dst,
+            "--queue",
+            queue,
+            "--chunk-size",
+            "64,64,64",
+            "--shape",
+            "2048,2048,64",
+        ]
     )
+
+
+def igneous_local(src, dst, **kwargs):
+    """Run cloud-volume downsampling using local filequeue.
+
+    `kwargs` is not used.   It is there to allow code to force this to be a dependency
+    of a dask task which is storing the data in the cloudvolume.ls
+    """
+    with tempfile.TemporaryDirectory(dir="/workdir") as queue:
+        igneous_xfer(src, dst, queue)
+        command.execute(["igneous", "execute", "--min-sec", "0.1", queue])
 
 
 def to_cloudvolume(

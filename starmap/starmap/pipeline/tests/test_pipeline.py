@@ -41,9 +41,7 @@ def sorted_table_info(schema_models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason="20 seconds")
-def test_single_round_combinatorial(
-    models, sorted_table_info, tmp_path, testdata_big, testqueue
-):
+def test_single_round_combinatorial(models, sorted_table_info, tmp_path, testdata_big):
 
     psf_dirname = str(TESTDATA / "config4.ijm")
     models.PreprocessParams.insert1(
@@ -168,7 +166,6 @@ def test_bOt16smv2(
     sorted_table_info,
     tmp_path,
     testdata_big,
-    testqueue,
     random,
     mxrandom,
     darandom,
@@ -281,7 +278,6 @@ def test_20201028ofc200retro4v2(
     sorted_table_info,
     tmp_path,
     testdata_big,
-    testqueue,
     random,
     mxrandom,
     darandom,
@@ -595,21 +591,18 @@ def check_combinatorial(
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):
     nuc_seg = api.nucleus_segmentation_data()
     assert nuc_seg.shape == (1, 1) + shape_zyx
-    # testqueue.check_and_purge(1)
     assert_viz_shapes(
         models.NucleusSegmentConvert & proc, "nucleus_segment_convert", 1, shape_zyx
     )
 
     cell_seg = api.cell_segmentation_data(expanded=False)
     assert cell_seg.shape == (1, 1) + shape_zyx
-    # testqueue.check_and_purge(1)
     assert_viz_shapes(
         models.CellSegmentConvert & proc, "cell_segment_convert", 1, shape_zyx
     )
 
     cell_seg = api.cell_segmentation_data(expanded=True)
     assert cell_seg.shape == (1, 1) + shape_zyx
-    # testqueue.check_and_purge(1)
     assert_viz_shapes(
         models.CellExpandConvert & proc, "cell_expand_convert", 1, shape_zyx
     )

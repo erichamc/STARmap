@@ -55,9 +55,9 @@ WORKDIR ${HOMEDIR}
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
 # we take advantage of docker's caching of build steps, and install the dependencies early.
 
-######################################################################################
-# Using multi-stage build for python wheels that needs 2 gigabytes of deps to build. #
-######################################################################################
+###############################################################################
+# Using multi-stage build for python wheels needs gigabytes of deps to build. #
+###############################################################################
 
 FROM base AS wheel_builder
 
@@ -77,12 +77,10 @@ RUN mkdir ${HOMEDIR}/wheels
 WORKDIR ${HOMEDIR}/wheels
 
 # crcmod needs to be compiled for gsutil chunked upload/download.
-# kimimaro needed by igneous
 # mpi4py needed to run terastitcher in parallel mode
 # psutil pinned by cloud-volume
 RUN pip wheel \
     crcmod==1.7 \
-    kimimaro==2.0.3 \
     mpi4py==3.0.3 \
     psutil==5.4.3
 
@@ -99,9 +97,12 @@ USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
 
+# Install igneous in order to use its command-line interface.
+RUN pip install -e \
+    git+https://github.com/deisseroth-lab/igneous.git@674f7819eeb416d6d26008882424e68d28559e12#egg=igneous
+
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
-    kimimaro==2.0.3 \
     mpi4py==3.0.3 \
     psutil==5.4.3 \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \

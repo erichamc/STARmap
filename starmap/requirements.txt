@@ -27,7 +27,6 @@ cloud-files==1.27.2; python_version ~= '3.6'
 cloud-volume==3.12.1; python_version ~= '3.6'
 cloudpickle==1.6.0; python_version >= '3.5'
 compressed-segmentation==2.0.1
-connected-components-3d==3.2.0; python_version ~= '3.6'
 crc32c==2.2
 cryptography==3.3.2
 cupy-cuda101==8.2.0; python_version >= '3.5'
@@ -38,15 +37,12 @@ dask[complete]==2021.5.0; python_version >= '3.7'
 datajoint==0.13.2; python_version ~= '3.6'
 decorator==4.4.2
 deflate==0.3.0
-dijkstra3d==1.9.1; python_version ~= '3.6'
 dill==0.3.3; python_version >= '2.6' and python_version != '3.0'
 distributed==2021.5.0
 dracopy==0.0.19
-edt==2.1.0; python_version ~= '3.6'
 fasteners==0.16
 fastremap==1.12.1; python_version ~= '3.6'
 fastrlock==0.6
-fill-voids==2.0.1
 flask==2.0.0; python_version >= '3.6'
 fpzip==1.1.4
 fsspec==2021.5.0; python_version >= '3.6'
@@ -55,20 +51,17 @@ gcsfs==2021.5.0; python_version >= '3.6'
 gevent==21.1.2; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
 git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555#egg=cellpose
 git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c#egg=cupyimg
-git+https://github.com/seung-lab/igneous.git@e2e1db31f60331420f72c958cedb7932a84fe6ef#egg=igneous
-google-api-core[grpc]==1.26.3; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
+google-api-core==1.26.3; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
 google-apitools==0.5.32; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
 google-auth-oauthlib==0.4.4; python_version >= '3.6'
 google-auth==1.30.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
 google-cloud-core==1.6.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
-google-cloud-logging==2.4.0; python_version >= '3.6'
 google-cloud-storage==1.38.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
 google-crc32c==1.1.2; python_version >= '3.5'
 google-resumable-media==1.2.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
 googleapis-common-protos==1.53.0; python_version >= '3.6'
 graphviz==0.8.4; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'
 greenlet==1.1.0; platform_python_implementation == 'CPython'
-grpcio==1.37.1
 h5py==3.2.1; python_version >= '3.7'
 heapdict==1.0.1
 httplib2==0.19.1
@@ -85,7 +78,6 @@ jinja2==3.0.0; python_version >= '3.6'
 jmespath==0.10.0; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
 json5==0.9.5
 jsonschema==3.2.0
-kimimaro==2.0.3; python_version ~= '3.6'
 kiwisolver==1.3.1; python_version >= '3.6'
 llvmlite==0.36.0; python_version < '3.10' and python_version >= '3.6'
 lmfit==1.0.2; python_version >= '3.6'
@@ -117,7 +109,6 @@ pandas==1.2.4
 parso==0.8.2; python_version >= '3.6'
 partd==1.2.0; python_version >= '3.5'
 pathos==0.2.7
-pbr==5.6.0; python_version >= '2.6'
 pexpect==4.8.0; sys_platform != 'win32'
 pickleshare==0.7.5
 pillow==8.2.0; python_version >= '3.6'
@@ -126,7 +117,6 @@ posix-ipc==1.0.5; sys_platform != 'win32'
 pox==0.2.9
 ppft==1.6.6.3
 prompt-toolkit==3.0.18; python_full_version >= '3.6.1'
-proto-plus==1.18.1; python_version >= '3.6'
 protobuf==3.17.0
 psutil==5.4.3; sys_platform != 'win32'
 ptyprocess==0.7.0
@@ -157,13 +147,11 @@ scipy==1.6.3; python_version < '3.10' and python_version >= '3.7'
 simplejpeg==1.6.0
 six==1.16.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'
 sockjs-tornado==1.0.7
-sortedcontainers==2.3.0
+sortedcontainers==2.4.0
 tables==3.6.1; python_version >= '3.5'
-task-queue==2.9.0
 tblib==1.7.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
 tenacity==7.0.0
 tifffile==2021.4.8; python_version >= '3.7'
-tinybrain==1.2.1; python_version ~= '3.6'
 toml==0.10.2; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
 toolz==0.11.1; python_version >= '3.5'
 tornado==6.1; python_version >= '3.8'
@@ -179,7 +167,6 @@ xarray==0.18.0; python_version >= '3.7'
 yarl==1.6.3; python_version >= '3.6'
 zarr==2.8.1; python_version >= '3.6' and python_version < '4'
 zict==2.0.0
-zmesh==0.5.0; python_version ~= '3.6'
 zope.event==4.5.0
 zope.interface==5.4.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
 zstandard==0.15.2; python_version >= '3.5'
