@@ -1,13 +1,84 @@
 """Methods for executing the pipeline."""
-import dask
+import logging
+
+logger = logging.getLogger(__name__)
 
 
-def local(models, table_info):
+def populate_locally(models, sorted_table_info):
     """Run the pipeline locally."""
-    for class_name, info in table_info.items():
-        table = models.__dict__[class_name]
-        if info.get("gpu"):  # Run GPU stages in single thread.
-            with dask.config.set(scheduler="synchronous"):
-                table().populate()
-        else:
-            table().populate()
+    # Setup "local" cluster to run all tables.
+    local_cluster = {
+        "cluster_name": "local",
+        "worker_cores": 0,
+        "reserved_cores": 0,
+        "worker_memory": 0,
+        "num_gpus": 0,
+        "affinity_label": None,
+        "min_workers": 0,
+        "max_workers": 1,
+        "run": 1,
+    }
+    models.DaskCluster.insert1(local_cluster)
+
+    joins = [{"cluster_name": "local", "table_name": t} for t in sorted_table_info]
+    models.DaskClusterTableJoin.insert(joins)
+    populate(models, sorted_table_info, "local")
+
+
+def populate(
+    models, sorted_table_info, cluster_name, reserve_jobs=False, max_calls=None
+):
+    """Populate pipeline tables assigned to one dask cluster, in the provided order."""
+    if cluster_name != "local":
+        from starmap import dask_cluster_mgr
+
+        mgr = dask_cluster_mgr.ClusterManager(models=models)
+        dask_cluster = mgr.get_cluster(cluster_name)
+        logger.info("Setting dask client")
+        dask_cluster.get_client()  # Makes cluster the default for dask work.
+
+    query = models.DaskClusterTableJoin & {"cluster_name": cluster_name}
+    table_join = query.fetch("table_name", "stitch_algorithm")
+    table_join = dict(zip(*table_join))
+
+    for table_name, info in sorted_table_info.items():
+        # Only work on tables assigned to this cluster_name in the join table.
+        if table_name not in table_join:
+            continue
+
+        # If cluster has been disabled, break out to main loop.
+        run = (models.DaskCluster & {"cluster_name": cluster_name}).fetch1("run")
+        if not run:
+            break
+
+        needs_gpu = info.get("gpu")
+        stitch_algorithm = table_join[table_name]
+
+        table = getattr(models, table_name)
+        try:
+            logger.info("populating %s", table_name)
+            restrictions = []
+            if stitch_algorithm:
+                restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
+                restrictions.append(restrict_query.fetch("KEY"))
+                logger.info("restriction:\n%s", restrictions)
+
+            if cluster_name == "local" and needs_gpu:
+                logger.info("Running local cluster with gpu in single-threaded mode")
+                import dask
+
+                with dask.config.set(scheduler="synchronous"):
+                    errors = table.populate(
+                        *restrictions, reserve_jobs=reserve_jobs, max_calls=max_calls
+                    )
+            else:
+                errors = table.populate(
+                    *restrictions, reserve_jobs=reserve_jobs, max_calls=max_calls
+                )
+        except Exception as exc:
+            logger.error("Exception in populate for %s:\n%s", table_name, exc)
+        else:  # No exception thrown
+            if errors:
+                logger.error("Errors in populate for %s:\n%s", table_name, errors)
+            else:
+                logger.info("Successful populate for %s", table_name)

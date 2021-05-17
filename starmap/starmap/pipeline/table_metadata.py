@@ -63,7 +63,7 @@ def sorted_table_info(schema, models):
         missing_from_schema = expected_set - existing_set
         missing_from_list = existing_set - expected_set
         raise TableInfoError(
-            "table_info is out of sync.\nMissing from schema:%s\nMissing from list:%s."
+            "table_info is out of sync.\n  Missing from schema: %s\n  Missing from list: %s"
             % (missing_from_schema, missing_from_list)
         )
 
