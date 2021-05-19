@@ -21,6 +21,7 @@ class ClusterState(enum.ENUM):
     OFF = 0
     ON = 1
     RESTART = 2
+    PAUSE = 3
 
 
 def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
@@ -63,6 +64,9 @@ class ClusterManager:
 
     def query(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
+
+    def get_desired_state(self, name):
+        return (self.query() & {"cluster_name": name}).fetch1("desired_state")
 
     def cluster_ids(self):
         return self.query().fetch(as_dict=True)

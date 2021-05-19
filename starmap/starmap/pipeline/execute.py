@@ -29,13 +29,13 @@ def populate(
     models, sorted_table_info, cluster_name, reserve_jobs=False, max_calls=None
 ):
     """Populate pipeline tables assigned to one dask cluster, in the provided order."""
+    mgr = None
     if cluster_name != "local":
         from starmap import dask_cluster_mgr
 
         mgr = dask_cluster_mgr.ClusterManager(models=models)
-        dask_cluster = mgr.get_cluster(cluster_name)
         logger.info("Setting dask client")
-        dask_cluster.get_client()  # Makes cluster the default for dask work.
+        mgr.get_client(cluster_name)
 
     query = models.DaskClusterTableJoin & {"cluster_name": cluster_name}
     table_join = query.fetch("table_name", "stitch_algorithm")
@@ -47,9 +47,10 @@ def populate(
             continue
 
         # If cluster has been disabled, break out to main loop.
-        run = (models.DaskCluster & {"cluster_name": cluster_name}).fetch1("run")
-        if not run:
-            break
+        if mgr:
+            state = mgr.get_desired_state(cluster_name)
+            if state != dask_cluster_mgr.ClusterState.RUN:
+                break
 
         needs_gpu = info.get("gpu")
         stitch_algorithm = table_join[table_name]
@@ -63,7 +64,7 @@ def populate(
                 restrictions.append(restrict_query.fetch("KEY"))
                 logger.info("restriction:\n%s", restrictions)
 
-            if cluster_name == "local" and needs_gpu:
+            if not mgr and needs_gpu:
                 logger.info("Running local cluster with gpu in single-threaded mode")
                 import dask
 
