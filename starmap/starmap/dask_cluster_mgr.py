@@ -1,4 +1,5 @@
 """Module to create an manage dask clusers."""
+import enum
 import hashlib
 import logging
 import os
@@ -16,21 +17,22 @@ class DaskClusterError(Exception):
     pass
 
 
-def cluster_wait(cluster, min_workers, wait_time_sec=600, iter_time_sec=10):
-    num_iters = wait_time_sec // iter_time_sec
-    current_workers = None
-    while num_iters > 0:
+class ClusterState(enum.ENUM):
+    OFF = 0
+    ON = 1
+    RESTART = 2
+
+
+def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
+    timeout = time.time() + wait_time_sec
+    while time.time() < timeout:
         current_workers = len(cluster.scheduler_info["workers"])
         if current_workers >= min_workers:
-            logger.info("Ready")
             break
-        time.sleep(iter_time_sec)
-        num_iters -= 1
-    logger.info(
-        "Cluster status at allotted wait time: %s of desired %s",
-        current_workers,
-        min_workers,
-    )
+        time.sleep(sleep_time_sec)
+    else:  # while loop terminates after wait_time_sec
+        msg = "Cluster not ready: %s of desired %s" % (current_workers, min_workers)
+        raise DaskClusterError(msg)
 
 
 class ClusterManager:
@@ -42,7 +44,7 @@ class ClusterManager:
 
         auth = None
         if as_worker:
-            logger.info("Attempting to start gateway using worker credentials")
+            logger.warning("Attempting to start gateway using worker credentials")
             worker_token = os.environ.get("WORKER_TOKEN")
             auth = dask_gateway.JupyterHubAuth(api_token=worker_token)
 
@@ -62,44 +64,32 @@ class ClusterManager:
     def query(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
 
-    def list_clusters(self):
-        return [
-            (c["cluster_name"], c["cluster_id"])
-            for c in self.query().fetch(as_dict=True)
-        ]
+    def cluster_ids(self):
+        return self.query().fetch(as_dict=True)
 
-    def get_client(self, name):
-        cluster = self.get_cluster(name)
+    def get_client(self, name, wait_time_sec=60, sleep_time_sec=10):
+        cluster = self.get_cluster(name, wait_time_sec, sleep_time_sec)
         return cluster.get_client()
 
-    def get_or_create_client(self, name):
-        cluster = self.get_or_create_cluster(name)
-        return cluster.get_client()
-
-    def get_cluster(self, name, force=False):
-        cluster_id = (self.query() & {"cluster_name": name}).fetch1("cluster_id")
-        try:
-            cluster = self.gateway.connect(cluster_id)
-            logger.info("Retreived cluster %s", cluster_id)
-        except (dask_gateway.GatewayClusterError, ValueError):
-            (self.query() & {"cluster_name": name}).delete_quick()
-            if force:
-                return self.create_cluster(name)
-            raise
-        return cluster
-
-    def get_or_create_cluster(self, name):
-        try:
-            cluster = self.get_cluster(name)
-        except dj.DataJointError:
-            cluster = self.create_cluster(name)
-        return cluster
+    def get_cluster(self, name, wait_time_sec=60, sleep_time_sec=10):
+        timeout = time.time() + wait_time_sec
+        first = True
+        while first or (time.time() < timeout):
+            first = False
+            try:
+                cluster_query = self.query() & {"cluster_name": name}
+                cluster_id = cluster_query.fetch1("cluster_id")
+                return self.gateway.connect(cluster_id)
+            except (dask_gateway.GatewayClusterError, ValueError):
+                time.sleep(sleep_time_sec)
+        else:  # while loop terminates after wait_time_sec
+            raise DaskClusterError(f"Timeout waiting for cluster {name}")
 
     def create_cluster(self, name=None, worker_options=None):
         if name is None and worker_options is None:
-            raise DaskClusterError("Need to specify one of `kind` or `worker_options`")
+            raise DaskClusterError("Need to specify one of `name` or `worker_options`")
         if name is not None and worker_options is not None:
-            raise DaskClusterError("Cannot specify both `kind` and `worker_options`")
+            raise DaskClusterError("Cannot specify both `name` and `worker_options`")
 
         if name:
             columns = [
@@ -123,6 +113,7 @@ class ClusterManager:
                     cluster_name=name,
                     cluster_id=cluster.name,
                     api_token_hash=self.api_token_hash,
+                    state=ClusterState.ON,
                 )
             )
         except (dj.DataJointError, KeyError):
@@ -154,7 +145,7 @@ class ClusterManager:
             num_workers = (self.cluster & {"cluster_name": name}).fetch1("max_workers")
             # Convert to int: dj returns numpy type by default, which is not serializable.
             num_workers = int(num_workers)
-        cluster = self.get_or_create_cluster(name)
+        cluster = self.get_cluster(name)
         cluster.scale(num_workers)
         logger.info("Successfully scaled cluster %s to %d", name, num_workers)
 
@@ -170,7 +161,7 @@ class ClusterManager:
                 min_workers = db_min
             if max_workers is None:
                 max_workers = db_max
-        cluster = self.get_or_create_cluster(name)
+        cluster = self.get_cluster(name)
         cluster.adapt(min_workers, max_workers)
         logger.info(
             "Successfully adapted cluster %s to (%d %d)", name, min_workers, max_workers
@@ -185,8 +176,11 @@ class ClusterManager:
             self.adapt_cluster(name, min_workers, max_workers)
 
     def shutdown_cluster(self, name):
-        cluster = self.get_cluster(name)
-        cluster.shutdown()
+        try:
+            cluster = self.get_cluster(name)
+            cluster.shutdown()
+        except DaskClusterError:
+            pass
         (self.query() & {"cluster_name": name}).delete_quick()
         logger.info("Successfully shutdown cluster: %s", name)
 
@@ -196,6 +190,7 @@ class ClusterManager:
 
     def check(self):
         db_ids = set(self.query().fetch("cluster_id"))
+        # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
         if db_ids != gw_ids:
             raise DaskClusterError(
@@ -205,6 +200,7 @@ class ClusterManager:
 
     def cull(self):
         db_clusters = self.query().fetch(as_dict=True)
+        # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
 
         for db_cluster in db_clusters:
@@ -221,3 +217,27 @@ class ClusterManager:
             if gw_id not in db_ids:
                 logger.info("Stopping gateway cluster: %s", gw_id)
                 self.gateway.stop_cluster(gw_id)
+
+    def manage_loop(self, wait_time_sec=10):
+        while True:
+            self.manage()
+            time.sleep(wait_time_sec)
+
+    def manage(self):
+        for cluster_info in self.cluster_ids():
+            cluster_name = cluster_info["cluster_name"]
+            desired_state = cluster_info["desired_state"]
+
+            if desired_state == ClusterState.OFF:
+                self.shutdown_cluster(cluster_name)
+            else:
+                try:
+                    cluster_id = cluster_info["cluster_id"]
+                    self.self.gateway.connect(cluster_id)
+                except DaskClusterError:  # Cluster is not running.
+                    self.cull()
+                    self.create_cluster(cluster_name)
+                else:  # No exception.  Cluster is running.
+                    if desired_state == ClusterState.RESTART:
+                        self.shutdown_cluster(cluster_name)
+                        self.create_cluster(cluster_name)
