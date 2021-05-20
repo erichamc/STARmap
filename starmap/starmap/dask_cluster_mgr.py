@@ -17,11 +17,10 @@ class DaskClusterError(Exception):
     pass
 
 
-class ClusterState(enum.ENUM):
-    OFF = 0
-    ON = 1
+class ClusterState(enum.IntEnum):
+    RUN = 0
+    PAUSE = 1
     RESTART = 2
-    PAUSE = 3
 
 
 def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
@@ -42,6 +41,7 @@ class ClusterManager:
             models = pipeline.get_models()
         self.cluster = models.DaskCluster
         self.cluster_id = models.DaskClusterId
+        self.cluster_state = models.DaskClusterState
 
         auth = None
         if as_worker:
@@ -62,14 +62,21 @@ class ClusterManager:
         # via inspection of the database table.
         self.api_token_hash = hash_object.hexdigest()
 
-    def query(self):
+    def query_id(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
 
-    def get_desired_state(self, name):
-        return (self.query() & {"cluster_name": name}).fetch1("desired_state")
+    def query_state(self):
+        return self.cluster_state & {"api_token_hash": self.api_token_hash}
 
-    def cluster_ids(self):
-        return self.query().fetch(as_dict=True)
+    def get_desired_state(self, name):
+        try:
+            return (self.query_state() & {"cluster_name": name}).fetch1("desired_state")
+        except dj.DataJointError:
+            return None
+
+    def cluster_info_list(self):
+        # + is outer join
+        return (self.query_id() + self.query_state()).fetch(as_dict=True)
 
     def get_client(self, name, wait_time_sec=60, sleep_time_sec=10):
         cluster = self.get_cluster(name, wait_time_sec, sleep_time_sec)
@@ -81,7 +88,7 @@ class ClusterManager:
         while first or (time.time() < timeout):
             first = False
             try:
-                cluster_query = self.query() & {"cluster_name": name}
+                cluster_query = self.query_id() & {"cluster_name": name}
                 cluster_id = cluster_query.fetch1("cluster_id")
                 return self.gateway.connect(cluster_id)
             except (dask_gateway.GatewayClusterError, ValueError):
@@ -89,7 +96,7 @@ class ClusterManager:
         else:  # while loop terminates after wait_time_sec
             raise DaskClusterError(f"Timeout waiting for cluster {name}")
 
-    def create_cluster(self, name=None, worker_options=None):
+    def create_cluster(self, name=None, worker_options=None, paused=False):
         if name is None and worker_options is None:
             raise DaskClusterError("Need to specify one of `name` or `worker_options`")
         if name is not None and worker_options is not None:
@@ -111,15 +118,23 @@ class ClusterManager:
             options[key] = value
         cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
 
+        desired_state = ClusterState.PAUSE if paused else ClusterState.RUN
         try:
-            self.cluster_id.insert1(
-                dict(
-                    cluster_name=name,
-                    cluster_id=cluster.name,
-                    api_token_hash=self.api_token_hash,
-                    state=ClusterState.ON,
+            with self.clsuter_id.connection.transaction:
+                self.cluster_id.insert1(
+                    dict(
+                        cluster_name=name,
+                        api_token_hash=self.api_token_hash,
+                        cluster_id=cluster.name,
+                    )
                 )
-            )
+                self.cluster_state.insert1(
+                    dict(
+                        cluster_name=name,
+                        api_token_hash=self.api_token,
+                        state=desired_state,
+                    )
+                )
         except (dj.DataJointError, KeyError):
             cluster.shutdown()
             raise
@@ -172,28 +187,36 @@ class ClusterManager:
         )
 
     def scale_all_clusters(self, num_workers=None):
-        for name in self.query().fetch("cluster_name"):
+        for name in self.query_id().fetch("cluster_name"):
             self.scale_cluster(name, num_workers)
 
     def adapt_all_clusters(self, min_workers=None, max_workers=None):
-        for name in self.query().fetch("cluster_name"):
+        for name in self.query_id().fetch("cluster_name"):
             self.adapt_cluster(name, min_workers, max_workers)
 
     def shutdown_cluster(self, name):
         try:
             cluster = self.get_cluster(name)
             cluster.shutdown()
+            logger.info("Successfully shutdown cluster: %s", name)
         except DaskClusterError:
+            logger.warning(
+                "Did not find cluster when attempting shutdown, assuming gone: %s", name
+            )
             pass
-        (self.query() & {"cluster_name": name}).delete_quick()
-        logger.info("Successfully shutdown cluster: %s", name)
+        self._delete_from_db(name)
+
+    def _delete_from_db(self, name):
+        with self.clsuter_id.connection.transaction:
+            (self.query_id() & {"cluster_name": name}).delete_quick()
+            (self.query_state() & {"cluster_name": name}).delete_quick()
 
     def shutdown_all_clusters(self):
-        for name in self.query().fetch("cluster_name"):
+        for name in self.query_id().fetch("cluster_name"):
             self.shutdown_cluster(name)
 
     def check(self):
-        db_ids = set(self.query().fetch("cluster_id"))
+        db_ids = set(self.query_id().fetch("cluster_id"))
         # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
         if db_ids != gw_ids:
@@ -203,7 +226,7 @@ class ClusterManager:
             )
 
     def cull(self):
-        db_clusters = self.query().fetch(as_dict=True)
+        db_clusters = self.query_id().fetch(as_dict=True)
         # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
 
@@ -214,9 +237,9 @@ class ClusterManager:
                     db_cluster["cluster_name"],
                     db_cluster["cluster_id"],
                 )
-                (self.query() & db_cluster).delete_quick()
+                self._delete_from_db(db_cluster["name"])
 
-        db_ids = self.query().fetch("cluster_id")
+        db_ids = self.query_id().fetch("cluster_id")
         for gw_id in gw_ids:
             if gw_id not in db_ids:
                 logger.info("Stopping gateway cluster: %s", gw_id)
@@ -228,20 +251,29 @@ class ClusterManager:
             time.sleep(wait_time_sec)
 
     def manage(self):
-        for cluster_info in self.cluster_ids():
-            cluster_name = cluster_info["cluster_name"]
-            desired_state = cluster_info["desired_state"]
+        for cluster_info in self.cluster_info_list():
+            cluster_name = cluster_info.get("cluster_name")
+            desired_state = cluster_info.get("desired_state")
+            cluster_id = cluster_info.get("cluster_id")
 
-            if desired_state == ClusterState.OFF:
+            paused = desired_state == ClusterState.PAUSE
+
+            if desired_state is None:
                 self.shutdown_cluster(cluster_name)
-            else:
+            elif cluster_id is None:
+                self.create_cluster(cluster_name, paused=paused)
                 try:
-                    cluster_id = cluster_info["cluster_id"]
                     self.self.gateway.connect(cluster_id)
-                except DaskClusterError:  # Cluster is not running.
-                    self.cull()
-                    self.create_cluster(cluster_name)
+                except DaskClusterError as exc:  # Cluster is not running.
+                    logger.warning(
+                        "Could not connect to cluster, assuming gone:\n%s\n%s\n%s",
+                        cluster_name,
+                        cluster_id,
+                        exc,
+                    )
+                    self._delete_from_db(cluster_name)
+                    self.create_cluster(cluster_name, paused=paused)
                 else:  # No exception.  Cluster is running.
                     if desired_state == ClusterState.RESTART:
                         self.shutdown_cluster(cluster_name)
-                        self.create_cluster(cluster_name)
+                        self.create_cluster(cluster_name, paused=paused)

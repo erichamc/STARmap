@@ -99,6 +99,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             affinity_label = NULL: varchar(30)
             min_workers: int
             max_workers: int
+            dask_cluster_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -108,8 +109,17 @@ def get_schema_and_models_from_args(prefix, dirs):
             -> DaskCluster
             ---
             cluster_id: char(64)
+            dask_cluster_id_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+        @schema
+        class DaskClusterState(dj.Manual):
+            definition = """
+            api_token_hash: char(32)
+            -> DaskCluster
+            ---
             desired_state: int
-            ts = CURRENT_TIMESTAMP : timestamp
+            dask_cluster_state_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -119,6 +129,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             table_name: varchar(300)
             ---
             stitch_algorithm = NULL : varchar(30)
+            dask_cluster_table_join_ts
             """
 
         @schema
