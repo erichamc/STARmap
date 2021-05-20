@@ -26,14 +26,21 @@ def populate_locally(models, sorted_table_info):
 
 
 def populate(
-    models, sorted_table_info, cluster_name, reserve_jobs=False, max_calls=None
+    models,
+    sorted_table_info,
+    cluster_name,
+    reserve_jobs=False,
+    max_calls=None,
+    shutdown_on_close=False,
 ):
     """Populate pipeline tables assigned to one dask cluster, in the provided order."""
     mgr = None
     if cluster_name != "local":
         from starmap.pipeline import dask_cluster_mgr
 
-        mgr = dask_cluster_mgr.ClusterManager.create(models=models)
+        mgr = dask_cluster_mgr.ClusterManager.create(
+            models=models, shutdown_on_close=shutdown_on_close
+        )
         logger.info("Setting dask client")
         mgr.get_client(cluster_name, wait_time_sec=120)
 

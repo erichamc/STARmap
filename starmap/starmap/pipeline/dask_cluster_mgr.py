@@ -36,8 +36,9 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
 
 
 class ClusterManager:
-    def __init__(self, gateway, models=None):
+    def __init__(self, gateway, models=None, shutdown_on_close=True):
         self.gateway = gateway
+        self.shutdown_on_close = shutdown_on_close
 
         if models is None:
             models = pipeline.get_models()
@@ -62,7 +63,7 @@ class ClusterManager:
             self.api_token_hash = "%030x" % random.randrange(16 ** 32)
 
     @classmethod
-    def create(cls, models, as_worker=False):
+    def create(cls, models=None, shutdown_on_close=True, as_worker=False):
         auth = None
         if as_worker:
             logger.warning("Attempting to start gateway using worker credentials")
@@ -70,7 +71,9 @@ class ClusterManager:
             auth = dask_gateway.JupyterHubAuth(api_token=worker_token)
 
         gateway = dask_gateway.Gateway(auth=auth)
-        return ClusterManager(models, gateway)
+        return ClusterManager(
+            gateway, models=models, shutdown_on_close=shutdown_on_close
+        )
 
     def query_id(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
@@ -142,7 +145,9 @@ class ClusterManager:
         options = self.gateway.cluster_options()
         for key, value in worker_options.items():
             options[key] = value
-        cluster = self.gateway.new_cluster(options, shutdown_on_close=False)
+        cluster = self.gateway.new_cluster(
+            options, shutdown_on_close=self.shutdown_on_close
+        )
 
         desired_state = ClusterState.PAUSE if paused else ClusterState.RUN
         try:

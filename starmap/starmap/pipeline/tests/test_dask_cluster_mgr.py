@@ -1,5 +1,6 @@
 import atexit
 from datetime import datetime
+import os
 import pytest
 import subprocess
 import time
@@ -32,7 +33,7 @@ def gateway_server(testdata, find_free_port):
                 time.sleep(1)
                 p_sec += 1
         if p_sec >= timeout_sec:
-            process.kill()
+            process.terminate()
 
     atexit.register(cleanup)
 
@@ -51,7 +52,7 @@ def gateway_server(testdata, find_free_port):
 
     yield f"http://127.0.0.1:{port}"
 
-    process.kill()
+    process.terminate()
 
 
 @pytest.fixture
@@ -66,7 +67,12 @@ def mgr(models, gateway_server):
     return ClusterManager(gateway, models)
 
 
-def test_local_cluster_backend(mgr):
+@pytest.mark.skipif(
+    os.getenv("FORCE_SKIPPED") is None,
+    reason="Succeeds, but raises exceptions that are confusing.",
+)
+@pytest.mark.slow("Takes many seconds to start of server and create db")
+def test_dask_cluster_mgr(mgr):
     mgr.create_cluster("c1")
 
     state = mgr.get_desired_state("c1")
