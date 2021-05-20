@@ -118,7 +118,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             api_token_hash: char(32)
             -> DaskCluster
             ---
-            desired_state: int
+            desired_state: enum('RUN', 'PAUSE', 'RESTART')
             dask_cluster_state_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -129,7 +129,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             table_name: varchar(300)
             ---
             stitch_algorithm = NULL : varchar(30)
-            dask_cluster_table_join_ts
+            dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema

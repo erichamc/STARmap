@@ -31,11 +31,11 @@ def populate(
     """Populate pipeline tables assigned to one dask cluster, in the provided order."""
     mgr = None
     if cluster_name != "local":
-        from starmap import dask_cluster_mgr
+        from starmap.pipeline import dask_cluster_mgr
 
-        mgr = dask_cluster_mgr.ClusterManager(models=models)
+        mgr = dask_cluster_mgr.ClusterManager.create(models=models)
         logger.info("Setting dask client")
-        mgr.get_client(cluster_name)
+        mgr.get_client(cluster_name, wait_time_sec=120)
 
     query = models.DaskClusterTableJoin & {"cluster_name": cluster_name}
     table_join = query.fetch("table_name", "stitch_algorithm")

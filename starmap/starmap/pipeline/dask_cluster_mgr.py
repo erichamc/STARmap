@@ -13,14 +13,14 @@ from starmap import pipeline
 logger = logging.getLogger(__name__)
 
 
-class DaskClusterError(Exception):
+class ClusterError(Exception):
     pass
 
 
-class ClusterState(enum.IntEnum):
-    RUN = 0
-    PAUSE = 1
-    RESTART = 2
+class ClusterState(enum.Enum):
+    RUN = "RUN"
+    PAUSE = "PAUSE"
+    RESTART = "RESTART"
 
 
 def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
@@ -32,35 +32,45 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
         time.sleep(sleep_time_sec)
     else:  # while loop terminates after wait_time_sec
         msg = "Cluster not ready: %s of desired %s" % (current_workers, min_workers)
-        raise DaskClusterError(msg)
+        raise ClusterError(msg)
 
 
 class ClusterManager:
-    def __init__(self, models=None, as_worker=False):
+    def __init__(self, gateway, models=None):
+        self.gateway = gateway
+
         if models is None:
             models = pipeline.get_models()
         self.cluster = models.DaskCluster
         self.cluster_id = models.DaskClusterId
         self.cluster_state = models.DaskClusterState
 
+        # The api_token is associated with a set of clusters.  A cluster created with
+        # an api_token can only be accessed using that api_token.  The hash of the
+        # token is used in database insert/fetch, as the database is readable to
+        # all users.
+        if hasattr(self.gateway.auth, "api_token"):
+            api_token = self.gateway.auth.api_token
+            hash_object = hashlib.md5(api_token.encode("utf-8"))
+
+            # Using the hash of the token ensures users tokens do not leak to others
+            # via inspection of the database table.
+            self.api_token_hash = hash_object.hexdigest()
+        else:  # In non-auth settings, each manager gets unique random id.
+            import random
+
+            self.api_token_hash = "%030x" % random.randrange(16 ** 32)
+
+    @classmethod
+    def create(cls, models, as_worker=False):
         auth = None
         if as_worker:
             logger.warning("Attempting to start gateway using worker credentials")
             worker_token = os.environ.get("WORKER_TOKEN")
             auth = dask_gateway.JupyterHubAuth(api_token=worker_token)
 
-        self.gateway = dask_gateway.Gateway(auth=auth)
-
-        # The api_token is associated with a set of clusters.  A cluster created with
-        # an api_token can only be accessed using that api_token.  The hash of the
-        # token is used in database insert/fetch, as the database is readable to
-        # all users.
-        api_token = self.gateway.auth.api_token
-        hash_object = hashlib.md5(api_token.encode("utf-8"))
-
-        # Using the hash of the token ensures users tokens do not leak to others
-        # via inspection of the database table.
-        self.api_token_hash = hash_object.hexdigest()
+        gateway = dask_gateway.Gateway(auth=auth)
+        return ClusterManager(models, gateway)
 
     def query_id(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
@@ -68,39 +78,55 @@ class ClusterManager:
     def query_state(self):
         return self.cluster_state & {"api_token_hash": self.api_token_hash}
 
+    def set_desired_state(self, name, desired_state):
+        cluster_state = (self.query_state() & {"cluster_name": name}).fetch1()
+        cluster_state["desired_state"] = desired_state.name
+        self.cluster_state.update1(cluster_state)
+
     def get_desired_state(self, name):
+        query = self.query_state() & {"cluster_name": name}
         try:
-            return (self.query_state() & {"cluster_name": name}).fetch1("desired_state")
+            value = query.fetch1("desired_state")
         except dj.DataJointError:
             return None
+        return ClusterState[value]
 
     def cluster_info_list(self):
         # + is outer join
         return (self.query_id() + self.query_state()).fetch(as_dict=True)
 
-    def get_client(self, name, wait_time_sec=60, sleep_time_sec=10):
+    def get_client(self, name, wait_time_sec=None, sleep_time_sec=10):
         cluster = self.get_cluster(name, wait_time_sec, sleep_time_sec)
         return cluster.get_client()
 
-    def get_cluster(self, name, wait_time_sec=60, sleep_time_sec=10):
+    def get_cluster(self, name, wait_time_sec=None, sleep_time_sec=10):
+        def connect():
+            cluster_query = self.query_id() & {"cluster_name": name}
+            try:
+                cluster_id = cluster_query.fetch1("cluster_id")
+            except dj.DataJointError:
+                raise ClusterError(f"Cluster not running: {name}")
+            return self.gateway.connect(cluster_id)
+
+        if wait_time_sec is None:
+            return connect()
+
         timeout = time.time() + wait_time_sec
         first = True
         while first or (time.time() < timeout):
             first = False
             try:
-                cluster_query = self.query_id() & {"cluster_name": name}
-                cluster_id = cluster_query.fetch1("cluster_id")
-                return self.gateway.connect(cluster_id)
-            except (dask_gateway.GatewayClusterError, ValueError):
+                return connect()
+            except (dask_gateway.GatewayClusterError, dj.DataJointError):
                 time.sleep(sleep_time_sec)
         else:  # while loop terminates after wait_time_sec
-            raise DaskClusterError(f"Timeout waiting for cluster {name}")
+            raise ClusterError(f"Timeout waiting for cluster {name}")
 
     def create_cluster(self, name=None, worker_options=None, paused=False):
         if name is None and worker_options is None:
-            raise DaskClusterError("Need to specify one of `name` or `worker_options`")
+            raise ClusterError("Need to specify one of `name` or `worker_options`")
         if name is not None and worker_options is not None:
-            raise DaskClusterError("Cannot specify both `name` and `worker_options`")
+            raise ClusterError("Cannot specify both `name` and `worker_options`")
 
         if name:
             columns = [
@@ -120,7 +146,7 @@ class ClusterManager:
 
         desired_state = ClusterState.PAUSE if paused else ClusterState.RUN
         try:
-            with self.clsuter_id.connection.transaction:
+            with self.cluster_id.connection.transaction:
                 self.cluster_id.insert1(
                     dict(
                         cluster_name=name,
@@ -131,8 +157,8 @@ class ClusterManager:
                 self.cluster_state.insert1(
                     dict(
                         cluster_name=name,
-                        api_token_hash=self.api_token,
-                        state=desired_state,
+                        api_token_hash=self.api_token_hash,
+                        desired_state=desired_state.name,
                     )
                 )
         except (dj.DataJointError, KeyError):
@@ -199,7 +225,7 @@ class ClusterManager:
             cluster = self.get_cluster(name)
             cluster.shutdown()
             logger.info("Successfully shutdown cluster: %s", name)
-        except DaskClusterError:
+        except ClusterError:
             logger.warning(
                 "Did not find cluster when attempting shutdown, assuming gone: %s", name
             )
@@ -207,7 +233,7 @@ class ClusterManager:
         self._delete_from_db(name)
 
     def _delete_from_db(self, name):
-        with self.clsuter_id.connection.transaction:
+        with self.cluster_id.connection.transaction:
             (self.query_id() & {"cluster_name": name}).delete_quick()
             (self.query_state() & {"cluster_name": name}).delete_quick()
 
@@ -220,7 +246,7 @@ class ClusterManager:
         # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
         if db_ids != gw_ids:
-            raise DaskClusterError(
+            raise ClusterError(
                 "Database and Gateway differ (use .cull() to sync):\ndatabase: %s\ngateway: %s"
                 % (db_ids, gw_ids)
             )
@@ -253,8 +279,10 @@ class ClusterManager:
     def manage(self):
         for cluster_info in self.cluster_info_list():
             cluster_name = cluster_info.get("cluster_name")
-            desired_state = cluster_info.get("desired_state")
             cluster_id = cluster_info.get("cluster_id")
+            desired_state = cluster_info.get("desired_state")
+            if desired_state is not None:
+                desired_state = ClusterState[desired_state]
 
             paused = desired_state == ClusterState.PAUSE
 
@@ -264,7 +292,7 @@ class ClusterManager:
                 self.create_cluster(cluster_name, paused=paused)
                 try:
                     self.self.gateway.connect(cluster_id)
-                except DaskClusterError as exc:  # Cluster is not running.
+                except ClusterError as exc:  # Cluster is not running.
                     logger.warning(
                         "Could not connect to cluster, assuming gone:\n%s\n%s\n%s",
                         cluster_name,

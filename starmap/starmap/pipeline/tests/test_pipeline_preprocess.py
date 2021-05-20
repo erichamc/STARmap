@@ -1,26 +1,9 @@
 """Tests for pipeline_test.py"""
-import pathlib
-import uuid
-
 import dask
 import numpy as np
 import pytest
 
 from starmap import io, io_lib, storage
-
-TESTDATA = pathlib.Path(__file__).parent / "testdata"
-
-
-@pytest.fixture(name="models")
-def fixture_models(tmp_path, monkeypatch):
-    monkeypatch.setenv("STARMAP_PROCESSED_DATA_PATH", str(tmp_path / "processed"))
-    monkeypatch.setenv("STARMAP_VIZ_DATA_PATH", str(tmp_path / "viz"))
-    monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
-    from starmap import pipeline
-
-    schema, models = pipeline.get_schema_and_models()
-    yield models
-    schema.drop(force=True)
 
 
 @pytest.mark.db
@@ -151,12 +134,12 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
 @pytest.mark.bigdata
 @pytest.mark.slow
 @pytest.mark.gpu
-def test_pipeline_deconvolve(models, testdata_big):
+def test_pipeline_deconvolve(models, testdata, testdata_big):
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = str(testdata_big / "models_test" / acq_name / (prefix + ".done"))
 
-    psf_dir = str(TESTDATA / "psf_2channel")
+    psf_dir = str(testdata / "psf_2channel")
 
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(

@@ -1,7 +1,5 @@
 """Tests for pipeline_test.py"""
-import pathlib
 import shutil
-import uuid
 from datetime import datetime
 
 import dask
@@ -13,25 +11,6 @@ import xarray as xr
 from starmap import data, pipeline, storage
 from utils import assert_viz_shapes, assert_viz_stats
 
-TESTDATA = pathlib.Path(__file__).parent / "testdata"
-
-
-@pytest.fixture
-def schema_models(tmp_path, monkeypatch):
-    monkeypatch.setenv("STARMAP_PROCESSED_DATA_PATH", str(tmp_path / "processed"))
-    monkeypatch.setenv("STARMAP_VIZ_DATA_PATH", str(tmp_path / "viz"))
-    monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
-    from starmap import pipeline
-
-    schema, models = pipeline.get_schema_and_models()
-    yield schema, models
-    schema.drop(force=True)
-
-
-@pytest.fixture
-def models(schema_models):
-    return schema_models[1]
-
 
 @pytest.fixture
 def sorted_table_info(schema_models):
@@ -41,9 +20,11 @@ def sorted_table_info(schema_models):
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason="20 seconds")
-def test_single_round_combinatorial(models, sorted_table_info, tmp_path, testdata_big):
+def test_single_round_combinatorial(
+    models, sorted_table_info, tmp_path, testdata, testdata_big
+):
 
-    psf_dirname = str(TESTDATA / "config4.ijm")
+    psf_dirname = str(testdata / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
             preprocess_params_name="preprocess",
@@ -128,7 +109,7 @@ def test_single_round_combinatorial(models, sorted_table_info, tmp_path, testdat
         testdata_big,
         spec_pipeline,
         acq_name=acq_name,
-        json_file=TESTDATA / "single_round_combinatorial_test_config.json",
+        json_file=testdata / "single_round_combinatorial_test_config.json",
         subdir="single_round_combinatorial.stamp",
     )
 
@@ -165,6 +146,7 @@ def test_bOt16smv2(
     models,
     sorted_table_info,
     tmp_path,
+    testdata,
     testdata_big,
     random,
     mxrandom,
@@ -233,7 +215,7 @@ def test_bOt16smv2(
         testdata_big,
         spec_pipeline,
         acq_name=acq_name,
-        json_file=TESTDATA / "bOt16smv2_OFC40_odt_config.json",
+        json_file=testdata / "bOt16smv2_OFC40_odt_config.json",
         subdir="bOt16smv2.stamp",
     )
 
@@ -277,6 +259,7 @@ def test_20201028ofc200retro4v2(
     models,
     sorted_table_info,
     tmp_path,
+    testdata,
     testdata_big,
     random,
     mxrandom,
@@ -284,7 +267,7 @@ def test_20201028ofc200retro4v2(
 ):
     setup_common_spec(models, dna_rnd=7)
 
-    psf_dirname = str(TESTDATA / "config4.ijm")
+    psf_dirname = str(testdata / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
             preprocess_params_name="preprocess",
@@ -347,7 +330,7 @@ def test_20201028ofc200retro4v2(
         testdata_big,
         spec_pipeline,
         acq_name=acq_name,
-        json_file=TESTDATA / "20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json",
+        json_file=testdata / "20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json",
         subdir="20201028ofc200retro4v2.stamp",
     )
 

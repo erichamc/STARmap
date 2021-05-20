@@ -15,6 +15,7 @@ black = "*"
 rope = "*"
 pytest-benchmark = "*"
 pip-licenses = "*"
+dask-gateway-server = "*"
 
 [packages]
 starmap = {editable = true,path = "."}
