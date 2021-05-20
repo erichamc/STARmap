@@ -13,11 +13,12 @@ class DaskClusterMgrTestError(Exception):
     pass
 
 
-@pytest.fixture(autouse=True)
-def gateway_server(testdata):
+@pytest.fixture
+def gateway_server(testdata, find_free_port):
+    port = find_free_port()
     config_file = str(testdata / "dask_gateway_config.py")
     process = subprocess.Popen(
-        ["dask-gateway-server", "-f", config_file],
+        ["dask-gateway-server", "-f", config_file, "--Proxy.address", f":{port}"],
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
     )
@@ -39,24 +40,29 @@ def gateway_server(testdata):
     output_lines = []
     for stdout_line in iter(process.stdout.readline, ""):
         output_lines.append(stdout_line)
-        if stdout_line.find(b"Dask-Gateway server started") >= 0:
+        # Serving actually doesn't seem to start until the 200 GET on the routes
+        # endpoint is served.  This may break someday...
+        # if stdout_line.find(b"Dask-Gateway server started") >= 0:
+        if stdout_line.find(b"200 GET /api/v1/routes") >= 0:
             break
     else:
         output = "\n".join(output_lines)
         raise DaskClusterMgrTestError("Dask gateway did not start:\n%s" % output)
-    yield
+
+    yield f"http://127.0.0.1:{port}"
+
     process.kill()
 
 
 @pytest.fixture
-def mgr(models):
+def mgr(models, gateway_server):
     now = datetime.now()
     clusters = [
         ("c1", 2, 2, 20, 0, None, 10, 80, now),
         ("c2", 8, 8, 180, 0, None, 3, 15, now),
     ]
     models.DaskCluster.insert(clusters)
-    gateway = dask_gateway.Gateway("http://127.0.0.1:8000")
+    gateway = dask_gateway.Gateway(gateway_server)
     return ClusterManager(gateway, models)
 
 
