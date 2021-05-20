@@ -7,9 +7,9 @@ import numpy as np
 import pytest
 import tifffile
 import xarray as xr
+from utils import assert_viz_shapes, assert_viz_stats
 
 from starmap import data, pipeline, storage
-from utils import assert_viz_shapes, assert_viz_stats
 
 
 @pytest.fixture

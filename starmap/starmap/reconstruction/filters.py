@@ -1,5 +1,5 @@
-from lmfit import models
 import numpy as np
+from lmfit import models
 from scipy import stats
 
 

@@ -11,7 +11,6 @@ from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-
 TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
 

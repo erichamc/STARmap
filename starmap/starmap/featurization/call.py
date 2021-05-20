@@ -4,7 +4,6 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 
-
 META_BARCODE = dd.utils.make_meta(
     [("round", np.int8), ("call", np.int8), ("confidence", np.float32)],
     index=pd.Int64Index([0], name="feature"),

@@ -1,6 +1,7 @@
 import pathlib
-import pytest
 import uuid
+
+import pytest
 
 
 # From: https://gist.github.com/bertjwregeer/0be94ced48383a42e70c3d9fff1f4ad0

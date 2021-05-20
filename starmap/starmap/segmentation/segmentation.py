@@ -6,7 +6,7 @@ import numpy as np
 import xarray as xr
 
 from starmap import random_utils, utils
-from starmap.segmentation.utils import merge_segments, label_offset, remove_oob
+from starmap.segmentation.utils import label_offset, merge_segments, remove_oob
 
 
 def segment_cell_arr(

@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 def write_text(path, data):
-    with io.fopen(path, 'w') as outfile:
+    with io.fopen(path, "w") as outfile:
         outfile.write(data)
 
 

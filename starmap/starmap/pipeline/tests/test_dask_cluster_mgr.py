@@ -1,11 +1,11 @@
 import atexit
-from datetime import datetime
 import os
-import pytest
 import subprocess
 import time
+from datetime import datetime
 
 import dask_gateway
+import pytest
 
 from starmap.pipeline.dask_cluster_mgr import ClusterError, ClusterManager, ClusterState
 

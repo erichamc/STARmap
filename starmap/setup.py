@@ -5,6 +5,7 @@ Earlier versions of these packages can be used.
 """
 
 import setuptools
+
 import versioneer
 
 setuptools.setup(

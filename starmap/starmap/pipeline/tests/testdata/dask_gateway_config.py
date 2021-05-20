@@ -1,4 +1,4 @@
-from dask_gateway_server.options import Options, Integer, Float, Select
+from dask_gateway_server.options import Float, Integer, Options, Select
 
 c.Backend.cluster_options = Options(  # noqa
     Integer("worker_cores", default=1, label="Worker Cores"),

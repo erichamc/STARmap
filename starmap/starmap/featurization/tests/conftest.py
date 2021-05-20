@@ -1,5 +1,6 @@
 """Shared featurization test data and configuration."""
 import collections
+
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np

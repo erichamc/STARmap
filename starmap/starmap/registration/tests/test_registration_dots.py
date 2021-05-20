@@ -66,7 +66,9 @@ def test_calculate_shifts(vol):
     }
 
     for chn_idx, chn_base in enumerate(vol["channel"]):
-        actual = registration_dots.calculate_dot_shifts(vol, chn_base, upsample_factor=1)
+        actual = registration_dots.calculate_dot_shifts(
+            vol, chn_base, upsample_factor=1
+        )
         actual = actual[
             :, :, :, :, :, 2, :3
         ]  # Test only total shift (shift_kind=2) and zyx coords (shift=[0,1,2])

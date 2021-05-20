@@ -1,1 +1,1 @@
-from .stitch_lib import stitch_round, stitch_adjacent_round  # noqa
+from .stitch_lib import stitch_adjacent_round, stitch_round  # noqa

@@ -1,2 +1,3 @@
-from .registration_dots import calculate_dot_shifts
-from .registration_lib import align, calculate_shifts, combine_shifts, apply_shifts
+from .registration_dots import calculate_dot_shifts  # noqa
+from .registration_lib import calculate_shifts  # noqa
+from .registration_lib import align, apply_shifts, combine_shifts  # noqa
