@@ -21,6 +21,7 @@ class ClusterState(enum.Enum):
     RUN = "RUN"
     PAUSE = "PAUSE"
     RESTART = "RESTART"
+    SHUTDOWN = "SHUTDOWN"
 
 
 def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
@@ -35,6 +36,9 @@ def cluster_wait(cluster, min_workers, wait_time_sec=600, sleep_time_sec=10):
         raise ClusterError(msg)
 
 
+# TODO: This class is getting unwieldy and needs to be split up into something
+# that interacts with only the db, and something that interacts with the db and
+# the gateway.
 class ClusterManager:
     def __init__(self, gateway, models=None, shutdown_on_close=True):
         self.gateway = gateway
@@ -75,19 +79,45 @@ class ClusterManager:
             gateway, models=models, shutdown_on_close=shutdown_on_close
         )
 
-    def query_id(self):
+    def _delete_cluster(self, name):
+        with self.cluster_id.connection.transaction:
+            (self._query_id() & {"cluster_name": name}).delete_quick()
+
+    def _add_cluster_id(self, name, cluster_id):
+        self.cluster_id.insert1(
+            dict(
+                api_token_hash=self.api_token_hash,
+                cluster_name=name,
+                cluster_id=cluster_id,
+            )
+        )
+
+    def _add_cluster_state(self, name, desired_state):
+        self.cluster_state.insert1(
+            dict(
+                api_token_hash=self.api_token_hash,
+                cluster_name=name,
+                desired_state=desired_state.name,
+            )
+        )
+
+    def _query_id(self):
         return self.cluster_id & {"api_token_hash": self.api_token_hash}
 
-    def query_state(self):
+    def _query_state(self):
         return self.cluster_state & {"api_token_hash": self.api_token_hash}
 
     def set_desired_state(self, name, desired_state):
-        cluster_state = (self.query_state() & {"cluster_name": name}).fetch1()
-        cluster_state["desired_state"] = desired_state.name
-        self.cluster_state.update1(cluster_state)
+        query = self._query_state() & {"cluster_name": name}
+        if len(query):
+            cluster_state = query.fetch1()
+            cluster_state["desired_state"] = desired_state.name
+            self.cluster_state.update1(cluster_state)
+        else:
+            self._add_cluster_state(name, desired_state)
 
     def get_desired_state(self, name):
-        query = self.query_state() & {"cluster_name": name}
+        query = self._query_state() & {"cluster_name": name}
         try:
             value = query.fetch1("desired_state")
         except dj.DataJointError:
@@ -95,8 +125,8 @@ class ClusterManager:
         return ClusterState[value]
 
     def cluster_info_list(self):
-        # + is outer join
-        return (self.query_id() + self.query_state()).fetch(as_dict=True)
+        # "+" operator is outer join
+        return (self._query_id() + self._query_state()).fetch(as_dict=True)
 
     def get_client(self, name, wait_time_sec=None, sleep_time_sec=10):
         cluster = self.get_cluster(name, wait_time_sec, sleep_time_sec)
@@ -104,7 +134,7 @@ class ClusterManager:
 
     def get_cluster(self, name, wait_time_sec=None, sleep_time_sec=10):
         def connect():
-            cluster_query = self.query_id() & {"cluster_name": name}
+            cluster_query = self._query_id() & {"cluster_name": name}
             try:
                 cluster_id = cluster_query.fetch1("cluster_id")
             except dj.DataJointError:
@@ -125,7 +155,7 @@ class ClusterManager:
         else:  # while loop terminates after wait_time_sec
             raise ClusterError(f"Timeout waiting for cluster {name}")
 
-    def create_cluster(self, name=None, worker_options=None, paused=False):
+    def _create_cluster(self, name=None, worker_options=None):
         if name is None and worker_options is None:
             raise ClusterError("Need to specify one of `name` or `worker_options`")
         if name is not None and worker_options is not None:
@@ -149,41 +179,13 @@ class ClusterManager:
             options, shutdown_on_close=self.shutdown_on_close
         )
 
-        desired_state = ClusterState.PAUSE if paused else ClusterState.RUN
         try:
-            with self.cluster_id.connection.transaction:
-                self.cluster_id.insert1(
-                    dict(
-                        cluster_name=name,
-                        api_token_hash=self.api_token_hash,
-                        cluster_id=cluster.name,
-                    )
-                )
-                self.cluster_state.insert1(
-                    dict(
-                        cluster_name=name,
-                        api_token_hash=self.api_token_hash,
-                        desired_state=desired_state.name,
-                    )
-                )
+            self._add_cluster_id(name, cluster.name)
         except (dj.DataJointError, KeyError):
             cluster.shutdown()
             raise
 
         client = cluster.get_client()
-
-        def setup_logging(dask_worker):
-            import logging
-
-            root_logger = logging.getLogger()
-            root_logger.setLevel(logging.INFO)
-            stream_handler = root_logger.handlers[0]
-            formatter = logging.Formatter(
-                "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
-            )
-            stream_handler.setFormatter(formatter)
-
         client.register_worker_callbacks(setup=setup_logging)
 
         logger.info("Successfully created cluster: %s %s", name, cluster.name)
@@ -218,14 +220,14 @@ class ClusterManager:
         )
 
     def scale_all_clusters(self, num_workers=None):
-        for name in self.query_id().fetch("cluster_name"):
+        for name in self._query_id().fetch("cluster_name"):
             self.scale_cluster(name, num_workers)
 
     def adapt_all_clusters(self, min_workers=None, max_workers=None):
-        for name in self.query_id().fetch("cluster_name"):
+        for name in self._query_id().fetch("cluster_name"):
             self.adapt_cluster(name, min_workers, max_workers)
 
-    def shutdown_cluster(self, name):
+    def _shutdown_cluster(self, name):
         try:
             cluster = self.get_cluster(name)
             cluster.shutdown()
@@ -235,19 +237,14 @@ class ClusterManager:
                 "Did not find cluster when attempting shutdown, assuming gone: %s", name
             )
             pass
-        self._delete_from_db(name)
-
-    def _delete_from_db(self, name):
-        with self.cluster_id.connection.transaction:
-            (self.query_id() & {"cluster_name": name}).delete_quick()
-            (self.query_state() & {"cluster_name": name}).delete_quick()
+        self._delete_cluster(name)
 
     def shutdown_all_clusters(self):
-        for name in self.query_id().fetch("cluster_name"):
-            self.shutdown_cluster(name)
+        for name in self._query_id().fetch("cluster_name"):
+            self._shutdown_cluster(name)
 
     def check(self):
-        db_ids = set(self.query_id().fetch("cluster_id"))
+        db_ids = set(self._query_id().fetch("cluster_id"))
         # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
         if db_ids != gw_ids:
@@ -257,7 +254,7 @@ class ClusterManager:
             )
 
     def cull(self):
-        db_clusters = self.query_id().fetch(as_dict=True)
+        db_clusters = self._query_id().fetch(as_dict=True)
         # NOTE: The following uses self.gateway, which returns cluster objects
         gw_ids = {c.name for c in self.gateway.list_clusters()}
 
@@ -270,7 +267,7 @@ class ClusterManager:
                 )
                 self._delete_from_db(db_cluster["name"])
 
-        db_ids = self.query_id().fetch("cluster_id")
+        db_ids = self._query_id().fetch("cluster_id")
         for gw_id in gw_ids:
             if gw_id not in db_ids:
                 logger.info("Stopping gateway cluster: %s", gw_id)
@@ -283,20 +280,17 @@ class ClusterManager:
 
     def manage(self):
         for cluster_info in self.cluster_info_list():
-            cluster_name = cluster_info.get("cluster_name")
+            cluster_name = cluster_info["cluster_name"]
+            desired_state = ClusterState[cluster_info["desired_state"]]
             cluster_id = cluster_info.get("cluster_id")
-            desired_state = cluster_info.get("desired_state")
-            if desired_state is not None:
-                desired_state = ClusterState[desired_state]
 
-            paused = desired_state == ClusterState.PAUSE
-
-            if desired_state is None:
-                self.shutdown_cluster(cluster_name)
+            if desired_state is ClusterState.SHUTDOWN:
+                self._shutdown_cluster(cluster_name)
             elif cluster_id is None:
-                self.create_cluster(cluster_name, paused=paused)
+                self._create_cluster(cluster_name)
+            else:
                 try:
-                    self.self.gateway.connect(cluster_id)
+                    self.gateway.connect(cluster_id)
                 except ClusterError as exc:  # Cluster is not running.
                     logger.warning(
                         "Could not connect to cluster, assuming gone:\n%s\n%s\n%s",
@@ -305,8 +299,24 @@ class ClusterManager:
                         exc,
                     )
                     self._delete_from_db(cluster_name)
-                    self.create_cluster(cluster_name, paused=paused)
+                    self._create_cluster(cluster_name)
                 else:  # No exception.  Cluster is running.
                     if desired_state == ClusterState.RESTART:
-                        self.shutdown_cluster(cluster_name)
-                        self.create_cluster(cluster_name, paused=paused)
+                        self._shutdown_cluster(cluster_name)
+                        self._create_cluster(cluster_name)
+                        self.set_desired_state(cluster_name, ClusterState.RUN)
+
+
+def setup_logging(dask_worker):
+    """Setup worker logging handlers and formatters."""
+    import logging
+
+    root_logger = logging.getLogger()
+    root_logger.setLevel(logging.INFO)
+    # By default, only one handler and its the stream handler
+    stream_handler = root_logger.handlers[0]
+    formatter = logging.Formatter(
+        "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S",
+    )
+    stream_handler.setFormatter(formatter)

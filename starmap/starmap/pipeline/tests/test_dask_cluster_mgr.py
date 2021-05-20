@@ -73,16 +73,43 @@ def mgr(models, gateway_server):
 )
 @pytest.mark.slow("Takes many seconds to start of server and create db")
 def test_dask_cluster_mgr(mgr):
-    mgr.create_cluster("c1")
+    mgr.set_desired_state("c1", ClusterState.RUN)
+    mgr.manage()
+    cluster = mgr.get_cluster("c1")
+    assert cluster is not None
+    with pytest.raises(ClusterError, match=r"Cluster not running: c2"):
+        mgr.get_cluster("c2")
 
-    state = mgr.get_desired_state("c1")
-    assert state == ClusterState.RUN
+    cluster_id = cluster.name
 
     mgr.manage()
     cluster = mgr.get_cluster("c1")
     assert cluster is not None
+    assert cluster.name == cluster_id  # ID should not have changed.
+    with pytest.raises(ClusterError, match=r"Cluster not running: c2"):
+        mgr.get_cluster("c2")
 
-    (mgr.query_state() & {"cluster_name": "c1"}).delete_quick()
+    mgr.set_desired_state("c1", ClusterState.RESTART)
+    mgr.manage()
+    cluster = mgr.get_cluster("c1")
+    assert cluster is not None
+    assert cluster.name != cluster_id  # ID has changed
+    with pytest.raises(ClusterError, match=r"Cluster not running: c2"):
+        mgr.get_cluster("c2")
+
+    cluster_id = cluster.name
+
+    mgr.set_desired_state("c1", ClusterState.PAUSE)
+    mgr.manage()
+    cluster = mgr.get_cluster("c1")
+    assert cluster is not None
+    assert cluster.name == cluster_id  # ID should not have changed.
+    with pytest.raises(ClusterError, match=r"Cluster not running: c2"):
+        mgr.get_cluster("c2")
+
+    mgr.set_desired_state("c1", ClusterState.SHUTDOWN)
     mgr.manage()
     with pytest.raises(ClusterError, match=r"Cluster not running: c1"):
         mgr.get_cluster("c1")
+    with pytest.raises(ClusterError, match=r"Cluster not running: c2"):
+        mgr.get_cluster("c2")

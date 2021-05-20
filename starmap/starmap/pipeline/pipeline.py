@@ -118,7 +118,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             api_token_hash: char(32)
             -> DaskCluster
             ---
-            desired_state: enum('RUN', 'PAUSE', 'RESTART')
+            desired_state: enum('RUN', 'PAUSE', 'RESTART', 'SHUTDOWN')
             dask_cluster_state_ts = CURRENT_TIMESTAMP : timestamp
             """
 
