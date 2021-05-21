@@ -33,16 +33,6 @@ def populate(
     shutdown_on_close=False,
 ):
     """Populate pipeline tables assigned to one dask cluster, in the provided order."""
-    mgr = None
-    if cluster_name != "local":
-        from starmap.pipeline import dask_cluster_mgr
-
-        mgr = dask_cluster_mgr.ClusterManager.create(
-            models=models, shutdown_on_close=shutdown_on_close
-        )
-        logger.info("Setting dask client")
-        mgr.get_client(cluster_name, wait_time_sec=120)
-
     query = models.DaskClusterTableJoin & {"cluster_name": cluster_name}
     table_join = query.fetch("table_name", "stitch_algorithm")
     table_join = dict(zip(*table_join))
@@ -53,24 +43,31 @@ def populate(
             continue
 
         # If cluster has been disabled, break out to main loop.
-        if mgr:
+        if cluster_name != "local":
+            from starmap.pipeline import dask_cluster_mgr
+
+            mgr = dask_cluster_mgr.ClusterManager.create(
+                models=models, shutdown_on_close=shutdown_on_close
+            )
             state = mgr.get_desired_state(cluster_name)
             if state != dask_cluster_mgr.ClusterState.RUN:
                 break
+            logger.info("Setting dask client")
+            mgr.get_client(cluster_name, wait_time_sec=120)
 
         needs_gpu = info.get("gpu")
         stitch_algorithm = table_join[table_name]
 
         table = getattr(models, table_name)
+        logger.info("populating %s", table_name)
         try:
-            logger.info("populating %s", table_name)
             restrictions = []
             if stitch_algorithm:
                 restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
                 restrictions.append(restrict_query.fetch("KEY"))
                 logger.info("restriction:\n%s", restrictions)
 
-            if not mgr and needs_gpu:
+            if cluster_name == "local" and needs_gpu:
                 logger.info("Running local cluster with gpu in single-threaded mode")
                 import dask
 
