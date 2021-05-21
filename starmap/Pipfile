@@ -15,7 +15,8 @@ black = "*"
 rope = "*"
 pytest-benchmark = "*"
 pip-licenses = "*"
-dask-gateway-server = "*"
+dask-gateway-server = "*"  # for testing dask cluster management
+sqlalchemy = "*"  # for testing dask cluster management
 
 [packages]
 starmap = {editable = true,path = "."}

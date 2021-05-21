@@ -40,6 +40,7 @@ def gateway_server(testdata, find_free_port):
     # TODO: Need to implement a timeout here in case the server does not come up.
     output_lines = []
     for stdout_line in iter(process.stdout.readline, ""):
+        print(stdout_line)
         output_lines.append(stdout_line)
         # Serving actually doesn't seem to start until the 200 GET on the routes
         # endpoint is served.  This may break someday...
