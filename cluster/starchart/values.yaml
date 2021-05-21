@@ -495,9 +495,9 @@ igneous:
                   - igneous
 
   volumes:
-    - name: backend-secrets
+    - name: aws-secrets
       secret:
-        secretName: backend-secrets
+        secretName: aws-secrets
     - name: tmp
       emptyDir: { medium: "Memory" }
     - name: dshm
@@ -505,8 +505,8 @@ igneous:
         medium: Memory
 
   volumeMounts:
-    - name: backend-secrets
-      mountPath: "/backend-secrets"
+    - name: aws-secrets
+      mountPath: "/aws-secrets"
       readOnly: true
     - name: tmp
       mountPath: "/tmp"
