@@ -462,7 +462,7 @@ igneous:
   image:
     repository: seunglab/igneous@sha256
     pullPolicy: Always
-    tag: 896dd8db6d7d3bf53bbe12623653eb6d4eb485fcb632ef5c426caa65b25d3ad3
+    tag: 40b0a632ab07add84a7cd468772febe46c85f5c24f5ee0d296244e1a59062d1e
 
   resources:
     limits:
