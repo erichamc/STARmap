@@ -70,7 +70,7 @@ class ClusterManager:
     def create(cls, models=None, shutdown_on_close=True, as_worker=False):
         auth = None
         if as_worker:
-            logger.warning("Attempting to start gateway using worker credentials")
+            logger.warning("Starting gateway using worker credentials")
             worker_token = os.environ.get("WORKER_TOKEN")
             auth = dask_gateway.JupyterHubAuth(api_token=worker_token)
 
@@ -154,6 +154,12 @@ class ClusterManager:
                 time.sleep(sleep_time_sec)
         else:  # while loop terminates after wait_time_sec
             raise ClusterError(f"Timeout waiting for cluster {name}")
+
+    def create_default_clusters(self, state=None):
+        for name in self.cluster.fetch("cluster_name"):
+            self._create_cluster(name)
+            if state:
+                self.set_desired_state(name, state)
 
     def _create_cluster(self, name=None, worker_options=None):
         if name is None and worker_options is None:
