@@ -80,8 +80,7 @@ class ClusterManager:
         )
 
     def _delete_cluster(self, name):
-        with self.cluster_id.connection.transaction:
-            (self._query_id() & {"cluster_name": name}).delete_quick()
+        (self._query_id() & {"cluster_name": name}).delete_quick()
 
     def _add_cluster_id(self, name, cluster_id):
         self.cluster_id.insert1(
@@ -286,7 +285,7 @@ class ClusterManager:
                     db_cluster["cluster_name"],
                     db_cluster["cluster_id"],
                 )
-                self._delete_from_db(db_cluster["name"])
+                self._delete_cluster(db_cluster["name"])
 
         db_ids = self._query_id().fetch("cluster_id")
         for gw_id in gw_ids:
@@ -319,7 +318,7 @@ class ClusterManager:
                         cluster_id,
                         exc,
                     )
-                    self._delete_from_db(cluster_name)
+                    self._delete_cluster(cluster_name)
                     self._create_cluster(cluster_name)
                 else:  # No exception.  Cluster is running.
                     if desired_state == ClusterState.RESTART:
