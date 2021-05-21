@@ -15,8 +15,7 @@ def populate_locally(models, sorted_table_info):
         "num_gpus": 0,
         "affinity_label": None,
         "min_workers": 0,
-        "max_workers": 1,
-        "run": 1,
+        "max_workers": 0,
     }
     models.DaskCluster.insert1(local_cluster)
 
