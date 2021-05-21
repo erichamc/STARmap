@@ -192,6 +192,21 @@ class ClusterManager:
             raise
 
         client = cluster.get_client()
+
+        def setup_logging(dask_worker):
+            """Setup worker logging handlers and formatters."""
+            import logging
+
+            root_logger = logging.getLogger()
+            root_logger.setLevel(logging.INFO)
+            # By default, only one handler and its the stream handler
+            stream_handler = root_logger.handlers[0]
+            formatter = logging.Formatter(
+                "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
+                datefmt="%Y-%m-%d %H:%M:%S",
+            )
+            stream_handler.setFormatter(formatter)
+
         client.register_worker_callbacks(setup=setup_logging)
 
         logger.info("Successfully created cluster: %s %s", name, cluster.name)
@@ -311,18 +326,3 @@ class ClusterManager:
                         self._shutdown_cluster(cluster_name)
                         self._create_cluster(cluster_name)
                         self.set_desired_state(cluster_name, ClusterState.RUN)
-
-
-def setup_logging(dask_worker):
-    """Setup worker logging handlers and formatters."""
-    import logging
-
-    root_logger = logging.getLogger()
-    root_logger.setLevel(logging.INFO)
-    # By default, only one handler and its the stream handler
-    stream_handler = root_logger.handlers[0]
-    formatter = logging.Formatter(
-        "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S",
-    )
-    stream_handler.setFormatter(formatter)
