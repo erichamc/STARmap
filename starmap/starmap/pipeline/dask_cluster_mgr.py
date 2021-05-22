@@ -295,6 +295,7 @@ class ClusterManager:
 
     def manage_loop(self, wait_time_sec=20):
         while True:
+            logger.info("Beginning manage_loop")
             self.manage()
             time.sleep(wait_time_sec)
 
@@ -306,27 +307,36 @@ class ClusterManager:
             desired_state = ClusterState[cluster_info["desired_state"]]
             cluster_id = cluster_info.get("cluster_id")
 
+            logger.info(
+                "Managing cluster %s to %s (cluster_id=%s) ",
+                cluster_name,
+                desired_state,
+                cluster_id,
+            )
+
             if desired_state is ClusterState.SHUTDOWN:
+                logger.info("...Shutting down")
                 self._shutdown_cluster(cluster_name)
             elif cluster_id is None:
+                logger.info("...Creating")
                 self._create_cluster(cluster_name)
             else:
                 try:
                     self.gateway.connect(cluster_id)
                 except ClusterError as exc:  # Cluster is not running.
                     logger.warning(
-                        "Could not connect to cluster, assuming gone:\n%s\n%s\n%s",
-                        cluster_name,
-                        cluster_id,
-                        exc,
+                        "Could not connect, deleting metadata and restarting: %s", exc
                     )
                     self._delete_cluster(cluster_name)
                     self._create_cluster(cluster_name)
                 else:  # No exception.  Cluster is running.
                     if desired_state == ClusterState.RESTART:
+                        logger.info("...Restarting")
                         self._shutdown_cluster(cluster_name)
                         self._create_cluster(cluster_name)
                         self.set_desired_state(cluster_name, ClusterState.RUN)
+                    else:
+                        logger.info("...Leaving cluster running")
 
 
 if __name__ == "__main__":
