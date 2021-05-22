@@ -186,7 +186,7 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
         if io.is_local(h5_path):
             local_h5_path = h5_path
         else:
-            local_h5_path = io.join(tmpdir, "local.h5")
+            local_h5_path = io.join(tmpdir, "h5", "local.h5")
             io.gcs().get_file(h5_path, local_h5_path)
 
         for channel in range(num_channels):
@@ -194,16 +194,18 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
             with h5py.File(local_h5_path, "r") as h5file:
                 arr = h5file[group]
                 arr = arr[: shape[0], : shape[1], : shape[2]]
+
             if io.is_local(tiff_path):
-                local_tiff_path = io.join(tiff_path, f"CH_{channel}", basename)
-                io.makedirs(io.dirname(local_tiff_path), exist_ok=True)
+                local_tiff_dir = io.join(tiff_path, f"CH_{channel}")
             else:
-                local_tiff_path = io.join(tmpdir, f"CH_{channel}", basename)
-            io.makedirs(io.dirname(local_tiff_path), exist_ok=True)
+                local_tiff_dir = io.join(tmpdir, "tiff", f"CH_{channel}")
+            io.makedirs(local_tiff_dir, exist_ok=True)
+
+            local_tiff_path = io.join(local_tiff_dir, basename)
             tifffile.imsave(local_tiff_path, arr, compression=("DEFLATE", 5))
 
         if not io.is_local(tiff_path):
-            io.gcs().put(tmpdir, tiff_path, recursive=True)
+            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
 
 
 def read_fov_tiff(
