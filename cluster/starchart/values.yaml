@@ -431,6 +431,32 @@ runner:
     <<: *gateway-config
     <<: *jhub-token
 
+
+dask_manager:
+  enabled: true
+
+  image:
+    repository: gcr.io/starmap-251322/starmap_worker
+    pullPolicy: Always
+    tag: null
+
+  command: ["dask_cluster_mgr.py"]
+
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: cloud.google.com/gke-preemptible
+                operator: DoesNotExist
+
+  extraEnv:
+    <<: *db-secrets
+    <<: *common-secrets
+    <<: *aws-secrets
+    <<: *gateway-config
+    <<: *jhub-token
+
 viewer:
   enabled: true
 

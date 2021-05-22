@@ -293,7 +293,7 @@ class ClusterManager:
                 logger.info("Stopping gateway cluster: %s", gw_id)
                 self.gateway.stop_cluster(gw_id)
 
-    def manage_loop(self, wait_time_sec=10):
+    def manage_loop(self, wait_time_sec=20):
         while True:
             self.manage()
             time.sleep(wait_time_sec)
@@ -327,3 +327,11 @@ class ClusterManager:
                         self._shutdown_cluster(cluster_name)
                         self._create_cluster(cluster_name)
                         self.set_desired_state(cluster_name, ClusterState.RUN)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO)
+    from . import get_models
+
+    mgr = ClusterManager.create(models=get_models(), shutdown_on_close=False)
+    mgr.manage_loop()
