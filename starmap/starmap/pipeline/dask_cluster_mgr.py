@@ -301,6 +301,8 @@ class ClusterManager:
     def manage(self):
         for cluster_info in self.cluster_info_list():
             cluster_name = cluster_info["cluster_name"]
+            if cluster_name == "local":
+                continue
             desired_state = ClusterState[cluster_info["desired_state"]]
             cluster_id = cluster_info.get("cluster_id")
 
