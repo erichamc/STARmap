@@ -51,8 +51,9 @@ def populate(
             )
             state = mgr.get_desired_state(cluster_name)
             if state != dask_cluster_mgr.ClusterState.RUN:
+                logger.info("Not populating %s in state %s", cluster_name, state)
                 break
-            logger.info("Setting dask client")
+            logger.info("Setting dask client for %s", cluster_name)
             mgr.get_client(cluster_name, wait_time_sec=120)
 
         needs_gpu = info.get("gpu")
