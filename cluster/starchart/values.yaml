@@ -396,6 +396,8 @@ runner:
   clusters:
     - name: local
       replicaCount: 3
+    - name: cpu-1-6
+      replicaCount: 4
     - name: cpu-8-180
       replicaCount: 2
     - name: gpu-20

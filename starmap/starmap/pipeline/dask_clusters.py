@@ -13,6 +13,7 @@ def setup_metadata(models=None):
     # unused clusters removed.
     cluster = np.array(
         [
+            ("cpu-1-6", 1, 1, 6, 0, None, 0, 200),
             ("cpu-8-180", 8, 8, 180, 0, None, 0, 15),
             ("gpu-20", 1, 3, 20, 1, None, 0, 100),
             ("gpu-40", 1, 7, 45, 1, None, 0, 100),
@@ -46,11 +47,11 @@ def setup_metadata(models=None):
             ("cpu-8-180", "RawDataQaRound", None),
             ("cpu-8-180", "StitchRound", "adjacent"),
             ("cpu-8-180", "StitchRoundConvert", None),
+            ("cpu-8-180", "TiffStackRound", None),
             ("gpu-20", "CellExpand", None),
             ("gpu-20", "RegisterComb", None),
             ("gpu-20", "RegisterStainRound", None),
             ("gpu-40", "PreprocessRound", None),
-            ("gpu-40", "TiffStackRound", None),
             ("local", "Acquisition", None),
             ("local", "AcquisitionRoundMetadata", None),
             ("local", "AnalyzeCarryOver", None),
