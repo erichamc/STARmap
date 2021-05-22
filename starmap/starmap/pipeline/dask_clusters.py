@@ -37,6 +37,8 @@ def setup_metadata(models=None):
     # Data taken 2020/04/10 via `models.DaskClusterTableJoin.fetch()`
     cluster_table_join = np.array(
         [
+            ("cpu-1-6", "RawDataQaRound", None),
+            ("cpu-1-6", "TiffStackRound", None),
             ("cpu-8-180", "Analyze", None),
             ("cpu-8-180", "ConvexHull", None),
             ("cpu-8-180", "FeatureSegmentJoin", None),
@@ -44,10 +46,8 @@ def setup_metadata(models=None):
             ("cpu-8-180", "Featurize", None),
             ("cpu-8-180", "FeaturizeSparse", None),
             ("cpu-8-180", "NormalizeRound", None),
-            ("cpu-8-180", "RawDataQaRound", None),
             ("cpu-8-180", "StitchRound", "adjacent"),
             ("cpu-8-180", "StitchRoundConvert", None),
-            ("cpu-8-180", "TiffStackRound", None),
             ("gpu-20", "CellExpand", None),
             ("gpu-20", "RegisterComb", None),
             ("gpu-20", "RegisterStainRound", None),
