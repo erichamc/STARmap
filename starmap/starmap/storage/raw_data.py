@@ -199,7 +199,7 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
                 io.makedirs(io.dirname(local_tiff_path), exist_ok=True)
             else:
                 local_tiff_path = io.join(tmpdir, f"CH_{channel}", basename)
-            local_tiff_path.parent.mkdir(parents=True, exist_ok=True)
+            io.makedirs(io.dirname(local_tiff_path), exist_ok=True)
             tifffile.imsave(local_tiff_path, arr, compression=("DEFLATE", 5))
 
         if not io.is_local(tiff_path):
