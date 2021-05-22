@@ -93,7 +93,7 @@ def create_manager_pool(name):
             "machine_type": "n1-highmem-4",
             "oauth_scopes": ["https://www.googleapis.com/auth/devstorage.full_control"],
             "disk_size_gb": 50,
-            "image_type": "cos_containerd",
+            "image_type": "cos",
         },
         "autoscaling": {
             "enabled": True,
@@ -112,7 +112,7 @@ def create_user_pool(name, machine_type, accelerators=0):
             "oauth_scopes": ["https://www.googleapis.com/auth/devstorage.full_control"],
             "disk_size_gb": 200,
             "disk_type": "pd-ssd",
-            "image_type": "cos_containerd",
+            "image_type": "cos",
             "labels": {
                 "hub.jupyter.org/node-purpose": "user",
             },
@@ -147,7 +147,7 @@ def create_worker_pool(name, machine_type, accelerators=0, max_count=10):
         "config": {
             "machine_type": machine_type,
             "oauth_scopes": ["https://www.googleapis.com/auth/devstorage.full_control"],
-            "image_type": "cos_containerd",
+            "image_type": "cos",
             "preemptible": True,
             "taints": [
                 {
@@ -191,7 +191,7 @@ def create_igneous_pool(name, machine_type, max_count):
                 "https://www.googleapis.com/auth/service.management.readonly",
                 "https://www.googleapis.com/auth/trace.append",
             ],
-            "image_type": "cos_containerd",
+            "image_type": "cos",
             "preemptible": True,
             "taints": [
                 {"key": "starmap.org/role", "value": "igneous", "effect": "NO_SCHEDULE"}
@@ -220,7 +220,7 @@ def create_stitcher_pool(name, machine_type, max_count):
             "machine_type": machine_type,
             "oauth_scopes": ["https://www.googleapis.com/auth/devstorage.full_control"],
             "disk_size_gb": 5000,
-            "image_type": "cos_containerd",
+            "image_type": "cos",
             "accelerators": [
                 {"accelerator_count": 1, "accelerator_type": "nvidia-tesla-t4"}
             ],
