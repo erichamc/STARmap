@@ -69,7 +69,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
             key[column_tiff] = path_tiff
             task_tiff = storage.write_imagej_tiff(
-                arr_z, path_tiff, compression=("DEFLATE", 5)
+                arr_z, path_tiff, compression=("DEFLATE", 1)
             )
             return task_z, task_tiff
 
