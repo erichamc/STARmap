@@ -21,7 +21,7 @@
                     {{ c.cluster_id }}
                 </a>
             </td>
-            <td>{{ moment(c.ts).format() }}</td>
+            <td>{{ moment(c.dask_cluster_id_ts).format() }}</td>
         </tr>
         {% endfor %}
     </tbody>
