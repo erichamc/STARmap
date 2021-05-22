@@ -397,7 +397,7 @@ runner:
     - name: local
       replicaCount: 3
     - name: cpu-1-6
-      replicaCount: 4
+      replicaCount: 8
     - name: cpu-8-180
       replicaCount: 2
     - name: gpu-20
