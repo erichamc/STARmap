@@ -41,7 +41,8 @@ def main(service_account_cred_file, project_id, zone, schema):
         gke_node_pools.create_user_pool(
             "jhub-user-pool-xlarge-gpu", "n1-highmem-96", accelerators=4
         ),
-        gke_node_pools.create_worker_pool("wrkr-cpu", "n1-highmem-32", max_count=20),
+        gke_node_pools.create_worker_pool("wrkr-cpu-lg", "n1-highmem-32", max_count=20),
+        gke_node_pools.create_worker_pool("wrkr-cpu-sm", "n1-highmem-4", max_count=200),
         gke_node_pools.create_worker_pool(
             "wrkr-gpu", "n1-highmem-4", accelerators=1, max_count=200
         ),
