@@ -96,4 +96,4 @@ def preprocess_tiff(
     # using 'synchronous'
     result = result.compute(scheduler="synchronous")
     result = result.astype(raw_data.dtype)
-    io_lib.write_tiff(out_file, result, compression=("DEFLATE", 1))
+    io_lib.write_tiff(out_file, result)

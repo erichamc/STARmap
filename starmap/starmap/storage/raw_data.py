@@ -7,7 +7,6 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
-import tifffile
 import xarray as xr
 
 from starmap import io, io_lib, utils
@@ -202,7 +201,7 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
             io.makedirs(local_tiff_dir, exist_ok=True)
 
             local_tiff_path = io.join(local_tiff_dir, basename)
-            tifffile.imsave(local_tiff_path, arr, compression=("DEFLATE", 1))
+            io_lib.write_tiff(local_tiff_path, arr)
 
         if not io.is_local(tiff_path):
             io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
