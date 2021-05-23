@@ -41,7 +41,7 @@ def sorted_table_info(schema, models):
         "NucleusSegmentConvert": {},
         "CellSegment": {"gpu": True},
         "CellSegmentConvert": {},
-        "CellExpand": {},
+        "CellExpand": {"gpu": True},
         "CellExpandConvert": {},
         "SegmentViz": {},
         "ConvexHull": {},
