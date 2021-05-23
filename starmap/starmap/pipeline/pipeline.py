@@ -9,7 +9,6 @@ import numpy as np
 import xarray as xr
 
 from starmap import io, storage, utils
-from starmap.constants import OUTPUT_DIRS, PROCESSED, VIZ
 from starmap.storage import raw_data
 
 from . import pipeline_utils
@@ -29,19 +28,21 @@ def get_models():
 
 def get_schema_and_models():
     prefix = os.environ["STARMAP_DB_PREFIX"]
-    return get_schema_and_models_from_args(prefix, OUTPUT_DIRS)
+    return get_schema_and_models_from_args(prefix)
 
 
-def get_schema_and_models_from_args(prefix, dirs):
+def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
+    if processed_dir is None:
+        processed_dir = os.environ["STARMAP_PROCESSED_DATA_PATH"]
+    if viz_dir is None:
+        viz_dir = os.environ["STARMAP_VIZ_DATA_PATH"]
     db_name = f"{prefix}_starmap"
     schema = dj.schema(db_name)
 
     class PathTableMixin:
         """Provides a `path` method for creating a method unique to a db key."""
 
-        _dirs = dirs
-
-        def path(self, column, key, kind):
+        def path(self, column, key, basedir):
             """Given a key, provide a unique path based on the base directory, db and table."""
             primary_attrs = set(self.primary_key)
             try:
@@ -50,21 +51,20 @@ def get_schema_and_models_from_args(prefix, dirs):
                 raise PipelineError(
                     "Retreiving with setting full primary key."
                 ) from err
-            toplevel_dir = self._dirs[kind]
             key_hash = dj.hash.key_hash(primary_key)
             path_full = io.join(
-                toplevel_dir, self.database, self.table_name, column, key_hash
+                basedir, self.database, self.table_name, column, key_hash
             )
             key[column] = path_full
             return path_full
 
         def write_z_proj(self, arr_z, prefix, key):
             column_z = f"{prefix}_z_path"
-            path_z = self.path(column_z, key, PROCESSED)
+            path_z = self.path(column_z, key, processed_dir)
             task_z = storage.write_array(arr_z, path_z, overwrite=True)
 
             column_tiff = f"{prefix}_tiff_path"
-            path_tiff = self.path(column_tiff, key, VIZ)
+            path_tiff = self.path(column_tiff, key, viz_dir)
             # Make tiff filename readable, as they are often downloaded.
             path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
             key[column_tiff] = path_tiff
@@ -75,13 +75,13 @@ def get_schema_and_models_from_args(prefix, dirs):
 
         def write_viz(self, arr, arr_z, prefix, key, layer_type):
             column = f"{prefix}_viz_path"
-            path = self.path(column, key, VIZ)
+            path = self.path(column, key, viz_dir)
             task = storage.write_cloud_volume(
                 arr, path, layer_type=layer_type, overwrite=True
             )
 
             column_z = f"{prefix}_viz_z_path"
-            path_z = self.path(column_z, key, VIZ)
+            path_z = self.path(column_z, key, viz_dir)
             task_z = storage.write_cloud_volume(
                 arr_z, path_z, layer_type=layer_type, overwrite=True
             )
@@ -280,7 +280,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     "acquisition_round_fov_len",
                 )
 
-                path = self.path("tiff_stack_round_path", key, PROCESSED)
+                path = self.path("tiff_stack_round_path", key, processed_dir)
                 tasks = raw_data.ims_to_tiff_stack(
                     full_prefix, num_channels, shape, fov_len, path
                 )
@@ -359,7 +359,7 @@ def get_schema_and_models_from_args(prefix, dirs):
 
                 from starmap import reconstruction
 
-                path = self.path("preprocess_round_path", key, PROCESSED)
+                path = self.path("preprocess_round_path", key, processed_dir)
 
                 tiff_path = (Pipeline.TiffStackRound & key).fetch1(
                     "tiff_stack_round_path"
@@ -485,9 +485,9 @@ def get_schema_and_models_from_args(prefix, dirs):
                     Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
                 )
 
-                path = self.path("stitch_round_path", key, PROCESSED)
+                path = self.path("stitch_round_path", key, processed_dir)
                 solutions_path = self.path(
-                    "stitch_round_solutions_path", key, PROCESSED
+                    "stitch_round_solutions_path", key, processed_dir
                 )
 
                 params = (Pipeline.StitchParams & key).fetch1()
@@ -913,7 +913,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims("round")
 
-                path = self.path("register_full_round_path", key, PROCESSED)
+                path = self.path("register_full_round_path", key, processed_dir)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
                 dask.compute(tasks)
 
@@ -1069,7 +1069,9 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["featurize_sparse_begin_ts"] = datetime.utcnow()
 
-                coords_path = self.path("featurize_sparse_coords_path", key, PROCESSED)
+                coords_path = self.path(
+                    "featurize_sparse_coords_path", key, processed_dir
+                )
 
                 params = (Pipeline.FeaturizeSparseParams & key).fetch1()
                 minmass = params["featurize_sparse_minmass"]
@@ -1143,8 +1145,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                     from starmap import normalization
 
                     data_norm = normalization.normalize_arr(data_reg, channel_base)
-                    path = self.path("normalize_round_path", key, PROCESSED)
-                    tasks = storage.write_array(data_norm, path, PROCESSED)
+                    path = self.path("normalize_round_path", key, processed_dir)
+                    tasks = storage.write_array(data_norm, path, processed_dir)
                     dask.compute(tasks)
 
                 self.insert1(key)
@@ -1281,7 +1283,7 @@ def get_schema_and_models_from_args(prefix, dirs):
             def make(self, key):
                 key["featurize_begin_ts"] = datetime.utcnow()
                 featurize_coords_path = self.path(
-                    "featurize_coords_path", key, PROCESSED
+                    "featurize_coords_path", key, processed_dir
                 )
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1(
@@ -1397,7 +1399,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 data.attrs.setdefault("processing", []).append(params)
 
-                path = self.path("nucleus_segment_path", key, PROCESSED)
+                path = self.path("nucleus_segment_path", key, processed_dir)
                 tasks = storage.write_array(data, path)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1521,7 +1523,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 data.attrs.setdefault("processing", []).append(params)
 
-                path = self.path("cell_segment_path", key, PROCESSED)
+                path = self.path("cell_segment_path", key, processed_dir)
                 tasks = storage.write_array(data, path)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1597,7 +1599,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 data.attrs.setdefault("processing", []).append(params)
 
-                path = self.path("cell_expand_path", key, PROCESSED)
+                path = self.path("cell_expand_path", key, processed_dir)
                 tasks = storage.write_array(data, path)
 
                 dask.compute(tasks)
@@ -1686,7 +1688,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 # This is small-ish data, so can be can be consolidated into a few partitions.
                 # df_convex_hull = df_convex_hull.repartition(npartitions=10)
 
-                convex_hull_path = self.path("convex_hull_path", key, PROCESSED)
+                convex_hull_path = self.path("convex_hull_path", key, processed_dir)
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1726,7 +1728,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
 
                 feature_segment_join_path = self.path(
-                    "feature_segment_join_path", key, PROCESSED
+                    "feature_segment_join_path", key, processed_dir
                 )
                 tasks = storage.write_df(df_hull_join, feature_segment_join_path)
                 dask.compute(tasks)
@@ -1766,7 +1768,7 @@ def get_schema_and_models_from_args(prefix, dirs):
                     ddf_coords, segment_arr.squeeze(["round", "channel"])
                 )
 
-                path = self.path("feature_sparse_segment_join_path", key, PROCESSED)
+                path = self.path("feature_sparse_segment_join_path", key, processed_dir)
                 tasks = storage.write_df(df_join, path)
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1891,8 +1893,8 @@ def get_schema_and_models_from_args(prefix, dirs):
                 )
                 cell_seg_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
 
-                signal_path = self.path("analyze_signal_path", key, PROCESSED)
-                stats_path = self.path("analyze_stats_path", key, PROCESSED)
+                signal_path = self.path("analyze_signal_path", key, processed_dir)
+                stats_path = self.path("analyze_stats_path", key, processed_dir)
 
                 params = (Pipeline.AnalyzeParams & key).fetch1()
                 analyze_levels = params["analyze_levels"]
