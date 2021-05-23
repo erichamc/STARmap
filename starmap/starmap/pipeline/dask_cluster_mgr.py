@@ -157,17 +157,10 @@ class ClusterManager:
 
     def create_default_clusters(self, state=None):
         for name in self.cluster.fetch("cluster_name"):
-            self._create_cluster(name)
-            if state:
-                self.set_desired_state(name, state)
+            self._create_cluster(name, state)
 
-    def _create_cluster(self, name=None, worker_options=None):
-        if name is None and worker_options is None:
-            raise ClusterError("Need to specify one of `name` or `worker_options`")
-        if name is not None and worker_options is not None:
-            raise ClusterError("Cannot specify both `name` and `worker_options`")
-
-        if name:
+    def _create_cluster(self, name, worker_options=None, state=ClusterState.RUN):
+        if worker_options is None:
             columns = [
                 "worker_cores",
                 "reserved_cores",
@@ -177,6 +170,9 @@ class ClusterManager:
             ]
             info = (self.cluster & {"cluster_name": name}).fetch1()
             worker_options = {k: info[k] for k in columns if info[k] is not None}
+            logging.info(
+                "No worker_options given.  Look-up by name gives: %s", worker_options
+            )
 
         options = self.gateway.cluster_options()
         for key, value in worker_options.items():
@@ -208,6 +204,8 @@ class ClusterManager:
             stream_handler.setFormatter(formatter)
 
         client.register_worker_callbacks(setup=setup_logging)
+
+        mgr.set_desired_state(state)
 
         logger.info("Successfully created cluster: %s %s", name, cluster.name)
         return cluster
@@ -325,7 +323,7 @@ class ClusterManager:
             else:
                 try:
                     self.gateway.connect(cluster_id)
-                except ClusterError as exc:  # Cluster is not running.
+                except dask_gateway.GatewayClusterError as exc:
                     logger.warning(
                         "Could not connect, deleting metadata and restarting: %s", exc
                     )
@@ -335,6 +333,7 @@ class ClusterManager:
                     if desired_state == ClusterState.RESTART:
                         logger.info("...Restarting")
                         self._shutdown_cluster(cluster_name)
+                        logger.info("...Creating")
                         self._create_cluster(cluster_name)
                         self.set_desired_state(cluster_name, ClusterState.RUN)
                     else:
