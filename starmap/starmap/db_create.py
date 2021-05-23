@@ -1,14 +1,16 @@
 """Short script to create a fresh database."""
 import argparse
 import os
+import pprint
 import subprocess
 
 import pymysql
 
 
-def main(schema):
-    setup_env(schema)
-    create_db(schema)
+def main(use_env, schema):
+    if not use_env:
+        setup_env(schema)
+    create_db()
     create_schema()
 
 
@@ -32,7 +34,7 @@ def secret2env(secret, env_var):
     os.environ[env_var] = result.stdout.decode("utf-8").strip()
 
 
-def create_db(schema):
+def create_db():
     connection = pymysql.connect(
         host=os.environ["DJ_HOST"],
         user=os.environ["DJ_USER"],
@@ -40,6 +42,7 @@ def create_db(schema):
     )
     cursor = connection.cursor()
     print("Creating pipeline database")
+    schema = os.environ["STARMAP_DB_PREFIX"]
     cursor.execute(f"CREATE DATABASE {schema}_starmap")
 
 
@@ -48,11 +51,19 @@ def create_schema():
     from starmap import pipeline
 
     print("Creating schema")
-    pipeline.get_models()
+    models = pipeline.get_models()
+    models = [m for m in models.__dict__.keys() if not m.startswith("__")]
+    print("DB models:")
+    pprint.pprint(models)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--schema", required=True, help="Name of database schema.")
+    parser.add_argument(
+        "--use_env", action="store_true", help="Use env vars to create db."
+    )
+    parser.add_argument(
+        "--schema", help="Name of database schema (only used if --use_env not set)."
+    )
     args = parser.parse_args()
-    main(args.schema)
+    main(args.use_env, args.schema)
