@@ -493,16 +493,16 @@ igneous:
   resources:
     limits:
       cpu: "15.5"
-      memory: 60G
+      memory: 40G
     requests:
       cpu: 15.5
-      memory: 60G
+      memory: 40G
 
   autoscaling:
     enabled: true
     minReplicas: 1
     maxReplicas: 500
-    targetCPUUtilizationPercentage: 60
+    targetCPUUtilizationPercentage: 70
 
   tolerations:
     - key: starmap.org/role
