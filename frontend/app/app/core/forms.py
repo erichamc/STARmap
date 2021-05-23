@@ -1,5 +1,6 @@
 """Forms for entering metadata for StarMap pipeline."""
 
+from app.core.form_utils import IntTupleField, StringTupleField, TupleSize
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import (
@@ -9,8 +10,6 @@ from wtforms.validators import (
     Optional,
     ValidationError,
 )
-
-from app.core.form_utils import IntTupleField, StringTupleField, TupleSize
 
 NAME_MAX_LEN = 30
 PATH_MAX_LEN = 2000

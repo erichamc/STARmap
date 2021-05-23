@@ -12,13 +12,15 @@ import zlib
 import datajoint as dj
 import numpy as np
 import stringcase
+import xarray as xr
+from app.core import forms
 from bokeh import embed, layouts
 from bokeh import models as bokeh_models
 from bokeh import plotting
 from flask import (
-    abort,
     Blueprint,
     Markup,
+    abort,
     flash,
     json,
     jsonify,
@@ -30,10 +32,6 @@ from flask import (
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
 from wtforms import SelectField
-import xarray as xr
-
-from app.core import forms
-from app.core import frontend_io
 
 
 class PipelineError(Exception):
@@ -319,10 +317,11 @@ def acquisition_get(acquisition_name):
             logger.error(msg)
             return jsonify(msg), 400
 
-        flash(
-            f'Created new acquisition round {form.acquisition_round.data} with prefix "{form.acquisition_round_prefix.data}"',
-            category="success",
+        msg = (
+            f"Created new acquisition round {form.acquisition_round.data} "
+            f"with prefix {form.acquisition_round_prefix.data}"
         )
+        flash(msg, category="success")
 
     # Recreate form, as POST may have changed rounds choices.
     form = create_prefix_form()
@@ -468,7 +467,10 @@ def specification_list():
             try:
                 models.Specification.insert1(row)
             except dj.errors.DuplicateError:
-                msg = f"Error! Specification not created. Attempted to use duplicate name: {form.specification_params_name.data}"
+                msg = (
+                    f"Error! Specification not created. Attempted to use duplicate "
+                    f"name: {form.specification_params_name.data}"
+                )
                 logger.error(msg)
                 flash(msg, category="danger")
             else:

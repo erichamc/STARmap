@@ -10,25 +10,26 @@ logger = logging.getLogger(__name__)
 
 def gcs():
     import gcsfs
+
     return gcsfs.GCSFileSystem()
 
 
 def is_local(fname):
-    return not fname.startswith('gs://')
+    return not fname.startswith("gs://")
 
 
 def is_gcs(fname):
-    return fname.startswith('gs://')
+    return fname.startswith("gs://")
 
 
 def fopen(fname, mode):
-    logger.debug('Opening file %s', fname)
+    logger.debug("Opening file %s", fname)
     if is_gcs(fname):
         try:
             return gcs().open(fname, mode)
         except FileNotFoundError:
             raise FileNotFoundError(fname)
-    if fname.startswith('http://') or fname.startswith('https://'):
+    if fname.startswith("http://") or fname.startswith("https://"):
         return request.urlopen(fname)  # Ignoring mode!
     return open(fname, mode)
 
@@ -36,7 +37,7 @@ def fopen(fname, mode):
 def glob(path, **kwargs):
     if is_gcs(path):
         results = gcs().glob(path, **kwargs)
-        return ['gs://' + r for r in results]
+        return ["gs://" + r for r in results]
     return _glob.glob(path, **kwargs)
 
 
@@ -48,13 +49,13 @@ def join(path, *paths):
 
 def listdir(path):
     if is_gcs(path):
-        prefix = path[5:] + '/'
+        prefix = path[5:] + "/"
         paths = []
         for result in gcs().listdir(path):
-            name = result['name']
+            name = result["name"]
             assert name.startswith(prefix)
-            base = name[len(prefix):]
-            paths.append(base.rstrip('/'))
+            base = name[len(prefix) :]
+            paths.append(base.rstrip("/"))
         return paths
     return os.listdir(path)
 
@@ -89,9 +90,14 @@ def read_array(path):
     try:
         obj = xr.open_zarr(path)
     except ValueError as err:
-        raise ValueError('Failed attempt to read data array from zarr at path: "%s"' % path_orig) from err
+        raise ValueError(
+            'Failed attempt to read data array from zarr at path: "%s"' % path_orig
+        ) from err
 
     var_names = list(obj.keys())
-    assert len(var_names) == 1, 'Found more than 1 data array: %s at "%s"' % (var_names, path_orig)
+    assert len(var_names) == 1, 'Found more than 1 data array: %s at "%s"' % (
+        var_names,
+        path_orig,
+    )
 
     return obj[var_names[0]]
