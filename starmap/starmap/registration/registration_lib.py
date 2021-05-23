@@ -193,9 +193,7 @@ def apply_shift_chunk(data, shift, order):
         return data
 
     data = data.squeeze(0)  # channel dimension.
-    shift = shift.squeeze(
-        (0, 1, 2, 3)
-    )  # channel, z_chunk, y_chunk, x_chunk dimensions.
+    shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk
 
     import cupy as cp
 
@@ -204,10 +202,6 @@ def apply_shift_chunk(data, shift, order):
     # import cupyx.scipy.ndimage.interpolation as interp
     import cupyimg.scipy.ndimage.interpolation as interp
 
-    # TODO: Once nan cval supported, switch to it.
-    # https://github.com/cupy/cupy/issues/4082
-
     data_cp = cp.asarray(data)
-    data_shifted_cp = interp.shift(data_cp, shift, order=order)
-    data_shifted_cp = data_shifted_cp[None]  # Add back singleton channel dimension.
-    return cp.asnumpy(data_shifted_cp)
+    data_cp[:] = interp.shift(data_cp, shift, order=order)
+    return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.
