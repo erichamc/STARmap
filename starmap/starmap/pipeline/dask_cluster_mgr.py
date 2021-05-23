@@ -342,7 +342,5 @@ class ClusterManager:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    from . import get_models
-
-    mgr = ClusterManager.create(models=get_models(), shutdown_on_close=False)
+    mgr = ClusterManager.create(shutdown_on_close=False)
     mgr.manage_loop()
