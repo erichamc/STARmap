@@ -10,6 +10,14 @@ image:
   # Overrides the image tag whose default is the chart appVersion.
   tag: ""
 
+execution:
+  # -p 0 means use all available cores
+  command: ["python"]
+  args:
+    - "/igneous/igneous/task_execution.py"
+    - "-p"
+    - "0"
+
 imagePullSecrets: []
 nameOverride: ""
 fullnameOverride: ""
