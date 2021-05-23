@@ -26,8 +26,8 @@ def df_create(data):
         "y": np.float32,
         "x": np.float32,
         "mass": np.float32,
-        "round_detected": np.int8,
         "channel_detected": np.int8,
+        "round_detected": np.int8,
     }
     return pd.DataFrame(data, columns=dtypes.keys()).astype(dtypes).set_index("feature")
 
@@ -50,9 +50,9 @@ def comb_testdata():
     df_coords = df_create(
         [
             [0, 10, 24, 11, 3860.12, 0, 0],  # positions[1]
-            [1, 10, 26, 29, 9360.46, 0, 1],  # positions[2]
+            [1, 10, 26, 29, 9360.46, 1, 0],  # positions[2]
             [2, 20, 14, 28, 3860.12, 0, 0],  # positions[0]
-            [3, 39, 20, 29, 9360.46, 0, 1],  # positions[3]
+            [3, 39, 20, 29, 9360.46, 1, 0],  # positions[3]
         ]
     )
     signal = np.array(
@@ -98,7 +98,7 @@ def comb_testdata():
 
 @pytest.fixture
 def comb_testdata_chunked(comb_testdata):
-    chunked_index = [0, 11, 1, 13]
+    chunked_index = [0, 3, 1, 5]
 
     df_coords = comb_testdata.df_coords
     df_coords.index = pd.Series(chunked_index, name="feature")
@@ -133,17 +133,17 @@ def seq_testdata():
 
     df_coords = df_create(
         [
-            [0, 20, 14, 28, 3860.12, 0, 0],
-            [1, 10, 24, 11, 9360.47, 0, 1],
-            [2, 10, 26, 29, 14012.18, 1, 0],
+            [0, 10, 24, 11, 9360.47, 1, 0],
+            [1, 10, 26, 29, 14012.18, 0, 1],
+            [2, 20, 14, 28, 3860.12, 0, 0],
             [3, 39, 20, 29, 16219.83, 1, 1],
         ]
     )
     signal = np.array(
         [
-            [[3401, 0], [0, 0]],
             [[0, 4961], [0, 0]],
             [[0, 0], [5715, 0]],
+            [[3401, 0], [0, 0]],
             [[0, 0], [0, 6103]],
         ],
         dtype=np.float32,
@@ -154,7 +154,7 @@ def seq_testdata():
 
 @pytest.fixture
 def seq_testdata_chunked(seq_testdata):
-    chunked_index = [1, 8, 19, 29]
+    chunked_index = [0, 11, 1, 13]
 
     df_coords = seq_testdata.df_coords
     df_coords.index = pd.Series(chunked_index, name="feature")

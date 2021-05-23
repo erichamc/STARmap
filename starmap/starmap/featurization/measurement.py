@@ -40,7 +40,7 @@ def measure_signal(image, ddf_array, crop, depth=None):
     """
     assert image.numblocks[2:] == ddf_array.shape
 
-    image = da.asarray(image).rechunk({0: 1, 1: 1})
+    image = da.asarray(image).rechunk({0: 1, 1: -1})
     if depth is not None:
         assert len(depth) == 3
         depth_overlap = (0, 0) + tuple(depth)
@@ -51,7 +51,6 @@ def measure_signal(image, ddf_array, crop, depth=None):
     signal = []
     for idx_chunk, chunk in block_iter_all:
         ddf = ddf_array[idx_chunk[2:]]
-        chunk = chunk.squeeze(axis=(0, 1))
         ddf_signal_chunk = dask.delayed(measure_chunk)(
             chunk, ddf, crop, depth, idx_chunk
         )
@@ -62,27 +61,35 @@ def measure_signal(image, ddf_array, crop, depth=None):
 
 def measure_chunk(chunk, df, crop, depth, idx_chunk):
     """Measures statistics of dots in a numpy-based image."""
-    signal = np.empty(len(df.index), dtype=np.float32)
+    assert chunk.shape[0] == 1
 
     if depth is None:
-        offsets = np.multiply(idx_chunk[2:], chunk.shape)
+        offsets = np.multiply(idx_chunk[2:], chunk.shape[2:])
     else:
-        chunk_shape = chunk.shape - 2 * np.array(depth)
-        offsets = np.multiply(idx_chunk[2:], chunk_shape) - depth
+        chunk_shape = chunk.shape[2:] - 2 * np.array(depth)
+        offsets = np.multiply(idx_chunk[2:], chunk_shape[2:]) - depth
 
     centers = df[["z", "y", "x"]].values - offsets
+
+    num_features = len(df.index)
+    num_channels = chunk.shape[1]
+    signal_shape = (num_features, num_channels)
+    signal = np.empty(signal_shape, dtype=np.float32)
 
     for index, center in enumerate(centers):
         start = (center - crop // 2).astype(np.int64)
         end = (start + crop).astype(np.int64)
-        slices = tuple(slice(s, e) for s, e in zip(start, end))
-        signal[index] = np.sum(chunk[slices])
+        slices_spatial = tuple(slice(s, e) for s, e in zip(start, end))
+        slices = (slice(None), slice(None)) + slices_spatial
+        signal[index] = np.sum(chunk[slices], axis=(2, 3, 4))
 
-    return pd.DataFrame(
-        {
-            "round": np.int8(idx_chunk[0]),
-            "channel": np.int8(idx_chunk[1]),
-            "signal": signal,
-        },
-        index=df.index,
+    idx = np.repeat(df.index, num_channels)
+    rnd = idx_chunk[0]
+    channel = np.tile(range(num_channels), num_features)
+    signal = signal.flatten()
+
+    df_signal = pd.DataFrame(
+        {"round": rnd, "channel": channel, "signal": signal}, index=idx
     )
+    df_signal.index.name = df.index.name
+    return df_signal.astype(META.dtypes)

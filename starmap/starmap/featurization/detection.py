@@ -19,8 +19,18 @@ META = dd.utils.make_meta(
         ("y", np.float32),
         ("x", np.float32),
         ("mass", np.float32),
-        ("round_detected", np.int8),
         ("channel_detected", np.int8),
+        ("round_detected", np.int8),
+    ],
+    index=pd.Int64Index([0], name="feature"),
+)
+
+META_CHAN_CHUNK = dd.utils.make_meta(
+    [
+        ("z", np.float32),
+        ("y", np.float32),
+        ("x", np.float32),
+        ("mass", np.float32),
     ],
     index=pd.Int64Index([0], name="feature"),
 )
@@ -52,7 +62,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
         Index is feature
     """
     assert image.ndim == 5
-    image = da.asarray(image).rechunk({0: 1, 1: 1})
+    image = da.asarray(image).rechunk({0: 1, 1: -1})
 
     if depth is not None:
         assert len(depth) == 3
@@ -73,7 +83,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
         )
         ddf_all[idx_chunk] = dd.from_delayed(ddf_delayed, meta=META)
 
-    # Merge together all detections from every round/channel for a given block
+    # Merge together all detections from every round for a given block
     ddf_array = np.empty(image.numblocks[2:], dtype=object)
     for idx_spatial in np.ndindex(*ddf_array.shape):
         idx_all = (...,) + idx_spatial
@@ -90,6 +100,46 @@ def detect_features(image, diameter, minmass, separation, depth=None):
 def detect_features_chunk(
     chunk, diameter, minmass, separation, depth, idx_chunk, num_blocks
 ):
+    df = []
+    for channel in range(chunk.shape[1]):
+        chunk_channel = chunk[:, channel]
+        df_cc = detect_features_chunk_channel(
+            chunk_channel, diameter, minmass, separation, depth
+        )
+        df_cc["channel_detected"] = channel
+        df.append(df_cc)
+    df = pd.concat(df)
+
+    chunk_shape_spatial = np.asarray(chunk.shape[2:])
+
+    # Need to filter out detections in the overlap-borders.
+    if depth is not None:
+        chunk_shape_spatial -= 2 * np.asarray(depth)
+        df[["z", "y", "x"]] -= depth
+
+        ddf_spatial = df[["z", "y", "x"]]
+        keep = (ddf_spatial > 0) & (ddf_spatial < chunk_shape_spatial)
+        df = df[keep.all(axis=1)]
+
+        if df.empty:
+            return META
+
+    df = df.sort_values(["z", "y", "x"])
+    df[["z", "y", "x"]] += np.multiply(idx_chunk[2:], chunk_shape_spatial)
+    df["round_detected"] = idx_chunk[0]
+
+    total_blocks = np.prod(num_blocks)
+    shift = int(np.ceil(np.log2(total_blocks)))
+    block_index = np.ravel_multi_index(idx_chunk, num_blocks)
+
+    df = df.reset_index(drop=True)
+    df.index = (df.index.values << shift) + block_index
+    df.index.name = "feature"
+
+    return df.astype(META.dtypes)
+
+
+def detect_features_chunk_channel(chunk, diameter, minmass, separation, depth):
     """Detects dots on a numpy-backed image."""
     with warnings.catch_warnings():
         for msg in IGNORE_TRACKPY_WARNINGS:
@@ -111,39 +161,11 @@ def detect_features_chunk(
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
     # so return an (empty) frame with correct metadata.
     if df.empty:
-        return META
+        return META_CHAN_CHUNK.copy()
 
     df = df.dropna()
     if df.empty:
-        return META
+        return META_CHAN_CHUNK.copy()
 
-    chunk_shape_spatial = np.asarray(chunk.shape[2:])
-
-    # Need to filter out detections in the overlap-borders so that the reset_index
-    # creates an index that is correctly numbered.
-    if depth is not None:
-        chunk_shape_spatial -= 2 * np.asarray(depth)
-        df[["z", "y", "x"]] -= depth
-
-        ddf_spatial = df[["z", "y", "x"]]
-        keep = (ddf_spatial > 0) & (ddf_spatial < chunk_shape_spatial)
-        df = df[keep.all(axis=1)]
-
-        if df.empty:
-            return META
-
-    df = df.sort_values(["z", "y", "x"])
-    df[["z", "y", "x"]] += np.multiply(idx_chunk[2:], chunk_shape_spatial)
-    df["round_detected"] = idx_chunk[0]
-    df["channel_detected"] = idx_chunk[1]
-
-    df = df.reset_index(drop=True)
-
-    total_blocks = np.prod(num_blocks)
-    shift = int(np.ceil(np.log2(total_blocks)))
-    block_index = np.ravel_multi_index(idx_chunk, num_blocks)
-
-    df.index = (df.index.values << shift) + block_index
     df.index.name = "feature"
-
-    return df.astype(META.dtypes)
+    return df.astype(META_CHAN_CHUNK.dtypes)
