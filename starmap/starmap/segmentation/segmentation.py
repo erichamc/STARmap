@@ -1,6 +1,4 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
-import gc
-
 import dask.array as da
 import numpy as np
 import xarray as xr
@@ -304,12 +302,17 @@ def segment_chunk(
         chunk_cp = cp.asarray(chunk)
 
         if chunk.ndim == 3:
-            chunk_cp = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
+            chunk_cp[:] = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
         else:  # 4d data has the cell/nucleus channel as the final dimension
+            # Unfortunate that this is the last dimension, which makes this memory access
+            # quite inefficient (accessing every-other element of array)
             assert chunk.shape[-1] == 2
-            chunk0_cp = ndimage.gaussian_filter(chunk_cp[..., 0], sigma=filter_sigma)
-            chunk1_cp = ndimage.gaussian_filter(chunk_cp[..., 1], sigma=filter_sigma)
-            chunk_cp = cp.stack([chunk0_cp, chunk1_cp], axis=-1)
+            chunk_cp[..., 0] = ndimage.gaussian_filter(
+                chunk_cp[..., 0], sigma=filter_sigma
+            )
+            chunk_cp[..., 1] = ndimage.gaussian_filter(
+                chunk_cp[..., 1], sigma=filter_sigma
+            )
         chunk = cp.asnumpy(chunk_cp)
 
     # Set random seed for reproducibility.
@@ -340,9 +343,6 @@ def segment_chunk(
         tile=tile,
         cellprob_threshold=cellprob_threshold,
     )
-
-    # Cellpose leaves a lot of garbage to be collected.
-    gc.collect()
 
     # Some bits are reserved for identifying which chunk the segmentation was done in.
     segments_max = segments.max()
