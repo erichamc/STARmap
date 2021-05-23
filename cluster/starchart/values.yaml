@@ -432,7 +432,7 @@ runner:
     <<: *jhub-token
 
 
-dask_manager:
+daskmanager:
   enabled: true
 
   image:

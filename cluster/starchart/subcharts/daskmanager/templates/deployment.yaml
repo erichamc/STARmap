@@ -1,21 +1,21 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "dask_manager.fullname" $ }}
+  name: {{ include "daskmanager.fullname" $ }}
   labels:
-    {{- include "dask_manager.labels" $ | nindent 4 }}
+    {{- include "daskmanager.labels" $ | nindent 4 }}
 spec:
   replicas: 1
   selector:
     matchLabels:
-      {{- include "dask_manager.selectorLabels" $ | nindent 6 }}
+      {{- include "daskmanager.selectorLabels" $ | nindent 6 }}
   template:
     metadata:
       {{- with $.Values.podAnnotations }}
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        {{- include "dask_manager.selectorLabels" $ | nindent 8 }}
+        {{- include "daskmanager.selectorLabels" $ | nindent 8 }}
     spec:
       {{- with $.Values.imagePullSecrets }}
       imagePullSecrets:

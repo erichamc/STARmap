@@ -1,4 +1,4 @@
-# Default values for dask_manager.
+# Default values for daskmanager.
 
 image:
   repository: ""
