@@ -48,11 +48,12 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
     step = int(np.ceil(img.shape[0] / num_slices))
 
-    slices = []
+    result = np.empty_like(img)
     for start in range(0, img.shape[0], step):
-        slice_scaled = _zoom_xy_and_crop(img[start : start + step], zoom_xy)
-        slices.append(slice_scaled)
-    return np.concatenate(slices)
+        result[start : start + step] = _zoom_xy_and_crop(
+            img[start : start + step], zoom_xy
+        )
+    return result
 
 
 def _zoom_xy_and_crop(img, zoom_xy):

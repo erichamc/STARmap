@@ -17,9 +17,9 @@ def dots(chunk, tophat_selem, filter_sigma=None):
     from cupyimg.scipy import ndimage
 
     img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
-    img = ndimage.grey_dilation(img, footprint=tophat_selem)
+    ndimage.grey_dilation(img, footprint=tophat_selem, output=img)
     if filter_sigma:
-        img = ndimage.gaussian_filter(img, sigma=filter_sigma)
+        ndimage.gaussian_filter(img, sigma=filter_sigma, output=img)
     cp.subtract(chunk, img, out=img)
     return img
 
