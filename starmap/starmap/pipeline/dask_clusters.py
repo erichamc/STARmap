@@ -37,13 +37,18 @@ def setup_metadata(models=None):
     cluster_table_join = np.array(
         [
             ("cpu-1-6", "Analyze", None),
+            ("cpu-1-6", "CellExpandConvert", None),
+            ("cpu-1-6", "CellSegmentConvert", None),
             ("cpu-1-6", "ConvexHull", None),
             ("cpu-1-6", "FeatureSegmentJoin", None),
             ("cpu-1-6", "FeatureSparseSegmentJoin", None),
             ("cpu-1-6", "Featurize", None),
             ("cpu-1-6", "FeaturizeSparse", None),
             ("cpu-1-6", "NormalizeRound", None),
+            ("cpu-1-6", "NormalizeRoundConvert", None),
+            ("cpu-1-6", "NucleusSegmentConvert", None),
             ("cpu-1-6", "RawDataQaRound", None),
+            ("cpu-1-6", "RegisterFullRoundConvert", None),
             ("cpu-1-6", "StitchRound", "adjacent"),
             ("cpu-1-6", "StitchRoundConvert", None),
             ("cpu-1-6", "TiffStackRound", None),
