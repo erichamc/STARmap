@@ -300,6 +300,7 @@ class ClusterManager:
 
     def manage(self):
         for cluster_info in self.cluster_info_list():
+            time.sleep(2)
             cluster_name = cluster_info["cluster_name"]
             if cluster_name == "local":
                 continue
