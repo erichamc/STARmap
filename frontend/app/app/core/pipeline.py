@@ -583,9 +583,9 @@ def processing_get(acquisition_name, specification_params_name):
         order_by="acquisition_round",
     )
     stitch_tiffs = zip(*stitch_tiffs)
-    reg_tiffs = (models.RegisterFullRound & key).fetch(
+    reg_tiffs = (models.RegisterFullRoundConvert & key).fetch(
         "acquisition_round",
-        "register_full_round_tiff_path",
+        "register_full_round_convert_tiff_path",
         order_by="acquisition_round",
     )
     reg_tiffs = zip(*reg_tiffs)
