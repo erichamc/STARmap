@@ -316,8 +316,9 @@ class ClusterManager:
             )
 
             if desired_state is ClusterState.SHUTDOWN:
-                logger.info("...Shutting down")
-                self._shutdown_cluster(cluster_name)
+                if cluster_id is not None:
+                    logger.info("...Shutting down")
+                    self._shutdown_cluster(cluster_name)
             elif cluster_id is None:
                 logger.info("...Creating")
                 self._create_cluster(cluster_name)
