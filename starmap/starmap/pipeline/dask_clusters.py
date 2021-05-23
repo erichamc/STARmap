@@ -13,7 +13,8 @@ def setup_metadata(models=None):
     # unused clusters removed.
     cluster = np.array(
         [
-            ("cpu-1-6", 1, 1, 6, 0, None, 0, 200),
+            ("cpu-1-6", 1, 1, 8, 0, None, 0, 200),
+            ("cpu-1-24", 1, 1, 24, 0, None, 0, 100),
             ("gpu-20", 1, 3, 20, 1, None, 0, 100),
             ("gpu-40", 1, 7, 45, 1, None, 0, 100),
             ("local", 0, 0, 0, 0, None, 0, 0),
