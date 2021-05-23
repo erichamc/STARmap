@@ -493,15 +493,15 @@ igneous:
   resources:
     limits:
       cpu: "15.5"
-      memory: 40G
+      memory: 35G
     requests:
       cpu: 15.5
-      memory: 40G
+      memory: 35G
 
   autoscaling:
     enabled: true
     minReplicas: 1
-    maxReplicas: 500
+    maxReplicas: 200
     targetCPUUtilizationPercentage: 70
 
   tolerations:
