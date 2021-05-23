@@ -8,7 +8,13 @@ from . import call, detection, measurement
 
 
 def featurize(
-    image, diameter, minmass, separation, crop, detect_first_round_only=False
+    image,
+    diameter,
+    minmass,
+    separation,
+    crop,
+    detect_first_round_only=False,
+    overlap=True,
 ):
     """Run dot detection and measurement on a 5-d image.
 
@@ -39,14 +45,17 @@ def featurize(
         Index matches ddf_array
         Columns are "round", "channel", "signal"
     """
-    # Depth must be large enough to accomodate the radial size of the expected
-    # dot size, as well as the crop area used for measuring dot intensity.
-    depth = np.max([diameter, crop], axis=0) // 2
+    depth = None
 
-    # Depth must also be large enough to reject neighboring dots closer than the
-    # separation.
-    depth = np.max([depth, separation], axis=0)
-    depth = depth.astype(np.int64)
+    if overlap:
+        # Depth must be large enough to accomodate the radial size of the expected
+        # dot size, as well as the crop area used for measuring dot intensity.
+        depth = np.max([diameter, crop], axis=0) // 2
+
+        # Depth must also be large enough to reject neighboring dots closer than the
+        # separation.
+        depth = np.max([depth, separation], axis=0)
+        depth = depth.astype(np.int64)
 
     image_detect = image[[0]] if detect_first_round_only else image
     ddf_array = detection.detect_features(
@@ -58,7 +67,13 @@ def featurize(
 
 
 def featurize_xr(
-    image, diameter_nm, minmass, separation_nm, crop_nm, detect_first_round_only=False
+    image,
+    diameter_nm,
+    minmass,
+    separation_nm,
+    crop_nm,
+    detect_first_round_only=False,
+    overlap=True,
 ):
     """Run dot detection and measurement on a 5-d xarray array.
 
@@ -104,6 +119,7 @@ def featurize_xr(
         separation_px,
         crop_px,
         detect_first_round_only,
+        overlap,
     )
 
     rounds = image["round"].values

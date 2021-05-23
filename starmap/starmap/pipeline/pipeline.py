@@ -1086,8 +1086,15 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
                 from starmap import featurization
 
+                # Turn off overlap.  It is too expensive for dask, and only
+                # results in losing a few sparse dots at the chunk boundaries.
                 ddf_coords, ddf_signal = featurization.featurize_xr(
-                    data_reg, diameter_nm, minmass, separation_nm, crop_nm
+                    data_reg,
+                    diameter_nm,
+                    minmass,
+                    separation_nm,
+                    crop_nm,
+                    overlap=False,
                 )
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 ddf_signal.attrs.setdefault("processing", []).append(params)
