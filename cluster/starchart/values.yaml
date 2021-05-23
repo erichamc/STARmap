@@ -397,9 +397,7 @@ runner:
     - name: local
       replicaCount: 3
     - name: cpu-1-6
-      replicaCount: 8
-    - name: cpu-8-180
-      replicaCount: 2
+      replicaCount: 4
     - name: gpu-20
       replicaCount: 3
     - name: gpu-40
@@ -495,10 +493,10 @@ igneous:
   resources:
     limits:
       cpu: "15.5"
-      memory: 12G
+      memory: 60G
     requests:
       cpu: 15.5
-      memory: 12G
+      memory: 60G
 
   autoscaling:
     enabled: true
