@@ -1870,7 +1870,6 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             definition = """
             analyze_params_name: varchar(30)
             ---
-            analyze_levels = NULL : blob
             """
 
         @schema
@@ -1907,18 +1906,29 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 stats_path = self.path("analyze_stats_path", key, processed_dir)
 
                 params = (Pipeline.AnalyzeParams & key).fetch1()
-                analyze_levels = params["analyze_levels"]
 
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
                 )
                 data_reg = storage.read_rounds(register_paths)
 
-                data_nuc_seg = storage.read_array(nuc_seg_path)
-                data_cell_seg = storage.read_array(cell_seg_path)
+                sqdims = ["round", "channel"]
+                data_nuc_seg = storage.read_array(nuc_seg_path).squeeze(dims=sqdims)
+                data_cell_seg = storage.read_array(cell_seg_path).squeeze(dims=sqdims)
+
+                # TODO: remove hard-coded bg subtraction
+                bg_subtraction = [35, 100, 100, 0, 100]
+                for i in range(data_reg.shape[1]):
+                    mask = data_reg[:, i] > bg_subtraction[i]
+                    subtracted = data_reg[:, i] - bg_subtraction[i]
+                    data_reg[:, i] = np.where(mask, subtracted, 0)
 
                 df_signal, df_stats = analysis.analyze(
-                    data_reg, data_nuc_seg, data_cell_seg, analyze_levels
+                    data_reg,
+                    data_nuc_seg,
+                    data_cell_seg,
+                    bg_subtraction,
+                    skip_encodings={"DAPI", "RNA", "", None},
                 )
                 df_signal.attrs.setdefault("processing", []).append(params)
                 df_stats.attrs.setdefault("processing", []).append(params)

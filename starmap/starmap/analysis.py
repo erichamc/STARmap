@@ -1,11 +1,11 @@
 """Parallel computation of measurements over a labelled image."""
-# pylint: disable=protected-access, unbalanced-tuple-unpacking
+from itertools import cycle
+
 import dask
 import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-import xarray as xr
 from scipy import ndimage
 from scipy.ndimage import measurements
 from skimage import segmentation
@@ -13,146 +13,196 @@ from skimage import segmentation
 KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
 
 
-def analyze(data, mask_nucleus, mask_cell, analyze_levels=None):
+def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
     """Analyze total signal with masks, optionally masking pixels below certain levels.
 
     Analysis is performed on cells, nuclei, and cells with nuclei removed.
 
     Parameters
     ----------
-    data: xr.DataArray
+    image: xr.DataArray
         Raw signal data
     mask_nucleus: xr.DataArray
         Nucleus segment labels.
     mask_cell: xr.DataArray
         Cell segment labels.
-    analyze_levels: array of int
-        Optional signal levels to perform the analysis at (deprecated)
 
     Returns
     -------
     ddf_signal: dask.DataFrame
-        index: kind (categorical), label (int64), level (int16), round (int64), channel (int64)
-        columns: count (int32), sum (float32), encoding (string)
+        index: segment
+        columns: kind, round, channel, count, sum
     ddf_stats: dask.DataFrame
-        index: kind (categorical), label (int64)
-        columns: count (int32), weight (float32), com_0 (float32), com_1 (float32), ...
+        index: segment
+        columns: kind, count, weight, com_0, com_1, ...
     """
+    assert image.dims[:2] == ("round", "channel")
+    assert image.dims[2:] == mask_nucleus.dims
+    assert image.dims[2:] == mask_cell.dims
 
-    analyze_levels = [0] if analyze_levels is None else [0] + list(analyze_levels)
+    skip_array = None
+    if skip_encodings is not None:
+        skip_array = image["encoding"].isin(list(skip_encodings)).values
 
-    mask_nucleus = mask_nucleus.squeeze(["round", "channel"])
-    mask_cell = mask_cell.squeeze(["round", "channel"])
+    image = da.asanyarray(image)
+    mask_nucleus = da.asanyarray(mask_nucleus)
+    mask_cell = da.asanyarray(mask_cell)
 
-    # This library works on dask-based arrays.  Change numpy-backed arrays
-    # (chunks is None) to single-chunk dask arrays,
-    if data.chunks is None:
-        data = data.chunk(-1)
-    if mask_nucleus.chunks is None:
-        mask_nucleus = mask_nucleus.chunk(-1)
-    if mask_cell.chunks is None:
-        mask_cell = mask_cell.chunk(-1)
-
-    # Regular chunking required for correct offset calculations.
-    if not da.core._check_regular_chunks(
-        data.chunks
-    ):  # pylint: disable=protected-access
+    if not da.core._check_regular_chunks(image.chunks):
         raise ValueError(
             "Irregular chunking not supported, please call `.rechunk(...)` first."
         )
 
-    assert data.chunks[2:] == mask_nucleus.chunks
-    assert data.chunks[2:] == mask_cell.chunks
+    assert image.chunks[2:] == mask_nucleus.chunks
+    assert image.chunks[2:] == mask_cell.chunks
 
-    # These data are lists of dask delayed objects representing label information for each chunk:
-    #  (ndarray of labels, (list of object slices, list of object labels))
-    nucleus_data = [
-        (c, find_objects(c)) for c in mask_nucleus.data.to_delayed().ravel()
-    ]
-    cell_data = [(c, find_objects(c)) for c in mask_cell.data.to_delayed().ravel()]
+    image = image.rechunk({0: 1, 1: -1})
 
-    # Integer categorical support seems iffy with pyarrow.
-    # https://github.com/apache/arrow/issues/1688#issuecomment-751128963
-    # level_dtype = pd.CategoricalDtype(analyze_levels)
-    level_dtype = np.int16
+    # Note that image has round and channel dimensions, while the
+    # masks do not.
+    image_chunks = image.to_delayed().flatten()
+    mask_nucleus_chunks = mask_nucleus.to_delayed().flatten()
+    mask_cell_chunks = mask_cell.to_delayed().flatten()
+
+    mask_indices = np.ndindex(*mask_nucleus.numblocks)
+    mask_block_iter = zip(mask_nucleus_chunks, mask_cell_chunks, mask_indices)
+    ddf_com = [dask.delayed(analyze_com_chunk)(*args) for args in mask_block_iter]
+    ddf_com = dd.from_delayed(ddf_com, meta=make_meta_com(image.ndim - 2))
+
+    # The data is small, so can fit in memory for the groupby and cross-chunk
+    # COM calculation.
+    ddf_com = ddf_com.repartition(npartitions=1)
+    ddf_com = ddf_com.groupby(["segment", "kind"], observed=True).sum()
+    for dim in range(mask_nucleus.ndim):
+        ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
+
+    image_indices = np.ndindex(*image.numblocks)
+    signal_block_iter = zip(
+        image_chunks, cycle(mask_nucleus_chunks), cycle(mask_cell_chunks), image_indices
+    )
     ddf_signal = []
+    for img_chunk, nuc_chunk, cell_chunk, img_idx in signal_block_iter:
+        rnd = img_idx[0]
+        # skip_array_chunk is a bool array of size image.shape[1] (nchannels)
+        skip_array_chunk = None if skip_array is None else skip_array[rnd]
+        if skip_array_chunk.all():  # skip all channels in this round
+            continue
+        ddf_signal_chunk = dask.delayed(analyze_signal_chunk)(
+            img_chunk, nuc_chunk, cell_chunk, rnd, skip_array_chunk
+        )
+        ddf_signal.append(ddf_signal_chunk)
+    ddf_signal = dd.from_delayed(ddf_signal, meta=make_meta_signal())
 
-    # TODO: Remove hardcoded values.
-    shape = (1, data.shape[1]) + (1,) * (data.ndim - 2)
-    bg_subtraction = np.array([35, 100, 100, 0, 100], dtype=data.dtype)[: data.shape[1]]
-    bg_subtraction = bg_subtraction.reshape(shape)
-    data = xr.where(data > bg_subtraction, data - bg_subtraction, 0)
+    # The data is small, so can fit in memory for the cross-chunk sum.
+    ddf_signal = ddf_signal.repartition(npartitions=1)
+    groupby = ["segment", "kind", "round", "channel"]
+    ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
 
-    for rnd in data["round"]:
-        for channel in data["channel"]:
-            data_volume = data.sel(round=rnd, channel=channel)
+    return ddf_com, ddf_signal
 
-            # TODO: Avoid the compute here?
-            encoding = data_volume["encoding"].compute(scheduler="synchronous").item()
-            if encoding in {"combinatorial", "DAPI", "RNA", "", "null", None}:
-                continue
 
-            results = []
-            image_chunks = data_volume.data.to_delayed().ravel()
-            for image_chunk, nucleus_datum, cell_datum in zip(
-                image_chunks, nucleus_data, cell_data
-            ):
-                result = dask.delayed(calc_sum_all)(
-                    image_chunk, nucleus_datum, cell_datum, analyze_levels
-                )
-                results.append(result)
+def make_meta_com(ndim):
+    meta_com = [("count", np.int32)]
+    for d in range(ndim):
+        meta_com.append((f"com_{d}", np.float32))
+    meta_com.append(("kind", KIND_DTYPE))
+    return dd.utils.make_meta(meta_com, index=pd.Int64Index([0], name="segment"))
 
-            meta = dd.utils.make_meta(
-                [
-                    ("label", np.int64),
-                    ("kind", KIND_DTYPE),
-                    ("level", level_dtype),
-                    ("count", np.int32),
-                    ("sum", np.float32),
-                ]
+
+def make_meta_signal():
+    return dd.utils.make_meta(
+        [
+            ("sum", np.float32),
+            ("channel", np.int8),
+            ("kind", KIND_DTYPE),
+            ("round", np.int8),
+        ],
+        index=pd.Int64Index([0], name="segment"),
+    )
+
+
+def analyze_com_chunk(nucleus, cell, idx_chunk):
+    cell_body = cell.copy()
+    cell_body[nucleus > 0] = 0
+
+    offsets = np.multiply(idx_chunk, nucleus.shape)
+
+    df_n = analyze_com_mask(nucleus, offsets)
+    df_c = analyze_com_mask(cell, offsets)
+    df_cb = analyze_com_mask(cell_body, offsets)
+
+    df_n["kind"] = "nucleus"
+    df_c["kind"] = "cell"
+    df_cb["kind"] = "cell_body"
+
+    return pd.concat([df_n, df_c, df_cb]).astype({"kind": KIND_DTYPE})
+
+
+def analyze_com_mask(mask, offsets):
+    objs, segments = find_objects(mask)
+
+    count = np.empty(len(segments), np.int32)
+    com = np.empty((len(segments), mask.ndim), dtype=np.float32)
+
+    for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
+        mask_idx = mask[obj]
+
+        count_idx = np.count_nonzero(mask_idx == segment)
+        count[idx_obj] = count_idx
+
+        image_ones = np.ones(mask_idx.shape, dtype=np.int64)
+        com_idx = measurements.center_of_mass(image_ones, mask_idx, segment)
+
+        obj_offset = np.array([o.start for o in obj])
+        com[idx_obj] = count_idx * (com_idx + obj_offset + offsets)
+
+    data = {"count": count}
+    for d in range(com.shape[1]):
+        data[f"com_{d}"] = com[:, d]
+
+    return pd.DataFrame(data, index=pd.Int64Index(segments, name="segment"))
+
+
+def analyze_signal_chunk(image, nucleus, cell, rnd, skip_array):
+    cell_body = cell.copy()
+    cell_body[nucleus > 0] = 0
+
+    df_n = analyze_signal_mask(image, nucleus, skip_array)
+    df_c = analyze_signal_mask(image, cell, skip_array)
+    df_cb = analyze_signal_mask(image, cell_body, skip_array)
+
+    df_n["kind"] = "nucleus"
+    df_c["kind"] = "cell"
+    df_cb["kind"] = "cell_body"
+
+    df = pd.concat([df_n, df_c, df_cb])
+    df["round"] = np.int8(rnd)
+    return df.astype({"kind": KIND_DTYPE})
+
+
+def analyze_signal_mask(image, mask, skip_array):
+    assert image.shape[0] == 1
+
+    objs, segments = find_objects(mask)
+
+    total = np.empty(len(segments), np.float32)
+    df = []
+    for channel in range(image.shape[1]):
+        if skip_array[channel]:
+            continue
+        img_chan = image[0, channel]
+        for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
+            total[idx_obj] = measurements.sum(
+                img_chan[obj], labels=mask[obj], index=segment
             )
-            ddf = dd.from_delayed(results, meta=meta)
-
-            ddf = ddf.groupby(["kind", "label", "level"], observed=True).sum()
-
-            ddf["round"] = rnd.item()
-            ddf["channel"] = channel.item()
-            ddf["encoding"] = encoding
-            ddf_signal.append(ddf)
-
-    ddf_signal = dd.concat(ddf_signal)
-    ddf_signal.name = "signal"
-
-    results = []
-    for nucleus_datum, cell_datum in zip(nucleus_data, cell_data):
-        chunk = nucleus_datum[0]
-        offsets = np.array(chunk.key[1:]) * np.array(mask_nucleus.data.chunksize)
-        result = dask.delayed(calc_com_all)(nucleus_datum, cell_datum, offsets)
-        results.append(result)
-
-    columns = [
-        ("label", np.int64),
-        ("kind", KIND_DTYPE),
-        ("count", np.int32),
-        ("weight", np.float32),
-    ]
-    columns.extend([(f"com_{d}", np.float32) for d in range(mask_nucleus.ndim)])
-    meta = dd.utils.make_meta(columns)
-    ddf_stats = dd.from_delayed(results, meta=meta)
-
-    # Need to normalize to get actual center-of-mass columns.  The center-of-mass columns
-    # returned are weighted so that they can be combined across chunks
-    # if a label appears in multiple chunks.
-    ddf_stats = ddf_stats.groupby(["kind", "label"], observed=True).sum()
-    for col in ddf_stats.columns:
-        if col.startswith("com_"):
-            ddf_stats[col] /= ddf_stats["weight"]
-    ddf_stats.name = "stats"
-
-    return ddf_signal, ddf_stats
+        df_channel = pd.DataFrame(
+            {"sum": total, "channel": np.int8(channel)},
+            index=pd.Int64Index(segments, name="segment"),
+        )
+        df.append(df_channel)
+    return pd.concat(df)
 
 
-@dask.delayed
 def find_objects(mask):
     """Find object bounding boxes.
 
@@ -168,83 +218,3 @@ def find_objects(mask):
     relabelled, fmap, _ = segmentation.relabel_sequential(mask)
     objects = ndimage.find_objects(relabelled)
     return objects, fmap.in_values[1:]
-
-
-def calc_sum_all(image, nucleus_datum, cell_datum, levels):
-    nucleus_chunk, nucleus_objs = nucleus_datum
-    cell_chunk, cell_objs = cell_datum
-    cell_body_chunk = cell_chunk.copy()
-    cell_body_chunk[nucleus_chunk > 0] = 0
-
-    df_nucleus = calc_sum("nucleus", image, nucleus_chunk, nucleus_objs, levels)
-    df_cell = calc_sum("cell", image, cell_chunk, cell_objs, levels)
-    df_cell_body = calc_sum("cell_body", image, cell_body_chunk, cell_objs, levels)
-    return pd.concat([df_nucleus, df_cell, df_cell_body])
-
-
-def calc_sum(kind, image, segments, objs_info, levels):
-    objs, labels = objs_info
-
-    count = np.empty(len(levels) * len(labels), np.int32)
-    total = np.empty(len(levels) * len(labels), np.float32)
-    for label_idx, (obj, label) in enumerate(zip(objs, labels)):
-        img = image[obj]
-        seg = segments[obj]
-        for level_idx, level in enumerate(levels):
-            idx = level_idx * len(labels) + label_idx
-            seg = np.where(img > level, seg, 0)
-            cnt, tot = measurements._stats(img, seg, label)
-            count[idx] = cnt
-            total[idx] = tot
-
-    label_data = np.tile(labels, len(levels))
-    level_data = np.repeat(levels, len(labels))
-    data = {
-        "label": label_data,
-        "kind": kind,
-        "level": level_data,
-        "count": count,
-        "sum": total,
-    }
-    # level_dtype = pd.CategoricalDtype(levels)
-    level_dtype = np.int16
-    return pd.DataFrame(data).astype({"kind": KIND_DTYPE, "level": level_dtype})
-
-
-def calc_com_all(nucleus_datum, cell_datum, offsets):
-    nucleus_chunk, nucleus_objs = nucleus_datum
-    cell_chunk, cell_objs = cell_datum
-    df_nucleus = calc_com("nucleus", nucleus_chunk, nucleus_objs, offsets)
-    df_cell = calc_com("cell", cell_chunk, cell_objs, offsets)
-    return pd.concat([df_nucleus, df_cell])
-
-
-def calc_com(kind, segments, objs_info, offsets):
-    # com is weighted by the sum
-    objs, labels = objs_info
-
-    count = np.empty(len(labels), np.int32)
-    weight = np.empty(len(labels), np.float32)
-    com = np.empty((len(labels), segments.ndim), dtype=np.float32)
-
-    for label_idx, (obj, label) in enumerate(zip(objs, labels)):
-        segments_idx = segments[obj]
-
-        # Using weight=1 for each pixel.
-        # TODO: Use data for weights.
-        image_idx = np.ones(segments_idx.shape, dtype=np.int64)
-        com_idx = measurements.center_of_mass(image_idx, segments_idx, label)
-        # count_idx, weight_idx = measurements._stats(image_idx, segments_idx, label)
-        count_idx = weight_idx = np.count_nonzero(segments_idx == label)
-
-        count[label_idx] = count_idx
-        weight[label_idx] = count_idx
-
-        obj_offset = np.array([o.start for o in obj])
-        com[label_idx] = weight_idx * (com_idx + obj_offset + offsets)
-
-    data = {"label": labels, "kind": kind, "count": count, "weight": weight}
-    for dim in range(segments.ndim):
-        data[f"com_{dim}"] = com[:, dim]
-
-    return pd.DataFrame(data).astype({"kind": KIND_DTYPE})
