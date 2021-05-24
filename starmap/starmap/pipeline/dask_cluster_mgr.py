@@ -206,6 +206,7 @@ class ClusterManager:
         client.register_worker_callbacks(setup=setup_logging)
 
         self.set_desired_state(name, state)
+        self.adapt_cluster(name, 0)
 
         logger.info("Successfully created cluster: %s %s", name, cluster.name)
         return cluster
