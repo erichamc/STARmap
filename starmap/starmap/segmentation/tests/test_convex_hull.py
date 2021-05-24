@@ -6,7 +6,8 @@ import pytest
 import xarray as xr
 from skimage import draw
 
-from starmap import convex_hull
+from starmap import segmentation
+from starmap.segmentation import convex_hull
 
 
 @pytest.mark.smoke
@@ -18,7 +19,7 @@ def test_find_hulls_2d(do_dask):
 
     if do_dask:
         segments = da.from_array(segments, chunks=5)
-        df_actual = convex_hull.find_hulls(segments, (4, 4)).compute()
+        df_actual = segmentation.find_hulls(segments, (4, 4)).compute()
     else:
         df_actual = convex_hull.find_hulls_chunk(segments)
 
@@ -43,7 +44,7 @@ def test_find_hulls_2d_multi(do_dask):
 
     if do_dask:
         segments = da.from_array(segments, chunks=10)
-        df_actual = convex_hull.find_hulls(segments, (4, 3)).compute()
+        df_actual = segmentation.find_hulls(segments, (4, 3)).compute()
     else:
         df_actual = convex_hull.find_hulls_chunk(segments)
 
@@ -70,7 +71,7 @@ def test_find_hulls_chunk_3d(do_dask):
 
     if do_dask:
         segments = da.from_array(segments, chunks=5)
-        df_actual = convex_hull.find_hulls(segments, (3, 3, 3)).compute()
+        df_actual = segmentation.find_hulls(segments, (3, 3, 3)).compute()
     else:
         df_actual = convex_hull.find_hulls_chunk(segments)
 
@@ -107,7 +108,7 @@ def test_find_hulls_chunk_arr():
         attrs={"resolution": [1000, 1000, 1000]},
     )
     segments_arr = segments_arr.chunk(8)
-    df_actual = convex_hull.find_hulls_arr(
+    df_actual = segmentation.find_hulls_arr(
         segments_arr, diameter_um=2, footprint_nm=1000, iterations=1
     ).compute()
 

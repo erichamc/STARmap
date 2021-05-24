@@ -11,9 +11,10 @@ from scipy.ndimage import measurements
 from skimage import segmentation
 
 KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
+DEFAULT_SKIP_ENCODINGS = frozenset({"combinatorial", "DAPI", "RNA", "null", "", None})
 
 
-def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
+def analyze(image, mask_nucleus, mask_cell, skip_encodings=DEFAULT_SKIP_ENCODINGS):
     """Analyze total signal with masks, optionally masking pixels below certain levels.
 
     Analysis is performed on cells, nuclei, and cells with nuclei removed.
@@ -70,19 +71,16 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
     mask_indices = np.ndindex(*mask_nucleus.numblocks)
     mask_block_iter = zip(mask_nucleus_chunks, mask_cell_chunks, mask_indices)
     ddf_com = [dask.delayed(analyze_com_chunk)(*args) for args in mask_block_iter]
-    ddf_com = dd.from_delayed(ddf_com, meta=make_meta_com(image.ndim - 2))
+    com_meta = make_meta_com(image.ndim - 2)
+    ddf_com = dd.from_delayed(ddf_com, meta=com_meta)
 
     # The data is small, so can fit in memory for the groupby and cross-chunk
     # COM calculation.
     ddf_com = ddf_com.repartition(npartitions=1)
     ddf_com = ddf_com.groupby(["segment", "kind"], observed=True).sum()
-    ddf_com = ddf_com.reset_index().set_index("segment")
-    com_cols = ["kind", "count"]
+
     for dim in range(mask_nucleus.ndim):
-        col = f"com_{dim}"
-        com_cols.append(col)
-        ddf_com[col] /= ddf_com["count"].astype(np.float32)
-    ddf_com = ddf_com[com_cols]
+        ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
 
     image_indices = np.ndindex(*image.numblocks)
     signal_block_iter = zip(
@@ -101,15 +99,14 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
         ddf_signal.append(ddf_signal_chunk)
 
     signal_meta = make_meta_signal()
-    ddf_signal = dd.from_delayed(ddf_signal, meta=make_meta_signal())
+    ddf_signal = dd.from_delayed(ddf_signal, meta=signal_meta)
 
     # The data is small, so can fit in memory for the cross-chunk sum.
     ddf_signal = ddf_signal.repartition(npartitions=1)
     groupby = ["segment", "kind", "round", "channel"]
     ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
-    ddf_signal = ddf_signal.reset_index().set_index("segment")
-    ddf_signal = ddf_signal[["kind", "round", "channel", "sum"]]
-    return ddf_com, ddf_signal.astype(signal_meta.dtypes)
+
+    return ddf_com, ddf_signal
 
 
 def make_meta_com(ndim):

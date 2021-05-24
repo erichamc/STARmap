@@ -599,8 +599,8 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
     df_com, df_signal = api.stain_info()
     df_com, df_signal = dask.compute(df_com, df_signal)
-    assert df_com.shape == (num_analyze_stats, 5)
-    assert df_signal.shape == (num_analyze_signals, 4)
+    assert df_com.shape[0] == num_analyze_stats
+    assert df_signal.shape[0] == num_analyze_signals
 
 
 def check_carry_over(

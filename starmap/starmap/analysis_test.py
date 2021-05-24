@@ -55,27 +55,30 @@ def test_analyze():
     )
     assert_eq(ddf_signal, df_signal_expected)
 
+    seg_idx = pd.Int64Index([4, 8, 8], name="segment")
+    kind_idx = pd.CategoricalIndex(
+        ["nucleus", "cell", "cell_body"], dtype=analysis.KIND_DTYPE, name="kind"
+    )
+    index = pd.MultiIndex.from_arrays([seg_idx, kind_idx])
     df_com_expected = pd.DataFrame(
         {
-            "kind": ["nucleus", "cell", "cell_body"],
             "count": np.array([1, 3, 2], dtype=np.int32),
             "com_0": np.array([2.0, 2.0, 2.0], dtype=np.float32),
         },
-        index=pd.Int64Index([4, 8, 8], name="segment"),
-    ).astype({"kind": analysis.KIND_DTYPE})
+        index=index,
+    )
     assert_eq(ddf_com, df_com_expected)
 
 
 def make_df(kind, segment, total):
-    return pd.DataFrame(
-        {
-            "kind": kind,
-            "round": np.array([2, 2, 3, 3, 3], dtype=np.int8),
-            "channel": np.array([0, 3, 0, 1, 3], dtype=np.int8),
-            "sum": np.array(total, dtype=np.float32),
-        },
-        index=pd.Int64Index([segment], name="segment").repeat(5),
-    ).astype({"kind": analysis.KIND_DTYPE})
+    seg_idx = pd.Int64Index([segment], name="segment")
+    kind_idx = pd.CategoricalIndex([kind], dtype=analysis.KIND_DTYPE, name="kind")
+    rnd_idx = pd.Index([2, 2, 3, 3, 3], dtype=np.int8, name="round")
+    chn_idx = pd.Index([0, 3, 0, 1, 3], dtype=np.int8, name="channel")
+    index = pd.MultiIndex.from_arrays(
+        [seg_idx.repeat(5), kind_idx.repeat(5), rnd_idx, chn_idx]
+    )
+    return pd.DataFrame({"sum": np.array(total, dtype=np.float32)}, index=index)
 
 
 @pytest.mark.bigdata

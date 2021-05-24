@@ -4,7 +4,6 @@ import xarray as xr
 
 from starmap import (
     analysis,
-    convex_hull,
     featurization,
     registration,
     segmentation,
@@ -88,15 +87,20 @@ def test_e2e(testdata_big):
         data_cell_seg, expand_fp, expand_iters
     )
 
-    df_hulls = convex_hull.find_hulls_arr(
+    df_hulls = segmentation.find_hulls_arr(
         data_cell_expand_seg, diameter, expand_fp, expand_iters
     )
     assert df_hulls.shape[1] == 1
 
-    df_signal, df_stats = analysis.analyze(data_reg, data_nuc_seg, data_cell_expand_seg)
+    # Hack to deal with encoding being a dask array here.
+    data_reg["encoding"] = data_reg["encoding"].compute()
 
-    assert df_signal.shape[1] == 5
-    assert df_stats.shape[1] == 5
+    df_com, df_signal = analysis.analyze(
+        data_reg, data_nuc_seg.squeeze(), data_cell_expand_seg.squeeze()
+    )
+
+    assert df_com.shape[1] == 4
+    assert df_signal.shape[1] == 1
 
     featurize_minmass = 100
     featurize_diameter = 500

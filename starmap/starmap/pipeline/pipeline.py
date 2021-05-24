@@ -1693,7 +1693,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
             def make(self, key):
                 key["convex_hull_begin_ts"] = datetime.utcnow()
-                from starmap import convex_hull
+                from starmap import segmentation
 
                 diameter_um = (Pipeline.CellSegmentParams & key).fetch1("diameter_um")
                 footprint_nm, iterations = (Pipeline.CellExpandParams & key).fetch1(
@@ -1705,7 +1705,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
                 cell_expand = storage.read_array(cell_expand_path)
 
-                df_convex_hull = convex_hull.find_hulls_arr(
+                df_convex_hull = segmentation.find_hulls_arr(
                     cell_expand, diameter_um, footprint_nm, iterations
                 )
 
@@ -1937,10 +1937,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     data_reg[:, i] = np.where(mask, subtracted, 0)
 
                 df_com, df_signal = analysis.analyze(
-                    data_reg,
-                    data_nuc_seg,
-                    data_cell_seg,
-                    skip_encodings={"combinatorial", "DAPI", "RNA", "null", "", None},
+                    data_reg, data_nuc_seg, data_cell_seg
                 )
                 df_com.attrs.setdefault("processing", []).append(params)
                 df_signal.attrs.setdefault("processing", []).append(params)
@@ -1991,14 +1988,15 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 rounds = tuple(range(round_start, round_stop))
 
                 signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
-                ddf_signal = storage.read_df(signal_path)
+                ddf_signal = storage.read_df(signal_path).reset_index()
 
                 signal_filter = (
                     (ddf_signal["kind"] == "cell")
                     & ddf_signal["round"].isin(rounds)
                     & ddf_signal["channel"].isin(channels)
                 )
-                ddf_signal = ddf_signal[signal_filter][["round", "channel", "sum"]]
+                ddf_signal = ddf_signal[signal_filter]
+                ddf_signal = ddf_signal[["segment", "round", "channel", "sum"]]
                 df_signal = ddf_signal.compute()
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1(
