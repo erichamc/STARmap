@@ -3,8 +3,6 @@ import logging
 import os
 import re
 
-# pylint: disable=import-outside-toplevel
-
 # Logging in datajoint.settings outputs the database password to INFO logs!
 logging.getLogger('datajoint.settings').setLevel(logging.WARNING)
 
@@ -89,13 +87,13 @@ def get_round_details(done_filename):
 
 def insert_acquisition(name, done_filename):
     models = get_models()
-    models.AcquisitionDoneFile.insert1(  # pylint: disable=no-member
+    models.AcquisitionDoneFile.insert1(
         dict(acquisition_name=name, acquisition_done_file=done_filename))
 
 
 def insert_round(acquisition_name, rnd, prefix):
     models = get_models()
-    models.AcquisitionRoundPrefix.insert1(  # pylint: disable=no-member
+    models.AcquisitionRoundPrefix.insert1(
         dict(acquisition_name=acquisition_name, acquisition_round=rnd, acquisition_round_prefix=prefix))
 
 

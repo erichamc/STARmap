@@ -1153,9 +1153,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     data_reg = pipeline_utils.sel_coord(
                         data_reg, "encoding", "combinatorial"
                     )
-                    from starmap import normalization
+                    from starmap import featurization
 
-                    data_norm = normalization.normalize_arr(data_reg, channel_base)
+                    data_norm = featurization.normalize_arr(data_reg, channel_base)
                     path = self.path("normalize_round_path", key, processed_dir)
                     tasks = storage.write_array(data_norm, path, processed_dir)
                     dask.compute(tasks)
@@ -1833,7 +1833,6 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
             def make(self, key):
                 key["analyze_carry_over_begin_ts"] = datetime.utcnow()
-                from starmap import analysis_carry_over
 
                 params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
                 round_start = params["analyze_carry_over_round_start"]
@@ -1860,7 +1859,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
                 rounds = list(range(round_start, round_stop))
 
-                df_filtered, df_stats, df_stats_chan = analysis_carry_over.analyze(
+                from starmap import quantification
+
+                df_fi, df_st, df_sc = quantification.calculate_carry_over_correction(
                     df_coords,
                     df_signal,
                     df_segment_join,
@@ -1870,11 +1871,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     max_quantile=max_quantile,
                 )
 
-                key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_filtered)
-                key["analyze_carry_over"] = storage.pd_to_bytes(df_stats)
-                key["analyze_carry_over_per_channel"] = storage.pd_to_bytes(
-                    df_stats_chan
-                )
+                key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_fi)
+                key["analyze_carry_over"] = storage.pd_to_bytes(df_st)
+                key["analyze_carry_over_per_channel"] = storage.pd_to_bytes(df_sc)
 
                 self.insert1(key)
 
@@ -1908,7 +1907,6 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
             def make(self, key):
                 key["analyze_begin_ts"] = datetime.utcnow()
-                from starmap import analysis
 
                 nuc_seg_path = (Pipeline.NucleusSegment & key).fetch1(
                     "nucleus_segment_path"
@@ -1936,7 +1934,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     subtracted = data_reg[:, i] - bg_subtraction[i]
                     data_reg[:, i] = np.where(mask, subtracted, 0)
 
-                df_com, df_signal = analysis.analyze(
+                from starmap import quantification
+
+                df_com, df_signal = quantification.quantify_segments(
                     data_reg, data_nuc_seg, data_cell_seg
                 )
                 df_com.attrs.setdefault("processing", []).append(params)
@@ -1977,8 +1977,6 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
 
             def make(self, key):
-                from starmap import analysis_carry_over
-
                 key["correct_carry_over_begin_ts"] = datetime.utcnow()
 
                 ana_params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
@@ -2009,10 +2007,12 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
                 df_carry_over_chan = storage.bytes_to_pd(carry_over_chan_bytes)
 
+                from starmap import quantification
+
                 # TODO: Get rid of this hardcoding
                 max_delta = 2
                 min_frac = 0.02
-                matrix, df_signal_corr = analysis_carry_over.apply_correction(
+                matrix, df_signal_corr = quantification.apply_carry_over_correction(
                     df_signal,
                     df_carry_over,
                     df_carry_over_chan,

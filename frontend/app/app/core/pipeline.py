@@ -43,8 +43,6 @@ DASK_GATEWAY = "https://jhub.starmap.dlab.science/services/dask-gateway"
 
 logger = logging.getLogger(__name__)
 
-# pylint: disable=no-member  # The dj virtual module and flask form have many runtime classes.
-
 dj.config["enable_python_native_blobs"] = True
 models = dj.create_virtual_module(
     "pipeline.py", os.environ["STARMAP_DB_PREFIX"] + "_starmap"
@@ -448,7 +446,7 @@ def specification_list():
         form = None
 
     if request.method == "POST":
-        if not form.validate_on_submit():  # pylint: disable=no-value-for-parameter
+        if not form.validate_on_submit():
             logger.error("Error creating specification %s", str(form.errors))
 
             error_dct = {

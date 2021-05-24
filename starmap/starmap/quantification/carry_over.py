@@ -9,7 +9,7 @@ import xarray as xr
 logger = logging.getLogger(__name__)
 
 
-def analyze(
+def calculate_carry_over_correction(
     df_coords, df_signal, df_segment_join, rounds, channels, min_quantile, max_quantile
 ):
     """Analyze amount of signal present in later rounds for a detected dot.
@@ -53,7 +53,9 @@ def analyze(
     return df_filtered, df_stats, df_stats_chan
 
 
-def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
+def apply_carry_over_correction(
+    df_signal, df_stats, df_stats_chan, max_delta, min_frac
+):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
     df_signal = df_signal.reset_index().set_index(["channel", "round", "segment"])
     signal = xr.DataArray.from_series(df_signal["sum"])

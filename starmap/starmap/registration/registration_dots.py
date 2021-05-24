@@ -81,15 +81,9 @@ def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor, order):
 
     shift_max = np.ceil(shift_max).astype(np.int64)
     shift_min = np.floor(shift_min).astype(np.int64)
-    slice_z = slice(
-        shift_max[0], data_shifted.shape[2] + shift_min[0]
-    )  # pylint: disable=unsubscriptable-object
-    slice_y = slice(
-        shift_max[1], data_shifted.shape[3] + shift_min[1]
-    )  # pylint: disable=unsubscriptable-object
-    slice_x = slice(
-        shift_max[2], data_shifted.shape[4] + shift_min[2]
-    )  # pylint: disable=unsubscriptable-object
+    slice_z = slice(shift_max[0], data_shifted.shape[2] + shift_min[0])
+    slice_y = slice(shift_max[1], data_shifted.shape[3] + shift_min[1])
+    slice_x = slice(shift_max[2], data_shifted.shape[4] + shift_min[2])
     data_shifted = data_shifted[:, :, slice_z, slice_y, slice_x]
     num_nan = np.count_nonzero(np.isnan(data_shifted))
     if num_nan:
@@ -256,21 +250,14 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
                 cp.asnumpy(error),
                 cp.asnumpy(diffphase),
             )
-            if error.shape == (
-                1,
-            ):  # Upsampling > 1 returns an array of size one instead of scalar.
+            # Upsampling > 1 returns an array of size one instead of scalar.
+            if error.shape == (1,):
                 error = error[0]
 
         loc = {"channel": chn}
-        registered["shift"].loc[
-            loc
-        ] = shift  # pylint: disable=unsupported-assignment-operation
-        registered["error"].loc[
-            loc
-        ] = error  # pylint: disable=unsupported-assignment-operation
-        registered["diffphase"].loc[
-            loc
-        ] = diffphase  # pylint: disable=unsupported-assignment-operation
+        registered["shift"].loc[loc] = shift
+        registered["error"].loc[loc] = error
+        registered["diffphase"].loc[loc] = diffphase
     del data_fft_base
     return registered
 

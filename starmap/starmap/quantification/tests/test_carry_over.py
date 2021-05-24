@@ -5,12 +5,13 @@ import pandas as pd
 import pytest
 import xarray as xr
 
-from starmap import analysis_carry_over
+from starmap import quantification
+from starmap.quantification import carry_over
 
 
 @pytest.mark.smoke
-def test_analyze():
-    """Basic test that analyze works."""
+def test_calculate_carry_over_correction():
+    """Basic test that analysis works."""
     index = pd.Index([42, 44, 45, 92], name="feature")
     df_coords = pd.DataFrame({"round_detected": 0, "channel_detected": 0}, index=index)
 
@@ -27,7 +28,7 @@ def test_analyze():
         {"segment_id": 92}, index=pd.Index([100], name="feature")
     )
 
-    df_dots, df_stats, df_stats_chan = analysis_carry_over.analyze(
+    df_dots, df_stats, df_stats_chan = quantification.calculate_carry_over_correction(
         df_coords,
         df_signal,
         df_segment_join,
@@ -124,7 +125,7 @@ def test_correction_matrix_delta1():
     df_stats_chan = create_stats_chan()
     rounds = [1, 2, 3, 4]
     channels = [2, 4]
-    matrix_actual = analysis_carry_over.correction_matrix(
+    matrix_actual = carry_over.correction_matrix(
         df_stats, df_stats_chan, rounds=rounds, channels=channels, max_round_delta=1
     )
     matrix_expected = np.array(
@@ -160,7 +161,7 @@ def test_correction_matrix_delta2():
     df_stats_chan = create_stats_chan()
     rounds = [1, 2, 3, 4]
     channels = [2, 4]
-    matrix_actual = analysis_carry_over.correction_matrix(
+    matrix_actual = carry_over.correction_matrix(
         df_stats, df_stats_chan, rounds=rounds, channels=channels, max_round_delta=2
     )
     matrix_expected = np.array(
@@ -191,7 +192,7 @@ def test_correction_matrix_min_frac():
     df_stats_chan = create_stats_chan()
     rounds = [1, 2, 3, 4]
     channels = [2, 4]
-    matrix_actual = analysis_carry_over.correction_matrix(
+    matrix_actual = carry_over.correction_matrix(
         df_stats,
         df_stats_chan,
         rounds=rounds,
@@ -257,7 +258,7 @@ def test_solve():
         attrs={"test_key": "test_val"},
     )
 
-    actual = analysis_carry_over.solve(observed, matrix)
+    actual = carry_over.solve(observed, matrix)
 
     expected = [
         [[8.0, 0.0, 0.0, 2.0], [0.0, 3.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
@@ -289,7 +290,7 @@ def test_apply_correction():
         columns=["segment", "round", "channel", "sum"],
     ).set_index("segment")
 
-    matrix, df_corr = analysis_carry_over.apply_correction(
+    matrix, df_corr = quantification.apply_carry_over_correction(
         df_signal, df_stats, df_stats_chan, max_delta=2, min_frac=0
     )
 

@@ -59,7 +59,7 @@ def find_hulls(segments, depth):
 
     if not da.core._check_regular_chunks(
         segments.chunks
-    ):  # pylint: disable=protected-access
+    ):
         raise ValueError(
             "Irregular chunking not supported, please call `.rechunk(...)` first."
         )

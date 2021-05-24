@@ -1,5 +1,4 @@
 """Library for doing cuda-based deconvolution of cupy arrarys."""
-# pylint: disable=import-outside-toplevel
 import numpy as np
 
 

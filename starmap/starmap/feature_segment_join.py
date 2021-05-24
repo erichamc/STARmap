@@ -27,9 +27,7 @@ def join(ddf_coords, segments):
         Index is a subset of the df_coords index that are found in segments.
         Column is the segment id the feature was found within.
     """
-    if not da.core._check_regular_chunks(
-        segments.chunks
-    ):  # pylint: disable=protected-access
+    if not da.core._check_regular_chunks(segments.chunks):
         raise ValueError(
             "Irregular chunking not supported, please call `.rechunk(...)` first."
         )

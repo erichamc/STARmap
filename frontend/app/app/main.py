@@ -13,7 +13,7 @@ from flask_moment import Moment
 # For testing locally without https
 os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1"
 
-app = Flask(__name__)  # pylint: disable=invalid-name
+app = Flask(__name__)
 Breadcrumbs(app=app)
 Moment(app)
 

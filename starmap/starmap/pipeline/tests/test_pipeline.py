@@ -9,7 +9,7 @@ import tifffile
 import xarray as xr
 from utils import assert_viz_shapes, assert_viz_stats
 
-from starmap import data, pipeline, storage
+from starmap import starmap_api, pipeline, storage
 
 
 @pytest.fixture
@@ -93,7 +93,7 @@ def test_single_round_combinatorial(
 
     acq_name = "single_round_combinatorial"
 
-    api = data.DataApi(acq_name, "test-params")
+    api = starmap_api.DataApi(acq_name, "test-params")
 
     (
         proc,
@@ -199,7 +199,7 @@ def test_bOt16smv2(
 
     acq_name = "bOt16smv2"
 
-    api = data.DataApi(acq_name, "test-params")
+    api = starmap_api.DataApi(acq_name, "test-params")
 
     (
         proc,
@@ -314,7 +314,7 @@ def test_20201028ofc200retro4v2(
 
     acq_name = "20201028ofc200retro4v2"
 
-    api = data.DataApi(acq_name, "test-params")
+    api = starmap_api.DataApi(acq_name, "test-params")
 
     (
         proc,

@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
-from starmap import normalization
+from starmap import featurization
 
 # @pytest.mark.smoke
 # @pytest.mark.parametrize('chunked', [False, True])
@@ -72,7 +72,7 @@ def test_normalize_arr():
         name="test_image",
         attrs={"foo": "bar"},
     )
-    arr_norm = normalization.normalize_arr(arr, 4)  # channel 4 is the channel index 1
+    arr_norm = featurization.normalize_arr(arr, 4)  # channel 4 is the channel index 1
 
     data_expected = [
         np.arange(10, 34).reshape((6, 2, 2)),

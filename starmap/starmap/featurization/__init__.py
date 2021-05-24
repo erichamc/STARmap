@@ -4,7 +4,7 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 
-from . import call, detection, measurement
+from .normalization import normalize_arr  # noqa
 
 
 def featurize(
@@ -56,6 +56,8 @@ def featurize(
         # separation.
         depth = np.max([depth, separation], axis=0)
         depth = depth.astype(np.int64)
+
+    from . import detection, measurement
 
     image_detect = image[[0]] if detect_first_round_only else image
     ddf_array = detection.detect_features(
@@ -192,6 +194,8 @@ def featurize_combinatorial_xr(
         crop_nm,
         detect_first_round_only=True,
     )
+    from . import call
+
     ddf_gene, ddf_barcode = call.call_gene(
         ddf_signal, barcode_to_gene, confidence_threshold
     )

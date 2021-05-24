@@ -7,7 +7,7 @@ import numpy as np
 
 
 def info2seed(block_info, name):
-    """Create a seed from a hash of the json-serialized version of dictionary."""
+    """Create a seed from a hash of the dask block_info dictionary."""
     if block_info is None:
         return 0
 

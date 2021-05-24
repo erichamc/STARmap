@@ -16,7 +16,7 @@ def assert_shape_cv(path, shape):
     if shutil.which("igneous"):
         cloudpath = "file://" + io.join(path, "viz")
         data = cloudvolume.CloudVolume(cloudpath, progress=False)
-        assert data.shape == shape, path  # pylint: disable=no-member
+        assert data.shape == shape, path
 
 
 def assert_shape_tiff(path, shape):

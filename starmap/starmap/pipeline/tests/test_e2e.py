@@ -3,8 +3,8 @@ import pytest
 import xarray as xr
 
 from starmap import (
-    analysis,
     featurization,
+    quantification,
     registration,
     segmentation,
     storage,
@@ -95,7 +95,7 @@ def test_e2e(testdata_big):
     # Hack to deal with encoding being a dask array here.
     data_reg["encoding"] = data_reg["encoding"].compute()
 
-    df_com, df_signal = analysis.analyze(
+    df_com, df_signal = quantification.quantify_segments(
         data_reg, data_nuc_seg.squeeze(), data_cell_expand_seg.squeeze()
     )
 

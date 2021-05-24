@@ -26,7 +26,7 @@ def dots(chunk, tophat_selem, filter_sigma=None):
 
 def background(chunk, seed):
     """Estimate background model as Gaussian baseline with small linear right-tail."""
-    random_state = np.random.RandomState(seed)  # pylint: disable=no-member
+    random_state = np.random.RandomState(seed)
     sample = random_state.choice(chunk.flatten(), 10_000)  # 10k samples is enough stats
     median = np.median(sample)
     mad = stats.median_abs_deviation(sample, scale="normal")

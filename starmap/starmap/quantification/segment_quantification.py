@@ -14,7 +14,9 @@ KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
 DEFAULT_SKIP_ENCODINGS = frozenset({"combinatorial", "DAPI", "RNA", "null", "", None})
 
 
-def analyze(image, mask_nucleus, mask_cell, skip_encodings=DEFAULT_SKIP_ENCODINGS):
+def quantify_segments(
+    image, mask_nucleus, mask_cell, skip_encodings=DEFAULT_SKIP_ENCODINGS
+):
     """Analyze total signal with masks, optionally masking pixels below certain levels.
 
     Analysis is performed on cells, nuclei, and cells with nuclei removed.

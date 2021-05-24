@@ -241,7 +241,7 @@ def create_stitcher_pool(name, machine_type, max_count):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "--service_account_cred_file",
@@ -280,7 +280,7 @@ if __name__ == "__main__":
         required=True,
     )
 
-    args = parser.parse_args()  # pylint: disable=invalid-name
+    args = parser.parse_args()
     main(
         args.service_account_cred_file,
         args.project_id,

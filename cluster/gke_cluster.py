@@ -4,9 +4,6 @@ The dictionaries created in this module correspond to the proto objects in the c
 https://github.com/googleapis/python-container/blob/master/google/cloud/container_v1/proto/cluster_service.proto
 """
 import argparse
-import enum
-import subprocess
-import tempfile
 import time
 
 from google.cloud import container
@@ -93,7 +90,7 @@ def main(service_account_cred_file, project_id, zone, schema):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()  # pylint: disable=invalid-name
+    parser = argparse.ArgumentParser()
 
     parser.add_argument(
         "--service_account_cred_file",
@@ -115,6 +112,6 @@ if __name__ == "__main__":
         "--schema", help="Datajoint schema, used for naming cluster", required=True
     )
 
-    args = parser.parse_args()  # pylint: disable=invalid-name
+    args = parser.parse_args()
 
     main(args.service_account_cred_file, args.project_id, args.zone, args.schema)
