@@ -258,14 +258,14 @@ class DataApi:
             Columns: round, channel, signal
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        ddf_coords_path, df_signal_bytes = query.fetch1(
-            "featurize_sparse_coords_path", "featurize_sparse_signal"
+        ddf_coords_path, ddf_signal_path = query.fetch1(
+            "featurize_sparse_coords_path", "featurize_sparse_signal_path"
         )
 
         ddf_coords = storage.read_df(ddf_coords_path)
-        df_signal = storage.bytes_to_pd(df_signal_bytes)
+        ddf_signal = storage.read_df(ddf_signal_path)
 
-        return ddf_coords, df_signal
+        return ddf_coords, ddf_signal
 
     def sparse_dot_cell_join(self):
         """Returns sparse dot to cell mapping.

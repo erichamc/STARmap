@@ -1056,7 +1056,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             ---
             featurize_sparse_begin_ts: timestamp
             featurize_sparse_coords_path: varchar(2000)
-            featurize_sparse_signal: longblob
+            featurize_sparse_signal_path: varchar(2000)
             featurize_sparse_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1071,6 +1071,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
                 coords_path = self.path(
                     "featurize_sparse_coords_path", key, processed_dir
+                )
+                signal_path = self.path(
+                    "featurize_sparse_signal_path", key, processed_dir
                 )
 
                 params = (Pipeline.FeaturizeSparseParams & key).fetch1()
@@ -1099,10 +1102,11 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 ddf_signal.attrs.setdefault("processing", []).append(params)
 
-                task = storage.write_df(ddf_coords, coords_path)
-                _, df_signal = dask.compute(task, ddf_signal)
-
-                key["featurize_sparse_signal"] = storage.pd_to_bytes(df_signal)
+                tasks = [
+                    storage.write_df(ddf_coords, coords_path),
+                    storage.write_df(ddf_signal, signal_path),
+                ]
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1830,16 +1834,15 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
                 df_coords = storage.read_df(df_coords_path).compute()
 
-                df_signal_bytes = (Pipeline.FeaturizeSparse & key).fetch1(
-                    "featurize_sparse_signal"
+                df_signal_path = (Pipeline.FeaturizeSparse & key).fetch1(
+                    "featurize_sparse_signal_path"
                 )
-                df_signal = storage.bytes_to_pd(df_signal_bytes)
+                df_signal = storage.read_df(df_signal_path).compute()
 
                 segment_join_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join_path"
                 )
 
-                # Read dataframes into memory -- should be small (few GB).
                 df_segment_join = storage.read_df(segment_join_path).compute()
 
                 rounds = list(range(round_start, round_stop))
