@@ -55,7 +55,7 @@ def analyze(
 
 def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
-    df_signal = df_signal.reset_index().set_index(["channel", "round", "label"])
+    df_signal = df_signal.reset_index().set_index(["channel", "round", "segment"])
     signal = xr.DataArray.from_series(df_signal["sum"])
     rounds = signal["round"].values
     channels = signal["channel"].values
@@ -68,7 +68,7 @@ def apply_correction(df_signal, df_stats, df_stats_chan, max_delta, min_frac):
 
 
 def solve(signal, matrix):
-    assert signal.dims == ("channel", "round", "label")
+    assert signal.dims == ("channel", "round", "segment")
     assert matrix.dims == ("channel", "round", "round_detect")
 
     assert (signal["round"] == matrix["round"]).all()

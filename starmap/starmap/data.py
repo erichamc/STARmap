@@ -184,19 +184,19 @@ class DataApi:
             Columns: round, channel, signal
         """
         query = self.models.Featurize * self.models.Specification & self.key
-        path_coords, df_signal_bytes, df_gene_byets, df_barcode_bytes = query.fetch1(
+        coords_path, signal_path, df_gene_path, df_barcode_path = query.fetch1(
             "featurize_coords_path",
-            "featurize_signal",
-            "featurize_gene",
-            "featurize_barcode",
+            "featurize_signal_path",
+            "featurize_gene_path",
+            "featurize_barcode_path",
         )
 
-        ddf_coords = storage.read_df(path_coords)
-        df_signal = storage.bytes_to_pd(df_signal_bytes)
-        df_gene = storage.bytes_to_pd(df_gene_byets)
-        df_barcode = storage.bytes_to_pd(df_barcode_bytes)
+        ddf_coords = storage.read_df(coords_path)
+        ddf_signal = storage.read_df(signal_path)
+        ddf_gene = storage.read_df(df_gene_path)
+        ddf_barcode = storage.read_df(df_barcode_path)
 
-        return ddf_coords, df_signal, df_gene, df_barcode
+        return ddf_coords, ddf_signal, ddf_gene, ddf_barcode
 
     def dot_cell_join(self):
         """Returns the dot to cell mapping.
@@ -230,20 +230,18 @@ class DataApi:
 
         Returns
         -------
-        ddf_coords: dask.DataFrame
-            Index: kind, label
-            Columns: count, sum, com_0, com_1, com_2
-        ddf_signal: dask.DataFrame
-            Index: kind, label
+        ddf_com: dask.DataFrame
+            Index: segment, ki
             Columns: round, channel, sum, encoding
+        ddf_signal: dask.DataFrame
+            Index: segment, round, kind, channel
+            Columns: sum
         """
         query = self.models.Analyze * self.models.Specification & self.key
-        path_coords, path_signal = query.fetch1(
-            "analyze_stats_path", "analyze_signal_path"
-        )
-        ddf_coords = storage.read_df(path_coords)
-        ddf_signal = storage.read_df(path_signal)
-        return ddf_coords, ddf_signal
+        com_path, signal_path = query.fetch1("analyze_com_path", "analyze_signal_path")
+        ddf_com = storage.read_df(com_path)
+        ddf_signal = storage.read_df(signal_path)
+        return ddf_com, ddf_signal
 
     def sparse_dot_info(self):
         """Returns details about sparse features.

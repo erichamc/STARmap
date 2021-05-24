@@ -224,7 +224,7 @@ def test_bOt16smv2(
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
-    check_sequential(api, num_analyze_stats=56, num_analyze_signals=736)
+    check_sequential(api, num_analyze_stats=92, num_analyze_signals=736)
     check_carry_over(
         models,
         proc,
@@ -336,7 +336,7 @@ def test_20201028ofc200retro4v2(
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
     check_segmentation(models, proc, api, shape_zyx, num_hulls=222)
-    check_sequential(api, num_analyze_stats=298, num_analyze_signals=2080)
+    check_sequential(api, num_analyze_stats=520, num_analyze_signals=2080)
 
     # fmt: off
     detected_genes = {
@@ -597,10 +597,10 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 
 
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
-    df_coords, df_signal = api.stain_info()
-    df_coords, df_signal = dask.compute(df_coords, df_signal)
-    assert df_coords.shape == (num_analyze_stats, 5)
-    assert df_signal.shape == (num_analyze_signals, 5)
+    df_com, df_signal = api.stain_info()
+    df_com, df_signal = dask.compute(df_com, df_signal)
+    assert df_com.shape == (num_analyze_stats, 5)
+    assert df_signal.shape == (num_analyze_signals, 4)
 
 
 def check_carry_over(

@@ -252,7 +252,7 @@ def test_solve():
     ]
     observed = xr.DataArray(
         observed,
-        coords=[("channel", channels), ("round", rounds), ("label", labels)],
+        coords=[("channel", channels), ("round", rounds), ("segment", labels)],
         name="data",
         attrs={"test_key": "test_val"},
     )
@@ -265,7 +265,7 @@ def test_solve():
     ]
     expected = xr.DataArray(
         expected,
-        coords=[("channel", channels), ("round", rounds), ("label", labels)],
+        coords=[("channel", channels), ("round", rounds), ("segment", labels)],
         name="data",
         attrs={"test_key": "test_val"},
     )
@@ -285,8 +285,9 @@ def test_apply_correction():
         [42, 3, 2, 9.0],
     ]
     df_signal = pd.DataFrame(
-        data, columns=["label", "round", "channel", "sum"]
-    ).set_index("label")
+        data,
+        columns=["segment", "round", "channel", "sum"],
+    ).set_index("segment")
 
     matrix, df_corr = analysis_carry_over.apply_correction(
         df_signal, df_stats, df_stats_chan, max_delta=2, min_frac=0
@@ -299,7 +300,7 @@ def test_apply_correction():
     xr.testing.assert_allclose(matrix, matrix_expected)
 
     index = pd.MultiIndex.from_tuples(
-        [(42, 1, 2), (42, 2, 2), (42, 3, 2)], names=["label", "round", "channel"]
+        [(42, 1, 2), (42, 2, 2), (42, 3, 2)], names=["segment", "round", "channel"]
     )
     df_corr_expected = pd.Series([100.0, 0.0, 0.0], name="sum", index=index)
     pd.testing.assert_series_equal(df_corr, df_corr_expected)

@@ -76,8 +76,13 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
     # COM calculation.
     ddf_com = ddf_com.repartition(npartitions=1)
     ddf_com = ddf_com.groupby(["segment", "kind"], observed=True).sum()
+    ddf_com = ddf_com.reset_index().set_index("segment")
+    com_cols = ["kind", "count"]
     for dim in range(mask_nucleus.ndim):
-        ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
+        col = f"com_{dim}"
+        com_cols.append(col)
+        ddf_com[col] /= ddf_com["count"].astype(np.float32)
+    ddf_com = ddf_com[com_cols]
 
     image_indices = np.ndindex(*image.numblocks)
     signal_block_iter = zip(
@@ -94,14 +99,17 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
             img_chunk, nuc_chunk, cell_chunk, rounds[rnd], channels, channel_mask
         )
         ddf_signal.append(ddf_signal_chunk)
+
+    signal_meta = make_meta_signal()
     ddf_signal = dd.from_delayed(ddf_signal, meta=make_meta_signal())
 
     # The data is small, so can fit in memory for the cross-chunk sum.
     ddf_signal = ddf_signal.repartition(npartitions=1)
     groupby = ["segment", "kind", "round", "channel"]
     ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
-
-    return ddf_com, ddf_signal
+    ddf_signal = ddf_signal.reset_index().set_index("segment")
+    ddf_signal = ddf_signal[["kind", "round", "channel", "sum"]]
+    return ddf_com, ddf_signal.astype(signal_meta.dtypes)
 
 
 def make_meta_com(ndim):

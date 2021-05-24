@@ -1279,9 +1279,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             ---
             featurize_begin_ts: timestamp
             featurize_coords_path: varchar(2000)
-            featurize_signal: longblob
-            featurize_gene: longblob
-            featurize_barcode: longblob
+            featurize_signal_path: varchar(2000)
+            featurize_gene_path: varchar(2000)
+            featurize_barcode_path: varchar(2000)
             featurize_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1293,8 +1293,18 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
             def make(self, key):
                 key["featurize_begin_ts"] = datetime.utcnow()
+
                 featurize_coords_path = self.path(
                     "featurize_coords_path", key, processed_dir
+                )
+                featurize_signal_path = self.path(
+                    "featurize_signal_path", key, processed_dir
+                )
+                featurize_gene_path = self.path(
+                    "featurize_gene_path", key, processed_dir
+                )
+                featurize_barcode_path = self.path(
+                    "featurize_barcode_path", key, processed_dir
                 )
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1(
@@ -1315,6 +1325,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
                 from starmap import featurization
 
+                # Returns: ddf_coords, ddf_signal, ddf_gene, ddf_barcode
                 result = featurization.featurize_combinatorial_xr(
                     data_norm,
                     diameter_nm,
@@ -1324,18 +1335,20 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     barcode_map,
                     confidence_threshold,
                 )
-                ddf_coords, ddf_signal, ddf_gene, ddf_barcode = result
 
-                ddf_coords.attrs.setdefault("processing", []).append(params)
-                task = storage.write_df(ddf_coords, featurize_coords_path)
+                tasks = []
+                paths = [
+                    featurize_coords_path,
+                    featurize_signal_path,
+                    featurize_gene_path,
+                    featurize_barcode_path,
+                ]
+                for ddf, path in zip(result, paths):
+                    ddf.attrs.setdefault("processing", []).append(params)
+                    task = storage.write_df(ddf, path)
+                    tasks.append(task)
 
-                _, df_signal, df_gene, df_barcode = dask.compute(
-                    task, ddf_signal, ddf_gene, ddf_barcode
-                )
-                key["featurize_signal"] = storage.pd_to_bytes(df_signal)
-                key["featurize_gene"] = storage.pd_to_bytes(df_gene)
-                key["featurize_barcode"] = storage.pd_to_bytes(df_barcode)
-
+                dask.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1881,8 +1894,8 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             ---
             analyze_begin_ts: timestamp
 
+            analyze_com_path: varchar(2000)
             analyze_signal_path: varchar(2000)
-            analyze_stats_path: varchar(2000)
 
             analyze_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1902,8 +1915,8 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
                 cell_seg_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
 
+                com_path = self.path("analyze_com_path", key, processed_dir)
                 signal_path = self.path("analyze_signal_path", key, processed_dir)
-                stats_path = self.path("analyze_stats_path", key, processed_dir)
 
                 params = (Pipeline.AnalyzeParams & key).fetch1()
 
@@ -1913,8 +1926,8 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 data_reg = storage.read_rounds(register_paths)
 
                 sqdims = ["round", "channel"]
-                data_nuc_seg = storage.read_array(nuc_seg_path).squeeze(dims=sqdims)
-                data_cell_seg = storage.read_array(cell_seg_path).squeeze(dims=sqdims)
+                data_nuc_seg = storage.read_array(nuc_seg_path).squeeze(dim=sqdims)
+                data_cell_seg = storage.read_array(cell_seg_path).squeeze(dim=sqdims)
 
                 # TODO: remove hard-coded bg subtraction
                 bg_subtraction = [35, 100, 100, 0, 100]
@@ -1923,19 +1936,18 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                     subtracted = data_reg[:, i] - bg_subtraction[i]
                     data_reg[:, i] = np.where(mask, subtracted, 0)
 
-                df_signal, df_stats = analysis.analyze(
+                df_com, df_signal = analysis.analyze(
                     data_reg,
                     data_nuc_seg,
                     data_cell_seg,
-                    bg_subtraction,
-                    skip_encodings={"DAPI", "RNA", "", None},
+                    skip_encodings={"combinatorial", "DAPI", "RNA", "null", "", None},
                 )
+                df_com.attrs.setdefault("processing", []).append(params)
                 df_signal.attrs.setdefault("processing", []).append(params)
-                df_stats.attrs.setdefault("processing", []).append(params)
 
                 tasks = [
+                    storage.write_df(df_com, com_path),
                     storage.write_df(df_signal, signal_path),
-                    storage.write_df(df_stats, stats_path),
                 ]
                 dask.compute(tasks)
                 self.insert1(key)
@@ -1981,18 +1993,13 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
                 ddf_signal = storage.read_df(signal_path)
 
-                # TODO: Drop multi-index, which isn't really supported, and do this filtering
-                # before reading into memory.
-                df_signal = ddf_signal[["sum", "round", "channel"]].compute()
-                sig_filt = (
-                    (df_signal.index.get_level_values("kind") == "cell")
-                    & (df_signal.index.get_level_values("level") == 0)
-                    & (
-                        df_signal["round"].isin(rounds)
-                        & df_signal["channel"].isin(channels)
-                    )
+                signal_filter = (
+                    (ddf_signal["kind"] == "cell")
+                    & ddf_signal["round"].isin(rounds)
+                    & ddf_signal["channel"].isin(channels)
                 )
-                df_signal = df_signal[sig_filt]
+                ddf_signal = ddf_signal[signal_filter][["round", "channel", "sum"]]
+                df_signal = ddf_signal.compute()
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1(
                     "analyze_carry_over"
@@ -2004,6 +2011,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 )
                 df_carry_over_chan = storage.bytes_to_pd(carry_over_chan_bytes)
 
+                # TODO: Get rid of this hardcoding
                 max_delta = 2
                 min_frac = 0.02
                 matrix, df_signal_corr = analysis_carry_over.apply_correction(
