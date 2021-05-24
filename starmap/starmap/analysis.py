@@ -201,7 +201,7 @@ def analyze_signal_mask(image, mask, orig_channels=None, channel_mask=None):
             total[idx_obj] = measurements.sum(
                 img_chan[obj], labels=mask[obj], index=segment
             )
-        chn = orig_channels[channel] if orig_channels else channel
+        chn = orig_channels[channel] if orig_channels is not None else channel
         df_channel = pd.DataFrame(
             {"sum": total, "channel": np.int8(chn)},
             index=pd.Int64Index(segments, name="segment"),
