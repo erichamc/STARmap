@@ -73,8 +73,8 @@ def test_analyze():
 def make_df(kind, segment, total):
     sgmt_idx = pd.Int64Index([segment], name="segment")
     kind_idx = pd.CategoricalIndex([kind], dtype=analysis.KIND_DTYPE, name="kind")
-    rnd_idx = pd.Index([0, 0, 1, 1, 1], dtype=np.int8, name="round")
-    chn_idx = pd.Index([0, 2, 0, 1, 2], dtype=np.int8, name="channel")
+    rnd_idx = pd.Index([2, 2, 3, 3, 3], dtype=np.int8, name="round")
+    chn_idx = pd.Index([0, 3, 0, 1, 3], dtype=np.int8, name="channel")
     idx = pd.MultiIndex.from_arrays(
         [sgmt_idx.repeat(5), kind_idx.repeat(5), rnd_idx, chn_idx]
     )
@@ -82,12 +82,13 @@ def make_df(kind, segment, total):
 
 
 @pytest.mark.bigdata
+@pytest.mark.slow(reason="20 seconds")
 def test_analyze_benchmark(benchmark, testdata_big):
     """
     ------------------------------------------------ benchmark: 1 tests -----------------------------------------------
     Name (time in s)               Min      Max     Mean  StdDev   Median     IQR  Outliers     OPS  Rounds  Iterations
     -------------------------------------------------------------------------------------------------------------------
-    test_analyze_benchmark     13.5727  13.8013  13.6715  0.1003  13.6481  0.1784       1;0  0.0731       5           1
+    test_analyze_benchmark     16.1210  16.2232  16.1502  0.0415  16.1349  0.0338       1;1  0.0619       5           1
     -------------------------------------------------------------------------------------------------------------------
     """
     from starmap import storage

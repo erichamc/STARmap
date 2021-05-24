@@ -40,6 +40,9 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
     assert image.dims[2:] == mask_nucleus.dims
     assert image.dims[2:] == mask_cell.dims
 
+    rounds = image["round"].values
+    channels = image["channel"].values
+
     skip_array = None
     if skip_encodings is not None:
         skip_array = image["encoding"].isin(list(skip_encodings)).values
@@ -83,12 +86,12 @@ def analyze(image, mask_nucleus, mask_cell, skip_encodings=None):
     ddf_signal = []
     for img_chunk, nuc_chunk, cell_chunk, img_idx in signal_block_iter:
         rnd = img_idx[0]
-        # skip_array_chunk is a bool array of size image.shape[1] (nchannels)
-        skip_array_chunk = None if skip_array is None else skip_array[rnd]
-        if skip_array_chunk.all():  # skip all channels in this round
-            continue
+        # channel_mask is a bool array of size image.shape[1] (nchannels)
+        channel_mask = None if skip_array is None else skip_array[rnd]
+        if channel_mask is not None and channel_mask.all():
+            continue  # skip all channels in this round
         ddf_signal_chunk = dask.delayed(analyze_signal_chunk)(
-            img_chunk, nuc_chunk, cell_chunk, rnd, skip_array_chunk
+            img_chunk, nuc_chunk, cell_chunk, rounds[rnd], channels, channel_mask
         )
         ddf_signal.append(ddf_signal_chunk)
     ddf_signal = dd.from_delayed(ddf_signal, meta=make_meta_signal())
@@ -163,13 +166,15 @@ def analyze_com_mask(mask, offsets):
     return pd.DataFrame(data, index=pd.Int64Index(segments, name="segment"))
 
 
-def analyze_signal_chunk(image, nucleus, cell, rnd, skip_array):
+def analyze_signal_chunk(
+    image, nucleus, cell, rnd, orig_channels=None, channel_mask=None
+):
     cell_body = cell.copy()
     cell_body[nucleus > 0] = 0
 
-    df_n = analyze_signal_mask(image, nucleus, skip_array)
-    df_c = analyze_signal_mask(image, cell, skip_array)
-    df_cb = analyze_signal_mask(image, cell_body, skip_array)
+    df_n = analyze_signal_mask(image, nucleus, orig_channels, channel_mask)
+    df_c = analyze_signal_mask(image, cell, orig_channels, channel_mask)
+    df_cb = analyze_signal_mask(image, cell_body, orig_channels, channel_mask)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -177,10 +182,11 @@ def analyze_signal_chunk(image, nucleus, cell, rnd, skip_array):
 
     df = pd.concat([df_n, df_c, df_cb])
     df["round"] = np.int8(rnd)
+
     return df.astype({"kind": KIND_DTYPE})
 
 
-def analyze_signal_mask(image, mask, skip_array):
+def analyze_signal_mask(image, mask, orig_channels=None, channel_mask=None):
     assert image.shape[0] == 1
 
     objs, segments = find_objects(mask)
@@ -188,15 +194,16 @@ def analyze_signal_mask(image, mask, skip_array):
     total = np.empty(len(segments), np.float32)
     df = []
     for channel in range(image.shape[1]):
-        if skip_array[channel]:
+        if channel_mask is not None and channel_mask[channel]:
             continue
         img_chan = image[0, channel]
         for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
             total[idx_obj] = measurements.sum(
                 img_chan[obj], labels=mask[obj], index=segment
             )
+        chn = orig_channels[channel] if orig_channels else channel
         df_channel = pd.DataFrame(
-            {"sum": total, "channel": np.int8(channel)},
+            {"sum": total, "channel": np.int8(chn)},
             index=pd.Int64Index(segments, name="segment"),
         )
         df.append(df_channel)
