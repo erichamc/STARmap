@@ -619,10 +619,6 @@ def stitch_round_viz(key, rnd, kind):
     key = decode(key)
     key["acquisition_round"] = rnd
 
-    # if kind == 'tiff':
-    #     tiff_path = (models.StitchRoundConvert & key).fetch1('stitch_round_convert_tiff_path')
-    #     return tiff_redirect(tiff_path)
-
     if kind == "3d":
         column = "stitch_round_viz_payload"
     elif kind == "zmax":
@@ -663,7 +659,7 @@ def raw_data_qa(key):
 
     plots = []
     for rnd, fov, dct in zip(rnds, fovs, dcts):
-        arr = xr.DataArray.from_dict(dct).compute()
+        arr = xr.DataArray.from_dict(dct)
 
         plots_chn = []
         for arr_chn in arr:
@@ -714,7 +710,6 @@ def register_qa(key):
     assert len(data["z_chunk"]) == 1
     assert len(data["shift"]) == 3
 
-    data = data.compute()
     plots = []
     x_range, y_range = None, None
 
@@ -777,10 +772,6 @@ def register_qa(key):
 def register_round_viz(key, rnd, kind):
     key = decode(key)
     key["acquisition_round"] = rnd
-
-    # if kind == 'tiff':
-    #     tiff_path = (models.RegisterFullRound & key).fetch1('register_full_round_tiff_path')
-    #     return tiff_redirect(tiff_path)
 
     if kind == "3d":
         column = "register_full_round_viz_payload"
@@ -872,13 +863,3 @@ def viewer_redirect(payload):
 
     payload = urllib.parse.quote(json.dumps(stage_dct))
     return redirect(f"{viewer_url}/#!{payload}")
-
-
-# def tiff_redirect(tiff_path):
-#     data_server = os.environ.get('STARMAP_DATA_SERVER')
-#     if data_server:
-#         data_path = os.environ['STARMAP_VIZ_DATA_PATH']
-#         tiff_path = tiff_path.replace(data_path, data_server)
-#     elif frontend_io.is_gcs(tiff_path):
-#         tiff_path = 'https://storage.googleapis.com/' + tiff_path[5:]
-#     return redirect(tiff_path)
