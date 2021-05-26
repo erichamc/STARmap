@@ -101,7 +101,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class DaskCluster(dj.Manual):
+        class DaskCluster(dj.Lookup):
             definition = """
             cluster_name: varchar(32)
             ---
@@ -116,7 +116,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class DaskClusterId(dj.Manual):
+        class DaskClusterId(dj.Lookup):
             definition = """
             api_token_hash: char(32)
             -> DaskCluster
@@ -126,7 +126,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class DaskClusterState(dj.Manual):
+        class DaskClusterState(dj.Lookup):
             definition = """
             api_token_hash: char(32)
             -> DaskCluster
@@ -136,7 +136,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class DaskClusterTableJoin(dj.Manual):
+        class DaskClusterTableJoin(dj.Lookup):
             definition = """
             -> DaskCluster
             table_name: varchar(300)

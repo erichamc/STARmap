@@ -16,9 +16,10 @@ def init(processing_dir, visualization_dir, location):
         password=os.environ["DJ_PASS"],
     )
     cursor = connection.cursor()
-    print("Creating pipeline database")
     schema = os.environ["STARMAP_DB_PREFIX"]
-    cursor.execute(f"CREATE DATABASE {schema}_starmap")
+    schema_full = f"{schema}_starmap"
+    print(f"Creating pipeline db: {schema_full}")
+    cursor.execute(f"CREATE DATABASE {schema_full}")
 
     print("Creating schema")
     schema, models = pipeline.get_schema_and_models()
@@ -48,18 +49,18 @@ if __name__ == "__main__":
     parser.add_argument(
         "--processing_dir",
         required=True,
-        description="Top-level dir for data processing output",
+        help="Top-level dir for data processing output",
     )
     parser.add_argument(
         "--visualization_dir",
         required=True,
-        description="Top-level dir for data visualization output",
+        help="Top-level dir for data visualization output",
     )
     parser.add_argument(
         "--location",
-        choices=["local", "cluster", "custom"],
+        choices=["local", "cloud", "custom"],
         required=True,
-        description="Default dask cluster setup",
+        help="Default dask cloud cluster setup",
     )
     args = parser.parse_args()
     init(args.processing_dir, args.visualization_dir, args.location)
