@@ -1882,6 +1882,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             definition = """
             analyze_params_name: varchar(30)
             ---
+            analyse_params_bg_subtract = NULL: blob
             """
 
         @schema
@@ -1917,6 +1918,7 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 signal_path = self.path("analyze_signal_path", key, processed_dir)
 
                 params = (Pipeline.AnalyzeParams & key).fetch1()
+                bg_subtraction = params["analyse_params_bg_subtract"]
 
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
@@ -1927,12 +1929,14 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 data_nuc_seg = storage.read_array(nuc_seg_path).squeeze(dim=sqdims)
                 data_cell_seg = storage.read_array(cell_seg_path).squeeze(dim=sqdims)
 
-                # TODO: remove hard-coded bg subtraction
-                bg_subtraction = [35, 100, 100, 0, 100]
-                for i in range(data_reg.shape[1]):
-                    mask = data_reg[:, i] > bg_subtraction[i]
-                    subtracted = data_reg[:, i] - bg_subtraction[i]
-                    data_reg[:, i] = np.where(mask, subtracted, 0)
+                # TODO: Understand data, make analysis more robust, and remove this.
+                if bg_subtraction:
+                    # Broadcast in channel dimension.
+                    bg_subtraction = np.array(bg_subtraction)[None, :, None, None, None]
+                    # Type is uint, so use where to be careful about negative values.
+                    data_reg = xr.where(
+                        data_reg > bg_subtraction, data_reg - bg_subtraction, 0
+                    )
 
                 from starmap import quantification
 

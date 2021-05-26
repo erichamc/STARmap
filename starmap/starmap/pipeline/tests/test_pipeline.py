@@ -419,7 +419,11 @@ def setup_common_spec(models, dna_rnd):
     models.CellExpandParams.insert1(
         dict(cell_expand_params_name="cell-exp", footprint_nm=1000, iterations=3)
     )
-    models.AnalyzeParams.insert1(dict(analyze_params_name="ana"))
+    models.AnalyzeParams.insert1(
+        dict(
+            analyze_params_name="ana", analyse_params_bg_subtract=(35, 100, 100, 0, 100)
+        )
+    )
 
 
 def setup_pipeline(

@@ -336,8 +336,12 @@ class AnalyzeForm(FlaskForm):
     analyze_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
     )
-    analyze_levels = IntTupleField(
-        "Comma-separated list of signal levels to do sum and count analysis",
+    analyse_params_bg_subtract = IntTupleField(
+        "Per-channel signal levels subtract prior to data analysis",
+        description=(
+            "Subtraction is done in addition to standard background subtraction. "
+            "Length should equal number of channels in dataset."
+        ),
         validators=[Optional()],
     )
 
