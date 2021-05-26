@@ -340,9 +340,3 @@ class ClusterManager:
                         self.set_desired_state(cluster_name, ClusterState.RUN)
                     else:
                         logger.info("...Leaving cluster running")
-
-
-if __name__ == "__main__":
-    logging.basicConfig(level=logging.INFO)
-    mgr = ClusterManager.create(shutdown_on_close=False)
-    mgr.manage_loop()

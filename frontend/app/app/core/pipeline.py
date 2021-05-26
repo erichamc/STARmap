@@ -43,7 +43,6 @@ DASK_GATEWAY = "https://jhub.starmap.dlab.science/services/dask-gateway"
 
 logger = logging.getLogger(__name__)
 
-dj.config["enable_python_native_blobs"] = True
 models = dj.create_virtual_module(
     "pipeline.py", os.environ["STARMAP_DB_PREFIX"] + "_starmap"
 )
@@ -839,27 +838,14 @@ def viewer_redirect(payload):
     # TODO: Move away from env vars here.
     viewer_url = os.environ["STARMAP_VIEWER"]
     ngauth_server = os.environ.get("STARMAP_NGAUTH_SERVER")
-    data_server = os.environ.get("STARMAP_DATA_SERVER")
-    data_path = os.environ.get("STARMAP_VIZ_DATA_PATH")
 
-    if data_server:
-        if not data_path:
-            raise ValueError("Must specify data_path if data_server provided")
-        if ngauth_server:
-            raise ValueError("Cannot specify both data_server and ngauth_server")
+    if ngauth_server:
+        stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
+        updated_prefix = f"gs+ngauth+{ngauth_server}/"
+        for layer in stage_dct["layers"]:
+            for source in layer["source"]:
+                source["url"] = source["url"].replace("gs://", updated_prefix)
+        payload = json.dumps(stage_dct)
 
-    stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
-    for layer in stage_dct["layers"]:
-        for source in layer["source"]:
-            # if ngauth_server:
-            # TODO: Remove the following line and re-instate the previous line.
-            # Temporary hack so that old payloads do not go through the ngauth server.
-            if ngauth_server and data_path in source["url"]:
-                source["url"] = source["url"].replace(
-                    "gs://", f"gs+ngauth+{ngauth_server}/"
-                )
-            elif data_server:
-                source["url"] = source["url"].replace(data_path, data_server)
-
-    payload = urllib.parse.quote(json.dumps(stage_dct))
+    payload = urllib.parse.quote(payload)
     return redirect(f"{viewer_url}/#!{payload}")

@@ -41,9 +41,6 @@ DJ_PASS="$(gcloud secrets versions access 1 --secret=dj-pass)"
 
 WORKER_TOKEN="$(gcloud secrets versions access 1 --secret=worker-token)"
 
-STARMAP_PROCESSED_DATA_PATH="gs://starmap-processing/data"
-STARMAP_VIZ_DATA_PATH="gs://starmap-viewer/data"
-
 STARMAP_VIEWER="http://viewer.starmap.dlab.science"
 STARMAP_NGAUTH_SERVER="https://starmap-251322.appspot.com"
 
@@ -89,9 +86,7 @@ kubectl create secret --namespace=starmap generic frontend-secrets \
     --from-literal="FRONTEND_CLIENT_SECRET=${FRONTEND_CLIENT_SECRET}"
 
 kubectl create secret --namespace=starmap generic common-secrets \
-    --from-literal="STARMAP_PROCESSED_DATA_PATH=${STARMAP_PROCESSED_DATA_PATH}" \
     --from-literal="STARMAP_VIEWER=${STARMAP_VIEWER}" \
-    --from-literal="STARMAP_VIZ_DATA_PATH=${STARMAP_VIZ_DATA_PATH}" \
     --from-literal="WORKER_TOKEN=${WORKER_TOKEN}"
 
 echo "Creating secrets.yaml file"

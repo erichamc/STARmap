@@ -21,21 +21,11 @@ x-db-secrets: &db-secrets
         key: STARMAP_DB_PREFIX
 
 x-common-secrets: &common-secrets
-  STARMAP_PROCESSED_DATA_PATH:
-    valueFrom:
-      secretKeyRef:
-        name: common-secrets
-        key: STARMAP_PROCESSED_DATA_PATH
   STARMAP_VIEWER:
     valueFrom:
       secretKeyRef:
         name: common-secrets
         key: STARMAP_VIEWER
-  STARMAP_VIZ_DATA_PATH:
-    valueFrom:
-      secretKeyRef:
-        name: common-secrets
-        key: STARMAP_VIZ_DATA_PATH
 
 # The worker token is a special token used in the hub to setup authentication.
 # It is used by different names in different applications, so we have two different
@@ -414,7 +404,7 @@ runner:
     pullPolicy: Always
     tag: null
 
-  command: ["pipeline_runner.py"]
+  command: ["starmap_runner.py"]
 
   affinity:
     nodeAffinity:
@@ -440,7 +430,7 @@ daskmanager:
     pullPolicy: Always
     tag: null
 
-  command: ["dask_cluster_mgr.py"]
+  command: ["starmap_dask_manager.py"]
 
   affinity:
     nodeAffinity:

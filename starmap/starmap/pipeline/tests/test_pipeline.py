@@ -453,7 +453,7 @@ def setup_pipeline(
     # Insert fake metadata and data for everything up to stitch.
     shape_zyx = setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big)
 
-    pipeline.populate_locally(models, sorted_table_info)
+    pipeline.populate(models, sorted_table_info, "local")
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds

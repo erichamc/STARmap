@@ -41,12 +41,14 @@ def testdata():
 
 @pytest.fixture()
 def schema_models(tmp_path, monkeypatch):
-    monkeypatch.setenv("STARMAP_PROCESSED_DATA_PATH", str(tmp_path / "processed"))
-    monkeypatch.setenv("STARMAP_VIZ_DATA_PATH", str(tmp_path / "viz"))
     monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
-    from starmap import pipeline
+    proc_path = tmp_path / "proc"
+    viz_path = tmp_path / "viz"
 
-    schema, models = pipeline.get_schema_and_models()
+    from starmap.pipeline import starmap_db_init
+
+    schema, models = starmap_db_init.init(str(proc_path), str(viz_path), "local")
+
     yield schema, models
     schema.drop(force=True)
 

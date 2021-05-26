@@ -4,26 +4,6 @@ import logging
 logger = logging.getLogger(__name__)
 
 
-def populate_locally(models, sorted_table_info):
-    """Run the pipeline locally."""
-    # Setup "local" cluster to run all tables.
-    local_cluster = {
-        "cluster_name": "local",
-        "worker_cores": 0,
-        "reserved_cores": 0,
-        "worker_memory": 0,
-        "num_gpus": 0,
-        "affinity_label": None,
-        "min_workers": 0,
-        "max_workers": 0,
-    }
-    models.DaskCluster.insert1(local_cluster)
-
-    joins = [{"cluster_name": "local", "table_name": t} for t in sorted_table_info]
-    models.DaskClusterTableJoin.insert(joins)
-    populate(models, sorted_table_info, "local")
-
-
 def populate(
     models,
     sorted_table_info,
@@ -70,7 +50,7 @@ def populate(
                 logger.info("restriction:\n%s", restrictions)
 
             if cluster_name == "local" and needs_gpu:
-                logger.info("Running local cluster with gpu in single-threaded mode")
+                logger.info("Running with gpu in single-threaded mode")
                 import dask
 
                 with dask.config.set(scheduler="synchronous"):

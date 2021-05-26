@@ -5,10 +5,25 @@ import numpy as np
 from starmap import pipeline
 
 
-def setup_metadata(models=None):
-    if models is None:
-        models = pipeline.get_models()
+def setup_for_local(schema, models):
+    local_cluster = {
+        "cluster_name": "local",
+        "worker_cores": 0,
+        "reserved_cores": 0,
+        "worker_memory": 0,
+        "num_gpus": 0,
+        "affinity_label": None,
+        "min_workers": 0,
+        "max_workers": 0,
+    }
+    models.DaskCluster.insert1(local_cluster)
 
+    sorted_table_info = pipeline.sorted_table_info(schema, models)
+    joins = [{"cluster_name": "local", "table_name": t} for t in sorted_table_info]
+    models.DaskClusterTableJoin.insert(joins)
+
+
+def setup_for_cloud(models):
     # Data taken 2020/04/10 via `models.DaskCluster.fetch()`, and
     # unused clusters removed.
     cluster = np.array(

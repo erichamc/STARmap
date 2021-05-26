@@ -1,8 +1,5 @@
 """Tests of pipeline.py module."""
-import datajoint as dj
 import stringcase
-
-dj.config["enable_python_native_blobs"] = True
 
 
 def test_endpoints(client, models):
