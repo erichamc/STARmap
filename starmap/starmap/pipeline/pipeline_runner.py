@@ -18,7 +18,12 @@ def main(cluster_name):
         logger.info("Beginning populate loop for cluster %s", cluster_name)
         start = time.time()
         pipeline.populate(
-            models, table_info, cluster_name, reserve_jobs=True, max_calls=1
+            models,
+            table_info,
+            cluster_name,
+            reserve_jobs=True,
+            max_calls=1,
+            suppress_exceptions=True,
         )
         elapsed_sec = time.time() - start
         wait_sec = 60 - elapsed_sec

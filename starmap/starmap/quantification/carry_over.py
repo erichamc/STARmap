@@ -10,7 +10,7 @@ logger = logging.getLogger(__name__)
 
 
 def calculate_carry_over_correction(
-    df_coords, df_signal, df_segment_join, rounds, channels, min_quantile, max_quantile
+    df_coords, df_signal, df_segment_join, min_quantile, max_quantile
 ):
     """Analyze amount of signal present in later rounds for a detected dot.
 
@@ -28,8 +28,6 @@ def calculate_carry_over_correction(
     df_coords: pd.DataFrame
     df_signal: pd.DataFrame
     df_segment_join: pd.DataFrame
-    rounds: list of int
-    channels: list of int
     min_quantile: float
     max_quantile: float
 
@@ -48,7 +46,7 @@ def calculate_carry_over_correction(
         index: channel_detected, channel, round_delta
         columns: num, median, mad
     """
-    df_filtered = filter_data(df_coords, df_signal, df_segment_join, rounds, channels)
+    df_filtered = filter_data(df_coords, df_signal, df_segment_join)
     df_stats, df_stats_chan = calc_stats(df_filtered, min_quantile, max_quantile)
     return df_filtered, df_stats, df_stats_chan
 
@@ -57,23 +55,36 @@ def apply_carry_over_correction(
     df_signal, df_stats, df_stats_chan, max_delta, min_frac
 ):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
-    df_signal = df_signal.reset_index().set_index(["channel", "round", "segment"])
-    signal = xr.DataArray.from_series(df_signal["sum"])
-    rounds = signal["round"].values
-    channels = signal["channel"].values
+    rounds = sorted(df_signal["round"].unique())
+    channels = sorted(df_signal["channel"].unique())
+
     matrix = correction_matrix(
         df_stats, df_stats_chan, rounds, channels, max_delta, min_frac
     )
-    signal_corr = solve(signal, matrix)
-    df_signal_corr = signal_corr.T.to_series()
-    return matrix, df_signal_corr
+
+    kinds = []
+    result = []
+    for kind, df in df_signal.groupby("kind"):
+        kinds.append(kind)
+        df = df.reset_index().set_index(["channel", "round", "segment"])
+        signal = xr.DataArray.from_series(df["sum"])
+        signal_corr = solve(signal, matrix)
+        df_signal_corr = signal_corr.T.to_series()
+        result.append(df_signal_corr)
+    df_result = pd.concat(result, keys=kinds, names=["kind"])
+    return matrix, df_result
 
 
 def solve(signal, matrix):
     assert signal.dims == ("channel", "round", "segment")
     assert matrix.dims == ("channel", "round", "round_detect")
 
-    assert (signal["round"] == matrix["round"]).all()
+    matrix = matrix.sel(channel=signal["channel"].values)
+    matrix = matrix.sel(round=signal["round"].values)
+    matrix = matrix.sel(round_detect=signal["round"].values)
+
+    assert (signal["round"].values == matrix["round"].values).all()
+    assert (signal["channel"].values == matrix["channel"].values).all()
     assert (signal["round"].values == matrix["round_detect"].values).all()
 
     signal_true = np.linalg.solve(matrix, signal)
@@ -119,24 +130,13 @@ def correction_matrix(
     return xr.where(matrix < min_frac, 0, matrix)
 
 
-def filter_data(df_coords, df_signal, df_segment_join, rounds, channels):
+def filter_data(df_coords, df_signal, df_segment_join):
     """Selects relevant data for carry-over analysis and removes autofluoresence."""
     logger.debug("Total number of sparse features: %d", len(df_coords.index))
 
-    rounds = list(rounds)
-    channels = list(channels)
-
     df_coords = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
     df_coords = df_coords[df_coords["segment_id"].isnull()]
-    df_coords = df_coords[
-        df_coords["round_detected"].isin(rounds)
-        & df_coords["channel_detected"].isin(channels)
-    ]
     logger.debug("Number of selected dots: %d", len(df_coords.index))
-
-    df_signal = df_signal[
-        df_signal["round"].isin(rounds) & df_signal["channel"].isin(channels)
-    ]
 
     df_full = df_coords.join(df_signal)
     df_full = df_full[df_full["channel_detected"] == df_full["channel"]]

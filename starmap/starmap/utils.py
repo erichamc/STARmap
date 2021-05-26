@@ -14,6 +14,12 @@ def max_z(arr):
     return arr_max.chunk({"channel": -1, "x": 1024, "y": 1024})
 
 
+def df_filter(df, round_start, round_stop, channels, suffix=""):
+    rounds = list(range(round_start, round_stop))
+    channels = list(channels)
+    return df[df["round" + suffix].isin(rounds) & df["channel" + suffix].isin(channels)]
+
+
 def trim_small_chunks(data, resolution_zyx_nm, min_chunk_um):
     """Trim small edge chunks from a dataset.
 

@@ -240,7 +240,7 @@ def test_bOt16smv2(
         num_carry_over=1,
         num_carry_over_per_channel=1,
         num_carry_over_dots=10,
-        num_corrected_labels=36,
+        num_corrected_labels=92,
     )
     check_combinatorial(
         models,

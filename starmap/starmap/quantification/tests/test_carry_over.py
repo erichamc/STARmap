@@ -32,8 +32,6 @@ def test_calculate_carry_over_correction():
         df_coords,
         df_signal,
         df_segment_join,
-        rounds=[0, 1],
-        channels=[0],
         min_quantile=0,
         max_quantile=1,
     )
@@ -68,54 +66,6 @@ def test_calculate_carry_over_correction():
         {"num": 4, "median": 0.080952, "mad": 0.036905}, index=index
     )
     pd.testing.assert_frame_equal(df_stats_chan, stats_chan_expected, atol=0.000001)
-
-
-def create_stats():
-    stats_data = [
-        [1, 2, 2, 2, 10, 0.10, 0.01],
-        [1, 2, 3, 2, 10, 0.09, 0.01],
-        [1, 4, 2, 4, 10, 0.08, 0.01],
-        [1, 4, 3, 4, 10, 0.07, 0.01],
-        [2, 2, 4, 2, 10, 0.06, 0.01],
-        [2, 4, 3, 4, 10, 0.05, 0.01],
-        [
-            2,
-            2,
-            3,
-            2,
-            10,
-            0.00,
-            0.01,
-        ],  # Explicit zero should not fall back to stats_chan_data
-    ]
-    df_stats = pd.DataFrame(
-        stats_data,
-        columns=[
-            "round_detected",
-            "channel_detected",
-            "round",
-            "channel",
-            "num",
-            "median",
-            "mad",
-        ],
-    )
-    return df_stats.set_index(
-        ["round_detected", "channel_detected", "round", "channel"]
-    )
-
-
-def create_stats_chan():
-    stats_chan_data = [
-        [2, 2, 1, 10, 0.03, 0.01],
-        [4, 4, 1, 10, 0.02, 0.01],
-        [4, 4, 2, 10, 0.01, 0.01],
-    ]
-    df_stats_chan = pd.DataFrame(
-        stats_chan_data,
-        columns=["channel_detected", "channel", "round_delta", "num", "median", "mad"],
-    )
-    return df_stats_chan.set_index(["channel_detected", "channel", "round_delta"])
 
 
 @pytest.mark.smoke
@@ -281,13 +231,16 @@ def test_apply_correction():
     df_stats_chan = create_stats_chan()
 
     data = [
-        [42, 1, 2, 100.0],
-        [42, 2, 2, 10.0],
-        [42, 3, 2, 9.0],
+        ["cell", 42, 1, 2, 100.0],
+        ["cell", 42, 2, 2, 10.0],
+        ["cell", 42, 3, 2, 9.0],
+        ["nucleus", 8, 1, 4, 100.0],
+        ["nucleus", 8, 2, 4, 8.0],
+        ["nucleus", 8, 3, 4, 7.0],
     ]
     df_signal = pd.DataFrame(
         data,
-        columns=["segment", "round", "channel", "sum"],
+        columns=["kind", "segment", "round", "channel", "sum"],
     ).set_index("segment")
 
     matrix, df_corr = quantification.apply_carry_over_correction(
@@ -295,13 +248,64 @@ def test_apply_correction():
     )
 
     matrix_expected = xr.DataArray(
-        [[[1.0, 0.0, 0.0], [0.1, 1.0, 0.0], [0.09, 0.0, 1.0]]],
-        coords=[("channel", [2]), ("round", [1, 2, 3]), ("round_detect", [1, 2, 3])],
+        [
+            [[1.0, 0.0, 0.0], [0.1, 1.0, 0.0], [0.09, 0.0, 1.0]],
+            [[1.0, 0.0, 0.0], [0.08, 1.0, 0.0], [0.07, 0.05, 1.0]],
+        ],
+        coords=[("channel", [2, 4]), ("round", [1, 2, 3]), ("round_detect", [1, 2, 3])],
     )
     xr.testing.assert_allclose(matrix, matrix_expected)
 
-    index = pd.MultiIndex.from_tuples(
-        [(42, 1, 2), (42, 2, 2), (42, 3, 2)], names=["segment", "round", "channel"]
+    index = pd.MultiIndex.from_arrays(
+        [
+            ["cell", "cell", "cell", "nucleus", "nucleus", "nucleus"],
+            [42, 42, 42, 8, 8, 8],
+            [1, 2, 3, 1, 2, 3],
+            [2, 2, 2, 4, 4, 4],
+        ],
+        names=["kind", "segment", "round", "channel"],
     )
-    df_corr_expected = pd.Series([100.0, 0.0, 0.0], name="sum", index=index)
+    df_corr_expected = pd.Series(
+        [100.0, 0.0, 0.0, 100.0, 0.0, 0.0], name="sum", index=index
+    )
     pd.testing.assert_series_equal(df_corr, df_corr_expected)
+
+
+def create_stats():
+    stats_data = [
+        [1, 2, 2, 2, 10, 0.10, 0.01],
+        [1, 2, 3, 2, 10, 0.09, 0.01],
+        [1, 4, 2, 4, 10, 0.08, 0.01],
+        [1, 4, 3, 4, 10, 0.07, 0.01],
+        [2, 2, 4, 2, 10, 0.06, 0.01],
+        [2, 4, 3, 4, 10, 0.05, 0.01],
+        [2, 2, 3, 2, 10, 0.00, 0.01],  # Explicit zero should not fall back
+    ]
+    df_stats = pd.DataFrame(
+        stats_data,
+        columns=[
+            "round_detected",
+            "channel_detected",
+            "round",
+            "channel",
+            "num",
+            "median",
+            "mad",
+        ],
+    )
+    return df_stats.set_index(
+        ["round_detected", "channel_detected", "round", "channel"]
+    )
+
+
+def create_stats_chan():
+    stats_chan_data = [
+        [2, 2, 1, 10, 0.03, 0.01],
+        [4, 4, 1, 10, 0.02, 0.01],
+        [4, 4, 2, 10, 0.01, 0.01],
+    ]
+    df_stats_chan = pd.DataFrame(
+        stats_chan_data,
+        columns=["channel_detected", "channel", "round_delta", "num", "median", "mad"],
+    )
+    return df_stats_chan.set_index(["channel_detected", "channel", "round_delta"])

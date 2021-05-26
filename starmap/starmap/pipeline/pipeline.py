@@ -1835,40 +1835,39 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 key["analyze_carry_over_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
-                round_start = params["analyze_carry_over_round_start"]
-                round_stop = params["analyze_carry_over_round_stop"]
-                channels = params["analyze_carry_over_channels"]
                 min_quantile = params["analyze_carry_over_min_quantile"]
                 max_quantile = params["analyze_carry_over_max_quantile"]
 
-                df_coords_path = (Pipeline.FeaturizeSparse & key).fetch1(
-                    "featurize_sparse_coords_path"
-                )
-                df_coords = storage.read_df(df_coords_path).compute()
+                # TODO: Automatically determine rounds and channels, instead of using
+                # parameters.
+                round_start = params["analyze_carry_over_round_start"]
+                round_stop = params["analyze_carry_over_round_stop"]
+                channels = params["analyze_carry_over_channels"]
 
-                df_signal_path = (Pipeline.FeaturizeSparse & key).fetch1(
-                    "featurize_sparse_signal_path"
+                df_crd_path, df_sig_path = (Pipeline.FeaturizeSparse & key).fetch1(
+                    "featurize_sparse_coords_path",
+                    "featurize_sparse_signal_path",
                 )
-                df_signal = storage.read_df(df_signal_path).compute()
 
-                segment_join_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
+                df_segjoin_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join_path"
                 )
 
-                df_segment_join = storage.read_df(segment_join_path).compute()
+                ddf_crd = storage.read_df(df_crd_path)
+                ddf_sig = storage.read_df(df_sig_path)
+                ddf_segjoin = storage.read_df(df_segjoin_path)
 
-                rounds = list(range(round_start, round_stop))
+                ddf_crd = utils.df_filter(
+                    ddf_crd, round_start, round_stop, channels, suffix="_detected"
+                )
+                ddf_sig = utils.df_filter(ddf_sig, round_start, round_stop, channels)
+
+                df_crd, df_sig, df_segjoin = dask.compute(ddf_crd, ddf_sig, ddf_segjoin)
 
                 from starmap import quantification
 
                 df_fi, df_st, df_sc = quantification.calculate_carry_over_correction(
-                    df_coords,
-                    df_signal,
-                    df_segment_join,
-                    rounds=rounds,
-                    channels=channels,
-                    min_quantile=min_quantile,
-                    max_quantile=max_quantile,
+                    df_crd, df_sig, df_segjoin, min_quantile, max_quantile
                 )
 
                 key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_fi)
@@ -1995,18 +1994,12 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
                 round_stop = ana_params["analyze_carry_over_round_stop"]
                 channels = ana_params["analyze_carry_over_channels"]
 
-                rounds = tuple(range(round_start, round_stop))
-
                 signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
                 ddf_signal = storage.read_df(signal_path).reset_index()
 
-                signal_filter = (
-                    (ddf_signal["kind"] == "cell")
-                    & ddf_signal["round"].isin(rounds)
-                    & ddf_signal["channel"].isin(channels)
+                ddf_signal = utils.df_filter(
+                    ddf_signal, round_start, round_stop, channels
                 )
-                ddf_signal = ddf_signal[signal_filter]
-                ddf_signal = ddf_signal[["segment", "round", "channel", "sum"]]
                 df_signal = ddf_signal.compute()
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1(

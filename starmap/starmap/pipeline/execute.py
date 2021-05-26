@@ -31,6 +31,7 @@ def populate(
     reserve_jobs=False,
     max_calls=None,
     shutdown_on_close=False,
+    suppress_exceptions=False,
 ):
     """Populate pipeline tables assigned to one dask cluster, in the provided order."""
     query = models.DaskClusterTableJoin & {"cluster_name": cluster_name}
@@ -82,6 +83,8 @@ def populate(
                 )
         except Exception as exc:
             logger.error("Exception in populate for %s:\n%s", table_name, exc)
+            if not suppress_exceptions:
+                raise
         else:  # No exception thrown
             if errors:
                 logger.error("Errors in populate for %s:\n%s", table_name, errors)
