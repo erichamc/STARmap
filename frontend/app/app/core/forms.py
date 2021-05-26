@@ -353,6 +353,16 @@ class CorrectCarryOverForm(FlaskForm):
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
     )
 
+    correct_carry_over_max_delta = IntegerField(
+        "Number of subsequent rounds to use in analysis of a given round",
+        validators=[DataRequired()],
+    )
+    correct_carry_over_min_frac = FloatField(
+        "Minimum carry-over fraction to use in analysis",
+        description="Carry over fractions below this level are considered noise and not used in analysis.",
+        validators=[DataRequired()],
+    )
+
 
 class JobForm(FlaskForm):
     """Form used for deleting DataJoint Jobs."""

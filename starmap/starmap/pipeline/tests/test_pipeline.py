@@ -179,7 +179,11 @@ def test_bOt16smv2(
         )
     )
     models.CorrectCarryOverParams.insert1(
-        dict(correct_carry_over_params_name="corr_carry")
+        dict(
+            correct_carry_over_params_name="corr_carry",
+            correct_carry_over_max_delta=2,
+            correct_carry_over_min_frac=0.02,
+        )
     )
 
     spec_pipeline = dict(

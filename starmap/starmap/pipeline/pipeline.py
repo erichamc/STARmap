@@ -1957,6 +1957,9 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
         class CorrectCarryOverParams(dj.Manual):
             definition = """
             correct_carry_over_params_name: varchar(30)
+            ---
+            correct_carry_over_max_delta: int
+            correct_carry_over_min_frac: float
             """
 
         @schema
@@ -1983,10 +1986,15 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
             def make(self, key):
                 key["correct_carry_over_begin_ts"] = datetime.utcnow()
 
+                params = (Pipeline.CorrectCarryOverParams & key).fetch1()
+                max_delta = params["correct_carry_over_max_delta"]
+                min_frac = params["correct_carry_over_min_frac"]
+
                 ana_params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
                 round_start = ana_params["analyze_carry_over_round_start"]
                 round_stop = ana_params["analyze_carry_over_round_stop"]
                 channels = ana_params["analyze_carry_over_channels"]
+
                 rounds = tuple(range(round_start, round_stop))
 
                 signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
@@ -2013,9 +2021,6 @@ def get_schema_and_models_from_args(prefix, processed_dir=None, viz_dir=None):
 
                 from starmap import quantification
 
-                # TODO: Get rid of this hardcoding
-                max_delta = 2
-                min_frac = 0.02
                 matrix, df_signal_corr = quantification.apply_carry_over_correction(
                     df_signal,
                     df_carry_over,
