@@ -14,9 +14,12 @@ def sorted_table_info(schema, models):
     # ordering.
     info = {
         "Acquisition": {},
+        "AcquisitionMetadata": {},
         "AcquisitionRoundMetadata": {},
+        "TiffStack": {},
         "TiffStackRound": {},
         "RawDataQaRound": {},
+        "Preprocess": {},
         "PreprocessRound": {"gpu": True},
         "StitchRound": {"gpu": True},
         "StitchRoundConvert": {},

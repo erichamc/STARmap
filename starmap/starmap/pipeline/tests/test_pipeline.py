@@ -698,6 +698,7 @@ def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big):
             "acquisition_round_dtype": data_arr.dtype.str,
             "acquisition_round_fov_len": 1,
         }
+        models.AcquisitionMetadata.populate()
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
         tiff_path = tmp_path / "tiff_stack" / f"rnd{rnd}"
@@ -707,6 +708,7 @@ def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big):
             "tiff_stack_round_path": str(tiff_path),
             "tiff_stack_round_begin_ts": datetime.utcnow(),
         }
+        models.TiffStack.populate()
         models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
 
         # Write fake data to tiff stack.

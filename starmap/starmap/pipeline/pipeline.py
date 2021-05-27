@@ -248,8 +248,18 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
+        class AcquisitionMetadata(dj.Computed):
+            definition = """
+            -> Acquisition
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class AcquisitionRoundMetadata(dj.Computed):
             definition = """
+            -> AcquisitionMetadata
             -> AcquisitionRoundPrefix
             ---
             acquisition_round_stitch_params: blob
@@ -266,8 +276,18 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
+        class TiffStack(dj.Computed):
+            definition = """
+            -> AcquisitionRoundMetadataStart
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class TiffStackRound(dj.Computed, PathTableMixin):
             definition = """
+            -> TiffStack
             -> AcquisitionRoundMetadata
             ---
             tiff_stack_round_begin_ts : timestamp
@@ -349,10 +369,20 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
+        class Preprocess(dj.Computed):
+            definition = """
+            -> TiffStack
+            -> PreprocessParams
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class PreprocessRound(dj.Computed, PathTableMixin):
             definition = """
+            -> Preprocess
             -> TiffStackRound
-            -> PreprocessParams
             ---
             preprocess_round_begin_ts: timestamp
             preprocess_round_path: varchar(2000)

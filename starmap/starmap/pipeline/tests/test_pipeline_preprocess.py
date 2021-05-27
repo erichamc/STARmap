@@ -26,9 +26,11 @@ def test_qa(models, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
+    models.AcquisitionMetadata().populate()
     models.AcquisitionRoundMetadata().populate()
 
     # Run two stages of the pipeline.
+    models.TiffStack.populate()
     models.TiffStackRound.populate()
     models.RawDataQaRound.populate()
 
@@ -82,14 +84,17 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
+    models.AcquisitionRound().populate()
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
+    models.TiffStack().populate()
     models.TiffStackRound().populate()
 
+    models.Preprocess().populate()
     with dask.config.set(scheduler="synchronous"):
         models.PreprocessRound().populate()
 
@@ -173,13 +178,16 @@ def test_pipeline_deconvolve(models, testdata, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
+    models.AcquisitionRound().populate()
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
+    models.TiffStack().populate()
     models.TiffStackRound().populate()
+    models.Preprocess().populate()
     with dask.config.set(scheduler="synchronous"):
         models.PreprocessRound().populate()
 
