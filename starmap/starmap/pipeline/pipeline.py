@@ -690,10 +690,20 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
+        class RegisterStain(dj.Computed):
+            definition = """
+            -> Stitch
+            -> RegisterStainParams
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class RegisterStainRound(dj.Computed, PathTableMixin):
             definition = """
+            -> RegisterStain
             -> StitchRound
-            -> RegisterStainParams
             ---
             register_stain_round_begin_ts: timestamp
             register_stain_round: longblob
@@ -760,40 +770,6 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class RegisterStainDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
-            definition = """
-            -> Acquisition
-            -> PreprocessParams
-            -> StitchParams
-            -> RegisterStainParams
-            ---
-            register_stain_done_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
-            def make(self, key):
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                reg_rnds = (Pipeline.RegisterStainRound & key).fetch(
-                    "acquisition_round"
-                )
-                num_reg = len(reg_rnds)
-                if num_acq != num_reg:
-                    logger.info(
-                        "Stain registration still in process for %s - acquired: %d, stitched: %d",
-                        key,
-                        num_acq,
-                        num_reg,
-                    )
-                    return
-                self.insert1(key)
-
-        @schema
         class RegisterCombParams(dj.Manual):
             definition = """
             register_comb_params_name: varchar(30)
@@ -803,24 +779,15 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class RegisterComb(dj.Computed, PathTableMixin):
-            # TODO: Avoid needing to list all previous params here...
+        class RegisterComb(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
-            -> Acquisition
-            -> PreprocessParams
-            -> StitchParams
+            -> Stitch
             -> RegisterCombParams
             ---
             register_comb_begin_ts: timestamp
             register_comb = NULL : longblob
             register_comb_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["register_comb_begin_ts"] = datetime.utcnow()
@@ -869,11 +836,21 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class RegisterFullRound(dj.Computed, PathTableMixin):
+        class RegisterFull(ParamsMixin, dj.Computed):
             definition = """
-            -> RegisterStainRound
+            -> RegisterStain
             -> RegisterComb
             -> RegisterFullParams
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
+        class RegisterFullRound(dj.Computed, PathTableMixin):
+            definition = """
+            -> RegisterFull
+            -> RegisterStainRound
             ---
             register_full_round_begin_ts: timestamp
 
@@ -882,13 +859,6 @@ def get_schema_and_models(prefix=None):
 
             register_full_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                # TODO: only restrict to RegisterComb if round kind is combinatorial.
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["register_full_round_begin_ts"] = datetime.utcnow()
@@ -963,34 +933,24 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class RegisterDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
+        class RegisterFullDone(dj.Computed):
             definition = """
-            -> Acquisition
-            -> PreprocessParams
-            -> StitchParams
-            -> RegisterStainParams
-            -> RegisterCombParams
-            -> RegisterFullParams
+            -> RegisterFull
             ---
-            register_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_full_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
             def make(self, key):
-                reg_rnds = (Pipeline.RegisterFullRound & key).fetch("acquisition_round")
-                num_reg = len(reg_rnds)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_reg != num_acq:
+                full_rnds = (Pipeline.RegisterFullRound & key).fetch(
+                    "acquisition_round"
+                )
+                num_full = len(full_rnds)
+                num_stain = len(Pipeline.RegisterStainRound & key)
+                if num_full != num_stain:
                     logger.info(
-                        "Registration still in progress -- acquired: %d, registered: %d, key=%s",
-                        num_acq,
-                        num_reg,
+                        "Registration still in progress -- num_stain: %d, num_full: %d, key=%s",
+                        num_stain,
+                        num_full,
                         key,
                     )
                     return
@@ -1049,7 +1009,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class RegisterViz(dj.Computed):
             definition = """
-            -> RegisterDone
+            -> RegisterFullDone
             ---
             register_viz_payload: longblob
             register_viz_z_payload: longblob
@@ -1094,7 +1054,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class FeaturizeSparse(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterDone
+            -> RegisterFullDone
             -> FeaturizeSparseParams
             ---
             featurize_sparse_begin_ts: timestamp
@@ -1402,7 +1362,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class NucleusSegment(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterDone
+            -> RegisterFullDone
             -> NucleusSegmentParams
             ---
             nucleus_segment_begin_ts: timestamp
@@ -1508,7 +1468,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class CellSegment(dj.Computed, PathTableMixin):
             definition = """
-            -> RegisterDone
+            -> RegisterFullDone
             -> CellSegmentParams
             ---
             cell_segment_begin_ts: timestamp

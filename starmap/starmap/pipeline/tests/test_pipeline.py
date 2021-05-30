@@ -488,13 +488,16 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
 
     assert len(models.StitchVizDone()) == 1
 
+    assert len(models.RegisterStain()) == 1
+
     assert len(models.RegisterStainRound()) == num_rounds
     for rnd in range(num_rounds):
         query = models.RegisterStainRound & proc & {"acquisition_round": rnd}
         shifts = query.fetch1("register_stain_round")
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (num_channels, 1, 1, 1, 5)
-    assert len(models.RegisterStainDone()) == 1
+
+    assert len(models.RegisterFull()) == 1
 
     assert len(models.RegisterFullRound()) == num_rounds
     for rnd in range(num_rounds):
@@ -505,6 +508,8 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
         data_reg = api.registered_data(rnd)
         assert data_reg.shape == (1, num_channels) + shape_zyx
 
+    assert len(models.RegisterFullDone & proc) == 1
+
     assert len(models.RegisterFullRoundConvert()) == num_rounds
     for rnd in range(num_rounds):
         query = models.RegisterFullRoundConvert & proc & {"acquisition_round": rnd}
@@ -512,8 +517,6 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
         assert_viz_stats(query, "register_full_round_convert", num_channels)
 
     assert len(models.RegisterFullRoundViz()) == num_rounds
-
-    assert len(models.RegisterDone & proc) == 1
 
     assert len(models.RegisterViz & proc) == 1
 
