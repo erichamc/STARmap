@@ -1352,7 +1352,7 @@ def get_schema_and_models(prefix=None):
         class NucleusSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             # gpu
-            -> RegisterFullDone
+            -> RegisterFull
             -> NucleusSegmentParams
             ---
             nucleus_segment_begin_ts: timestamp
@@ -1360,11 +1360,31 @@ def get_schema_and_models(prefix=None):
             nucleus_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            # This part table provides a dependency on the round of registered data
+            # used in segmentation.  There should be exactly one part row for each
+            # parent row.  Downstream analysis should not explicitly depend on this
+            # table, and instead should depend on the parent table.
+            class Round(dj.Part):
+                definition = """
+                -> NucleusSegment
+                -> RegisterFullRound
+                """
+
             def make(self, key):
+                orig_key = key.copy()
                 key["nucleus_segment_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
                 round_base = params["nucleus_round_base"]
+                query = (
+                    Pipeline.RegisterFullRound & key & {"acquisition_round": round_base}
+                )
+                if not len(query):
+                    logging.info(
+                        "Nucleus segmentation round not registered: %s", round_base
+                    )
+                    return
+
                 stain_base = params["nucleus_stain_base"]
                 model_type = params["model_type"]
                 diameter_um = params["diameter_um"]
@@ -1375,9 +1395,6 @@ def get_schema_and_models(prefix=None):
                 augment = params["augment"]
                 filter_sigma_nm = params["filter_sigma_nm"]
 
-                query = (
-                    Pipeline.RegisterFullRound & key & {"acquisition_round": round_base}
-                )
                 path_reg = query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
                 data_reg = pipeline_utils.sel_coord(data_reg, "encoding", stain_base)
@@ -1401,6 +1418,7 @@ def get_schema_and_models(prefix=None):
                 tasks = storage.write_array(data, path)
                 dask.compute(tasks)
                 self.insert1(key)
+                self.Round.insert1({**orig_key, "acquisition_round": round_base})
 
         @schema
         class NucleusSegmentConvert(dj.Computed, PathTableMixin):
@@ -1452,7 +1470,7 @@ def get_schema_and_models(prefix=None):
         class CellSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             # gpu
-            -> RegisterFullDone
+            -> RegisterFull
             -> CellSegmentParams
             ---
             cell_segment_begin_ts: timestamp
@@ -1460,14 +1478,50 @@ def get_schema_and_models(prefix=None):
             cell_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            # This part table provides a dependency on the 2 rounds of registered data
+            # used in segmentation.  There should be exactly one part row for each
+            # parent row.  Downstream analysis should not explicitly depend on this
+            # table, and instead should depend on the parent table.
+            class Round(dj.Part):
+                definition = """
+                -> CellSegment
+                -> RegisterFullRound.proj(cell_round='acquisition_round')
+                -> RegisterFullRound.proj(nucleus_round='acquisition_round')
+                """
+
             def make(self, key):
+                orig_key = key.copy()
                 key["cell_segment_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
 
                 cell_round_base = params["cell_round_base"]
-                cell_stain_base = params["cell_stain_base"]
                 nucleus_round_base = params["nucleus_round_base"]
+
+                cell_query = (
+                    Pipeline.RegisterFullRound
+                    & key
+                    & {"acquisition_round": cell_round_base}
+                )
+                if not len(cell_query):
+                    logging.info(
+                        "Cell segmentation round not registered: %s", cell_round_base
+                    )
+                    return
+
+                nucleus_query = (
+                    Pipeline.RegisterFullRound
+                    & key
+                    & {"acquisition_round": nucleus_round_base}
+                )
+                if not len(nucleus_query):
+                    logging.info(
+                        "Nucleus segmentation round not registered: %s",
+                        nucleus_round_base,
+                    )
+                    return
+
+                cell_stain_base = params["cell_stain_base"]
                 nucleus_stain_base = params["nucleus_stain_base"]
 
                 diameter_um = params["diameter_um"]
@@ -1478,22 +1532,12 @@ def get_schema_and_models(prefix=None):
                 augment = params["augment"]
                 filter_sigma_nm = params["filter_sigma_nm"]
 
-                cell_query = (
-                    Pipeline.RegisterFullRound
-                    & key
-                    & {"acquisition_round": cell_round_base}
-                )
                 cell_path = cell_query.fetch1("register_full_round_path")
                 cell_data_rnd = storage.read_array(cell_path)
                 cell_data = pipeline_utils.sel_coord(
                     cell_data_rnd, "encoding", cell_stain_base
                 )
 
-                nucleus_query = (
-                    Pipeline.RegisterFullRound
-                    & key
-                    & {"acquisition_round": nucleus_round_base}
-                )
                 nucleus_path = nucleus_query.fetch1("register_full_round_path")
                 nucleus_data_rnd = storage.read_array(nucleus_path)
                 nucleus_data = pipeline_utils.sel_coord(
@@ -1519,6 +1563,13 @@ def get_schema_and_models(prefix=None):
                 tasks = storage.write_array(data, path)
                 dask.compute(tasks)
                 self.insert1(key)
+                self.Round.insert1(
+                    {
+                        **orig_key,
+                        "cell_round": cell_round_base,
+                        "nucleus_round": nucleus_round_base,
+                    }
+                )
 
         @schema
         class CellSegmentConvert(dj.Computed, PathTableMixin):
