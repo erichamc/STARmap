@@ -1,5 +1,6 @@
 """Methods for executing the pipeline."""
 import logging
+import pprint
 
 from . import table_metadata
 
@@ -21,6 +22,7 @@ def populate(
     table_join = dict(zip(*table_join))
 
     sorted_tables = table_metadata.get_sorted_computed_tables(schema, models)
+    logger.info("Sorted table ordering: %s", pprint.pformat(sorted_tables))
 
     for table_name in sorted_tables:
         # Only work on tables assigned to this cluster_name in the join table.

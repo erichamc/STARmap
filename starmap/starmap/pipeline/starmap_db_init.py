@@ -1,6 +1,5 @@
 """Short script to create a fresh database with necessary metadata."""
 import argparse
-import pprint
 
 from starmap import pipeline
 from starmap.pipeline import dask_clusters
@@ -9,9 +8,6 @@ from starmap.pipeline import dask_clusters
 def init(processing_dir, visualization_dir, location):
     print("Creating schema")
     schema, models = pipeline.get_schema_and_models()
-    models_list = [m for m in models.__dict__.keys() if not m.startswith("__")]
-    print("DB models:")
-    pprint.pprint(models_list)
 
     models.Constants.insert(
         [

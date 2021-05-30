@@ -143,9 +143,9 @@ def get_schema_and_models(prefix=None):
         @schema
         class DaskClusterTableJoin(dj.Lookup):
             definition = """
-            -> DaskCluster
             table_name: varchar(300)
             ---
+            -> DaskCluster
             stitch_algorithm = NULL : varchar(30)
             dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -659,27 +659,40 @@ def get_schema_and_models(prefix=None):
             stitch_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> StitchVizDone
+                -> StitchVizRound
+                """
+
             def make(self, key):
-                convert_rnds = (Pipeline.StitchConvertRound & key).fetch(
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound() & key)
+                query = Pipeline.StitchVizRound() & key
+                stitch_viz_rnds = query.fetch(
                     "acquisition_round", order_by="acquisition_round"
                 )
-                num_convert = len(convert_rnds)
-                num_viz = len(Pipeline.StitchVizRound & key)
-                if num_viz != num_convert:
+                stitch_viz_rnds = list(stitch_viz_rnds)
+                if num_acq != len(stitch_viz_rnds):
                     logger.info(
-                        "Stitch viz still in process for %s - converted: %d, viz: %d",
+                        "Stitch viz still in process for %s - #acquired: %d, viz complete: %s",
                         key,
-                        num_convert,
-                        num_viz,
+                        num_acq,
+                        stitch_viz_rnds,
                     )
                     return
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.StitchConvertRound, "stitch_convert_round_viz"
                 )
+
+                orig_key = key.copy()
                 key["stitch_viz_done_payload"] = viz.full_viz(key, kind="3d")
                 key["stitch_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
                 self.insert1(key)
+
+                self.Round.insert(
+                    [{**orig_key, "acquisition_round": rnd} for rnd in stitch_viz_rnds]
+                )
 
         @schema
         class RegisterStainParams(dj.Manual):
@@ -939,21 +952,30 @@ def get_schema_and_models(prefix=None):
             register_full_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> RegisterFullDone
+                -> RegisterFullRound
+                """
+
             def make(self, key):
-                full_rnds = (Pipeline.RegisterFullRound & key).fetch(
-                    "acquisition_round"
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
+                reg_rnds = (Pipeline.RegisterFullRound & key).fetch(
+                    "acquisition_round", order_by="acquisition_round"
                 )
-                num_full = len(full_rnds)
-                num_stain = len(Pipeline.RegisterStainRound & key)
-                if num_full != num_stain:
+                reg_rnds = list(reg_rnds)
+                if num_acq != len(reg_rnds):
                     logger.info(
-                        "Registration still in progress -- num_stain: %d, num_full: %d, key=%s",
-                        num_stain,
-                        num_full,
+                        "Registration still in process for %s - #acquired: %d, viz complete: %s",
                         key,
+                        num_acq,
+                        reg_rnds,
                     )
                     return
                 self.insert1(key)
+                self.Round.insert(
+                    [{**key, "acquisition_round": rnd} for rnd in reg_rnds]
+                )
 
         @schema
         class RegisterConvert(dj.Computed):
@@ -1033,16 +1055,24 @@ def get_schema_and_models(prefix=None):
             register_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> RegisterVizDone
+                -> RegisterVizRound
+                """
+
             def make(self, key):
-                viz_rnds = (Pipeline.RegisterVizRound & key).fetch("acquisition_round")
-                num_viz = len(viz_rnds)
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_viz != num_acq:
+                reg_viz_rnds = (Pipeline.RegisterVizRound & key).fetch(
+                    "acquisition_round", order_by="acquisition_round"
+                )
+                reg_viz_rnds = list(reg_viz_rnds)
+                if num_acq != len(reg_viz_rnds):
                     logger.info(
-                        "Visualization still in progress -- acquired: %d, visualized: %d, key=%s",
-                        num_acq,
-                        num_viz,
+                        "Registration viz still in process for %s - #acquired: %d, reg viz complete: %s",
                         key,
+                        num_acq,
+                        reg_viz_rnds,
                     )
                     return
 
@@ -1050,9 +1080,14 @@ def get_schema_and_models(prefix=None):
                     Pipeline.RegisterConvertRound,
                     "register_convert_round_viz",
                 )
+
+                orig_key = key.copy()
                 key["register_viz_done_payload"] = viz.full_viz(key, kind="3d")
                 key["register_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
                 self.insert1(key)
+                self.Round.insert(
+                    [{**orig_key, "acquisition_round": rnd} for rnd in reg_viz_rnds]
+                )
 
         @schema
         class FeaturizeSparseParams(dj.Manual):
@@ -1184,20 +1219,39 @@ def get_schema_and_models(prefix=None):
             normalize_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> NormalizeDone
+                -> NormalizeRound
+                """
+
             def make(self, key):
                 is_comb = {"acquisition_round_kind": "combinatorial"}
-                num_comb = len(Pipeline.Acquisition.AcquisitionRound & key & is_comb)
-                norm_rnds = (Pipeline.NormalizeRound & key).fetch("acquisition_round")
-                num_norm = len(norm_rnds)
-                if num_comb != num_norm:
+
+                comb_query = Pipeline.Acquisition.AcquisitionRound() & key & is_comb
+                comb_rnds = comb_query.fetch(
+                    "acquisition_round", order_by="acquisition_round"
+                )
+                comb_rnds = list(comb_rnds)
+
+                norm_query = Pipeline.NormalizeRound() & key
+                norm_rnds = norm_query.fetch(
+                    "acquisition_round", order_by="acquisition_round"
+                )
+                norm_rnds = list(norm_rnds)
+
+                if comb_rnds != norm_rnds:
                     logger.info(
-                        "Normalization still in progress -- acquired: %d, normalized: %d, key=%s",
-                        num_comb,
-                        num_norm,
+                        "Normalization still in progress for %s -- combinatorial rounds: %s, normalized rounds: %s",
                         key,
+                        comb_rnds,
+                        norm_rnds,
                     )
                     return
                 self.insert1(key)
+                self.Round.insert(
+                    [{**key, "acquisition_round": rnd} for rnd in comb_rnds]
+                )
 
         @schema
         class FeaturizeParams(dj.Manual):
