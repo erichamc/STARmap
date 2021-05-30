@@ -1290,7 +1290,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class NucleusSegment(dj.Computed, PathTableMixin):
+        class NucleusSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> RegisterFullDone
             -> NucleusSegmentParams
@@ -1299,13 +1299,6 @@ def get_schema_and_models(prefix=None):
             nucleus_segment_path: varchar(2000)
             nucleus_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                # TODO: Restrict by projection of round_base to only depend on single round.
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["nucleus_segment_begin_ts"] = datetime.utcnow()
@@ -1396,7 +1389,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class CellSegment(dj.Computed, PathTableMixin):
+        class CellSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> RegisterFullDone
             -> CellSegmentParams
@@ -1405,13 +1398,6 @@ def get_schema_and_models(prefix=None):
             cell_segment_path: varchar(2000)
             cell_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                # TODO: Restrict by projection of round_base to only depend on single round.
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["cell_segment_begin_ts"] = datetime.utcnow()
@@ -1511,7 +1497,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class CellExpand(dj.Computed, PathTableMixin):
+        class CellExpand(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> CellSegment
             -> CellExpandParams
@@ -1520,12 +1506,6 @@ def get_schema_and_models(prefix=None):
             cell_expand_path: varchar(2000)
             cell_expand_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["cell_expand_begin_ts"] = datetime.utcnow()
@@ -1589,12 +1569,6 @@ def get_schema_and_models(prefix=None):
             segment_viz_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
             def make(self, key):
                 key["segment_viz_payload"] = pipeline_utils.segment_viz(Pipeline, key)
                 key["segment_viz_z_payload"] = pipeline_utils.segment_viz(
@@ -1649,12 +1623,6 @@ def get_schema_and_models(prefix=None):
             feature_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
-
             def make(self, key):
                 key["feature_segment_join_begin_ts"] = datetime.utcnow()
 
@@ -1689,12 +1657,6 @@ def get_schema_and_models(prefix=None):
             feature_sparse_segment_join_path: varchar(2000)
             feature_sparse_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["feature_sparse_segment_join_begin_ts"] = datetime.utcnow()
@@ -1731,7 +1693,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class AnalyzeCarryOver(dj.Computed, PathTableMixin):
+        class AnalyzeCarryOver(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> FeaturizeSparse
             -> FeatureSparseSegmentJoin
@@ -1745,12 +1707,6 @@ def get_schema_and_models(prefix=None):
 
             analyze_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["analyze_carry_over_begin_ts"] = datetime.utcnow()
@@ -1806,7 +1762,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class Analyze(dj.Computed, PathTableMixin):
+        class Analyze(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> NucleusSegment
             -> CellExpand
@@ -1819,12 +1775,6 @@ def get_schema_and_models(prefix=None):
 
             analyze_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["analyze_begin_ts"] = datetime.utcnow()
@@ -1883,7 +1833,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class CorrectCarryOver(dj.Computed, PathTableMixin):
+        class CorrectCarryOver(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> Analyze
             -> AnalyzeCarryOver
@@ -1896,12 +1846,6 @@ def get_schema_and_models(prefix=None):
 
             correct_carry_over_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["correct_carry_over_begin_ts"] = datetime.utcnow()
