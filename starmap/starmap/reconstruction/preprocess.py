@@ -19,8 +19,10 @@ class PreprocessError(Exception):
 # - ~300 z-slices
 # - xy chunks for 256
 # - PSF 32x96x96
-# - multiplier of 1.3
+# - multiplier of 1.3 **
+# - dtype was float64 **
 # This is about the largest we want, so keep the block size below near 256^3.
+# TODO: Revisit this default.  Now using a fixed multiplier of 0.5 and dtype of float32
 def preprocess_image(
     image,
     deconv_psf,
@@ -51,11 +53,11 @@ def preprocess_image(
     -------
     data_preprocessed: dask.Array shaped like `data`
     """
-    image = image.astype(np.float64)
+    image = image.astype(np.float32)
 
     if deconv_psf is not None:
         assert image.ndim == deconv_psf.ndim
-        deconv_psf = deconv_psf.astype(np.float64)
+        deconv_psf = deconv_psf.astype(np.float32)
         depth = np.array(deconv_psf.shape) // 2
     else:
         depth = np.zeros(image.ndim, dtype=np.int64)
@@ -78,7 +80,7 @@ def preprocess_image(
         image,
         depth=depth,
         boundary="reflect",
-        dtype=np.float64,
+        dtype=np.float32,
         psf=deconv_psf,
         deconv_iters=deconv_iters,
         tophat_selem=tophat_selem,
@@ -96,7 +98,7 @@ def preprocess_chunk(
     """
     import cupy as cp
 
-    chunk_cp = cp.asarray(chunk, dtype=np.float64)
+    chunk_cp = cp.asarray(chunk)
 
     if bg_subtract is not None:
         if not isinstance(bg_subtract, bool):
@@ -110,7 +112,7 @@ def preprocess_chunk(
         chunk_cp = filters.dots(chunk_cp, tophat_selem, filter_sigma)
 
     if psf is not None:
-        psf_cp = cp.asarray(psf, dtype=np.float64)
+        psf_cp = cp.asarray(psf)
         chunk_cp = deconvolution.deconvolve(chunk_cp, psf_cp, deconv_iters)
 
     return cp.asnumpy(chunk_cp)

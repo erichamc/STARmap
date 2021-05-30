@@ -9,15 +9,15 @@ from starmap.reconstruction import preprocess
 
 SPHERE = utils.ellipsoid(10, 10, 10)
 
-REWRITE_TESTDATA = False
+REWRITE_TESTDATA = True
 
 
 @pytest.fixture(scope="module")
 def psf():
     """Fixture to create a PSF for all tests in module."""
-    data = np.zeros((5, 5, 5), dtype=np.float64)
+    data = np.zeros((5, 5, 5))
     data[1:-1, 1:-1, 1:-1] = 1
-    return data / data.sum()
+    return data
 
 
 @pytest.fixture(scope="module")
@@ -25,13 +25,14 @@ def orig():
     """Fixture to create multi-round, multi-channel dataset containing barcoded dots."""
     shape = (50, 50, 50)
     pos = np.array([[25, 12, 12], [25, 12, 37], [25, 37, 12], [25, 37, 37]])
-    return artificial.draw_spots(shape, pos, size=2).astype(np.float64)
+    return artificial.draw_spots(shape, pos, size=2)
 
 
 @pytest.fixture(scope="module")
 def img(orig, psf):
     """Fixture to create a convolved dataset."""
-    return ndimage.convolve(orig, psf)
+    psf /= psf.sum()
+    return ndimage.convolve(orig.astype(np.float32), psf.astype(np.float32))
 
 
 @pytest.mark.smoke
