@@ -9,7 +9,7 @@ from starmap.reconstruction import preprocess
 
 SPHERE = utils.ellipsoid(10, 10, 10)
 
-REWRITE_TESTDATA = True
+REWRITE_TESTDATA = False
 
 
 @pytest.fixture(scope="module")
