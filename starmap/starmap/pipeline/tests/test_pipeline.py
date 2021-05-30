@@ -543,18 +543,20 @@ def check_combinatorial(
         shifts = xr.DataArray.from_dict(shifts)
         assert shifts.shape == (num_comb_rounds, num_comb_channels, 1, 1, 1, 3, 5)
 
-    assert len(models.NormalizeRound()) == num_comb_rounds
-    for rnd in range(num_comb_rounds):
-        path = (models.NormalizeRound & proc & {"acquisition_round": rnd}).fetch1(
-            "normalize_round_path"
-        )
-        data_norm = storage.read_array(path)
-        assert data_norm.shape == (1, num_comb_channels) + shape_zyx
-
     if num_comb_rounds == 0:
+        assert len(models.Normalize()) == 0
+        assert len(models.NormalizeRound()) == 0
         assert len(models.NormalizeDone() & proc) == 0
         assert len(models.Featurize() & proc) == 0
     else:
+        assert len(models.Normalize()) == 1
+        assert len(models.NormalizeRound()) == num_comb_rounds
+        for rnd in range(num_comb_rounds):
+            path = (models.NormalizeRound & proc & {"acquisition_round": rnd}).fetch1(
+                "normalize_round_path"
+            )
+            data_norm = storage.read_array(path)
+            assert data_norm.shape == (1, num_comb_channels) + shape_zyx
         assert len(models.NormalizeDone() & proc) == 1
         assert len(models.Featurize() & proc) == 1
 

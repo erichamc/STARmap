@@ -1061,7 +1061,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class FeaturizeSparse(dj.Computed, PathTableMixin):
+        class FeaturizeSparse(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> RegisterFullDone
             -> FeaturizeSparseParams
@@ -1071,12 +1071,6 @@ def get_schema_and_models(prefix=None):
             featurize_sparse_signal_path: varchar(2000)
             featurize_sparse_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["featurize_sparse_begin_ts"] = datetime.utcnow()
@@ -1126,10 +1120,20 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
+        class Normalize(ParamsMixin, dj.Computed):
+            definition = """
+            -> RegisterFull
+            -> NormalizeParams
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class NormalizeRound(dj.Computed, PathTableMixin):
             definition = """
+            -> Normalize
             -> RegisterFullRound
-            -> NormalizeParams
             ---
             normalize_round_begin_ts: timestamp
             normalize_round_path: varchar(2000)
@@ -1138,13 +1142,10 @@ def get_schema_and_models(prefix=None):
 
             @property
             def key_source(self):
-                # Join to AcquisitionRound to get acquisition_round_kind value.
-                is_comb = {"acquisition_round_kind": "combinatorial"}
-                return (
-                    (super().key_source * Pipeline.Acquisition.AcquisitionRound)
-                    & (Pipeline.Processing * Pipeline.Specification)
-                    & is_comb
-                )
+                # Only normalize combinatorial rounds.
+                return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & {
+                    "acquisition_round_kind": "combinatorial"
+                }
 
             def make(self, key):
                 key["normalize_round_begin_ts"] = datetime.utcnow()
@@ -1172,24 +1173,11 @@ def get_schema_and_models(prefix=None):
 
         @schema
         class NormalizeDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
             definition = """
-            -> Acquisition
-            -> PreprocessParams
-            -> StitchParams
-            -> RegisterStainParams
-            -> RegisterCombParams
-            -> RegisterFullParams
-            -> NormalizeParams
+            -> Normalize
             ---
             normalize_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 is_comb = {"acquisition_round_kind": "combinatorial"}
@@ -1219,7 +1207,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class Featurize(dj.Computed, PathTableMixin):
+        class Featurize(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             -> NormalizeDone
             -> FeaturizeParams
@@ -1231,12 +1219,6 @@ def get_schema_and_models(prefix=None):
             featurize_barcode_path: varchar(2000)
             featurize_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["featurize_begin_ts"] = datetime.utcnow()

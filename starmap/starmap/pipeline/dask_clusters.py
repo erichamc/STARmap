@@ -77,6 +77,7 @@ def setup_for_cloud(models):
             ("local", "AcquisitionRoundMetadata", None),
             ("local", "AnalyzeCarryOver", None),
             ("local", "CorrectCarryOver", None),
+            ("local", "Normalize", None),
             ("local", "NormalizeDone", None),
             ("local", "Preprocess", None),
             ("local", "RegisterStain", None),

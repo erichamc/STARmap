@@ -40,6 +40,7 @@ def sorted_table_info(schema, models):
         "RegisterVizRound": {},
         "RegisterVizDone": {},
         "FeaturizeSparse": {},
+        "Normalize": {},
         "NormalizeRound": {},
         "NormalizeDone": {},
         "Featurize": {},
