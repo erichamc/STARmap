@@ -382,11 +382,7 @@ def setup_common_spec(models, dna_rnd):
             nucleus_stain_base="DAPI",
             model_type="cyto",
             diameter_um=10,
-            gpu=1,
-            net_avg=0,
-            augment=0,
-            tile=0,
-            cellprob_threshold=0,
+            fast_mode=True,
         )
     )
     models.CellSegmentParams.insert1(
@@ -397,11 +393,7 @@ def setup_common_spec(models, dna_rnd):
             nucleus_round_base=0,
             nucleus_stain_base="DAPI",
             diameter_um=10,
-            gpu=1,
-            net_avg=0,
-            augment=0,
-            tile=0,
-            cellprob_threshold=0,
+            fast_mode=True,
         )
     )
     models.CellExpandParams.insert1(

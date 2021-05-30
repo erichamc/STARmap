@@ -44,12 +44,8 @@ def test_segment_nucleus():
         [0, 0],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=(10, 30, 30),
+        fast_mode=True,
     )
     actual = actual.compute()
     maybe_update("segment_80x224x224_expected.tiff", actual)
@@ -70,11 +66,7 @@ def test_segment_nucleus_arr():
         image_arr,
         "cyto",
         diameter_um=3,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
+        fast_mode=True,
     )
     actual_arr = actual_arr.compute()
     xr.testing.assert_identical(actual_arr, expected_arr)
@@ -95,12 +87,8 @@ def test_segment_cell():
         [1, 2],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=(10, 30, 30),
+        fast_mode=True,
     )
     actual = actual.compute()
     maybe_update("segment_cell_80x224x224_expected.tiff", actual)
@@ -122,13 +110,9 @@ def test_segment_cell_filter():
         [1, 2],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=(10, 30, 30),
         filter_sigma=(1, 3, 3),
+        fast_mode=True,
     )
     actual = actual.compute()
     maybe_update("segment_cell_80x224x224_filter_expected.tiff", actual)
@@ -152,11 +136,7 @@ def test_segment_cell_arr():
         image_cell_arr,
         image_nucleus_arr,
         diameter_um=3,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
+        fast_mode=True,
     )
     actual_arr = actual_arr.compute()
     xr.testing.assert_identical(actual_arr, expected_arr)
@@ -174,13 +154,9 @@ def test_segment_smooth():
         [0, 0],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=(10, 30, 30),
         filter_sigma=(1, 3, 3),
+        fast_mode=True,
     )
     actual = actual.compute()
     maybe_update("segment_80x224x224_expected_smooth.tiff", actual)
@@ -201,12 +177,8 @@ def test_segment_nucleus_arr_smooth():
         image_arr,
         "cyto",
         diameter_um=3,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         filter_sigma_nm=300,
+        fast_mode=True,
     )
     xr.testing.assert_identical(actual_arr, expected_arr)
 
@@ -225,12 +197,8 @@ def test_segment_cellpose_2blocks():
         [0, 0],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=(10, 30, 30),
+        fast_mode=True,
     )
 
     # Do computations in series to run on single GPU.
@@ -255,12 +223,8 @@ def test_segment_big():
         [0, 0],
         "cyto",
         diameter=30,
-        gpu=True,
-        net_avg=False,
-        augment=False,
-        tile=False,
-        cellprob_threshold=0,
         depth=depth,
+        fast_mode=True,
     )
     assert actual.shape == shape
     actual = actual.compute()

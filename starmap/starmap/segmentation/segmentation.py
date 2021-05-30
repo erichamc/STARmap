@@ -11,12 +11,8 @@ def segment_cell_arr(
     cell_arr,
     nucleus_arr,
     diameter_um,
-    gpu,
-    net_avg,
-    tile,
-    cellprob_threshold,
-    augment,
     filter_sigma_nm=None,
+    fast_mode=False,
 ):
     """Use cellpose to segment cells in 2-channel fluorescence data.
 
@@ -28,18 +24,10 @@ def segment_cell_arr(
         Stain image for nucleus detection
     diameter_um : float
         Approximate diameter (in microns) of a segmented region, i.e. cell width
-    gpu : bool
-        Whether to use a GPU to do the computation (will not give back the memory!)
-    net_avg: bool
-        Whether to average 4 underlying models (more accurate) or just use a single model (faster)
-    tile : bool
-        Whether to rotate the image and average all the scores together (more accurate, but slower)
-    cellprob_threshold : float
-        Pixels with prob above threshold kept for masks.
-    augment : bool
-        Whether to augment by flipping and rotating tiles
     filter_sigma_nm : float
         Optional smoothing filter (in nanometers) applied prior to segmentation.
+    fast_mode : bool
+        In fast mode, network averaging, tiling, and augmentation are turned off.
 
 
     Returns
@@ -66,13 +54,9 @@ def segment_cell_arr(
         [1, 2],
         "cyto",
         diameter,
-        gpu,
-        net_avg,
-        tile,
-        cellprob_threshold,
-        augment,
         depth,
         filter_sigma,
+        fast_mode,
     )
 
     segments_arr = xr.DataArray(
@@ -99,12 +83,8 @@ def segment_nucleus_arr(
     nucleus_arr,
     model_type,
     diameter_um,
-    gpu,
-    net_avg,
-    tile,
-    cellprob_threshold,
-    augment,
     filter_sigma_nm=None,
+    fast_mode=False,
 ):
     """Use cellpose to segment nucleus in single-channel fluorescence data.
 
@@ -114,19 +94,10 @@ def segment_nucleus_arr(
         Stain image for nucleus detection
     diameter_um : float
         Approximate diameter (in microns) of a segmented region, i.e. cell width
-    gpu : bool
-        Whether to use a GPU to do the computation (will not give back the memory!)
-    net_avg: bool
-        Whether to average 4 underlying models (more accurate) or just use a single model (faster)
-    tile : bool
-        Whether to rotate the image and average all the scores together (more accurate, but slower)
-    cellprob_threshold : float
-        Pixels with prob above threshold kept for masks.
-    augment : bool
-        Whether to augment by flipping and rotating tiles
     filter_sigma_nm : float
         Optional smoothing filter (in nanometers) applied prior to segmentation.
-
+    fast_mode : bool
+        In fast mode, network averaging, tiling, and augmentation are turned off.
 
     Returns
     -------
@@ -148,13 +119,9 @@ def segment_nucleus_arr(
         [0, 0],
         model_type,
         diameter,
-        gpu,
-        net_avg,
-        tile,
-        cellprob_threshold,
-        augment,
         depth,
         filter_sigma,
+        fast_mode,
     )
 
     segments_arr = xr.DataArray(
@@ -182,13 +149,9 @@ def segment(
     channels,
     model_type,
     diameter,
-    gpu,
-    net_avg,
-    tile,
-    cellprob_threshold,
-    augment,
     depth,
     filter_sigma=None,
+    fast_mode=False,
 ):
     """Use cellpose to segment nuclei in fluorescence data.
 
@@ -202,20 +165,12 @@ def segment(
         "cyto" or "nuclei"
     diameter : int
         Approximate diameter (in pixels) of a segmented region, i.e. cell width
-    gpu : bool
-        Whether to use a GPU to do the computation (will not give back the memory!)
-    net_avg: bool
-        Whether to average 4 underlying models (more accurate) or just use a single model (faster)
-    tile : bool
-        Whether to rotate the image and average all the scores together (more accurate, but slower)
-    cellprob_threshold : float
-        Pixels with prob above threshold kept for masks.
-    augment : bool
-        Whether to augment by flipping and rotating tiles
     depth : tuple of int
         Overlap pixels for chunked computation, one for each spatial direction.
     filter_sigma: tuple of size 3
         Optional smoothing filter applied prior to segmentation.
+    fast_mode : bool
+        In fast mode, network averaging, tiling, and augmentation are turned off.
 
 
     Returns:
@@ -255,12 +210,8 @@ def segment(
         channels=channels,
         model_type=model_type,
         diameter=diameter,
-        gpu=gpu,
-        net_avg=net_avg,
-        tile=tile,
-        cellprob_threshold=cellprob_threshold,
-        augment=augment,
         filter_sigma=filter_sigma,
+        fast_mode=fast_mode,
         orig_depth=depth,
     )
 
@@ -280,12 +231,8 @@ def segment_chunk(
     channels,
     model_type,
     diameter,
-    gpu,
-    net_avg,
-    tile,
-    cellprob_threshold,
-    augment,
     filter_sigma,
+    fast_mode,
     orig_depth,
     block_info=None,
 ):
@@ -330,7 +277,7 @@ def segment_chunk(
     # that is not running this library.
     from cellpose import models
 
-    model = models.Cellpose(gpu=gpu, model_type=model_type, net_avg=net_avg)
+    model = models.Cellpose(gpu=True, model_type=model_type, net_avg=not fast_mode)
 
     segments, _, _, _ = model.eval(
         chunk,
@@ -338,10 +285,9 @@ def segment_chunk(
         channels=channels,
         diameter=diameter,
         do_3D=True,
-        net_avg=net_avg,
-        augment=augment,
-        tile=tile,
-        cellprob_threshold=cellprob_threshold,
+        net_avg=not fast_mode,
+        augment=not fast_mode,
+        tile=not fast_mode,
     )
 
     # Some bits are reserved for identifying which chunk the segmentation was done in.

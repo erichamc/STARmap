@@ -60,11 +60,7 @@ def test_e2e(testdata_big):
 
     model_type = "cyto"
     diameter = 5
-    gpu = True
-    net_avg = False  # Testing only: less accurate, but faster.
-    tile = False  # Testing only: less accurate, but faster.
-    augment = False  # Default (less accurage, but faster)
-    cellprob_threshold = 0
+    fast_mode = True
 
     data_nuc = data_reg.sel(round=[7])
     data_nuc = pipeline_utils.sel_coord(data_nuc, "encoding", "DAPI")
@@ -74,10 +70,10 @@ def test_e2e(testdata_big):
     data_cell = pipeline_utils.sel_coord(data_nuc, "encoding", "DAPI")
 
     data_nuc_seg = segmentation.segment_nucleus_arr(
-        data_nuc, model_type, diameter, gpu, net_avg, tile, cellprob_threshold, augment
+        data_nuc, model_type, diameter, fast_mode=fast_mode
     )
     data_cell_seg = segmentation.segment_cell_arr(
-        data_cell, data_nuc, diameter, gpu, net_avg, tile, cellprob_threshold, augment
+        data_cell, data_nuc, diameter, fast_mode=fast_mode
     )
 
     expand_fp = 100

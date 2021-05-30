@@ -1337,12 +1337,8 @@ def get_schema_and_models(prefix=None):
             nucleus_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
             diameter_um: float
-            gpu = 1 : tinyint
-            net_avg = 1 : tinyint
-            tile = 1 : tinyint
-            cellprob_threshold = 0 : float
-            augment = 0 : tinyint
             filter_sigma_nm = NULL : int
+            fast_mode = 0 : tinyint
             """
 
         @schema
@@ -1385,12 +1381,8 @@ def get_schema_and_models(prefix=None):
                 stain_base = params["nucleus_stain_base"]
                 model_type = params["model_type"]
                 diameter_um = params["diameter_um"]
-                gpu = params["gpu"]
-                net_avg = params["net_avg"]
-                tile = params["tile"]
-                cellprob_threshold = params["cellprob_threshold"]
-                augment = params["augment"]
                 filter_sigma_nm = params["filter_sigma_nm"]
+                fast_mode = params["fast_mode"]
 
                 path_reg = query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
@@ -1402,12 +1394,8 @@ def get_schema_and_models(prefix=None):
                     data_reg,
                     model_type,
                     diameter_um,
-                    gpu,
-                    net_avg,
-                    tile,
-                    cellprob_threshold,
-                    augment,
                     filter_sigma_nm,
+                    fast_mode,
                 )
                 data.attrs.setdefault("processing", []).append(params)
 
@@ -1455,12 +1443,8 @@ def get_schema_and_models(prefix=None):
             nucleus_round_base: int
             nucleus_stain_base: varchar(200)
             diameter_um: float
-            gpu = 1 : tinyint
-            net_avg = 1 : tinyint
-            tile = 1 : tinyint
-            cellprob_threshold = 0 : float
-            augment = 0 : tinyint
             filter_sigma_nm = NULL : int
+            fast_mode = 0 : tinyint
             """
 
         @schema
@@ -1522,12 +1506,9 @@ def get_schema_and_models(prefix=None):
                 nucleus_stain_base = params["nucleus_stain_base"]
 
                 diameter_um = params["diameter_um"]
-                gpu = params["gpu"]
-                net_avg = params["net_avg"]
-                tile = params["tile"]
-                cellprob_threshold = params["cellprob_threshold"]
-                augment = params["augment"]
                 filter_sigma_nm = params["filter_sigma_nm"]
+
+                fast_mode = params["fast_mode"]
 
                 cell_path = cell_query.fetch1("register_full_round_path")
                 cell_data_rnd = storage.read_array(cell_path)
@@ -1547,12 +1528,8 @@ def get_schema_and_models(prefix=None):
                     cell_data,
                     nucleus_data,
                     diameter_um,
-                    gpu,
-                    net_avg,
-                    tile,
-                    cellprob_threshold,
-                    augment,
                     filter_sigma_nm,
+                    fast_mode,
                 )
                 data.attrs.setdefault("processing", []).append(params)
 

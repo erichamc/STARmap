@@ -200,25 +200,14 @@ class NucleusSegmentForm(FlaskForm):
         validators=[NumberRange(0)],
         default=10,
     )
-    gpu = BooleanField("Use GPU", validators=[Optional()], default=True)
-    net_avg = BooleanField(
-        "Average 4 independent models for final result",
-        validators=[Optional()],
-        default=True,
-    )
-    augment = BooleanField(
-        "Augment training by rotating images", validators=[Optional()], default=True
-    )
-    cellprob_threshold = FloatField(
-        "Threshold for keeping a cell",
-        description="Distibution is roughly -6 to 6, centered at zero",
-        validators=[Optional(), NumberRange(-6, 6)],
-        default=0,
-    )
     filter_sigma_nm = IntegerField(
         "Gaussian filter size for pre-segmentation smoothing (nm)",
         validators=[Optional(), NumberRange(0)],
         description="Leave empty for no pre-filtering",
+    )
+    fast_mode = BooleanField(
+        "Turn off cellpose network averaging, tiling, and augmentation",
+        validators=[Optional()],
     )
 
 
@@ -247,25 +236,14 @@ class CellSegmentForm(FlaskForm):
         validators=[NumberRange(0)],
         default=10,
     )
-    gpu = BooleanField("Use GPU", validators=[Optional()], default=True)
-    net_avg = BooleanField(
-        "Average 4 independent models for final result",
-        validators=[Optional()],
-        default=True,
-    )
-    augment = BooleanField(
-        "Augment training by rotating images", validators=[Optional()], default=True
-    )
-    cellprob_threshold = FloatField(
-        "Threshold for keeping a cell",
-        description="Distibution is roughly -6 to 6, centered at zero",
-        validators=[Optional(), NumberRange(-6, 6)],
-        default=0,
-    )
     filter_sigma_nm = IntegerField(
         "Gaussian filter size for pre-segmentation smoothing (nm)",
         validators=[Optional(), NumberRange(0)],
         description="Leave empty for no pre-filtering",
+    )
+    fast_mode = BooleanField(
+        "Turn off cellpose network averaging, tiling, and augmentation",
+        validators=[Optional()],
     )
 
 
