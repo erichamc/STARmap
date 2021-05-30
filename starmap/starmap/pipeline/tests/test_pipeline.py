@@ -323,18 +323,18 @@ def test_20201028ofc200retro4v2(
     )
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=222)
-    check_sequential(api, num_analyze_stats=520, num_analyze_signals=2080)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=212)
+    check_sequential(api, num_analyze_stats=496, num_analyze_signals=1984)
 
     # fmt: off
     detected_genes = {
         'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2',
-        'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139',
-        'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2',
-        'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1',
-        'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Serpini1',
-        'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2',
-        'Tox', 'Vwc2', 'Wnt5a'
+        'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Dpy19l1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6',
+        'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Necab1', 'Nfia', 'Nfib', 'Nnat',
+        'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4',
+        'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou',
+        'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2',
+        'Timp2', 'Tox', 'Vwc2', 'Wnt5a'
     }
     # fmt: on
     check_combinatorial(
@@ -344,9 +344,9 @@ def test_20201028ofc200retro4v2(
         num_comb_rounds,
         num_comb_channels,
         shape_zyx,
-        num_features=617,
-        num_feature_segments_join=394,
-        num_gene_calls=254,
+        num_features=611,
+        num_feature_segments_join=400,
+        num_gene_calls=258,
         detected_genes=detected_genes,
     )
 
