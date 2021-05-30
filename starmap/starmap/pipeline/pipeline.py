@@ -1198,67 +1198,6 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class NormalizeRoundConvert(dj.Computed, PathTableMixin):
-            definition = """
-            -> NormalizeRound
-            ---
-            normalize_round_convert_begin_ts: timestamp
-
-            normalize_round_convert_z_path: varchar(2000)
-            normalize_round_convert_viz_path: varchar(2000)
-            normalize_round_convert_viz_z_path: varchar(2000)
-            normalize_round_convert_tiff_path: varchar(2000)
-
-            normalize_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-                key["normalize_round_convert_begin_ts"] = datetime.utcnow()
-                path = (Pipeline.NormalizeRound & key).fetch1("normalize_round_path")
-                arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
-                prefix = "normalize_round_convert"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
-                ]
-                dask.compute(tasks)
-                self.insert1(key)
-
-        @schema
-        class NormalizeViz(dj.Computed):
-            definition = """
-            -> NormalizeDone
-            ---
-            normalize_viz_payload: longblob
-            normalize_viz_z_payload: longblob
-            normalize_viz_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-                # Need to wait for all conversions to be done before doing visualizations.
-                norm_rnds = (Pipeline.NormalizeRoundConvert & key).fetch(
-                    "acquisition_round"
-                )
-                num_norm = len(norm_rnds)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_norm != num_acq:
-                    logger.info(
-                        "Normalization conversions still in progress -- acquired: %d, normalized: %d, key=%s",
-                        num_acq,
-                        num_norm,
-                        key,
-                    )
-                    return
-
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.NormalizeRoundConvert, "normalize_round_convert_viz"
-                )
-                key["normalize_viz_payload"] = viz.full_viz(key, kind="3d")
-                key["normalize_viz_z_payload"] = viz.full_viz(key, kind="zmax")
-                self.insert1(key)
-
-        @schema
         class FeaturizeParams(dj.Manual):
             definition = """
             featurize_params_name: varchar(30)

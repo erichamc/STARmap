@@ -131,16 +131,6 @@
             </td>
         </tr>
         <tr>
-            <td>Normalization Viz</td>
-            <td>
-                {% if has_norm_viz %}
-                <a href="{{ url_for('pipeline.normalize_viz', key=encoded_key, kind='3d') }}" target="_blank">3d</a>
-                <br>
-                <a href="{{ url_for('pipeline.normalize_viz', key=encoded_key, kind='zmax') }}" target="_blank">zmax</a>
-                {% endif %}
-            </td>
-        </tr>
-        <tr>
             <td>Segment Viz</td>
             <td>
                 {% if has_seg_viz %}

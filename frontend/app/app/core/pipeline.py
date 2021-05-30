@@ -593,7 +593,6 @@ def processing_get(acquisition_name, specification_params_name):
     reg_viz_rnds = (models.RegisterFullRoundViz & key).fetch("acquisition_round")
     has_reg_viz = len(models.RegisterViz & key)
 
-    has_norm_viz = len(models.NormalizeViz & key)
     has_seg_viz = len(models.SegmentViz & key)
     return render_template(
         "processing_get.html",
@@ -606,7 +605,6 @@ def processing_get(acquisition_name, specification_params_name):
         reg_tiffs=reg_tiffs,
         reg_viz_rnds=reg_viz_rnds,
         has_reg_viz=has_reg_viz,
-        has_norm_viz=has_norm_viz,
         has_seg_viz=has_seg_viz,
     )
 
@@ -797,22 +795,6 @@ def register_viz(key, kind):
     key = decode(key)
     try:
         payload = (models.RegisterViz & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
-
-
-@pipeline_bp.route("/normalize_viz/<string:key>/<string:kind>", methods=["GET"])
-def normalize_viz(key, kind):
-    if kind == "3d":
-        column = "normalize_viz_payload"
-    elif kind == "zmax":
-        column = "normalize_viz_z_payload"
-    else:
-        abort(400)
-    key = decode(key)
-    try:
-        payload = (models.NormalizeViz & key).fetch1(column)
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)

@@ -549,14 +549,6 @@ def check_combinatorial(
         data_norm = storage.read_array(path)
         assert data_norm.shape == (1, num_comb_channels) + shape_zyx
 
-    assert len(models.NormalizeRoundConvert()) == num_comb_rounds
-    for rnd in range(num_comb_rounds):
-        query = models.NormalizeRoundConvert & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(
-            query, "normalize_round_convert", num_comb_channels, shape_zyx
-        )
-        assert_viz_stats(query, "normalize_round_convert", num_comb_channels)
-
     if num_comb_rounds == 0:
         assert len(models.NormalizeDone() & proc) == 0
         assert len(models.Featurize() & proc) == 0
