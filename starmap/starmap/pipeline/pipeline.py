@@ -386,6 +386,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class PreprocessRound(dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> Preprocess
             -> TiffStackRound
             ---
@@ -478,6 +479,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class StitchRound(dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> Stitch
             -> PreprocessRound
             ---
@@ -702,6 +704,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class RegisterStainRound(dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> RegisterStain
             -> StitchRound
             ---
@@ -775,6 +778,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class RegisterComb(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> Stitch
             -> RegisterCombParams
             ---
@@ -843,6 +847,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class RegisterFullRound(dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> RegisterFull
             -> RegisterStainRound
             ---
@@ -1292,6 +1297,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class NucleusSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> RegisterFullDone
             -> NucleusSegmentParams
             ---
@@ -1391,6 +1397,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class CellSegment(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> RegisterFullDone
             -> CellSegmentParams
             ---
@@ -1499,6 +1506,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class CellExpand(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> CellSegment
             -> CellExpandParams
             ---
@@ -1764,6 +1772,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class Analyze(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
+            # gpu
             -> NucleusSegment
             -> CellExpand
             -> AnalyzeParams

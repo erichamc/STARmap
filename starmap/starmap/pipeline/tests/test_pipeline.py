@@ -12,18 +12,11 @@ from utils import assert_viz_shapes, assert_viz_stats
 from starmap import starmap_api, pipeline, storage
 
 
-@pytest.fixture
-def sorted_table_info(schema_models):
-    return pipeline.sorted_table_info(*schema_models)
-
-
 @pytest.mark.db
 @pytest.mark.bigdata
 @pytest.mark.slow(reason="20 seconds")
-def test_single_round_combinatorial(
-    models, sorted_table_info, tmp_path, testdata, testdata_big
-):
-
+def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_big):
+    schema, models = schema_models
     psf_dirname = str(testdata / "config4.ijm")
     models.PreprocessParams.insert1(
         dict(
@@ -103,8 +96,8 @@ def test_single_round_combinatorial(
         num_comb_rounds,
         num_comb_channels,
     ) = setup_pipeline(
+        schema,
         models,
-        sorted_table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -143,8 +136,7 @@ def test_single_round_combinatorial(
     "ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature"
 )
 def test_bOt16smv2(
-    models,
-    sorted_table_info,
+    schema_models,
     tmp_path,
     testdata,
     testdata_big,
@@ -152,7 +144,7 @@ def test_bOt16smv2(
     mxrandom,
     darandom,
 ):
-
+    schema, models = schema_models
     setup_common_spec(models, dna_rnd=2)
 
     models.PreprocessParams.insert1(
@@ -213,8 +205,8 @@ def test_bOt16smv2(
         num_comb_rounds,
         num_comb_channels,
     ) = setup_pipeline(
+        schema,
         models,
-        sorted_table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -260,8 +252,7 @@ def test_bOt16smv2(
 @pytest.mark.bigdata
 @pytest.mark.slow(reason="4 minutes")
 def test_20201028ofc200retro4v2(
-    models,
-    sorted_table_info,
+    schema_models,
     tmp_path,
     testdata,
     testdata_big,
@@ -269,6 +260,7 @@ def test_20201028ofc200retro4v2(
     mxrandom,
     darandom,
 ):
+    schema, models = schema_models
     setup_common_spec(models, dna_rnd=7)
 
     psf_dirname = str(testdata / "config4.ijm")
@@ -328,8 +320,8 @@ def test_20201028ofc200retro4v2(
         num_comb_rounds,
         num_comb_channels,
     ) = setup_pipeline(
+        schema,
         models,
-        sorted_table_info,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -431,8 +423,8 @@ def setup_common_spec(models, dna_rnd):
 
 
 def setup_pipeline(
+    schema,
     models,
-    sorted_table_info,
     tmp_path,
     testdata_big,
     spec_pipeline,
@@ -453,7 +445,7 @@ def setup_pipeline(
     # Insert fake metadata and data for everything up to stitch.
     shape_zyx = setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big)
 
-    pipeline.populate(models, sorted_table_info, "local")
+    pipeline.populate(schema, models, "local")
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds

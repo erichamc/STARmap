@@ -12,14 +12,13 @@ logger = logging.getLogger(__name__)
 def main(cluster_name):
 
     schema, models = pipeline.get_schema_and_models()
-    table_info = pipeline.sorted_table_info(schema, models)
 
     while True:
         logger.info("Beginning populate loop for cluster %s", cluster_name)
         start = time.time()
         pipeline.populate(
+            schema,
             models,
-            table_info,
             cluster_name,
             reserve_jobs=True,
             max_calls=1,

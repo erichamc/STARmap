@@ -1,12 +1,14 @@
 """Methods for executing the pipeline."""
 import logging
 
+from . import table_metadata
+
 logger = logging.getLogger(__name__)
 
 
 def populate(
+    schema,
     models,
-    sorted_table_info,
     cluster_name,
     reserve_jobs=False,
     max_calls=None,
@@ -18,7 +20,9 @@ def populate(
     table_join = query.fetch("table_name", "stitch_algorithm")
     table_join = dict(zip(*table_join))
 
-    for table_name, info in sorted_table_info.items():
+    sorted_tables = table_metadata.get_sorted_computed_tables(schema, models)
+
+    for table_name in sorted_tables:
         # Only work on tables assigned to this cluster_name in the join table.
         if table_name not in table_join:
             continue
@@ -37,10 +41,11 @@ def populate(
             logger.info("Setting dask client for %s", cluster_name)
             mgr.get_client(cluster_name, wait_time_sec=120)
 
-        needs_gpu = info.get("gpu")
         stitch_algorithm = table_join[table_name]
 
         table = getattr(models, table_name)
+        needs_gpu = table.heading.table_status.get("comment") == "gpu"
+
         logger.info("populating %s", table_name)
         try:
             restrictions = []

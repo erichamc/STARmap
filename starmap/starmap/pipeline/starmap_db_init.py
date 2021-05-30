@@ -1,26 +1,12 @@
 """Short script to create a fresh database with necessary metadata."""
 import argparse
-import os
 import pprint
-
-import pymysql
 
 from starmap import pipeline
 from starmap.pipeline import dask_clusters
 
 
 def init(processing_dir, visualization_dir, location):
-    connection = pymysql.connect(
-        host=os.environ["DJ_HOST"],
-        user=os.environ["DJ_USER"],
-        password=os.environ["DJ_PASS"],
-    )
-    cursor = connection.cursor()
-    schema = os.environ["STARMAP_DB_PREFIX"]
-    schema_full = f"{schema}_starmap"
-    print(f"Creating pipeline db: {schema_full}")
-    cursor.execute(f"CREATE DATABASE {schema_full}")
-
     print("Creating schema")
     schema, models = pipeline.get_schema_and_models()
     models_list = [m for m in models.__dict__.keys() if not m.startswith("__")]

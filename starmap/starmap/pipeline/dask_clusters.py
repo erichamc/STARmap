@@ -18,8 +18,8 @@ def setup_for_local(schema, models):
     }
     models.DaskCluster.insert1(local_cluster)
 
-    sorted_table_info = pipeline.sorted_table_info(schema, models)
-    joins = [{"cluster_name": "local", "table_name": t} for t in sorted_table_info]
+    computed_tables = pipeline.get_sorted_computed_tables(schema, models)
+    joins = [{"cluster_name": "local", "table_name": t} for t in computed_tables]
     models.DaskClusterTableJoin.insert(joins)
 
 
@@ -48,55 +48,56 @@ def setup_for_cloud(models):
         ],
     )
     models.DaskCluster.insert(cluster)
-
-    # Data taken 2020/04/10 via `models.DaskClusterTableJoin.fetch()`
-    cluster_table_join = np.array(
-        [
-            ("cpu-1-6", "Analyze", None),
-            ("cpu-1-6", "CellExpandConvert", None),
-            ("cpu-1-6", "CellSegmentConvert", None),
-            ("cpu-1-6", "ConvexHull", None),
-            ("cpu-1-6", "FeatureSegmentJoin", None),
-            ("cpu-1-6", "FeatureSparseSegmentJoin", None),
-            ("cpu-1-6", "Featurize", None),
-            ("cpu-1-6", "FeaturizeSparse", None),
-            ("cpu-1-6", "NormalizeRound", None),
-            ("cpu-1-6", "NucleusSegmentConvert", None),
-            ("cpu-1-6", "RawDataQaRound", None),
-            ("cpu-1-6", "RegisterConvertRound", None),
-            ("cpu-1-6", "StitchRound", "adjacent"),
-            ("cpu-1-6", "StitchConvertRound", None),
-            ("cpu-1-6", "TiffStackRound", None),
-            ("gpu-20", "CellExpand", None),
-            ("gpu-20", "RegisterFullRound", None),
-            ("gpu-20", "RegisterComb", None),
-            ("gpu-20", "RegisterStainRound", None),
-            ("gpu-40", "PreprocessRound", None),
-            ("local", "Acquisition", None),
-            ("local", "AcquisitionMetadata", None),
-            ("local", "AcquisitionRoundMetadata", None),
-            ("local", "AnalyzeCarryOver", None),
-            ("local", "CorrectCarryOver", None),
-            ("local", "Normalize", None),
-            ("local", "NormalizeDone", None),
-            ("local", "Preprocess", None),
-            ("local", "RegisterStain", None),
-            ("local", "RegisterFull", None),
-            ("local", "RegisterFullDone", None),
-            ("local", "RegisterConvert", None),
-            ("local", "RegisterViz", None),
-            ("local", "RegisterVizRound", None),
-            ("local", "RegisterVizDone", None),
-            ("local", "SegmentViz", None),
-            ("local", "StitchViz", None),
-            ("local", "StitchVizRound", None),
-            ("local", "StitchVizDone", None),
-            ("local", "TiffStack", None),
-            ("mxnet-40", "CellSegment", None),
-            ("mxnet-40", "NucleusSegment", None),
-            ("stitch", "StitchRound", "terastitch"),
-        ],
-        dtype=[("cluster_name", "O"), ("table_name", "O"), ("stitch_algorithm", "O")],
-    )
-
     models.DaskClusterTableJoin.insert(cluster_table_join)
+
+
+cluster_table_join = np.array(
+    [
+        ("cpu-1-6", "Analyze", None),
+        ("cpu-1-6", "CellExpandConvert", None),
+        ("cpu-1-6", "CellSegmentConvert", None),
+        ("cpu-1-6", "ConvexHull", None),
+        ("cpu-1-6", "FeatureSegmentJoin", None),
+        ("cpu-1-6", "FeatureSparseSegmentJoin", None),
+        ("cpu-1-6", "Featurize", None),
+        ("cpu-1-6", "FeaturizeSparse", None),
+        ("cpu-1-6", "NormalizeRound", None),
+        ("cpu-1-6", "NucleusSegmentConvert", None),
+        ("cpu-1-6", "RawDataQaRound", None),
+        ("cpu-1-6", "RegisterConvertRound", None),
+        ("cpu-1-6", "StitchRound", "adjacent"),
+        ("cpu-1-6", "StitchConvertRound", None),
+        ("cpu-1-6", "TiffStackRound", None),
+        ("gpu-20", "CellExpand", None),
+        ("gpu-20", "RegisterFullRound", None),
+        ("gpu-20", "RegisterComb", None),
+        ("gpu-20", "RegisterStainRound", None),
+        ("gpu-40", "PreprocessRound", None),
+        ("local", "Acquisition", None),
+        ("local", "AcquisitionMetadata", None),
+        ("local", "AcquisitionRoundMetadata", None),
+        ("local", "AnalyzeCarryOver", None),
+        ("local", "CorrectCarryOver", None),
+        ("local", "Normalize", None),
+        ("local", "NormalizeDone", None),
+        ("local", "Preprocess", None),
+        ("local", "RegisterStain", None),
+        ("local", "RegisterFull", None),
+        ("local", "RegisterFullDone", None),
+        ("local", "RegisterConvert", None),
+        ("local", "RegisterViz", None),
+        ("local", "RegisterVizRound", None),
+        ("local", "RegisterVizDone", None),
+        ("local", "SegmentViz", None),
+        ("local", "Stitch", None),
+        ("local", "StitchConvert", None),
+        ("local", "StitchViz", None),
+        ("local", "StitchVizRound", None),
+        ("local", "StitchVizDone", None),
+        ("local", "TiffStack", None),
+        ("mxnet-40", "CellSegment", None),
+        ("mxnet-40", "NucleusSegment", None),
+        ("stitch", "StitchRound", "terastitch"),
+    ],
+    dtype=[("cluster_name", "O"), ("table_name", "O"), ("stitch_algorithm", "O")],
+)
