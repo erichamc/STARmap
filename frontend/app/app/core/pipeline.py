@@ -582,16 +582,16 @@ def processing_get(acquisition_name, specification_params_name):
         order_by="acquisition_round",
     )
     stitch_tiffs = zip(*stitch_tiffs)
-    reg_tiffs = (models.RegisterFullRoundConvert & key).fetch(
+    reg_tiffs = (models.RegisterConvertRound & key).fetch(
         "acquisition_round",
-        "register_full_round_convert_tiff_path",
+        "register_convert_round_tiff_path",
         order_by="acquisition_round",
     )
     reg_tiffs = zip(*reg_tiffs)
 
     stitch_viz_rnds = (models.StitchVizRound & key).fetch("acquisition_round")
-    reg_viz_rnds = (models.RegisterFullRoundViz & key).fetch("acquisition_round")
-    has_reg_viz = len(models.RegisterViz & key)
+    reg_viz_rnds = (models.RegisterVizRound & key).fetch("acquisition_round")
+    has_reg_viz = len(models.RegisterVizDone & key)
 
     has_seg_viz = len(models.SegmentViz & key)
     return render_template(
@@ -771,14 +771,14 @@ def register_round_viz(key, rnd, kind):
     key["acquisition_round"] = rnd
 
     if kind == "3d":
-        column = "register_full_round_viz_payload"
+        column = "register_viz_round_payload"
     elif kind == "zmax":
-        column = "register_full_round_viz_z_payload"
+        column = "register_viz_round_z_payload"
     else:
         abort(400)
 
     try:
-        payload = (models.RegisterFullRoundViz & key).fetch1(column)
+        payload = (models.RegisterVizRound & key).fetch1(column)
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)
@@ -787,14 +787,14 @@ def register_round_viz(key, rnd, kind):
 @pipeline_bp.route("/register_viz/<string:key>/<string:kind>", methods=["GET"])
 def register_viz(key, kind):
     if kind == "3d":
-        column = "register_viz_payload"
+        column = "register_viz_done_payload"
     elif kind == "zmax":
-        column = "register_viz_z_payload"
+        column = "register_viz_done_z_payload"
     else:
         abort(400)
     key = decode(key)
     try:
-        payload = (models.RegisterViz & key).fetch1(column)
+        payload = (models.RegisterVizDone & key).fetch1(column)
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)

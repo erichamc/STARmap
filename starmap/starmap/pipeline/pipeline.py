@@ -690,7 +690,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class RegisterStain(dj.Computed):
+        class RegisterStain(ParamsMixin, dj.Computed):
             definition = """
             -> Stitch
             -> RegisterStainParams
@@ -709,12 +709,6 @@ def get_schema_and_models(prefix=None):
             register_stain_round: longblob
             register_stain_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["register_stain_round_begin_ts"] = datetime.utcnow()
@@ -957,28 +951,38 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class RegisterFullRoundConvert(dj.Computed, PathTableMixin):
+        class RegisterConvert(dj.Computed):
             definition = """
-            -> RegisterFullRound
-            ---
-            register_full_round_convert_begin_ts: timestamp
-
-            register_full_round_convert_z_path: varchar(2000)
-            register_full_round_convert_viz_path: varchar(2000)
-            register_full_round_convert_viz_z_path: varchar(2000)
-            register_full_round_convert_tiff_path: varchar(2000)
-
-            register_full_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            -> RegisterFull
             """
 
             def make(self, key):
-                key["register_full_round_convert_begin_ts"] = datetime.utcnow()
+                self.insert1(key)
+
+        @schema
+        class RegisterConvertRound(dj.Computed, PathTableMixin):
+            definition = """
+            -> RegisterFull
+            -> RegisterFullRound
+            ---
+            register_convert_round_begin_ts: timestamp
+
+            register_convert_round_z_path: varchar(2000)
+            register_convert_round_viz_path: varchar(2000)
+            register_convert_round_viz_z_path: varchar(2000)
+            register_convert_round_tiff_path: varchar(2000)
+
+            register_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key["register_convert_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.RegisterFullRound & key).fetch1(
                     "register_full_round_path"
                 )
                 arr = storage.read_array(path)
                 arr_z = utils.max_z(arr)
-                prefix = "register_full_round_convert"
+                prefix = "register_convert_round"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
@@ -987,57 +991,62 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class RegisterFullRoundViz(dj.Computed):
+        class RegisterViz(dj.Computed):
             definition = """
-            -> RegisterFullRoundConvert
+            -> RegisterConvert
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
+        class RegisterVizRound(dj.Computed):
+            definition = """
+            -> RegisterViz
+            -> RegisterConvertRound
             ---
-            register_full_round_viz_payload: longblob
-            register_full_round_viz_z_payload: longblob
+            register_viz_round_payload: longblob
+            register_viz_round_z_payload: longblob
             """
 
             def make(self, key):
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterFullRoundConvert,
-                    "register_full_round_convert_viz",
+                    Pipeline.RegisterConvertRound,
+                    "register_convert_round_viz",
                 )
-                key["register_full_round_viz_payload"] = viz.round_viz(key, kind="3d")
-                key["register_full_round_viz_z_payload"] = viz.round_viz(
-                    key, kind="zmax"
-                )
+                key["register_viz_round_payload"] = viz.round_viz(key, kind="3d")
+                key["register_viz_round_z_payload"] = viz.round_viz(key, kind="zmax")
                 self.insert1(key)
 
         @schema
-        class RegisterViz(dj.Computed):
+        class RegisterVizDone(dj.Computed):
             definition = """
-            -> RegisterFullDone
+            -> RegisterViz
             ---
-            register_viz_payload: longblob
-            register_viz_z_payload: longblob
-            register_viz_end_ts = CURRENT_TIMESTAMP : timestamp
+            register_viz_done_payload: longblob
+            register_viz_done_z_payload: longblob
+            register_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
-                # Need to wait for all conversions to be done before doing visualizations.
-                reg_rnds = (Pipeline.RegisterFullRoundConvert & key).fetch(
-                    "acquisition_round"
-                )
-                num_reg = len(reg_rnds)
+                viz_rnds = (Pipeline.RegisterVizRound & key).fetch("acquisition_round")
+                num_viz = len(viz_rnds)
                 num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_reg != num_acq:
+                if num_viz != num_acq:
                     logger.info(
-                        "Registration conversions still in progress -- acquired: %d, registered: %d, key=%s",
+                        "Visualization still in progress -- acquired: %d, visualized: %d, key=%s",
                         num_acq,
-                        num_reg,
+                        num_viz,
                         key,
                     )
                     return
 
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterFullRoundConvert,
-                    "register_full_round_convert_viz",
+                    Pipeline.RegisterConvertRound,
+                    "register_convert_round_viz",
                 )
-                key["register_viz_payload"] = viz.full_viz(key, kind="3d")
-                key["register_viz_z_payload"] = viz.full_viz(key, kind="zmax")
+                key["register_viz_done_payload"] = viz.full_viz(key, kind="3d")
+                key["register_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
                 self.insert1(key)
 
         @schema

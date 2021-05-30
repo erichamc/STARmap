@@ -510,15 +510,17 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
 
     assert len(models.RegisterFullDone & proc) == 1
 
-    assert len(models.RegisterFullRoundConvert()) == num_rounds
-    for rnd in range(num_rounds):
-        query = models.RegisterFullRoundConvert & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(query, "register_full_round_convert", num_channels, shape_zyx)
-        assert_viz_stats(query, "register_full_round_convert", num_channels)
+    assert len(models.RegisterConvert()) == 1
 
-    assert len(models.RegisterFullRoundViz()) == num_rounds
+    assert len(models.RegisterConvertRound()) == num_rounds
+    for rnd in range(num_rounds):
+        query = models.RegisterConvertRound & proc & {"acquisition_round": rnd}
+        assert_viz_shapes(query, "register_convert_round", num_channels, shape_zyx)
+        assert_viz_stats(query, "register_convert_round", num_channels)
 
     assert len(models.RegisterViz & proc) == 1
+    assert len(models.RegisterVizRound & proc) == num_rounds
+    assert len(models.RegisterVizDone & proc) == 1
 
 
 def check_combinatorial(
