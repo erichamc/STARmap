@@ -4,7 +4,7 @@ import logging
 import dask.array as da
 import numpy as np
 
-from starmap import random_utils, utils
+from starmap import random_utils
 
 from . import deconvolution, filters
 
@@ -92,13 +92,13 @@ def preprocess_image(
     image = da.asarray(image).rechunk("auto", block_size_limit=block_size_limit)
     logger.info("deconv chunks set to %s", image.chunks)
 
-    return utils.map_overlap_multi(
-        func=preprocess_chunk,
-        arr=image,
-        aux=deconv_psf,
+    return da.map_overlap(
+        preprocess_chunk,
+        image,
         depth=depth,
         boundary="reflect",
         dtype=np.float64,
+        psf=deconv_psf,
         deconv_iters=deconv_iters,
         tophat_selem=tophat_selem,
         filter_sigma=filter_sigma,
