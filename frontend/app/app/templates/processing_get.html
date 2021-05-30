@@ -51,14 +51,14 @@
                     <dt>3d</dt>
                     <dd>
                         {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='3d') }}"
+                        <a href="{{ url_for('pipeline.stitch_viz_round', key=encoded_key, rnd=rnd, kind='3d') }}"
                             target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>
                     <dt>zmax</dt>
                     <dd>
                         {% for rnd in stitch_viz_rnds %}
-                        <a href="{{ url_for('pipeline.stitch_round_viz', key=encoded_key, rnd=rnd, kind='zmax') }}"
+                        <a href="{{ url_for('pipeline.stitch_viz_round', key=encoded_key, rnd=rnd, kind='zmax') }}"
                             target="_blank">{{ rnd }}</a>
                         {% endfor %}
                     </dd>

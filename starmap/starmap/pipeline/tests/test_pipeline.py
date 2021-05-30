@@ -476,15 +476,17 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
 
     assert len(models.StitchRound()) == num_rounds
 
-    assert len(models.StitchRoundConvert()) == num_rounds
+    assert len(models.StitchConvertRound()) == num_rounds
     for rnd in range(num_rounds):
-        query = models.StitchRoundConvert & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(query, "stitch_round_convert", num_channels, shape_zyx)
-        assert_viz_stats(query, "stitch_round_convert", num_channels)
-
-    assert len(models.StitchRoundViz()) == num_rounds
+        query = models.StitchConvertRound & proc & {"acquisition_round": rnd}
+        assert_viz_shapes(query, "stitch_convert_round", num_channels, shape_zyx)
+        assert_viz_stats(query, "stitch_convert_round", num_channels)
 
     assert len(models.StitchViz()) == 1
+
+    assert len(models.StitchVizRound()) == num_rounds
+
+    assert len(models.StitchVizDone()) == 1
 
     assert len(models.RegisterStainRound()) == num_rounds
     for rnd in range(num_rounds):

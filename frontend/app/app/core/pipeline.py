@@ -570,15 +570,15 @@ def processing_get(acquisition_name, specification_params_name):
     key = ((models.Specification * models.Processing) & restrict).fetch1()
     key = {name: value for name, value in key.items() if value is not None}
 
-    has_stitch_viz = len(models.StitchViz & key)
+    has_stitch_viz = len(models.StitchVizDone & key)
 
     reg_key = lambda r: encode({**key, "acquisition_round": r})
     reg_rnds = (models.RegisterFullRound & key).fetch("acquisition_round")
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
-    stitch_tiffs = (models.StitchRoundConvert & key).fetch(
+    stitch_tiffs = (models.StitchConvertRound & key).fetch(
         "acquisition_round",
-        "stitch_round_convert_tiff_path",
+        "stitch_convert_round_tiff_path",
         order_by="acquisition_round",
     )
     stitch_tiffs = zip(*stitch_tiffs)
@@ -589,7 +589,7 @@ def processing_get(acquisition_name, specification_params_name):
     )
     reg_tiffs = zip(*reg_tiffs)
 
-    stitch_viz_rnds = (models.StitchRoundViz & key).fetch("acquisition_round")
+    stitch_viz_rnds = (models.StitchVizRound & key).fetch("acquisition_round")
     reg_viz_rnds = (models.RegisterFullRoundViz & key).fetch("acquisition_round")
     has_reg_viz = len(models.RegisterViz & key)
 
@@ -612,21 +612,21 @@ def processing_get(acquisition_name, specification_params_name):
 
 
 @pipeline_bp.route(
-    "/stitch_round_viz/<string:key>/<int:rnd>/<string:kind>", methods=["GET"]
+    "/stitch_viz_round/<string:key>/<int:rnd>/<string:kind>", methods=["GET"]
 )
-def stitch_round_viz(key, rnd, kind):
+def stitch_viz_round(key, rnd, kind):
     key = decode(key)
     key["acquisition_round"] = rnd
 
     if kind == "3d":
-        column = "stitch_round_viz_payload"
+        column = "stitch_viz_round_payload"
     elif kind == "zmax":
-        column = "stitch_round_viz_z_payload"
+        column = "stitch_viz_round_z_payload"
     else:
         abort(400)
 
     try:
-        payload = (models.StitchRoundViz & key).fetch1(column)
+        payload = (models.StitchVizRound & key).fetch1(column)
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)
@@ -636,7 +636,7 @@ def stitch_round_viz(key, rnd, kind):
 def stitch_viz(key):
     key = decode(key)
     try:
-        payload = (models.StitchViz & key).fetch1("stitch_viz_payload")
+        payload = (models.StitchVizDone & key).fetch1("stitch_viz_done_payload")
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)

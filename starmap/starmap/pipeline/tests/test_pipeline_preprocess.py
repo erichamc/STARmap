@@ -84,7 +84,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
-    models.AcquisitionRound().populate()
+    models.AcquisitionMetadata().populate()
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(
@@ -98,6 +98,7 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
     with dask.config.set(scheduler="synchronous"):
         models.PreprocessRound().populate()
 
+    models.Stitch().populate()
     models.StitchRound().populate()
 
     stitch_solutions_path = (models.StitchRound & params).fetch1(
@@ -122,17 +123,18 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
     stitch_arr = storage.read_array(stitch_path)
     assert stitch_arr.shape == (1, 2, 55, 3992, 3985)
 
-    models.StitchRoundConvert().populate()
-    assert len(models.StitchRoundConvert & params) == 1
+    models.StitchConvert().populate()
 
-    models.StitchConvertDone().populate()
-    assert len(models.StitchConvertDone & params) == 1
+    models.StitchConvertRound().populate()
+    assert len(models.StitchConvertRound & params) == 1
 
     models.StitchViz().populate()
-    assert len(models.StitchViz & params) == 1
 
-    models.StitchRoundViz().populate()
-    assert len(models.StitchRoundViz & params) == 1
+    models.StitchVizRound().populate()
+    assert len(models.StitchVizRound & params) == 1
+
+    models.StitchVizDone().populate()
+    assert len(models.StitchVizDone & params) == 1
 
 
 @pytest.mark.db
@@ -178,7 +180,7 @@ def test_pipeline_deconvolve(models, testdata, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
-    models.AcquisitionRound().populate()
+    models.AcquisitionMetadata().populate()
     models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(

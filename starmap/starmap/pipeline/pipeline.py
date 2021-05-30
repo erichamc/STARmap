@@ -32,6 +32,11 @@ def get_schema_and_models(prefix=None):
     db_name = f"{prefix}_starmap"
     schema = dj.schema(db_name)
 
+    class ParamsMixin:
+        @property
+        def key_source(self):
+            return super().key_source & (Pipeline.Processing * Pipeline.Specification)
+
     class PathTableMixin:
         """Provides a `path` method for creating a method unique to a db key."""
 
@@ -278,7 +283,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class TiffStack(dj.Computed):
             definition = """
-            -> AcquisitionRoundMetadataStart
+            -> AcquisitionMetadata
             """
 
             def make(self, key):
@@ -369,7 +374,7 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
-        class Preprocess(dj.Computed):
+        class Preprocess(ParamsMixin, dj.Computed):
             definition = """
             -> TiffStack
             -> PreprocessParams
@@ -389,12 +394,6 @@ def get_schema_and_models(prefix=None):
 
             preprocess_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["preprocess_round_begin_ts"] = datetime.utcnow()
@@ -467,10 +466,20 @@ def get_schema_and_models(prefix=None):
             """
 
         @schema
+        class Stitch(ParamsMixin, dj.Computed):
+            definition = """
+            -> Preprocess
+            -> StitchParams
+            """
+
+            def make(self, key):
+                self.insert1(key)
+
+        @schema
         class StitchRound(dj.Computed, PathTableMixin):
             definition = """
+            -> Stitch
             -> PreprocessRound
-            -> StitchParams
             ---
             stitch_round_begin_ts: timestamp
             stitch_round_path: varchar(2000)
@@ -478,12 +487,6 @@ def get_schema_and_models(prefix=None):
 
             stitch_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
-                )
 
             def make(self, key):
                 key["stitch_round_begin_ts"] = datetime.utcnow()
@@ -575,26 +578,36 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class StitchRoundConvert(dj.Computed, PathTableMixin):
+        class StitchConvert(dj.Computed):
             definition = """
-            -> StitchRound
-            ---
-            stitch_round_convert_begin_ts: timestamp
-
-            stitch_round_convert_z_path: varchar(2000)
-            stitch_round_convert_viz_path: varchar(2000)
-            stitch_round_convert_viz_z_path: varchar(2000)
-            stitch_round_convert_tiff_path: varchar(2000)
-
-            stitch_round_convert_end_ts = CURRENT_TIMESTAMP : timestamp
+            -> Stitch
             """
 
             def make(self, key):
-                key["stitch_round_convert_begin_ts"] = datetime.utcnow()
+                self.insert1(key)
+
+        @schema
+        class StitchConvertRound(dj.Computed, PathTableMixin):
+            definition = """
+            -> StitchConvert
+            -> StitchRound
+            ---
+            stitch_convert_round_begin_ts: timestamp
+
+            stitch_convert_round_z_path: varchar(2000)
+            stitch_convert_round_viz_path: varchar(2000)
+            stitch_convert_round_viz_z_path: varchar(2000)
+            stitch_convert_round_tiff_path: varchar(2000)
+
+            stitch_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+                key["stitch_convert_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
                 arr = storage.read_array(path)
                 arr_z = utils.max_z(arr)
-                prefix = "stitch_round_convert"
+                prefix = "stitch_convert_round"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
@@ -603,77 +616,67 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class StitchRoundViz(dj.Computed, PathTableMixin):
+        class StitchViz(dj.Computed):
             definition = """
-            -> StitchRoundConvert
-            ---
-            stitch_round_viz_begin_ts: timestamp
-
-            stitch_round_viz_payload: longblob
-            stitch_round_viz_z_payload: longblob
-
-            stitch_round_viz_end_ts = CURRENT_TIMESTAMP : timestamp
+            -> StitchConvert
             """
 
             def make(self, key):
-                key["stitch_round_viz_begin_ts"] = datetime.utcnow()
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
-                )
-                key["stitch_round_viz_payload"] = viz.round_viz(key, kind="3d")
-                key["stitch_round_viz_z_payload"] = viz.round_viz(key, kind="zmax")
                 self.insert1(key)
 
         @schema
-        class StitchConvertDone(dj.Computed):
-            # TODO: Avoid needing to list all previous params here...
+        class StitchVizRound(dj.Computed, PathTableMixin):
             definition = """
-            -> Acquisition
-            -> PreprocessParams
-            -> StitchParams
+            -> StitchViz
+            -> StitchConvertRound
             ---
-            stitch_convert_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            stitch_viz_round_begin_ts: timestamp
+
+            stitch_viz_round_payload: longblob
+            stitch_viz_round_z_payload: longblob
+
+            stitch_viz_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            @property
-            def key_source(self):
-                return super().key_source & (
-                    Pipeline.Processing * Pipeline.Specification
+            def make(self, key):
+                key["stitch_viz_round_begin_ts"] = datetime.utcnow()
+                viz = pipeline_utils.MultiRoundViz(
+                    Pipeline.StitchConvertRound, "stitch_convert_round_viz"
                 )
+                key["stitch_viz_round_payload"] = viz.round_viz(key, kind="3d")
+                key["stitch_viz_round_z_payload"] = viz.round_viz(key, kind="zmax")
+                self.insert1(key)
+
+        @schema
+        class StitchVizDone(dj.Computed):
+            definition = """
+            -> StitchViz
+            ---
+            stitch_viz_done_payload: longblob
+            stitch_viz_done_z_payload: longblob
+            stitch_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
 
             def make(self, key):
-                stitch_rnds = (Pipeline.StitchRoundConvert & key).fetch(
+                convert_rnds = (Pipeline.StitchConvertRound & key).fetch(
                     "acquisition_round", order_by="acquisition_round"
                 )
-                num_stitch = len(stitch_rnds)
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                if num_stitch != num_acq:
+                num_convert = len(convert_rnds)
+                num_viz = len(Pipeline.StitchVizRound & key)
+                if num_viz != num_convert:
                     logger.info(
-                        "Stitch convert still in process for %s - acquired: %d, stitched: %d",
+                        "Stitch viz still in process for %s - converted: %d, viz: %d",
                         key,
-                        num_acq,
-                        num_stitch,
+                        num_convert,
+                        num_viz,
                     )
                     return
 
-                self.insert1(key)
-
-        @schema
-        class StitchViz(dj.Computed):
-            definition = """
-            -> StitchConvertDone
-            ---
-            stitch_viz_payload: longblob
-            stitch_viz_z_payload: longblob
-            stitch_viz_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchRoundConvert, "stitch_round_convert_viz"
+                    Pipeline.StitchConvertRound, "stitch_convert_round_viz"
                 )
-                key["stitch_viz_payload"] = viz.full_viz(key, kind="3d")
-                key["stitch_viz_z_payload"] = viz.full_viz(key, kind="zmax")
+                key["stitch_viz_done_payload"] = viz.full_viz(key, kind="3d")
+                key["stitch_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
                 self.insert1(key)
 
         @schema
