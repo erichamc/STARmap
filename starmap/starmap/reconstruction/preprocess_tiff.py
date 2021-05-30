@@ -14,7 +14,6 @@ def preprocess_tiff_stack(
     pixel_rescale_xy,
     pixel_step_z,
     psf_dirname,
-    depth_psf_multiplier,
     deconv_iters,
     bg_subtract,
 ):
@@ -53,7 +52,6 @@ def preprocess_tiff_stack(
                         pixel_rescale_xy,
                         pixel_step_z,
                         psf,
-                        depth_psf_multiplier,
                         deconv_iters,
                         bg_subtract,
                     )
@@ -71,7 +69,6 @@ def preprocess_tiff(
     pixel_rescale_xy,
     pixel_step_z,
     deconv_psf,
-    deconv_depth_psf_multiplier,
     deconv_iters,
     bg_subtract,
 ):
@@ -85,7 +82,6 @@ def preprocess_tiff(
     result = preprocess.preprocess_image(
         scaled_data,
         deconv_psf=deconv_psf,
-        deconv_depth_psf_multiplier=deconv_depth_psf_multiplier,
         deconv_iters=deconv_iters,
         tophat_selem=None,
         filter_sigma=None,

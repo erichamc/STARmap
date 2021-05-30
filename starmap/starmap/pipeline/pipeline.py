@@ -365,7 +365,6 @@ def get_schema_and_models(prefix=None):
             preprocess_pixel_step_z = NULL : int
 
             preprocess_psf_dirname = NULL: varchar(2000)
-            preprocess_depth_psf_multiplier = NULL: float
             preprocess_deconv_iters = NULL: int
 
             preprocess_bg_subtract = NULL: float
@@ -412,7 +411,6 @@ def get_schema_and_models(prefix=None):
                 pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
                 pixel_step_z = params["preprocess_pixel_step_z"]
                 psf_path = params["preprocess_psf_dirname"]
-                depth_psf_multiplier = params["preprocess_depth_psf_multiplier"]
                 deconv_iters = params["preprocess_deconv_iters"]
                 bg_subtract = params["preprocess_bg_subtract"]
                 skip_encodings = params["preprocess_skip_deconv_encodings"]
@@ -445,7 +443,6 @@ def get_schema_and_models(prefix=None):
                     pixel_rescale_xy,
                     pixel_step_z,
                     psf_path,
-                    depth_psf_multiplier,
                     deconv_iters,
                     bg_subtract,
                 )

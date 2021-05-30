@@ -43,10 +43,6 @@ class PreprocessForm(FlaskForm):
         "Directory of PSF in xarray-zarr format",
         validators=[DataRequired(), Length(max=PATH_MAX_LEN)],
     )
-    preprocess_depth_psf_multiplier = FloatField(
-        "Multiplier (# of PSF diameters) to extend chunk edges during deconvolution",
-        validators=[DataRequired()],
-    )
     preprocess_deconv_iters = IntegerField(
         "Number of Richardson-Lucy deconvolution iterations to perform",
         validators=[DataRequired()],

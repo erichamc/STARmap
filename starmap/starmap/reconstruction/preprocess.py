@@ -24,7 +24,6 @@ class PreprocessError(Exception):
 def preprocess_image(
     image,
     deconv_psf,
-    deconv_depth_psf_multiplier,
     deconv_iters,
     tophat_selem,
     filter_sigma,
@@ -39,8 +38,6 @@ def preprocess_image(
         Data to filter and deconvolve.
     deconv_psf : 3d np.array
         PSF for deconvolutions
-    deconv_depth_psf_multiplier : int
-        Number of PSF widths to include around a chunk's edges during deconvolution.
     deconv_iters : int
         Number of iterations to perform of the Richardson-Lucy deconvolution step.
     tophat_selem : 3d np.array
@@ -57,35 +54,19 @@ def preprocess_image(
     image = image.astype(np.float64)
 
     if deconv_psf is not None:
+        assert image.ndim == deconv_psf.ndim
         deconv_psf = deconv_psf.astype(np.float64)
-        # The deconvolution is an iterative algorithm using a PSF, which means a pixel
-        # near a chunk edge can be affected by pixels many PSF-widths away.  The user must
-        # empirically set this multiplier based on their data and PSF size.
-        depth_z = int(deconv_psf.shape[0] * deconv_depth_psf_multiplier)
-        depth_y = int(deconv_psf.shape[1] * deconv_depth_psf_multiplier)
-        depth_x = int(deconv_psf.shape[2] * deconv_depth_psf_multiplier)
+        depth = np.array(deconv_psf.shape) // 2
     else:
-        depth_z = 0
-        depth_y = 0
-        depth_x = 0
+        depth = np.zeros(image.ndim, dtype=np.int64)
 
     if tophat_selem is not None:
-        # Note that selem has 3-d shape: no channel dimensions
-        depth_z = max(depth_z, tophat_selem.shape[0])
-        depth_y = max(depth_y, tophat_selem.shape[1])
-        depth_x = max(depth_x, tophat_selem.shape[2])
+        depth = np.maximum(depth, tophat_selem.shape)
 
     if filter_sigma is not None:
-        if isinstance(filter_sigma, int):
-            depth_z = max(depth_z, filter_sigma)
-            depth_y = max(depth_y, filter_sigma)
-            depth_x = max(depth_x, filter_sigma)
-        else:
-            depth_z = max(depth_z, filter_sigma[0])
-            depth_y = max(depth_y, filter_sigma[1])
-            depth_x = max(depth_x, filter_sigma[2])
+        depth = np.maximum(depth, filter_sigma, dtype=np.int64)
 
-    depth = (0, 0, depth_z, depth_y, depth_x)
+    depth = tuple(depth)
     logger.info("preprocessing depth is set to %s", depth)
 
     block_size_limit = block_size_voxels * image.itemsize

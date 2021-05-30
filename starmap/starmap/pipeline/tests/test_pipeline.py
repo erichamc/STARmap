@@ -21,7 +21,6 @@ def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_
             preprocess_params_name="preprocess",
             color_correction_version=0,
             preprocess_psf_dirname=psf_dirname,
-            preprocess_depth_psf_multiplier=1,
             preprocess_deconv_iters=15,
             preprocess_bg_subtract=100,
         )
@@ -262,7 +261,6 @@ def test_20201028ofc200retro4v2(
         dict(
             preprocess_params_name="preprocess",
             preprocess_psf_dirname=psf_dirname,
-            preprocess_depth_psf_multiplier=1,
             preprocess_deconv_iters=15,
             preprocess_bg_subtract=100,
         )
