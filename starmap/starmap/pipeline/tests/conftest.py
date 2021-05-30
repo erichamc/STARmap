@@ -1,3 +1,4 @@
+import os
 import pathlib
 import uuid
 
@@ -41,6 +42,15 @@ def testdata():
 
 @pytest.fixture()
 def schema_models(tmp_path, monkeypatch):
+    required_env_vars = ["DJ_HOST", "DJ_USER", "DJ_PASS"]
+    missing_env_vars = [var for var in required_env_vars if not os.environ.get(var)]
+    if missing_env_vars:
+        pytest.skip(
+            "The %s env var is not set: tests using datajoint db are skipped."
+            % ", ".join(missing_env_vars)
+        )
+        return
+
     monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
     proc_path = tmp_path / "proc"
     viz_path = tmp_path / "viz"

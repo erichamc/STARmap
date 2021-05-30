@@ -81,7 +81,6 @@ def make_df(kind, segment, total):
     return pd.DataFrame({"sum": np.array(total, dtype=np.float32)}, index=index)
 
 
-@pytest.mark.bigdata
 @pytest.mark.slow(reason="20 seconds")
 def test_benchmark(benchmark, testdata_big):
     """

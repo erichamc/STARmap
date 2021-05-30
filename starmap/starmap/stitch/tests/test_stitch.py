@@ -110,7 +110,6 @@ TERASTITCH_TEST_CASES = [
 ]
 
 
-@pytest.mark.bigdata
 @pytest.mark.gpu
 @pytest.mark.slow
 @pytest.mark.parametrize(

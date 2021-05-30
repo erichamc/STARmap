@@ -14,7 +14,6 @@ from starmap.pipeline import pipeline_utils
 
 @pytest.mark.slow  # about 150 seconds
 @pytest.mark.gpu
-@pytest.mark.bigdata
 def test_e2e(testdata_big):
     data_stitch = storage.read_array(str(testdata_big / "20201028ofc200retro4v2.stamp"))
 

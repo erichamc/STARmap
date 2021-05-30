@@ -12,8 +12,6 @@ from utils import assert_viz_shapes, assert_viz_stats
 from starmap import starmap_api, pipeline, storage
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow(reason="20 seconds")
 def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_big):
     schema, models = schema_models
@@ -129,8 +127,6 @@ def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_
     )
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow(reason="45 seconds")
 @pytest.mark.filterwarnings(
     "ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature"
@@ -248,8 +244,6 @@ def test_bOt16smv2(
     )
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow(reason="4 minutes")
 def test_20201028ofc200retro4v2(
     schema_models,

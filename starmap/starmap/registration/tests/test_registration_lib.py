@@ -14,7 +14,6 @@ TESTDATA = pathlib.Path(__file__).parent / "testdata"
 
 @pytest.mark.smoke
 @pytest.mark.gpu
-@pytest.mark.bigdata
 @pytest.mark.parametrize(
     "upsample_factor,expected_shift",
     [
@@ -109,7 +108,6 @@ def test_align():
 
 @pytest.mark.smoke
 @pytest.mark.gpu
-@pytest.mark.bigdata
 @pytest.mark.parametrize("order", [1, 3])
 def test_apply_shift_chunk(benchmark, testdata_big, order):
     data = tifffile.imread(testdata_big / "cells.tiff")

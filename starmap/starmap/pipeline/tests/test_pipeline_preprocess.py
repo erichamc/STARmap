@@ -6,8 +6,6 @@ import pytest
 from starmap import io, io_lib, storage
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow
 def test_qa(models, testdata_big):
     acq_name = "testacq"
@@ -43,8 +41,6 @@ def test_qa(models, testdata_big):
     assert img[1].shape == (512, 512)
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow
 def test_pipeline_stitch_nodeconv(models, testdata_big):
     acq_name = "testacq"
@@ -137,8 +133,6 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
     assert len(models.StitchVizDone & params) == 1
 
 
-@pytest.mark.db
-@pytest.mark.bigdata
 @pytest.mark.slow
 @pytest.mark.gpu
 def test_pipeline_deconvolve(models, testdata, testdata_big):
