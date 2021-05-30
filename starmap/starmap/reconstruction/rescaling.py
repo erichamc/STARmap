@@ -5,7 +5,7 @@ from skimage import transform
 
 
 def rescale_image(data, zoom_xy, pixel_rescale_xy, pixel_step_z):
-    data = data.astype(np.float64)
+    data = data.astype(np.float32)
     if pixel_step_z is not None:
         data = data[::pixel_step_z]
     if zoom_xy is not None:
@@ -33,7 +33,7 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
     Returns
     -------
     img_zoom : ndarray
-        Image of dtype np.float64 with the same dimension as img.
+        Image of dtype np.float32 with the same dimension as img.
     """
     if abs(zoom_xy - 1) < 1e-5:
         return img

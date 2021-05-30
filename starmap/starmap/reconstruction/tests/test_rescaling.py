@@ -15,7 +15,7 @@ def test_rescale_image_xyz():
     )
     expected = np.array([[[250, 450], [1050, 1250]], [[3450, 3650], [4250, 4450]]])
     np.testing.assert_array_equal(actual, expected)
-    assert actual.dtype == np.float64
+    assert actual.dtype == np.float32
 
 
 @pytest.mark.smoke
@@ -27,7 +27,7 @@ def test_rescale_image_xy_float():
     )
     expected = np.array([[[35, 217], [583, 765]], [[935, 1117], [1483, 1665]]])
     np.testing.assert_allclose(actual, expected, atol=1)
-    assert actual.dtype == np.float64
+    assert actual.dtype == np.float32
 
 
 @pytest.mark.smoke
