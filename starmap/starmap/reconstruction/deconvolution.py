@@ -6,12 +6,12 @@ def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constan
     import cupy as cp
     from cupyx.scipy import fft
 
-    psf = psf / psf.sum()
+    psf /= psf.sum()
 
     target_shape = pad_pow2(data.shape)
     data_padded = pad_around_center(data, target_shape, mode="reflect")
     kern_padded = pad_around_center(psf, target_shape)
-    kern_padded = fft.ifftshift(kern_padded).astype(cp.complex64)
+    kern_padded = fft.ifftshift(kern_padded)
 
     kern_fft = fft.fftn(kern_padded)
     kern_fft_conj = cp.conj(kern_fft)
@@ -38,7 +38,7 @@ def conv(data, kernel_fft):
     import cupy as cp
     from cupyx.scipy import fft
 
-    return cp.real(fft.ifftn(fft.fftn(data.astype(cp.complex64)) * kernel_fft))
+    return cp.real(fft.ifftn(fft.fftn(data) * kernel_fft))
 
 
 def pad_pow2(shape):
