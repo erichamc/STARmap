@@ -50,6 +50,7 @@ setuptools.setup(
         "pymysql>=0.9",
         "scikit-image>=0.17",
         "scipy>=1.4",
+        "tenacity>=7",
         "tifffile>=2020.2.16",
         "trackpy>=0.4",
         "xarray>=0.15",

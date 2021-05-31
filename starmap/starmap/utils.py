@@ -1,8 +1,31 @@
 """Common utility functions."""
+import logging
 
+import dask
 import dask.array as da
 import dask.graph_manipulation as dgm
 import numpy as np
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_fixed,
+)
+from concurrent.futures import CancelledError
+
+logger = logging.getLogger(__name__)
+
+
+@retry(
+    retry=retry_if_exception_type(CancelledError),
+    stop=stop_after_attempt(2),
+    wait=wait_fixed(10),
+    before_sleep=before_sleep_log(logger, logging.DEBUG),
+)
+def compute(*args, **kwargs):
+    """Run dask.compute with retries for CancelledErrors."""
+    return dask.compute(*args, **kwargs)
 
 
 def max_z(arr):

@@ -3,7 +3,6 @@ import logging
 import os
 from datetime import datetime
 
-import dask
 import numpy as np
 import xarray as xr
 
@@ -322,7 +321,7 @@ def get_schema_and_models(prefix=None):
                 tasks = raw_data.ims_to_tiff_stack(
                     full_prefix, num_channels, shape, fov_len, path
                 )
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -447,7 +446,7 @@ def get_schema_and_models(prefix=None):
                     deconv_iters,
                     bg_subtract,
                 )
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -574,7 +573,7 @@ def get_schema_and_models(prefix=None):
                     trim=trim,
                     use_gpu=use_gpu,
                 )
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -612,7 +611,7 @@ def get_schema_and_models(prefix=None):
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -766,7 +765,7 @@ def get_schema_and_models(prefix=None):
                     data_base, data_stitch, upsample_factor
                 )
 
-                (shifts,) = dask.compute(shifts)
+                (shifts,) = utils.compute(shifts)
 
                 # Same shift for all channels.
                 num_channels = len(data_stitch_full["channel"])
@@ -829,7 +828,7 @@ def get_schema_and_models(prefix=None):
                     shifts = registration.calculate_dot_shifts(
                         data, chn_base=channel_base, upsample_factor=upsample_factor
                     )
-                    (shifts,) = dask.compute(shifts)
+                    (shifts,) = utils.compute(shifts)
                     key["register_comb"] = shifts.to_dict()
 
                 self.insert1(key)
@@ -938,7 +937,7 @@ def get_schema_and_models(prefix=None):
 
                 path = self.proc_path("register_full_round_path", key)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
-                dask.compute(tasks)
+                utils.compute(tasks)
 
                 self.insert1(key)
 
@@ -1012,7 +1011,7 @@ def get_schema_and_models(prefix=None):
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1146,7 +1145,7 @@ def get_schema_and_models(prefix=None):
                     storage.write_df(ddf_coords, coords_path),
                     storage.write_df(ddf_signal, signal_path),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1205,7 +1204,7 @@ def get_schema_and_models(prefix=None):
                     data_norm = featurization.normalize_arr(data_reg, channel_base)
                     path = self.proc_path("normalize_round_path", key)
                     tasks = storage.write_array(data_norm, path, overwrite=True)
-                    dask.compute(tasks)
+                    utils.compute(tasks)
 
                 self.insert1(key)
 
@@ -1326,7 +1325,7 @@ def get_schema_and_models(prefix=None):
                     task = storage.write_df(ddf, path)
                     tasks.append(task)
 
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1402,7 +1401,7 @@ def get_schema_and_models(prefix=None):
 
                 path = self.proc_path("nucleus_segment_path", key)
                 tasks = storage.write_array(data, path)
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
                 self.Round.insert1({**orig_key, "acquisition_round": round_base})
 
@@ -1431,7 +1430,7 @@ def get_schema_and_models(prefix=None):
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1536,7 +1535,7 @@ def get_schema_and_models(prefix=None):
 
                 path = self.proc_path("cell_segment_path", key)
                 tasks = storage.write_array(data, path)
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
                 self.Round.insert1(
                     {
@@ -1571,7 +1570,7 @@ def get_schema_and_models(prefix=None):
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1615,7 +1614,7 @@ def get_schema_and_models(prefix=None):
                 path = self.proc_path("cell_expand_path", key)
                 tasks = storage.write_array(data, path)
 
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1643,7 +1642,7 @@ def get_schema_and_models(prefix=None):
                     self.write_z_proj(arr_z, prefix, key),
                     self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1697,7 +1696,7 @@ def get_schema_and_models(prefix=None):
 
                 convex_hull_path = self.proc_path("convex_hull_path", key)
                 tasks = storage.write_df(df_convex_hull, convex_hull_path)
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1732,7 +1731,7 @@ def get_schema_and_models(prefix=None):
                     "feature_segment_join_path", key
                 )
                 tasks = storage.write_df(df_hull_join, feature_segment_join_path)
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1765,7 +1764,7 @@ def get_schema_and_models(prefix=None):
 
                 path = self.proc_path("feature_sparse_segment_join_path", key)
                 tasks = storage.write_df(df_join, path)
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1827,7 +1826,9 @@ def get_schema_and_models(prefix=None):
                 )
                 ddf_sig = utils.df_filter(ddf_sig, round_start, round_stop, channels)
 
-                df_crd, df_sig, df_segjoin = dask.compute(ddf_crd, ddf_sig, ddf_segjoin)
+                df_crd, df_sig, df_segjoin = utils.compute(
+                    ddf_crd, ddf_sig, ddf_segjoin
+                )
 
                 from starmap import quantification
 
@@ -1909,7 +1910,7 @@ def get_schema_and_models(prefix=None):
                     storage.write_df(df_com, com_path),
                     storage.write_df(df_signal, signal_path),
                 ]
-                dask.compute(tasks)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
