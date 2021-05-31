@@ -71,10 +71,8 @@ def segment_cell_arr(
     # TODO: Find a way to expand encoding along with channel
     for coord in {"encoding", "fluorophore"}:
         if coord in segments_arr.coords:
-            segments_arr.coords[coord] = (
-                "channel",
-                [segments_arr[coord].compute().item()],
-            )
+            item = segments_arr[coord].compute(scheduler="synchronous").item()
+            segments_arr.coords[coord] = ("channel", [item])
 
     return segments_arr
 
@@ -136,10 +134,8 @@ def segment_nucleus_arr(
     # TODO: Find a way to expand encoding along with channel
     for coord in {"encoding", "fluorophore"}:
         if coord in segments_arr.coords:
-            segments_arr.coords[coord] = (
-                "channel",
-                [segments_arr[coord].compute().item()],
-            )
+            item = segments_arr[coord].compute(scheduler="synchronous").item()
+            segments_arr.coords[coord] = ("channel", [item])
 
     return segments_arr
 

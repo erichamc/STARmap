@@ -21,7 +21,10 @@ def preprocess_tiff_stack(
 
     # Read PSF once into memory and send to workers.
     # If each worker tries to read this, it overwhelms GCS.
-    psf_full = storage.read_array(psf_dirname).compute() if psf_dirname else None
+    psf_full = None
+    if psf_dirname is not None:
+        psf_full = storage.read_array(psf_dirname)
+        psf_full = psf_full.compute(scheduler="synchronous")
 
     tasks = []
     for channel_dir in io.listdir(in_path):
