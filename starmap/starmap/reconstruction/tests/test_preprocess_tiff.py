@@ -32,6 +32,6 @@ def test_preprocess_file(tmp_path):
     )
     actual = tifffile.imread(out_file)
     expected_file = testdata / "output.tif"
-    tifffile.imwrite(expected_file, actual)
+    # tifffile.imwrite(expected_file, actual)
     expected = tifffile.imread(expected_file)
     np.testing.assert_array_equal(actual, expected)

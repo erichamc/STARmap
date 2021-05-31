@@ -2,63 +2,43 @@
 import numpy as np
 
 
-def deconvolve(data, psf, iters, epsilon=1e-6, clip_negative=True, start_constant=True):
-    import cupy as cp
+# Some aspects of the following were taken from:
+# https://blog.dask.org/2020/11/12/deconvolution
+def deconvolve(img, psf, iters, epsilon=1e-6, clip_negative=True, start_constant=True):
     from cupyx.scipy import fft
 
     psf /= psf.sum()
 
-    target_shape = pad_pow2(data.shape)
-    data_padded = pad_around_center(data, target_shape, mode="reflect")
-    kern_padded = pad_around_center(psf, target_shape)
-    kern_padded = fft.ifftshift(kern_padded)
+    # Pad PSF with zeros to match image shape
+    pad_r, pad_l = np.divmod(np.array(img.shape) - np.array(psf.shape), 2)
+    pad_l += pad_r
+    psf = np.pad(psf, tuple(zip(pad_l, pad_r)), "constant", constant_values=0)
 
-    kern_fft = fft.fftn(kern_padded)
-    kern_fft_conj = cp.conj(kern_fft)
+    # Recenter PSF at the origin
+    # Needed to ensure PSF doesn't introduce an offset when
+    # convolving with image
+    for i in range(psf.ndim):
+        psf = np.roll(psf, psf.shape[i] // 2, axis=i)
+
+    psf = fft.fftn(psf)
+    psf_conj = psf.conj()
 
     if start_constant:
-        decon = cp.full(data_padded.shape, 0.5)  # 0.5 seems arbitrary?
+        decon = np.full_like(img, 0.5)
     else:
-        decon = data_padded
+        decon = np.copy(img)
+
+    def convolve(data, kernel_fft):
+        return np.real(fft.ifftn(fft.fftn(data) * kernel_fft))
 
     for _ in range(iters):
-        conv1 = conv(decon, kern_fft)
-        blur1 = data_padded / conv1
+        conv1 = convolve(decon, psf)
+        blur1 = img / conv1
         if epsilon:
-            blur1 = cp.where(conv1 < epsilon, cp.zeros_like(data_padded), blur1)
-        conv2 = conv(blur1, kern_fft_conj)
+            blur1[conv1 < epsilon] = 0
+        conv2 = convolve(blur1, psf_conj)
         decon *= conv2
         if clip_negative:
-            decon = cp.maximum(decon, 0.0)
+            decon[decon < 0] = 0
 
-    return unpad_around_center(decon, data.shape)
-
-
-def conv(data, kernel_fft):
-    import cupy as cp
-    from cupyx.scipy import fft
-
-    return cp.real(fft.ifftn(fft.fftn(data) * kernel_fft))
-
-
-def pad_pow2(shape):
-    bases = np.ceil(np.log2(shape)).astype(np.int64)
-    return tuple(2 ** bases)
-
-
-def pad_around_center(arr, target_shape, mode="constant"):
-    import cupy as cp
-
-    arr_shape = np.asarray(arr.shape)
-    target_shape = np.asarray(target_shape)
-
-    lopad = (target_shape - arr_shape + 1) // 2
-    hipad = target_shape - arr_shape - lopad
-    padding = np.stack([lopad, hipad], axis=1)
-    return cp.pad(arr, padding, mode=mode)
-
-
-def unpad_around_center(arr, source_shape):
-    begin = (np.array(arr.shape) - np.asarray(source_shape) + 1) // 2
-    slices = tuple(slice(b, b + s) for b, s in zip(begin, source_shape))
-    return arr[slices]
+    return decon
