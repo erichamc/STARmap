@@ -18,6 +18,7 @@ tifffile = "*"
 trackpy = "*"
 xarray = "*"
 zarr = "*"
+dask = "*"
 
 [requires]
 python_version = "3.8"
