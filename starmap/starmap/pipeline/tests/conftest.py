@@ -40,8 +40,8 @@ def testdata():
     return pathlib.Path(__file__).parent / "testdata"
 
 
-@pytest.fixture()
-def schema_models(tmp_path, monkeypatch):
+@pytest.fixture
+def dj_env(monkeypatch):
     required_env_vars = ["DJ_HOST", "DJ_USER", "DJ_PASS"]
     missing_env_vars = [var for var in required_env_vars if not os.environ.get(var)]
     if missing_env_vars:
@@ -52,13 +52,24 @@ def schema_models(tmp_path, monkeypatch):
         return
 
     monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
-    proc_path = tmp_path / "proc"
-    viz_path = tmp_path / "viz"
 
+
+@pytest.fixture()
+def schema_models_empty(dj_env):
+    from starmap import pipeline
+
+    schema, models = pipeline.get_schema_and_models()
+    yield schema, models
+    schema.drop(force=True)
+
+
+@pytest.fixture()
+def schema_models(dj_env, tmp_path):
     from starmap.pipeline import starmap_db_init
 
+    proc_path = tmp_path / "proc"
+    viz_path = tmp_path / "viz"
     schema, models = starmap_db_init.init(str(proc_path), str(viz_path), "local")
-
     yield schema, models
     schema.drop(force=True)
 

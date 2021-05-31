@@ -143,10 +143,11 @@ def get_schema_and_models(prefix=None):
         @schema
         class DaskClusterTableJoin(dj.Lookup):
             definition = """
-            table_name: varchar(300)
+            dask_cluster_table_join_id : int auto_increment
             ---
-            -> DaskCluster
+            table_name : varchar(300)
             stitch_algorithm = NULL : varchar(30)
+            -> DaskCluster
             dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
             """
 
