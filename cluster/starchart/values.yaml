@@ -241,6 +241,10 @@ daskhub:
             env:
               - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
                 value: "120s"
+              - name: DASK_DISTRIBUTED__ADAPTIVE__INTERVAL
+                value: "5s"
+              - name: DASK_DISTRIBUTED__ADAPTIVE__WAIT_COUNT
+                value: "6"
 
       # Note that all worker.extra{Pod,Container}Config is handled in extraConfig below.
       # One cannot have a YAML stanza above together with the corresponding stanza in
