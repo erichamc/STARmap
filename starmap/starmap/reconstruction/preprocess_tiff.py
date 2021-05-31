@@ -19,12 +19,9 @@ def preprocess_tiff_stack(
 ):
     """Copies over updated terastitcher XML files and returns dasks tasks to preprocess a tiff stack."""
 
-    # Read PSF once into memory and send to workers.
-    # If each worker tries to read this, it overwhelms GCS.
     psf_full = None
     if psf_dirname is not None:
         psf_full = storage.read_array(psf_dirname)
-        psf_full = psf_full.compute(scheduler="synchronous")
 
     tasks = []
     for channel_dir in io.listdir(in_path):
