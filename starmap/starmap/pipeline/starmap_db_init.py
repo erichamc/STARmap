@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Short script to create a fresh database with necessary metadata."""
 import argparse
 

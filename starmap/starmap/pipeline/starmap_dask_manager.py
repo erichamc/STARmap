@@ -1,6 +1,7 @@
+#!/usr/bin/env python3
 import logging
 
-from . import dask_cluster_mgr
+from starmap.pipeline import dask_cluster_mgr
 
 
 if __name__ == "__main__":
