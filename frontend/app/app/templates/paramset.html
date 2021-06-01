@@ -3,11 +3,11 @@
 {% block title %}{{ params_type|titlecase }} Params: {{ name }}{% endblock %}
 
 {% block content %}
-<table class="table table-bordered table-responsive">
-    <thead class="thead-light">
+<table class="table table-bordered w-auto">
+    <thead class="table-light">
         <tr>
-            <th>parameter</th>
-            <th>value</th>
+            <th>Parameter</th>
+            <th>Value</th>
         </tr>
     </thead>
     <tbody>
@@ -19,5 +19,4 @@
         {% endfor %}
     </tbody>
 </table>
-
 {% endblock %}

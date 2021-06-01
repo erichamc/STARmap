@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ params_type|titlecase }} Params List{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'add' + params_type|titlecasens + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
+
+{% if groups %}
+
+{% for group in groups %}
+<div class="mt-4">
+    <a href="{{ url_for('pipeline.paramset', params_type=params_type, name=group) }}">
+    {{ group }}
+    </a>
+</div>
+{% endfor %}
+
+{% else %}
+No {{ params_type|titlecase }} parameter sets created yet.
+{% endif %}
+
+{% endblock %}

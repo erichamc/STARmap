@@ -11,27 +11,42 @@
             <dt>Name</dt>
             <dd>{{ acquisition_info.acquisition_name }}</dd>
 
-            <dt>Done File</dt>
-            <dd class="text-break">{{ acquisition_info.acquisition_done_file }}</dd>
+            <dt>Raw Data Path</dt>
+            <dd>
+                {% if acquisition_info.acquisition %}
+                {{ acquisition_info.acquisition.acquisition_path }}
+                {% endif %}
+            </dd>
 
-            <dt>Done File DB Initialization Time</dt>
+            <dt>DB Insert</dt>
             <dd>{{ moment(acquisition_info.acquisition_done_file_ts).format() }}</dd>
+
+            <dt>Metadata Processed</dt>
+            <dd>
+                {% if acquisition_info.acquisition %}
+                {{ moment(acquisition_info.acquisition.acquisition_ts).format() }}
+                {% endif %}
+            </dd>
         </dl>
     </div>
 
     <div class="col-md-6">
-        <h4> Metadata </h4>
-        {% if acquisition_info.acquisition %}
         <dl>
-            <dt>Raw Data Path</dt>
-            <dd>{{ acquisition_info.acquisition.acquisition_path }}</dd>
+            <dt>Num Rounds</dt>
+            <dd>{{ acquisition_info.num_rounds }}</dd>
 
-            <dt>Acquisition Metadata DB Initialization Time</dt>
-            <dd>{{ moment(acquisition_info.acquisition.acquisition_ts).format() }}</dd>
+            <dt>FOV Layout</dt>
+            <dd>{{ acquisition_info.acquisition_round_layout_shape|cross }}</dd>
+
+            <dt>FOV Shape</dt>
+            <dd>{{ acquisition_info.acquisition_round_shape|cross }}</dd>
+
+            <dt>Voxel Size</dt>
+            <dd>{{ acquisition_info.acquisition_round_resolution|cross }}</dd>
+
+            <dt>Data Type</dt>
+            <dd>{{ acquisition_info.acquisition_round_dtype }}</dd>
         </dl>
-        {% else %}
-        No metadata yet.
-        {% endif %}
     </div>
 </div>
 
@@ -40,43 +55,27 @@
     <div class="col-md-12">
         <h4>Processings</h4>
         {% if processings %}
-        <table class="table table-bordered table-responsive">
+        <table class="table table-bordered table-responsive w-auto">
             <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
-            <thead>
+            <thead class="table-light">
                 <tr>
-                    <th>Details</th>
-                    {# Skip the first item, which just the acquisition name #}
-                    {% for key in (processings[0].keys() | list)[1:] %}
-                    <th>{{ key | param_name | titlecase }}</th>
-                    {% endfor %}
+                    <th>Specification</th>
+                    <th>Processing Details</th>
                 </tr>
             </thead>
             <tbody>
                 {% for proc in processings %}
                 <tr>
                     <td>
-                        <a href="{{ url_for('pipeline.processing_get', acquisition_name=proc['acquisition_name'], specification_params_name=proc['specification_params_name']) }}">
+                        <a href="{{ url_for('pipeline.specification', specification_params_name=proc.specification_params_name) }}">
+                            {{ proc.specification_params_name }}
+                        </a>
+                    </td>
+                    <td>
+                        <a href="{{ url_for('pipeline.processing', acquisition_name=proc.acquisition_name, specification_params_name=proc.specification_params_name) }}">
                             view
                         </a>
                     </td>
-                    {% for name, value in (proc.items() | list)[1:] %}
-
-                    <td>
-                        {% if name == 'specification_params_name' %}
-                        <a href="{{ url_for('pipeline.specification_get', specification_params_name=value) }}">
-                            {{ value }}
-                        </a>
-                        {% elif value is not none %}
-
-                        <a href="{{ url_for('pipeline.params_get', params_type=name.replace('_params_name',''), name=value) }}">
-                            {{ value }}
-                        </a>
-                        {% else %}
-                        None
-                    </td>
-                    {% endif %}
-
-                    {% endfor %}
                 </tr>
                 {% endfor %}
             </tbody>

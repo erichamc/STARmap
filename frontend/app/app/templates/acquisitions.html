@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 
-{% block title %}Acquisition List{% endblock %}
+{% block title %}Acquisitions{% endblock %}
 
 {% block content %}
 
@@ -9,7 +9,7 @@
 {% if acquisition_infos %}
 <table class="table table-bordered data-table">
     <caption>List of Acquisitions</caption>
-    <thead class="thead-light">
+    <thead class="table-light">
         <tr>
             <th>Acquisition</th>
             <th>Num Rounds</th>
@@ -24,7 +24,7 @@
         {% for a in acquisition_infos %}
         <tr>
             <td>
-                <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=a.acquisition_name)}}">
+                <a href="{{ url_for('pipeline.acquisition', acquisition_name=a.acquisition_name)}}">
                     {{ a.acquisition_name }}
                 </a>
             </td>

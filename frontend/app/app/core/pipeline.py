@@ -28,6 +28,7 @@ from flask import (
     render_template,
     request,
     session,
+    url_for,
 )
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
@@ -108,27 +109,10 @@ config_dct = collections.OrderedDict(
     }
 )
 
-acq_bc = lambda: [{"text": "%(acquisition_name)s" % request.view_args}]
-spec_bc = lambda: [{"text": "%(specification_params_name)s" % request.view_args}]
-proc_bc = lambda: [
-    {"text": "%(acquisition_name)s-%(specification_params_name)s" % request.view_args}
-]
 
-
-def plist_bc():
-    params_type = request.view_args["params_type"]
-    params_type = stringcase.titlecase(params_type)
-    return [{"text": "%s Params" % params_type}]
-
-
-def pget_bc():
-    params_type = request.view_args["params_type"]
-    params_type_title = stringcase.titlecase(params_type)
-    name = urllib.parse.unquote_plus(request.view_args["name"])
-    return [
-        {"text": "%s Params" % params_type_title, "url": "../" + params_type},
-        {"text": name},
-    ]
+def spec_bc():
+    name = request.view_args["specification_params_name"]
+    return [{"text": name}]
 
 
 def encode(key_encoded):
@@ -169,9 +153,9 @@ def cid2link(cluster_id):
     return f"{DASK_GATEWAY}/clusters/{cluster_id}/status"
 
 
-@pipeline_bp.route("/jobs_list", methods=["GET", "POST"])
-@register_breadcrumb(pipeline_bp, ".jobs_list", "Jobs")
-def job_list():
+@pipeline_bp.route("/jobs", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".jobs", "Jobs")
+def jobs():
     form = forms.JobForm()
     if request.method == "POST":
         if form.all_jobs.data:
@@ -198,9 +182,9 @@ def job_list():
     return render_template("job_list.html", jobs=jobs, form=form)
 
 
-@pipeline_bp.route("/dask_clusters")
+@pipeline_bp.route("/clusters")
 @register_breadcrumb(pipeline_bp, ".clusters", "Dask Clusters")
-def cluster_list():
+def clusters():
     """View state of dask clusters."""
     api_token = os.environ.get("JUPYTERHUB_API_TOKEN")
     if not api_token:
@@ -213,19 +197,12 @@ def cluster_list():
     )
     for cluster in clusters:
         cluster["cluster_link"] = cid2link(cluster["cluster_id"])
-    return render_template("cluster_list.html", clusters=clusters)
-
-
-@pipeline_bp.route("/params", methods=["GET"])
-@register_breadcrumb(pipeline_bp, ".params_sets", "Parameter Sets")
-def pipeline():
-    params_types = config_dct.keys()
-    return render_template("params_sets.html", params_types=params_types)
+    return render_template("clusters.html", clusters=clusters)
 
 
 @pipeline_bp.route("/diagram")
 @register_breadcrumb(pipeline_bp, ".diagram", "Diagram")
-def pipeline_diagram():
+def diagram():
     """Endpoint for displaying the DAG of the pipeline."""
     diagram = dj.Diagram(models)
     if "params" not in request.args:
@@ -233,12 +210,12 @@ def pipeline_diagram():
             n for n in diagram.nodes_to_show if not n.endswith("_params`")
         }
     svg = diagram.make_dot().create_svg().decode("utf-8")
-    return render_template("pipeline_diagram.html", svg=Markup(svg))
+    return render_template("diagram.html", svg=Markup(svg))
 
 
-@pipeline_bp.route("/acquisition_list", methods=["GET", "POST"])
-@register_breadcrumb(pipeline_bp, ".acquisition_list", "Acquisitions")
-def acquisition_list():
+@pipeline_bp.route("/acquisition", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".acquisitions", "Acquisitions")
+def acquisitions():
     """Endpoint for viewing and adding information on image collections."""
     form = forms.AcquisitionForm()
     if request.method == "POST":
@@ -286,21 +263,23 @@ def acquisition_list():
         acq_info.update(acqs.get(name, {}))
         acq_info.update(acqs_md.get(name, {}))
 
-    return render_template(
-        "acquisition_list.html", acquisition_infos=acq_infos, form=form
-    )
+    return render_template("acquisitions.html", acquisition_infos=acq_infos, form=form)
 
 
-@pipeline_bp.route(
-    "/acquisition_get/<string:acquisition_name>", methods=["GET", "POST"]
-)
+def acq_bc(*args, **kwargs):
+    name = request.view_args["acquisition_name"]
+    url = url_for("pipeline.acquisition", acquisition_name=name)
+    return [{"text": name, "url": url}]
+
+
+@pipeline_bp.route("/acquisition/<string:acquisition_name>", methods=["GET", "POST"])
 @register_breadcrumb(
     pipeline_bp,
-    ".acquisition_list.acquisition_get",
+    ".acquisitions.acquisition",
     "",
     dynamic_list_constructor=acq_bc,
 )
-def acquisition_get(acquisition_name):
+def acquisition(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
     restrict = {"acquisition_name": acquisition_name}
 
@@ -333,12 +312,21 @@ def acquisition_get(acquisition_name):
     form = create_prefix_form()
 
     acq_info = (models.AcquisitionDoneFile & restrict).fetch1()
+
+    acq_md = models.AcquisitionRoundMetadata & restrict & {"acquisition_round": 0}
+    if len(acq_md):
+        acq_md = acq_md.fetch1()
+        acq_info.update(acq_md)
+        layout = np.array(acq_md["acquisition_round_layout"])
+        acq_info["acquisition_round_layout_shape"] = layout.shape
+
     acq = (models.Acquisition & restrict).fetch(as_dict=True)
     if acq:
         acq_info["acquisition"] = acq[0]
         acq_info["prefixes"] = (
             models.Acquisition * models.AcquisitionRoundPrefix & restrict
         ).fetch(as_dict=True)
+        acq_info["num_rounds"] = len(models.Acquisition.AcquisitionRound & restrict)
         query = (
             models.Acquisition
             * models.Acquisition.AcquisitionRound
@@ -346,22 +334,40 @@ def acquisition_get(acquisition_name):
         )
         acq_info["channels"] = (query & restrict).fetch(as_dict=True)
 
-    processings = ((models.Processing * models.Specification) & restrict).fetch(
-        as_dict=True
+    processings = models.Processing * models.Specification & restrict
+    processings = processings.fetch(
+        "acquisition_name",
+        "specification_params_name",
+        order_by="specification_params_name",
+        as_dict=True,
     )
     return render_template(
-        "acquisition_get.html",
+        "acquisition.html",
         form=form,
         acquisition_info=acq_info,
         processings=processings,
     )
 
 
-@pipeline_bp.route("/params/<string:params_type>", methods=["GET", "POST"])
+@pipeline_bp.route("/paramsets", methods=["GET"])
+@register_breadcrumb(pipeline_bp, ".paramsets", "Parameter Sets")
+def paramsets():
+    params_types = config_dct.keys()
+    return render_template("paramsets.html", params_types=params_types)
+
+
+def pgroup_bc():
+    params_type = request.view_args["params_type"]
+    params_text = stringcase.titlecase(params_type)
+    url = url_for("pipeline.paramsets_group", params_type=params_type)
+    return [{"text": params_text, "url": url}]
+
+
+@pipeline_bp.route("/paramsets/<string:params_type>", methods=["GET", "POST"])
 @register_breadcrumb(
-    pipeline_bp, ".params_sets.params", "", dynamic_list_constructor=plist_bc
+    pipeline_bp, ".paramsets.group", "", dynamic_list_constructor=pgroup_bc
 )
-def params_list(params_type):
+def paramsets_group(params_type):
     config = config_dct[params_type]
     form = config["form"]()
     model = config["params_model"]
@@ -394,34 +400,36 @@ def params_list(params_type):
                     category="success",
                 )
 
-    pnames = list(model.heading.attributes.keys())
-    plist = model.fetch(as_dict=True, order_by=params_name)
+    groups = model.fetch(params_name, order_by=params_name).tolist()
     return render_template(
-        "params_list.html",
+        "paramsets_group.html",
         params_type=params_type,
-        header=pnames,
-        params_list=plist,
+        groups=groups,
         form=form,
     )
 
 
-@pipeline_bp.route("/params/<string:params_type>/<string:name>", methods=["GET"])
+def paramset_bc():
+    return [{"text": request.view_args["name"]}]
+
+
+@pipeline_bp.route("/paramsets/<string:params_type>/<string:name>", methods=["GET"])
 @register_breadcrumb(
-    pipeline_bp, ".params_sets.params_get", "", dynamic_list_constructor=pget_bc
+    pipeline_bp, ".paramsets.group.paramset", "", dynamic_list_constructor=paramset_bc
 )
-def params_get(params_type, name):
+def paramset(params_type, name):
     model = config_dct[params_type]["params_model"]
     name = urllib.parse.unquote_plus(name)
     params_name = f"{params_type}_params_name"
     params = (model & {params_name: name}).fetch1()
     return render_template(
-        "params_get.html", params_type=params_type, name=name, params=params
+        "paramset.html", params_type=params_type, name=name, params=params
     )
 
 
-@pipeline_bp.route("/specification_list", methods=["GET", "POST"])
-@register_breadcrumb(pipeline_bp, ".specification_list", "Specifications")
-def specification_list():
+@pipeline_bp.route("/specification", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".specifications", "Specifications")
+def specifications():
     form = forms.SpecificationForm
     has_params = False
 
@@ -485,23 +493,18 @@ def specification_list():
                     category="success",
                 )
 
-    header = list(models.Specification.heading.attributes.keys())
-    spec_list = models.Specification.fetch(as_dict=True)
-    return render_template(
-        "specification_list.html", form=form, header=header, spec_list=spec_list
-    )
+    spec_list = models.Specification.fetch("specification_params_name").tolist()
+    return render_template("specifications.html", form=form, spec_list=spec_list)
 
 
-@pipeline_bp.route(
-    "/specification_get/<string:specification_params_name>", methods=["GET"]
-)
+@pipeline_bp.route("/specification/<string:specification_params_name>", methods=["GET"])
 @register_breadcrumb(
     pipeline_bp,
-    ".specification_list.specification_get",
+    ".specifications.specification",
     "",
     dynamic_list_constructor=spec_bc,
 )
-def specification_get(specification_params_name):
+def specification(specification_params_name):
     spec = (
         models.Specification & {"specification_params_name": specification_params_name}
     ).fetch1()
@@ -515,63 +518,32 @@ def specification_get(specification_params_name):
         else:
             params[name] = {}
     return render_template(
-        "specification_get.html",
+        "specification.html",
         specification_params_name=specification_params_name,
         params=params,
     )
 
 
-@pipeline_bp.route("/processing_list", methods=["GET", "POST"])
-@register_breadcrumb(pipeline_bp, ".processing_list", "Processings")
-def processing_list():
-    acq_choices = [k["acquisition_name"] for k in models.Acquisition.fetch("KEY")]
-    spec_choices = [
-        k["specification_params_name"] for k in models.Specification.fetch("KEY")
-    ]
-
-    if acq_choices and spec_choices:
-        form = forms.ProcessingForm()
-        form.acquisition_name.choices = acq_choices
-        form.specification_params_name.choices = spec_choices
-    else:
-        form = None
-
-    if request.method == "POST":
-        if not form.validate_on_submit():
-            logger.error("Error creating processing %s", str(form.errors))
-            error_dct = {
-                form[name].label.text: " ".join(msgs)
-                for name, msgs in form.errors.items()
-            }
-            errors = ["Error! Processing not created."]
-            errors.extend([f"{k}: {v}" for k, v in error_dct.items()])
-            flash("<br/>".join(errors), category="danger")
-        else:
-            row = {k: v for k, v in form.data.items() if k != "csrf_token"}
-            try:
-                models.Processing.insert1(row)
-            except dj.errors.DuplicateError:
-                msg = "Error! Processing not created -- it was a duplicate"
-                logger.error(msg)
-                flash(msg, category="danger")
-            else:
-                flash(
-                    f'Created new processing "{form.acquisition_name.data}" - "{form.specification_params_name.data}',
-                    category="success",
-                )
-
-    proc_list = models.Processing.fetch(as_dict=True, order_by="acquisition_name")
-    return render_template("processing_list.html", form=form, proc_list=proc_list)
+def proc_bc():
+    aname = request.view_args["acquisition_name"]
+    sname = request.view_args["specification_params_name"]
+    url = url_for(
+        "pipeline.processing", acquisition_name=aname, specification_params_name=sname
+    )
+    return [{"text": sname, "url": url}]
 
 
 @pipeline_bp.route(
-    "/processing_get/<string:acquisition_name>/<string:specification_params_name>",
+    "/acquisition/<string:acquisition_name>/<string:specification_params_name>",
     methods=["GET"],
 )
 @register_breadcrumb(
-    pipeline_bp, ".processing_list.processing_get", "", dynamic_list_constructor=proc_bc
+    pipeline_bp,
+    ".acquisitions.acquisition.processing",
+    "",
+    dynamic_list_constructor=proc_bc,
 )
-def processing_get(acquisition_name, specification_params_name):
+def processing(acquisition_name, specification_params_name):
     restrict = {
         "acquisition_name": acquisition_name,
         "specification_params_name": specification_params_name,
@@ -604,7 +576,7 @@ def processing_get(acquisition_name, specification_params_name):
 
     has_seg_viz = len(models.SegmentViz & key)
     return render_template(
-        "processing_get.html",
+        "processing.html",
         key=key,
         encoded_key=encode(key),
         stitch_tiffs=stitch_tiffs,

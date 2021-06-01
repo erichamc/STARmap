@@ -4,9 +4,9 @@
 
 {% block content %}
 
-<table class="table table-bordered table-responsive">
+<table class="table table-bordered table-responsive w-auto">
     {% for params_name, params_value in params.items() %}
-    <thead class="thead-light">
+    <thead class="table-light">
         <tr>
             <th colspan="2" class="text-xs-center">
                 {{ params_name|param_name }}

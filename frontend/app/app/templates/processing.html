@@ -10,7 +10,7 @@
     <dt>Acquisition</dt>
     <dd>
         <td>
-            <a href="{{ url_for('pipeline.acquisition_get', acquisition_name=key.acquisition_name) }}">
+            <a href="{{ url_for('pipeline.acquisition', acquisition_name=key.acquisition_name) }}">
                 {{ key.acquisition_name }}
             </a>
         </td>
@@ -19,15 +19,15 @@
     <dd>
         <td>
             <a
-                href="{{ url_for('pipeline.specification_get', specification_params_name=key.specification_params_name) }}">
+                href="{{ url_for('pipeline.specification', specification_params_name=key.specification_params_name) }}">
                 {{ key.specification_params_name }}
             </a>
         </td>
     </dd>
 </dl>
 
-<table class="table table-bordered table-responsive">
-    <thead class="thead-light">
+<table class="table table-bordered table-responsive w-auto">
+    <thead class="table-light">
         <tr>
             <th>Stage</th>
             <th>Details</th>

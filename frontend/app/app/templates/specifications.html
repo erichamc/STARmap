@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+
+{% block title %}Pipeline Specifications{% endblock %}
+
+{% block content %}
+
+{{ dialog_form(form, 'createSpecification', 'Create Specification') }}
+
+{% if spec_list %}
+
+{% for spec in spec_list %}
+<div class="mt-4">
+    <a href="{{ url_for('pipeline.specification', specification_params_name=spec) }}">
+    {{ spec }}
+    </a>
+</div>
+{% endfor %}
+
+{% else %}
+
+{% if form %}
+No Specifications created yet.
+{% else %}
+No Parameter Sets or Specifications created yet.
+{% endif %}
+
+{% endif %}
+{% endblock %}
