@@ -18,7 +18,7 @@ Breadcrumbs(app=app)
 Moment(app)
 
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
-app.config["MOMENT_DEFAULT_FORMAT"] = "YYYY-MM-DD HH:mm:ss"
+app.config["MOMENT_DEFAULT_FORMAT"] = "YYYY-MM-DD HH:mm"
 
 allowed_github_users = [
     "chrisroat",
@@ -100,6 +100,11 @@ def titlecase_filter(val):
 @app.template_filter("titlecasens")
 def titlecasens_filter(val):
     return stringcase.titlecase(val).replace(" ", "")
+
+
+@app.template_filter("cross")
+def cross_filter(val):
+    return " x ".join(str(v) for v in val)
 
 
 if __name__ == "__main__":

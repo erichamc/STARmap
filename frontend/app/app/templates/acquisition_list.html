@@ -12,11 +12,12 @@
     <thead class="thead-light">
         <tr>
             <th>Acquisition</th>
-            <th>Done File</th>
-            <th>Done File DB Initialization Time</th>
-            <th>Path</th>
+            <th>DB Insert</th>
             <th>Num Rounds</th>
-            <th>Acquisition DB Initialization Time</th>
+            <th>FOV Layout</th>
+            <th>FOV Shape</th>
+            <th>Voxel Size (nm^3)</th>
+            <th>Metadata Processed</th>
         </tr>
     </thead>
     <tbody>
@@ -27,10 +28,11 @@
                     {{ a.acquisition_name }}
                 </a>
             </td>
-            <td class="text-break">{{ a.acquisition_done_file }}</td>
             <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
-            <td class="text-break">{{ a.acquisition_path }}</td>
             <td>{{ a.num_rounds }}</td>
+            <td>{{ a.acquisition_round_layout_shape|cross }}</td>
+            <td>{{ a.acquisition_round_shape|cross }}</td>
+            <td>{{ a.acquisition_round_resolution|cross }}</td>
             <td>
                 {% if a.acquisition_ts %}
                 {{ moment(a.acquisition_ts).format() }}

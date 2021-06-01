@@ -269,13 +269,22 @@ def acquisition_list():
         models.Acquisition.AcquisitionRound, num_rounds="count(1)"
     )
     acqs = query.fetch(as_dict=True)
-    acqs = {acq["acquisition_name"]: acq for acq in acqs}
+    acqs = {a["acquisition_name"]: a for a in acqs}
+
+    query = models.AcquisitionRoundMetadata & {"acquisition_round": 0}
+    acqs_md = query.fetch(as_dict=True)
+    for a in acqs_md:
+        layout = np.array(a["acquisition_round_layout"])
+        a["acquisition_round_layout_shape"] = layout.shape
+    acqs_md = {a["acquisition_name"]: a for a in acqs_md}
 
     acq_infos = models.AcquisitionDoneFile.fetch(
         as_dict=True, order_by="acquisition_name"
     )
     for acq_info in acq_infos:
-        acq_info.update(acqs.get(acq_info["acquisition_name"], {}))
+        name = acq_info["acquisition_name"]
+        acq_info.update(acqs.get(name, {}))
+        acq_info.update(acqs_md.get(name, {}))
 
     return render_template(
         "acquisition_list.html", acquisition_infos=acq_infos, form=form
