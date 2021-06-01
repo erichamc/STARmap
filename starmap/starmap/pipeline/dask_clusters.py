@@ -28,9 +28,9 @@ def setup_for_cloud(models):
     # unused clusters removed.
     cluster = np.array(
         [
-            ("cpu-1-6", 1, 1, 8, 0, None, 0, 200),
-            ("cpu-1-24", 1, 1, 24, 0, None, 0, 100),
-            ("gpu-20", 1, 3, 20, 1, None, 0, 100),
+            ("cpu-1-6", 1, 1, 7, 0, None, 0, 200),
+            ("cpu-1-24", 1, 1, 21, 0, None, 0, 100),
+            ("gpu-20", 1, 3, 21, 1, None, 0, 100),
             ("gpu-40", 1, 7, 45, 1, None, 0, 100),
             ("local", 0, 0, 0, 0, None, 0, 0),
             ("mxnet-40", 1, 7, 45, 1, None, 0, 200),
