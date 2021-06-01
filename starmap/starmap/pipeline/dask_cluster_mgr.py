@@ -129,7 +129,9 @@ class ClusterManager:
         return (self._query_id() + self._query_state()).fetch(as_dict=True)
 
     def get_client(self, name, wait_time_sec=None, sleep_time_sec=10):
+        logger.info("Retrieving cluster %s", name)
         cluster = self.get_cluster(name, wait_time_sec, sleep_time_sec)
+        logger.info("Retrieving client from cluster %s", name)
         return cluster.get_client()
 
     def get_cluster(self, name, wait_time_sec=None, sleep_time_sec=10):
