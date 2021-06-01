@@ -150,7 +150,10 @@ class ClusterManager:
             first = False
             try:
                 return connect()
-            except (dask_gateway.GatewayClusterError, dj.DataJointError):
+            except (dask_gateway.GatewayClusterError, dj.DataJointError) as exc:
+                logger.error(
+                    "Retrying after connecting to dask cluster gave error: %s", exc
+                )
                 time.sleep(sleep_time_sec)
         else:  # while loop terminates after wait_time_sec
             raise ClusterError(f"Timeout waiting for cluster {name}")

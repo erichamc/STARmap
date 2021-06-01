@@ -45,12 +45,12 @@ def populate(
                 logger.info("Setting dask client for %s", cluster_name)
                 client = mgr.get_client(cluster_name, wait_time_sec=120)
 
-        stitch_algorithm = table_join[table_name]
+        logger.info("populating %s", table_name)
 
+        stitch_algorithm = table_join[table_name]
         table = getattr(models, table_name)
         needs_gpu = table.heading.table_status.get("comment") == "gpu"
 
-        logger.info("populating %s", table_name)
         try:
             restrictions = []
             if stitch_algorithm:
