@@ -451,7 +451,9 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
     # 1 QA Fov per round per channel
     assert len(models.RawDataQaRound.Fov()) == num_rounds * num_channels
 
+    assert len(models.Stitch()) == 1
     assert len(models.StitchRound()) == num_rounds
+    assert len(models.StitchDone()) == 1
 
     assert len(models.StitchConvertRound()) == num_rounds
     for rnd in range(num_rounds):
@@ -513,6 +515,10 @@ def check_combinatorial(
     detected_genes,
 ):
     assert len(models.RegisterComb()) == 1
+
+    referenced_comb_rounds = num_comb_rounds if num_comb_rounds > 1 else 0
+    assert len(models.RegisterComb.Round()) == referenced_comb_rounds
+
     shifts = (models.RegisterComb & proc).fetch1("register_comb")
     if num_comb_rounds in {0, 1}:
         assert shifts is None

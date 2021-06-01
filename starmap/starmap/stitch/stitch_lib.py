@@ -18,7 +18,6 @@ def stitch_round(
     processed_path,
     algorithm,
     chunks,
-    min_chunk_um=20,
     **kwargs
 ):
     if not (isinstance(chunks, tuple) and len(chunks) == 3):
@@ -43,7 +42,6 @@ def stitch_round(
             coords,
             processed_path,
             chunks,
-            min_chunk_um,
             **kwargs
         )
     if algorithm == "terastitch":
@@ -51,15 +49,7 @@ def stitch_round(
         if isinstance(stitch_channel, dict):
             kwargs["stitch_channel"] = stitch_channel[str(rnd)]
         return terastitch.terastitch_round(
-            tiff_path,
-            resolution,
-            dtype,
-            rnd,
-            coords,
-            processed_path,
-            chunks,
-            min_chunk_um,
-            **kwargs
+            tiff_path, resolution, dtype, rnd, coords, processed_path, chunks, **kwargs
         )
     raise ValueError("Unknown stitch algorithm: %s" % algorithm)
 
@@ -75,7 +65,6 @@ def stitch_adjacent_round(
     coords,
     processed_path,
     chunks,
-    min_chunk_um,
     layout=None,
     trim=None,
     overwrite=False,
@@ -97,7 +86,6 @@ def stitch_adjacent_round(
         rnd,
         coords,
         chunks,
-        min_chunk_um,
         layout,
         trim,
     )

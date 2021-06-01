@@ -9,7 +9,7 @@ import h5py
 import numpy as np
 import xarray as xr
 
-from starmap import io, io_lib, utils
+from starmap import io, io_lib
 
 from . import barcode, terastitcher_xml
 
@@ -89,7 +89,6 @@ def read_round_adjacent_tiff(
     rnd,
     coords,
     chunks,
-    min_chunk_um,
     layout,
     trim=None,
 ):
@@ -108,7 +107,7 @@ def read_round_adjacent_tiff(
 
     data = read_round_by_fov(layout, read_one)
     data = data.chunk((1, 1) + chunks)
-    return utils.trim_small_chunks(data, resolution, min_chunk_um)
+    return data
 
 
 def read_round_by_fov(layout, read_fn):

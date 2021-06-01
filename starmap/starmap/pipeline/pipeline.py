@@ -577,6 +577,56 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
+        class StitchDone(dj.Computed):
+            definition = """
+            -> Stitch
+            ---
+            stitch_final_shape: blob
+            """
+
+            class Round(dj.Part):
+                definition = """
+                -> StitchDone
+                -> StitchRound
+                """
+
+            def make(self, key):
+                num_acq = len(Pipeline.Acquisition.AcquisitionRound() & key)
+                query = Pipeline.StitchRound() & key
+                stitch_rnds = query.fetch(
+                    "acquisition_round", order_by="acquisition_round"
+                )
+                stitch_rnds = list(stitch_rnds)
+                if num_acq != len(stitch_rnds):
+                    logger.info(
+                        "Stitch still in process for %s - #acquired: %d, stitched: %s",
+                        key,
+                        num_acq,
+                        stitch_rnds,
+                    )
+                    return
+
+                paths = (Pipeline.StitchRound & key).fetch("stitch_round_path")
+
+                shapes_trim = []
+                for path in paths:
+                    arr = storage.read_array(path)
+                    shape_trim = utils.trim_small_chunks(
+                        arr.chunks[2:], arr.attrs["resolution"], min_chunk_um=20
+                    )
+                    shapes_trim.append(shape_trim)
+
+                stitch_final_shape = np.min(shapes_trim, axis=0)
+
+                orig_key = key.copy()
+                key["stitch_final_shape"] = stitch_final_shape
+                self.insert1(key)
+
+                self.Round.insert(
+                    [{**orig_key, "acquisition_round": rnd} for rnd in stitch_rnds]
+                )
+
+        @schema
         class StitchConvert(dj.Computed):
             definition = """
             -> Stitch
@@ -704,7 +754,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class RegisterStain(ParamsMixin, dj.Computed):
             definition = """
-            -> Stitch
+            -> StitchDone
             -> RegisterStainParams
             """
 
@@ -742,7 +792,11 @@ def get_schema_and_models(prefix=None):
                     )
                     return
 
+                shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
+                final_sel = {dim: slice(s) for dim, s in zip(["z", "y", "x"], shape)}
+
                 def sel(d):
+                    d = d.sel(final_sel)
                     d = pipeline_utils.sel_coord(d, "encoding", stain_base)
                     return d.squeeze(["round", "channel"])
 
@@ -789,7 +843,7 @@ def get_schema_and_models(prefix=None):
         class RegisterComb(ParamsMixin, dj.Computed, PathTableMixin):
             definition = """
             # gpu
-            -> Stitch
+            -> StitchDone
             -> RegisterCombParams
             ---
             register_comb_begin_ts: timestamp
@@ -797,41 +851,58 @@ def get_schema_and_models(prefix=None):
             register_comb_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            class Round(dj.Part):
+                definition = """
+                -> RegisterComb
+                -> StitchRound
+                """
+
             def make(self, key):
+                orig_key = key.copy()
                 key["register_comb_begin_ts"] = datetime.utcnow()
 
                 query = Pipeline.Acquisition.AcquisitionRound
                 comb = {"acquisition_round_kind": "combinatorial"}
                 num_comb_rounds = len(query & key & comb)
 
-                if num_comb_rounds > 1:
-                    query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
-                    comb = {"acquisition_round_kind": "combinatorial"}
-                    paths = (query & key & comb).fetch(
-                        "stitch_round_path", order_by="acquisition_round"
+                if num_comb_rounds <= 1:
+                    self.insert1(key)
+                    return
+
+                query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
+                comb_rnds, paths = (query & key & comb).fetch(
+                    "acquisition_round",
+                    "stitch_round_path",
+                    order_by="acquisition_round",
+                )
+                if len(paths) != num_comb_rounds:
+                    logger.info(
+                        "Cannot do combinatorial registration until combinatorial rounds are stitched"
                     )
-                    if len(paths) != num_comb_rounds:
-                        logger.info(
-                            "Cannot do combinatorial registration until combinatorial rounds are stitched"
-                        )
-                        return
+                    return
 
-                    params = (Pipeline.RegisterCombParams & key).fetch1()
-                    channel_base = params["register_comb_channel_base"]
-                    upsample_factor = params["register_comb_upsample_factor"]
+                params = (Pipeline.RegisterCombParams & key).fetch1()
+                channel_base = params["register_comb_channel_base"]
+                upsample_factor = params["register_comb_upsample_factor"]
 
-                    data = storage.read_rounds(paths)
-                    data = pipeline_utils.sel_coord(data, "encoding", "combinatorial")
+                shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
+                selection = {dim: slice(s) for dim, s in zip(["z", "y", "x"], shape)}
 
-                    from starmap import registration
+                data = storage.read_rounds(paths, selection)
+                data = pipeline_utils.sel_coord(data, "encoding", "combinatorial")
 
-                    shifts = registration.calculate_dot_shifts(
-                        data, chn_base=channel_base, upsample_factor=upsample_factor
-                    )
-                    (shifts,) = utils.compute(shifts)
-                    key["register_comb"] = shifts.to_dict()
+                from starmap import registration
+
+                shifts = registration.calculate_dot_shifts(
+                    data, chn_base=channel_base, upsample_factor=upsample_factor
+                )
+                (shifts,) = utils.compute(shifts)
+                key["register_comb"] = shifts.to_dict()
 
                 self.insert1(key)
+                self.Round.insert(
+                    [{**orig_key, "acquisition_round": rnd} for rnd in comb_rnds]
+                )
 
         @schema
         class RegisterFullParams(dj.Manual):
@@ -931,7 +1002,6 @@ def get_schema_and_models(prefix=None):
 
                 # z,y,x shifts (ignore error and diffphase values)
                 shifts = shifts.sel(shift=[0, 1, 2])
-                data_stitch, shifts = registration.align(data_stitch, shifts)
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth, order)
                 data_reg = data_reg.expand_dims("round")
 

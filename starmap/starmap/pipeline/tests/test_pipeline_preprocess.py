@@ -1,13 +1,13 @@
 """Tests for pipeline_test.py"""
-import dask
 import numpy as np
 import pytest
 
-from starmap import io, io_lib, storage
+from starmap import io, io_lib, pipeline, storage
 
 
-@pytest.mark.slow
-def test_qa(models, testdata_big):
+@pytest.mark.slow(reason="13 seconds")
+def test_qa(schema_models, testdata_big):
+    schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = testdata_big / "models_test" / acq_name / (prefix + ".done")
@@ -24,13 +24,8 @@ def test_qa(models, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
-    models.AcquisitionMetadata().populate()
-    models.AcquisitionRoundMetadata().populate()
 
-    # Run two stages of the pipeline.
-    models.TiffStack.populate()
-    models.TiffStackRound.populate()
-    models.RawDataQaRound.populate()
+    pipeline.populate(schema, models, "local")
 
     chn, num, img = models.RawDataQaRound.Fov().fetch(
         "raw_data_qa_round_channel", "raw_data_qa_round_num", "raw_data_qa_round_image"
@@ -41,8 +36,10 @@ def test_qa(models, testdata_big):
     assert img[1].shape == (512, 512)
 
 
-@pytest.mark.slow
-def test_pipeline_stitch_nodeconv(models, testdata_big):
+@pytest.mark.gpu
+@pytest.mark.slow(reason="2 minutes")
+def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
+    schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = testdata_big / "models_test" / acq_name / (prefix + ".done")
@@ -80,22 +77,15 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
-    models.AcquisitionMetadata().populate()
-    models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
-    models.TiffStack().populate()
-    models.TiffStackRound().populate()
-
-    models.Preprocess().populate()
-    with dask.config.set(scheduler="synchronous"):
-        models.PreprocessRound().populate()
-
-    models.Stitch().populate()
-    models.StitchRound().populate()
+    # The topological sort order that `pipeline.populate` is not guaranteed to
+    # fully complete an acquisition in less than 3 passes.
+    for _ in range(3):
+        pipeline.populate(schema, models, "local")
 
     stitch_solutions_path = (models.StitchRound & params).fetch1(
         "stitch_round_solutions_path"
@@ -118,24 +108,16 @@ def test_pipeline_stitch_nodeconv(models, testdata_big):
     stitch_path = (models.StitchRound & params).fetch1("stitch_round_path")
     stitch_arr = storage.read_array(stitch_path)
     assert stitch_arr.shape == (1, 2, 55, 3992, 3985)
-
-    models.StitchConvert().populate()
-
-    models.StitchConvertRound().populate()
     assert len(models.StitchConvertRound & params) == 1
-
-    models.StitchViz().populate()
-
-    models.StitchVizRound().populate()
     assert len(models.StitchVizRound & params) == 1
-
-    models.StitchVizDone().populate()
     assert len(models.StitchVizDone & params) == 1
 
 
-@pytest.mark.slow
 @pytest.mark.gpu
-def test_pipeline_deconvolve(models, testdata, testdata_big):
+@pytest.mark.slow(reason="40 seconds")
+def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
+    schema, models = schema_models
+
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = str(testdata_big / "models_test" / acq_name / (prefix + ".done"))
@@ -173,18 +155,12 @@ def test_pipeline_deconvolve(models, testdata, testdata_big):
             acquisition_round_prefix=prefix,
         )
     )
-    models.AcquisitionMetadata().populate()
-    models.AcquisitionRoundMetadata().populate()
 
     models.Processing.insert1(
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
-    models.TiffStack().populate()
-    models.TiffStackRound().populate()
-    models.Preprocess().populate()
-    with dask.config.set(scheduler="synchronous"):
-        models.PreprocessRound().populate()
+    pipeline.populate(schema, models, "local")
 
     tiff_path = models.TiffStackRound().fetch1("tiff_stack_round_path")
     deconv_path = models.PreprocessRound().fetch1("preprocess_round_path")

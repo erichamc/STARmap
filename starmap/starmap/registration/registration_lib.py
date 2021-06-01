@@ -160,30 +160,6 @@ def apply_shifts(data, shifts, depth, order):
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
-def align(data, shifts):
-    """Align shifts {dim}_chunk dimensions with data {dim} chunk counts."""
-    # Assert dimensions are in a certain order to use integer indexing.
-    # TODO: Do this without requiring the dimensions in this order.
-    assert shifts.dims == ("channel", "z_chunk", "y_chunk", "x_chunk", "shift")
-    assert data.dims == ("channel", "z", "y", "x")
-
-    shifts_size = shifts.shape[1:4]
-    if data.chunks is None:
-        data_chunks = [(s,) for s in data.shape[1:]]
-    else:
-        data_chunks = data.chunks[1:]
-
-    shifts_nchunks = [s for s in shifts_size]
-    data_nchunks = [len(c) for c in data_chunks]
-    nchunks = np.minimum(shifts_nchunks, data_nchunks)
-    ncoords = [np.sum(chunks[:num]) for chunks, num in zip(data_chunks, nchunks)]
-
-    shifts_aligned = shifts[:, : nchunks[0], : nchunks[1], : nchunks[2]]
-    data_aligned = data[:, : ncoords[0], : ncoords[1], : ncoords[2]]
-
-    return data_aligned, shifts_aligned
-
-
 def apply_shift_chunk(data, shift, order):
     """Apply czyx shift to czyx data, for use within blockwise context."""
     assert data.ndim == 4

@@ -11,7 +11,7 @@ import dask
 import dask.array as da
 import numpy as np
 
-from starmap import command, io, io_lib, storage, utils
+from starmap import command, io, io_lib, storage
 from starmap.storage import raw_data, terastitcher_xml
 
 logger = logging.getLogger(__name__)
@@ -33,7 +33,6 @@ def terastitch_round(
     coords,
     processed_path,
     chunks,
-    min_chunk_um,
     solutions_path,
     stitch_channel,
     stitch_params,
@@ -64,8 +63,6 @@ def terastitch_round(
         Directory to store processed image.
     chunks : tuple of size 3
         Output chunking.  Also the shape of intermediate TIFF files created by terastitcher.
-    min_chunk_um: float
-        Minimal chunk size, to remove small edge chunks after chunking.
     solutions_path: str
         Directory to store XML files from the terastitcher stages.
     stitch_channel : int
@@ -115,7 +112,6 @@ def terastitch_round(
         processed_path,
         solutions_path,
         chunks,
-        min_chunk_um,
         stitch_channel,
         stitch_params,
         threshold,
@@ -142,7 +138,6 @@ class Stitcher:
         processed_path,
         solutions_path,
         chunks,
-        min_chunk_um,
         stitch_channel,
         stitch_params,
         threshold,
@@ -160,7 +155,6 @@ class Stitcher:
         self.processed_path = processed_path
         self.solutions_path = solutions_path
         self.chunks = chunks
-        self.min_chunk_um = min_chunk_um
         self.stitch_channel = stitch_channel
         self.stitch_params = stitch_params
         self.threshold = threshold
@@ -245,7 +239,6 @@ class Stitcher:
         # Convert TIFF stacks to xarray in final destination.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
         arr = arr[np.newaxis]  # Add round dimension
-        arr = utils.trim_small_chunks(arr, self.resolution, self.min_chunk_um)
         arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.resolution)
         arr.attrs["processing"] = [
             {

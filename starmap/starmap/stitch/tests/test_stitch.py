@@ -35,7 +35,6 @@ def test_adjacent(tmp_path):
         str(tmp_path),
         algorithm="adjacent",
         chunks=(-1, 40, 40),
-        min_chunk_um=0,
         layout=LAYOUT,
     )
     dask.compute(task)
@@ -45,33 +44,6 @@ def test_adjacent(tmp_path):
     expected = tifffile.imread(TESTDATA / "output" / "adjacent.tif")
     np.testing.assert_array_equal(actual.data, expected)
     assert actual.chunks == ((1,), (1, 1), (5,), (40, 40, 16), (40, 40, 16))
-
-
-@pytest.mark.smoke
-def test_adjacent_min_chunk(tmp_path):
-    """Test "stitch" of a abutting adjacent fovs."""
-    task = stitch.stitch_round(
-        str(TESTDATA / "input"),
-        RESOLUTION,
-        SHAPE,
-        NUM_CHANNELS,
-        DTYPE,
-        FOV_LEN,
-        1,
-        STAINS,
-        str(tmp_path),
-        algorithm="adjacent",
-        chunks=(-1, 40, 40),
-        min_chunk_um=5,
-        layout=LAYOUT,
-    )
-    dask.compute(task)
-
-    actual = storage.read_array(str(tmp_path))
-    check_metadata(actual)
-    expected = tifffile.imread(TESTDATA / "output" / "adjacent.tif")
-    np.testing.assert_array_equal(actual.data, expected[..., :80, :80])
-    assert actual.chunks == ((1,), (1, 1), (5,), (40, 40), (40, 40))
 
 
 @pytest.mark.smoke
@@ -89,10 +61,9 @@ def test_adjacent_trim(tmp_path):
         str(tmp_path),
         algorithm="adjacent",
         chunks=(-1, 13, 30),
-        min_chunk_um=0,
         layout=LAYOUT,
         trim=((1, 3), 10, (10, -10)),
-    )  # shape=(2, 10, 28)
+    )
     dask.compute(task)
 
     actual = storage.read_array(str(tmp_path))
@@ -102,36 +73,14 @@ def test_adjacent_trim(tmp_path):
     assert actual.chunks == ((1,), (1, 1), (2,), (13, 7), (30, 26))
 
 
-TERASTITCH_TEST_CASES = [
-    (False, 0, False, False, (1, 2, 55, 3973, 3964)),
-    (False, 0, True, False, (1, 2, 55, 3973, 3964)),
-    (False, 0, True, True, (1, 2, 55, 3584, 3584)),
-    (True, 0, True, False, (1, 2, 55, 3973, 3964)),
-]
-
-
 @pytest.mark.gpu
 @pytest.mark.slow
-@pytest.mark.parametrize(
-    "force_remote,stitch_chn,use_gpu,use_min_chunk,expected_shape",
-    TERASTITCH_TEST_CASES,
-)
-def test_terastitch(
-    tmp_path,
-    testdata_big,
-    force_remote,
-    stitch_chn,
-    use_gpu,
-    use_min_chunk,
-    expected_shape,
-):
+@pytest.mark.parametrize("force_remote", [True, False])
+def test_terastitch(tmp_path, testdata_big, force_remote):
     """Test terastitcher processing."""
     processed_path = str(tmp_path / "processed")
     solutions_path = str(tmp_path / "solutions")
     shape = (55, 2048, 2048)
-
-    # If use_min_chunk, set min chunk high enough to skip last xy chunks
-    min_chunk_um = 120 if use_min_chunk else 0
 
     result = stitch.stitch_round(
         str(testdata_big / "stitch_lib_test"),
@@ -146,13 +95,12 @@ def test_terastitch(
         solutions_path=solutions_path,
         algorithm="terastitch",
         chunks=(128, 512, 512),
-        min_chunk_um=min_chunk_um,
-        stitch_channel=stitch_chn,
+        stitch_channel=0,
         stitch_params=(1, 50, 50),
         debug=DEBUG,
         force_remote=force_remote,
         worker_tmp=str(tmp_path),
-        use_gpu=use_gpu,
+        use_gpu=True,
     )
     dask.compute(result)
 
@@ -172,24 +120,15 @@ def test_terastitch(
     assert set(xml_files) == expected_xml_files
 
     actual = storage.read_array(processed_path)
-    assert actual.shape == expected_shape
+    assert actual.shape == (1, 2, 55, 3973, 3964)
     check_metadata(actual)
-    if use_min_chunk:
-        assert actual.chunks == (
-            (1,),
-            (1, 1),
-            (55,),
-            (512, 512, 512, 512, 512, 512, 512),
-            (512, 512, 512, 512, 512, 512, 512),
-        )
-    else:
-        assert actual.chunks == (
-            (1,),
-            (1, 1),
-            (55,),
-            (512, 512, 512, 512, 512, 512, 512, 389),
-            (512, 512, 512, 512, 512, 512, 512, 380),
-        )
+    assert actual.chunks == (
+        (1,),
+        (1, 1),
+        (55,),
+        (512, 512, 512, 512, 512, 512, 512, 389),
+        (512, 512, 512, 512, 512, 512, 512, 380),
+    )
 
 
 def check_metadata(actual):

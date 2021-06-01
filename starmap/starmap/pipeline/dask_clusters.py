@@ -90,6 +90,7 @@ cluster_table_join = np.array(
         ("local", "RegisterVizDone", None),
         ("local", "SegmentViz", None),
         ("local", "Stitch", None),
+        ("local", "StitchDone", None),
         ("local", "StitchConvert", None),
         ("local", "StitchViz", None),
         ("local", "StitchVizRound", None),

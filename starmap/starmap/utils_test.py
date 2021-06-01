@@ -34,21 +34,20 @@ def test_max_z():
 
 @pytest.mark.smoke
 @pytest.mark.parametrize(
-    "in_shape,res,chunks,min_chunk,expected_shape",
+    "chunks,res,min_chunk,expected_shape",
     [
-        ((10, 10, 10), (1000, 1000, 1000), 5, 2, (10, 10, 10)),
-        ((5, 3, 1), (1000, 1000, 1000), 5, 1000, (5, 3, 1)),
-        ((11, 10, 10), (1000, 1000, 1000), 5, 2, (10, 10, 10)),
-        ((10, 11, 10), (1000, 1000, 1000), 5, 2, (10, 10, 10)),
-        ((10, 10, 11), (1000, 1000, 1000), 5, 2, (10, 10, 10)),
-        ((10, 10, 10), (100, 100, 100), 5, 0.2, (10, 10, 10)),
-        ((11, 11, 11), (100, 100, 100), 5, 0.2, (10, 10, 10)),
+        (((5, 5), (5, 5), (5, 5)), (1000, 1000, 1000), 2, (10, 10, 10)),
+        (((5,), (3,), (1,)), (1000, 1000, 1000), 1000, (5, 3, 1)),
+        (((5, 5, 1), (5, 5), (5, 5)), (1000, 1000, 1000), 2, (10, 10, 10)),
+        (((5, 5), (5, 5, 1), (5, 5)), (1000, 1000, 1000), 2, (10, 10, 10)),
+        (((5, 5), (5, 5), (5, 5, 1)), (1000, 1000, 1000), 2, (10, 10, 10)),
+        (((5, 5), (5, 5), (5, 5)), (100, 100, 100), 0.2, (10, 10, 10)),
+        (((5, 5, 1), (5, 5, 1), (5, 5, 1)), (100, 100, 100), 0.2, (10, 10, 10)),
     ],
 )
-def test_trim_small_chunks(in_shape, res, chunks, min_chunk, expected_shape):
-    orig = da.zeros((1, 1) + in_shape, chunks=chunks)
-    result = utils.trim_small_chunks(orig, res, min_chunk)
-    assert result.shape[2:] == expected_shape
+def test_trim_small_chunks(chunks, res, min_chunk, expected_shape):
+    shape = utils.trim_small_chunks(chunks, res, min_chunk)
+    assert shape == expected_shape
 
 
 @pytest.mark.smoke

@@ -43,24 +43,24 @@ def df_filter(df, round_start, round_stop, channels, suffix=""):
     return df[df["round" + suffix].isin(rounds) & df["channel" + suffix].isin(channels)]
 
 
-def trim_small_chunks(data, resolution_zyx_nm, min_chunk_um):
+def trim_small_chunks(chunks, resolution_nm, min_chunk_um):
     """Trim small edge chunks from a dataset.
 
     Parameters
     ----------
-    data: 5-d dask.Array-like
-        Dimensions are (round, channel, z, y, x)
-    resolution_zyx_nm: sequence of length 3
+    chunks: tuple of tuples
+        Dask chunk sizes.  Length is number of dimensions.
+    resolution_nm: sequence with same length as `chunks`
         Voxel resolution
     min_chunk_um: float
         Minimum edge chunk size.  Edge chunks smaller than this are removed,
         unless they are the final chunk.
     Returns
     -------
-    data_trimmed: 5-d dask.Array-like
+    shape: tuple with same length as `chunks`
         Original data with edge chunks possibly removed.
     """
-    if not da.core._check_regular_chunks(data.chunks):
+    if not da.core._check_regular_chunks(chunks):
         raise ValueError("Trimming chunks requires regular chunking")
 
     def get_max(chunks, res):
@@ -68,12 +68,9 @@ def trim_small_chunks(data, resolution_zyx_nm, min_chunk_um):
             chunks_um = chunks[-1] * res / 1000
             if chunks_um < min_chunk_um:
                 return np.sum(chunks[:-1])
-        return None
+        return np.sum(chunks)
 
-    z_max = get_max(data.chunks[2], resolution_zyx_nm[0])
-    y_max = get_max(data.chunks[3], resolution_zyx_nm[1])
-    x_max = get_max(data.chunks[4], resolution_zyx_nm[2])
-    return data[..., :z_max, :y_max, :x_max]
+    return tuple(get_max(c, r) for c, r in zip(chunks, resolution_nm))
 
 
 def map_overlap_wait(

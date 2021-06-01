@@ -86,27 +86,6 @@ def test_apply_shifts():
 
 
 @pytest.mark.smoke
-def test_align():
-    data_in = create_array((2, 2, 2, 4), ["channel", "z", "y", "x"])
-    data_in = data_in.chunk(2)
-
-    shifts_in = [[[[[0, 1, 0]], [[99, 99, 99]]]], [[[[-1, 0, 0]], [[99, 99, 99]]]]]
-    shifts_in = create_array(
-        (2, 1, 2, 1, 3),
-        ["channel", "z_chunk", "y_chunk", "x_chunk", "shift"],
-        shifts_in,
-    )
-
-    data_out, shifts_out = registration_lib.align(data_in, shifts_in)
-
-    data_expected = data_in[:, :, :, :2]
-    shifts_expected = shifts_in[:, :, :1]
-
-    xr.testing.assert_equal(data_out, data_expected)
-    xr.testing.assert_equal(shifts_out, shifts_expected)
-
-
-@pytest.mark.smoke
 @pytest.mark.gpu
 @pytest.mark.parametrize("order", [1, 3])
 def test_apply_shift_chunk(benchmark, testdata_big, order):

@@ -43,8 +43,11 @@ def write_imagej_tiff(data, path, **kwargs):
     return dask.delayed(io_lib.write_tiff)(path, data, **kwargs)
 
 
-def read_rounds(paths):
-    data = [read_array(p) for p in paths]
+def read_rounds(paths, selection=None):
+    if selection is not None:
+        data = [read_array(p).sel(selection) for p in paths]
+    else:
+        data = [read_array(p) for p in paths]
     return xr.concat(data, "round", join="inner")
 
 
