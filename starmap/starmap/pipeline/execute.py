@@ -1,7 +1,7 @@
 """Methods for executing the pipeline."""
 import logging
 
-from . import table_metadata
+from starmap.pipeline import dask_cluster_mgr, table_metadata
 
 logger = logging.getLogger(__name__)
 
@@ -24,25 +24,26 @@ def populate(
     logger.info("Sorted table ordering: %s", sorted_tables)
 
     if cluster_name != "local":
-        from starmap.pipeline import dask_cluster_mgr
-
         mgr = dask_cluster_mgr.ClusterManager.create(
             models=models, shutdown_on_close=shutdown_on_close
         )
-        logger.info("Setting dask client for %s", cluster_name)
-        mgr.get_client(cluster_name, wait_time_sec=120)
+        client = None
 
     for table_name in sorted_tables:
         # Only work on tables assigned to this cluster_name in the join table.
         if table_name not in table_join:
             continue
 
-        # If cluster has been disabled, break out to main loop.
+        # If cluster is not running, return.
         if cluster_name != "local":
             state = mgr.get_desired_state(cluster_name)
             if state != dask_cluster_mgr.ClusterState.RUN:
                 logger.info("Not populating %s in state %s", cluster_name, state)
-                break
+                return
+
+            if client is None:
+                logger.info("Setting dask client for %s", cluster_name)
+                client = mgr.get_client(cluster_name, wait_time_sec=120)
 
         stitch_algorithm = table_join[table_name]
 
