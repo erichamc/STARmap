@@ -268,6 +268,7 @@ def get_schema_and_models(prefix=None):
             -> AcquisitionRoundPrefix
             ---
             acquisition_round_stitch_params: blob
+            acquisition_round_layout: blob
             acquisition_round_resolution: blob
             acquisition_round_shape: blob
             acquisition_round_num_channels: int

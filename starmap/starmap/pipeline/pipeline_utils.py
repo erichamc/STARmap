@@ -53,7 +53,10 @@ def update_metadata_key(models, key):
     prefix = (models.AcquisitionRoundPrefix & key).fetch1("acquisition_round_prefix")
     full_prefix = io.join(path, prefix)
 
-    resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(full_prefix)
+    layout, resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(
+        full_prefix
+    )
+    key["acquisition_round_layout"] = layout
     key["acquisition_round_resolution"] = resolution
     key["acquisition_round_shape"] = shape
     key["acquisition_round_num_channels"] = num_channels

@@ -275,6 +275,7 @@ def ims_metadata(prefix):
 
     xml_data = io.fopen(prefix + ".xml", "r").read()
     resolution = terastitcher_xml.extract_resolution(xml_data)
+    layout = terastitcher_xml.extract_layout(xml_data).tolist()
 
     with io.fopen(filename, "rb") as afile:
         with h5py.File(afile, "r") as h5f:
@@ -292,7 +293,7 @@ def ims_metadata(prefix):
                     break
                 num_channels += 1
 
-    return resolution, tuple(shape), num_channels, dtype.str, fov_len
+    return layout, resolution, tuple(shape), num_channels, dtype.str, fov_len
 
 
 ALIGN_PARAMS_RE = re.compile(r"--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)")

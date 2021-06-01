@@ -676,6 +676,7 @@ def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big):
         md_key = {
             **acq_round,
             "acquisition_round_stitch_params": (0, 0, 0),
+            "acquisition_round_layout": [0],
             "acquisition_round_resolution": data_arr.attrs["resolution"],
             "acquisition_round_shape": data_arr.shape[2:],
             "acquisition_round_num_channels": data_arr.shape[1],
