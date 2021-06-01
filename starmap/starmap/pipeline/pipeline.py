@@ -612,9 +612,9 @@ def get_schema_and_models(prefix=None):
                 shapes_trim = []
                 for path in paths:
                     arr = storage.read_array(path)
-                    shape_trim = utils.trim_small_chunks(
-                        arr.chunks[2:], arr.attrs["resolution"], min_chunk_um=20
-                    )
+                    # TODO: Remove this hard-coding that removes small edge chunks
+                    # and do something more intelligent.
+                    shape_trim = utils.trim_small_chunks(arr.chunks[2:], min_chunk=150)
                     shapes_trim.append(shape_trim)
 
                 stitch_final_shape = np.min(shapes_trim, axis=0)

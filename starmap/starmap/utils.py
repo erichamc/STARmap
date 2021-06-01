@@ -43,18 +43,16 @@ def df_filter(df, round_start, round_stop, channels, suffix=""):
     return df[df["round" + suffix].isin(rounds) & df["channel" + suffix].isin(channels)]
 
 
-def trim_small_chunks(chunks, resolution_nm, min_chunk_um):
+def trim_small_chunks(chunks, min_chunk):
     """Trim small edge chunks from a dataset.
 
     Parameters
     ----------
     chunks: tuple of tuples
         Dask chunk sizes.  Length is number of dimensions.
-    resolution_nm: sequence with same length as `chunks`
-        Voxel resolution
-    min_chunk_um: float
+    min_chunk: int
         Minimum edge chunk size.  Edge chunks smaller than this are removed,
-        unless they are the final chunk.
+        unless they are the only chunk in given dimension.
     Returns
     -------
     shape: tuple with same length as `chunks`
@@ -63,14 +61,14 @@ def trim_small_chunks(chunks, resolution_nm, min_chunk_um):
     if not da.core._check_regular_chunks(chunks):
         raise ValueError("Trimming chunks requires regular chunking")
 
-    def get_max(chunks, res):
-        if len(chunks) > 1:
-            chunks_um = chunks[-1] * res / 1000
-            if chunks_um < min_chunk_um:
-                return np.sum(chunks[:-1])
-        return np.sum(chunks)
+    return tuple(get_limit(c, min_chunk) for c in chunks)
 
-    return tuple(get_max(c, r) for c, r in zip(chunks, resolution_nm))
+
+def get_limit(chunks, min_chunk):
+    if len(chunks) > 1:
+        if chunks[-1] < min_chunk:
+            return np.sum(chunks[:-1])
+    return np.sum(chunks)
 
 
 def map_overlap_wait(
