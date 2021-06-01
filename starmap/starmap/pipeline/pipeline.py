@@ -1225,8 +1225,8 @@ def get_schema_and_models(prefix=None):
                 ddf_signal.attrs.setdefault("processing", []).append(params)
 
                 tasks = [
-                    storage.write_df(ddf_coords, coords_path),
-                    storage.write_df(ddf_signal, signal_path),
+                    storage.write_df(ddf_coords, coords_path, overwrite=True),
+                    storage.write_df(ddf_signal, signal_path, overwrite=True),
                 ]
                 utils.compute(tasks)
                 self.insert1(key)
@@ -1405,7 +1405,7 @@ def get_schema_and_models(prefix=None):
                 ]
                 for ddf, path in zip(result, paths):
                     ddf.attrs.setdefault("processing", []).append(params)
-                    task = storage.write_df(ddf, path)
+                    task = storage.write_df(ddf, path, overwrite=True)
                     tasks.append(task)
 
                 utils.compute(tasks)
@@ -1483,7 +1483,7 @@ def get_schema_and_models(prefix=None):
                 data.attrs.setdefault("processing", []).append(params)
 
                 path = self.proc_path("nucleus_segment_path", key)
-                tasks = storage.write_array(data, path)
+                tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
                 self.Round.insert1({**orig_key, "acquisition_round": round_base})
@@ -1617,7 +1617,7 @@ def get_schema_and_models(prefix=None):
                 data.attrs.setdefault("processing", []).append(params)
 
                 path = self.proc_path("cell_segment_path", key)
-                tasks = storage.write_array(data, path)
+                tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
                 self.Round.insert1(
@@ -1695,7 +1695,7 @@ def get_schema_and_models(prefix=None):
                 data.attrs.setdefault("processing", []).append(params)
 
                 path = self.proc_path("cell_expand_path", key)
-                tasks = storage.write_array(data, path)
+                tasks = storage.write_array(data, path, overwrite=True)
 
                 utils.compute(tasks)
                 self.insert1(key)
@@ -1778,7 +1778,9 @@ def get_schema_and_models(prefix=None):
                 # df_convex_hull = df_convex_hull.repartition(npartitions=10)
 
                 convex_hull_path = self.proc_path("convex_hull_path", key)
-                tasks = storage.write_df(df_convex_hull, convex_hull_path)
+                tasks = storage.write_df(
+                    df_convex_hull, convex_hull_path, overwrite=True
+                )
                 utils.compute(tasks)
                 self.insert1(key)
 
@@ -1813,7 +1815,9 @@ def get_schema_and_models(prefix=None):
                 feature_segment_join_path = self.proc_path(
                     "feature_segment_join_path", key
                 )
-                tasks = storage.write_df(df_hull_join, feature_segment_join_path)
+                tasks = storage.write_df(
+                    df_hull_join, feature_segment_join_path, overwrite=True
+                )
                 utils.compute(tasks)
                 self.insert1(key)
 
@@ -1846,7 +1850,7 @@ def get_schema_and_models(prefix=None):
                 )
 
                 path = self.proc_path("feature_sparse_segment_join_path", key)
-                tasks = storage.write_df(df_join, path)
+                tasks = storage.write_df(df_join, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
 
@@ -1990,8 +1994,8 @@ def get_schema_and_models(prefix=None):
                 df_signal.attrs.setdefault("processing", []).append(params)
 
                 tasks = [
-                    storage.write_df(df_com, com_path),
-                    storage.write_df(df_signal, signal_path),
+                    storage.write_df(df_com, com_path, overwrite=True),
+                    storage.write_df(df_signal, signal_path, overwrite=True),
                 ]
                 utils.compute(tasks)
                 self.insert1(key)
