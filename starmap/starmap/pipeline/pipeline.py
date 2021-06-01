@@ -794,7 +794,10 @@ def get_schema_and_models(prefix=None):
                     return
 
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
-                final_sel = {dim: slice(s) for dim, s in zip(["z", "y", "x"], shape)}
+                # Use s-1 here because xarray slices inclusively.
+                final_sel = {
+                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
+                }
 
                 def sel(d):
                     d = d.sel(final_sel)
@@ -886,8 +889,11 @@ def get_schema_and_models(prefix=None):
                 channel_base = params["register_comb_channel_base"]
                 upsample_factor = params["register_comb_upsample_factor"]
 
+                # Use s-1 here because xarray slices inclusively.
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
-                selection = {dim: slice(s) for dim, s in zip(["z", "y", "x"], shape)}
+                selection = {
+                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
+                }
 
                 data = storage.read_rounds(paths, selection)
                 data = pipeline_utils.sel_coord(data, "encoding", "combinatorial")
@@ -997,8 +1003,14 @@ def get_schema_and_models(prefix=None):
 
                 key["register_full_round_shifts"] = shifts.to_dict()
 
+                shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
+                # Use s-1 here because xarray slices inclusively.
+                selection = {
+                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
+                }
+
                 stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-                data_stitch = storage.read_array(stitch_path)
+                data_stitch = storage.read_array(stitch_path).sel(selection)
                 data_stitch = data_stitch.squeeze("round")
 
                 # z,y,x shifts (ignore error and diffphase values)
