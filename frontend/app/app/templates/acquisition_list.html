@@ -7,16 +7,16 @@
 {{ dialog_form(form, 'addAcquisition', 'Create Acquisition') }}
 
 {% if acquisition_infos %}
-<table class="table table-bordered">
+<table class="table table-bordered data-table">
     <caption>List of Acquisitions</caption>
     <thead class="thead-light">
         <tr>
             <th>Acquisition</th>
-            <th>DB Insert</th>
             <th>Num Rounds</th>
             <th>FOV Layout</th>
             <th>FOV Shape</th>
             <th>Voxel Size (nm^3)</th>
+            <th>DB Insert</th>
             <th>Metadata Processed</th>
         </tr>
     </thead>
@@ -28,11 +28,11 @@
                     {{ a.acquisition_name }}
                 </a>
             </td>
-            <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
             <td>{{ a.num_rounds }}</td>
             <td>{{ a.acquisition_round_layout_shape|cross }}</td>
             <td>{{ a.acquisition_round_shape|cross }}</td>
             <td>{{ a.acquisition_round_resolution|cross }}</td>
+            <td>{{ moment(a.acquisition_done_file_ts).format() }}</td>
             <td>
                 {% if a.acquisition_ts %}
                 {{ moment(a.acquisition_ts).format() }}
@@ -47,4 +47,17 @@ No Acquistions created yet.
 {% endif %}
 
 
+{% endblock %}
+
+
+{% block scripts %}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('.data-table').DataTable({
+            columnDefs: [
+              { orderable: false, targets: [1,2,3,4] }
+            ]
+          });
+    });
+</script>
 {% endblock %}
