@@ -240,7 +240,7 @@ def segment_chunk(
 
     if filter_sigma is not None:
         import cupy as cp
-        from cupyimg.scipy import ndimage
+        from cupyx.scipy import ndimage
 
         chunk_cp = cp.asarray(chunk)
 

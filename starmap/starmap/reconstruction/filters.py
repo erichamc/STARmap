@@ -14,7 +14,7 @@ def dots(chunk, tophat_selem, filter_sigma=None):
     can be applied to the background estimate.
     """
     import cupy as cp
-    from cupyimg.scipy import ndimage
+    from cupyx.scipy import ndimage
 
     img = ndimage.grey_erosion(chunk, footprint=tophat_selem)
     ndimage.grey_dilation(img, footprint=tophat_selem, output=img)

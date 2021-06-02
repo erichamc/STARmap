@@ -1,7 +1,8 @@
 """Details and dependencies of the starmap module.
 
 Versions are pinned equal to or higher than versions used in development.
-Earlier versions of these packages can be used.
+Packages pinned to a specific version will need exactly that version.
+Packages with ">=" might be usable with earlier versions, but this is untested.
 """
 
 import setuptools
@@ -33,9 +34,8 @@ setuptools.setup(
         # Cellpose is a custom version which includes the model data as part of the package.
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555",
         "cloud-volume>=1.17",
-        "cupy-cuda101==8.2.0",
-        # cupyimg is not released.
-        "cupyimg @ git+https://github.com/mritools/cupyimg.git@679aed211203fcdb17bc58eb655b907c67aea70c",
+        "cupy-cuda101>=9.1",
+        "cucim==21.06.00a3",
         "dask[complete]==2021.5.0",
         "dask_gateway==0.9.0",
         "datajoint>=0.12",

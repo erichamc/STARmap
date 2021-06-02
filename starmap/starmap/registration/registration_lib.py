@@ -53,7 +53,7 @@ def calculate_shifts(base, data, upsample_factor=1):
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
     import cupy as cp
-    from cupyimg.skimage import registration
+    from cucim.skimage import registration
 
     chunk_base = cp.asarray(chunk_base)
     chunk = cp.asarray(chunk)
@@ -176,7 +176,7 @@ def apply_shift_chunk(data, shift, order):
     # TODO: Once order>1 is implemented in the official cupyx, switch to it.
     # https://github.com/mritools/cupyimg/issues/6
     # import cupyx.scipy.ndimage.interpolation as interp
-    import cupyimg.scipy.ndimage.interpolation as interp
+    import cupyx.scipy.ndimage.interpolation as interp
 
     data_cp = cp.asarray(data)
     data_cp[:] = interp.shift(data_cp, shift, order=order)

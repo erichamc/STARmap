@@ -58,7 +58,7 @@ def zoom_xy_and_crop(img, zoom_xy, max_img_slice_bytes=6e8):
 
 def _zoom_xy_and_crop(img, zoom_xy):
     import cupy as cp
-    from cupyimg.scipy import ndimage
+    from cupyx.scipy import ndimage
 
     img_cp = cp.asarray(img)
     scale = (1, zoom_xy, zoom_xy)

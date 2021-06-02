@@ -103,7 +103,7 @@ def test_apply_shift_chunk(benchmark, testdata_big, order):
     actual = np.squeeze(actual)
     expected = ndimage.shift(data, shift, order=order)
 
-    # Exclude testing the edges. The scipy and cupyimg.scipy ndimage interpolation schemes are
+    # Exclude testing the edges. The scipy and cupyx.scipy ndimage interpolation schemes are
     # slighly different for the default mode='constant' at the edges.  There is work afoot
     # to do interpolation correctly across scipy and likely cupy.
     # https://github.com/scipy/scipy/issues/12773

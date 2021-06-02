@@ -159,7 +159,7 @@ def intrachannel_registration(data, upsample_factor, order):
             else:
                 data_slice[:] = cp.asarray(data[rnd, chn])
                 data_fft[:] = fft.fftn(data_slice)
-                from cupyimg.skimage import registration
+                from cucim.skimage import registration
 
                 shift, error, diffphase = registration.phase_cross_correlation(
                     data_fft_base,
@@ -170,7 +170,7 @@ def intrachannel_registration(data, upsample_factor, order):
                 # TODO: Once order>1 is implemented in the official cupyx, switch to it.
                 # https://github.com/mritools/cupyimg/issues/6
                 # import cupyx.scipy.ndimage.interpolation as interp
-                import cupyimg.scipy.ndimage.interpolation as interp
+                import cupyx.scipy.ndimage.interpolation as interp
 
                 data_slice[:] = interp.shift(data_slice, shift, order=order)
                 data_shifted[rnd, chn] = cp.asnumpy(data_slice)
@@ -236,7 +236,7 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
             data_slice = cp.asarray(data_shifted[chn])
             data_fft = fft.fftn(data_slice)
             del data_slice
-            from cupyimg.skimage import registration
+            from cucim.skimage import registration
 
             shift, error, diffphase = registration.phase_cross_correlation(
                 data_fft_base,
