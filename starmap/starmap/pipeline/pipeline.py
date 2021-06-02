@@ -917,7 +917,6 @@ def get_schema_and_models(prefix=None):
             register_full_params_name: varchar(30)
             ---
             register_full_depth: blob
-            register_full_interpolation_order: int
             register_full_params_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -952,7 +951,6 @@ def get_schema_and_models(prefix=None):
 
                 params = (Pipeline.RegisterFullParams & key).fetch1()
                 depth = params["register_full_depth"]
-                order = params["register_full_interpolation_order"]
 
                 from starmap import registration
 
@@ -1015,7 +1013,7 @@ def get_schema_and_models(prefix=None):
 
                 # z,y,x shifts (ignore error and diffphase values)
                 shifts = shifts.sel(shift=[0, 1, 2])
-                data_reg = registration.apply_shifts(data_stitch, shifts, depth, order)
+                data_reg = registration.apply_shifts(data_stitch, shifts, depth)
                 data_reg = data_reg.expand_dims("round")
 
                 path = self.proc_path("register_full_round_path", key)

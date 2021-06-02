@@ -73,7 +73,7 @@ def test_apply_shifts():
         (2, 1, 1, 1, 3), ["channel", "z_chunk", "y_chunk", "x_chunk", "shift"], shifts
     )
     data = create_array((2, 2, 2, 2), ["channel", "z", "y", "x"])
-    actual = registration_lib.apply_shifts(data, shifts, depth=(1, 1, 1), order=1)
+    actual = registration_lib.apply_shifts(data, shifts, depth=(1, 1, 1))
 
     expected = [
         [[[0, 1], [0, 1]], [[4, 5], [4, 5]]],
@@ -87,29 +87,20 @@ def test_apply_shifts():
 
 @pytest.mark.smoke
 @pytest.mark.gpu
-@pytest.mark.parametrize("order", [1, 3])
-def test_apply_shift_chunk(benchmark, testdata_big, order):
+def test_apply_shift_chunk(benchmark, testdata_big):
     data = tifffile.imread(testdata_big / "cells.tiff")
     shift = (2.2, -1.1, 3.2)
 
     data_in = np.expand_dims(data, 0)  # Give it a channel dimension of size 1
-    shift_in = np.array(shift).reshape(
-        (1, 1, 1, 1, 3)
-    )  # Expected to have size=1 z/y/x dimensions.
-    actual = benchmark(
-        registration_lib.apply_shift_chunk, data_in, shift_in, order=order
-    )
+
+    # Expected to have size=1 z/y/x dimensions.
+    shift_in = np.array(shift).reshape((1, 1, 1, 1, 3))
+    actual = benchmark(registration_lib.apply_shift_chunk, data_in, shift_in)
 
     actual = np.squeeze(actual)
-    expected = ndimage.shift(data, shift, order=order)
+    expected = ndimage.shift(data, shift)
 
-    # Exclude testing the edges. The scipy and cupyx.scipy ndimage interpolation schemes are
-    # slighly different for the default mode='constant' at the edges.  There is work afoot
-    # to do interpolation correctly across scipy and likely cupy.
-    # https://github.com/scipy/scipy/issues/12773
-    slices = tuple((slice(4, None), slice(-3), slice(5, None)))
-
-    np.testing.assert_allclose(actual[slices], expected[slices], rtol=1e-7, atol=1e-7)
+    np.testing.assert_allclose(actual, expected, rtol=1e-7, atol=1e-7)
 
 
 def create_array(shape, dims, arr=None):

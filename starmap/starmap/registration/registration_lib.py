@@ -107,7 +107,7 @@ def combine_shifts(stain, comb, comb_base):
     return stain + comb + comb_base
 
 
-def apply_shifts(data, shifts, depth, order):
+def apply_shifts(data, shifts, depth):
     """Apply chunked shifts to each channel of the data.
 
     Parameters
@@ -117,8 +117,6 @@ def apply_shifts(data, shifts, depth, order):
     shifts: nd.array of shape (channels, z_chunks, y_chunks, x_chunks, 3)
     depth : tuple of int of size 3
         Number of pixels each parallel block should share with its neighbors when applying shifts (z, y, x).
-    order : int
-        Interpolation order
 
     Returns
     -------
@@ -155,12 +153,11 @@ def apply_shifts(data, shifts, depth, order):
         dtype=data.dtype,
         align_arrays=False,
         concatenate=True,
-        order=order,
     )
     return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
-def apply_shift_chunk(data, shift, order):
+def apply_shift_chunk(data, shift):
     """Apply czyx shift to czyx data, for use within blockwise context."""
     assert data.ndim == 4
     assert shift.shape == (1, 1, 1, 1, 3)
@@ -173,11 +170,8 @@ def apply_shift_chunk(data, shift, order):
 
     import cupy as cp
 
-    # TODO: Once order>1 is implemented in the official cupyx, switch to it.
-    # https://github.com/mritools/cupyimg/issues/6
-    # import cupyx.scipy.ndimage.interpolation as interp
-    import cupyx.scipy.ndimage.interpolation as interp
+    from cupyx.scipy import ndimage
 
     data_cp = cp.asarray(data)
-    data_cp[:] = interp.shift(data_cp, shift, order=order)
+    data_cp[:] = ndimage.shift(data_cp, shift)
     return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.

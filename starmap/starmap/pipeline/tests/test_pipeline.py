@@ -53,7 +53,6 @@ def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_
         dict(
             register_full_params_name="reg-full",
             register_full_depth=(0, 30, 30),
-            register_full_interpolation_order=3,
         )
     )
 
@@ -370,7 +369,6 @@ def setup_common_spec(models, dna_rnd):
         dict(
             register_full_params_name="reg-full",
             register_full_depth=(0, 30, 30),
-            register_full_interpolation_order=3,
         )
     )
     models.NucleusSegmentParams.insert1(

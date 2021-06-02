@@ -106,11 +106,6 @@ class RegisterFullForm(FlaskForm):
         validators=[TupleSize(3)],
         description="Comma-separated list of length 3: z, y, x",
     )
-    register_full_interpolation_order = IntegerField(
-        "Interpolation order when shifting images",
-        validators=[NumberRange(0, 5)],
-        default=3,
-    )
 
     def validate_depth(self, field):
         if field.data[0] != 0:

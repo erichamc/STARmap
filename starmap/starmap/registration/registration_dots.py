@@ -10,7 +10,7 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def calculate_dot_shifts(data, chn_base, upsample_factor=1, order=3):
+def calculate_dot_shifts(data, chn_base, upsample_factor=1):
     """Calculate shifts for each (round, channel) relative to the base round and channel.
 
     Two shifts are applied:
@@ -25,8 +25,6 @@ def calculate_dot_shifts(data, chn_base, upsample_factor=1, order=3):
         Channel to register all other channels against
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
-    order : int
-        Order of interpolation when shifting data.
 
     Returns
     -------
@@ -50,7 +48,6 @@ def calculate_dot_shifts(data, chn_base, upsample_factor=1, order=3):
         new_axis=(5, 6),
         chn_idx=chn_idx,
         upsample_factor=upsample_factor,
-        order=order,
     )
     # TODO: Create descriptive coordinates for kind and shift
     coords = [
@@ -64,7 +61,7 @@ def calculate_dot_shifts(data, chn_base, upsample_factor=1, order=3):
     return xr.DataArray(shifts, coords=coords, name="shifts")
 
 
-def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor, order):
+def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor):
     """Calculate registration shifts for a single chunk.  See `calculate_shifts` for details."""
     # TODO: equalize?
     if chunk.ndim != 5:
@@ -73,7 +70,7 @@ def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor, order):
             % chunk.shape
         )
 
-    ds_intra, data_shifted = intrachannel_registration(chunk, upsample_factor, order)
+    ds_intra, data_shifted = intrachannel_registration(chunk, upsample_factor)
 
     # Remove edges with nan's that were shifted in during intrachannel registration.
     shift_max = ds_intra["shift"].max(dim=["round", "channel"]).values
@@ -100,7 +97,7 @@ def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor, order):
     )  # shape = (nrounds, nchannels, 1, 1, 1, 3, 5)
 
 
-def intrachannel_registration(data, upsample_factor, order):
+def intrachannel_registration(data, upsample_factor):
     """Register all the rounds to the initial round, calculating each channel independently.
 
     Parameters
@@ -109,8 +106,6 @@ def intrachannel_registration(data, upsample_factor, order):
         Data to be registered
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
-    order : int
-        Order of interpolation when shifting data.
 
     Returns
     -------
@@ -167,12 +162,9 @@ def intrachannel_registration(data, upsample_factor, order):
                     upsample_factor=upsample_factor,
                     space="fourier",
                 )
-                # TODO: Once order>1 is implemented in the official cupyx, switch to it.
-                # https://github.com/mritools/cupyimg/issues/6
-                # import cupyx.scipy.ndimage.interpolation as interp
-                import cupyx.scipy.ndimage.interpolation as interp
+                from cupyx.scipy import ndimage
 
-                data_slice[:] = interp.shift(data_slice, shift, order=order)
+                data_slice[:] = ndimage.shift(data_slice, shift)
                 data_shifted[rnd, chn] = cp.asnumpy(data_slice)
                 shift, error, diffphase = (
                     cp.asnumpy(shift),

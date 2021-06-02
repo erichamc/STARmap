@@ -95,7 +95,7 @@ def test_calculate_shifts_chunk(vol):
 
     for chn_idx in range(vol.shape[1]):
         shifts = registration_dots.calculate_dot_shifts_chunk(
-            vol, chn_idx, upsample_factor=1, order=3
+            vol, chn_idx, upsample_factor=1
         )
         actual = shifts[
             ..., 2, :3

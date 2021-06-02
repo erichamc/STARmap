@@ -63,10 +63,7 @@ def _zoom_xy_and_crop(img, zoom_xy):
     img_cp = cp.asarray(img)
     scale = (1, zoom_xy, zoom_xy)
 
-    # For order>1, boundary conditions only implemented correctly for
-    # 'mirror', 'wrap' and 'reflect'.
-    # https://github.com/mritools/cupyimg/blob/dd6f8fa6ef394ddf93d2c02ca320e7f99fb0c57a/cupyimg/scipy/ndimage/interpolation.py#L849
-    img_resize = ndimage.zoom(img_cp, scale, order=3, mode="mirror")
+    img_resize = ndimage.zoom(img_cp, scale)
 
     # Crop out center of image to make it the same size.
     start = tuple(map(lambda a, da: (a - da) // 2, img_resize.shape, img.shape))
