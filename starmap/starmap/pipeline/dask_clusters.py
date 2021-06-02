@@ -24,17 +24,15 @@ def setup_for_local(schema, models):
 
 
 def setup_for_cloud(models):
-    # Data taken 2020/04/10 via `models.DaskCluster.fetch()`, and
-    # unused clusters removed.
     cluster = np.array(
         [
             ("cpu-1-6", 1, 1, 7, 0, None, 0, 200),
             ("cpu-1-24", 1, 1, 21, 0, None, 0, 100),
             ("gpu-20", 1, 3, 21, 1, None, 0, 100),
-            ("gpu-40", 1, 7, 45, 1, None, 0, 100),
+            ("gpu-40", 1, 7, 45, 1, None, 0, 0),
             ("local", 0, 0, 0, 0, None, 0, 0),
-            ("mxnet-40", 1, 7, 45, 1, None, 0, 200),
-            ("stitch", 1, 15, 90, 1, "stitcher", 0, 20),
+            ("mxnet-40", 1, 7, 45, 1, None, 0, 100),
+            ("stitch", 1, 15, 90, 1, "stitcher", 0, 10),
         ],
         dtype=[
             ("cluster_name", "O"),
@@ -53,7 +51,6 @@ def setup_for_cloud(models):
 
 cluster_table_join = np.array(
     [
-        ("cpu-1-6", "Analyze", None),
         ("cpu-1-6", "CellExpandConvert", None),
         ("cpu-1-6", "CellSegmentConvert", None),
         ("cpu-1-6", "ConvexHull", None),
@@ -68,11 +65,12 @@ cluster_table_join = np.array(
         ("cpu-1-6", "StitchRound", "adjacent"),
         ("cpu-1-6", "StitchConvertRound", None),
         ("cpu-1-6", "TiffStackRound", None),
+        ("cpu-1-24", "Analyze", None),
         ("gpu-20", "CellExpand", None),
         ("gpu-20", "RegisterFullRound", None),
         ("gpu-20", "RegisterComb", None),
         ("gpu-20", "RegisterStainRound", None),
-        ("gpu-40", "PreprocessRound", None),
+        ("gpu-20", "PreprocessRound", None),
         ("local", "Acquisition", None),
         ("local", "AcquisitionMetadata", None),
         ("local", "AcquisitionRoundMetadata", None),
