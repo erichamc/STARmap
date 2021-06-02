@@ -27,13 +27,10 @@ def compute(*args, **kwargs):
     return dask.compute(*args, **kwargs)
 
 
-def max_z(arr):
-    """Like xr.DataArray.max('z'), expect keeps z as a size-1 dimension for display purposes."""
-    dims = arr.dims
-    # Transpose is needed because expand_dims puts z into the first slot, changing the order of the
-    # dimensions.
-    arr_max = arr.max("z", keep_attrs=True).expand_dims("z").transpose(*dims)
-    return arr_max.chunk({"channel": -1, "x": 1024, "y": 1024})
+def max(arr, dim):
+    """Wrapper around xarray's max, keeping a size-1 dimension.  Also rechunks."""
+    loc = arr.dims.index(dim)
+    return arr.max(dim, keep_attrs=True).expand_dims(dim, loc)
 
 
 def df_filter(df, round_start, round_stop, channels, suffix=""):

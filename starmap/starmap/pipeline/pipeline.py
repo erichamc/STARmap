@@ -656,7 +656,7 @@ def get_schema_and_models(prefix=None):
                 key["stitch_convert_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
                 arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
+                arr_z = utils.max(arr, "z")
                 prefix = "stitch_convert_round"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
@@ -1086,7 +1086,7 @@ def get_schema_and_models(prefix=None):
                     "register_full_round_path"
                 )
                 arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
+                arr_z = utils.max(arr, "z")
                 prefix = "register_convert_round"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
@@ -1505,7 +1505,7 @@ def get_schema_and_models(prefix=None):
                 key["nucleus_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
                 arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
+                arr_z = utils.max(arr, "z")
                 prefix = "nucleus_segment_convert"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
@@ -1645,7 +1645,7 @@ def get_schema_and_models(prefix=None):
                 key["cell_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
                 arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
+                arr_z = utils.max(arr, "z")
                 prefix = "cell_segment_convert"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),
@@ -1717,7 +1717,7 @@ def get_schema_and_models(prefix=None):
                 key["cell_expand_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
                 arr = storage.read_array(path)
-                arr_z = utils.max_z(arr)
+                arr_z = utils.max(arr, "z")
                 prefix = "cell_expand_convert"
                 tasks = [
                     self.write_z_proj(arr_z, prefix, key),

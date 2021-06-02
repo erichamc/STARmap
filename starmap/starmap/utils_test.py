@@ -7,7 +7,7 @@ from starmap import utils
 
 
 @pytest.mark.smoke
-def test_max_z():
+def test_max():
     shape = (2, 3, 5, 7, 11)
     data = np.arange(np.prod(shape), dtype=np.uint16).reshape(shape)
     arr = xr.DataArray(
@@ -17,7 +17,7 @@ def test_max_z():
         attrs={"meaning": 42},
         name="testname",
     )
-    actual = utils.max_z(arr)
+    actual = utils.max(arr, "z")
 
     data_expected = np.max(data, 2).reshape((2, 3, 1, 7, 11))
     expected = xr.DataArray(
