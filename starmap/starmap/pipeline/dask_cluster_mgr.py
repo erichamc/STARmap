@@ -124,6 +124,10 @@ class ClusterManager:
             return None
         return ClusterState[value]
 
+    def current_cluster_ids(self):
+        # NOTE: The following uses self.gateway, which returns cluster objects
+        return {c.name for c in self.gateway.list_clusters()}
+
     def cluster_info_list(self):
         # "+" operator is outer join
         return (self._query_id() + self._query_state()).fetch(as_dict=True)
@@ -270,8 +274,7 @@ class ClusterManager:
 
     def check(self):
         db_ids = set(self._query_id().fetch("cluster_id"))
-        # NOTE: The following uses self.gateway, which returns cluster objects
-        gw_ids = {c.name for c in self.gateway.list_clusters()}
+        gw_ids = self.current_cluster_ids()
         if db_ids != gw_ids:
             raise ClusterError(
                 "Database and Gateway differ (use .cull() to sync):\ndatabase: %s\ngateway: %s"
@@ -280,8 +283,7 @@ class ClusterManager:
 
     def cull(self):
         db_clusters = self._query_id().fetch(as_dict=True)
-        # NOTE: The following uses self.gateway, which returns cluster objects
-        gw_ids = {c.name for c in self.gateway.list_clusters()}
+        gw_ids = self.current_cluster_ids()
 
         for db_cluster in db_clusters:
             if db_cluster["cluster_id"] not in gw_ids:
@@ -305,6 +307,7 @@ class ClusterManager:
             time.sleep(wait_time_sec)
 
     def manage(self):
+        gw_ids = self.current_cluster_ids()
         for cluster_info in self.cluster_info_list():
             time.sleep(2)
             cluster_name = cluster_info["cluster_name"]
@@ -327,21 +330,16 @@ class ClusterManager:
             elif cluster_id is None:
                 logger.info("...Creating")
                 self._create_cluster(cluster_name)
-            else:
-                try:
-                    self.gateway.connect(cluster_id)
-                except dask_gateway.GatewayClusterError as exc:
-                    logger.warning(
-                        "Could not connect, deleting metadata and restarting: %s", exc
-                    )
-                    self._delete_cluster(cluster_name)
+            elif cluster_id not in gw_ids:
+                logger.warning("Cluster missing.  Deleting metadata and restarting.")
+                self._delete_cluster(cluster_name)
+                self._create_cluster(cluster_name)
+            else:  # Cluster is running.
+                if desired_state == ClusterState.RESTART:
+                    logger.info("...Restarting")
+                    self._shutdown_cluster(cluster_name)
+                    logger.info("...Creating")
                     self._create_cluster(cluster_name)
-                else:  # No exception.  Cluster is running.
-                    if desired_state == ClusterState.RESTART:
-                        logger.info("...Restarting")
-                        self._shutdown_cluster(cluster_name)
-                        logger.info("...Creating")
-                        self._create_cluster(cluster_name)
-                        self.set_desired_state(cluster_name, ClusterState.RUN)
-                    else:
-                        logger.info("...Leaving cluster running")
+                    self.set_desired_state(cluster_name, ClusterState.RUN)
+                else:  # PAUSE OR RUN
+                    logger.info("...Cluster in desired state")
