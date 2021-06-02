@@ -1,8 +1,9 @@
 resource "google_sql_database_instance" "tfer--starmap" {
-  database_version = "MYSQL_5_7"
-  name             = "starmap"
-  project          = "starmap-251322"
-  region           = "us-central1"
+  database_version    = "MYSQL_5_7"
+  name                = "starmap"
+  project             = "starmap-251322"
+  region              = "us-central1"
+  deletion_protection = true
 
   settings {
     activation_policy = "ALWAYS"
@@ -21,8 +22,6 @@ resource "google_sql_database_instance" "tfer--starmap" {
       start_time                     = "09:00"
       transaction_log_retention_days = "7"
     }
-
-    crash_safe_replication = "false"
 
     database_flags {
       name  = "innodb_file_per_table"
@@ -110,12 +109,10 @@ resource "google_sql_database_instance" "tfer--starmap" {
     }
 
     maintenance_window {
-      day  = "0"
       hour = "0"
     }
 
-    pricing_plan     = "PER_USE"
-    replication_type = "SYNCHRONOUS"
-    tier             = "db-n1-standard-1"
+    pricing_plan = "PER_USE"
+    tier         = "db-n1-standard-1"
   }
 }

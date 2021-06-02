@@ -4,7 +4,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_ign
     min_node_count = "1"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -66,7 +72,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -128,7 +140,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -202,7 +220,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -264,7 +288,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -326,7 +356,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -400,7 +436,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_man
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "7"
   location           = "us-central1-f"
 
@@ -451,7 +493,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -508,7 +556,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -577,7 +631,13 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "10"
   location           = "us-central1-f"
 
@@ -646,7 +706,14 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     min_node_count = "0"
   }
 
-  cluster            = "${google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name}"
+
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
   initial_node_count = "0"
   location           = "us-central1-f"
 

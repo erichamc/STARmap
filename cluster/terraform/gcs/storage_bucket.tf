@@ -1,5 +1,4 @@
 resource "google_storage_bucket" "tfer--artifacts-002E-starmap-002D-251322-002E-appspot-002E-com" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US"
@@ -11,7 +10,6 @@ resource "google_storage_bucket" "tfer--artifacts-002E-starmap-002D-251322-002E-
 }
 
 resource "google_storage_bucket" "tfer--datajoint" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US"
@@ -23,8 +21,6 @@ resource "google_storage_bucket" "tfer--datajoint" {
 }
 
 resource "google_storage_bucket" "tfer--gcf-002D-sources-002D-580111596307-002D-us-002D-central1" {
-  bucket_policy_only = "false"
-
   cors {
     max_age_seconds = "0"
     method          = ["GET"]
@@ -42,7 +38,6 @@ resource "google_storage_bucket" "tfer--gcf-002D-sources-002D-580111596307-002D-
 }
 
 resource "google_storage_bucket" "tfer--staging-002E-starmap-002D-251322-002E-appspot-002E-com" {
-  bucket_policy_only       = "false"
   default_event_based_hold = "false"
   force_destroy            = "false"
 
@@ -70,7 +65,6 @@ resource "google_storage_bucket" "tfer--staging-002E-starmap-002D-251322-002E-ap
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-251322-002E-appspot-002E-com" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US"
@@ -82,7 +76,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-251322-002E-appspot-002E-co
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-archive" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US-CENTRAL1"
@@ -94,8 +87,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-archive" {
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-dev" {
-  bucket_policy_only = "false"
-
   cors {
     max_age_seconds = "3600"
     method          = ["GET", "HEAD"]
@@ -114,8 +105,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-dev" {
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-processing" {
-  bucket_policy_only = "false"
-
   cors {
     max_age_seconds = "3600"
     method          = ["GET", "HEAD"]
@@ -134,7 +123,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-processing" {
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-prod" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US-CENTRAL1"
@@ -146,8 +134,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-prod" {
 }
 
 resource "google_storage_bucket" "tfer--starmap-002D-viewer" {
-  bucket_policy_only = "true"
-
   cors {
     max_age_seconds = "3600"
     method          = ["GET", "HEAD"]
@@ -166,7 +152,6 @@ resource "google_storage_bucket" "tfer--starmap-002D-viewer" {
 }
 
 resource "google_storage_bucket" "tfer--us-002E-artifacts-002E-starmap-002D-251322-002E-appspot-002E-com" {
-  bucket_policy_only          = "false"
   default_event_based_hold    = "false"
   force_destroy               = "false"
   location                    = "US"

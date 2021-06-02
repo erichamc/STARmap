@@ -24,11 +24,6 @@ resource "google_container_cluster" "tfer--starmap-002D-prod-002D-20201008" {
   enable_tpu                  = "false"
   initial_node_count          = "0"
 
-  ip_allocation_policy {
-    cluster_ipv4_cidr_block  = "10.4.0.0/14"
-    services_ipv4_cidr_block = "10.0.16.0/20"
-  }
-
   location        = "us-central1-f"
   logging_service = "logging.googleapis.com/kubernetes"
 
