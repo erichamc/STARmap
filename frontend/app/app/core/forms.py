@@ -386,10 +386,12 @@ class StitchForm(FlaskForm):
     num_threads = IntegerField(
         "[Terastitcher] Number of threads", validators=[Optional()]
     )
-    use_gpu = BooleanField("[Terastitcher] Use GPU", validators=[Optional()])
+    use_gpu = BooleanField(
+        "[Terastitcher] Use GPU", validators=[Optional()], default=True
+    )
     # TODO: Allow trim to be a tuple of tuples to specify min/max on each tile.
     trim = IntTupleField(
-        "[Adjacent] Size pixels to make each field of view ",
+        "[Adjacent] Size (pixels) to make each field of view ",
         validators=[Optional(), TupleSize(3)],
         description="Comma-separated list of length 3: z, y, x",
     )
