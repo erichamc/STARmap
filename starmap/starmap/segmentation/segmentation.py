@@ -3,7 +3,7 @@ import dask.array as da
 import numpy as np
 import xarray as xr
 
-from starmap import random_utils, utils
+from starmap import random_utils
 from starmap.segmentation.utils import label_offset, merge_segments, remove_oob
 
 
@@ -194,7 +194,7 @@ def segment(
         tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth)
     )
 
-    segments = utils.map_overlap_wait(
+    segments = da.map_overlap(
         segment_chunk,
         data,
         depth=depth_full,
