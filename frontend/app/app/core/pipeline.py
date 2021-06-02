@@ -611,11 +611,19 @@ def stitch_viz_round(key, rnd, kind):
     return viewer_redirect(payload)
 
 
-@pipeline_bp.route("/stitch_viz/<string:key>", methods=["GET"])
-def stitch_viz(key):
+@pipeline_bp.route("/stitch_viz/<string:key>/<string:kind>", methods=["GET"])
+def stitch_viz(key, kind):
     key = decode(key)
+
+    if kind == "3d":
+        column = "stitch_viz_done_payload"
+    elif kind == "zmax":
+        column = "stitch_viz_done_z_payload"
+    else:
+        abort(400)
+
     try:
-        payload = (models.StitchVizDone & key).fetch1("stitch_viz_done_payload")
+        payload = (models.StitchVizDone & key).fetch1(column)
     except dj.DataJointError as err:
         return "Link not available: %s\n%s" % (key, err), 500
     return viewer_redirect(payload)
