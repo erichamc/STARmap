@@ -47,6 +47,7 @@ setuptools.setup(
         "pandas>=1.0",
         "pyarrow>=0.16",
         "pymysql>=0.9",
+        "prometheus_client>=0.11",
         "scikit-image>=0.17",
         "scipy>=1.4",
         "tenacity>=7",

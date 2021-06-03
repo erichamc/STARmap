@@ -21,9 +21,9 @@ def main(cluster_kind):
                     schema,
                     models,
                     cluster_mgr=cluster_mgr,
-                    reserve_jobs=True,
+                    reserve=True,
                     max_calls=1,
-                    suppress_exceptions=True,
+                    suppress_exc=True,
                 )
             except Exception as exc:
                 logger.error("populate call raised exception: %s", exc)
@@ -45,4 +45,7 @@ if __name__ == "__main__":
         help="Name of cluster to use",
     )
     args = parser.parse_args()
+    import prometheus_client as prom
+
+    prom.start_http_server(8080)
     main(args.cluster)

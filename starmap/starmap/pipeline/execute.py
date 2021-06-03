@@ -1,18 +1,32 @@
 """Methods for executing the pipeline."""
 import logging
 
-from starmap.pipeline import table_metadata
+import prometheus_client as prom
+
+from starmap.pipeline import dask_cluster_mgr, table_metadata
 
 logger = logging.getLogger(__name__)
+
+POPULATE_HIST = prom.Histogram(
+    "populate_time",
+    "Time spent populating a datajoint table",
+    ["kind", "table"],
+    buckets=(1, 3, 10, 30, 60, 180, 300, 900, 1800, 2700, 3600, float("inf")),
+)
+SCALING_FAILURE_COUNTER = prom.Counter(
+    "scaling_failures",
+    "Number of times cluster could not be scaled for work",
+    ["kind", "table"],
+)
 
 
 def populate(
     schema,
     models,
     cluster_mgr=None,
-    reserve_jobs=False,
+    reserve=False,
     max_calls=None,
-    suppress_exceptions=False,
+    suppress_exc=False,
 ):
     """Populate pipeline tables assigned to one dask cluster manager."""
     kind = cluster_mgr.kind if cluster_mgr is not None else "local"
@@ -32,36 +46,48 @@ def populate(
 
         stitch_algorithm = table_join[table_name]
         if cluster_mgr is not None:
-            cluster_mgr.scale_by_table(table_name)
+            try:
+                cluster_mgr.scale_by_table(table_name)
+            except dask_cluster_mgr.ClusterError:
+                SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
+                logging.error("Could not scale cluster for %s", table_name)
+                break
 
         table = getattr(models, table_name)
         needs_gpu = table.heading.table_status.get("comment") == "gpu"
 
-        try:
-            restrictions = []
-            if stitch_algorithm:
-                restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
-                restrictions.append(restrict_query.fetch("KEY"))
-                logger.info("restriction:\n%s", restrictions)
+        restrict = []
+        if stitch_algorithm:
+            restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
+            restrict.append(restrict_query.fetch("KEY"))
+            logger.info("restriction:\n%s", restrict)
 
-            if cluster_mgr is None and needs_gpu:
-                logger.info("Running with gpu in single-threaded mode")
-                import dask
+        if cluster_mgr is None and needs_gpu:
+            logger.info("Running with gpu in single-threaded mode")
+            import dask
 
-                with dask.config.set(scheduler="synchronous"):
-                    errors = table.populate(
-                        *restrictions, reserve_jobs=reserve_jobs, max_calls=max_calls
-                    )
-            else:
-                errors = table.populate(
-                    *restrictions, reserve_jobs=reserve_jobs, max_calls=max_calls
+            with dask.config.set(scheduler="synchronous"):
+                populate_table(
+                    table, restrict, reserve, max_calls, kind, table_name, suppress_exc
                 )
-        except Exception as exc:
-            logger.error("Exception in populate for %s:\n%s", table_name, exc)
-            if not suppress_exceptions:
-                raise
-        else:  # No exception thrown
-            if errors:
-                logger.error("Errors in populate for %s:\n%s", table_name, errors)
-            else:
-                logger.info("Successful populate for %s", table_name)
+        else:
+            populate_table(
+                table, restrict, reserve, max_calls, kind, table_name, suppress_exc
+            )
+
+
+def populate_table(table, restrict, reserve, max_calls, kind, table_name, suppress_exc):
+    try:
+        with POPULATE_HIST.labels(kind=kind, table=table_name).time():
+            errors = table.populate(
+                *restrict, reserve_jobs=reserve, max_calls=max_calls
+            )
+    except Exception as exc:
+        logger.error("Exception in populate for %s:\n%s", table_name, exc)
+        if not suppress_exc:
+            raise
+    else:  # No exception thrown
+        if errors:
+            logger.error("Errors in populate for %s:\n%s", table_name, errors)
+        else:
+            logger.info("Successful populate for %s", table_name)
