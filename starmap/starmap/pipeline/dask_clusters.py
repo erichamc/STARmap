@@ -31,7 +31,6 @@ def setup_for_cloud(models):
             ("cpu-1-6", 1, 1, 7, 0, None, 0),
             ("cpu-1-24", 1, 1, 21, 0, None, 0),
             ("gpu-20", 1, 3, 21, 1, None, 0),
-            ("gpu-40", 1, 7, 45, 1, None, 0),
             ("local", 0, 0, 0, 0, None, 0),
             ("mxnet-40", 1, 7, 45, 1, None, 1),
             ("stitch", 1, 15, 90, 1, "stitcher", 0),
