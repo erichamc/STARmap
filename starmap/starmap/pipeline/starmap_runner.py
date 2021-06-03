@@ -16,17 +16,14 @@ def main(cluster_kind):
         while True:
             logger.info("Beginning populate loop for cluster %s", cluster_kind)
             start = time.time()
-            try:
-                pipeline.populate(
-                    schema,
-                    models,
-                    cluster_mgr=cluster_mgr,
-                    reserve=True,
-                    max_calls=1,
-                    suppress_exc=True,
-                )
-            except Exception as exc:
-                logger.error("populate call raised exception: %s", exc)
+            pipeline.populate(
+                schema,
+                models,
+                cluster_mgr=cluster_mgr,
+                reserve=True,
+                max_calls=1,
+                suppress_exc=True,
+            )
             elapsed_sec = time.time() - start
             wait_sec = 60 - elapsed_sec
             if wait_sec > 0:

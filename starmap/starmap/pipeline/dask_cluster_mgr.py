@@ -125,6 +125,7 @@ class DaskClusterManager:
         query = self.models.DaskClusterTableJoin & restrict
         # This should be unique, though not enforced by schema.
         num_workers = query.fetch1("num_workers")
+        num_workers = int(num_workers)  # convert np.int returned by datajoint
         self.scale_by_num(num_workers)
 
     @retry(
