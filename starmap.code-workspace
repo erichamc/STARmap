@@ -27,6 +27,9 @@
     },
     {
       "path": "psf"
+    },
+    {
+      "path": "."
     }
   ],
   "settings": {
@@ -41,10 +44,7 @@
     },
     "files.insertFinalNewline": true,
     "python.formatting.provider": "black",
-    "python.testing.pytestArgs": [
-      "--basetemp",
-      "/media/ssd/test/tmp"
-    ],
+    "python.testing.pytestArgs": ["--basetemp", "/media/ssd/test/tmp"],
     "files.trimFinalNewlines": true,
     "pythonIndent.trimLinesWithOnlyWhitespace": true,
     "prettier.printWidth": 120,
