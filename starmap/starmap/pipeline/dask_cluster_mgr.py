@@ -176,6 +176,7 @@ class ClusterManager:
                 "worker_memory",
                 "num_gpus",
                 "affinity_label",
+                "skip_decide_worker",
             ]
             info = (self.cluster & {"cluster_name": name}).fetch1()
             worker_options = {k: info[k] for k in columns if info[k] is not None}

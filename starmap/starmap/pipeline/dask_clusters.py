@@ -13,6 +13,7 @@ def setup_for_local(schema, models):
         "worker_memory": 0,
         "num_gpus": 0,
         "affinity_label": None,
+        "skip_decide_worker": 0,
         "min_workers": 0,
         "max_workers": 0,
     }
@@ -26,13 +27,13 @@ def setup_for_local(schema, models):
 def setup_for_cloud(models):
     cluster = np.array(
         [
-            ("cpu-1-6", 1, 1, 7, 0, None, 0, 200),
-            ("cpu-1-24", 1, 1, 21, 0, None, 0, 100),
-            ("gpu-20", 1, 3, 21, 1, None, 0, 100),
-            ("gpu-40", 1, 7, 45, 1, None, 0, 0),
-            ("local", 0, 0, 0, 0, None, 0, 0),
-            ("mxnet-40", 1, 7, 45, 1, None, 0, 100),
-            ("stitch", 1, 15, 90, 1, "stitcher", 0, 10),
+            ("cpu-1-6", 1, 1, 7, 0, None, 0, 0, 200),
+            ("cpu-1-24", 1, 1, 21, 0, None, 0, 0, 100),
+            ("gpu-20", 1, 3, 21, 1, None, 0, 0, 100),
+            ("gpu-40", 1, 7, 45, 1, None, 0, 0, 0),
+            ("local", 0, 0, 0, 0, None, 0, 0, 0),
+            ("mxnet-40", 1, 7, 45, 1, None, 1, 0, 100),
+            ("stitch", 1, 15, 90, 1, "stitcher", 0, 0, 10),
         ],
         dtype=[
             ("cluster_name", "O"),
@@ -41,6 +42,7 @@ def setup_for_cloud(models):
             ("worker_memory", "<i8"),
             ("num_gpus", "<i8"),
             ("affinity_label", "O"),
+            ("skip_decide_worker", "<i8"),
             ("min_workers", "<i8"),
             ("max_workers", "<i8"),
         ],

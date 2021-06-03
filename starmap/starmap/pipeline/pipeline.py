@@ -114,6 +114,7 @@ def get_schema_and_models(prefix=None):
             worker_memory: int  # GB
             num_gpus: int
             affinity_label = NULL: varchar(30)
+            skip_decide_worker: int
             min_workers: int
             max_workers: int
             dask_cluster_ts = CURRENT_TIMESTAMP : timestamp

@@ -108,5 +108,9 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
     && rm -rf ${HOMEDIR}/wheels
 
+# Add distributed update with skip_decide_worker feature.
+RUN pip install --upgrade \
+    git+https://github.com/deisseroth-lab/distributed.git@50f05c470137e8c9b4a9c84f36c536a087417d20#egg=distributed
+
 COPY . /starmap/
 RUN pip install --no-deps /starmap

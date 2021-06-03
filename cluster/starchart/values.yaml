@@ -237,30 +237,28 @@ daskhub:
                     - matchExpressions:
                         - key: cloud.google.com/gke-preemptible
                           operator: DoesNotExist
-          extraContainerConfig:
-            env:
-              - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
-                value: "120s"
-              - name: DASK_DISTRIBUTED__ADAPTIVE__INTERVAL
-                value: "5s"
-              - name: DASK_DISTRIBUTED__ADAPTIVE__WAIT_COUNT
-                value: "6"
-              - name: DASK_DISTRIBUTED__ADAPTIVE__TARGET_DURATION
-                value: "300s"
 
-
-      # Note that all worker.extra{Pod,Container}Config is handled in extraConfig below.
+      # Note that certain extra{Pod,Container}Config is handled in extraConfig below.
       # One cannot have a YAML stanza above together with the corresponding stanza in
       # options_handler below.
 
       extraConfig:
         optionHandler: |
-          from dask_gateway_server.options import Options, Integer, Float, Select
+          from dask_gateway_server.options import Bool, Options, Integer, Float, Select
           def options_handler(options):
               opts = {
                   "adaptive_period": 30,
                   "worker_cores": options.worker_cores,
                   "worker_memory": int(options.worker_memory * 2**30),
+                  "scheduler_extra_container_config": {
+                      "env": [{
+                          "name": "DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL",
+                          "value": "120s"
+                      }, {
+                          "name": "DASK_DISTRIBUTED__SCHEDULER__SKIP_DECIDE_WORKER",
+                          "value": str(options.skip_decide_worker)
+                      }]
+                  },
                   "worker_extra_container_config": {
                       "resources": {
                           "limits": {"cpu": options.reserved_cores },
@@ -357,6 +355,7 @@ daskhub:
               Integer("worker_memory", default=48, label="Worker Memory"),
               Integer("num_gpus", default=0, label="Worker GPUs"),
               Select("affinity_label", ["none", "stitcher"], default="none"),
+              Integer("skip_decide_worker", default=0, label="Turn off Scheduler decide_worker"),
               handler=options_handler,
           )
 
