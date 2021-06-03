@@ -1731,6 +1731,7 @@ def get_schema_and_models(prefix=None):
         class SegmentViz(dj.Computed):
             definition = """
             -> NucleusSegmentConvert
+            -> CellSegmentConvert
             -> CellExpandConvert
             ---
             segment_viz_payload: longblob
