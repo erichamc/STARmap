@@ -107,7 +107,7 @@ def get_schema_and_models(prefix=None):
         @schema
         class DaskCluster(dj.Lookup):
             definition = """
-            cluster_name: varchar(32)
+            cluster_kind: varchar(32)
             ---
             worker_cores: int
             reserved_cores: int
@@ -115,29 +115,6 @@ def get_schema_and_models(prefix=None):
             num_gpus: int
             affinity_label = NULL: varchar(30)
             skip_decide_worker: int
-            min_workers: int
-            max_workers: int
-            dask_cluster_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-        @schema
-        class DaskClusterId(dj.Lookup):
-            definition = """
-            api_token_hash: char(32)
-            -> DaskCluster
-            ---
-            cluster_id: char(64)
-            dask_cluster_id_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-        @schema
-        class DaskClusterState(dj.Lookup):
-            definition = """
-            api_token_hash: char(32)
-            -> DaskCluster
-            ---
-            desired_state: enum('RUN', 'PAUSE', 'RESTART', 'SHUTDOWN')
-            dask_cluster_state_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema
@@ -145,10 +122,22 @@ def get_schema_and_models(prefix=None):
             definition = """
             dask_cluster_table_join_id : int auto_increment
             ---
+            -> DaskCluster
+            num_workers : int
             table_name : varchar(300)
             stitch_algorithm = NULL : varchar(30)
-            -> DaskCluster
             dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+        @schema
+        class DaskClusterDetails(dj.Lookup):
+            definition = """
+            api_token_hash: char(32)
+            hostname: varchar(253)
+            ---
+            -> DaskCluster
+            cluster_name: char(64)
+            dask_cluster_name_ts = CURRENT_TIMESTAMP : timestamp
             """
 
         @schema

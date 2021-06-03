@@ -19,10 +19,6 @@ dependencies:
     repository: "file://subcharts/runner"
     version: 0.0.1
     condition: runner.enabled
-  - name: daskmanager
-    repository: "file://subcharts/daskmanager"
-    version: 0.0.1
-    condition: daskmanager.enabled
   - name: viewer
     repository: "file://subcharts/viewer"
     version: 0.0.1

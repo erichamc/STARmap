@@ -7,21 +7,23 @@
     <caption>List of Dask Clusters</caption>
     <thead class="table-light">
         <tr>
+            <th>Kind</th>
+            <th>Hostname</th>
             <th>Name</th>
-            <th>Id (Status)</th>
             <th>Created</th>
         </tr>
     </thead>
     <tbody>
         {% for c in clusters %}
         <tr>
-            <td>{{ c.cluster_name }}</td>
+            <td>{{ c.cluster_kind }}</td>
+            <td>{{ c.hostname }}</td>
             <td>
                 <a href="{{ c.cluster_link }}" target="_blank">
-                    {{ c.cluster_id }}
+                    {{ c.cluster_name }}
                 </a>
             </td>
-            <td>{{ moment(c.dask_cluster_id_ts).format() }}</td>
+            <td>{{ moment(c.dask_cluster_name_ts).format() }}</td>
         </tr>
         {% endfor %}
     </tbody>

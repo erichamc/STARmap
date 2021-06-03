@@ -428,7 +428,7 @@ def setup_pipeline(
     # The topological sort order that `pipeline.populate` is not guaranteed to
     # fully complete an acquisition in less than 3 passes.
     for _ in range(3):
-        pipeline.populate(schema, models, "local")
+        pipeline.populate(schema, models)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds

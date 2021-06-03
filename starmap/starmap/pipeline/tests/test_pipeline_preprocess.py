@@ -25,7 +25,7 @@ def test_qa(schema_models, testdata_big):
         )
     )
 
-    pipeline.populate(schema, models, "local")
+    pipeline.populate(schema, models)
 
     chn, num, img = models.RawDataQaRound.Fov().fetch(
         "raw_data_qa_round_channel", "raw_data_qa_round_num", "raw_data_qa_round_image"
@@ -85,7 +85,7 @@ def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
     # The topological sort order that `pipeline.populate` is not guaranteed to
     # fully complete an acquisition in less than 3 passes.
     for _ in range(3):
-        pipeline.populate(schema, models, "local")
+        pipeline.populate(schema, models)
 
     stitch_solutions_path = (models.StitchRound & params).fetch1(
         "stitch_round_solutions_path"
@@ -160,7 +160,7 @@ def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
-    pipeline.populate(schema, models, "local")
+    pipeline.populate(schema, models)
 
     tiff_path = models.TiffStackRound().fetch1("tiff_stack_round_path")
     deconv_path = models.PreprocessRound().fetch1("preprocess_round_path")

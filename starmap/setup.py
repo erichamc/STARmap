@@ -26,7 +26,6 @@ setuptools.setup(
     python_requires=">=3.7",
     scripts=[
         "starmap/pipeline/starmap_runner.py",
-        "starmap/pipeline/starmap_dask_manager.py",
         "starmap/pipeline/starmap_db_init.py",
     ],
     install_requires=[

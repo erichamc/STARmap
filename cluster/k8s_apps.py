@@ -40,7 +40,6 @@ def main(tag, update, diff, helm_args):
         "daskhub.dask-gateway.gateway.backend.image.tag",
         "frontend.image.tag",
         "runner.image.tag",
-        "daskmanager.image.tag",
         "viewer.image.tag",
     ]
     for image_tag in image_tags:
