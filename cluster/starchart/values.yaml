@@ -392,19 +392,19 @@ runner:
 
   clusters:
     - name: local
-      replicaCount: 3
+      replicaCount: 4
     - name: cpu-1-6
-      replicaCount: 4
+      replicaCount: 2
     - name: cpu-1-24
-      replicaCount: 4
+      replicaCount: 2
     - name: gpu-20
-      replicaCount: 3
+      replicaCount: 2
     - name: gpu-40
-      replicaCount: 3
+      replicaCount: 2
     - name: mxnet-40
       replicaCount: 2
     - name: stitch
-      replicaCount: 4
+      replicaCount: 2
 
   image:
     repository: gcr.io/starmap-251322/starmap_worker
