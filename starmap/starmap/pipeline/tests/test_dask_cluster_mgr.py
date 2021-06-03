@@ -5,7 +5,7 @@ import time
 import dask_gateway
 import pytest
 
-from starmap.pipeline import dask_cluster_mgr
+from starmap import pipeline
 
 
 class DaskClusterMgrTestError(Exception):
@@ -65,7 +65,7 @@ def setup_db(models):
 
 @pytest.mark.slow("Takes many seconds to start of server and create db")
 def test_dask_cluster_mgr(gateway, models):
-    with dask_cluster_mgr.DaskClusterManager("c1", gateway, models) as mgr:
+    with pipeline.DaskClusterManager("c1", models, gateway) as mgr:
         # Verify kind is set correctly
         assert mgr.kind == "c1"  #
         # Verify the db entry is correct
@@ -76,7 +76,21 @@ def test_dask_cluster_mgr(gateway, models):
     assert len(models.DaskClusterDetails()) == 0
 
     # Non-existent cluster kind raises exception.
-    with pytest.raises(dask_cluster_mgr.ClusterError):
-        dask_cluster_mgr.DaskClusterManager("c3", gateway, models)
+    with pytest.raises(pipeline.DaskClusterError):
+        pipeline.DaskClusterManager("c3", models, gateway)
 
-    # TODO: Test scaling by giving the gateway access to resources.
+    # Check that the db is cleaned up.
+    assert len(models.DaskClusterDetails()) == 0
+
+    with pipeline.DaskClusterManager("local", models, gateway) as mgr:
+        assert mgr.kind == "local"
+        assert mgr.client is None
+        assert mgr.cluster is None
+        # The following should be no-ops
+        mgr.scale_by_table("Foo")
+        mgr.scale_by_num(0)
+
+    # Check that the db is cleaned up.
+    assert len(models.DaskClusterDetails()) == 0
+
+    # TODO: Test scaling non-local cluster by giving the gateway access to resources.

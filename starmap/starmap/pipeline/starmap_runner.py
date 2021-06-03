@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 def main(cluster_kind):
     schema, models = pipeline.get_schema_and_models()
     gateway = pipeline.create_gateway()
-    with pipeline.DaskClusterManager(cluster_kind, gateway, models) as cluster_mgr:
+    with pipeline.DaskClusterManager(cluster_kind, models, gateway) as cluster_mgr:
         while True:
             logger.info("Beginning populate loop for cluster %s", cluster_kind)
             start = time.time()

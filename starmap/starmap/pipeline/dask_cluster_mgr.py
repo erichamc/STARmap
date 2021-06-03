@@ -13,7 +13,7 @@ from tenacity import retry, stop_after_delay, wait_random_exponential
 logger = logging.getLogger(__name__)
 
 
-class ClusterError(Exception):
+class DaskClusterError(Exception):
     pass
 
 
@@ -27,37 +27,28 @@ def create_gateway(as_worker=False):
 
 
 class DaskClusterManager:
-    def __init__(self, kind, gateway, models, hostname=None):
+    def __init__(self, kind, models, gateway=None, hostname=None):
         signal.signal(signal.SIGINT, self.shutdown_gracefully)
         signal.signal(signal.SIGTERM, self.shutdown_gracefully)
 
         self.kind = kind
-        self.models = models
+        self._models = models
         if hostname is None:
             hostname = socket.gethostname()
 
         try:
             cluster_defn = (
-                self.models.DaskCluster & {"cluster_kind": self.kind}
+                self._models.DaskCluster & {"cluster_kind": self.kind}
             ).fetch1()
         except dj.DataJointError as err:
-            raise ClusterError("Worker kind not known: %s" % self.kind) from err
+            raise DaskClusterError("Worker kind not known: %s" % self.kind) from err
         logger.info("Cluster definition: %s", cluster_defn)
-
-        # The cluster options are the non-primary keys of DaskCluster.
-        option_keys = set(self.models.DaskCluster.heading.attributes.keys())
-        option_keys -= set(self.models.DaskCluster.primary_key)
-
-        cluster_options = gateway.cluster_options()
-        for key in option_keys:
-            if cluster_defn[key] is not None:
-                cluster_options[key] = cluster_defn[key]
 
         # The api_token is associated with a set of clusters.  A cluster created with
         # an api_token can only be accessed using that api_token.  The hash of the
         # token is used in database insert/fetch, as the database is readable to
         # all users.
-        if hasattr(gateway.auth, "api_token"):
+        if gateway and hasattr(gateway.auth, "api_token"):
             api_token = gateway.auth.api_token
             hash_object = hashlib.md5(api_token.encode("utf-8"))
 
@@ -69,34 +60,50 @@ class DaskClusterManager:
 
             api_token_hash = "%030x" % random.randrange(16 ** 32)
 
-        self.cluster = gateway.new_cluster(cluster_options)
+        if kind == "local":
+            self.cluster = None
+            self.client = None
+            cluster_name = ""
+        else:
+            if gateway is None:
+                raise DaskClusterError("Must provide gateway for non-local cluster")
+            # The cluster options are the non-primary keys of DaskCluster.
+            option_keys = set(self._models.DaskCluster.heading.attributes.keys())
+            option_keys -= set(self._models.DaskCluster.primary_key)
 
-        self.cluster_details = dict(
+            cluster_options = gateway.cluster_options()
+            for key in option_keys:
+                if cluster_defn[key] is not None:
+                    cluster_options[key] = cluster_defn[key]
+
+            self.cluster = gateway.new_cluster(cluster_options)
+            self.client = self.cluster.get_client()
+            cluster_name = self.cluster.name
+
+            def setup_logging(dask_worker):
+                """Setup worker logging handlers and formatters."""
+                import logging
+
+                root_logger = logging.getLogger()
+                root_logger.setLevel(logging.INFO)
+                # By default, only one handler and its the stream handler
+                stream_handler = root_logger.handlers[0]
+                formatter = logging.Formatter(
+                    "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
+                    datefmt="%Y-%m-%d %H:%M:%S",
+                )
+                stream_handler.setFormatter(formatter)
+
+            self.client.register_worker_callbacks(setup=setup_logging)
+
+        self._cluster_details = dict(
             api_token_hash=api_token_hash,
             hostname=hostname,
             cluster_kind=kind,
-            cluster_name=self.cluster.name,
+            cluster_name=cluster_name,
         )
-
-        self.models.DaskClusterDetails.insert1(self.cluster_details)
-        self.client = self.cluster.get_client()
-
-        def setup_logging(dask_worker):
-            """Setup worker logging handlers and formatters."""
-            import logging
-
-            root_logger = logging.getLogger()
-            root_logger.setLevel(logging.INFO)
-            # By default, only one handler and its the stream handler
-            stream_handler = root_logger.handlers[0]
-            formatter = logging.Formatter(
-                "%(asctime)s.%(msecs)03d %(module)s:%(lineno)s %(levelname)s %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S",
-            )
-            stream_handler.setFormatter(formatter)
-
-        self.client.register_worker_callbacks(setup=setup_logging)
-        logger.info("Successfully created cluster: %s %s", kind, self.cluster.name)
+        self._models.DaskClusterDetails.insert1(self._cluster_details)
+        logger.info("Successfully created cluster: %s %s", kind, cluster_name)
 
     def __enter__(self):
         return self
@@ -106,10 +113,13 @@ class DaskClusterManager:
 
     def shutdown_gracefully(self, signum=None, frame=None):
         logger.info("Shutting down with signal %s", signum)
-        (self.models.DaskClusterDetails & self.cluster_details).delete_quick()
-        self.cluster.shutdown()
+        (self._models.DaskClusterDetails & self._cluster_details).delete_quick()
+        if self.cluster:
+            self.cluster.shutdown()
 
     def scale_by_num(self, num_workers, min_workers=None):
+        if not self.cluster:
+            return
         if min_workers is None:
             min_workers = max(1, num_workers // 2)
         assert min_workers <= num_workers
@@ -117,12 +127,14 @@ class DaskClusterManager:
         self.cluster_check(min_workers)
 
     def scale_by_table(self, table_name, stitch_algorithm=None, frac=0.5):
+        if not self.cluster:
+            return
         restrict = {
             "cluster_kind": self.kind,
             "table_name": table_name,
             "stitch_algorith": stitch_algorithm,
         }
-        query = self.models.DaskClusterTableJoin & restrict
+        query = self._models.DaskClusterTableJoin & restrict
         # This should be unique, though not enforced by schema.
         num_workers = query.fetch1("num_workers")
         num_workers = int(num_workers)  # convert np.int returned by datajoint
@@ -133,7 +145,9 @@ class DaskClusterManager:
         wait=wait_random_exponential(multiplier=1, min=10, max=60),
     )
     def cluster_check(self, min_workers):
+        if not self.cluster:
+            return
         current_workers = len(self.cluster.scheduler_info["workers"])
         if current_workers < min_workers:
             msg = "Cluster not ready: %s of desired %s" % (current_workers, min_workers)
-            raise ClusterError(msg)
+            raise DaskClusterError(msg)

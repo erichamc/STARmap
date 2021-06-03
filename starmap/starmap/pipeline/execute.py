@@ -3,7 +3,7 @@ import logging
 
 import prometheus_client as prom
 
-from starmap.pipeline import dask_cluster_mgr, table_metadata
+from starmap import pipeline
 
 logger = logging.getLogger(__name__)
 
@@ -23,18 +23,18 @@ SCALING_FAILURE_COUNTER = prom.Counter(
 def populate(
     schema,
     models,
-    cluster_mgr=None,
+    cluster_mgr,
     reserve=False,
     max_calls=None,
     suppress_exc=False,
 ):
     """Populate pipeline tables assigned to one dask cluster manager."""
-    kind = cluster_mgr.kind if cluster_mgr is not None else "local"
+    kind = cluster_mgr.kind
     query = models.DaskClusterTableJoin & {"cluster_kind": kind}
     table_join = query.fetch("table_name", "stitch_algorithm")
     table_join = dict(zip(*table_join))
 
-    sorted_tables = table_metadata.get_sorted_computed_tables(schema, models)
+    sorted_tables = pipeline.get_sorted_computed_tables(schema, models)
     logger.info("Sorted table ordering: %s", sorted_tables)
 
     for table_name in sorted_tables:
@@ -45,13 +45,12 @@ def populate(
         logger.info("populating %s", table_name)
 
         stitch_algorithm = table_join[table_name]
-        if cluster_mgr is not None:
-            try:
-                cluster_mgr.scale_by_table(table_name)
-            except dask_cluster_mgr.ClusterError:
-                SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
-                logging.error("Could not scale cluster for %s", table_name)
-                break
+        try:
+            cluster_mgr.scale_by_table(table_name)
+        except pipeline.DaskClusterError:
+            SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
+            logging.error("Could not scale cluster for %s", table_name)
+            break
 
         table = getattr(models, table_name)
         needs_gpu = table.heading.table_status.get("comment") == "gpu"
@@ -62,7 +61,7 @@ def populate(
             restrict.append(restrict_query.fetch("KEY"))
             logger.info("restriction:\n%s", restrict)
 
-        if cluster_mgr is None and needs_gpu:
+        if kind == "local" and needs_gpu:
             logger.info("Running with gpu in single-threaded mode")
             import dask
 
