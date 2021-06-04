@@ -42,6 +42,8 @@ def populate(
         if table_name not in table_join:
             continue
 
+        cluster_mgr.health_check()
+
         logger.info("populating %s", table_name)
 
         stitch_algorithm = table_join[table_name]

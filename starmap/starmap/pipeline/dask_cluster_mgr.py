@@ -3,14 +3,19 @@
 import hashlib
 import logging
 import os
+import re
+import requests
 import signal
 import socket
 
 import dask_gateway
 import datajoint as dj
+from prometheus_client import parser
 from tenacity import retry, stop_after_delay, wait_random_exponential
 
 logger = logging.getLogger(__name__)
+
+MAX_SCHEDULER_MEMORY = 800 * 1024 * 1024
 
 
 class DaskClusterError(Exception):
@@ -123,6 +128,30 @@ class DaskClusterManager:
         self.cluster = None
         self.client = None
 
+    def health_check(self):
+        if self.cluster is None:
+            return
+
+        # Lookup prometheus metrics of scheduler.
+        scheduler_address = self.cluster.scheduler_info["address"]
+        match = re.match("^tls://(.*):8786$", scheduler_address)
+        ip_addr = match.group(1)
+        url = f"http://{ip_addr}:8787/metrics"
+        response = requests.get(url)
+
+        # If memory has grown too large, cleanup and exit.
+        resident_memory = "process_resident_memory_bytes"  # family and sample name
+        for family in parser.text_string_to_metric_families(response.text):
+            if family.name == resident_memory:
+                for sample in family.samples:
+                    if sample.name == resident_memory:
+                        if sample.value > MAX_SCHEDULER_MEMORY:
+                            self.shutdown_gracefully()
+                            raise SystemExit("Memory reached: %s" % sample.value)
+                        return
+
+
+def get_prom_metrics(url):
     def scale_or_adapt(self):
         query = self._models.DaskCluster & {"cluster_kind": self.kind}
         adapt = query.fetch1("adapt")
