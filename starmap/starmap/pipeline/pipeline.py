@@ -37,7 +37,7 @@ def get_schema_and_models(prefix=None):
             return super().key_source & (Pipeline.Processing * Pipeline.Specification)
 
     class PathTableMixin:
-        """Provides a `path` method for creating a method unique to a db key."""
+        """Provides methods for creating paths unique to a db key."""
 
         def proc_path(self, column, key):
             return self._path(column, key, "processing_dir")
@@ -65,6 +65,17 @@ def get_schema_and_models(prefix=None):
             )
             key[column] = path_full
             return path_full
+
+    class ConvertTableMixin(PathTableMixin):
+        """Provides methods for doing conversion of data to z-proj, tiff, and viz formats."""
+        def convert_round(self, path, prefix, key, layer_type):
+            arr = storage.read_array(path)
+            arr_z = utils.max(arr, "z").chunk({"x": 8192, "y": 8192})
+            tasks = [
+                self.write_z_proj(arr_z, prefix, key),
+                self.write_viz(arr, arr_z, prefix, key, layer_type),
+            ]
+            utils.compute(tasks)
 
         def write_z_proj(self, arr_z, prefix, key):
             column_z = f"{prefix}_z_path"
@@ -629,7 +640,7 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class StitchConvertRound(dj.Computed, PathTableMixin):
+        class StitchConvertRound(dj.Computed, ConvertTableMixin):
             definition = """
             -> StitchConvert
             -> StitchRound
@@ -647,14 +658,8 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["stitch_convert_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-                arr = storage.read_array(path)
-                arr_z = utils.max(arr, "z")
                 prefix = "stitch_convert_round"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
-                ]
-                utils.compute(tasks)
+                self.convert_round(path, prefix, key, "image")
                 self.insert1(key)
 
         @schema
@@ -1057,7 +1062,7 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class RegisterConvertRound(dj.Computed, PathTableMixin):
+        class RegisterConvertRound(dj.Computed, ConvertTableMixin):
             definition = """
             -> RegisterFull
             -> RegisterFullRound
@@ -1077,14 +1082,8 @@ def get_schema_and_models(prefix=None):
                 path = (Pipeline.RegisterFullRound & key).fetch1(
                     "register_full_round_path"
                 )
-                arr = storage.read_array(path)
-                arr_z = utils.max(arr, "z")
                 prefix = "register_convert_round"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="image"),
-                ]
-                utils.compute(tasks)
+                self.convert_round(path, prefix, key, "image")
                 self.insert1(key)
 
         @schema
@@ -1479,7 +1478,7 @@ def get_schema_and_models(prefix=None):
                 self.Round.insert1({**orig_key, "acquisition_round": round_base})
 
         @schema
-        class NucleusSegmentConvert(dj.Computed, PathTableMixin):
+        class NucleusSegmentConvert(dj.Computed, ConvertTableMixin):
             definition = """
             -> NucleusSegment
             ---
@@ -1496,14 +1495,8 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["nucleus_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
-                arr = storage.read_array(path)
-                arr_z = utils.max(arr, "z")
                 prefix = "nucleus_segment_convert"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
-                ]
-                utils.compute(tasks)
+                self.convert_round(path, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
@@ -1619,7 +1612,7 @@ def get_schema_and_models(prefix=None):
                 )
 
         @schema
-        class CellSegmentConvert(dj.Computed, PathTableMixin):
+        class CellSegmentConvert(dj.Computed, ConvertTableMixin):
             definition = """
             -> CellSegment
             ---
@@ -1636,14 +1629,8 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["cell_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
-                arr = storage.read_array(path)
-                arr_z = utils.max(arr, "z")
                 prefix = "cell_segment_convert"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
-                ]
-                utils.compute(tasks)
+                self.convert_round(path, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
@@ -1691,7 +1678,7 @@ def get_schema_and_models(prefix=None):
                 self.insert1(key)
 
         @schema
-        class CellExpandConvert(dj.Computed, PathTableMixin):
+        class CellExpandConvert(dj.Computed, ConvertTableMixin):
             definition = """
             -> CellExpand
             ---
@@ -1708,14 +1695,8 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["cell_expand_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
-                arr = storage.read_array(path)
-                arr_z = utils.max(arr, "z")
                 prefix = "cell_expand_convert"
-                tasks = [
-                    self.write_z_proj(arr_z, prefix, key),
-                    self.write_viz(arr, arr_z, prefix, key, layer_type="segmentation"),
-                ]
-                utils.compute(tasks)
+                self.convert_round(path, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
