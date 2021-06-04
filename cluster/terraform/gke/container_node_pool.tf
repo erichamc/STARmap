@@ -1,13 +1,7 @@
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_igneous2" {
+resource "google_container_node_pool" "igneous" {
   autoscaling {
     max_node_count = "500"
     min_node_count = "1"
-  }
-
-  lifecycle {
-    ignore_changes = [
-      node_count
-    ]
   }
 
   cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
@@ -20,19 +14,19 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_ign
   }
 
   max_pods_per_node = "110"
-  name              = "igneous2"
+  name              = "igneous"
 
   node_config {
     disk_size_gb = "10"
     disk_type    = "pd-standard"
-    image_type   = "COS"
+    image_type   = "COS_CONTAINERD"
 
     labels = {
       "starmap.org/node-purpose" = "igneous"
     }
 
     local_ssd_count = "0"
-    machine_type    = "e2-standard-16"
+    machine_type    = "n1-highcpu-16"
 
     metadata = {
       disable-legacy-endpoints = "true"
@@ -54,7 +48,6 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_ign
     }
   }
 
-  node_count     = "1"
   node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
