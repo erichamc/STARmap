@@ -14,6 +14,7 @@ def setup_for_local(schema, models):
         "num_gpus": 0,
         "affinity_label": None,
         "skip_decide_worker": 0,
+        "num_workers": 0,
     }
     models.DaskCluster.insert1(local_cluster)
 
@@ -28,12 +29,12 @@ def setup_for_local(schema, models):
 def setup_for_cloud(models):
     cluster = np.array(
         [
-            ("cpu-1-6", 1, 1, 7, 0, None, 0),
-            ("cpu-1-24", 1, 1, 21, 0, None, 0),
-            ("gpu-20", 1, 3, 21, 1, None, 0),
-            ("local", 0, 0, 0, 0, None, 0),
-            ("mxnet-40", 1, 7, 45, 1, None, 1),
-            ("stitch", 1, 15, 90, 1, "stitcher", 0),
+            ("cpu-1-6", 1, 1, 7, 0, None, 0, 100),
+            ("cpu-1-24", 1, 1, 21, 0, None, 0, 50),
+            ("gpu-20", 1, 3, 21, 1, None, 0, 30),
+            ("local", 0, 0, 0, 0, None, 0, 0),
+            ("mxnet-40", 1, 7, 45, 1, None, 1, 50),
+            ("stitch", 1, 15, 90, 1, "stitcher", 0, 1),
         ],
         dtype=[
             ("cluster_kind", "O"),
@@ -43,6 +44,7 @@ def setup_for_cloud(models):
             ("num_gpus", "<i8"),
             ("affinity_label", "O"),
             ("skip_decide_worker", "<i8"),
+            ("num_workers", "<i8"),
         ],
     )
     models.DaskCluster.insert(cluster)
