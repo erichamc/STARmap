@@ -116,7 +116,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-b", "us-central1-f", "us-central1-a"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -196,7 +196,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-b", "us-central1-a", "us-central1-f"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -264,7 +264,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-a", "us-central1-f", "us-central1-b"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -332,7 +332,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f", "us-central1-a", "us-central1-b"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -412,7 +412,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-a", "us-central1-b", "us-central1-f"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -469,7 +469,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_man
   }
 
   node_count     = "1"
-  node_locations = ["us-central1-b", "us-central1-f", "us-central1-a"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
@@ -532,7 +532,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
   }
 
   node_count     = "21"
-  node_locations = ["us-central1-a", "us-central1-f", "us-central1-b"]
+  node_locations = ["us-central1-f"]
   project        = "starmap-251322"
 
   upgrade_settings {
