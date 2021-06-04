@@ -165,9 +165,6 @@ def jobs():
             (models.schema.jobs & {"status": "error"}).delete()
             flash("Error jobs deleted", category="success")
     clusters = models.DaskClusterDetails.fetch(as_dict=True)
-    import pprint
-
-    pprint.pprint(clusters)
     cmap = {}
     for cluster in clusters:
         kind = cluster["cluster_kind"]
@@ -176,7 +173,6 @@ def jobs():
         cmap[(host, kind)] = cid2link(name)
 
     jobs = models.schema.jobs.fetch(as_dict=True, order_by="timestamp desc")
-    pprint.pprint(jobs)
     for job in jobs:
         host = job["host"]
         match = re.match(r"^starchart-runner-(?P<kind>.*)-\w+-\w+$", host)
@@ -205,6 +201,37 @@ def clusters():
     for cluster in clusters:
         cluster["cluster_link"] = cid2link(cluster["cluster_name"])
     return render_template("clusters.html", clusters=clusters)
+
+
+@pipeline_bp.route("/todo", methods=["GET"])
+@register_breadcrumb(pipeline_bp, ".todo", "To Do")
+def todo():
+    table_names = get_sorted_computed_tables(models.schema, models)
+    work = []
+    join = models.DaskClusterTableJoin.fetch("table_name", "cluster_kind")
+    join = dict(zip(*join))
+    for order, table_name in enumerate(table_names):
+        table = getattr(models, table_name)
+        num_jobs = len(table()._jobs_to_do([]) - table())
+        work.append(
+            {
+                "order": order,
+                "table_name": table_name,
+                "cluster_kind": join[table_name],
+                "num_jobs": num_jobs,
+            }
+        )
+    return render_template("todo.html", work=work)
+
+
+# Not a perfect topological sort.
+# Copied from starmap.pipeline.table_metadata
+def get_sorted_computed_tables(schema, models):
+    return [
+        dj.table.lookup_class_name(table, context=models.__dict__)
+        for table in dj.Diagram(schema).topological_sort()
+        if dj.diagram._get_tier(table) == dj.Computed
+    ]
 
 
 @pipeline_bp.route("/diagram")

@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}To Do{% endblock %}
+
+{% block content %}
+
+<p>
+    <small>
+        Be aware that this page is the result of expensive DB operations,
+        and so may be slow sometimes.  Do not refresh too much.
+    </small>
+</p>
+
+
+<table class="table table-bordered table-sm data-table">
+    <caption>Jobs To Do per Table</caption>
+    <thead class="table-light">
+        <tr>
+            <th>Topological Ordering</th>
+            <th>Table Name</th>
+            <th>Cluster Kind</th>
+            <th># Jobs</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for w in work %}
+        <tr>
+            <td>{{ w.order }}</td>
+            <td>{{ w.table_name }}</td>
+            <td>{{ w.cluster_kind }}</td>
+            <td>{{ w.num_jobs }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('.data-table').DataTable({
+            "order": [[ 3, "desc" ]],
+            "pageLength": 50
+        });
+    });
+</script>
+{% endblock %}
