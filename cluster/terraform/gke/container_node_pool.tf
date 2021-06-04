@@ -26,7 +26,7 @@ resource "google_container_node_pool" "igneous" {
     }
 
     local_ssd_count = "0"
-    machine_type    = "n1-highcpu-16"
+    machine_type    = "n1-standard-16"
 
     metadata = {
       disable-legacy-endpoints = "true"
