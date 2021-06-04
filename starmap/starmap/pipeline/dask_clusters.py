@@ -33,7 +33,7 @@ def setup_for_cloud(models):
             ("gpu-20", 1, 3, 21, 1, None, 0, 5, 60, 1),
             ("gpu-40", 1, 7, 45, 1, None, 0, 5, 60, 1),
             ("local", 0, 0, 0, 0, None, 0, 0, 0, 0),
-            ("mxnet-40", 1, 7, 45, 1, None, 1, 5, 50, 0),
+            ("mxnet-40", 1, 7, 45, 1, None, 1, 5, 50, 1),
             ("stitch", 1, 15, 90, 1, "stitcher", 0, 1, 1, 0),
         ],
         dtype=[
