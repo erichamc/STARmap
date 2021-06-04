@@ -120,6 +120,8 @@ class DaskClusterManager:
         (self._models.DaskClusterDetails & self._cluster_details).delete_quick()
         if self.cluster:
             self.cluster.shutdown()
+        self.cluster = None
+        self.client = None
 
     def scale(self):
         query = self._models.DaskCluster & {"cluster_kind": self.kind}

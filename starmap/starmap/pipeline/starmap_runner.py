@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pipeline worker that populates tables for a single cluster."""
+import atexit
 import argparse
 import logging
 import time
@@ -12,7 +13,17 @@ logger = logging.getLogger(__name__)
 def main(cluster_kind):
     schema, models = pipeline.get_schema_and_models()
     gateway = pipeline.create_gateway()
-    with pipeline.DaskClusterManager(cluster_kind, models, gateway) as cluster_mgr:
+    mgr_to_cleanup = pipeline.DaskClusterManager(cluster_kind, models, gateway)
+
+    # Make sure the mgr is cleaned if there is a problem.
+    # This might not be necessary, but there seems to be some way for
+    # the normal cleanup not to happen, perhaps if processing is ongoing.
+    def cleanup():
+        mgr_to_cleanup.shutdown_gracefully()
+
+    atexit.register(cleanup)
+
+    with mgr_to_cleanup as cluster_mgr:
         while True:
             start = time.time()
 
