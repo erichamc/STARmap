@@ -4,6 +4,7 @@ import logging
 import dask
 import dask.array as da
 import numpy as np
+import prometheus_client as prom
 from tenacity import (
     before_sleep_log,
     retry,
@@ -14,6 +15,26 @@ from tenacity import (
 from concurrent.futures import CancelledError
 
 logger = logging.getLogger(__name__)
+
+
+STATE_ENUM = prom.Enum(
+    "starmap_state",
+    "State of the pipeline processing",
+    ["table"],
+    states=["running", "stopped"],
+)
+
+
+def update_state(func):
+    def wrapper_func(*args, **kwargs):
+        self = args[0]
+        table_name = self.__class__.__name__
+        STATE_ENUM.labels(table=table_name).state("running")
+        retval = func(*args, **kwargs)
+        STATE_ENUM.labels(table=table_name).state("stopped")
+        return retval
+
+    return wrapper_func
 
 
 @retry(
