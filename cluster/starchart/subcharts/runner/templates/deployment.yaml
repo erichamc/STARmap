@@ -1,16 +1,16 @@
-{{- range $cluster := .Values.clusters -}}
+{{- range $clusterName, $cluster := .Values.clusters -}}
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "runner.fullname" $ }}-{{ $cluster.name }}
+  name: {{ include "runner.fullname" $ }}-{{ $clusterName }}
   labels:
     {{- include "runner.labels" $ | nindent 4 }}
 spec:
-  replicas: {{ $cluster.replicaCount }}
+  replicas: {{ $cluster.replicas }}
   selector:
     matchLabels:
-      app.kubernetes.io/cluster: {{ $cluster.name }}
+      app.kubernetes.io/cluster: {{ $clusterName }}
       {{- include "runner.selectorLabels" $ | nindent 6 }}
   template:
     metadata:
@@ -18,7 +18,7 @@ spec:
         {{- toYaml . | nindent 8 }}
       {{- end }}
       labels:
-        app.kubernetes.io/cluster: {{ $cluster.name }}
+        app.kubernetes.io/cluster: {{ $clusterName }}
         {{- include "runner.selectorLabels" $ | nindent 8 }}
     spec:
       {{- with $.Values.imagePullSecrets }}
@@ -36,7 +36,7 @@ spec:
           command: {{ $.Values.command }}
           args:
             - "--cluster"
-            - "{{ $cluster.name }}"
+            - "{{ $clusterName }}"
           resources:
             {{- toYaml $.Values.resources | nindent 12 }}
           {{- with $.Values.extraEnv }}

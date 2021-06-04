@@ -391,18 +391,18 @@ runner:
   enabled: true
 
   clusters:
-    - name: local
-      replicaCount: 4
-    - name: cpu-1-6
-      replicaCount: 2
-    - name: cpu-1-24
-      replicaCount: 2
-    - name: gpu-20
-      replicaCount: 2
-    - name: mxnet-40
-      replicaCount: 2
-    - name: stitch
-      replicaCount: 2
+    local:
+      replicas: 4
+    cpu-1-6:
+      replicas: 4
+    cpu-1-24:
+      replicas: 0
+    gpu-20:
+      replicas: 2
+    mxnet-40:
+      replicas: 0
+    stitch:
+      replicas: 6
 
   image:
     repository: gcr.io/starmap-251322/starmap_worker
