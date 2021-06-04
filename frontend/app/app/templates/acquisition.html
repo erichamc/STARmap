@@ -54,6 +54,9 @@
 <div class="row">
     <div class="col-md-12">
         <h4>Processings</h4>
+
+        {{ dialog_form(form, 'createProcessing', 'Create Processing for ' + acquisition_info.acquisition_name) }}
+
         {% if processings %}
         <table class="table table-bordered table-responsive w-auto">
             <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
@@ -138,8 +141,6 @@
         {% else %}
         No prefixes yet.
         {% endif %}
-
-        {{ dialog_form(form, 'addRoundPrefix', 'Create Round Prefix') }}
     </div>
 
 </div>

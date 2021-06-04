@@ -284,7 +284,13 @@ def acquisition(acquisition_name):
     """Endpoint for viewing details about a specific image collection."""
     restrict = {"acquisition_name": acquisition_name}
 
-    form = create_prefix_form()
+    query = models.Specification - (models.Processing & restrict)
+    spec_choices = [k["specification_params_name"] for k in query.fetch("KEY")]
+
+    form = None
+    if spec_choices:
+        form = forms.ProcessingForm()
+        form.specification_params_name.choices = spec_choices
 
     if request.method == "POST":
         if not form.validate_on_submit():
@@ -293,24 +299,17 @@ def acquisition(acquisition_name):
 
         data = {
             "acquisition_name": acquisition_name,
-            "acquisition_round": form.acquisition_round.data,
-            "acquisition_round_prefix": form.acquisition_round_prefix.data,
+            "specification_params_name": form.specification_params_name.data,
         }
         try:
-            models.AcquisitionRoundPrefix.insert1(data)
+            models.Processing.insert1(data)
         except dj.errors.DuplicateError as err:
-            msg = "Error! Attempted to insert duplicate acquisition round: %s" % err
+            msg = "Error! Attempted to insert duplicate processing: %s" % err
             logger.error(msg)
             return jsonify(msg), 400
 
-        msg = (
-            f"Created new acquisition round {form.acquisition_round.data} "
-            f"with prefix {form.acquisition_round_prefix.data}"
-        )
+        msg = f"Created new processing for spec {form.specification_params_name.data}"
         flash(msg, category="success")
-
-    # Recreate form, as POST may have changed rounds choices.
-    form = create_prefix_form()
 
     acq_info = (models.AcquisitionDoneFile & restrict).fetch1()
 

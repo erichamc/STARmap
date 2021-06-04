@@ -407,7 +407,6 @@ class SpecificationForm(FlaskForm):
 
 
 class ProcessingForm(FlaskForm):
-    acquisition_name = SelectField("Acquisition Name", validators=[DataRequired()])
     specification_params_name = SelectField(
         "Specification Name", validators=[DataRequired()]
     )
