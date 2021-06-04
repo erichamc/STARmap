@@ -67,16 +67,21 @@ class DaskClusterManager:
         else:
             if gateway is None:
                 raise DaskClusterError("Must provide gateway for non-local cluster")
-            # The cluster options are the non-primary keys of DaskCluster.
-            option_keys = set(self._models.DaskCluster.heading.attributes.keys())
-            option_keys -= set(self._models.DaskCluster.primary_key)
-
             cluster_options = gateway.cluster_options()
+            option_keys = [
+                "worker_cores",
+                "reserved_cores",
+                "worker_memory",
+                "num_gpus",
+                "affinity_label",
+                "skip_decide_worker",
+            ]
             for key in option_keys:
                 if cluster_defn[key] is not None:
                     cluster_options[key] = cluster_defn[key]
 
             self.cluster = gateway.new_cluster(cluster_options)
+            self.cluster.scale(cluster_defn["num_workers"])  # asynchronous
             self.client = self.cluster.get_client()
             cluster_name = self.cluster.name
 

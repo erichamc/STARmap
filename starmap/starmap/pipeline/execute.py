@@ -45,12 +45,14 @@ def populate(
         logger.info("populating %s", table_name)
 
         stitch_algorithm = table_join[table_name]
-        try:
-            cluster_mgr.scale_by_table(table_name)
-        except pipeline.DaskClusterError:
-            SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
-            logging.error("Could not scale cluster for %s", table_name)
-            break
+        # Remove per-table scaling for now.  May overwhelm dask gateway when
+        # lots of tables have no work.
+        # try:
+        #     cluster_mgr.scale_by_table(table_name)
+        # except pipeline.DaskClusterError:
+        #     SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
+        #     logging.error("Could not scale cluster for %s", table_name)
+        #     break
 
         table = getattr(models, table_name)
         needs_gpu = table.heading.table_status.get("comment") == "gpu"

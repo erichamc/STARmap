@@ -115,6 +115,7 @@ def get_schema_and_models(prefix=None):
             num_gpus: int
             affinity_label = NULL: varchar(30)
             skip_decide_worker: int
+            num_workers: int
             """
 
         @schema
