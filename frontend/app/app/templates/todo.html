@@ -40,8 +40,9 @@
 <script type="text/javascript">
     $(document).ready(function () {
         $('.data-table').DataTable({
-            "order": [[ 3, "desc" ]],
-            "pageLength": 50
+            order: [[ 3, "desc" ]],
+            pageLength: 50,
+            stateSave: true
         });
     });
 </script>
