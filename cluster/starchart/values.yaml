@@ -396,13 +396,13 @@ runner:
     cpu-1-6:
       replicas: 4
     cpu-1-24:
-      replicas: 0
+      replicas: 2
     gpu-20:
       replicas: 2
     gpu-40:
       replicas: 2
     mxnet-40:
-      replicas: 0
+      replicas: 2
     stitch:
       replicas: 6
 
@@ -466,17 +466,17 @@ igneous:
 
   resources:
     limits:
-      cpu: "15.5"
-      memory: 35G
+      cpu: 15.5
+      memory: 45G
     requests:
       cpu: 15.5
-      memory: 35G
+      memory: 45G
 
   autoscaling:
     enabled: true
     minReplicas: 1
     maxReplicas: 200
-    targetCPUUtilizationPercentage: 70
+    targetCPUUtilizationPercentage: 80
 
   tolerations:
     - key: starmap.org/role
