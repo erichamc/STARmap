@@ -58,14 +58,14 @@
                 {% else %}
                 <a href="#exampleModal-{{loop.index}}" type="button" data-bs-toggle="modal" data-bs-target="#exampleModal-{{loop.index}}"
                     class="text-danger">
-                    {{ j.error_message }}
+                    {{ j.error_message|truncate(50, true) }}
                 </a>
 
                 <div class="modal fade" id="exampleModal-{{loop.index}}" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
                     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-xl">
                     <div class="modal-content">
                         <div class="modal-header">
-                        <h5 class="modal-title" id="exampleModalLabel">{{ j.error_message }}</h5>
+                        <h5 class="modal-title" id="exampleModalLabel">{{ j.error_message|truncate(50, true) }}</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
                         </button>
                         </div>

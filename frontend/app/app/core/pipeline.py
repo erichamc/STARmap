@@ -165,20 +165,26 @@ def jobs():
             (models.schema.jobs & {"status": "error"}).delete()
             flash("Error jobs deleted", category="success")
     clusters = models.DaskClusterDetails.fetch(as_dict=True)
-    cmap = {
-        c["cluster_name"]: (c["hostname"], cid2link(c["cluster_name"]))
-        for c in clusters
-    }
+    import pprint
+
+    pprint.pprint(clusters)
+    cmap = {}
+    for cluster in clusters:
+        kind = cluster["cluster_kind"]
+        name = cluster["cluster_name"]
+        host = cluster["hostname"]
+        cmap[(host, kind)] = cid2link(name)
 
     jobs = models.schema.jobs.fetch(as_dict=True, order_by="timestamp desc")
-    for j in jobs:
-        host = j["host"]
+    pprint.pprint(jobs)
+    for job in jobs:
+        host = job["host"]
         match = re.match(r"^starchart-runner-(?P<kind>.*)-\w+-\w+$", host)
-        kind = match.group("kind") if match else None
-        hostname, cluster_link = cmap.get(kind, (None, None))
-        j["cluster_kind"] = kind
-        j["cluster_hostname"] = hostname
-        j["cluster_link"] = cluster_link
+        kind = match.group("kind")
+        cluster_link = cmap.get((host, kind))
+        job["cluster_kind"] = kind
+        job["cluster_hostname"] = host
+        job["cluster_link"] = cluster_link
 
     return render_template("jobs.html", jobs=jobs, form=form)
 
