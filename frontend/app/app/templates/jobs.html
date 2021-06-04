@@ -12,16 +12,15 @@
 
 {{ dialog_form(form, 'deleteJobs', 'Delete Jobs', 'Delete') }}
 
-<table class="table table-bordered text-nowrap w-auto">
+<table class="table table-bordered text-nowrap data-table">
     <caption>List of Jobs</caption>
     <thead class="table-light">
         <tr>
             <th>Timestamp</th>
-            <th>Table</th>
-            <th>Key</th>
-            <th>Host</th>
+            <th>Work</th>
             <th>Cluster</th>
-            <th>Status (click for error details)</th>
+            <th>Status</th>
+            <th>Host</th>
             <th>User</th>
             <th>PID</th>
             <th>Connection ID</th>
@@ -31,23 +30,17 @@
         {% for j in jobs %}
         <tr>
             <td>{{ moment(j.timestamp).format() }}</td>
-            <td>{{ j.table_name }}</td>
-            <td>
-                <table class="table table-sm table-borderless">
+            <td>{{ j.table_name }}
+                <table class="table table-sm w-auto">
                     <tbody>
                         {% for k, v in j.key.items() %}
                         <tr>
-                            <td style="padding: 0 5px 0 0"><small>{{ k | param_name }}</small></td>
-                            <td style="padding: 0"><small>{{ v }}</small></td>
+                            <td style="padding: 0 8px 0 0; border: 0"><small>{{ k | param_name }}:</small></td>
+                            <td style="padding: 0; border: 0"><small>{{ v }}</small></td>
                         </tr>
                         {% endfor %}
                     </tbody>
                 </table>
-            </td>
-            <td>
-                {{ j.host }}
-                <br/>
-                {{ j.cluster_hostname }}
             </td>
             <td>
                 {{ j.cluster_kind }}
@@ -87,6 +80,7 @@
                 </div>
                 {% endif %}
             </td>
+            <td>{{ j.host }}</td>
             <td>{{ j.user }}</td>
             <td>{{ j.pid }}</td>
             <td>{{ j.connection_id }}</td>
@@ -95,4 +89,16 @@
     </tbody>
 </table>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('.data-table').DataTable({
+            columnDefs: [
+              { "visible": false, "targets": [4,5,6,7] }
+            ]
+          });
+    });
+</script>
 {% endblock %}
