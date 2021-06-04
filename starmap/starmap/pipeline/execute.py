@@ -44,6 +44,11 @@ def populate(
 
         cluster_mgr.health_check()
 
+        # Clear out SIGTERM errors that may have accumulated.
+        # TODO: Catch these at the exact point of failure, rather than have every job
+        # continuously querying for them.
+        (schema.jobs & {"error_message": "SystemExit: SIGTERM received"}).delete_quick()
+
         logger.info("populating %s", table_name)
 
         stitch_algorithm = table_join[table_name]
