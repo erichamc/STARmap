@@ -115,7 +115,9 @@ def get_schema_and_models(prefix=None):
             num_gpus: int
             affinity_label = NULL: varchar(30)
             skip_decide_worker: int
+            min_workers: int
             num_workers: int
+            adapt: int
             """
 
         @schema
@@ -124,7 +126,6 @@ def get_schema_and_models(prefix=None):
             dask_cluster_table_join_id : int auto_increment
             ---
             -> DaskCluster
-            num_workers : int
             table_name : varchar(300)
             stitch_algorithm = NULL : varchar(30)
             dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp

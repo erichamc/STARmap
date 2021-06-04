@@ -28,7 +28,7 @@ def main(cluster_kind):
             start = time.time()
 
             logger.info("Scaling cluster")
-            cluster_mgr.scale()
+            cluster_mgr.scale_or_adapt()
 
             logger.info("Beginning pipeline.populate")
             pipeline.populate(

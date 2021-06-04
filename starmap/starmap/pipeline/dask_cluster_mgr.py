@@ -123,31 +123,43 @@ class DaskClusterManager:
         self.cluster = None
         self.client = None
 
+    def scale_or_adapt(self):
+        query = self._models.DaskCluster & {"cluster_kind": self.kind}
+        adapt = query.fetch1("adapt")
+        adapt = int(adapt)
+        if adapt:
+            self.adapt()
+        else:
+            self.scale()
+
     def scale(self):
         query = self._models.DaskCluster & {"cluster_kind": self.kind}
         num_workers = query.fetch1("num_workers")
-        self.scale_by_num(num_workers)
+        self._scale(num_workers)
 
-    def scale_by_num(self, num_workers, min_workers=None):
+    def adapt(self):
+        query = self._models.DaskCluster & {"cluster_kind": self.kind}
+        min_workers, num_workers = query.fetch1("min_workers", "num_workers")
+        self._adapte(min_workers, num_workers)
+
+    def _adapt(self, min_workers, max_workers):
         if not self.cluster:
             return
-        num_workers = int(num_workers)  # convert np.int returned by datajoint
-        if min_workers is None:
-            min_workers = max(1, num_workers // 2)
-        assert min_workers <= num_workers
-        self.cluster.scale(num_workers)
+
+        # convert np.int returned by datajoint
+        min_workers, max_workers = int(min_workers), int(max_workers)
+        self.cluster.adapte(min_workers, max_workers)
         self.cluster_check(min_workers)
 
-    def scale_by_table(self, table_name, stitch_algorithm=None, frac=0.5):
-        restrict = {
-            "cluster_kind": self.kind,
-            "table_name": table_name,
-            "stitch_algorith": stitch_algorithm,
-        }
-        query = self._models.DaskClusterTableJoin & restrict
-        # This should be unique, though not enforced by schema.
-        num_workers = query.fetch1("num_workers")
-        self.scale_by_num(num_workers)
+    def _scale(self, num_workers):
+        if not self.cluster:
+            return
+
+        num_workers = int(num_workers)  # convert np.int returned by datajoint
+        self.cluster.scale(num_workers)
+
+        min_workers = max(1, num_workers // 2)
+        self.cluster_check(min_workers)
 
     @retry(
         stop=stop_after_delay(1200),
