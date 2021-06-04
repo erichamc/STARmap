@@ -399,6 +399,8 @@ runner:
       replicas: 0
     gpu-20:
       replicas: 2
+    gpu-40:
+      replicas: 2
     mxnet-40:
       replicas: 0
     stitch:
