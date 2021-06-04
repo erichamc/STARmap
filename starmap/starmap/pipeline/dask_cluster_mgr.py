@@ -81,7 +81,6 @@ class DaskClusterManager:
                     cluster_options[key] = cluster_defn[key]
 
             self.cluster = gateway.new_cluster(cluster_options)
-            self.cluster.scale(cluster_defn["num_workers"])  # asynchronous
             self.client = self.cluster.get_client()
             cluster_name = self.cluster.name
 
@@ -122,9 +121,15 @@ class DaskClusterManager:
         if self.cluster:
             self.cluster.shutdown()
 
+    def scale(self):
+        query = self._models.DaskCluster & {"cluster_kind": self.kind}
+        num_workers = query.fetch1("num_workers")
+        self.scale_by_num(num_workers)
+
     def scale_by_num(self, num_workers, min_workers=None):
         if not self.cluster:
             return
+        num_workers = int(num_workers)  # convert np.int returned by datajoint
         if min_workers is None:
             min_workers = max(1, num_workers // 2)
         assert min_workers <= num_workers
@@ -132,8 +137,6 @@ class DaskClusterManager:
         self.cluster_check(min_workers)
 
     def scale_by_table(self, table_name, stitch_algorithm=None, frac=0.5):
-        if not self.cluster:
-            return
         restrict = {
             "cluster_kind": self.kind,
             "table_name": table_name,
@@ -142,7 +145,6 @@ class DaskClusterManager:
         query = self._models.DaskClusterTableJoin & restrict
         # This should be unique, though not enforced by schema.
         num_workers = query.fetch1("num_workers")
-        num_workers = int(num_workers)  # convert np.int returned by datajoint
         self.scale_by_num(num_workers)
 
     @retry(

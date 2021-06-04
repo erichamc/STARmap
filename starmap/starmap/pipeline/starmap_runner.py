@@ -14,8 +14,12 @@ def main(cluster_kind):
     gateway = pipeline.create_gateway()
     with pipeline.DaskClusterManager(cluster_kind, models, gateway) as cluster_mgr:
         while True:
-            logger.info("Beginning populate loop for cluster %s", cluster_kind)
             start = time.time()
+
+            logger.info("Scaling cluster")
+            cluster_mgr.scale()
+
+            logger.info("Beginning pipeline.populate")
             pipeline.populate(
                 schema,
                 models,
@@ -24,6 +28,7 @@ def main(cluster_kind):
                 max_calls=1,
                 suppress_exc=True,
             )
+
             elapsed_sec = time.time() - start
             wait_sec = 60 - elapsed_sec
             if wait_sec > 0:
