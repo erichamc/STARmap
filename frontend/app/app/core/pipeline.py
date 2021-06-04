@@ -210,9 +210,14 @@ def todo():
     work = []
     join = models.DaskClusterTableJoin.fetch("table_name", "cluster_kind")
     join = dict(zip(*join))
+
+    processing = getattr(models, "Processing")
+    specification = getattr(models, "Specification")
+
     for order, table_name in enumerate(table_names):
         table = getattr(models, table_name)
-        num_jobs = len(table()._jobs_to_do([]) - table())
+        query = (table()._jobs_to_do([]) - table()) & (processing * specification)
+        num_jobs = len(query)
         work.append(
             {
                 "order": order,
