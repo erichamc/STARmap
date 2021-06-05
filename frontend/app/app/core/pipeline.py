@@ -351,9 +351,9 @@ def acquisition(acquisition_name):
 
     acq_info = (models.AcquisitionDoneFile & restrict).fetch1()
 
-    acq_md = models.AcquisitionRoundMetadata & restrict & {"acquisition_round": 0}
+    acq_md = models.AcquisitionRoundMetadata & restrict
     if len(acq_md):
-        acq_md = acq_md.fetch1()
+        acq_md = acq_md.fetch(as_dict=True)[0]
         acq_info.update(acq_md)
         layout = np.array(acq_md["acquisition_round_layout"])
         acq_info["acquisition_round_layout_shape"] = layout.shape
