@@ -23,13 +23,18 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
     assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
     arr = arr.squeeze("round")
 
-    if layer_type == "segmentation":  # No bool or int64 segmentation layers
-        if arr.dtype == np.int64:
-            logger.warning("Changing cloudvolume from int64 to uint64")
-            arr = arr.astype(np.uint64)
-        elif arr.dtype == np.bool_:
-            logger.warning("Changing cloudvolume from bool to uint8")
-            arr = arr.astype(np.uint8)
+    if layer_type == "segmentation":  # No bool or signed int segmentation layers
+        dtype_conversion = {
+            "int64": "uint64",
+            "int32": "uint32",
+            "int16": "uint16",
+            "bool": "uint8",
+        }
+        new_dtype = dtype_conversion.get(arr.dtype.name)
+        if new_dtype:
+            new_dtype = np.dtype(new_dtype)
+            logger.warning("Changing cloudvolume from %s to %s", arr.dtype, new_dtype)
+            arr = arr.astype(new_dtype)
 
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
