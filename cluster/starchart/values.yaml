@@ -467,10 +467,10 @@ igneous:
   resources:
     limits:
       cpu: 15.5
-      memory: 45G
+      memory: 55G
     requests:
       cpu: 15.5
-      memory: 45G
+      memory: 55G
 
   autoscaling:
     enabled: true
