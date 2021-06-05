@@ -28,7 +28,7 @@ def setup_for_local(schema, models):
 def setup_for_cloud(models):
     cluster = np.array(
         [
-            ("cpu-1-6", 1, 1, 7, 0, None, 0, 10, 100, 1),
+            ("cpu-1-6", 1, 1, 7, 0, None, 0, 10, 200, 1),
             ("cpu-1-24", 1, 1, 21, 0, None, 0, 5, 50, 1),
             ("gpu-20", 1, 3, 21, 1, None, 0, 5, 60, 1),
             ("gpu-40", 1, 7, 45, 1, None, 0, 5, 60, 1),
