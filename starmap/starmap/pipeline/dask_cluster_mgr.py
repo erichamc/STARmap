@@ -150,8 +150,6 @@ class DaskClusterManager:
                             raise SystemExit("Memory reached: %s" % sample.value)
                         return
 
-
-def get_prom_metrics(url):
     def scale_or_adapt(self):
         query = self._models.DaskCluster & {"cluster_kind": self.kind}
         adapt = query.fetch1("adapt")
@@ -169,7 +167,7 @@ def get_prom_metrics(url):
     def adapt(self):
         query = self._models.DaskCluster & {"cluster_kind": self.kind}
         min_workers, num_workers = query.fetch1("min_workers", "num_workers")
-        self._adapte(min_workers, num_workers)
+        self._adapt(min_workers, num_workers)
 
     def _adapt(self, min_workers, max_workers):
         if not self.cluster:

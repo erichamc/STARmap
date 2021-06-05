@@ -57,8 +57,8 @@ def gateway(testdata, find_free_port):
 @pytest.fixture(autouse=True)
 def setup_db(models):
     clusters = [
-        ("c1", 2, 2, 20, 0, None, 0),
-        ("c2", 8, 8, 180, 0, None, 0),
+        ("c1", 2, 2, 20, 0, None, 0, 0, 0, 0),
+        ("c2", 8, 8, 180, 0, None, 0, 0, 0, 0),
     ]
     models.DaskCluster.insert(clusters)
 
@@ -86,9 +86,10 @@ def test_dask_cluster_mgr(gateway, models):
         assert mgr.kind == "local"
         assert mgr.client is None
         assert mgr.cluster is None
-        # The following should be no-ops
-        mgr.scale_by_table("Foo")
-        mgr.scale_by_num(0)
+        # The following should be no-ops for local cluster.
+        mgr.scale_or_adapt()
+        mgr.scale()
+        mgr.adapt()
 
     # Check that the db is cleaned up.
     assert len(models.DaskClusterDetails()) == 0
