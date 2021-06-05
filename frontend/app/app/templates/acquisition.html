@@ -55,8 +55,6 @@
     <div class="col-md-12">
         <h4>Processings</h4>
 
-        {{ dialog_form(form, 'createProcessing', 'Create Processing for ' + acquisition_info.acquisition_name) }}
-
         {% if processings %}
         <table class="table table-bordered table-responsive w-auto">
             <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
@@ -86,6 +84,9 @@
         {% else %}
         No processings created for this acquisition.
         {% endif %}
+
+        {{ dialog_form(form, 'createProcessing', 'Create Processing' + acquisition_info.acquisition_name) }}
+
     </div>
 </div>
 
