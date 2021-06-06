@@ -593,6 +593,16 @@ def processing(acquisition_name, specification_params_name):
 
     has_stitch_viz = len(models.StitchVizDone & key)
 
+    acqs = (models.Acquisition * models.AcquisitionRoundPrefix & key).fetch(
+        "acquisition_round", "acquisition_path", "acquisition_round_prefix"
+    )
+    raw_ims_prefixes = [(rnd, path + "/" + prefix) for rnd, path, prefix in zip(*acqs)]
+
+    raw_tiff_dirs = (models.TiffStackRound & key).fetch(
+        "acquisition_round", "tiff_stack_round_path", order_by="acquisition_round"
+    )
+    raw_tiff_dirs = zip(*raw_tiff_dirs)
+
     reg_key = lambda r: encode({**key, "acquisition_round": r})
     reg_rnds = (models.RegisterFullRound & key).fetch("acquisition_round")
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
@@ -619,6 +629,8 @@ def processing(acquisition_name, specification_params_name):
         "processing.html",
         key=key,
         encoded_key=encode(key),
+        raw_ims_prefixes=raw_ims_prefixes,
+        raw_tiff_dirs=raw_tiff_dirs,
         stitch_tiffs=stitch_tiffs,
         stitch_viz_rnds=stitch_viz_rnds,
         has_stitch_viz=has_stitch_viz,
