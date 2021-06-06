@@ -122,6 +122,32 @@ def test_preprocess_image(testdata, orig, psf, img):
     np.testing.assert_allclose(actual, expected)
 
 
+def test_preprocess_image_off(img):
+    """Verify the processing of a full dataset."""
+    actual = preprocess.preprocess_image(
+        img,
+        deconv_psf=None,
+        deconv_iters=35,
+        tophat_selem=None,
+        filter_sigma=None,
+        bg_subtract=None,
+    )
+    np.testing.assert_allclose(actual, img)
+
+
+def test_preprocess_image_bg_subtract(img):
+    """Verify the processing of a full dataset."""
+    actual = preprocess.preprocess_image(
+        img,
+        deconv_psf=None,
+        deconv_iters=35,
+        tophat_selem=None,
+        filter_sigma=None,
+        bg_subtract=2,
+    )
+    np.testing.assert_allclose(actual, img - 2)
+
+
 @pytest.mark.smoke
 @pytest.mark.gpu
 def test_preprocess_image_tophat_and_3dfilter(testdata, orig, psf, img):

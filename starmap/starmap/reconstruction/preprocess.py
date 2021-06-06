@@ -53,6 +53,12 @@ def preprocess_image(
     -------
     data_preprocessed: dask.Array shaped like `data`
     """
+    # Take a fastpath if no GPU work is needed.
+    if deconv_psf is None and tophat_selem is None and filter_sigma is None:
+        if bg_subtract is not None:
+            return image - bg_subtract
+        return image
+
     image = image.astype(np.float32)
 
     if deconv_psf is not None:
