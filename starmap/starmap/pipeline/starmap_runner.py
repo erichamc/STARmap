@@ -27,10 +27,8 @@ def main(cluster_kind):
         while True:
             start = time.time()
 
-            logger.info("Scaling cluster")
             cluster_mgr.scale_or_adapt()
 
-            logger.info("Beginning pipeline.populate")
             pipeline.populate(
                 schema,
                 models,

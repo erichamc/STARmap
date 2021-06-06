@@ -29,12 +29,13 @@ def populate(
 ):
     """Populate pipeline tables assigned to one dask cluster manager."""
     kind = cluster_mgr.kind
+    logger.info("Beginning pipeline.populate for %s", kind)
     query = models.DaskClusterTableJoin & {"cluster_kind": kind}
     table_join = query.fetch("table_name", "stitch_algorithm", "max_calls")
     table_join = {t: (s, m) for t, s, m in zip(*table_join)}
 
     sorted_tables = pipeline.get_sorted_computed_tables(schema, models)
-    logger.info("Sorted table ordering: %s", sorted_tables)
+    logger.info("Full table ordering: %s", sorted_tables)
 
     for table_name in sorted_tables:
         # Only work on tables assigned to this cluster_name in the join table.

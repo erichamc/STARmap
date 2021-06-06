@@ -175,6 +175,7 @@ class DaskClusterManager:
 
         # convert np.int returned by datajoint
         min_workers, max_workers = int(min_workers), int(max_workers)
+        logger.info("Adapting cluster in range %d - %d", min_workers, max_workers)
         self.cluster.adapt(min_workers, max_workers)
         self.cluster_check(min_workers)
 
@@ -183,6 +184,7 @@ class DaskClusterManager:
             return
 
         num_workers = int(num_workers)  # convert np.int returned by datajoint
+        logger.info("Scaling cluster to %d", num_workers)
         self.cluster.scale(num_workers)
 
         min_workers = max(1, num_workers // 2)
