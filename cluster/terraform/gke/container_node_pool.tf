@@ -1,6 +1,6 @@
 resource "google_container_node_pool" "igneous" {
   autoscaling {
-    max_node_count = "500"
+    max_node_count = "400"
     min_node_count = "1"
   }
 
@@ -482,7 +482,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_man
 
 resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-cpu-002D-sm2" {
   autoscaling {
-    max_node_count = "200"
+    max_node_count = "400"
     min_node_count = "0"
   }
 
@@ -545,7 +545,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
 
 resource "google_container_node_pool" "wrkr-cpu" {
   autoscaling {
-    max_node_count = "200"
+    max_node_count = "400"
     min_node_count = "0"
   }
 
@@ -607,7 +607,7 @@ resource "google_container_node_pool" "wrkr-cpu" {
 
 resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-gpu" {
   autoscaling {
-    max_node_count = "200"
+    max_node_count = "400"
     min_node_count = "0"
   }
 
@@ -682,7 +682,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
 
 resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-gpu-002D-big" {
   autoscaling {
-    max_node_count = "350"
+    max_node_count = "400"
     min_node_count = "0"
   }
 
