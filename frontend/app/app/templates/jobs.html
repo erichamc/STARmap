@@ -41,7 +41,7 @@
                 {% if j.cluster_link %}
                 <br/>
                 <a href="{{ j.cluster_link }}" target="_blank">
-                    {{ j.cluster_name }} cluster
+                    {{ j.cluster_name|truncate(15, True) }}
                 </a>
                 {% endif %}
                 <br />

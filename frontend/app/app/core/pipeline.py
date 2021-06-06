@@ -170,16 +170,17 @@ def jobs():
         kind = cluster["cluster_kind"]
         name = cluster["cluster_name"]
         host = cluster["hostname"]
-        cmap[(host, kind)] = cid2link(name)
+        cmap[(host, kind)] = name, cid2link(name)
 
     jobs = models.schema.jobs.fetch(as_dict=True, order_by="timestamp desc")
     for job in jobs:
         host = job["host"]
         match = re.match(r"^starchart-runner-(?P<kind>.*)-\w+-\w+$", host)
         kind = match.group("kind")
-        cluster_link = cmap.get((host, kind))
+        name, cluster_link = cmap.get((host, kind), (None, None))
         job["cluster_kind"] = kind
         job["cluster_hostname"] = host
+        job["cluster_name"] = name
         job["cluster_link"] = cluster_link
 
     return render_template("jobs.html", jobs=jobs, form=form)
