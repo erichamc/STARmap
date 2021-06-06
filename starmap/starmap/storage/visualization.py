@@ -39,25 +39,24 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=False)
 
-    tasks = []
-
-    if layer_type == "image":
-        path_stats = io.join(path, "stats")
-        tasks.extend(write_stats(arr, path_stats))
-
     path_cv = io.join(path, "viz")
     path_cv_downsample = io.join(path, "cv")
     io.makedirs(path_cv)
     io.makedirs(path_cv_downsample)
 
-    arr = arr.chunk({"channel": -1})
     if io.is_local(path_cv):
         path_cv = "file://" + path_cv
         path_cv_downsample = "file://" + path_cv_downsample
 
-    task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
-    tasks.append(task_write)
+    task_stats = None
+    if layer_type == "image":
+        path_stats = io.join(path, "stats")
+        task_stats = write_stats(arr, path_stats)
 
+    arr = arr.chunk({"channel": -1})
+    task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
+
+    task_downsample = None
     if not shutil.which("igneous"):
         logging.info("No igneous installation found; skipping cloudvolume downsampling")
     else:
@@ -71,20 +70,15 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
             task_downsample = dask.delayed(igneous_local)(
                 path_cv, path_cv_downsample, dep_task=task_write
             )
-        tasks.append(task_downsample)
-    return tasks
+    return (task_write, task_stats, task_downsample)
 
 
 def write_stats(arr, path):
     if arr.dtype not in [np.uint16, np.int16]:
         raise ValueError("Not implemented for dtype %s" % arr.dtype)
-    bins = list(range(65536 + 1))  # +1 for upper edge of bin
-    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr]).rechunk(
-        -1
-    )
-    task_hist = to_zarr(hist, io.join(path, "hist.zarr"), compute=False)
-    task_bins = to_zarr(da.asarray(bins), io.join(path, "bins.zarr"), compute=False)
-    return [task_hist, task_bins]
+    bins = np.arange(65536 + 1)  # +1 for upper edge of bin
+    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
+    return to_zarr(hist, io.join(path, "hist.zarr"), compute=False)
 
 
 # compress=None means default compression of (gzip)

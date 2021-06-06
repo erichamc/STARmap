@@ -100,13 +100,6 @@ def round_details(path_stats, channel_names):
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-
-    bins_fname = io.join(path_stats, "bins.zarr")
-    try:
-        bins = da.from_zarr(bins_fname).compute(scheduler="synchronous")
-    except FileNotFoundError as err:
-        raise FileNotFoundError("Cannot open: %s" % bins_fname) from err
-
     hist_fname = io.join(path_stats, "hist.zarr")
     try:
         hist = da.from_zarr(hist_fname).compute(scheduler="synchronous")
@@ -114,6 +107,8 @@ def round_details(path_stats, channel_names):
         raise FileNotFoundError("Cannot open: %s" % hist_fname) from err
 
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
+
+    bins = np.arange(65536 + 1)  # +1 for upper edge of bin
 
     def get_quantile(quantile):
         bin_q = np.apply_along_axis(

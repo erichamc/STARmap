@@ -56,13 +56,8 @@ def assert_stats_path(path, nchan):
     import dask.array as da
 
     path_stats = io.join(path, "stats")
-    bins = da.from_zarr(io.join(path_stats, "bins.zarr")).compute(
-        scheduler="synchronous"
-    )
-    assert bins.ndim == 1, path_stats
     hist = da.from_zarr(io.join(path_stats, "hist.zarr")).compute(
         scheduler="synchronous"
     )
     assert hist.ndim == 2, path_stats
     assert hist.shape[0] == nchan, path_stats
-    assert len(bins) == hist.shape[1] + 1, path_stats
