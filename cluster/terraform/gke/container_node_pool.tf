@@ -543,6 +543,68 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
   version = "1.19.9-gke.1400"
 }
 
+resource "google_container_node_pool" "wrkr-cpu" {
+  autoscaling {
+    max_node_count = "200"
+    min_node_count = "0"
+  }
+
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
+
+  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  initial_node_count = "0"
+  location           = "us-central1-f"
+
+  management {
+    auto_repair  = "true"
+    auto_upgrade = "true"
+  }
+
+  max_pods_per_node = "110"
+  name              = "wrkr-cpu"
+
+  node_config {
+    disk_size_gb    = "200"
+    disk_type       = "pd-ssd"
+    image_type      = "COS"
+    local_ssd_count = "0"
+    machine_type    = "n1-highmem-8"
+
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+
+    oauth_scopes    = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
+    preemptible     = "true"
+    service_account = "default"
+
+    shielded_instance_config {
+      enable_integrity_monitoring = "true"
+      enable_secure_boot          = "false"
+    }
+
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "k8s.dask.org/dedicated"
+      value  = "worker"
+    }
+  }
+
+  node_locations = ["us-central1-f"]
+  project        = "starmap-251322"
+
+  upgrade_settings {
+    max_surge       = "1"
+    max_unavailable = "0"
+  }
+
+  version = "1.19.9-gke.1400"
+}
+
 resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-gpu" {
   autoscaling {
     max_node_count = "200"
