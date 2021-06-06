@@ -53,7 +53,6 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
         path_stats = io.join(path, "stats")
         task_stats = write_stats(arr, path_stats)
 
-    arr = arr.chunk({"channel": -1})
     task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
 
     task_downsample = None
@@ -160,13 +159,12 @@ def to_cloudvolume(
         else:
             raise ValueError("Unsupported layer_type for CloudVolume: %s" % layer_type)
 
-    chunk_size = tuple(c[0] for c in arr.chunks)
-
     if arr.ndim == 3:
         num_channels = 1
     elif arr.ndim == 4:
-        num_channels = arr.shape[-1]
-        chunk_size = chunk_size[:3]
+        num_channels = arr.shape[3]
+        # Channel dimension seems to need to be single-chunks
+        arr = arr.chunk({"channel": -1})
     else:
         raise ValueError(
             "CloudVolume only supports 3 or 4 dimensions.  Array has %d." % arr.ndim
@@ -187,6 +185,8 @@ def to_cloudvolume(
             "CloudVolume #channels (%d) does not match channel names: %s"
             % (num_channels, channel_names)
         )
+
+    chunk_size = arr.data.chunksize[:3]
 
     info = cloudvolume.CloudVolume.create_new_info(
         num_channels,
