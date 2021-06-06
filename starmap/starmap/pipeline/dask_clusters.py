@@ -33,7 +33,8 @@ def setup_for_cloud(models):
     cluster = np.array(
         [
             ("cpu-1-6", 1, 1, 7, 0, None, 0, 10, 200, 1),
-            ("cpu-1-24", 1, 1, 21, 0, None, 0, 5, 50, 1),
+            ("cpu-1-24", 1, 1, 21, 0, None, 0, 10, 100, 1),
+            ("cpu-1-45", 1, 1, 45, 0, None, 0, 10, 100, 1),
             ("gpu-20", 1, 3, 21, 1, None, 0, 5, 60, 1),
             ("gpu-40", 1, 7, 45, 1, None, 0, 5, 60, 1),
             ("local", 0, 0, 0, 0, None, 0, 0, 0, 0),
@@ -69,7 +70,7 @@ cluster_table_join = np.array(
         ("cpu-1-6", "NucleusSegmentConvert", None, 1),
         ("cpu-1-6", "RawDataQaRound", None, 1),
         ("cpu-1-6", "RegisterConvertRound", None, 1),
-        ("cpu-1-6", "StitchRound", "adjacent", 1),
+        ("cpu-1-45", "StitchRound", "adjacent", 1),
         ("cpu-1-6", "StitchConvertRound", None, 1),
         ("cpu-1-6", "TiffStackRound", None, 1),
         ("cpu-1-24", "Analyze", None, 1),

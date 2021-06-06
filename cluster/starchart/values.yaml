@@ -397,6 +397,8 @@ runner:
       replicas: 4
     cpu-1-24:
       replicas: 2
+    cpu-1-45:
+      replicas: 2
     gpu-20:
       replicas: 2
     gpu-40:
