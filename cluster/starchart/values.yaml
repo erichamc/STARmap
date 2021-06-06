@@ -476,7 +476,7 @@ igneous:
     enabled: true
     minReplicas: 1
     maxReplicas: 200
-    targetCPUUtilizationPercentage: 80
+    targetCPUUtilizationPercentage: 70
 
   tolerations:
     - key: starmap.org/role
