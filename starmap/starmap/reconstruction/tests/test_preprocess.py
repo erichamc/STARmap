@@ -45,7 +45,6 @@ def test_preprocess_chunk(testdata, orig, psf, img):
         deconv_iters=35,
         tophat_selem=None,
         filter_sigma=None,
-        bg_subtract=None,
     )
     testfile = testdata / "test_preprocess_chunk.npz"
     if REWRITE_TESTDATA:
@@ -65,7 +64,6 @@ def test_preprocess_off(img):
         deconv_iters=35,
         tophat_selem=None,
         filter_sigma=None,
-        bg_subtract=None,
     )
     np.testing.assert_equal(actual, img)
 
@@ -74,9 +72,8 @@ def test_preprocess_off(img):
 @pytest.mark.gpu
 def test_preprocess_chunk_subtract(testdata, orig, psf, img):
     """Verify the tophat transform removes background."""
-    img = img + 100  # Add background, which tophat will remove
     actual = preprocess.preprocess_chunk(
-        img, psf, deconv_iters=35, tophat_selem=None, filter_sigma=1, bg_subtract=100
+        img, psf, deconv_iters=35, tophat_selem=None, filter_sigma=1
     )
     testfile = testdata / "test_preprocess_chunk_subtract.npz"
     if REWRITE_TESTDATA:
@@ -92,7 +89,7 @@ def test_preprocess_chunk_tophat(testdata, orig, psf, img):
     """Verify the tophat transform removes background."""
     img = img + 100  # Add background, which tophat will remove
     actual = preprocess.preprocess_chunk(
-        img, psf, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=3, bg_subtract=None
+        img, psf, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=3
     )
     testfile = testdata / "test_preprocess_chunk_tophat.npz"
     if REWRITE_TESTDATA:
@@ -137,15 +134,16 @@ def test_preprocess_image_off(img):
 
 def test_preprocess_image_bg_subtract(img):
     """Verify the processing of a full dataset."""
+    # Add 10 to image so that we don't have a problem with negative numbers.
     actual = preprocess.preprocess_image(
-        img,
+        img + 10,
         deconv_psf=None,
         deconv_iters=35,
         tophat_selem=None,
         filter_sigma=None,
         bg_subtract=2,
     )
-    np.testing.assert_allclose(actual, img - 2)
+    np.testing.assert_allclose(actual, img + 8)
 
 
 @pytest.mark.smoke

@@ -4,8 +4,6 @@ import logging
 import dask.array as da
 import numpy as np
 
-from starmap import random_utils
-
 from . import deconvolution, filters
 
 logger = logging.getLogger(__name__)
@@ -53,13 +51,13 @@ def preprocess_image(
     -------
     data_preprocessed: dask.Array shaped like `data`
     """
+    image = da.asarray(image).astype(np.float32)
+    if bg_subtract is not None:
+        image = da.clip(image - bg_subtract, 0, None)
+
     # Take a fastpath if no GPU work is needed.
     if deconv_psf is None and tophat_selem is None and filter_sigma is None:
-        if bg_subtract is not None:
-            return image - bg_subtract
         return image
-
-    image = image.astype(np.float32)
 
     if deconv_psf is not None:
         assert image.ndim == deconv_psf.ndim
@@ -78,7 +76,7 @@ def preprocess_image(
     logger.info("preprocessing depth is set to %s", depth)
 
     block_size_limit = block_size_voxels * image.itemsize
-    image = da.asarray(image).rechunk("auto", block_size_limit=block_size_limit)
+    image = image.rechunk("auto", block_size_limit=block_size_limit)
     logger.info("deconv chunks set to %s", image.chunks)
 
     return da.map_overlap(
@@ -91,12 +89,11 @@ def preprocess_image(
         deconv_iters=deconv_iters,
         tophat_selem=tophat_selem,
         filter_sigma=filter_sigma,
-        bg_subtract=bg_subtract,
     )
 
 
 def preprocess_chunk(
-    chunk, psf, deconv_iters, tophat_selem, filter_sigma, bg_subtract, block_info=None
+    chunk, psf, deconv_iters, tophat_selem, filter_sigma, block_info=None
 ):
     """Apply background removal followed by deconvolution for a single chunk.
 
@@ -106,13 +103,13 @@ def preprocess_chunk(
 
     chunk_cp = cp.asarray(chunk)
 
-    if bg_subtract is not None:
-        if not isinstance(bg_subtract, bool):
-            chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
-        elif bg_subtract:
-            seed = random_utils.info2seed(block_info, "preprocess")
-            bg_est = filters.background(chunk, seed)
-            chunk_cp = cp.clip(chunk_cp - bg_est, 0)
+    # if bg_subtract is not None:
+    #     if not isinstance(bg_subtract, bool):
+    #         chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
+    #     elif bg_subtract:
+    #         seed = random_utils.info2seed(block_info, "preprocess")
+    #         bg_est = filters.background(chunk, seed)
+    #         chunk_cp = cp.clip(chunk_cp - bg_est, 0)
 
     if tophat_selem is not None:
         chunk_cp = filters.dots(chunk_cp, tophat_selem, filter_sigma)
