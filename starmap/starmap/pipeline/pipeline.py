@@ -404,10 +404,6 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["preprocess_round_begin_ts"] = datetime.utcnow()
 
-                from starmap import reconstruction
-
-                path = self.proc_path("preprocess_round_path", key)
-
                 tiff_path = (Pipeline.TiffStackRound & key).fetch1(
                     "tiff_stack_round_path"
                 )
@@ -421,13 +417,27 @@ def get_schema_and_models(prefix=None):
                 bg_subtract = params["preprocess_bg_subtract"]
                 skip_encodings = params["preprocess_skip_deconv_encodings"]
 
-                query = (
-                    Pipeline.Acquisition.AcquisitionChannel()
-                    * Pipeline.ColorCorrection()
-                )
-                query = query & key & {"color_correction_version": corr_version}
-                zoom_xy = query.fetch("acquisition_channel", "zoom_xy")
-                zoom_xy = dict(zip(*zoom_xy))
+                # Fastpath: if no preprocessing desired, then reference original tiff stacks.
+                if (
+                    corr_version is None
+                    and pixel_rescale_xy is None
+                    and pixel_step_z is None
+                    and psf_path is None
+                    and bg_subtract is None
+                ):
+                    key["preprocess_round_path"] = tiff_path
+                    self.insert1(key)
+                    return
+
+                zoom_xy = None
+                if corr_version is not None:
+                    query = (
+                        Pipeline.Acquisition.AcquisitionChannel()
+                        * Pipeline.ColorCorrection()
+                    )
+                    query = query & key & {"color_correction_version": corr_version}
+                    zoom_xy = query.fetch("acquisition_channel", "zoom_xy")
+                    zoom_xy = dict(zip(*zoom_xy))
 
                 # TODO: Find a better way to get this?
                 deconv_channels = []
@@ -440,6 +450,10 @@ def get_schema_and_models(prefix=None):
                     if skip_encodings is not None and encoding in skip_encodings:
                         continue
                     deconv_channels.append(acq_channel["acquisition_channel"])
+
+                path = self.proc_path("preprocess_round_path", key)
+
+                from starmap import reconstruction
 
                 tasks = reconstruction.preprocess_tiff_stack(
                     tiff_path,

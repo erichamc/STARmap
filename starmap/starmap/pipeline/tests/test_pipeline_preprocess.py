@@ -177,3 +177,48 @@ def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
     tiff_1 = io_lib.read_tiff(tiff_path + "/CH_1/F00.tif")
     deconv_1 = io_lib.read_tiff(deconv_path + "/CH_1/F00.tif")
     assert not np.array_equal(tiff_1, deconv_1)
+
+
+@pytest.mark.gpu
+@pytest.mark.slow(reason="12 seconds")
+def test_pipeline_passthrough(schema_models, testdata, testdata_big):
+    schema, models = schema_models
+
+    acq_name = "testacq"
+    prefix = "testacq_round0_2020-02-03_14.16.23"
+    done_file = str(testdata_big / "models_test" / acq_name / (prefix + ".done"))
+
+    # Insert a set of desired processing parameters
+    models.PreprocessParams().insert1(dict(preprocess_params_name="noop"))
+
+    params = {
+        "specification_params_name": "noop-spec",
+        "preprocess_params_name": "noop",
+    }
+    models.Specification.insert1(params)
+
+    # Insert the acquisition done file.
+
+    models.AcquisitionDoneFile().insert1(
+        dict(acquisition_name=acq_name, acquisition_done_file=done_file)
+    )
+    models.Acquisition().populate()
+    models.AcquisitionRoundPrefix().insert1(
+        dict(
+            acquisition_name=acq_name,
+            acquisition_round=0,
+            acquisition_round_prefix=prefix,
+        )
+    )
+
+    models.Processing.insert1(
+        {"acquisition_name": acq_name, "specification_params_name": "noop-spec"}
+    )
+
+    mgr = pipeline.DaskClusterManager("local", models)
+    pipeline.populate(schema, models, mgr)
+
+    tiff_path = models.TiffStackRound().fetch1("tiff_stack_round_path")
+    deconv_path = models.PreprocessRound().fetch1("preprocess_round_path")
+
+    assert tiff_path == deconv_path

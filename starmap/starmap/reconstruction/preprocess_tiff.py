@@ -23,6 +23,9 @@ def preprocess_tiff_stack(
     if psf_dirname is not None:
         psf_full = storage.read_array(psf_dirname)
 
+    if zoom_xy is None:
+        zoom_xy = {}
+
     tasks = []
     for channel_dir in io.listdir(in_path):
 
