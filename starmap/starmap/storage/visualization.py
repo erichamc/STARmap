@@ -50,8 +50,7 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
     io.makedirs(path_cv)
     io.makedirs(path_cv_downsample)
 
-    arr = arr.chunk({"channel": -1, "z": 64, "y": 512, "x": 512})
-
+    arr = arr.chunk({"channel": -1})
     if io.is_local(path_cv):
         path_cv = "file://" + path_cv
         path_cv_downsample = "file://" + path_cv_downsample
