@@ -25,14 +25,13 @@ def populate(
     models,
     cluster_mgr,
     reserve=False,
-    max_calls=None,
     suppress_exc=False,
 ):
     """Populate pipeline tables assigned to one dask cluster manager."""
     kind = cluster_mgr.kind
     query = models.DaskClusterTableJoin & {"cluster_kind": kind}
-    table_join = query.fetch("table_name", "stitch_algorithm")
-    table_join = dict(zip(*table_join))
+    table_join = query.fetch("table_name", "stitch_algorithm", "max_calls")
+    table_join = {t: (s, m) for t, s, m in zip(*table_join)}
 
     sorted_tables = pipeline.get_sorted_computed_tables(schema, models)
     logger.info("Sorted table ordering: %s", sorted_tables)
@@ -51,7 +50,9 @@ def populate(
 
         logger.info("populating %s", table_name)
 
-        stitch_algorithm = table_join[table_name]
+        stitch_algorithm, max_calls = table_join[table_name]
+        if max_calls == 0:
+            max_calls = None
         # Remove per-table scaling for now.  May overwhelm dask gateway when
         # lots of tables have no work.
         # try:

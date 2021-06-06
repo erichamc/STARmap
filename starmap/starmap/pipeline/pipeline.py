@@ -68,6 +68,7 @@ def get_schema_and_models(prefix=None):
 
     class ConvertTableMixin(PathTableMixin):
         """Provides methods for doing conversion of data to z-proj, tiff, and viz formats."""
+
         def convert_round(self, path, prefix, key, layer_type):
             arr = storage.read_array(path)
             arr_z = utils.max(arr, "z").chunk({"x": 8192, "y": 8192})
@@ -139,6 +140,7 @@ def get_schema_and_models(prefix=None):
             -> DaskCluster
             table_name : varchar(300)
             stitch_algorithm = NULL : varchar(30)
+            max_calls : int
             dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
             """
 

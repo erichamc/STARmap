@@ -36,7 +36,6 @@ def main(cluster_kind):
                 models,
                 cluster_mgr=cluster_mgr,
                 reserve=True,
-                max_calls=1,
                 suppress_exc=True,
             )
 
