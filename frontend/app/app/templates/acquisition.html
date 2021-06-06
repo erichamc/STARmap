@@ -7,10 +7,49 @@
 
 <div class="row">
     <div class="col-md-6">
-        <dl>
-            <dt>Name</dt>
-            <dd>{{ acquisition_info.acquisition_name }}</dd>
 
+        <div>
+                <h4>Processings</h4>
+
+                {% if processings %}
+                <table class="table table-bordered table-responsive w-auto">
+                    <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
+                    <thead class="table-light">
+                        <tr>
+                            <th>Specification</th>
+                            <th>Processing Details</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for proc in processings %}
+                        <tr>
+                            <td>
+                                <a href="{{ url_for('pipeline.specification', specification_params_name=proc.specification_params_name) }}">
+                                    {{ proc.specification_params_name }}
+                                </a>
+                            </td>
+                            <td>
+                                <a href="{{ url_for('pipeline.processing', acquisition_name=proc.acquisition_name, specification_params_name=proc.specification_params_name) }}">
+                                    view
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+                {% else %}
+                No processings created for this acquisition.
+                {% endif %}
+
+                {{ dialog_form(form, 'createProcessing', 'Create New Processing') }}
+
+        </div>
+
+
+    </div>
+
+    <div class="col-md-6">
+        <dl>
             <dt>Raw Data Path</dt>
             <dd>
                 {% if acquisition_info.acquisition %}
@@ -27,16 +66,19 @@
                 {{ moment(acquisition_info.acquisition.acquisition_ts).format() }}
                 {% endif %}
             </dd>
-        </dl>
-    </div>
 
-    <div class="col-md-6">
-        <dl>
             <dt>Num Rounds</dt>
             <dd>{{ acquisition_info.num_rounds }}</dd>
 
             <dt>FOV Layout</dt>
-            <dd>{{ acquisition_info.acquisition_round_layout_shape|cross }}</dd>
+            <dd>
+                <pre>
+{{ acquisition_info.acquisition_round_layout_shape|cross }}
+{%- for row in acquisition_info.acquisition_round_layout %}
+{% for el in row %}{{ "%3s" | format(el) }}{% endfor -%}
+{% endfor -%}
+                </pre>
+            </dd>
 
             <dt>FOV Shape</dt>
             <dd>{{ acquisition_info.acquisition_round_shape|cross }}</dd>
@@ -50,46 +92,7 @@
     </div>
 </div>
 
-
-<div class="row">
-    <div class="col-md-12">
-        <h4>Processings</h4>
-
-        {% if processings %}
-        <table class="table table-bordered table-responsive w-auto">
-            <caption>List of Processings for {{ acquisition_info.acquisition_name }}</caption>
-            <thead class="table-light">
-                <tr>
-                    <th>Specification</th>
-                    <th>Processing Details</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for proc in processings %}
-                <tr>
-                    <td>
-                        <a href="{{ url_for('pipeline.specification', specification_params_name=proc.specification_params_name) }}">
-                            {{ proc.specification_params_name }}
-                        </a>
-                    </td>
-                    <td>
-                        <a href="{{ url_for('pipeline.processing', acquisition_name=proc.acquisition_name, specification_params_name=proc.specification_params_name) }}">
-                            view
-                        </a>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-        {% else %}
-        No processings created for this acquisition.
-        {% endif %}
-
-        {{ dialog_form(form, 'createProcessing', 'Create Processing' + acquisition_info.acquisition_name) }}
-
-    </div>
-</div>
-
+<hr>
 
 <div class="row">
 

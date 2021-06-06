@@ -291,6 +291,7 @@ def acquisitions():
     acqs_md = query.fetch(as_dict=True)
     for a in acqs_md:
         layout = np.array(a["acquisition_round_layout"])
+        a["acquisition_round_layout"] = layout
         a["acquisition_round_layout_shape"] = layout.shape
     acqs_md = {a["acquisition_name"]: a for a in acqs_md}
 
