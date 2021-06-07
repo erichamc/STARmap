@@ -74,7 +74,8 @@ def write_array(obj, path, overwrite=False):
     obj.encoding = {}
 
     if overwrite:
-        io.rmtree(path)  # This may be faster than relying on mode="w"
+        # This is faster than relying on mode="w" below
+        io.rmtree(path, ignore_errors=False)
 
     try:
         return obj.to_dataset().to_zarr(path, mode=mode, compute=False)
