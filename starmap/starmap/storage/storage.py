@@ -73,6 +73,9 @@ def write_array(obj, path, overwrite=False):
     # - Remove encoding from variables (next code line)
     obj.encoding = {}
 
+    if overwrite:
+        io.rmtree(path)  # This may be faster than relying on mode="w"
+
     try:
         return obj.to_dataset().to_zarr(path, mode=mode, compute=False)
     except ValueError as err:
