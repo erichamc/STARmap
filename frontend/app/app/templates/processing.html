@@ -45,24 +45,6 @@
         </tr>
         -->
         <tr>
-            <td>Raw IMS (HDF5) GCS Directories</td>
-            <td>
-                {% for rnd, raw_ims_prefix in raw_ims_prefixes %}
-                <a href="#" data-bs-toggle="modal" data-bs-target="#rawModal" data-rnd="{{ rnd }}"
-                data-kind="IMS Prefix" data-rawdir="{{ raw_ims_prefix }}*">{{ rnd }}</a>
-                {% endfor %}
-            </td>
-        </tr>
-        <tr>
-            <td>Raw Tiff Stack GCS Directories</td>
-            <td>
-                {% for rnd, raw_tiff_dir in raw_tiff_dirs %}
-                <a href="#" data-bs-toggle="modal" data-bs-target="#rawModal" data-rnd="{{ rnd }}"
-                data-kind="Tiff Directory" data-rawdir="{{ raw_tiff_dir }}">{{ rnd }}</a>
-                {% endfor %}
-            </td>
-        </tr>
-        <tr>
             <td>Stitch Round Viz</td>
             <td>
                 <dl>
@@ -186,27 +168,6 @@
     </div>
 </div>
 
-<div class="modal fade" id="rawModal" tabindex="-1" role="dialog" aria-labelledby="rawModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="rawModalLabel">Raw Directory</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                </button>
-            </div>
-            <div class="modal-body">
-                <p>
-                    <button id="rawModalClipboard" type="button" class="btn btn-link clipboard"
-                        data-clipboard-text="text" style="padding: 0">Copy GCS Path to
-                        Clipboard</button>
-                </p>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block scripts %}
@@ -224,17 +185,6 @@
             modal.find('.modal-title').text(kind + ' Tiff for Round ' + rnd);
             modal.find('#tiffModalClipboard').attr('data-clipboard-text', tiff);
             modal.find('#tiffModalLink').attr('href', link);
-        })
-
-        var rawClipboard = new ClipboardJS('.clipboard', { container: document.getElementById('rawModal') });
-        $('#rawModal').on('show.bs.modal', function (event) {
-            var button = $(event.relatedTarget)
-            var kind = button.data('kind');
-            var rnd = button.data('rnd');
-            var rawdir = button.data('rawdir');
-            var modal = $(this)
-            modal.find('.modal-title').text('Raw ' + kind + ' for Round ' + rnd);
-            modal.find('#rawModalClipboard').attr('data-clipboard-text', rawdir);
         })
     });</script>
 {% endblock %}
