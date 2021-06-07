@@ -250,15 +250,6 @@ daskhub:
                   "adaptive_period": 30,
                   "worker_cores": options.worker_cores,
                   "worker_memory": int(options.worker_memory * 2**30),
-                  "scheduler_extra_container_config": {
-                      "env": [{
-                          "name": "DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL",
-                          "value": "120s"
-                      }, {
-                          "name": "DASK_DISTRIBUTED__SCHEDULER__SKIP_DECIDE_WORKER",
-                          "value": str(options.skip_decide_worker)
-                      }]
-                  },
                   "worker_extra_container_config": {
                       "resources": {
                           "limits": {"cpu": options.reserved_cores },
