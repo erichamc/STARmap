@@ -54,10 +54,6 @@ def read_rounds(paths, selection=None):
 def write_array(obj, path, overwrite=False):
     mode = "w" if overwrite else None
 
-    if overwrite:
-        # This is faster than relying on mode="w" below
-        io.rmtree(path, ignore_errors=False)
-
     # TODO: Once downstream code handles the dask-ification of coordinates, this can be removed.
     # https://github.com/pydata/xarray/issues/4084
     for name, coord in obj.coords.items():

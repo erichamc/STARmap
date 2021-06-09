@@ -1,8 +1,7 @@
 """Common methods for pipeline tests."""
-import shutil
-
-import cloudvolume
+import dask.array as da
 import numpy as np
+import tensorstore as ts
 
 from starmap import io, io_lib, storage
 
@@ -13,10 +12,12 @@ def assert_shape(path, shape):
 
 
 def assert_shape_cv(path, shape):
-    if shutil.which("igneous"):
-        cloudpath = "file://" + io.join(path, "viz")
-        data = cloudvolume.CloudVolume(cloudpath, progress=False)
-        assert data.shape == shape, path
+    spec = {
+        "driver": "neuroglancer_precomputed",
+        "kvstore": {"driver": "file", "path": path},
+    }
+    ds = ts.open(spec).result()
+    assert ds.shape == shape, path
 
 
 def assert_shape_tiff(path, shape):
@@ -53,11 +54,7 @@ def assert_viz_stats(query, prefix, nchan):
 
 
 def assert_stats_path(path, nchan):
-    import dask.array as da
-
-    path_stats = io.join(path, "stats")
-    hist = da.from_zarr(io.join(path_stats, "hist.zarr")).compute(
-        scheduler="synchronous"
-    )
-    assert hist.ndim == 2, path_stats
-    assert hist.shape[0] == nchan, path_stats
+    path_hist = io.join(path, "hist.zarr")
+    hist = da.from_zarr(path_hist).compute(scheduler="synchronous")
+    assert hist.ndim == 2, path_hist
+    assert hist.shape[0] == nchan, path_hist

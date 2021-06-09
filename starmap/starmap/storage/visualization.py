@@ -1,16 +1,15 @@
-"""Methods to write cloud-volume datasets with optional downsampled pyramids."""
+"""Methods to write chunked datasets for viz with optional downsampled pyramids."""
 import logging
 import os
 import shutil
 import tempfile
 
-import cloudvolume
-import cloudvolume.dask
 import dask
 import dask.array as da
 import numpy as np
+import tensorstore as ts
 
-from starmap import command, io
+from starmap import command, io, io_lib
 
 logger = logging.getLogger(__name__)
 
@@ -19,7 +18,9 @@ class VisualizationError(Exception):
     """Error occurred while creating visualization dataset."""
 
 
-def write_cloud_volume(arr, path, layer_type, overwrite=False):
+def write_cloud_volume(
+    arr, path, layer_type, overwrite=False, chunk_shape=(64, 64, 64)
+):
     assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
     arr = arr.squeeze("round")
 
@@ -33,282 +34,130 @@ def write_cloud_volume(arr, path, layer_type, overwrite=False):
         new_dtype = dtype_conversion.get(arr.dtype.name)
         if new_dtype:
             new_dtype = np.dtype(new_dtype)
-            logger.warning("Changing cloudvolume from %s to %s", arr.dtype, new_dtype)
+            logger.warning("Changing viz volume from %s to %s", arr.dtype, new_dtype)
             arr = arr.astype(new_dtype)
 
-    if overwrite and io.exists(path):
-        io.rmtree(path, ignore_errors=False)
-
-    path_cv = io.join(path, "viz")
-    path_cv_downsample = io.join(path, "cv")
-    io.makedirs(path_cv)
-    io.makedirs(path_cv_downsample)
-
-    if io.is_local(path_cv):
-        path_cv = "file://" + path_cv
-        path_cv_downsample = "file://" + path_cv_downsample
+    task_write = _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape)
+    metadata = {
+        "encoding": arr["encoding"].values.tolist(),
+        "fluorophore": arr["fluorophore"].values.tolist(),
+    }
+    io_lib.write_json(io.join(path, "metadata"), metadata)
 
     task_stats = None
     if layer_type == "image":
-        path_stats = io.join(path, "stats")
-        task_stats = write_stats(arr, path_stats)
-
-    task_write = _write_cloud_volume_round(arr, path_cv, layer_type, compress=False)
+        path_hist = io.join(path, "hist.zarr")
+        task_stats = write_hist(arr, path_hist)
 
     task_downsample = None
     if not shutil.which("igneous"):
-        logging.info("No igneous installation found; skipping cloudvolume downsampling")
+        logging.info("No igneous installation found; skipping downsampling")
     else:
-        logging.info("Igneous installation found; performing cloudvolume downsampling")
+        logging.info("Igneous installation found; performing downsampling")
         queue = os.environ.get("SQS_URL")
         if queue:
-            task_downsample = dask.delayed(igneous_xfer)(
-                path_cv, path_cv_downsample, queue, dep_task=task_write
+            task_downsample = dask.delayed(igneous_downsample)(
+                path, queue, dep_task=task_write
             )
         else:
-            task_downsample = dask.delayed(igneous_local)(
-                path_cv, path_cv_downsample, dep_task=task_write
-            )
+            task_downsample = dask.delayed(igneous_local)(path, dep_task=task_write)
     return (task_write, task_stats, task_downsample)
 
 
-def write_stats(arr, path):
-    if arr.dtype not in [np.uint16, np.int16]:
+def write_hist(arr, path_hist):
+    if arr.dtype.name not in {"uint8", "int8", "uint16", "int16"}:
         raise ValueError("Not implemented for dtype %s" % arr.dtype)
     bins = np.arange(65536 + 1)  # +1 for upper edge of bin
     hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-    return to_zarr(hist, io.join(path, "hist.zarr"), compute=False)
+    return hist.rechunk(-1).to_zarr(path_hist, compute=False)
 
 
-# compress=None means default compression of (gzip)
-def _write_cloud_volume_round(arr, path, layer_type, compress=None):
+def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape):
     assert arr.dims == ("channel", "z", "y", "x")
 
-    resolution = arr.attrs["resolution"]
-    processing = arr.attrs.get("processing", ["_write_cloud_volume_round"])
+    if not da.core._check_regular_chunks(arr.chunks):
+        raise ValueError(
+            "Attempt to save array with irregular "
+            "chunking, please call `arr.rechunk(...)` first."
+        )
 
-    return to_cloudvolume(
-        arr.T,
-        path,
-        resolution=np.flip(resolution),
-        layer_type=layer_type,
-        compute=False,
-        processing=processing,
-        compress=compress,
+    resolution = np.flip(arr.attrs["resolution"])
+    arr = arr.data.T
+    dataset = ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape)
+    return arr.store(dataset, lock=False, compute=False)
+
+
+def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
+    vol_shape = arr.shape[:3]
+    shard_shape = arr.chunksize[:3]
+
+    # For bit calculations, see discussion at:
+    # https://github.com/google/tensorstore/issues/13
+    minishard_bits = 0  # 1 minishard per shard
+    shard_bits = index_bits(vol_shape, shard_shape)
+    chunk_bits = index_bits(vol_shape, chunk_shape)
+    preshift_bits = np.maximum(0, chunk_bits - shard_bits - minishard_bits)
+
+    driver = "gcs" if io.is_gcs(path) else "file"
+
+    dataset_future = ts.open(
+        {
+            "driver": "neuroglancer_precomputed",
+            "kvstore": {
+                "driver": driver,
+                "path": path,
+            },
+            "multiscale_metadata": {
+                "type": layer_type,
+                "data_type": arr.dtype.name,
+                "num_channels": arr.shape[3],
+            },
+            "scale_metadata": {
+                "size": vol_shape,
+                "chunk_size": chunk_shape,
+                "resolution": resolution,
+                "encoding": "raw",
+                "sharding": {
+                    "@type": "neuroglancer_uint64_sharded_v1",
+                    "preshift_bits": preshift_bits,
+                    "hash": "identity",
+                    "minishard_bits": minishard_bits,
+                    "shard_bits": shard_bits,
+                    "minishard_index_encoding": "gzip",
+                    "data_encoding": "gzip",
+                },
+            },
+            "create": True,
+            "delete_existing": overwrite,
+        }
     )
+    return dataset_future.result()
 
 
-def igneous_xfer(src, dst, queue, **kwargs):
-    """Submit tasks for transfer/downsampling jobs.
+def index_bits(big, small):
+    ratio = np.asarray(big) / np.asarray(small)
+    ratio = np.maximum(1, ratio)  # In case small > big.
+    ratio_bits = np.ceil(np.log2(ratio)).astype(int)
+    return np.sum(ratio_bits)
+
+
+def igneous_downsample(src, queue, **kwargs):
+    """Submit tasks for downsampling jobs.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
-    of a dask task which is storing the data in the cloudvolume.ls
+    of a dask task which is storing the original data.
     """
-    command.execute(
-        [
-            "igneous",
-            "xfer",
-            src,
-            dst,
-            "--queue",
-            queue,
-            "--chunk-size",
-            "64,64,64",
-            "--shape",
-            "2048,2048,64",
-        ]
-    )
+    if io.is_local(src):
+        src = f"file://{src}"
+    command.execute(["igneous", "downsample", src, "--queue", queue, "--volumetric"])
 
 
-def igneous_local(src, dst, **kwargs):
-    """Run cloud-volume downsampling using local filequeue.
+def igneous_local(src, **kwargs):
+    """Run igneous using local filequeue.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
-    of a dask task which is storing the data in the cloudvolume.ls
+    of a dask task which is storing the original data.
     """
     with tempfile.TemporaryDirectory(dir="/workdir") as queue:
-        igneous_xfer(src, dst, queue)
+        igneous_downsample(src, queue)
         command.execute(["igneous", "execute", "--min-sec", "0.1", queue])
-
-
-def to_cloudvolume(
-    arr,
-    cloudpath,
-    resolution=(1, 1, 1),
-    voxel_offset=(0, 0, 0),
-    layer_type=None,
-    encoding="raw",
-    compute=True,
-    return_stored=False,
-    processing=None,
-    **kwargs,
-):
-    if not da.core._check_regular_chunks(arr.chunks):
-        raise ValueError(
-            "Attempt to save array to cloudvolume with irregular "
-            "chunking, please call `arr.rechunk(...)` first."
-        )
-
-    if not layer_type:
-        if arr.dtype in (np.bool, np.uint32, np.uint64, np.uint16):
-            layer_type = "segmentation"
-        elif np.issubdtype(arr.dtype, np.integer) or np.issubdtype(
-            arr.dtype, np.floating
-        ):
-            layer_type = "image"
-        else:
-            raise ValueError("Unsupported layer_type for CloudVolume: %s" % layer_type)
-
-    if arr.ndim == 3:
-        num_channels = 1
-    elif arr.ndim == 4:
-        num_channels = arr.shape[3]
-        # Channel dimension seems to need to be single-chunks
-        arr = arr.chunk({"channel": -1})
-    else:
-        raise ValueError(
-            "CloudVolume only supports 3 or 4 dimensions.  Array has %d." % arr.ndim
-        )
-
-    def chname(encoding, fluorophore):
-        if encoding is None:
-            return fluorophore
-        if encoding == "combinatorial":
-            return f"{fluorophore}_combinatorial"
-        return encoding
-
-    channel_names = [
-        chname(e, f) for e, f in zip(arr["encoding"].values, arr["fluorophore"].values)
-    ]
-    if len(channel_names) != num_channels:
-        raise VisualizationError(
-            "CloudVolume #channels (%d) does not match channel names: %s"
-            % (num_channels, channel_names)
-        )
-
-    chunk_size = arr.data.chunksize[:3]
-
-    info = cloudvolume.CloudVolume.create_new_info(
-        num_channels,
-        layer_type,
-        arr.dtype.name,
-        encoding,
-        resolution,
-        voxel_offset,
-        arr.shape[:3],
-        chunk_size=chunk_size,
-    )
-    info["metadata"] = {"channel_names": channel_names}
-
-    vol = cloudvolume.CloudVolume(cloudpath, info=info, progress=False, **kwargs)
-
-    vol.commit_info()
-
-    if not processing:
-        vol.provenance.processing.extend(processing)
-    vol.provenance.processing.append({"method": "starmap.storage.to_cloudvolume"})
-    vol.commit_provenance()
-    return arr.data.store(vol, lock=False, compute=compute, return_stored=return_stored)
-
-
-# Modified version of main library function to avoid the delayed create.
-# https://github.com/dask/dask/blob/c7ee8f74fb47b61725d22c79410c3a514bf17414/dask/array/core.py
-
-unknown_chunk_message = (
-    "\n\n"
-    "A possible solution: "
-    "https://docs.dask.org/en/latest/array-chunks.html#unknown-chunks\n"
-    "Summary: to compute chunks sizes, use\n\n"
-    "   x.compute_chunk_sizes()  # for Dask Array `x`\n"
-    "   ddf.to_dask_array(lengths=True)  # for Dask DataFrame `ddf`"
-)
-
-
-def to_zarr(
-    arr,
-    url,
-    component=None,
-    storage_options=None,
-    overwrite=False,
-    compute=True,
-    return_stored=False,
-    **kwargs,
-):
-    """Save array to the zarr storage format
-    See https://zarr.readthedocs.io for details about the format.
-    Parameters
-    ----------
-    arr: dask.array
-        Data to store
-    url: Zarr Array or str or MutableMapping
-        Location of the data. A URL can include a protocol specifier like s3://
-        for remote data. Can also be any MutableMapping instance, which should
-        be serializable if used in multiple processes.
-    component: str or None
-        If the location is a zarr group rather than an array, this is the
-        subcomponent that should be created/over-written.
-    storage_options: dict
-        Any additional parameters for the storage backend (ignored for local
-        paths)
-    overwrite: bool
-        If given array already exists, overwrite=False will cause an error,
-        where overwrite=True will replace the existing data.  Note that this
-        check is done at computation time, not during graph creation.
-    compute, return_stored: see ``store()``
-    kwargs: passed to the ``zarr.create()`` function, e.g., compression options
-    Raises
-    ------
-    ValueError
-        If ``arr`` has unknown chunk sizes, which is not supported by Zarr.
-    See Also
-    --------
-    dask.array.Array.compute_chunk_sizes
-    """
-    import zarr
-
-    if np.isnan(arr.shape).any():
-        raise ValueError(
-            "Saving a dask array with unknown chunk sizes is not "
-            "currently supported by Zarr.%s" % unknown_chunk_message
-        )
-
-    if isinstance(url, zarr.Array):
-        z = url
-        if isinstance(
-            z.store, (dict, zarr.DictStore)
-        ) and "distributed" in dask.config.get("scheduler", ""):
-            raise RuntimeError(
-                "Cannot store into in memory Zarr Array using "
-                "the Distributed Scheduler."
-            )
-        arr = arr.rechunk(z.chunks)
-        return arr.store(z, lock=False, compute=compute, return_stored=return_stored)
-
-    if not da.core._check_regular_chunks(arr.chunks):
-        raise ValueError(
-            "Attempt to save array to zarr with irregular "
-            "chunking, please call `arr.rechunk(...)` first."
-        )
-
-    storage_options = storage_options or {}
-
-    if isinstance(url, str):
-        from fsspec import get_mapper
-
-        mapper = get_mapper(url, **storage_options)
-    else:
-        # assume the object passed is already a mapper
-        mapper = url
-
-    chunks = [c[0] for c in arr.chunks]
-
-    z = zarr.create(
-        shape=arr.shape,
-        chunks=chunks,
-        dtype=arr.dtype,
-        store=mapper,
-        path=component,
-        overwrite=overwrite,
-        **kwargs,
-    )
-    return arr.store(z, lock=False, compute=compute, return_stored=return_stored)

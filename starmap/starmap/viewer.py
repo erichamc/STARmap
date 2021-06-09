@@ -7,7 +7,7 @@ import dask.array as da
 import neuroglancer as ng
 import numpy as np
 
-from starmap import io
+from starmap import io, io_lib
 
 # Default colors for the first 6 channels of an image.
 COLORS = ["red", "green", "blue", "yellow", "cyan", "magenta"]
@@ -17,29 +17,17 @@ class ViewerError(Exception):
     """Error occurred when creating viewer information."""
 
 
-def layout(path, name_prefix, rounds):
-    rounds = list(rounds)
-    paths = []
-    for rnd in rounds:
-        name = f"{name_prefix}-R{rnd}"
-        path_rnd = io.join(path, "cv", f"R{rnd}")
-        paths.append((name, path_rnd))
-    return paths
-
-
-def get_payload(data_paths, annotations=None):
+def get_payload(data_paths):
     """Creates an ASCII payload for viewing a stage of a StarMap dataset in nueroglancer."""
-    state = viewer_state(data_paths, annotations)
+    state = viewer_state(data_paths)
     return json.dumps(state.to_json(), ensure_ascii=True)
 
 
-def viewer_state(data_paths, annotations=None):
+def viewer_state(data_paths):
     """Creates a neuroglancer ViewerState object for viewing a stage of a StarMap dataset."""
     num_paths = len(data_paths)
     num_rows = int(math.sqrt(num_paths))
     num_cols = math.ceil(num_paths / num_rows)
-
-    resolution_xyz = None
 
     state = ng.ViewerState()
     state.layout = ng.column_layout(
@@ -47,67 +35,48 @@ def viewer_state(data_paths, annotations=None):
     )
 
     for idx, (name, path) in enumerate(data_paths):
-        path_cv = "precomputed://" + io.join(path, "cv")
-        path_viz = io.join(path, "viz")
-        path_stats = io.join(path, "stats")
+        path_hist = io.join(path, "hist.zarr")
 
-        with io.fopen(f"{path_viz}/info", "r") as info_file:
-            info = json.load(info_file)
-        resolution_xyz = info["scales"][0]["resolution"]
+        def chname(encoding, fluorophore):
+            if encoding is None:
+                return fluorophore
+            if encoding == "combinatorial":
+                return f"{fluorophore}_combinatorial"
+            return encoding
+
+        metadata = io_lib.read_json(f"{path}/metadata")
+        channel_names = [
+            chname(e, f) for e, f in zip(metadata["encoding"], metadata["fluorophore"])
+        ]
+
+        info = io_lib.read_json(f"{path}/info")
         layer_type = info["type"]
-        channel_names = info["metadata"]["channel_names"]
 
         if layer_type == "image":
-            shader = round_details(path_stats, channel_names)
-            state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
+            shader = round_details(path_hist, channel_names)
+            state.layers[name] = ng.ImageLayer(source=path, shader=shader)
         elif layer_type == "segmentation":
-            state.layers[name] = ng.SegmentationLayer(source=path_cv)
+            state.layers[name] = ng.SegmentationLayer(source=path)
         else:
             raise ValueError("Unknown layer type: %s" % layer_type)
 
         row = idx // num_cols
         layers = [name]
-        if annotations:
-            layers.extend(annotations.keys())
         state.layout.children[row].children.append(
             ng.LayerGroupViewer(layers=layers, layout="xy")
         )
 
-    if annotations:
-        # Note that annotation coordinates come in z, y, x order; but neuroglancer shows x, y, z
-        dimensions = ng.CoordinateSpace(
-            names=["x", "y", "z"], units="nm", scales=resolution_xyz
-        )
-        for name, annotation_layer in annotations.items():
-            color = annotation_layer["color"]
-            points = annotation_layer["points"]
-            annotation_list = [
-                ng.PointAnnotation(id=label, point=point_zyx[::-1])
-                for label, point_zyx in points.items()
-            ]
-            state.layers[name] = ng.LocalAnnotationLayer(
-                dimensions=dimensions,
-                annotations=annotation_list,
-                annotation_color=color,
-            )
-
     return state
 
 
-def round_details(path_stats, channel_names):
+def round_details(path_hist, channel_names):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-    hist_fname = io.join(path_stats, "hist.zarr")
-    try:
-        hist = da.from_zarr(hist_fname).compute(scheduler="synchronous")
-    except FileNotFoundError as err:
-        raise FileNotFoundError("Cannot open: %s" % hist_fname) from err
-
+    hist = da.from_zarr(path_hist).compute(scheduler="synchronous")
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
-
     bins = np.arange(65536 + 1)  # +1 for upper edge of bin
 
     def get_quantile(quantile):

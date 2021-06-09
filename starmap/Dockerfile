@@ -78,11 +78,9 @@ WORKDIR ${HOMEDIR}/wheels
 
 # crcmod needs to be compiled for gsutil chunked upload/download.
 # mpi4py needed to run terastitcher in parallel mode
-# psutil pinned by cloud-volume
 RUN pip wheel \
     crcmod==1.7 \
-    mpi4py==3.0.3 \
-    psutil==5.4.3
+    mpi4py==3.0.3
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
