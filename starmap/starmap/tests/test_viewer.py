@@ -11,7 +11,7 @@ from starmap import storage, viewer
 def test_viewer_state_image(tmpdir):
     """Verify a neuroglancer viewer state can be created from an image layer."""
     tmpdir = str(tmpdir)
-    arr = da.zeros((1, 2, 8, 8, 8), dtype=np.uint16, chunks=2)
+    arr = da.ones((1, 2, 128, 128, 128), dtype=np.uint16, chunks=64)
     arr = xr.DataArray(
         arr,
         dims=["round", "channel", "z", "y", "x"],
@@ -40,7 +40,7 @@ def test_viewer_state_image(tmpdir):
 def test_viewer_state_segmentation(tmpdir):
     """Verify a neuroglancer viewer state can be created from an segmentation layer."""
     tmpdir = str(tmpdir)
-    arr = da.zeros((1, 1, 8, 8, 8), dtype=np.int32, chunks=2)
+    arr = da.ones((1, 1, 128, 128, 128), dtype=np.int32, chunks=64)
     arr = xr.DataArray(
         arr,
         dims=["round", "channel", "z", "y", "x"],

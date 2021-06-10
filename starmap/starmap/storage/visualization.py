@@ -19,8 +19,14 @@ class VisualizationError(Exception):
 
 
 def write_cloud_volume(
-    arr, path, layer_type, overwrite=False, chunk_shape=(64, 64, 64)
+    arr, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
 ):
+    if (np.array(arr.data.chunksize[2:]) < np.array(chunk_shape_zyx)).any():
+        raise VisualizationError(
+            "Chunks (%s) are smaller than requested chunksize (%s)"
+            % (arr.data.chunksize[2:], chunk_shape_zyx)
+        )
+
     assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
     arr = arr.squeeze("round")
 
@@ -37,7 +43,7 @@ def write_cloud_volume(
             logger.warning("Changing viz volume from %s to %s", arr.dtype, new_dtype)
             arr = arr.astype(new_dtype)
 
-    task_write = _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape)
+    task_write = _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape_zyx)
     metadata = {
         "encoding": arr["encoding"].values.tolist(),
         "fluorophore": arr["fluorophore"].values.tolist(),
@@ -72,7 +78,7 @@ def write_hist(arr, path_hist):
     return hist.rechunk(-1).to_zarr(path_hist, compute=False)
 
 
-def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape):
+def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape_zyx):
     assert arr.dims == ("channel", "z", "y", "x")
 
     if not da.core._check_regular_chunks(arr.chunks):
@@ -82,7 +88,9 @@ def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape):
         )
 
     resolution = np.flip(arr.attrs["resolution"])
+    chunk_shape = np.flip(chunk_shape_zyx)
     arr = arr.data.T
+
     dataset = ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape)
     return arr.store(dataset, lock=False, compute=False)
 
