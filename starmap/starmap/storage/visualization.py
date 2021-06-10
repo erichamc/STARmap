@@ -21,12 +21,6 @@ class VisualizationError(Exception):
 def write_cloud_volume(
     arr, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
 ):
-    if (np.array(arr.data.chunksize[2:]) < np.array(chunk_shape_zyx)).any():
-        raise VisualizationError(
-            "Chunks (%s) are smaller than requested chunksize (%s)"
-            % (arr.data.chunksize[2:], chunk_shape_zyx)
-        )
-
     assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
     arr = arr.squeeze("round")
 
