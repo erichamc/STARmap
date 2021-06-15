@@ -58,7 +58,7 @@ resource "google_container_node_pool" "igneous" {
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-large" {
+resource "google_container_node_pool" "starmap_cluster_jhub_large" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -125,7 +125,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-large-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -204,7 +204,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-small" {
+resource "google_container_node_pool" "starmap_cluster_jhub_sm" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -271,7 +271,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-xlarge" {
+resource "google_container_node_pool" "starmap_cluster_jhub_xlarge" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -338,7 +338,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-xlarge-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -417,7 +417,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_manager-002D-pool" {
+resource "google_container_node_pool" "starmap_cluster_manager" {
   autoscaling {
     max_node_count = "20"
     min_node_count = "0"
@@ -473,7 +473,7 @@ resource "google_container_node_pool" "starmap_cluster_manager-002D-pool" {
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_wrkr-002D-cpu-002D-sm2" {
+resource "google_container_node_pool" "starmap_cluster_worker_sm" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -596,7 +596,7 @@ resource "google_container_node_pool" "wrkr-cpu" {
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_wrkr-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_worker_gpu" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -670,7 +670,7 @@ resource "google_container_node_pool" "starmap_cluster_wrkr-002D-gpu" {
 
 }
 
-resource "google_container_node_pool" "starmap_cluster_wrkr-002D-gpu-002D-big" {
+resource "google_container_node_pool" "starmap_cluster_worker_gpu_big" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
