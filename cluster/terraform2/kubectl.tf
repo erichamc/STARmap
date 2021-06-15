@@ -11,3 +11,11 @@ resource "null_resource" "nvidia_daemonset" {
   }
   depends_on = [null_resource.configure_kubectl]
 }
+
+# Graceful shutdown, which makes this unnecessary, is in beta in k8s v1.21.
+resource "null_resource" "node_termination_handler" {
+  provisioner "local-exec" {
+    command = "TEMPDIR=$(mktemp -d) && git clone https://github.com/GoogleCloudPlatform/k8s-node-termination-handler.git ${TEMPDIR} && kubectl apply -k ${TEMPDIR}/deploy"
+  }
+  depends_on = [null_resource.configure_kubectl]
+}
