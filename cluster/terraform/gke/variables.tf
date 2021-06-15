@@ -1,3 +1,23 @@
+variable "project" {
+  type    = string
+  default = "starmap-251322"
+}
+
+variable "cluster_name" {
+  type    = string
+  default = "starmap-prod-20201008"
+}
+
+variable "cluster_location" {
+  type    = string
+  default = "us-central1-f"
+}
+
+variable "node_locations" {
+  type    = list(string)
+  default = ["us-central1-a", "us-central1-b"]
+}
+
 data "terraform_remote_state" "networks" {
   backend = "local"
 

@@ -24,7 +24,7 @@ resource "google_container_cluster" "starmap_cluster" {
   enable_tpu                  = "false"
   initial_node_count          = "0"
 
-  location        = "us-central1-f"
+  location        = var.cluster_location
   logging_service = "logging.googleapis.com/kubernetes"
 
   master_auth {
@@ -34,7 +34,7 @@ resource "google_container_cluster" "starmap_cluster" {
   }
 
   monitoring_service = "monitoring.googleapis.com/kubernetes"
-  name               = "starmap-prod-20201008"
+  name               = var.cluster_name
   network            = "projects/starmap-251322/global/networks/default"
 
   network_policy {
@@ -43,8 +43,8 @@ resource "google_container_cluster" "starmap_cluster" {
   }
 
   networking_mode = "VPC_NATIVE"
-  node_locations  = ["us-central1-a", "us-central1-b"]
-  project         = "starmap-251322"
+  node_locations  = var.node_locations
+  project         = var.project
 
   release_channel {
     channel = "REGULAR"
