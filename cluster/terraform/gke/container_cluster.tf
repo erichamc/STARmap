@@ -44,7 +44,6 @@ resource "google_container_cluster" "starmap_cluster" {
 
   networking_mode = "VPC_NATIVE"
   node_locations  = var.node_locations
-  project         = var.project
 
   release_channel {
     channel = "REGULAR"

@@ -18,6 +18,12 @@ variable "node_locations" {
   default = ["us-central1-a", "us-central1-b"]
 }
 
+# This is generally cluster_location + node_locations
+variable "gpu_node_locations" {
+  type    = list(string)
+  default = ["us-central1-b", "us-central1-a", "us-central1-f"]
+}
+
 data "terraform_remote_state" "networks" {
   backend = "local"
 

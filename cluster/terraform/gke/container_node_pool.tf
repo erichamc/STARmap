@@ -6,7 +6,7 @@ resource "google_container_node_pool" "igneous" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -48,8 +48,7 @@ resource "google_container_node_pool" "igneous" {
     }
   }
 
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -72,7 +71,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -115,8 +114,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large" {
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -139,7 +137,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -194,8 +192,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -218,7 +215,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_sm" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -261,8 +258,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_sm" {
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -285,7 +281,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -328,8 +324,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge" {
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -352,7 +347,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -407,8 +402,7 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
   }
 
   node_count     = "0"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -431,7 +425,7 @@ resource "google_container_node_pool" "starmap_cluster_manager" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "7"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -463,8 +457,7 @@ resource "google_container_node_pool" "starmap_cluster_manager" {
   }
 
   node_count     = "1"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -487,7 +480,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_sm" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -525,8 +518,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_sm" {
   }
 
   node_count     = "21"
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -549,7 +541,7 @@ resource "google_container_node_pool" "wrkr-cpu" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -586,8 +578,7 @@ resource "google_container_node_pool" "wrkr-cpu" {
     }
   }
 
-  node_locations = ["us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = [var.cluster_location]
 
   upgrade_settings {
     max_surge       = "1"
@@ -610,7 +601,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -660,8 +651,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu" {
   }
 
   node_count     = "9"
-  node_locations = ["us-central1-b", "us-central1-a", "us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = var.gpu_node_locations
 
   upgrade_settings {
     max_surge       = "1"
@@ -684,7 +674,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu_big" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "10"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -734,8 +724,7 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu_big" {
   }
 
   node_count     = "28"
-  node_locations = ["us-central1-b", "us-central1-f", "us-central1-a"]
-  project        = "starmap-251322"
+  node_locations = var.gpu_node_locations
 
   upgrade_settings {
     max_surge       = "1"
@@ -759,7 +748,7 @@ resource "google_container_node_pool" "starmap_cluster_wrkr-002D-stitch" {
 
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = "us-central1-f"
+  location           = var.cluster_location
 
   management {
     auto_repair  = "true"
@@ -820,8 +809,7 @@ resource "google_container_node_pool" "starmap_cluster_wrkr-002D-stitch" {
   }
 
   node_count     = "2"
-  node_locations = ["us-central1-b", "us-central1-a", "us-central1-f"]
-  project        = "starmap-251322"
+  node_locations = var.gpu_node_locations
 
   upgrade_settings {
     max_surge       = "1"

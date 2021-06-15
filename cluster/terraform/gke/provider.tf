@@ -1,11 +1,11 @@
 provider "google" {
-  project = "starmap-251322"
+  project = var.project
 }
 
 terraform {
-	required_providers {
-		google = {
-	    version = "~> 3.70.0"
-		}
+  required_providers {
+    google = {
+      version = "~> 3.70.0"
+    }
   }
 }
