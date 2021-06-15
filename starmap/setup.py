@@ -37,7 +37,6 @@ setuptools.setup(
         "dask[complete]==2021.6.0",
         "dask_gateway==0.9.0",
         "datajoint>=0.12",
-        "distributed==2021.6.0",
         "h5py>=2.10",
         "lmfit>=1.0.0",
         "mpi4py==3.0.3",
@@ -56,6 +55,7 @@ setuptools.setup(
         # Underlying technologies not always listed as direct dependencies.
         "cloudpickle>=1.3",
         "cython>=0.29",
+        "distributed==2021.6.0",
         "imagecodecs>=2020.2.18",
         "fsspec>=2021.4.0",
         "gcsfs>=0.8",
