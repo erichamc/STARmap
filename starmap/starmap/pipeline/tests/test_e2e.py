@@ -80,7 +80,7 @@ def test_e2e(testdata_big):
 
     df_coords, df_comb, df_gene, df_barcode = featurization.featurize_combinatorial(
         data_reg,
-        diameter,
+        diameter=(49, 49, 49),
         minmass=100,
         separation=(5, 5, 5),
         crop=(5, 5, 5),
