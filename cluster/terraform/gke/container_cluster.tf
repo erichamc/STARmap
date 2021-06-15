@@ -1,53 +1,12 @@
 resource "google_container_cluster" "starmap_cluster" {
-  addons_config {
-    network_policy_config {
-      disabled = "true"
-    }
-  }
-
-  cluster_autoscaling {
-    enabled = "false"
-  }
-
-  cluster_ipv4_cidr = "10.4.0.0/14"
-
-  database_encryption {
-    state = "DECRYPTED"
-  }
-
-  default_max_pods_per_node   = "110"
-  enable_binary_authorization = "false"
-  enable_intranode_visibility = "false"
-  enable_kubernetes_alpha     = "false"
-  enable_legacy_abac          = "false"
-  enable_shielded_nodes       = "false"
-  enable_tpu                  = "false"
-  initial_node_count          = "0"
-
+  name            = var.cluster_name
   location        = var.cluster_location
-  logging_service = "logging.googleapis.com/kubernetes"
-
-  master_auth {
-    client_certificate_config {
-      issue_client_certificate = "false"
-    }
-  }
-
-  monitoring_service = "monitoring.googleapis.com/kubernetes"
-  name               = var.cluster_name
-  network            = "projects/starmap-251322/global/networks/default"
-
-  network_policy {
-    enabled  = "false"
-    provider = "PROVIDER_UNSPECIFIED"
-  }
-
-  networking_mode = "VPC_NATIVE"
   node_locations  = var.node_locations
-
+  networking_mode = "VPC_NATIVE"
   release_channel {
     channel = "REGULAR"
   }
-
+  # The following are the current values that were automatically generated.  It is unknown if these can be removed.
+  network    = "projects/starmap-251322/global/networks/default"
   subnetwork = "projects/starmap-251322/regions/us-central1/subnetworks/gke-starmap-prod-20201008-subnet-b62934de"
 }
