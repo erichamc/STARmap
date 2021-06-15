@@ -1,0 +1,25 @@
+variable "project" {
+  type = string
+}
+
+variable "cluster_name" {
+  type = string
+}
+
+variable "cluster_region" {
+  type    = string
+  default = "us-central1"
+}
+
+variable "cluster_zone" {
+  type    = string
+  default = "us-central1-f"
+}
+
+# gpu_node_zones usually includes cluster_zone plus other zones, allowing
+# gpu-based node pools, which are constrained, to find nodes in other
+# zones.
+variable "gpu_node_zones" {
+  type    = list(string)
+  default = ["us-central1-b", "us-central1-a", "us-central1-f"]
+}
