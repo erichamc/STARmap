@@ -1,109 +1,48 @@
 resource "google_container_node_pool" "igneous" {
-  autoscaling {
-    max_node_count = "400"
-    min_node_count = "1"
-  }
-
+  name               = "igneous"
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "igneous"
 
   node_config {
-    disk_size_gb = "10"
-    disk_type    = "pd-standard"
+    machine_type = "n1-standard-16"
     image_type   = "COS_CONTAINERD"
-
+    disk_type    = "pd-standard"
+    disk_size_gb = "10"
+    oauth_scopes = ["https://www.googleapis.com/auth/compute", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/service.management.readonly", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/taskqueue", "https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/servicecontrol", "https://www.googleapis.com/auth/trace.append"]
+    preemptible  = "true"
     labels = {
       "starmap.org/node-purpose" = "igneous"
     }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-standard-16"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/compute", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/service.management.readonly", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/taskqueue", "https://www.googleapis.com/auth/cloud-platform", "https://www.googleapis.com/auth/servicecontrol", "https://www.googleapis.com/auth/trace.append"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-
     taint {
       effect = "NO_SCHEDULE"
       key    = "starmap.org/role"
       value  = "igneous"
     }
-  }
-
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
-}
-
-resource "google_container_node_pool" "starmap_cluster_jhub_large" {
-  autoscaling {
-    max_node_count = "5"
-    min_node_count = "0"
-  }
-
-  lifecycle {
-    ignore_changes = [
-      node_count
-    ]
-  }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "1"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "jhub-user-pool-large"
-
-  node_config {
-    disk_size_gb = "200"
-    disk_type    = "pd-ssd"
-    image_type   = "COS_CONTAINERD"
-
-    labels = {
-      "hub.jupyter.org/node-purpose" = "user"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-32"
-
     metadata = {
       disable-legacy-endpoints = "true"
     }
+  }
 
-    oauth_scopes    = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
-    preemptible     = "false"
-    service_account = "default"
+  autoscaling {
+    min_node_count = "1"
+    max_node_count = "400"
+  }
+}
 
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
+resource "google_container_node_pool" "starmap_cluster_jhub_large" {
+  name               = "jhub-user-pool-large"
+  cluster            = google_container_cluster.starmap_cluster.name
+  initial_node_count = "0"
+
+  node_config {
+    machine_type = "n1-highmem-32"
+    image_type   = "COS_CONTAINERD"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
+
+    labels = {
+      "hub.jupyter.org/node-purpose" = "user"
     }
 
     taint {
@@ -111,19 +50,11 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large" {
       key    = "hub.jupyter.org/dedicated"
       value  = "user"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "0"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
-}
-
-resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -134,48 +65,27 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
       node_count
     ]
   }
+}
 
+resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
+  name               = "jhub-user-pool-large-gpu"
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "jhub-user-pool-large-gpu"
 
   node_config {
-    disk_size_gb = "200"
+    machine_type = "n1-highmem-32"
+    image_type   = "COS_CONTAINERD"
     disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write"]
 
     guest_accelerator {
       count = "2"
       type  = "nvidia-tesla-t4"
     }
 
-    image_type = "COS_CONTAINERD"
-
     labels = {
       "hub.jupyter.org/node-purpose" = "user"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-32"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write"]
-    preemptible     = "false"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
     }
 
     taint {
@@ -189,19 +99,49 @@ resource "google_container_node_pool" "starmap_cluster_jhub_large_gpu" {
       key    = "nvidia.com/gpu"
       value  = "present"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "0"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
+  autoscaling {
+    max_node_count = "5"
+    min_node_count = "0"
   }
 
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
 }
 
 resource "google_container_node_pool" "starmap_cluster_jhub_sm" {
+  name               = "jhub-user-pool-small"
+  cluster            = google_container_cluster.starmap_cluster.name
+  initial_node_count = "0"
+
+  node_config {
+    machine_type = "n1-highmem-4"
+    image_type   = "COS_CONTAINERD"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/monitoring"]
+
+    labels = {
+      "hub.jupyter.org/node-purpose" = "user"
+    }
+
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "hub.jupyter.org/dedicated"
+      value  = "user"
+    }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+  }
+
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -212,108 +152,22 @@ resource "google_container_node_pool" "starmap_cluster_jhub_sm" {
       node_count
     ]
   }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "1"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "jhub-user-pool-small"
-
-  node_config {
-    disk_size_gb = "200"
-    disk_type    = "pd-ssd"
-    image_type   = "COS_CONTAINERD"
-
-    labels = {
-      "hub.jupyter.org/node-purpose" = "user"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-4"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/monitoring"]
-    preemptible     = "false"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-
-    taint {
-      effect = "NO_SCHEDULE"
-      key    = "hub.jupyter.org/dedicated"
-      value  = "user"
-    }
-  }
-
-  node_count     = "0"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
 }
 
 resource "google_container_node_pool" "starmap_cluster_jhub_xlarge" {
-  autoscaling {
-    max_node_count = "5"
-    min_node_count = "0"
-  }
-
-  lifecycle {
-    ignore_changes = [
-      node_count
-    ]
-  }
-
+  name               = "jhub-user-pool-xlarge"
   cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "1"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "jhub-user-pool-xlarge"
+  initial_node_count = "0"
 
   node_config {
-    disk_size_gb = "200"
-    disk_type    = "pd-ssd"
+    machine_type = "n1-highmem-96"
     image_type   = "COS_CONTAINERD"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
 
     labels = {
       "hub.jupyter.org/node-purpose" = "user"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-96"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
-    preemptible     = "false"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
     }
 
     taint {
@@ -321,19 +175,11 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge" {
       key    = "hub.jupyter.org/dedicated"
       value  = "user"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "0"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
-}
-
-resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -344,48 +190,27 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
       node_count
     ]
   }
+}
 
+resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
+  name               = "jhub-user-pool-xlarge-gpu"
   cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "jhub-user-pool-xlarge-gpu"
 
   node_config {
-    disk_size_gb = "200"
+    machine_type = "n1-highmem-96"
+    image_type   = "COS_CONTAINERD"
     disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/devstorage.full_control"]
 
     guest_accelerator {
       count = "4"
       type  = "nvidia-tesla-t4"
     }
 
-    image_type = "COS_CONTAINERD"
-
     labels = {
       "hub.jupyter.org/node-purpose" = "user"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-96"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/devstorage.full_control"]
-    preemptible     = "false"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
     }
 
     taint {
@@ -399,19 +224,41 @@ resource "google_container_node_pool" "starmap_cluster_jhub_xlarge_gpu" {
       key    = "nvidia.com/gpu"
       value  = "present"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "0"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
+  autoscaling {
+    max_node_count = "5"
+    min_node_count = "0"
   }
 
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
 }
 
 resource "google_container_node_pool" "starmap_cluster_manager" {
+  name               = "manager-pool"
+  cluster            = google_container_cluster.starmap_cluster.name
+  initial_node_count = "0"
+
+  node_config {
+    disk_size_gb = "50"
+    disk_type    = "pd-standard"
+    image_type   = "COS_CONTAINERD"
+    machine_type = "n1-highmem-4"
+
+    oauth_scopes = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
+
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+
+  }
   autoscaling {
     max_node_count = "20"
     min_node_count = "0"
@@ -422,51 +269,31 @@ resource "google_container_node_pool" "starmap_cluster_manager" {
       node_count
     ]
   }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "7"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "manager-pool"
-
-  node_config {
-    disk_size_gb    = "50"
-    disk_type       = "pd-standard"
-    image_type      = "COS_CONTAINERD"
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-4"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
-    preemptible     = "false"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-  }
-
-  node_count     = "1"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
 }
 
 resource "google_container_node_pool" "starmap_cluster_worker_sm" {
+  name               = "wrkr-cpu-sm2"
+  cluster            = google_container_cluster.starmap_cluster.name
+  initial_node_count = "0"
+
+  node_config {
+    machine_type = "n1-highmem-4"
+    image_type   = "COS"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "200"
+    oauth_scopes = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
+    preemptible  = "true"
+
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "k8s.dask.org/dedicated"
+      value  = "worker"
+    }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+  }
+
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -477,57 +304,31 @@ resource "google_container_node_pool" "starmap_cluster_worker_sm" {
       node_count
     ]
   }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "wrkr-cpu-sm2"
-
-  node_config {
-    disk_size_gb    = "200"
-    disk_type       = "pd-ssd"
-    image_type      = "COS"
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-4"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-
-    taint {
-      effect = "NO_SCHEDULE"
-      key    = "k8s.dask.org/dedicated"
-      value  = "worker"
-    }
-  }
-
-  node_count     = "21"
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
 }
 
 resource "google_container_node_pool" "wrkr-cpu" {
+  name               = "wrkr-cpu"
+  cluster            = google_container_cluster.starmap_cluster.name
+  initial_node_count = "0"
+
+  node_config {
+    machine_type = "n1-highmem-8"
+    image_type   = "COS"
+    disk_size_gb = "200"
+    disk_type    = "pd-ssd"
+    oauth_scopes = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
+    preemptible  = "true"
+
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "k8s.dask.org/dedicated"
+      value  = "worker"
+    }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+  }
+
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -538,56 +339,39 @@ resource "google_container_node_pool" "wrkr-cpu" {
       node_count
     ]
   }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "wrkr-cpu"
-
-  node_config {
-    disk_size_gb    = "200"
-    disk_type       = "pd-ssd"
-    image_type      = "COS"
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-8"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-
-    taint {
-      effect = "NO_SCHEDULE"
-      key    = "k8s.dask.org/dedicated"
-      value  = "worker"
-    }
-  }
-
-  node_locations = [var.cluster_location]
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
 }
 
 resource "google_container_node_pool" "starmap_cluster_worker_gpu" {
+  name               = "wrkr-gpu"
+  cluster            = google_container_cluster.starmap_cluster.name
+  node_locations     = var.gpu_node_locations
+  initial_node_count = "0"
+
+  node_config {
+    machine_type = "n1-highmem-4"
+    image_type   = "COS_CONTAINERD"
+    disk_type    = "pd-standard"
+    disk_size_gb = "100"
+    oauth_scopes = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
+    preemptible  = "true"
+    guest_accelerator {
+      count = "1"
+      type  = "nvidia-tesla-t4"
+    }
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "k8s.dask.org/dedicated"
+      value  = "worker"
+    }
+    taint {
+      effect = "NO_SCHEDULE"
+      key    = "nvidia.com/gpu"
+      value  = "present"
+    }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
+  }
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -598,116 +382,25 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu" {
       node_count
     ]
   }
-
-  cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "wrkr-gpu"
-
-  node_config {
-    disk_size_gb = "100"
-    disk_type    = "pd-standard"
-
-    guest_accelerator {
-      count = "1"
-      type  = "nvidia-tesla-t4"
-    }
-
-    image_type      = "COS_CONTAINERD"
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-4"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
-    }
-
-    taint {
-      effect = "NO_SCHEDULE"
-      key    = "k8s.dask.org/dedicated"
-      value  = "worker"
-    }
-
-    taint {
-      effect = "NO_SCHEDULE"
-      key    = "nvidia.com/gpu"
-      value  = "present"
-    }
-  }
-
-  node_count     = "9"
-  node_locations = var.gpu_node_locations
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
 }
 
 resource "google_container_node_pool" "starmap_cluster_worker_gpu_big" {
-  autoscaling {
-    max_node_count = "400"
-    min_node_count = "0"
-  }
-
-  lifecycle {
-    ignore_changes = [
-      node_count
-    ]
-  }
-
+  name               = "wrkr-gpu-big"
   cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "10"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "wrkr-gpu-big"
+  node_locations     = var.gpu_node_locations
+  initial_node_count = "0"
 
   node_config {
-    disk_size_gb = "100"
+    machine_type = "n1-highmem-8"
+    image_type   = "COS_CONTAINERD"
     disk_type    = "pd-standard"
+    disk_size_gb = "100"
+    oauth_scopes = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
+    preemptible  = "true"
 
     guest_accelerator {
       count = "1"
       type  = "nvidia-tesla-t4"
-    }
-
-    image_type      = "COS_CONTAINERD"
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-8"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/devstorage.full_control", "https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
     }
 
     taint {
@@ -721,72 +414,44 @@ resource "google_container_node_pool" "starmap_cluster_worker_gpu_big" {
       key    = "nvidia.com/gpu"
       value  = "present"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "28"
-  node_locations = var.gpu_node_locations
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
-  }
-
-}
-
-resource "google_container_node_pool" "starmap_cluster_wrkr-002D-stitch" {
   autoscaling {
-    max_node_count = "20"
+    max_node_count = "400"
     min_node_count = "0"
   }
-
 
   lifecycle {
     ignore_changes = [
       node_count
     ]
   }
+}
 
+resource "google_container_node_pool" "starmap_cluster_wrkr-stitch" {
+  name               = "wrkr-stitch"
   cluster            = google_container_cluster.starmap_cluster.name
+  node_locations     = var.gpu_node_locations
   initial_node_count = "0"
-  location           = var.cluster_location
-
-  management {
-    auto_repair  = "true"
-    auto_upgrade = "true"
-  }
-
-  max_pods_per_node = "110"
-  name              = "wrkr-stitch"
 
   node_config {
+    machine_type = "n1-highmem-16"
+    image_type   = "COS_CONTAINERD"
     disk_size_gb = "5000"
     disk_type    = "pd-standard"
+    oauth_scopes = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
+    preemptible  = "true"
 
     guest_accelerator {
       count = "1"
       type  = "nvidia-tesla-t4"
     }
 
-    image_type = "COS_CONTAINERD"
-
     labels = {
       "starmap.org/node-purpose" = "stitcher"
-    }
-
-    local_ssd_count = "0"
-    machine_type    = "n1-highmem-16"
-
-    metadata = {
-      disable-legacy-endpoints = "true"
-    }
-
-    oauth_scopes    = ["https://www.googleapis.com/auth/logging.write", "https://www.googleapis.com/auth/monitoring", "https://www.googleapis.com/auth/devstorage.full_control"]
-    preemptible     = "true"
-    service_account = "default"
-
-    shielded_instance_config {
-      enable_integrity_monitoring = "true"
-      enable_secure_boot          = "false"
     }
 
     taint {
@@ -806,14 +471,19 @@ resource "google_container_node_pool" "starmap_cluster_wrkr-002D-stitch" {
       key    = "nvidia.com/gpu"
       value  = "present"
     }
+    metadata = {
+      disable-legacy-endpoints = "true"
+    }
   }
 
-  node_count     = "2"
-  node_locations = var.gpu_node_locations
-
-  upgrade_settings {
-    max_surge       = "1"
-    max_unavailable = "0"
+  autoscaling {
+    max_node_count = "20"
+    min_node_count = "0"
   }
 
+  lifecycle {
+    ignore_changes = [
+      node_count
+    ]
+  }
 }

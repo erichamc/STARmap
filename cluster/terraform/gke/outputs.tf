@@ -42,6 +42,6 @@ output "google_container_node_pool_starmap_cluster_worker_gpu_id" {
   value = google_container_node_pool.starmap_cluster_worker_gpu.id
 }
 
-output "google_container_node_pool_starmap_cluster_wrkr-002D-stitch_id" {
-  value = google_container_node_pool.starmap_cluster_wrkr-002D-stitch.id
+output "google_container_node_pool_starmap_cluster_wrkr-stitch_id" {
+  value = google_container_node_pool.starmap_cluster_wrkr-stitch.id
 }
