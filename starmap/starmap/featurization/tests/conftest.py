@@ -6,7 +6,6 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 import pytest
-import xarray as xr
 from trackpy.artificial import draw_spots
 
 CombinatorialTestData = collections.namedtuple(
@@ -171,10 +170,13 @@ def seq_testdata_chunked(seq_testdata):
 
 
 def array_to_dataframe(signal):
-    signal = xr.DataArray(signal, dims=["feature", "round", "channel"])
-    df_signal = signal.to_dataframe(name="signal")
+    index_iters = tuple(range(s) for s in signal.shape)
+    index = pd.MultiIndex.from_product(
+        index_iters, names=["feature", "round", "channel"]
+    )
+    df = pd.Series(signal.reshape(-1), index=index, name="signal")
     dtypes = {"round": np.int8, "channel": np.int8}
-    return df_signal.reset_index(level=["round", "channel"]).astype(dtypes)
+    return df.reset_index(level=["round", "channel"]).astype(dtypes)
 
 
 def df2array(df):

@@ -5,14 +5,13 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 import pytest
-import xarray as xr
 from dask.dataframe.utils import assert_eq
 
 from starmap import feature_segment_join
 
 
-@pytest.fixture(name="segment")
-def segment_fixture():
+@pytest.fixture
+def segment():
     segment = np.zeros((8, 8, 8), dtype=np.int64)
     segment[2, 3, 4] = 1
     segment[5, 7, 6] = 2
@@ -20,14 +19,8 @@ def segment_fixture():
     return segment
 
 
-@pytest.fixture(name="segment_xr")
-def segment_xr_fixture(segment):
-    segment = da.from_array(segment)
-    return xr.DataArray(segment, dims=["z", "y", "x"])
-
-
-@pytest.fixture(name="frame")
-def frame_fixture():
+@pytest.fixture
+def frame():
     pnts = [
         [2.5, 3.9, 4.2],  # segment 1
         [2.5, 3.9, 5.2],  # outside segment 1
@@ -41,21 +34,21 @@ def frame_fixture():
     )
 
 
-@pytest.fixture(name="df_expected")
-def df_expected_fixutre():
+@pytest.fixture
+def df_expected():
     return pd.DataFrame({"segment_id": [1, 4]}, index=pd.Index([8, 42], name="feature"))
 
 
 @pytest.mark.smoke
-def test_join_no_partition(frame, segment_xr, df_expected):
+def test_join_no_partition(frame, segment, df_expected):
     """Basic test of multi-chunk join between points and segment images."""
     ddf_coords = dd.from_pandas(frame, npartitions=1)
-    ddf_actual = feature_segment_join.join(ddf_coords, segment_xr)
+    ddf_actual = feature_segment_join.join(ddf_coords, segment)
     assert_eq(ddf_actual, df_expected)
 
 
 @pytest.mark.smoke
-def test_join_partition(frame, segment_xr, df_expected):
+def test_join_partition(frame, segment, df_expected):
     """Basic test of multi-chunk join between points and segment images."""
 
     df_list = [
@@ -70,8 +63,8 @@ def test_join_partition(frame, segment_xr, df_expected):
     ]
     ddf_list = [dask.delayed(lambda x: x)(df) for df in df_list]
     ddf_coords = dd.from_delayed(ddf_list, meta=df_list[0])
-    segment_xr = segment_xr.chunk(4)
-    ddf_actual = feature_segment_join.join(ddf_coords, segment_xr)
+    segment = da.asarray(segment).rechunk(4)
+    ddf_actual = feature_segment_join.join(ddf_coords, segment)
     assert_eq(ddf_actual, df_expected)
 
 

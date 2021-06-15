@@ -7,7 +7,6 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
-import xarray as xr
 
 from starmap import io, io_lib
 
@@ -73,153 +72,39 @@ def extract_layout(round_prefix):
     """
     data = io.fopen(round_prefix + ".xml", "r").read()
     matrix = terastitcher_xml.extract_layout(data)
-    matrix = np.flip(
-        matrix
-    )  # Microscope writes out matrix flipped, so we need to correct it.
+    # Microscope writes out matrix flipped, so we need to correct it.
+    matrix = np.flip(matrix)
     return np.expand_dims(matrix, 0).tolist()  # Add z-axis
 
 
 def read_round_adjacent_tiff(
     tiff_path,
-    resolution,
     shape,
     num_channels,
     dtype,
     fov_len,
-    rnd,
-    coords,
     chunks,
     layout,
     trim=None,
 ):
-    trim_sel = {}
-    if trim:
-        for dim, val in trim.items():
-            trim_sel[dim] = slice(*val) if isinstance(val, tuple) else slice(val)
+    layout = np.asarray(layout)
 
-    def read_one(fov):
-        data = read_fov_tiff(
-            tiff_path, fov, resolution, shape, num_channels, dtype, fov_len, rnd, coords
-        )
-        if trim_sel:
-            data = data[trim_sel]
-        return data
-
-    data = read_round_by_fov(layout, read_one)
-    data = data.chunk((1, 1) + chunks)
-    return data
-
-
-def read_round_by_fov(layout, read_fn):
-    data_depths = []
-    for depth in layout:
-        data_rows = []
-        for row in depth:
-            data_row = xr.concat([read_fn(fov) for fov in row], dim="x")
-            data_rows.append(data_row)
-        data_depths.append(xr.concat(data_rows, dim="y"))
-    return xr.concat(data_depths, dim="z")
+    data = []
+    for chn in range(num_channels):
+        data_chn = np.empty(layout.shape, dtype=object)
+        for d_idx, depth in enumerate(layout):
+            for r_idx, row in enumerate(depth):
+                for f_idx, fov in enumerate(row):
+                    data_tiff = read_tiff(tiff_path, fov, shape, dtype, fov_len, chn)
+                    if trim:
+                        data_tiff = data_tiff[trim]
+                    data_chn[d_idx, r_idx, f_idx] = data_tiff
+        data_chn = da.block(data_chn.tolist())
+        data.append(data_chn.rechunk(chunks))
+    return da.stack(data)
 
 
-def ims_to_tiff_stack(round_prefix, num_channels, shape, fov_len, path, fovs=None):
-    """Convert a round of IMS files to a TIFF stack.
-
-    Returns
-    -------
-    tasks: list of dask tasks
-        Each task writes all the channels from one FOV.
-    """
-    tasks = []
-    layout = extract_layout(round_prefix)
-    mapping = {}
-    for z_slice in layout:
-        for y_slice in z_slice:
-            for fov in y_slice:
-                fov_str = str(fov).zfill(fov_len)
-                basename = f"F{fov_str}.tif"
-                mapping[fov] = basename
-                if fovs is not None and fov not in fovs:
-                    continue
-                if fov_len > 0:
-                    hdf5_fname = round_prefix + f"_F{fov_str}.ims"
-                else:
-                    hdf5_fname = round_prefix + ".ims"
-
-                task = dask.delayed(convert_hdf5)(
-                    hdf5_fname, num_channels, shape, path, basename
-                )
-                tasks.append(task)
-
-    xml_ims = io.fopen(round_prefix + ".xml", "r").read()
-    for channel in range(num_channels):
-        # Update the original IMS XML from the scope to point to single-channel
-        # TIFF stacks, with the orientation flipped (due to some mismatch between
-        # the microscope and terastitcher XML formats).
-        xml_channel = terastitcher_xml.flip(xml_ims)
-        xml_channel = terastitcher_xml.update_dir(
-            xml_channel, io.join(path, f"CH_{channel}")
-        )
-        xml_channel = terastitcher_xml.update_num_channels(xml_channel, 1)
-        xml_tiff = terastitcher_xml.update_fields(
-            xml_channel, mapping, mapvalue_is_filename=True
-        )
-        xml_fname = io.join(path, f"CH_{channel}", f"CH_{channel}.xml")
-        io.makedirs(io.dirname(xml_fname), exist_ok=True)
-        io.fopen(xml_fname, "w").write(xml_tiff)
-
-    return tasks
-
-
-def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
-    if io.is_local(h5_path):
-        import contextlib
-
-        ctx = contextlib.nullcontext()
-    else:
-        import tempfile
-
-        ctx = tempfile.TemporaryDirectory(dir="/workdir")
-
-    with ctx as tmpdir:
-        if io.is_local(h5_path):
-            local_h5_path = h5_path
-        else:
-            local_h5_path = io.join(tmpdir, "h5", "local.h5")
-            io.gcs().get_file(h5_path, local_h5_path)
-
-        for channel in range(num_channels):
-            group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
-            with h5py.File(local_h5_path, "r") as h5file:
-                arr = h5file[group]
-                arr = arr[: shape[0], : shape[1], : shape[2]]
-
-            if io.is_local(tiff_path):
-                local_tiff_dir = io.join(tiff_path, f"CH_{channel}")
-            else:
-                local_tiff_dir = io.join(tmpdir, "tiff", f"CH_{channel}")
-            io.makedirs(local_tiff_dir, exist_ok=True)
-
-            local_tiff_path = io.join(local_tiff_dir, basename)
-            io_lib.write_tiff(local_tiff_path, arr)
-
-        if not io.is_local(tiff_path):
-            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
-
-
-def read_fov_tiff(
-    tiff_path, fov, resolution, shape, num_channels, dtype, fov_len, rnd, coords
-):
-    arr = da.stack(
-        [
-            read_fov_channel_tiff(tiff_path, fov, shape, dtype, fov_len, chn)
-            for chn in range(num_channels)
-        ]
-    )
-    arr = arr[np.newaxis]  # Add round dimension
-    return create_xarray(arr, rnd, coords, resolution)
-
-
-def read_fov_channel_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
+def read_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
     if fov_len == 0:
         fov_str = "F0"
     else:
@@ -227,35 +112,6 @@ def read_fov_channel_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
     filename = io.join(tiff_path, f"CH_{channel}", f"{fov_str}.tif")
     delayed = dask.delayed(io_lib.read_tiff)(filename)
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
-
-
-def create_xarray(arr, rnd, channel_coords, resolution):
-    if arr.ndim != 5:
-        raise ValueError("Array should be 5-d, but has shape %s" % str(arr.shape))
-    if arr.shape[0] != 1:
-        raise ValueError(
-            "Array should have single round as first dimension, but has shape: %s"
-            % str(arr.shape)
-        )
-    dims = ["round", "channel", "z", "y", "x"]
-
-    coords = {
-        "round": [rnd],
-        "channel": range(arr.shape[1]),
-        "z": range(arr.shape[2]),
-        "y": range(arr.shape[3]),
-        "x": range(arr.shape[4]),
-    }
-    for name, values in channel_coords.items():
-        if len(values) != arr.shape[1]:
-            raise ValueError(
-                'Encoding "%s" has values "%s" do not match # channels (%d)'
-                % (name, values, arr.shape[1])
-            )
-        coords[name] = ("channel", values)
-    return xr.DataArray(
-        arr, coords=coords, dims=dims, attrs={"resolution": resolution}, name="image"
-    )
 
 
 def ims_metadata(prefix):
@@ -305,9 +161,8 @@ def stitch_params(round_prefix):
         try:
             params = _stitch_params(bat_file)
         except RawDataError as err:
-            raise RawDataError(
-                "Cannot extra params from prefix %s" % round_prefix
-            ) from err
+            msg = "Cannot extra params from prefix %s" % round_prefix
+            raise RawDataError(msg) from err
     return tuple(int(p) for p in params)
 
 

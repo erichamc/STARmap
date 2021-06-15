@@ -9,34 +9,6 @@ from scipy.spatial import qhull
 from skimage import segmentation
 
 
-def find_hulls_arr(segments, diameter_um, footprint_nm, iterations):
-    """Find the convex hulls of each labelled region in a segmentation image.
-
-    Analyze parallel chunks of segments.
-
-    Parameters
-    ----------
-    segments : n-d dask.Array
-        Integer image with labelled regions
-    diameter_um : float
-        Size
-    depth_extra : integer tuple of length segments.ndim
-        Additional pixels in each direction to include in each parallel chunk.
-
-    Returns
-    -------
-    hulls : dask.DataFrame
-        Dataframe index is the segmentation label.  Each convex hull is stored as a
-        array of n-d points in the `hull` column.
-    """
-    segments = segments.squeeze(["round", "channel"])
-    resolution_zyx = np.array(segments.attrs["resolution"])
-    footprint = iterations * (footprint_nm / resolution_zyx).astype(int)
-    diameter = (1000 * diameter_um / resolution_zyx).astype(int)
-    depth = tuple(footprint + diameter)
-    return find_hulls(segments, depth)
-
-
 def find_hulls(segments, depth):
     """Find the convex hulls of each labelled region in a segmentation image.
 
@@ -44,7 +16,7 @@ def find_hulls(segments, depth):
 
     Parameters
     ----------
-    segments : n-d dask.Array
+    segments : n-d array
         Integer image with labelled regions
     depth : integer tuple of length segments.ndim
         Neighboring pixels in each direction to include in each parallel chunk.
@@ -56,10 +28,7 @@ def find_hulls(segments, depth):
         array of n-d points in the `hull` column.
     """
     segments = da.asarray(segments)
-
-    if not da.core._check_regular_chunks(
-        segments.chunks
-    ):
+    if not da.core._check_regular_chunks(segments.chunks):
         raise ValueError(
             "Irregular chunking not supported, please call `.rechunk(...)` first."
         )

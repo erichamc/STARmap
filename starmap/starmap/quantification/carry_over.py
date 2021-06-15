@@ -4,9 +4,12 @@ import logging
 import numpy as np
 import pandas as pd
 import scipy.stats
-import xarray as xr
 
 logger = logging.getLogger(__name__)
+
+
+class CarryOverError(Exception):
+    """Problem occurred during calculation or application of carry over correction."""
 
 
 def calculate_carry_over_correction(
@@ -51,83 +54,113 @@ def calculate_carry_over_correction(
     return df_filtered, df_stats, df_stats_chan
 
 
+def isin_filter(df, cols, vals):
+    sel = True
+    for col in cols:
+        sel &= df[col].isin(vals)
+    return df[sel]
+
+
+def normalize(df, cols, values):
+    valmap = dict(zip(values, range(len(values))))
+    for col in cols:
+        df.loc[:, col] = df[col].map(valmap)
+
+
+def denormalize(df, cols, values):
+    valmap = dict(zip(range(len(values)), values))
+    for col in cols:
+        df.loc[:, col] = df[col].map(valmap)
+
+
 def apply_carry_over_correction(
     df_signal, df_stats, df_stats_chan, max_delta, min_frac
 ):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
+    df_signal.reset_index(inplace=True)
+    df_stats.reset_index(inplace=True)
+    df_stats_chan.reset_index(inplace=True)
+
     rounds = sorted(df_signal["round"].unique())
+    nrounds = len(rounds)
+    if rounds[-1] - rounds[0] + 1 != nrounds:
+        raise ValueError("Cannot have non-continguous rounds: %s" % rounds)
+
     channels = sorted(df_signal["channel"].unique())
+    nchannels = len(channels)
+
+    df_stats = isin_filter(df_stats, ["round", "round_detected"], rounds)
+    df_stats = isin_filter(df_stats, ["channel", "channel_detected"], channels)
+    df_stats = df_stats.copy()  # Avoids warnings about setting on a view
+
+    df_stats_chan = isin_filter(
+        df_stats_chan, ["channel", "channel_detected"], channels
+    )
+    df_stats_chan = df_stats_chan.copy()  # Avoids warnings about setting on a view
+
+    normalize(df_signal, ["round"], rounds)
+    normalize(df_signal, ["channel"], channels)
+
+    normalize(df_stats, ["round", "round_detected"], rounds)
+    normalize(df_stats, ["channel", "channel_detected"], channels)
+    normalize(df_stats_chan, ["channel", "channel_detected"], channels)
 
     matrix = correction_matrix(
-        df_stats, df_stats_chan, rounds, channels, max_delta, min_frac
+        df_stats, df_stats_chan, nrounds, nchannels, max_delta, min_frac
     )
 
-    kinds = []
-    result = []
-    for kind, df in df_signal.groupby("kind"):
-        kinds.append(kind)
-        df = df.reset_index().set_index(["channel", "round", "segment"])
-        signal = xr.DataArray.from_series(df["sum"])
-        signal_corr = solve(signal, matrix)
-        df_signal_corr = signal_corr.T.to_series()
-        result.append(df_signal_corr)
-    df_result = pd.concat(result, keys=kinds, names=["kind"])
-    return matrix, df_result
+    nkinds = len(df_signal["kind"].unique())
+    nsegments = len(df_signal["segment"].unique())
 
+    df_signal.set_index(["kind", "channel", "round", "segment"], inplace=True)
+    df_sum = df_signal["sum"]
 
-def solve(signal, matrix):
-    assert signal.dims == ("channel", "round", "segment")
-    assert matrix.dims == ("channel", "round", "round_detect")
+    shape = (nkinds, nchannels, nrounds, nsegments)
+    signal = np.zeros(shape, df_sum.dtype)
+    indexer = tuple(df_sum.index.codes)
+    signal[indexer] = df_sum.values
 
-    matrix = matrix.sel(channel=signal["channel"].values)
-    matrix = matrix.sel(round=signal["round"].values)
-    matrix = matrix.sel(round_detect=signal["round"].values)
+    signal_corr = np.linalg.solve(matrix, signal).astype(df_sum.dtype)
 
-    assert (signal["round"].values == matrix["round"].values).all()
-    assert (signal["channel"].values == matrix["channel"].values).all()
-    assert (signal["round"].values == matrix["round_detect"].values).all()
-
-    signal_true = np.linalg.solve(matrix, signal)
-
-    return xr.DataArray(
-        signal_true,
-        dims=signal.dims,
-        coords=signal.coords,
-        attrs=signal.attrs,
-        name=signal.name,
+    df_result = pd.Series(
+        signal_corr[indexer], index=df_sum.index, name="sum_corrected"
     )
+    df_result = df_result.reset_index()
+
+    denormalize(df_result, ["round"], rounds)
+    denormalize(df_result, ["channel"], channels)
+
+    df_result.set_index(["kind", "channel", "round", "segment"], inplace=True)
+    return matrix, df_result["sum_corrected"]
 
 
 def correction_matrix(
-    df_stats, df_stats_chan, rounds, channels, max_round_delta, min_frac=0
+    df_full, df_chan, nrounds, nchannels, max_round_delta, min_frac=0
 ):
-    df_median = df_stats[["num", "median", "mad"]]
-    df_median_chan = df_stats_chan[["median", "mad"]]
+    df_full = df_full[df_full["channel"] == df_full["channel_detected"]]
+    df_full = df_full[(df_full["round"] - df_full["round_detected"]) <= max_round_delta]
 
-    nrounds = len(rounds)
+    df_chan = df_chan[df_chan["channel"] == df_chan["channel_detected"]]
+    df_chan = df_chan[df_chan["round_delta"] <= max_round_delta]
 
-    matrix = xr.DataArray(
-        0.0, coords=[("channel", channels), ("round", rounds), ("round_detect", rounds)]
-    )
-    matrix[:] = np.identity(len(rounds))
+    # Base matrix is the identity in every channel.
+    matrix = np.zeros((nchannels, nrounds, nrounds))
+    matrix[:] = np.identity(nrounds)
 
-    for chn in channels:
-        for rnd_detect_idx in range(nrounds):
-            rnd_detect = rounds[rnd_detect_idx]
-            rnd_max = min(nrounds, rnd_detect_idx + max_round_delta + 1)
-            for rnd_idx in range(rnd_detect_idx + 1, rnd_max):
-                rnd = rounds[rnd_idx]
-                mat_loc = (chn, rnd, rnd_detect)
-                df_loc = (rnd_detect, chn, rnd, chn)
-                if df_loc in df_median.index:
-                    matrix.loc[mat_loc] = df_median.loc[df_loc]["median"]
-                else:  # If missing, fall back to average across rounds.
-                    df_chan_loc = (chn, chn, rnd - rnd_detect)
-                    if df_chan_loc in df_median_chan.index:
-                        matrix.loc[mat_loc] = df_median_chan.loc[df_chan_loc]["median"]
-    # Multi-dimensional boolean indexing is not supported in xarray, so use xr.where
-    # matrix[matrix < min_frac] = 0
-    return xr.where(matrix < min_frac, 0, matrix)
+    # Start with a baseline of the average across rounds.
+    df_chan = df_chan.set_index(["channel", "round_delta"])
+    for (chn, delta), value in df_chan["median"].iteritems():
+        for rnd in range(nrounds - delta):
+            matrix[chn, rnd + delta, rnd] = value
+
+    # Add specific measurements when available.
+    df_full = df_full.set_index(["channel", "round", "round_detected"])
+    index_full_values = np.array(df_full.index.values.tolist())
+    indexer_full = tuple(index_full_values.T)
+    matrix[indexer_full] = df_full["median"].values
+
+    matrix[matrix < min_frac] = 0
+    return matrix
 
 
 def filter_data(df_coords, df_signal, df_segment_join):
@@ -171,14 +204,16 @@ def filter_autofluoresence(df_norm):
 
 
 def calc_stats(df_data, min_quantile, max_quantile):
+    # Copy to avoid problems with adding column to view later on...
     df_ana = df_data[
         (df_data["quantile"] >= min_quantile)
         & (df_data["quantile"] <= max_quantile)
         & (df_data["round"] > df_data["round_detected"])
-    ]
-    df_ana = (
-        df_ana.copy()
-    )  # Copy to avoid problems with adding column to view later on...
+    ].copy()
+
+    # TODO: This catches when no data is present.  Catch any combination of round/channel with no features.
+    if len(df_ana.index) == 0:
+        raise CarryOverError("Carry-over found no features")
 
     # Do stats using median to avoid outlier problems.
     # TODO: Use to Poisson stats

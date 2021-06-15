@@ -5,7 +5,6 @@ import dask.array as da
 import numpy as np
 import pytest
 import tensorstore as ts
-import xarray as xr
 
 from starmap import storage
 
@@ -13,11 +12,11 @@ from starmap import storage
 @pytest.mark.parametrize(
     "shape, layer_type, dtype, cshape, expected_dtype, expected_mips",
     [
-        ((1, 3, 8, 16, 16), "segmentation", np.int16, (8, 8, 8), np.uint16, None),
-        ((1, 3, 8, 16, 16), "segmentation", np.int32, (8, 8, 8), np.uint32, None),
-        ((1, 3, 8, 16, 16), "segmentation", np.int64, (8, 8, 8), np.uint64, None),
-        ((1, 3, 128, 128, 128), "image", np.uint16, (64, 64, 64), np.uint16, None),
-        ((1, 3, 128, 256, 256), "image", np.uint16, (64, 64, 64), np.uint16, [1]),
+        ((3, 8, 16, 16), "segmentation", np.int16, (8, 8, 8), np.uint16, None),
+        ((3, 8, 16, 16), "segmentation", np.int32, (8, 8, 8), np.uint32, None),
+        ((3, 8, 16, 16), "segmentation", np.int64, (8, 8, 8), np.uint64, None),
+        ((3, 128, 128, 128), "image", np.uint16, (64, 64, 64), np.uint16, None),
+        ((3, 128, 256, 256), "image", np.uint16, (64, 64, 64), np.uint16, [1]),
     ],
 )
 def test_write_cloud_volume(
@@ -31,16 +30,13 @@ def test_write_cloud_volume(
 ):
     path = str(tmp_path)
     data = da.arange(np.prod(shape), dtype=dtype).reshape(shape)
-    dims = ["round", "channel", "z", "y", "x"]
-    coords = {dim: range(s) for dim, s in zip(dims, data.shape)}
-    coords["encoding"] = (("round", "channel"), [[None, "re0c1", "combinatorial"]])
-    coords["fluorophore"] = (("round", "channel"), [["fr0c0", "fr0c1", "fr0c2"]])
-    attrs = {"resolution": [1, 1, 1]}
-    data = xr.DataArray(data, dims=dims, coords=coords, attrs=attrs)
-    tasks = storage.write_cloud_volume(data, path, layer_type, chunk_shape_zyx=cshape)
+    resolution = (100, 100, 100)
+    tasks = storage.write_cloud_volume(
+        data, resolution, path, layer_type, chunk_shape_zyx=cshape
+    )
     dask.compute(tasks)
 
-    expected_shape = shape[1:][::-1]
+    expected_shape = shape[::-1]
 
     result = read_scale(path, 0)
     assert result.dtype == expected_dtype

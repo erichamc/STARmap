@@ -8,8 +8,8 @@ import subprocess
 from pathlib import Path
 import tempfile
 
+import dask.array as da
 import tifffile
-import xarray as xr
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--fiji_path", default="fiji")
@@ -27,25 +27,13 @@ for psf_tiff in sorted(Path(".").glob("PSF-Channel-*-*nm.tiff")):
     channel, wavelength = map(int, match.groups(["channel", "wavelength"]))
 
     psf = tifffile.imread(psf_tiff)
-    psf = psf[None]  # Add in channel dimension
-
-    coords = {d: range(s) for d, s in zip(["z", "y", "x"], psf.shape[1:])}
-    coords["channel"] = [channel]
-    coords["wavelength"] = ("channel", [wavelength])
-
-    arr = xr.DataArray(psf, dims=["channel", "z", "y", "x"], coords=coords, name="psf")
-    arr["wavelength"].attrs["units"] = "nn"
-
-    data.append(arr)
+    data.append(psf)
     psf_tiff.unlink()
 
-data = xr.concat(data, dim="channel")
-data = data.chunk({"channel": 1, "z": -1, "y": -1, "x": -1})
-data.attrs["simulator"] = "fiji"
-data.attrs["macro"] = Path(args.macro).open().read()
+data = da.stack(data)
 
 with tempfile.TemporaryDirectory() as dirname:
-    data.to_dataset().to_zarr(dirname, mode="w")
+    data.to_zarr(dirname)
     subprocess.run(
         ["gsutil", "-mq", "cp", "-r", dirname, f"{args.gcs_path}/{args.macro}"]
     )

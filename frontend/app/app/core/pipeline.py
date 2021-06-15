@@ -12,7 +12,6 @@ import zlib
 import datajoint as dj
 import numpy as np
 import stringcase
-import xarray as xr
 from app.core import forms
 from bokeh import embed, layouts
 from bokeh import models as bokeh_models
@@ -685,7 +684,7 @@ def stitch_viz(key, kind):
 @register_breadcrumb(pipeline_bp, ".raw_data_qa", "Raw Data QA")
 def raw_data_qa(key):
     key = decode(key)
-    rnds, fovs, dcts = (models.RawDataQaRound.Fov & key).fetch(
+    rnds, fovs, arrs = (models.RawDataQaRound.Fov & key).fetch(
         "acquisition_round",
         "raw_data_qa_round_fov_num",
         "raw_data_qa_round_fov",
@@ -696,14 +695,11 @@ def raw_data_qa(key):
     x_range, y_range = None, None
 
     plots = []
-    for rnd, fov, dct in zip(rnds, fovs, dcts):
-        arr = xr.DataArray.from_dict(dct)
-
+    for rnd, fov, arr in zip(rnds, fovs, arrs):
         plots_chn = []
-        for arr_chn in arr:
+        for chn, arr_chn in enumerate(arr):
             data = np.flipud(arr_chn.data)
 
-            chn = arr_chn["channel"].item()
             plot = plotting.figure(
                 title=f"FOV {fov} Round {rnd} Channel {chn}",
                 tooltips=[("x", "$x{int}"), ("y", "$y{int}"), ("value", "@image{0.1}")],
@@ -738,24 +734,17 @@ def raw_data_qa(key):
 def register_qa(key):
     key = decode(key)
     try:
-        data_dict = (models.RegisterFullRound & key).fetch1(
-            "register_full_round_shifts"
-        )
+        data = (models.RegisterFullRound & key).fetch1("register_full_round_shifts")
     except dj.DataJointError as err:
         return "Register qa not available: %s\n%s" % (key, err), 500
-
-    data = xr.DataArray.from_dict(data_dict)
-    assert len(data["z_chunk"]) == 1
-    assert len(data["shift"]) == 3
 
     plots = []
     x_range, y_range = None, None
 
-    for data_chn in data:
-        chn = data_chn["channel"].item()
+    for chn, data_chn in enumerate(data):
         plots_chn = []
         for idx, dim in enumerate(["z", "y", "x"]):
-            data_dim = np.flipud(data_chn.sel(z_chunk=0, shift=idx))
+            data_dim = np.flipud(data_chn[0, ..., idx])
             plot = plotting.figure(
                 title=f"Channel {chn} {dim}-shifts",
                 tooltips=[

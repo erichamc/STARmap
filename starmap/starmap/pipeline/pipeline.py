@@ -3,8 +3,8 @@ import logging
 import os
 from datetime import datetime
 
+import dask.array as da
 import numpy as np
-import xarray as xr
 
 from starmap import io, storage, utils
 from starmap.storage import raw_data
@@ -21,6 +21,32 @@ class PipelineError(Exception):
 def get_models(prefix=None):
     _, models = get_schema_and_models(prefix)
     return models
+
+
+def check_full(rounds, channels):
+    """Verify rounds are contiguous and all channels are in every round."""
+    if rounds.size == 0:
+        return
+
+    len_rounds = len(rounds)
+    len_channels = len(channels)
+
+    if len_rounds != len_channels:
+        msg = "Expecting # rounds (%d) == # channesl (%d)" % (len_rounds, len_channels)
+        raise PipelineError(msg)
+
+    unique_rounds = sorted(set(rounds))
+    unique_channels = sorted(set(channels))
+    if len(unique_rounds) != (unique_rounds[-1] - unique_rounds[0] + 1):
+        msg = "Non-contiguous rounds: %s" % rounds
+        raise PipelineError(msg)
+
+    if len(unique_rounds) * len(unique_channels) != len_rounds:
+        msg = "Missing channels in some rounds, rounds=%s channels=%s" % (
+            rounds,
+            channels,
+        )
+        raise PipelineError(msg)
 
 
 def get_schema_and_models(prefix=None):
@@ -69,16 +95,21 @@ def get_schema_and_models(prefix=None):
     class ConvertTableMixin(PathTableMixin):
         """Provides methods for doing conversion of data to z-proj, tiff, and viz formats."""
 
-        def convert_round(self, path, prefix, key, layer_type):
+        def convert_round(self, path, resolution, prefix, key, layer_type):
             arr = storage.read_array(path)
-            arr_z = utils.max(arr, "z").chunk({"x": 8192, "y": 8192})
-            tasks = [
-                self.write_z_proj(arr_z, prefix, key),
-                self.write_viz(arr, arr_z, prefix, key, layer_type),
-            ]
+            if arr.ndim == 4:
+                arr_z = arr.max(axis=1, keepdims=True)
+                arr_z = arr_z.rechunk((-1, -1, 4096, 4096))
+            elif arr.ndim == 3:
+                arr_z = arr.max(axis=0, keepdims=True)
+                arr_z = arr_z.rechunk((-1, 4096, 4096))
+            tasks = self.write_z_proj(arr_z, resolution, prefix, key)
+            tasks = tasks + self.write_viz(
+                arr, arr_z, resolution, prefix, key, layer_type
+            )
             utils.compute(tasks)
 
-        def write_z_proj(self, arr_z, prefix, key):
+        def write_z_proj(self, arr_z, resolution, prefix, key):
             column_z = f"{prefix}_z_path"
             path_z = self.proc_path(column_z, key)
             task_z = storage.write_array(arr_z, path_z, overwrite=True)
@@ -89,21 +120,21 @@ def get_schema_and_models(prefix=None):
             path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
             key[column_tiff] = path_tiff
             task_tiff = storage.write_imagej_tiff(
-                arr_z, path_tiff, compression=("DEFLATE", 1)
+                arr_z, path_tiff, resolution, compression=("DEFLATE", 1)
             )
             return task_z, task_tiff
 
-        def write_viz(self, arr, arr_z, prefix, key, layer_type):
+        def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
             column = f"{prefix}_viz_path"
             path = self.viz_path(column, key)
             task = storage.write_cloud_volume(
-                arr, path, layer_type=layer_type, overwrite=True
+                arr, resolution, path, layer_type=layer_type, overwrite=True
             )
 
             column_z = f"{prefix}_viz_z_path"
             path_z = self.viz_path(column_z, key)
             task_z = storage.write_cloud_volume(
-                arr_z, path_z, layer_type=layer_type, overwrite=True
+                arr_z, resolution, path_z, layer_type=layer_type, overwrite=True
             )
             return task, task_z
 
@@ -217,6 +248,29 @@ def get_schema_and_models(prefix=None):
             acquisition_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            def combinatorial_encodings(self):
+                query = self.AcquisitionRound * self.AcquisitionChannel
+                query = query & {"acquisition_round_kind": "combinatorial"}
+                query = query & {"acquisition_channel_encoding": "combinatorial"}
+                rounds, channels = query.fetch(
+                    "acquisition_round", "acquisition_channel"
+                )
+                check_full(rounds, channels)
+                return sorted(set(rounds)), sorted(set(channels))
+
+            def sequential_encodings(self):
+                restrict = [
+                    {"acquisition_channel_encoding": e}
+                    for e in {"DAPI", "RNA", "null", "", None}
+                ]
+                query = self.AcquisitionRound * self.AcquisitionChannel
+                query = query - {"acquisition_round_kind": "combinatorial"} - restrict
+                rounds, channels = query.fetch(
+                    "acquisition_round", "acquisition_channel"
+                )
+                check_full(rounds, channels)
+                return sorted(set(rounds)), sorted(set(channels))
+
             class AcquisitionRound(dj.Part):
                 definition = """
                 -> master
@@ -234,16 +288,28 @@ def get_schema_and_models(prefix=None):
                 acquisition_channel_encoding = NULL: varchar(200)
                 """
 
-                def encoding_coords(self, key):
-                    fluorophore, encoding = (self & key).fetch(
+                def encoding_channel(self, encoding):
+                    query = self & {"acquisition_channel_encoding": encoding}
+                    return query.fetch1("acquisition_channel")
+
+                def combinatorial_channels(self):
+                    query = self & {"acquisition_channel_encoding": "combinatorial"}
+                    return query.fetch("acquisition_channel").tolist()
+
+                def channel_names(self):
+                    def chname(fluorophore, encoding):
+                        if encoding is None:
+                            return fluorophore
+                        if encoding == "combinatorial":
+                            return f"{fluorophore}_combinatorial"
+                        return encoding
+
+                    data = self.fetch(
                         "fluorophore",
                         "acquisition_channel_encoding",
                         order_by="acquisition_channel",
                     )
-                    return {
-                        "fluorophore": fluorophore.tolist(),
-                        "encoding": encoding.tolist(),
-                    }
+                    return [chname(f, e) for f, e in zip(*data)]
 
             def make(self, key):
                 pipeline_utils.add_acquisition(Pipeline, key)
@@ -324,7 +390,7 @@ def get_schema_and_models(prefix=None):
                 )
 
                 path = self.proc_path("tiff_stack_round_path", key)
-                tasks = raw_data.ims_to_tiff_stack(
+                tasks = storage.ims_to_tiff_stack(
                     full_prefix, num_channels, shape, fov_len, path
                 )
                 utils.compute(tasks)
@@ -397,6 +463,7 @@ def get_schema_and_models(prefix=None):
             ---
             preprocess_round_begin_ts: timestamp
             preprocess_round_path: varchar(2000)
+            preprocess_round_resolution: blob
 
             preprocess_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -404,6 +471,9 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["preprocess_round_begin_ts"] = datetime.utcnow()
 
+                resolution_nm = (Pipeline.AcquisitionRoundMetadata & key).fetch1(
+                    "acquisition_round_resolution"
+                )
                 tiff_path = (Pipeline.TiffStackRound & key).fetch1(
                     "tiff_stack_round_path"
                 )
@@ -426,6 +496,7 @@ def get_schema_and_models(prefix=None):
                     and bg_subtract is None
                 ):
                     key["preprocess_round_path"] = tiff_path
+                    key["preprocess_round_resolution"] = tuple(resolution_nm)
                     self.insert1(key)
                     return
 
@@ -452,7 +523,6 @@ def get_schema_and_models(prefix=None):
                     deconv_channels.append(acq_channel["acquisition_channel"])
 
                 path = self.proc_path("preprocess_round_path", key)
-
                 from starmap import reconstruction
 
                 tasks = reconstruction.preprocess_tiff_stack(
@@ -467,6 +537,14 @@ def get_schema_and_models(prefix=None):
                     bg_subtract,
                 )
                 utils.compute(tasks)
+
+                rescale = [
+                    pixel_step_z or 1,
+                    pixel_rescale_xy or 1,
+                    pixel_rescale_xy or 1,
+                ]
+                resolution_nm = np.array(resolution_nm) * rescale
+                key["preprocess_round_resolution"] = tuple(resolution_nm)
                 self.insert1(key)
 
         @schema
@@ -509,7 +587,6 @@ def get_schema_and_models(prefix=None):
 
             def make(self, key):
                 key["stitch_round_begin_ts"] = datetime.utcnow()
-                rnd = key["acquisition_round"]
                 tiff_path = (Pipeline.PreprocessRound & key).fetch1(
                     "preprocess_round_path"
                 )
@@ -529,24 +606,6 @@ def get_schema_and_models(prefix=None):
                     "acquisition_round_num_channels",
                     "acquisition_round_dtype",
                     "acquisition_round_fov_len",
-                )
-
-                ts_params = (Pipeline.PreprocessParams & key).fetch1()
-                rescale_xy = ts_params["preprocess_pixel_rescale_xy"]
-                if rescale_xy is not None:
-                    resolution = tuple(
-                        resolution[0],
-                        int(resolution[1] * rescale_xy),
-                        int(resolution[2] * rescale_xy),
-                    )
-                    stitch_params = tuple(
-                        stitch_params[0],
-                        int(stitch_params[1] / rescale_xy),
-                        int(stitch_params[2] / rescale_xy),
-                    )
-
-                channel_coords = (
-                    Pipeline.Acquisition.AcquisitionChannel().encoding_coords(key)
                 )
 
                 path = self.proc_path("stitch_round_path", key)
@@ -574,21 +633,18 @@ def get_schema_and_models(prefix=None):
 
                 tasks = stitch.stitch_round(
                     tiff_path,
-                    resolution,
                     shape,
                     num_channels,
                     dtype,
                     fov_len,
-                    rnd,
-                    channel_coords,
                     path,
+                    algorithm=algorithm,
+                    chunks=chunks,
                     solutions_path=solutions_path,
                     stitch_params=stitch_params,
                     overwrite=True,
-                    algorithm=algorithm,
                     layout=layout,
                     stitch_channel=stitch_channel,
-                    chunks=chunks,
                     num_threads=num_threads,
                     trim=trim,
                     use_gpu=use_gpu,
@@ -633,7 +689,7 @@ def get_schema_and_models(prefix=None):
                     arr = storage.read_array(path)
                     # TODO: Remove this hard-coding that removes small edge chunks
                     # and do something more intelligent.
-                    shape_trim = utils.trim_small_chunks(arr.chunks[2:], min_chunk=150)
+                    shape_trim = utils.trim_small_chunks(arr.chunks[1:], min_chunk=150)
                     shapes_trim.append(shape_trim)
 
                 stitch_final_shape = np.min(shapes_trim, axis=0)
@@ -674,8 +730,11 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["stitch_convert_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
+                resolution_nm = (Pipeline.PreprocessRound & key).fetch1(
+                    "preprocess_round_resolution"
+                )
                 prefix = "stitch_convert_round"
-                self.convert_round(path, prefix, key, "image")
+                self.convert_round(path, resolution_nm, prefix, key, "image")
                 self.insert1(key)
 
         @schema
@@ -704,7 +763,9 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["stitch_viz_round_begin_ts"] = datetime.utcnow()
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchConvertRound, "stitch_convert_round_viz"
+                    Pipeline.StitchConvertRound,
+                    Pipeline.Acquisition.AcquisitionChannel,
+                    "stitch_convert_round_viz",
                 )
                 key["stitch_viz_round_payload"] = viz.round_viz(key, kind="3d")
                 key["stitch_viz_round_z_payload"] = viz.round_viz(key, kind="zmax")
@@ -743,7 +804,9 @@ def get_schema_and_models(prefix=None):
                     return
 
                 viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchConvertRound, "stitch_convert_round_viz"
+                    Pipeline.StitchConvertRound,
+                    Pipeline.Acquisition.AcquisitionChannel,
+                    "stitch_convert_round_viz",
                 )
 
                 orig_key = key.copy()
@@ -806,45 +869,30 @@ def get_schema_and_models(prefix=None):
                     )
                     return
 
-                shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
-                # Use s-1 here because xarray slices inclusively.
-                final_sel = {
-                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
-                }
+                query = Pipeline.Acquisition.AcquisitionChannel & key
+                chn_base = query.encoding_channel(stain_base)
 
-                def sel(d):
-                    d = d.sel(final_sel)
-                    d = pipeline_utils.sel_coord(d, "encoding", stain_base)
-                    return d.squeeze(["round", "channel"])
+                shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
+                sel = (chn_base,) + tuple(slice(s) for s in shape)
 
                 stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-                data_stitch_full = storage.read_array(stitch_path)
-                data_stitch = sel(data_stitch_full)
+                data_stitch = storage.read_array(stitch_path)
+                data_stitch = data_stitch[sel]
 
                 stitch_base_path = (Pipeline.StitchRound & rnd_base_key).fetch1(
                     "stitch_round_path"
                 )
-                data_base_full = storage.read_array(stitch_base_path)
-                data_base = sel(data_base_full)
-
-                data_base, data_stitch = xr.align(data_base, data_stitch, copy=False)
+                data_base = storage.read_array(stitch_base_path)
+                data_base = data_base[sel]
 
                 from starmap import registration
 
-                # TODO: Add attributes here
                 shifts = registration.calculate_shifts(
                     data_base, data_stitch, upsample_factor
                 )
-
                 (shifts,) = utils.compute(shifts)
 
-                # Same shift for all channels.
-                num_channels = len(data_stitch_full["channel"])
-                shifts = xr.concat([shifts for _ in range(num_channels)], dim="channel")
-                shifts["channel"] = data_stitch_full["channel"]
-
-                key["register_stain_round"] = shifts.to_dict()
-
+                key["register_stain_round"] = shifts
                 self.insert1(key)
 
         @schema
@@ -878,50 +926,50 @@ def get_schema_and_models(prefix=None):
                 orig_key = key.copy()
                 key["register_comb_begin_ts"] = datetime.utcnow()
 
-                query = Pipeline.Acquisition.AcquisitionRound
-                comb = {"acquisition_round_kind": "combinatorial"}
-                num_comb_rounds = len(query & key & comb)
+                rounds, channels = (
+                    Pipeline.Acquisition & key
+                ).combinatorial_encodings()
 
-                if num_comb_rounds <= 1:
+                if len(rounds) <= 1:
                     self.insert1(key)
                     return
 
-                query = Pipeline.Acquisition.AcquisitionRound * Pipeline.StitchRound
-                comb_rnds, paths = (query & key & comb).fetch(
+                restrict = [{"acquisition_round": r} for r in rounds]
+                stitch_rnds, paths = (Pipeline.StitchRound & key & restrict).fetch(
                     "acquisition_round",
                     "stitch_round_path",
                     order_by="acquisition_round",
                 )
-                if len(paths) != num_comb_rounds:
+                if len(paths) != len(rounds):
                     logger.info(
-                        "Cannot do combinatorial registration until combinatorial rounds are stitched"
+                        "Waiting on stitching Comb rounds: %s, # Stitched: %s",
+                        rounds,
+                        stitch_rnds,
                     )
                     return
 
                 params = (Pipeline.RegisterCombParams & key).fetch1()
+                # TODO: Do channel by fluorophore?
                 channel_base = params["register_comb_channel_base"]
                 upsample_factor = params["register_comb_upsample_factor"]
 
-                # Use s-1 here because xarray slices inclusively.
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
-                selection = {
-                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
-                }
 
-                data = storage.read_rounds(paths, selection)
-                data = pipeline_utils.sel_coord(data, "encoding", "combinatorial")
+                sel = (slice(None), channels) + tuple(slice(s) for s in shape)
+                data = storage.read_rounds(paths)
+                data = data[sel]
 
                 from starmap import registration
 
                 shifts = registration.calculate_dot_shifts(
-                    data, chn_base=channel_base, upsample_factor=upsample_factor
+                    data, chn_idx=channel_base, upsample_factor=upsample_factor
                 )
                 (shifts,) = utils.compute(shifts)
-                key["register_comb"] = shifts.to_dict()
+                key["register_comb"] = shifts
 
                 self.insert1(key)
                 self.Round.insert(
-                    [{**orig_key, "acquisition_round": rnd} for rnd in comb_rnds]
+                    [{**orig_key, "acquisition_round": rnd} for rnd in rounds]
                 )
 
         @schema
@@ -971,63 +1019,51 @@ def get_schema_and_models(prefix=None):
                     "acquisition_round_kind"
                 )
 
-                # Get the stain-based shift for the stain channels
+                # The stain-based shift is applied equally to all channels.
+                # The copy is needed because datajoint seems to return a readonly array,
+                # and downstream code will update the array.
                 shifts = (Pipeline.RegisterStainRound & key).fetch1(
                     "register_stain_round"
                 )
-                shifts = xr.DataArray.from_dict(shifts)
-                shifts = shifts.sel(shift=range(3))
-
-                shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
-                if kind == "combinatorial" and shifts_comb is not None:
-                    shifts_comb = xr.DataArray.from_dict(shifts_comb)
-                    # Select current round and shift_kind=2 (full shift)
-                    shifts_comb = shifts_comb.sel(
-                        round=key["acquisition_round"], shift_kind=2, shift=range(3)
-                    )
-
-                    # Get the stain-base shift for the first combinatorial round.
-                    key_comb_base = key.copy()
-                    del key_comb_base["acquisition_round"]
-                    query_comb_base = (
-                        Pipeline.RegisterStainRound
-                        * Pipeline.Acquisition.AcquisitionRound
-                    )
-                    query_comb_base = (
-                        query_comb_base
-                        & key_comb_base
-                        & {"acquisition_round_kind": "combinatorial"}
-                    )
-
-                    shifts_comb_base_all = query_comb_base.fetch(
-                        "register_stain_round", order_by="acquisition_round"
-                    )
-                    shifts_comb_base = xr.DataArray.from_dict(shifts_comb_base_all[0])
-                    shifts_comb_base = shifts_comb_base.sel(shift=range(3))
-
-                    shifts = registration.combine_shifts(
-                        shifts, shifts_comb, shifts_comb_base
-                    )
-
-                    # fsspec with gcsfs does not like scalar xarray coords: keep rounds as a dim, drop kind.
-                    shifts = shifts.drop_vars("shift_kind")
-
-                key["register_full_round_shifts"] = shifts.to_dict()
+                nchannels = len(Pipeline.Acquisition.AcquisitionChannel & key)
+                shifts = np.broadcast_to(shifts, (nchannels,) + shifts.shape)
+                shifts = shifts.copy()
 
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
-                # Use s-1 here because xarray slices inclusively.
-                selection = {
-                    dim: slice(s - 1) for dim, s in zip(["z", "y", "x"], shape)
-                }
-
+                sel = (slice(None),) + tuple(slice(s) for s in shape)
                 stitch_path = (Pipeline.StitchRound & key).fetch1("stitch_round_path")
-                data_stitch = storage.read_array(stitch_path).sel(selection)
-                data_stitch = data_stitch.squeeze("round")
+                data_stitch = storage.read_array(stitch_path)
+                data_stitch = data_stitch[sel]
 
-                # z,y,x shifts (ignore error and diffphase values)
-                shifts = shifts.sel(shift=[0, 1, 2])
+                if kind == "combinatorial":
+                    # The relative shift of combinatorial channels relative to first combinatorial round.
+                    shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
+                    if shifts_comb is not None:
+                        # Combinatorial data is relative to first combinatorial round.
+                        rounds, channels = (
+                            Pipeline.Acquisition & key
+                        ).combinatorial_encodings()
+                        curr_rnd = key["acquisition_round"]
+                        shifts_comb = shifts_comb[curr_rnd - rounds[0]]
+
+                        key_base = {**key, "acquisition_round": rounds[0]}
+                        shifts_base = (Pipeline.RegisterStainRound & key_base).fetch1(
+                            "register_stain_round"
+                        )
+
+                        # The combinatorial channels have a per-channel shift applied on
+                        # top of their base round stain shift.  The original stain shifts is
+                        # subtracted, as it is already incorporated by the shifts-base.
+
+                        # Update the shifts for the combinatorial channels.
+                        # shifts has shape (all_channels, z_chunk, y_chunk, x_chunk, shifts)
+                        # shifts_comb has shape (comb_channels, z_chunk, y_chunk, x_chunk, shifts)
+                        # shifts_base has shape (z_chunk, y_chunk, x_chunk, shifts)
+                        shifts[channels] = shifts_comb + shifts_base
+
+                key["register_full_round_shifts"] = shifts
+
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth)
-                data_reg = data_reg.expand_dims("round")
 
                 path = self.proc_path("register_full_round_path", key)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
@@ -1098,8 +1134,11 @@ def get_schema_and_models(prefix=None):
                 path = (Pipeline.RegisterFullRound & key).fetch1(
                     "register_full_round_path"
                 )
+                resolution_nm = (Pipeline.PreprocessRound & key).fetch1(
+                    "preprocess_round_resolution"
+                )
                 prefix = "register_convert_round"
-                self.convert_round(path, prefix, key, "image")
+                self.convert_round(path, resolution_nm, prefix, key, "image")
                 self.insert1(key)
 
         @schema
@@ -1124,6 +1163,7 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterConvertRound,
+                    Pipeline.Acquisition.AcquisitionChannel,
                     "register_convert_round_viz",
                 )
                 key["register_viz_round_payload"] = viz.round_viz(key, kind="3d")
@@ -1163,6 +1203,7 @@ def get_schema_and_models(prefix=None):
 
                 viz = pipeline_utils.MultiRoundViz(
                     Pipeline.RegisterConvertRound,
+                    Pipeline.Acquisition.AcquisitionChannel,
                     "register_convert_round_viz",
                 )
 
@@ -1216,16 +1257,38 @@ def get_schema_and_models(prefix=None):
 
                 from starmap import featurization
 
+                res_query = Pipeline.PreprocessRound & key & {"acquisition_round": 0}
+                resolution_nm = res_query.fetch1("preprocess_round_resolution")
+
+                diameter, separation, crop = featurization.convert_featurization_params(
+                    resolution_nm, diameter_nm, separation_nm, crop_nm
+                )
+
+                # Filter to just the sequential rounds/channels
+                rounds, channels = (Pipeline.Acquisition & key).sequential_encodings()
+                # Multi-dim fancy indexing does not work
+                # data_reg = data_reg[rounds, channels]
+                data_reg = data_reg[rounds][:, channels]
+
                 # Turn off overlap.  It is too expensive for dask, and only
                 # results in losing a few sparse dots at the chunk boundaries.
-                ddf_coords, ddf_signal = featurization.featurize_xr(
+                ddf_coords, ddf_signal = featurization.featurize(
                     data_reg,
-                    diameter_nm,
+                    diameter,
                     minmass,
-                    separation_nm,
-                    crop_nm,
+                    separation,
+                    crop,
                     overlap=False,
                 )
+                # The slicing by contiguous rounds created an offset that needs to be applied.
+                # The slicing by non-contiguous channels needs to be remapped.
+                ddf_coords["round_detected"] = ddf_coords["round_detected"] + rounds[0]
+                ddf_coords["channel_detected"] = ddf_coords["channel_detected"].map(
+                    channels.__getitem__
+                )
+                ddf_signal["round"] = ddf_signal["round"] + rounds[0]
+                ddf_signal["channel"] = ddf_signal["channel"].map(channels.__getitem__)
+
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 ddf_signal.attrs.setdefault("processing", []).append(params)
 
@@ -1241,7 +1304,7 @@ def get_schema_and_models(prefix=None):
             definition = """
             normalize_params_name: varchar(30)
             ---
-            normalize_channel_base = NULL: int
+            normalize_channel_base: int
             """
 
         @schema
@@ -1277,23 +1340,22 @@ def get_schema_and_models(prefix=None):
                 params = (Pipeline.NormalizeParams & key).fetch1()
                 channel_base = params["normalize_channel_base"]
 
-                reg_round = (Pipeline.RegisterFullRound & key).fetch1()
+                path_reg = (Pipeline.RegisterFullRound & key).fetch1(
+                    "register_full_round_path"
+                )
+                data = storage.read_array(path_reg)
 
-                if not channel_base:  # No normalization, just re-use registration data.
-                    key["normalize_round_path"] = reg_round["register_full_round_path"]
-                else:
-                    path_reg = reg_round["register_full_round_path"]
-                    data_reg = storage.read_array(path_reg)
-                    data_reg = pipeline_utils.sel_coord(
-                        data_reg, "encoding", "combinatorial"
-                    )
-                    from starmap import featurization
+                _, channels = (Pipeline.Acquisition & key).combinatorial_encodings()
+                data = data[channels]
 
-                    data_norm = featurization.normalize_arr(data_reg, channel_base)
-                    path = self.proc_path("normalize_round_path", key)
-                    tasks = storage.write_array(data_norm, path, overwrite=True)
-                    utils.compute(tasks)
+                from starmap import featurization
 
+                channel_ref = channels.index(channel_base)
+                data_norm = featurization.normalize(data, channel_ref)
+
+                path = self.proc_path("normalize_round_path", key)
+                tasks = storage.write_array(data_norm, path, overwrite=True)
+                utils.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1388,15 +1450,31 @@ def get_schema_and_models(prefix=None):
                 )
                 data_norm = storage.read_rounds(paths_norm)
 
+                res_query = Pipeline.PreprocessRound & key & {"acquisition_round": 0}
+                resolution_nm = res_query.fetch1("preprocess_round_resolution")
+                _, channels = (Pipeline.Acquisition & key).combinatorial_encodings()
+
+                # The barcode map needs to be adjusted from the raw channels numbers into
+                # the combinatorial-channel numbers, which start from zero and are contiguous.
+                # e.g., (0,1,2,4 -> 0,1,2,3)
+                chn_map = {chan: idx for idx, chan in enumerate(channels)}
+                barcode_map = {
+                    tuple(chn_map[c] for c in k): v for k, v in barcode_map.items()
+                }
+
                 from starmap import featurization
 
+                diameter, separation, crop = featurization.convert_featurization_params(
+                    resolution_nm, diameter_nm, separation_nm, crop_nm
+                )
+
                 # Returns: ddf_coords, ddf_signal, ddf_gene, ddf_barcode
-                result = featurization.featurize_combinatorial_xr(
+                result = featurization.featurize_combinatorial(
                     data_norm,
-                    diameter_nm,
+                    diameter,
                     minmass,
-                    separation_nm,
-                    crop_nm,
+                    separation,
+                    crop,
                     barcode_map,
                     confidence_threshold,
                 )
@@ -1456,14 +1534,11 @@ def get_schema_and_models(prefix=None):
                 key["nucleus_segment_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
-                round_base = params["nucleus_round_base"]
-                query = (
-                    Pipeline.RegisterFullRound & key & {"acquisition_round": round_base}
-                )
-                if not len(query):
-                    logging.info(
-                        "Nucleus segmentation round not registered: %s", round_base
-                    )
+                round_base = {"acquisition_round": params["nucleus_round_base"]}
+
+                reg_query = Pipeline.RegisterFullRound & key & round_base
+                if not len(reg_query):
+                    logging.info("Segmentation waiting for reg: %s", round_base)
                     return
 
                 stain_base = params["nucleus_stain_base"]
@@ -1472,26 +1547,35 @@ def get_schema_and_models(prefix=None):
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
 
-                path_reg = query.fetch1("register_full_round_path")
+                res_query = Pipeline.PreprocessRound & key & round_base
+                resolution_nm = res_query.fetch1("preprocess_round_resolution")
+
+                chn_query = Pipeline.Acquisition.AcquisitionChannel & key & round_base
+                chn_base = chn_query.encoding_channel(stain_base)
+
+                path_reg = reg_query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
-                data_reg = pipeline_utils.sel_coord(data_reg, "encoding", stain_base)
+                data_reg = data_reg[chn_base]
 
                 from starmap import segmentation
 
-                data = segmentation.segment_nucleus_arr(
+                diameter_px, filter_sigma_px = segmentation.convert_segmentation_params(
+                    resolution_nm, diameter_um, filter_sigma_nm
+                )
+
+                data = segmentation.segment_nucleus(
                     data_reg,
                     model_type,
-                    diameter_um,
-                    filter_sigma_nm,
+                    diameter_px,
+                    filter_sigma_px,
                     fast_mode,
                 )
-                data.attrs.setdefault("processing", []).append(params)
 
                 path = self.proc_path("nucleus_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
-                self.Round.insert1({**orig_key, "acquisition_round": round_base})
+                self.Round.insert1({**orig_key, **round_base})
 
         @schema
         class NucleusSegmentConvert(dj.Computed, ConvertTableMixin):
@@ -1511,8 +1595,17 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["nucleus_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
+
+                round_base = (Pipeline.NucleusSegmentParams & key).fetch1(
+                    "nucleus_round_base"
+                )
+                res_key = {**key, "acquisition_round": round_base}
+
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
+                )
                 prefix = "nucleus_segment_convert"
-                self.convert_round(path, prefix, key, "segmentation")
+                self.convert_round(path, resolution_nm, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
@@ -1558,74 +1651,68 @@ def get_schema_and_models(prefix=None):
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
 
-                cell_round_base = params["cell_round_base"]
-                nucleus_round_base = params["nucleus_round_base"]
+                cell_round = params["cell_round_base"]
+                cell_round_key = {"acquisition_round": cell_round}
+                nuc_round = params["nucleus_round_base"]
+                nuc_round_key = {"acquisition_round": nuc_round}
 
-                cell_query = (
-                    Pipeline.RegisterFullRound
-                    & key
-                    & {"acquisition_round": cell_round_base}
-                )
+                cell_query = Pipeline.RegisterFullRound & key & cell_round_key
                 if not len(cell_query):
-                    logging.info(
-                        "Cell segmentation round not registered: %s", cell_round_base
-                    )
+                    logging.info("Cell seg. round not registered: %s", cell_round_key)
                     return
 
-                nucleus_query = (
-                    Pipeline.RegisterFullRound
-                    & key
-                    & {"acquisition_round": nucleus_round_base}
-                )
-                if not len(nucleus_query):
-                    logging.info(
-                        "Nucleus segmentation round not registered: %s",
-                        nucleus_round_base,
-                    )
+                nuc_query = Pipeline.RegisterFullRound & key & nuc_round_key
+                if not len(nuc_query):
+                    logging.info("Nuc seg. round not registered: %s", nuc_round_key)
                     return
 
-                cell_stain_base = params["cell_stain_base"]
-                nucleus_stain_base = params["nucleus_stain_base"]
-
+                cell_stain = params["cell_stain_base"]
+                nuc_stain = params["nucleus_stain_base"]
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
-
                 fast_mode = params["fast_mode"]
 
-                cell_path = cell_query.fetch1("register_full_round_path")
-                cell_data_rnd = storage.read_array(cell_path)
-                cell_data = pipeline_utils.sel_coord(
-                    cell_data_rnd, "encoding", cell_stain_base
-                )
+                channel_query = Pipeline.Acquisition.AcquisitionChannel & key
 
-                nucleus_path = nucleus_query.fetch1("register_full_round_path")
-                nucleus_data_rnd = storage.read_array(nucleus_path)
-                nucleus_data = pipeline_utils.sel_coord(
-                    nucleus_data_rnd, "encoding", nucleus_stain_base
+                cell_channel = (channel_query & cell_round_key).encoding_channel(
+                    cell_stain
                 )
+                cell_path = cell_query.fetch1("register_full_round_path")
+                cell_data = storage.read_array(cell_path)
+                cell_data = cell_data[cell_channel]
+
+                nuc_channel = (channel_query & nuc_round_key).encoding_channel(
+                    nuc_stain
+                )
+                nuc_path = nuc_query.fetch1("register_full_round_path")
+                nuc_data = storage.read_array(nuc_path)
+                nuc_data = nuc_data[nuc_channel]
+
+                resolution_nm = (
+                    Pipeline.PreprocessRound & key & cell_round_key
+                ).fetch1("preprocess_round_resolution")
 
                 from starmap import segmentation
 
-                data = segmentation.segment_cell_arr(
+                diameter_px, filter_sigma_px = segmentation.convert_segmentation_params(
+                    resolution_nm, diameter_um, filter_sigma_nm
+                )
+
+                data = segmentation.segment_cell(
                     cell_data,
-                    nucleus_data,
-                    diameter_um,
-                    filter_sigma_nm,
+                    nuc_data,
+                    diameter_px,
+                    filter_sigma_px,
                     fast_mode,
                 )
-                data.attrs.setdefault("processing", []).append(params)
 
                 path = self.proc_path("cell_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
-                self.Round.insert1(
-                    {
-                        **orig_key,
-                        "cell_round": cell_round_base,
-                        "nucleus_round": nucleus_round_base,
-                    }
-                )
+                cell_proj_key = {"cell_round": cell_round}
+                nuc_proj_key = {"nucleus_round": nuc_round}
+                self.Round.insert1({**orig_key, **cell_proj_key, **nuc_proj_key})
 
         @schema
         class CellSegmentConvert(dj.Computed, ConvertTableMixin):
@@ -1645,8 +1732,18 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["cell_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
+
+                round_base = (Pipeline.CellSegmentParams & key).fetch1(
+                    "cell_round_base"
+                )
+                res_key = {**key, "acquisition_round": round_base}
+
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
+                )
+
                 prefix = "cell_segment_convert"
-                self.convert_round(path, prefix, key, "segmentation")
+                self.convert_round(path, resolution_nm, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
@@ -1677,15 +1774,24 @@ def get_schema_and_models(prefix=None):
                 footprint_nm = params["footprint_nm"]
                 iterations = params["iterations"]
 
+                cell_round = (Pipeline.CellSegmentParams & key).fetch1(
+                    "cell_round_base"
+                )
+                cell_round_key = {"acquisition_round": cell_round}
+                res_query = Pipeline.PreprocessRound & key & cell_round_key
+                resolution_nm = res_query.fetch1("preprocess_round_resolution")
+
+                footprint_px = tuple(
+                    int(d) for d in footprint_nm / np.asarray(resolution_nm)
+                )
+                footprint = utils.ellipsoid(*footprint_px)
+
                 segment_path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
                 data_seg = storage.read_array(segment_path)
 
                 from starmap import segmentation
 
-                data = segmentation.segment_dilation_arr(
-                    data_seg, footprint_nm, iterations
-                )
-                data.attrs.setdefault("processing", []).append(params)
+                data = segmentation.segment_dilation(data_seg, footprint, iterations)
 
                 path = self.proc_path("cell_expand_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
@@ -1711,8 +1817,17 @@ def get_schema_and_models(prefix=None):
             def make(self, key):
                 key["cell_expand_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
+                round_base = (Pipeline.CellSegmentParams & key).fetch1(
+                    "cell_round_base"
+                )
+                res_key = {**key, "acquisition_round": round_base}
+
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
+                )
+
                 prefix = "cell_expand_convert"
-                self.convert_round(path, prefix, key, "segmentation")
+                self.convert_round(path, resolution_nm, prefix, key, "segmentation")
                 self.insert1(key)
 
         @schema
@@ -1748,7 +1863,9 @@ def get_schema_and_models(prefix=None):
                 key["convex_hull_begin_ts"] = datetime.utcnow()
                 from starmap import segmentation
 
-                diameter_um = (Pipeline.CellSegmentParams & key).fetch1("diameter_um")
+                diameter_um, round_base = (Pipeline.CellSegmentParams & key).fetch1(
+                    "diameter_um", "cell_round_base"
+                )
                 footprint_nm, iterations = (Pipeline.CellExpandParams & key).fetch1(
                     "footprint_nm", "iterations"
                 )
@@ -1758,17 +1875,19 @@ def get_schema_and_models(prefix=None):
                 )
                 cell_expand = storage.read_array(cell_expand_path)
 
-                df_convex_hull = segmentation.find_hulls_arr(
-                    cell_expand, diameter_um, footprint_nm, iterations
+                res_key = {**key, "acquisition_round": round_base}
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
                 )
 
-                # This is small-ish data, so can be can be consolidated into a few partitions.
-                # df_convex_hull = df_convex_hull.repartition(npartitions=10)
+                footprint = iterations * (footprint_nm / resolution_nm).astype(int)
+                diameter = (1000 * diameter_um / resolution_nm).astype(int)
+                depth = tuple(footprint + diameter)
 
-                convex_hull_path = self.proc_path("convex_hull_path", key)
-                tasks = storage.write_df(
-                    df_convex_hull, convex_hull_path, overwrite=True
-                )
+                df = segmentation.find_hulls(cell_expand, depth)
+
+                path = self.proc_path("convex_hull_path", key)
+                tasks = storage.write_df(df, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
 
@@ -1796,9 +1915,7 @@ def get_schema_and_models(prefix=None):
 
                 from starmap import feature_segment_join
 
-                df_hull_join = feature_segment_join.join(
-                    ddf_coords, segment_arr.squeeze(["round", "channel"])
-                )
+                df_hull_join = feature_segment_join.join(ddf_coords, segment_arr)
 
                 feature_segment_join_path = self.proc_path(
                     "feature_segment_join_path", key
@@ -1833,9 +1950,7 @@ def get_schema_and_models(prefix=None):
 
                 from starmap import feature_segment_join
 
-                df_join = feature_segment_join.join(
-                    ddf_coords, segment_arr.squeeze(["round", "channel"])
-                )
+                df_join = feature_segment_join.join(ddf_coords, segment_arr)
 
                 path = self.proc_path("feature_sparse_segment_join_path", key)
                 tasks = storage.write_df(df_join, path, overwrite=True)
@@ -1847,9 +1962,6 @@ def get_schema_and_models(prefix=None):
             definition = """
             analyze_carry_over_params_name: varchar(30)
             ---
-            analyze_carry_over_round_start: int
-            analyze_carry_over_round_stop: int
-            analyze_carry_over_channels: blob
             analyze_carry_over_min_quantile: float
             analyze_carry_over_max_quantile: float
             """
@@ -1877,12 +1989,6 @@ def get_schema_and_models(prefix=None):
                 min_quantile = params["analyze_carry_over_min_quantile"]
                 max_quantile = params["analyze_carry_over_max_quantile"]
 
-                # TODO: Automatically determine rounds and channels, instead of using
-                # parameters.
-                round_start = params["analyze_carry_over_round_start"]
-                round_stop = params["analyze_carry_over_round_stop"]
-                channels = params["analyze_carry_over_channels"]
-
                 df_crd_path, df_sig_path = (Pipeline.FeaturizeSparse & key).fetch1(
                     "featurize_sparse_coords_path",
                     "featurize_sparse_signal_path",
@@ -1895,11 +2001,6 @@ def get_schema_and_models(prefix=None):
                 ddf_crd = storage.read_df(df_crd_path)
                 ddf_sig = storage.read_df(df_sig_path)
                 ddf_segjoin = storage.read_df(df_segjoin_path)
-
-                ddf_crd = utils.df_filter(
-                    ddf_crd, round_start, round_stop, channels, suffix="_detected"
-                )
-                ddf_sig = utils.df_filter(ddf_sig, round_start, round_stop, channels)
 
                 df_crd, df_sig, df_segjoin = utils.compute(
                     ddf_crd, ddf_sig, ddf_segjoin
@@ -1955,35 +2056,45 @@ def get_schema_and_models(prefix=None):
                 params = (Pipeline.AnalyzeParams & key).fetch1()
                 bg_subtraction = params["analyse_params_bg_subtract"]
 
+                # Filter to just the sequential rounds/channels
+                rounds, channels = (Pipeline.Acquisition & key).sequential_encodings()
+
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
                 )
-                data_reg = storage.read_rounds(register_paths)
 
-                sqdims = ["round", "channel"]
-                data_nuc_seg = storage.read_array(nuc_seg_path).squeeze(dim=sqdims)
-                data_cell_seg = storage.read_array(cell_seg_path).squeeze(dim=sqdims)
+                data_nuc_seg = storage.read_array(nuc_seg_path)
+                data_cell_seg = storage.read_array(cell_seg_path)
+
+                data_reg = storage.read_rounds(register_paths)
 
                 # TODO: Understand data, make analysis more robust, and remove this.
                 if bg_subtraction:
                     # Broadcast in channel dimension.
                     bg_subtraction = np.array(bg_subtraction)[None, :, None, None, None]
                     # Type is uint, so use where to be careful about negative values.
-                    data_reg = xr.where(
+                    data_reg = da.where(
                         data_reg > bg_subtraction, data_reg - bg_subtraction, 0
                     )
 
+                # Multi-dim fancy indexing does not work
+                # data_reg = data_reg[rounds, channels]
+                data_reg = data_reg[rounds][:, channels]
+
                 from starmap import quantification
 
-                df_com, df_signal = quantification.quantify_segments(
+                ddf_com, ddf_signal = quantification.quantify_segments(
                     data_reg, data_nuc_seg, data_cell_seg
                 )
-                df_com.attrs.setdefault("processing", []).append(params)
-                df_signal.attrs.setdefault("processing", []).append(params)
+                ddf_signal["round"] = ddf_signal["round"] + rounds[0]
+                ddf_signal["channel"] = ddf_signal["channel"].map(channels.__getitem__)
+
+                ddf_com.attrs.setdefault("processing", []).append(params)
+                ddf_signal.attrs.setdefault("processing", []).append(params)
 
                 tasks = [
-                    storage.write_df(df_com, com_path, overwrite=True),
-                    storage.write_df(df_signal, signal_path, overwrite=True),
+                    storage.write_df(ddf_com, com_path, overwrite=True),
+                    storage.write_df(ddf_signal, signal_path, overwrite=True),
                 ]
                 utils.compute(tasks)
                 self.insert1(key)
@@ -2019,17 +2130,8 @@ def get_schema_and_models(prefix=None):
                 max_delta = params["correct_carry_over_max_delta"]
                 min_frac = params["correct_carry_over_min_frac"]
 
-                ana_params = (Pipeline.AnalyzeCarryOverParams & key).fetch1()
-                round_start = ana_params["analyze_carry_over_round_start"]
-                round_stop = ana_params["analyze_carry_over_round_stop"]
-                channels = ana_params["analyze_carry_over_channels"]
-
                 signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
                 ddf_signal = storage.read_df(signal_path).reset_index()
-
-                ddf_signal = utils.df_filter(
-                    ddf_signal, round_start, round_stop, channels
-                )
                 df_signal = ddf_signal.compute()
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1(
@@ -2052,13 +2154,7 @@ def get_schema_and_models(prefix=None):
                     min_frac=min_frac,
                 )
 
-                # Reduce memory usage by using smaller column types.
-                types_dct = {"round": np.int8, "channel": np.int8, "sum": np.float32}
-                cols = list(types_dct.keys())
-                df_signal_corr = df_signal_corr.reset_index(["round", "channel"])
-                df_signal_corr[cols] = df_signal_corr[cols].astype(types_dct)
-
-                key["correct_carry_over_matrix"] = matrix.to_dict()
+                key["correct_carry_over_matrix"] = matrix
                 key["correct_carry_over_signal"] = storage.pd_to_bytes(df_signal_corr)
 
                 self.insert1(key)

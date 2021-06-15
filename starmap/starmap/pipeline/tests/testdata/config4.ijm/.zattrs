@@ -1,1 +1,11 @@
-{}
+{
+    "_ARRAY_DIMENSIONS": [
+        "channel",
+        "z",
+        "y",
+        "x"
+    ],
+    "coordinates": "wavelength",
+    "macro": "size_xy = 96\nsize_z = 32\n\nwavelengths = newArray(775, 525, 665, 445, 617);\nindex=1.3339\nnumerical=1.2\npixel_xy=100\npixel_z=236\n\nfor (i = 0; i < wavelengths.length; i++) {\n    w = wavelengths[i];\n    print(\"Working on wavelength \" + w);\n    run(\"Diffraction PSF 3D\", \"index=\" + index + \" numerical=\" + numerical + \" wavelength=\" + w + \" longitudinal=0 image=\" + pixel_xy + \" slice=\" + pixel_z + \" width,=\" + size_xy +  \" height,=\" + size_xy + \" depth,=\" + size_z + \" normalization=[Sum of pixel values = 1] title=PSF Wavelength \" + w + \" nm \" + \" - \" + size_z + \"-\" + size_xy);\n    saveAs(\"Tiff\", \"PSF-Channel-\" + i + \"-\" + w + \"nm.tiff\");\n}\n",
+    "simulator": "fiji"
+}

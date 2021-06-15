@@ -1,6 +1,5 @@
 """Common methods for pipeline tests."""
 import dask.array as da
-import numpy as np
 import tensorstore as ts
 
 from starmap import io, io_lib, storage
@@ -12,38 +11,41 @@ def assert_shape(path, shape):
 
 
 def assert_shape_cv(path, shape):
+    if len(shape) == 3:
+        shape = (1,) + shape  # CV stored with singleton channels
+    shape = shape[::-1]  # CV stores dimensions reversed
     spec = {
         "driver": "neuroglancer_precomputed",
         "kvstore": {"driver": "file", "path": path},
     }
     ds = ts.open(spec).result()
+    # Shape is reversed in cloudvolumes.
     assert ds.shape == shape, path
 
 
+# stitch is uint16 and drops the singleton
+# segmentation is uint32 and keeps the singleton
 def assert_shape_tiff(path, shape):
     data = io_lib.read_tiff(path)
-    if data.dtype in (
-        np.int32,
-        np.int16,
-        np.int64,
-        np.uint64,
-    ):  # not written via imagej (e.g. segmentation)
-        assert data.shape == shape, path
-    else:  # ImageJ tiff format strips size 1 dimension (round and z)
-        assert data.shape == (shape[1], shape[3], shape[4]), path
+    if data.dtype.name not in {"int32", "uint32", "int64", "uint64"}:
+        shape = tuple(s for s in shape if s != 1)
+    assert data.shape == shape, path
 
 
-def assert_viz_shapes(query, prefix, nchan, shape_zyx):
-    shape_zmax = (1,) + shape_zyx[1:]
+def assert_viz_shapes(query, prefix, shape):
+    if len(shape) == 3:
+        shape_zmax = (1,) + shape[1:]
+    elif len(shape) == 4:
+        shape_zmax = tuple((shape[0], 1, shape[2], shape[3]))
 
     suffixes = ["z_path", "viz_path", "viz_z_path", "tiff_path"]
     path_names = [f"{prefix}_{suffix}" for suffix in suffixes]
     paths = query.fetch1(*path_names)
 
-    assert_shape(paths[0], (1, nchan) + shape_zmax)  # z_path
-    assert_shape_cv(paths[1], shape_zyx[::-1] + (nchan,))  # viz_path
-    assert_shape_cv(paths[2], shape_zmax[::-1] + (nchan,))  # viz_z_path
-    assert_shape_tiff(paths[3], (1, nchan) + shape_zmax)  # tiff_path
+    assert_shape(paths[0], shape_zmax)  # z_path
+    assert_shape_cv(paths[1], shape)  # viz_path
+    assert_shape_cv(paths[2], shape_zmax)  # viz_z_path
+    assert_shape_tiff(paths[3], shape_zmax)  # tiff_path
 
 
 def assert_viz_stats(query, prefix, nchan):

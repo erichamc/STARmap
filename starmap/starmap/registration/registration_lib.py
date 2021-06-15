@@ -2,7 +2,6 @@
 
 import dask.array as da
 import numpy as np
-import xarray as xr
 
 from starmap import utils
 
@@ -16,9 +15,9 @@ def calculate_shifts(base, data, upsample_factor=1):
 
     Parameters
     ----------
-    base: xarray.DataArray of shape (z, y, x)
+    base: array with dims: z, y, x
         Base image for registration.
-    data: xarray.DataArray of shape (z, y, x)
+    data: array with dims: z, y, x
         Target image for registration.
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
@@ -27,27 +26,19 @@ def calculate_shifts(base, data, upsample_factor=1):
     -------
     shift_info : array chunked like `data`, carrying registration data: (3d shift, error, diffphase)
     """
-    # Need dask since xarray.map_blocks does not support changing chunks or axes.
-    # Verify dimension ordering before dropping out of xarray into dask.
-    assert base.dims == ("z", "y", "x"), "Base dimensions are %s" % str(base.dims)
-    assert data.dims == ("z", "y", "x"), "Data dimensions are %s" % str(data.dims)
+    assert base.ndim == 3
+    assert data.ndim == 3
     assert base.chunks == data.chunks
 
-    # TODO: Use xr.apply_ufunc
-    shifts = da.map_blocks(
+    return da.map_blocks(
         calculate_shifts_chunk,
-        base.data,
-        data.data,
+        base,
+        data,
         dtype=np.float32,
-        chunks=(1, 1, 1, 5),
+        chunks=(1, 1, 1, 3),
         new_axis=3,
         upsample_factor=upsample_factor,
     )
-    # TODO: Create descriptive coordinates for shift
-    dims = ["z_chunk", "y_chunk", "x_chunk", "shift"]
-    coords = {dim: range(shape) for dim, shape in zip(dims, shifts.shape)}
-    coords["round"] = data["round"]
-    return xr.DataArray(shifts, dims=dims, coords=coords, name="shifts")
 
 
 def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
@@ -60,51 +51,9 @@ def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
     shift, error, diffphase = registration.phase_cross_correlation(
         chunk_base, chunk, upsample_factor=upsample_factor
     )
-    shift, error, diffphase = (
-        cp.asnumpy(shift),
-        cp.asnumpy(error),
-        cp.asnumpy(diffphase),
-    )
-    # Note that error can be either 0-d or size=1 1-d, so we squeeze to always make it 0-d.
-    error = error.squeeze()
-    result = np.concatenate((shift, [error], [diffphase]))  # shape = (5,)
+    shift = cp.asnumpy(shift)
     # Add the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
-    return np.expand_dims(result, (0, 1, 2)).astype(np.float32)  # shape = (1, 1, 1, 5)
-
-
-def combine_shifts(stain, comb, comb_base):
-    """Combine the stain and combinatorial shifts for a round.
-
-    All inputs have channel and shift dimensions, along with X_chunk dimensions, where
-    X is usually z, y, and/or x.
-
-    Parameters
-    ----------
-    stain: xr.DataArray
-        Shifts for the stains, usually determined from DAPI.
-        Non-combinatorial channels need to be populated.
-    comb: xr.DataArray
-        Combinatorial shifts for all the combinatorial rounds.
-        Combinatorial channels should be populated.
-    comb_base: xr.DataArray with dims
-        Shifts for the stains, for the initial round of the combinatorial rounds.
-        Combinatorial channels should be populated.
-    """
-    # TODO: upstream stages should do these selections.
-    comb_channels = comb["channel"]
-    stain = stain.drop_sel(channel=comb_channels)
-    comb = comb.sel(channel=comb_channels)
-    comb_base = comb_base.sel(channel=comb_channels)
-
-    # Exclude extra chunks if any of the rounds was slightly bigger and went over a chunk boundary.
-    stain, comb, comb_base = xr.align(
-        stain, comb, comb_base, exclude=["channel", "shift"]
-    )
-    # Now do an "outer" align so they can be merged in the channel dimension.
-    stain, comb, comb_base = xr.align(
-        stain, comb, comb_base, join="outer", fill_value=0
-    )
-    return stain + comb + comb_base
+    return np.expand_dims(shift, (0, 1, 2)).astype(np.float32)  # shape = (1, 1, 1, 3)
 
 
 def apply_shifts(data, shifts, depth):
@@ -112,7 +61,7 @@ def apply_shifts(data, shifts, depth):
 
     Parameters
     ----------
-    data: xarray.DataArray of shape (channels, z, y, x)
+    data: array with dims: channels, z, y, x
        Needs to have 3-d chunking that matches the z_chunk, y_chunks, x_chunks dimensions of `shifts`
     shifts: nd.array of shape (channels, z_chunks, y_chunks, x_chunks, 3)
     depth : tuple of int of size 3
@@ -120,12 +69,10 @@ def apply_shifts(data, shifts, depth):
 
     Returns
     -------
-    xarray.DataArray with same shape as `data`
+    array with same shape as `data`
     """
-    shifts = shifts.chunk(
-        {"channel": 1, "z_chunk": 1, "y_chunk": 1, "x_chunk": 1, "shift": -1}
-    )
-    data = data.chunk({"channel": 1})
+    data = da.asarray(data).rechunk({0: 1})
+    shifts = da.asarray(shifts).rechunk((1, 1, 1, 1, -1))
 
     data_chunks = [len(c) for c in data.chunks]
     shifts_chunks = [len(c) for c in shifts.chunks[:-1]]
@@ -133,8 +80,6 @@ def apply_shifts(data, shifts, depth):
 
     depth = (0,) + tuple(depth)
 
-    # Note the use of .data to get underlying dask arrays.  There is limited xarray support
-    # for overlapping computations, so dask is used instead.
     # Notes about parameters used here:
     #  align_arrays: False because `data` and `shifts` have different sizes (data has zyx data, while shifts has the
     #                shift vectors) but are chunked the same.  If this is True, it is assumed both arrays have the
@@ -142,19 +87,18 @@ def apply_shifts(data, shifts, depth):
     #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
     #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
     #               called function.
-    result = utils.blockwise_overlap(
+    return utils.blockwise_overlap(
         apply_shift_chunk,
         "czyx",
-        data.data,
+        data,
         "czyx",
-        shifts.data,
+        shifts,
         "czyxs",
         depth=depth,
         dtype=data.dtype,
         align_arrays=False,
         concatenate=True,
     )
-    return xr.DataArray(result, coords=data.coords, name=data.name, attrs=data.attrs)
 
 
 def apply_shift_chunk(data, shift):

@@ -48,15 +48,9 @@ def compute(*args, **kwargs):
     return dask.compute(*args, **kwargs)
 
 
-def max(arr, dim):
-    """Wrapper around xarray's max, keeping a size-1 dimension.  Also rechunks."""
-    loc = arr.dims.index(dim)
-    return arr.max(dim, keep_attrs=True).expand_dims(dim, loc)
-
-
-def df_filter(df, round_start, round_stop, channels, suffix=""):
-    rounds = list(range(round_start, round_stop))
-    channels = list(channels)
+def df_filter(df, rounds, channels, suffix=""):
+    rounds = list(set(rounds))
+    channels = list(set(channels))
     return df[df["round" + suffix].isin(rounds) & df["channel" + suffix].isin(channels)]
 
 

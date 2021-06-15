@@ -20,7 +20,7 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
         Index should be "feature"
         Columns should be "round", "channel", "signal"
     barcode_to_gene: dict
-        Mapping from barcode, a string of channel integers, to gene name
+        Mapping from an tuple of channels (i.e. (1,3,2,4)) to a gene name.
     confidence_threshold: float
         Minimum confidence for a base call to be declared a good
 
@@ -62,13 +62,13 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
 
 def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
     """Calculates barcodes and call confidences for a single partition of data."""
-    # Use xarray here for convenience.  It allows the creation of a labelled array for
-    # easy base calling and confidence calculations.  The array coordinates also track
-    # the original round and channel numbers of the dataset.
-    signal = df.set_index(["round", "channel"], append=True).to_xarray()["signal"]
+    df = df.set_index(["round", "channel"], append=True)
 
-    features = pd.Index(signal["feature"].values, name="feature")
-    rounds = pd.Index(signal["round"].values, name="round")
+    features, rounds, channels = df.index.levels
+
+    shape = (len(features), len(rounds), len(channels))
+    signal = np.zeros(shape, dtype=df["signal"].dtype)
+    signal[tuple(df.index.codes)] = df["signal"]
 
     ordered = np.sort(signal, axis=-1)
     normed = ordered[..., -2:] - ordered[..., [0]]  # Subtract the lowest signal.
@@ -87,8 +87,8 @@ def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
     # inf = 1/0 is still a valid call
     no_call = np.isnan(confidences)
 
-    argmax = signal.argmax(["channel"])
-    calls = signal["channel"].isel(argmax).astype(np.int8)
+    calls = signal.argmax(axis=-1)
+    calls = channels.values[calls].astype(np.int8)
     calls = np.where(no_call, -1, calls)  # Invalid calls get -1
     genes = [barcode_to_gene.get(tuple(row)) for row in calls]
 
@@ -97,7 +97,7 @@ def call_gene_partition(df, barcode_to_gene, gene_dtype, confidence_threshold):
     df_gene = df_gene.dropna()
 
     df_barcode = pd.DataFrame(
-        {"call": calls.flatten(), "confidence": confidences.flatten()},
+        {"call": calls.reshape(-1), "confidence": confidences.reshape(-1)},
         index=pd.MultiIndex.from_product([features, rounds]),
     )
     df_barcode = df_barcode.reset_index(level="round").astype({"round": np.int8})

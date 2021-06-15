@@ -3,7 +3,7 @@
 import numpy as np
 import pandas as pd
 import pytest
-import xarray as xr
+from dask.array.utils import assert_eq
 
 from starmap import quantification
 from starmap.quantification import carry_over
@@ -71,48 +71,35 @@ def test_calculate_carry_over_correction():
 @pytest.mark.smoke
 def test_correction_matrix_delta1():
     """Tests that correction_matrix works for single round carry-over."""
-    df_stats = create_stats()
-    df_stats_chan = create_stats_chan()
-    rounds = [1, 2, 3, 4]
-    channels = [2, 4]
+    df_stats = create_stats(normalize=True)
+    df_stats_chan = create_stats_chan(normalize=True)
     matrix_actual = carry_over.correction_matrix(
-        df_stats, df_stats_chan, rounds=rounds, channels=channels, max_round_delta=1
+        df_stats, df_stats_chan, nrounds=4, nchannels=2, max_round_delta=1
     )
-    matrix_expected = np.array(
+    matrix_expected = [
         [
-            [
-                [1.00, 0.00, 0.00, 0.00],
-                [0.10, 1.00, 0.00, 0.00],
-                [
-                    0.00,
-                    0.00,
-                    1.00,
-                    0.00,
-                ],  # Explicit zero leads to no fallback at (0, 2, 2)
-                [0.00, 0.00, 0.03, 1.00],
-            ],
-            [
-                [1.00, 0.00, 0.00, 0.00],
-                [0.08, 1.00, 0.00, 0.00],
-                [0.00, 0.05, 1.00, 0.00],
-                [0.00, 0.00, 0.02, 1.00],
-            ],
-        ]
-    )
-    coords = [("channel", channels), ("round", rounds), ("round_detect", rounds)]
-    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
-    xr.testing.assert_equal(matrix_actual, matrix_expected)
+            [1.00, 0.00, 0.00, 0.00],
+            [0.10, 1.00, 0.00, 0.00],
+            [0.00, 0.00, 1.00, 0.00],  # Explicit zero -> no fallback at (0, 2, 2)
+            [0.00, 0.00, 0.03, 1.00],
+        ],
+        [
+            [1.00, 0.00, 0.00, 0.00],
+            [0.08, 1.00, 0.00, 0.00],
+            [0.00, 0.05, 1.00, 0.00],
+            [0.00, 0.00, 0.02, 1.00],
+        ],
+    ]
+    assert_eq(matrix_actual, matrix_expected)
 
 
 @pytest.mark.smoke
 def test_correction_matrix_delta2():
     """Tests that correction_matrix works for double round carry-over."""
-    df_stats = create_stats()
-    df_stats_chan = create_stats_chan()
-    rounds = [1, 2, 3, 4]
-    channels = [2, 4]
+    df_stats = create_stats(normalize=True)
+    df_stats_chan = create_stats_chan(normalize=True)
     matrix_actual = carry_over.correction_matrix(
-        df_stats, df_stats_chan, rounds=rounds, channels=channels, max_round_delta=2
+        df_stats, df_stats_chan, nrounds=4, nchannels=2, max_round_delta=2
     )
     matrix_expected = np.array(
         [
@@ -130,23 +117,19 @@ def test_correction_matrix_delta2():
             ],
         ]
     )
-    coords = [("channel", channels), ("round", rounds), ("round_detect", rounds)]
-    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
-    xr.testing.assert_equal(matrix_actual, matrix_expected)
+    assert_eq(matrix_actual, matrix_expected)
 
 
 @pytest.mark.smoke
 def test_correction_matrix_min_frac():
     """Tests that correction_matrix works for double round carry-over."""
-    df_stats = create_stats()
-    df_stats_chan = create_stats_chan()
-    rounds = [1, 2, 3, 4]
-    channels = [2, 4]
+    df_stats = create_stats(normalize=True)
+    df_stats_chan = create_stats_chan(normalize=True)
     matrix_actual = carry_over.correction_matrix(
         df_stats,
         df_stats_chan,
-        rounds=rounds,
-        channels=channels,
+        nrounds=4,
+        nchannels=2,
         max_round_delta=2,
         min_frac=0.04,
     )
@@ -166,62 +149,7 @@ def test_correction_matrix_min_frac():
             ],
         ]
     )
-    coords = [("channel", channels), ("round", rounds), ("round_detect", rounds)]
-    matrix_expected = xr.DataArray(matrix_expected, coords=coords)
-    xr.testing.assert_equal(matrix_actual, matrix_expected)
-
-
-@pytest.mark.smoke
-def test_solve():
-    """Basic test that solve handles metadata like names, attribtues, and coordinates correctly."""
-    channels = [2, 5]
-    rounds = [1, 2, 3]
-    labels = [60, 10, 40, 100]
-
-    matrix = [
-        [
-            [1.00, 0.00, 0.00],
-            [0.10, 1.00, 0.00],
-            [0.01, 0.09, 1.00],
-        ],
-        [
-            [1.00, 0.00, 0.00],
-            [0.08, 1.00, 0.00],
-            [0.02, 0.07, 1.00],
-        ],
-    ]
-    matrix = xr.DataArray(
-        matrix,
-        coords=[("channel", channels), ("round", rounds), ("round_detect", rounds)],
-        name="mixing_matrix",
-        attrs={"matrix": "bar"},
-    )
-
-    observed = [
-        [[8.0, 0.0, 0.0, 2.0], [0.8, 3.0, 0.0, 0.2], [0.08, 0.27, 1.0, 0.02]],
-        [[0.0, 2.0, 0.0, 0.0], [1.0, 0.16, 0.0, 1.0], [0.07, 0.04, 3.0, 0.07]],
-    ]
-    observed = xr.DataArray(
-        observed,
-        coords=[("channel", channels), ("round", rounds), ("segment", labels)],
-        name="data",
-        attrs={"test_key": "test_val"},
-    )
-
-    actual = carry_over.solve(observed, matrix)
-
-    expected = [
-        [[8.0, 0.0, 0.0, 2.0], [0.0, 3.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0]],
-        [[0.0, 2.0, 0.0, 0.0], [1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 3.0, 0.0]],
-    ]
-    expected = xr.DataArray(
-        expected,
-        coords=[("channel", channels), ("round", rounds), ("segment", labels)],
-        name="data",
-        attrs={"test_key": "test_val"},
-    )
-
-    xr.testing.assert_identical(actual, expected)
+    assert_eq(matrix_actual, matrix_expected)
 
 
 @pytest.mark.smoke
@@ -239,39 +167,31 @@ def test_apply_correction():
         ["nucleus", 8, 3, 4, 7.0],
     ]
     df_signal = pd.DataFrame(
-        data,
-        columns=["kind", "segment", "round", "channel", "sum"],
-    ).set_index("segment")
+        data, columns=["kind", "segment", "round", "channel", "sum"]
+    )
 
-    matrix, df_corr = quantification.apply_carry_over_correction(
+    # Not testing matrix here, since it is tested in other tests.
+    _, df_corr = quantification.apply_carry_over_correction(
         df_signal, df_stats, df_stats_chan, max_delta=2, min_frac=0
     )
 
-    matrix_expected = xr.DataArray(
-        [
-            [[1.0, 0.0, 0.0], [0.1, 1.0, 0.0], [0.09, 0.0, 1.0]],
-            [[1.0, 0.0, 0.0], [0.08, 1.0, 0.0], [0.07, 0.05, 1.0]],
-        ],
-        coords=[("channel", [2, 4]), ("round", [1, 2, 3]), ("round_detect", [1, 2, 3])],
+    expected = [
+        ["cell", 42, 1, 2, 100.0],
+        ["cell", 42, 2, 2, 0.0],
+        ["cell", 42, 3, 2, 0.0],
+        ["nucleus", 8, 1, 4, 100.0],
+        ["nucleus", 8, 2, 4, 0.0],
+        ["nucleus", 8, 3, 4, 0.0],
+    ]
+    df_expected = pd.DataFrame(
+        expected, columns=["kind", "segment", "round", "channel", "sum_corrected"]
     )
-    xr.testing.assert_allclose(matrix, matrix_expected)
-
-    index = pd.MultiIndex.from_arrays(
-        [
-            ["cell", "cell", "cell", "nucleus", "nucleus", "nucleus"],
-            [42, 42, 42, 8, 8, 8],
-            [1, 2, 3, 1, 2, 3],
-            [2, 2, 2, 4, 4, 4],
-        ],
-        names=["kind", "segment", "round", "channel"],
-    )
-    df_corr_expected = pd.Series(
-        [100.0, 0.0, 0.0, 100.0, 0.0, 0.0], name="sum", index=index
-    )
-    pd.testing.assert_series_equal(df_corr, df_corr_expected)
+    df_expected = df_expected.set_index(["kind", "channel", "round", "segment"])
+    df_expected = df_expected["sum_corrected"]
+    pd.testing.assert_series_equal(df_corr, df_expected)
 
 
-def create_stats():
+def create_stats(normalize=False):
     stats_data = [
         [1, 2, 2, 2, 10, 0.10, 0.01],
         [1, 2, 3, 2, 10, 0.09, 0.01],
@@ -281,7 +201,7 @@ def create_stats():
         [2, 4, 3, 4, 10, 0.05, 0.01],
         [2, 2, 3, 2, 10, 0.00, 0.01],  # Explicit zero should not fall back
     ]
-    df_stats = pd.DataFrame(
+    df = pd.DataFrame(
         stats_data,
         columns=[
             "round_detected",
@@ -293,19 +213,22 @@ def create_stats():
             "mad",
         ],
     )
-    return df_stats.set_index(
-        ["round_detected", "channel_detected", "round", "channel"]
-    )
+    if normalize:
+        carry_over.normalize(df, ["round", "round_detected"], [1, 2, 3, 4])
+        carry_over.normalize(df, ["channel", "channel_detected"], [2, 4])
+    return df
 
 
-def create_stats_chan():
+def create_stats_chan(normalize=False):
     stats_chan_data = [
         [2, 2, 1, 10, 0.03, 0.01],
         [4, 4, 1, 10, 0.02, 0.01],
         [4, 4, 2, 10, 0.01, 0.01],
     ]
-    df_stats_chan = pd.DataFrame(
+    df = pd.DataFrame(
         stats_chan_data,
         columns=["channel_detected", "channel", "round_delta", "num", "median", "mad"],
     )
-    return df_stats_chan.set_index(["channel_detected", "channel", "round_delta"])
+    if normalize:
+        carry_over.normalize(df, ["channel", "channel_detected"], [2, 4])
+    return df

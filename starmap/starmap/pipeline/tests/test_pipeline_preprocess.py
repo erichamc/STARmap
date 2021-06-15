@@ -10,7 +10,7 @@ def test_qa(schema_models, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = testdata_big / "models_test" / acq_name / (prefix + ".done")
+    done_file = testdata_big / "preprocess" / acq_name / (prefix + ".done")
 
     # Insert metadata.
     models.AcquisitionDoneFile().insert1(
@@ -43,7 +43,7 @@ def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = testdata_big / "models_test" / acq_name / (prefix + ".done")
+    done_file = testdata_big / "preprocess" / acq_name / (prefix + ".done")
 
     models.PreprocessParams().insert1(
         dict(preprocess_params_name="passthrough", color_correction_version=0)
@@ -109,7 +109,7 @@ def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
 
     stitch_path = (models.StitchRound & params).fetch1("stitch_round_path")
     stitch_arr = storage.read_array(stitch_path)
-    assert stitch_arr.shape == (1, 2, 55, 3992, 3985)
+    assert stitch_arr.shape == (2, 55, 3992, 3985)
     assert len(models.StitchConvertRound & params) == 1
     assert len(models.StitchVizRound & params) == 1
     assert len(models.StitchVizDone & params) == 1
@@ -122,7 +122,7 @@ def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
 
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = str(testdata_big / "models_test" / acq_name / (prefix + ".done"))
+    done_file = str(testdata_big / "preprocess" / acq_name / (prefix + ".done"))
 
     psf_dir = str(testdata / "psf_2channel")
 
@@ -186,7 +186,7 @@ def test_pipeline_passthrough(schema_models, testdata, testdata_big):
 
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = str(testdata_big / "models_test" / acq_name / (prefix + ".done"))
+    done_file = str(testdata_big / "preprocess" / acq_name / (prefix + ".done"))
 
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(dict(preprocess_params_name="noop"))

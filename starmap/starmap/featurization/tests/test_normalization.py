@@ -1,7 +1,7 @@
 """Tests for normalization.py module."""
 import numpy as np
 import pytest
-import xarray as xr
+from dask.array.utils import assert_eq
 
 from starmap import featurization
 
@@ -50,42 +50,22 @@ from starmap import featurization
 
 
 @pytest.mark.smoke
-def test_normalize_arr():
-    data = [
+def test_normalize():
+    # 3-channels of data
+    arr = [
         np.arange(24).reshape((6, 2, 2)),
         np.arange(10, 34).reshape((6, 2, 2)),
         np.arange(68, 20, -2).reshape((6, 2, 2)),
     ]
-    data = np.stack(data)[None]
+    arr = np.stack(arr)
 
-    coords = {
-        "round": [2],
-        "channel": [3, 4, 1],
-        "z": range(6),
-        "y": [0, 1],
-        "x": [0, 1],
-    }
-    arr = xr.DataArray(
-        data,
-        dims=["round", "channel", "z", "y", "x"],
-        coords=coords,
-        name="test_image",
-        attrs={"foo": "bar"},
-    )
-    arr_norm = featurization.normalize_arr(arr, 4)  # channel 4 is the channel index 1
+    arr_norm = featurization.normalize(arr, 1)
 
-    data_expected = [
+    arr_expected = [
         np.arange(10, 34).reshape((6, 2, 2)),
         np.arange(10, 34).reshape((6, 2, 2)),
         np.arange(33, 9, -1).reshape((6, 2, 2)),
     ]
-    data_expected = np.stack(data_expected)[None]
-    arr_expected = xr.DataArray(
-        data_expected,
-        dims=["round", "channel", "z", "y", "x"],
-        coords=coords,
-        name="test_image",
-        attrs={"foo": "bar"},
-    )
+    arr_expected = np.stack(arr_expected)
 
-    xr.testing.assert_identical(arr_norm, arr_expected)
+    assert_eq(arr_norm, arr_expected)

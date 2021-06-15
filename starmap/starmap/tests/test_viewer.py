@@ -2,7 +2,6 @@ import dask
 import dask.array as da
 import numpy as np
 import pytest
-import xarray as xr
 
 from starmap import storage, viewer
 
@@ -11,19 +10,10 @@ from starmap import storage, viewer
 def test_viewer_state_image(tmpdir):
     """Verify a neuroglancer viewer state can be created from an image layer."""
     tmpdir = str(tmpdir)
-    arr = da.ones((1, 2, 128, 128, 128), dtype=np.uint16, chunks=64)
-    arr = xr.DataArray(
-        arr,
-        dims=["round", "channel", "z", "y", "x"],
-        coords={
-            "fluorophore": (("round", "channel"), [["a", "b"]]),
-            "encoding": (("round", "channel"), [["c", "d"]]),
-        },
-        attrs={"resolution": [100, 100, 100]},
-    )
-    tasks = storage.write_cloud_volume(arr, tmpdir, "image")
+    arr = da.ones((2, 128, 128, 128), dtype=np.uint16, chunks=64)
+    tasks = storage.write_cloud_volume(arr, (1, 1, 1), tmpdir, "image")
     dask.compute(tasks)
-    state = viewer.viewer_state([("tmp", tmpdir)])
+    state = viewer.viewer_state([("tmp", tmpdir, ["chanA", "chanB"])])
 
     assert len(state.layers) == 1
     assert hasattr(state.layers[0], "source")
@@ -40,19 +30,10 @@ def test_viewer_state_image(tmpdir):
 def test_viewer_state_segmentation(tmpdir):
     """Verify a neuroglancer viewer state can be created from an segmentation layer."""
     tmpdir = str(tmpdir)
-    arr = da.ones((1, 1, 128, 128, 128), dtype=np.int32, chunks=64)
-    arr = xr.DataArray(
-        arr,
-        dims=["round", "channel", "z", "y", "x"],
-        coords={
-            "fluorophore": (("round", "channel"), [["a"]]),
-            "encoding": (("round", "channel"), [["c"]]),
-        },
-        attrs={"resolution": [100, 100, 100]},
-    )
-    tasks = storage.write_cloud_volume(arr, tmpdir, "segmentation")
+    arr = da.ones((1, 128, 128, 128), dtype=np.int32, chunks=64)
+    tasks = storage.write_cloud_volume(arr, (1, 1, 1), tmpdir, "segmentation")
     dask.compute(tasks)
-    state = viewer.viewer_state([("tmp", tmpdir)])
+    state = viewer.viewer_state([("tmp", tmpdir, "chanA")])
 
     assert len(state.layers) == 1
     assert hasattr(state.layers[0], "source")

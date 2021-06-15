@@ -9,7 +9,7 @@ import dask.array as da
 import numpy as np
 import tensorstore as ts
 
-from starmap import command, io, io_lib
+from starmap import command, io
 
 logger = logging.getLogger(__name__)
 
@@ -19,10 +19,14 @@ class VisualizationError(Exception):
 
 
 def write_cloud_volume(
-    arr, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
+    arr, resolution, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
 ):
-    assert len(arr["round"]) == 1, "Only single-round data arrays can be cloud volumes"
-    arr = arr.squeeze("round")
+    # The cloudvolumes are all assumed to be 4-d.  Segmentation volumes are 3-d and
+    # need to be expanded to a singleton channel dimension.
+    if arr.ndim == 3:
+        arr = arr[None]  # Add in channel dimension
+    elif arr.ndim != 4:
+        raise VisualizationError("Cannot store arrays with dims: %s" % arr.ndim)
 
     if layer_type == "segmentation":  # No bool or signed int segmentation layers
         dtype_conversion = {
@@ -37,12 +41,9 @@ def write_cloud_volume(
             logger.warning("Changing viz volume from %s to %s", arr.dtype, new_dtype)
             arr = arr.astype(new_dtype)
 
-    task_write = _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape_zyx)
-    metadata = {
-        "encoding": arr["encoding"].values.tolist(),
-        "fluorophore": arr["fluorophore"].values.tolist(),
-    }
-    io_lib.write_json(io.join(path, "metadata"), metadata)
+    task_write = _write_cloud_volume(
+        arr, resolution, path, layer_type, overwrite, chunk_shape_zyx
+    )
 
     task_stats = None
     if layer_type == "image":
@@ -72,18 +73,15 @@ def write_hist(arr, path_hist):
     return hist.rechunk(-1).to_zarr(path_hist, compute=False)
 
 
-def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape_zyx):
-    assert arr.dims == ("channel", "z", "y", "x")
-
+def _write_cloud_volume(arr, resolution, path, layer_type, overwrite, chunk_shape_zyx):
     if not da.core._check_regular_chunks(arr.chunks):
         raise ValueError(
             "Attempt to save array with irregular "
             "chunking, please call `arr.rechunk(...)` first."
         )
 
-    resolution = np.flip(arr.attrs["resolution"])
     chunk_shape = np.flip(chunk_shape_zyx)
-    arr = arr.data.T
+    arr = arr.T
 
     dataset = ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape)
     return arr.store(dataset, lock=False, compute=False)
@@ -92,6 +90,7 @@ def _write_cloud_volume(arr, path, layer_type, overwrite, chunk_shape_zyx):
 def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
     vol_shape = arr.shape[:3]
     shard_shape = arr.chunksize[:3]
+    num_channels = arr.shape[3]
 
     # For bit calculations, see discussion at:
     # https://github.com/google/tensorstore/issues/13
@@ -112,7 +111,7 @@ def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
             "multiscale_metadata": {
                 "type": layer_type,
                 "data_type": arr.dtype.name,
-                "num_channels": arr.shape[3],
+                "num_channels": num_channels,
             },
             "scale_metadata": {
                 "size": vol_shape,

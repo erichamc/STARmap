@@ -40,7 +40,7 @@ class PreprocessForm(FlaskForm):
     )
 
     preprocess_psf_dirname = StringField(
-        "Directory of PSF in xarray-zarr format",
+        "Directory of PSF in zarr format",
         validators=[DataRequired(), Length(max=PATH_MAX_LEN)],
     )
     preprocess_deconv_iters = IntegerField(
@@ -259,17 +259,6 @@ class AnalyzeCarryOverForm(FlaskForm):
 
     analyze_carry_over_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
-    )
-    analyze_carry_over_round_start = IntegerField(
-        "First round to use for carry over analysis",
-        validators=[Optional(), NumberRange(0)],
-    )
-    analyze_carry_over_round_stop = IntegerField(
-        "Last round to use for carry over analysis (+1)",
-        validators=[Optional(), NumberRange(0)],
-    )
-    analyze_carry_over_channels = IntTupleField(
-        "Channels to use for carry over analysis", description="Comma-separate list"
     )
     analyze_carry_over_min_quantile = IntegerField(
         "Min quantile for analysis",

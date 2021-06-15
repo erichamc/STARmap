@@ -91,24 +91,24 @@ FROM base AS starmap
 ENV GROUP_INSTALL=${NB_GID:-root}
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
+RUN pip install --find-links ${HOMEDIR}/wheels \
+    crcmod==1.7 \
+    mpi4py==3.0.3 \
+    && rm -rf ${HOMEDIR}/wheels
+
+# Install igneous in order to use its command-line interface.
+RUN pip install igneous-pipeline
+
+# Add distributed update with skip_decide_worker feature.
+RUN pip install --upgrade \
+    git+https://github.com/dask/dask.git@ca94cb9fce5fd487330d0eac97063f2970ee1781#egg=dask \
+    git+https://github.com/deisseroth-lab/distributed.git@3bbb2c12eee8ae1388235a33d7008a432e4d12d5#egg=distributed
+
 USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
 ENV PIP_NO_CACHE_DIR=1
 
-# Install igneous in order to use its command-line interface.
-RUN pip install -e \
-    git+https://github.com/deisseroth-lab/igneous.git@674f7819eeb416d6d26008882424e68d28559e12#egg=igneous
-
-RUN pip install --find-links ${HOMEDIR}/wheels \
-    crcmod==1.7 \
-    mpi4py==3.0.3 \
-    psutil==5.4.3 \
-    && pip install --find-links ${HOMEDIR}/wheels --requirement /starmap/requirements.txt \
-    && rm -rf ${HOMEDIR}/wheels
-
-# Add distributed update with skip_decide_worker feature.
-#RUN pip install --upgrade \
-#    git+https://github.com/deisseroth-lab/distributed.git@50f05c470137e8c9b4a9c84f36c536a087417d20#egg=distributed
+RUN pip install --requirement /starmap/requirements.txt
 
 COPY . /starmap/
 RUN pip install --no-deps /starmap

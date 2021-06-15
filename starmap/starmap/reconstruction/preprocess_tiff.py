@@ -47,7 +47,7 @@ def preprocess_tiff_stack(
                 if channel in channels:
                     psf = None
                     if psf_full is not None:
-                        psf = psf_full.sel(channel=channel)
+                        psf = psf_full[channel]
                     task = dask.delayed(preprocess_tiff)(
                         in_file,
                         out_file,

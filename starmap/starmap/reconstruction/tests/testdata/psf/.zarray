@@ -1,6 +1,8 @@
 {
     "chunks": [
-        32
+        8,
+        24,
+        24
     ],
     "compressor": {
         "blocksize": 0,
@@ -9,12 +11,14 @@
         "id": "blosc",
         "shuffle": 1
     },
-    "dtype": "<i8",
-    "fill_value": null,
+    "dtype": "<f4",
+    "fill_value": 0.0,
     "filters": null,
     "order": "C",
     "shape": [
-        16
+        16,
+        48,
+        48
     ],
     "zarr_format": 2
 }

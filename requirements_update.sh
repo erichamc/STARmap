@@ -29,7 +29,8 @@ rm -f Pipfile.lock requirements.txt licenses.csv
 pipenv --rm
 pipenv lock
 pipenv install --dev
+pipenv graph --reverse > dep_graph.txt
 
 pipenv lock -r | grep -v "-e \." > requirements.txt
 pipenv run pip-licenses --from=mixed --format=csv --order=license --with-authors \
-     --with-url > licenses.csv
+     --with-url | grep -v starmap > licenses.csv

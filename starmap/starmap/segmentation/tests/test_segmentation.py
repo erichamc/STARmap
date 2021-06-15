@@ -1,240 +1,107 @@
 """Tests for segmentation.py module."""
-import pathlib
-
 import dask
 import dask.array as da
 import numpy as np
 import pytest
 import tifffile
-import xarray as xr
 from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-TESTDATA = pathlib.Path(__file__).parent / "testdata"
+UPDATE_TESTDATA = True
 
 
-# @pytest.fixture(autouse=True)
-# def mxnet_autotune_off(monkeypatch):
-#     # Turn off auto-tune to remove extra randomness.
-#     monkeypatch.setenv('MXNET_CUDNN_AUTOTUNE_DEFAULT', '0')
-
-UPDATE_TESTDATA = False
-
-
-def maybe_update(fname, data):
-    if UPDATE_TESTDATA:
-        tifffile.imwrite(TESTDATA / fname, data, compress=9)
-
-
-def read(fname):
-    data = tifffile.imread(TESTDATA / fname)
-    return da.from_array(data.squeeze())
+@pytest.fixture(autouse=True)
+def mxnet_autotune_off(monkeypatch):
+    # Turn off auto-tune to remove extra randomness.
+    monkeypatch.setenv("MXNET_CUDNN_AUTOTUNE_DEFAULT", "0")
 
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="35 seconds")
-def test_segment_nucleus():
+@pytest.mark.parametrize(
+    "image,filter_sigma,chunked,expected",
+    [
+        ("80x224x224_input", None, False, "80x224x224_expected"),
+        ("80x224x224_input", (1, 3, 3), False, "80x224x224_expected_smooth"),
+        ("80x224x448_input", None, False, "80x224x448_expected"),
+    ],
+)
+def test_segment_nucleus(testdata, image, filter_sigma, chunked, expected):
     """Tests segmentation on dask array."""
-    image = read("segment_80x224x224_input.tiff")
-    expected = read("segment_80x224x224_expected.tiff")
+    data_image = read(testdata, image)
 
-    actual = segmentation.segment(
-        image,
-        [0, 0],
+    if chunked:
+        data_image = data_image.rechunk({2: 224})
+
+    data_actual = segmentation.segment_nucleus(
+        data_image,
         "cyto",
-        diameter=30,
-        depth=(10, 30, 30),
+        diameter=(10, 30, 30),
+        filter_sigma=filter_sigma,
         fast_mode=True,
     )
-    actual = actual.compute()
-    maybe_update("segment_80x224x224_expected.tiff", actual)
-    assert_eq(actual, expected)
+
+    if chunked:
+        with dask.config.set(scheduler="synchronous"):
+            data_actual = data_actual.compute()
+    else:
+        data_actual = data_actual.compute()
+
+    if UPDATE_TESTDATA:
+        write(testdata, expected, data_actual)
+
+    data_expected = read(testdata, expected)
+    assert_eq(data_actual, data_expected)
 
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="35 seconds")
-def test_segment_nucleus_arr():
-    """Tests segmentation on xarray DataArray, using the same underlying parameters as previous test."""
-    image = read("segment_80x224x224_input.tiff")
-    image_arr = wrap_xr(image)
-
-    expected = read("segment_80x224x224_expected.tiff")
-    expected_arr = wrap_xr(expected)
-
-    actual_arr = segmentation.segment_nucleus_arr(
-        image_arr,
-        "cyto",
-        diameter_um=3,
-        fast_mode=True,
-    )
-    actual_arr = actual_arr.compute()
-    xr.testing.assert_identical(actual_arr, expected_arr)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="35 seconds")
-def test_segment_cell():
+@pytest.mark.parametrize(
+    "filter_sigma,expected", [(None, "expected"), ((1, 3, 3), "filter_expected")]
+)
+def test_segment_cell(testdata, filter_sigma, expected):
     """Tests cell segmentation on dask array."""
-    image_nucleus = read("segment_cell_80x224x224_input_dapi.tiff")
-    image_cell = read("segment_cell_80x224x224_input_rna.tiff")
-    image = da.stack([image_cell, image_nucleus], axis=-1)
+    data_cell = read(testdata, "cell_80x224x224_input_rna")
+    data_nucleus = read(testdata, "cell_80x224x224_input_dapi")
 
-    expected = read("segment_cell_80x224x224_expected.tiff")
-
-    actual = segmentation.segment(
-        image,
-        [1, 2],
-        "cyto",
-        diameter=30,
-        depth=(10, 30, 30),
-        fast_mode=True,
-    )
-    actual = actual.compute()
-    maybe_update("segment_cell_80x224x224_expected.tiff", actual)
-    assert_eq(actual, expected)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="35 seconds")
-def test_segment_cell_filter():
-    """Tests cell segmentation on dask array."""
-    image_nucleus = read("segment_cell_80x224x224_input_dapi.tiff")
-    image_cell = read("segment_cell_80x224x224_input_rna.tiff")
-    image = da.stack([image_cell, image_nucleus], axis=-1)
-
-    expected = read("segment_cell_80x224x224_filter_expected.tiff")
-
-    actual = segmentation.segment(
-        image,
-        [1, 2],
-        "cyto",
-        diameter=30,
-        depth=(10, 30, 30),
-        filter_sigma=(1, 3, 3),
-        fast_mode=True,
-    )
-    actual = actual.compute()
-    maybe_update("segment_cell_80x224x224_filter_expected.tiff", actual)
-    assert_eq(actual, expected)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="35 seconds")
-def test_segment_cell_arr():
-    """Tests cell segmentation on xarray DataArray, using the same underlying parameters as previous test."""
-    image_nucleus = read("segment_cell_80x224x224_input_dapi.tiff")
-    image_nucleus_arr = wrap_xr(image_nucleus)
-
-    image_cell = read("segment_cell_80x224x224_input_rna.tiff")
-    image_cell_arr = wrap_xr(image_cell)
-
-    expected = read("segment_cell_80x224x224_expected.tiff")
-    expected_arr = wrap_xr(expected)
-
-    actual_arr = segmentation.segment_cell_arr(
-        image_cell_arr,
-        image_nucleus_arr,
-        diameter_um=3,
-        fast_mode=True,
-    )
-    actual_arr = actual_arr.compute()
-    xr.testing.assert_identical(actual_arr, expected_arr)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="30 seconds")
-def test_segment_smooth():
-    """Tests smoothing prior to segmentation."""
-    image = read("segment_80x224x224_input.tiff")
-    expected = read("segment_80x224x224_expected_smooth.tiff")
-
-    actual = segmentation.segment(
-        image,
-        [0, 0],
-        "cyto",
-        diameter=30,
-        depth=(10, 30, 30),
-        filter_sigma=(1, 3, 3),
-        fast_mode=True,
-    )
-    actual = actual.compute()
-    maybe_update("segment_80x224x224_expected_smooth.tiff", actual)
-    assert_eq(actual, expected)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="35 seconds")
-def test_segment_nucleus_arr_smooth():
-    """Tests smoothing prior to segmentation with xarray input, using the same parameters as previous test."""
-    image = read("segment_80x224x224_input.tiff")
-    image_arr = wrap_xr(image)
-
-    expected = read("segment_80x224x224_expected_smooth.tiff")
-    expected_arr = wrap_xr(expected)
-
-    actual_arr = segmentation.segment_nucleus_arr(
-        image_arr,
-        "cyto",
-        diameter_um=3,
-        filter_sigma_nm=300,
-        fast_mode=True,
-    )
-    xr.testing.assert_identical(actual_arr, expected_arr)
-
-
-@pytest.mark.gpu
-@pytest.mark.slow(reason="180 seconds")
-def test_segment_cellpose_2blocks():
-    """Tests multiple chunks."""
-    image = read("segment_80x224x448_input.tiff")
-    expected = read("segment_80x224x448_expected.tiff")
-
-    image = image.rechunk({2: 224})
-
-    actual = segmentation.segment(
-        image,
-        [0, 0],
-        "cyto",
-        diameter=30,
-        depth=(10, 30, 30),
+    data_actual = segmentation.segment_cell(
+        data_cell,
+        data_nucleus,
+        diameter=(10, 30, 30),
+        filter_sigma=filter_sigma,
         fast_mode=True,
     )
 
-    # Do computations in series to run on single GPU.
-    with dask.config.set(scheduler="synchronous"):
-        actual = actual.compute()
+    if UPDATE_TESTDATA:
+        write(testdata, f"cell_80x224x224_{expected}", data_actual)
 
-    maybe_update("segment_80x224x448_expected.tiff", actual)
-    assert_eq(actual, expected)
+    data_expected = read(testdata, f"cell_80x224x224_{expected}")
+    assert_eq(data_actual, data_expected)
 
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="25 seconds")
-def test_segment_big():
-    """Tests segmentation on dask array."""
+def test_segment_bug():
+    """Tests segmentation for a bug that was found for certain parameters."""
     shape = (8, 32, 32)
     chunks = (5, 16, 16)
-    depth = (3, 5, 5)
 
     image = da.zeros(shape, dtype=np.uint16, chunks=chunks)
-    actual = segmentation.segment(
-        image,
-        [0, 0],
-        "cyto",
-        diameter=30,
-        depth=depth,
-        fast_mode=True,
+    actual = segmentation.segment_nucleus(
+        image, "cyto", diameter=(3, 5, 5), fast_mode=True
     )
     assert actual.shape == shape
     actual = actual.compute()
     assert actual.shape == shape
 
 
-def wrap_xr(data):
-    return xr.DataArray(
-        data[None, None],
-        dims=["round", "channel", "z", "y", "x"],
-        attrs={"resolution": [300, 100, 100]},
-        name="image",
+def read(testdata, fname):
+    data = tifffile.imread(testdata / f"segment_{fname}.tiff")
+    return da.from_array(data)
+
+
+def write(testdata, fname, data):
+    tifffile.imwrite(
+        testdata / f"segment_{fname}.tiff", data, compression=("DEFLATE", 9)
     )

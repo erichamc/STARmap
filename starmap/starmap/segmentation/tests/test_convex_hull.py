@@ -3,7 +3,7 @@ import dask.array as da
 import numpy as np
 import pandas as pd
 import pytest
-import xarray as xr
+from dask.dataframe.utils import assert_eq
 from skimage import draw
 
 from starmap import segmentation
@@ -19,14 +19,14 @@ def test_find_hulls_2d(do_dask):
 
     if do_dask:
         segments = da.from_array(segments, chunks=5)
-        df_actual = segmentation.find_hulls(segments, (4, 4)).compute()
+        df_actual = segmentation.find_hulls(segments, (4, 4))
     else:
         df_actual = convex_hull.find_hulls_chunk(segments)
 
     hull = np.array([[6, 7], [2, 7], [1, 6], [1, 2], [2, 1], [6, 1], [7, 2], [7, 6]])
     df_expected = pd.DataFrame({"hull": [hull]}, index=pd.Index([1], name="hull_id"))
 
-    pd.testing.assert_frame_equal(df_actual, df_expected)
+    assert_eq(df_actual, df_expected)
 
 
 @pytest.mark.smoke
@@ -58,8 +58,7 @@ def test_find_hulls_2d_multi(do_dask):
     df_expected = pd.DataFrame(
         {"hull": [hull_2, hull_3, hull_4]}, index=pd.Index([2, 3, 4], name="hull_id")
     )
-
-    pd.testing.assert_frame_equal(df_actual, df_expected, check_like=True)
+    assert_eq(df_actual, df_expected, check_like=True)
 
 
 @pytest.mark.smoke
@@ -92,25 +91,16 @@ def test_find_hulls_chunk_3d(do_dask):
         ]
     )
     df_expected = pd.DataFrame({"hull": [hull]}, index=pd.Index([2], name="hull_id"))
-
-    pd.testing.assert_frame_equal(df_actual, df_expected)
+    assert_eq(df_actual, df_expected)
 
 
 @pytest.mark.smoke
-def test_find_hulls_chunk_arr():
-    segments = np.zeros((1, 1, 16, 16, 16), dtype=np.int64)
+def test_find_hulls_chunk():
+    segments = np.zeros((16, 16, 16), dtype=np.int64)
     ellipsoid = draw.ellipsoid(2, 1, 3)
-    segments[0, 0, 2:9, 3:8, 1:10] = ellipsoid * 2
-
-    segments_arr = xr.DataArray(
-        segments,
-        dims=["round", "channel", "z", "y", "x"],
-        attrs={"resolution": [1000, 1000, 1000]},
-    )
-    segments_arr = segments_arr.chunk(8)
-    df_actual = segmentation.find_hulls_arr(
-        segments_arr, diameter_um=2, footprint_nm=1000, iterations=1
-    ).compute()
+    segments[2:9, 3:8, 1:10] = ellipsoid * 2
+    segments = da.asarray(segments, chunks=8)
+    df_actual = segmentation.find_hulls(segments, depth=(4, 4, 4))
 
     hull = np.array(
         [
@@ -129,5 +119,4 @@ def test_find_hulls_chunk_arr():
         ]
     )
     df_expected = pd.DataFrame({"hull": [hull]}, index=pd.Index([2], name="hull_id"))
-
-    pd.testing.assert_frame_equal(df_actual, df_expected)
+    assert_eq(df_actual, df_expected)

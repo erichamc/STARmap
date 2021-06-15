@@ -34,20 +34,8 @@ def viewer_state(data_paths):
         [ng.row_layout(children=[]) for _ in range(num_rows)]
     )
 
-    for idx, (name, path) in enumerate(data_paths):
+    for idx, (name, path, channel_names) in enumerate(data_paths):
         path_hist = io.join(path, "hist.zarr")
-
-        def chname(encoding, fluorophore):
-            if encoding is None:
-                return fluorophore
-            if encoding == "combinatorial":
-                return f"{fluorophore}_combinatorial"
-            return encoding
-
-        metadata = io_lib.read_json(f"{path}/metadata")
-        channel_names = [
-            chname(e, f) for e, f in zip(metadata["encoding"], metadata["fluorophore"])
-        ]
 
         info = io_lib.read_json(f"{path}/info")
         layer_type = info["type"]

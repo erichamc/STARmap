@@ -34,14 +34,6 @@
   ],
   "settings": {
     "files.trimTrailingWhitespace": true,
-    "files.watcherExclude": {
-      "**/.tox/**": true
-    },
-    "files.exclude": {
-      "**/.DS_Store": false,
-      "**/.tox": true,
-      "**/CVS": false
-    },
     "files.insertFinalNewline": true,
     "python.formatting.provider": "black",
     "python.testing.pytestArgs": ["--basetemp", "/media/ssd/test/tmp"],
@@ -49,9 +41,6 @@
     "pythonIndent.trimLinesWithOnlyWhitespace": true,
     "prettier.printWidth": 120,
     "prettier.proseWrap": "always",
-    "search.exclude": {
-      "**/build": true
-    },
     "python.linting.flake8Enabled": true,
     "editor.formatOnSave": true,
     "python.linting.pylintEnabled": false

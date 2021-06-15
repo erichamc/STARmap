@@ -12,7 +12,7 @@ import dask.array as da
 import numpy as np
 
 from starmap import command, io, io_lib, storage
-from starmap.storage import raw_data, terastitcher_xml
+from starmap.storage import terastitcher_xml
 
 logger = logging.getLogger(__name__)
 
@@ -27,10 +27,7 @@ class TerastitchError(Exception):
 
 def terastitch_round(
     tiff_directory,
-    resolution,
     dtype,
-    rnd,
-    coords,
     processed_path,
     chunks,
     solutions_path,
@@ -51,14 +48,8 @@ def terastitch_round(
     ----------
     tiff_directory : str
         Directory containing TIFF stacks (by channel) for a round of data from the microscope.
-    resolution : tuple of int
-        Resolution of data (nanometers)
     dtype : np.array dtype
         Expected dtype of data
-    rnd : int
-        Round number to associate with this prefix
-    coords : map from str to list of str.
-        A map of lists of encodings for each channel (e.g. names of nucleotides, dyes, stains)
     processed_path: str
         Directory to store processed image.
     chunks : tuple of size 3
@@ -105,10 +96,7 @@ def terastitch_round(
 
     stitcher = clz(
         tiff_directory,
-        resolution,
         dtype,
-        rnd,
-        coords,
         processed_path,
         solutions_path,
         chunks,
@@ -131,10 +119,7 @@ class Stitcher:
     def __init__(
         self,
         tiff_directory,
-        resolution,
         dtype,
-        rnd,
-        coords,
         processed_path,
         solutions_path,
         chunks,
@@ -148,10 +133,7 @@ class Stitcher:
         use_gpu,
     ):
         self.tiff_directory = tiff_directory
-        self.resolution = resolution
         self.dtype = dtype
-        self.rnd = rnd
-        self.coords = coords
         self.processed_path = processed_path
         self.solutions_path = solutions_path
         self.chunks = chunks
@@ -236,18 +218,8 @@ class Stitcher:
         for xml_file in xml_files:
             io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
 
-        # Convert TIFF stacks to xarray in final destination.
+        # Store terastitcher's output TIFF stacks dask zarr storage.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
-        arr = arr[np.newaxis]  # Add round dimension
-        arr = raw_data.create_xarray(arr, self.rnd, self.coords, self.resolution)
-        arr.attrs["processing"] = [
-            {
-                "name": "stitch",
-                "algorithm": "terastitch",
-                "stitch_channel": self.stitch_channel,
-                "threshold": self.threshold,
-            }
-        ]
         task = storage.write_array(arr, self.processed_path, self.overwrite)
 
         logger.debug("Writing out stitched tiff stacks to zarr array")
@@ -430,7 +402,7 @@ class RemoteStitcher(Stitcher):
 
 
 def tiff_round(dirname, chunks, dtype):
-    """Create xarray.DataArray backed by terastitcher tiff files.
+    """Create dask array backed by terastitcher tiff files.
 
     The walking of the directory tree was empirically deduced by examination of data.
 
@@ -445,8 +417,7 @@ def tiff_round(dirname, chunks, dtype):
 
     Returns
     -------
-    data : xarray.DataArray
-        Tiff data as DataArray with dims=('channel', 'z', 'y', 'x') and balanced chunking
+    data : da.Array
     """
     res_dir, shape_zyx = parse_res_dir(dirname)
     res_dir = io.join(dirname, res_dir)

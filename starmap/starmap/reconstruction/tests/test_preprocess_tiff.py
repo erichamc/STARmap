@@ -10,12 +10,10 @@ from starmap.reconstruction import preprocess_tiff
 
 @pytest.mark.smoke
 @pytest.mark.gpu
-def test_preprocess_file(tmp_path):
+def test_preprocess_tiff(tmp_path):
     testdata = pathlib.Path(__file__).parent / "testdata"
 
-    psf_file = testdata / "psf"
-    psf = storage.read_array(str(psf_file))
-    psf = psf[0].data.compute()
+    psf = storage.read_array(str(testdata / "psf")).compute()
 
     in_file = testdata / "input.tif"
     out_file = tmp_path / "output.tif"

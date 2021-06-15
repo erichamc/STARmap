@@ -11,24 +11,23 @@ from scipy.ndimage import measurements
 from skimage import segmentation
 
 KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
-DEFAULT_SKIP_ENCODINGS = frozenset({"combinatorial", "DAPI", "RNA", "null", "", None})
 
 
-def quantify_segments(
-    image, mask_nucleus, mask_cell, skip_encodings=DEFAULT_SKIP_ENCODINGS
-):
+def quantify_segments(image, mask_nucleus, mask_cell, skip=None):
     """Analyze total signal with masks, optionally masking pixels below certain levels.
 
     Analysis is performed on cells, nuclei, and cells with nuclei removed.
 
     Parameters
     ----------
-    image: xr.DataArray
+    image: array with dims: round, channel, spatial dims
         Raw signal data
-    mask_nucleus: xr.DataArray
+    mask_nucleus: array with spatial dims
         Nucleus segment labels.
-    mask_cell: xr.DataArray
+    mask_cell: array with spatial dims
         Cell segment labels.
+    skip: list or set of tuples
+        Tuples represent (rnd, channel) combinations that should be skipped
 
     Returns
     -------
@@ -39,20 +38,12 @@ def quantify_segments(
         index: segment
         columns: kind, count, weight, com_0, com_1, ...
     """
-    assert image.dims[:2] == ("round", "channel")
-    assert image.dims[2:] == mask_nucleus.dims
-    assert image.dims[2:] == mask_cell.dims
+    assert image.shape[2:] == mask_nucleus.shape
+    assert image.shape[2:] == mask_cell.shape
 
-    rounds = image["round"].values
-    channels = image["channel"].values
-
-    skip_array = None
-    if skip_encodings is not None:
-        skip_array = image["encoding"].isin(list(skip_encodings)).values
-
-    image = da.asanyarray(image)
-    mask_nucleus = da.asanyarray(mask_nucleus)
-    mask_cell = da.asanyarray(mask_cell)
+    image = da.asarray(image)
+    mask_nucleus = da.asarray(mask_nucleus)
+    mask_cell = da.asarray(mask_cell)
 
     if not da.core._check_regular_chunks(image.chunks):
         raise ValueError(
@@ -91,12 +82,8 @@ def quantify_segments(
     ddf_signal = []
     for img_chunk, nuc_chunk, cell_chunk, img_idx in signal_block_iter:
         rnd = img_idx[0]
-        # channel_mask is a bool array of size image.shape[1] (nchannels)
-        channel_mask = None if skip_array is None else skip_array[rnd]
-        if channel_mask is not None and channel_mask.all():
-            continue  # skip all channels in this round
         ddf_signal_chunk = dask.delayed(analyze_signal_chunk)(
-            img_chunk, nuc_chunk, cell_chunk, rounds[rnd], channels, channel_mask
+            img_chunk, nuc_chunk, cell_chunk, rnd, skip
         )
         ddf_signal.append(ddf_signal_chunk)
 
@@ -108,7 +95,10 @@ def quantify_segments(
     groupby = ["segment", "kind", "round", "channel"]
     ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
 
-    return ddf_com, ddf_signal
+    ddf_com = ddf_com.reset_index()
+    ddf_signal = ddf_signal.reset_index()
+
+    return ddf_com, ddf_signal.astype({"round": np.int8, "channel": np.int8})
 
 
 def make_meta_com(ndim):
@@ -173,15 +163,13 @@ def analyze_com_mask(mask, offsets):
     return pd.DataFrame(data, index=pd.Int64Index(segments, name="segment"))
 
 
-def analyze_signal_chunk(
-    image, nucleus, cell, rnd, orig_channels=None, channel_mask=None
-):
+def analyze_signal_chunk(image, nucleus, cell, rnd, skip):
     cell_body = cell.copy()
     cell_body[nucleus > 0] = 0
 
-    df_n = analyze_signal_mask(image, nucleus, orig_channels, channel_mask)
-    df_c = analyze_signal_mask(image, cell, orig_channels, channel_mask)
-    df_cb = analyze_signal_mask(image, cell_body, orig_channels, channel_mask)
+    df_n = analyze_signal_mask(image, nucleus, rnd, skip)
+    df_c = analyze_signal_mask(image, cell, rnd, skip)
+    df_cb = analyze_signal_mask(image, cell_body, rnd, skip)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -193,7 +181,7 @@ def analyze_signal_chunk(
     return df.astype({"kind": KIND_DTYPE})
 
 
-def analyze_signal_mask(image, mask, orig_channels=None, channel_mask=None):
+def analyze_signal_mask(image, mask, rnd, skip):
     assert image.shape[0] == 1
 
     objs, segments = find_objects(mask)
@@ -201,16 +189,15 @@ def analyze_signal_mask(image, mask, orig_channels=None, channel_mask=None):
     total = np.empty(len(segments), np.float32)
     df = []
     for channel in range(image.shape[1]):
-        if channel_mask is not None and channel_mask[channel]:
+        if skip is not None and (rnd, channel) in skip:
             continue
         img_chan = image[0, channel]
         for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
             total[idx_obj] = measurements.sum(
                 img_chan[obj], labels=mask[obj], index=segment
             )
-        chn = orig_channels[channel] if orig_channels is not None else channel
         df_channel = pd.DataFrame(
-            {"sum": total, "channel": np.int8(chn)},
+            {"sum": total, "channel": np.int8(channel)},
             index=pd.Int64Index(segments, name="segment"),
         )
         df.append(df_channel)

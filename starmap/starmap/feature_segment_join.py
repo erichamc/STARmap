@@ -15,11 +15,11 @@ def join(ddf_coords, segments):
     Parameters
     ----------
     df_coords : dask.DataFrame
-        Feature coordinates in columns 'z', 'y', 'x'
+        Feature coordinates in columns: z, y, x
         Each partition of a dask.DataFrame should be for a corresponding segment in
         `segments.data.to_delayed().ravel()`.
-    segment_arr : xarray.DataArray
-        Segmentation image with dimensions 'z', 'y', 'x'
+    segment_arr : da.Array
+        Segmentation image with 3-dimensions: z, y ,yx
 
     Returns
     -------
@@ -27,17 +27,15 @@ def join(ddf_coords, segments):
         Index is a subset of the df_coords index that are found in segments.
         Column is the segment id the feature was found within.
     """
+    assert segments.ndim == 3
+    segments = da.asarray(segments)
     if not da.core._check_regular_chunks(segments.chunks):
         raise ValueError(
             "Irregular chunking not supported, please call `.rechunk(...)` first."
         )
 
-    assert segments.ndim == 3
-    assert segments.dims == ("z", "y", "x")
-    segments_arr = segments.data
-
     df_list = ddf_coords[["z", "y", "x"]].to_delayed()
-    arr_list = segments_arr.to_delayed().ravel()
+    arr_list = segments.to_delayed().ravel()
 
     if len(df_list) != len(arr_list):
         raise ValueError(
@@ -46,7 +44,7 @@ def join(ddf_coords, segments):
 
     results = []
     for frame, chunk in zip(df_list, arr_list):
-        offsets = np.array(chunk.key[1:]) * np.array(segments_arr.chunksize)
+        offsets = np.array(chunk.key[1:]) * np.array(segments.chunksize)
         result = dask.delayed(join_chunk)(frame, chunk, offsets)
         results.append(result)
 

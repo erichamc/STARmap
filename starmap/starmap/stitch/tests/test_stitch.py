@@ -2,18 +2,16 @@
 import pathlib
 
 import dask
-import numpy as np
 import pytest
 import tifffile
+from dask.array.utils import assert_eq
 
 from starmap import io, stitch, storage
 
 DEBUG = False
-STAINS = {"encoding": ["stain%i" % s for s in range(2)]}
 LAYOUT = [[[0, 7], [1, 6]]]
 TESTDIR = pathlib.Path(__file__).parent.absolute()
 TESTDATA = TESTDIR / "testdata"
-RESOLUTION = (1964, 301, 301)
 SHAPE = (5, 48, 48)
 NUM_CHANNELS = 2
 DTYPE = "<u2"
@@ -25,13 +23,10 @@ def test_adjacent(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch.stitch_round(
         str(TESTDATA / "input"),
-        RESOLUTION,
         SHAPE,
         NUM_CHANNELS,
         DTYPE,
         FOV_LEN,
-        1,
-        STAINS,
         str(tmp_path),
         algorithm="adjacent",
         chunks=(-1, 40, 40),
@@ -40,10 +35,9 @@ def test_adjacent(tmp_path):
     dask.compute(task)
 
     actual = storage.read_array(str(tmp_path))
-    check_metadata(actual)
     expected = tifffile.imread(TESTDATA / "output" / "adjacent.tif")
-    np.testing.assert_array_equal(actual.data, expected)
-    assert actual.chunks == ((1,), (1, 1), (5,), (40, 40, 16), (40, 40, 16))
+    assert_eq(actual, expected)
+    assert actual.chunks == ((1, 1), (5,), (40, 40, 16), (40, 40, 16))
 
 
 @pytest.mark.smoke
@@ -51,13 +45,10 @@ def test_adjacent_trim(tmp_path):
     """Test "stitch" of a abutting adjacent fovs."""
     task = stitch.stitch_round(
         str(TESTDATA / "input"),
-        RESOLUTION,
         SHAPE,
         NUM_CHANNELS,
         DTYPE,
         FOV_LEN,
-        1,
-        STAINS,
         str(tmp_path),
         algorithm="adjacent",
         chunks=(-1, 13, 30),
@@ -67,15 +58,14 @@ def test_adjacent_trim(tmp_path):
     dask.compute(task)
 
     actual = storage.read_array(str(tmp_path))
-    check_metadata(actual)
     expected = tifffile.imread(TESTDATA / "output" / "adjacent_trim.tif")
-    np.testing.assert_array_equal(actual.data, expected)
-    assert actual.chunks == ((1,), (1, 1), (2,), (13, 7), (30, 26))
+    assert_eq(actual, expected)
+    assert actual.chunks == ((1, 1), (2,), (13, 7), (30, 26))
 
 
 @pytest.mark.gpu
 @pytest.mark.slow
-@pytest.mark.parametrize("force_remote", [True, False])
+@pytest.mark.parametrize("force_remote", [False, True])
 def test_terastitch(tmp_path, testdata_big, force_remote):
     """Test terastitcher processing."""
     processed_path = str(tmp_path / "processed")
@@ -83,14 +73,11 @@ def test_terastitch(tmp_path, testdata_big, force_remote):
     shape = (55, 2048, 2048)
 
     result = stitch.stitch_round(
-        str(testdata_big / "stitch_lib_test"),
-        RESOLUTION,
+        str(testdata_big / "stitch_lib"),
         shape,
         NUM_CHANNELS,
         DTYPE,
         FOV_LEN,
-        rnd=1,
-        coords=STAINS,
         processed_path=processed_path,
         solutions_path=solutions_path,
         algorithm="terastitch",
@@ -120,25 +107,10 @@ def test_terastitch(tmp_path, testdata_big, force_remote):
     assert set(xml_files) == expected_xml_files
 
     actual = storage.read_array(processed_path)
-    assert actual.shape == (1, 2, 55, 3973, 3964)
-    check_metadata(actual)
+    assert actual.shape == (2, 55, 3973, 3964)
     assert actual.chunks == (
-        (1,),
         (1, 1),
         (55,),
         (512, 512, 512, 512, 512, 512, 512, 389),
         (512, 512, 512, 512, 512, 512, 512, 380),
     )
-
-
-def check_metadata(actual):
-    assert actual.name == "image"
-    assert actual.dims == ("round", "channel", "z", "y", "x")
-    # Depending on which FOV is accessed for the round, there is a tiny difference in the calculated
-    # resolution.
-    assert (actual.attrs["resolution"] == [1964, 301, 301]) or (
-        actual.attrs["resolution"] == [1964, 302, 302]
-    )
-    assert actual.attrs["processing"][0]["name"] == "stitch"
-    np.testing.assert_equal(actual.coords["round"].values, [1])
-    np.testing.assert_equal(actual.coords["channel"].values, [0, 1])

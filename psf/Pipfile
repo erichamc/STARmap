@@ -16,7 +16,6 @@ scipy = "*"
 scikit-image = "*"
 tifffile = "*"
 trackpy = "*"
-xarray = "*"
 zarr = "*"
 dask = "*"
 

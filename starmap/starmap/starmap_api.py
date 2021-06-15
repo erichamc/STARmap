@@ -1,6 +1,4 @@
 """Simple API for common data access operations."""
-import xarray as xr
-
 from starmap import pipeline, storage
 
 
@@ -65,7 +63,7 @@ class DataApi:
         Returns
         -------
         path: str
-            The filepath of a xarray.DataArray object.
+            The filepath of a zarr array object.
         """
         query = (
             self.models.StitchRound * self.models.Specification
@@ -84,7 +82,7 @@ class DataApi:
 
         Returns
         -------
-        data: xarray.DataArray with shape (rounds, channels, z, y, x)
+        data: dask array with dims: channels, z, y, x
             Data with each round stitched, but not aligned.
         """
         path = self.stitched_path(rnd)
@@ -101,7 +99,7 @@ class DataApi:
         Returns
         -------
          path: str
-            The filepath of a xarray.DataArray object.
+            The filepath of a zarr array object.
         """
         kind_map = {
             "3d": "register_full_round_path",
@@ -134,7 +132,7 @@ class DataApi:
 
         Returns
         -------
-        data: xarray.DataArray with shape (channels, z, y, x)
+        data: dask array with dims: channels, z, y, x
             Data registered across all rounds.
         """
         path = self.registered_path(rnd, kind=kind)
@@ -145,7 +143,7 @@ class DataApi:
 
         Returns
         -------
-        data: xarray.DataArray with shape (z, y, x)
+        data: dask array with dims: z, y, x
             Integer array with nucleus segmentation labels, using 0 for background.
         """
         query = self.models.NucleusSegment * self.models.Specification & self.key
@@ -157,7 +155,7 @@ class DataApi:
 
         Returns
         -------
-        data: xarray.DataArray with shape (z, y, x)
+        data: dask array with dims: z, y, x
             Integer array with cell segmentation labels, using 0 for background.
         """
         if expanded:
@@ -324,10 +322,8 @@ class DataApi:
         return storage.bytes_to_pd(frame_bytes)
 
     def carry_over_matrix(self):
-        dct = (
-            self.models.CorrectCarryOver * self.models.Specification & self.key
-        ).fetch1("correct_carry_over_matrix")
-        return xr.DataArray.from_dict(dct)
+        query = self.models.CorrectCarryOver * self.models.Specification & self.key
+        return query.fetch1("correct_carry_over_matrix")
 
     def stain_signals_corrected(self):
         query = self.models.CorrectCarryOver * self.models.Specification & self.key

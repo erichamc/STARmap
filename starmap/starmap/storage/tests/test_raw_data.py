@@ -11,7 +11,7 @@ ROUND_NAME = "2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct"
 
 @pytest.mark.smoke
 def test_ims_metadata(testdata_big):
-    prefix_input = str(testdata_big / "raw_data_test" / "ims" / ROUND_NAME)
+    prefix_input = str(testdata_big / "raw_data" / "ims" / ROUND_NAME)
     layout, resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(
         prefix_input
     )

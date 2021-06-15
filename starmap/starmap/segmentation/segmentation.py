@@ -1,31 +1,30 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
 import dask.array as da
 import numpy as np
-import xarray as xr
 
 from starmap import random_utils
 from starmap.segmentation.utils import label_offset, merge_segments, remove_oob
 
 
-def segment_cell_arr(
-    cell_arr,
-    nucleus_arr,
-    diameter_um,
-    filter_sigma_nm=None,
+def segment_cell(
+    cell,
+    nucleus,
+    diameter,
+    filter_sigma=None,
     fast_mode=False,
 ):
     """Use cellpose to segment cells in 2-channel fluorescence data.
 
     Parameters
     ----------
-    cell_arr : xr.DataArray of shape (round, channel, z, y, x)
+    cell : array with dims: z, y, x
         Stain image for cell body detection
-    nucleus_arr : xr.DataArray of shape (round, channel, z, y, x)
+    nucleus : array with dims: z, y, x
         Stain image for nucleus detection
-    diameter_um : float
-        Approximate diameter (in microns) of a segmented region, i.e. cell width
-    filter_sigma_nm : float
-        Optional smoothing filter (in nanometers) applied prior to segmentation.
+    diameter : tuple of size 3
+        Approximate diameter (in pixels) of a segmented region, i.e. cell width
+    filter_sigma: tuple of size 3
+        Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
 
@@ -35,65 +34,30 @@ def segment_cell_arr(
     segments : array of int32 with same shape as input
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    cell_arr_squeeze = cell_arr.squeeze(["round", "channel"])
-    nucleus_arr_squeeze = nucleus_arr.squeeze(["round", "channel"])
-
-    resolution_zyx = np.array(cell_arr_squeeze.attrs["resolution"])
-    diameter = int(1000 * diameter_um / resolution_zyx[1])  # TODO: Handle anisotropy
-    depth = tuple((1000 * diameter_um / resolution_zyx).astype(int))
-
-    filter_sigma = None
-    if filter_sigma_nm is not None:
-        filter_sigma = tuple(filter_sigma_nm / np.array(resolution_zyx))
-
-    data = da.stack([cell_arr_squeeze.data, nucleus_arr_squeeze.data], axis=-1)
-    data = data.rechunk({-1: -1})
-
-    segments = segment(
-        data,
-        [1, 2],
-        "cyto",
-        diameter,
-        depth,
-        filter_sigma,
-        fast_mode,
-    )
-
-    segments_arr = xr.DataArray(
-        segments,
-        dims=cell_arr_squeeze.dims,
-        coords=cell_arr_squeeze.coords,
-        name=cell_arr_squeeze.name,
-        attrs=cell_arr_squeeze.attrs,
-    )
-
-    segments_arr = segments_arr.expand_dims(["round", "channel"])
-    # TODO: Find a way to expand encoding along with channel
-    for coord in {"encoding", "fluorophore"}:
-        if coord in segments_arr.coords:
-            item = segments_arr[coord].compute(scheduler="synchronous").item()
-            segments_arr.coords[coord] = ("channel", [item])
-
-    return segments_arr
+    data = da.stack([cell, nucleus], axis=-1)
+    # data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
+    return segment(data, [1, 2], "cyto", diameter, filter_sigma, fast_mode)
 
 
-def segment_nucleus_arr(
-    nucleus_arr,
+def segment_nucleus(
+    nucleus,
     model_type,
-    diameter_um,
-    filter_sigma_nm=None,
+    diameter,
+    filter_sigma=None,
     fast_mode=False,
 ):
     """Use cellpose to segment nucleus in single-channel fluorescence data.
 
     Parameters
     ----------
-    nucleus_arr : xr.DataArray of shape (round, channel, z, y, x)
+    nucleus : array with dims: z, y, x
         Stain image for nucleus detection
-    diameter_um : float
-        Approximate diameter (in microns) of a segmented region, i.e. cell width
-    filter_sigma_nm : float
-        Optional smoothing filter (in nanometers) applied prior to segmentation.
+    model_type : "cyto" or "nuclei"
+        Cellpose model to use
+    diameter : tuple of size 3
+        Approximate diameter (in pixels) of a segmented region, i.e. cell width
+    filter_sigma: tuple of size 3
+        Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
 
@@ -102,42 +66,7 @@ def segment_nucleus_arr(
     segments : array of int32 with same shape as input
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    nucleus_arr_squeeze = nucleus_arr.squeeze(["round", "channel"])
-
-    resolution_zyx = np.array(nucleus_arr_squeeze.attrs["resolution"])
-    diameter = int(1000 * diameter_um / resolution_zyx[1])  # TODO: Handle anisotropy
-    depth = tuple((1000 * diameter_um / resolution_zyx).astype(int))
-
-    filter_sigma = None
-    if filter_sigma_nm is not None:
-        filter_sigma = tuple(filter_sigma_nm / np.array(resolution_zyx))
-
-    segments = segment(
-        nucleus_arr_squeeze.data,
-        [0, 0],
-        model_type,
-        diameter,
-        depth,
-        filter_sigma,
-        fast_mode,
-    )
-
-    segments_arr = xr.DataArray(
-        segments,
-        dims=nucleus_arr_squeeze.dims,
-        coords=nucleus_arr_squeeze.coords,
-        name=nucleus_arr_squeeze.name,
-        attrs=nucleus_arr_squeeze.attrs,
-    )
-
-    segments_arr = segments_arr.expand_dims(["round", "channel"])
-    # TODO: Find a way to expand encoding along with channel
-    for coord in {"encoding", "fluorophore"}:
-        if coord in segments_arr.coords:
-            item = segments_arr[coord].compute(scheduler="synchronous").item()
-            segments_arr.coords[coord] = ("channel", [item])
-
-    return segments_arr
+    return segment(nucleus, [0, 0], model_type, diameter, filter_sigma, fast_mode)
 
 
 def segment(
@@ -145,7 +74,6 @@ def segment(
     channels,
     model_type,
     diameter,
-    depth,
     filter_sigma=None,
     fast_mode=False,
 ):
@@ -155,14 +83,12 @@ def segment(
     ----------
     data : array of shape (z, y, x) or (z, y, x, channel)
         Image used for detection of maxima and running watershed
-    channels : array or int with size 2
+    channels : array of int with size 2
         See cellpose
     model_type : str
         "cyto" or "nuclei"
-    diameter : int
+    diameter : tuple of size 3
         Approximate diameter (in pixels) of a segmented region, i.e. cell width
-    depth : tuple of int
-        Overlap pixels for chunked computation, one for each spatial direction.
     filter_sigma: tuple of size 3
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
@@ -174,13 +100,16 @@ def segment(
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     assert data.ndim in {3, 4}
-    depth_ndim = len(depth)
-    assert depth_ndim == 3
 
     data = da.asarray(data)
 
+    depth = np.array(diameter)
+    if filter_sigma is not None:
+        depth += filter_sigma
+    depth = tuple(depth)
+
     if data.ndim == 3:
-        depth_full = depth
+        depth_full = tuple(depth)
         drop_axis = None
     else:  # 4-d data includes a channel
         depth_full = tuple(depth) + (0,)  # No chunking in channel direction
@@ -194,6 +123,9 @@ def segment(
         tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth)
     )
 
+    # TODO: Handle anistropy, instead of passing single number as diamter
+    diameter_cellpose = diameter[1]
+
     segments = da.map_overlap(
         segment_chunk,
         data,
@@ -202,10 +134,10 @@ def segment(
         trim=False,
         chunks=chunks,
         drop_axis=drop_axis,
-        dtype=np.int32,
+        dtype=np.uint32,
         channels=channels,
         model_type=model_type,
-        diameter=diameter,
+        diameter=diameter_cellpose,
         filter_sigma=filter_sigma,
         fast_mode=fast_mode,
         orig_depth=depth,
@@ -234,9 +166,8 @@ def segment_chunk(
 ):
     """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
     # Until templates are allowed in map_blocks, use this hack.
-    # https://github.com/pydata/xarray/pull/3816
     if sum(chunk.shape) == 0:
-        return np.zeros(chunk.shape, dtype=np.int32)
+        return np.zeros(chunk.shape, dtype=np.uint32)
 
     if filter_sigma is not None:
         import cupy as cp
@@ -296,7 +227,7 @@ def segment_chunk(
             % (segments_max, allowed_segments)
         )
 
-    segments = segments.astype(np.int32)
+    segments = segments.astype(np.uint32)
 
     remove_oob(segments, orig_depth)  # Modifies in-place
     segments <<= shift

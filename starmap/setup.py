@@ -33,7 +33,7 @@ setuptools.setup(
         # Cellpose is a custom version which includes the model data as part of the package.
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555",
         "cupy-cuda101>=9.1",
-        "cucim==21.06.00a3",
+        "cucim>=21.06.0",
         "dask[complete]==2021.6.0",
         "dask_gateway==0.9.0",
         "datajoint>=0.12",
@@ -45,7 +45,6 @@ setuptools.setup(
         "numpy>=1.20.2",
         "pandas>=1.0",
         "pyarrow>=0.16",
-        "pymysql>=0.9",
         "prometheus_client>=0.11",
         "scikit-image>=0.17",
         "scipy>=1.4",
@@ -53,7 +52,6 @@ setuptools.setup(
         "tensorstore==0.1.11",
         "tifffile>=2020.2.16",
         "trackpy>=0.4",
-        "xarray>=0.15",
         "zarr>=2.4",
         # Underlying technologies not always listed as direct dependencies.
         "cloudpickle>=1.3",

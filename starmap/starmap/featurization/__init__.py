@@ -2,9 +2,8 @@
 
 import dask.dataframe as dd
 import numpy as np
-import pandas as pd
 
-from .normalization import normalize_arr  # noqa
+from .normalization import normalize  # noqa
 
 
 def featurize(
@@ -22,14 +21,14 @@ def featurize(
     -----------
     image: dask.Array with dims (round, channel, z, y, x)
         Image intensity.
-    diameter: tuple of length 3
+    diameter: tuple of size 3
         Rough diameter of dots.
     minmass: float
         The `trackpy` parameter for minimum dot intensity.
-    separation: tuple of length 3
+    separation: tuple of size 3
         Minimum separation between dots
-    crop: tuple of length 3
-        Lengths of the sides of a volume to measure dot intensity.
+    crop: tuple of size 3
+        Length of a cube in which to measure dot intensity.
     detect_first_round_only: bool
         If True, run detection only on initial round.  Otherwise, run detection on all rounds.
         Used for combinatorial data.
@@ -68,82 +67,12 @@ def featurize(
     return ddf_coords, ddf_signal
 
 
-def featurize_xr(
+def featurize_combinatorial(
     image,
-    diameter_nm,
+    diameter,
     minmass,
-    separation_nm,
-    crop_nm,
-    detect_first_round_only=False,
-    overlap=True,
-):
-    """Run dot detection and measurement on a 5-d xarray array.
-
-    The important metadata information is:
-    - round numbers in the channel coordinate
-    - channel numbers in the channel coordinate
-    - resolution (in .attr["resolution"])
-
-    Parameters
-    -----------
-    image: xr.DataArray with dims (round, channel, z, y, x)
-        Image intensity.
-    diameter_nm: float
-        Rough diameter of dots.
-    minmass: float
-        The `trackpy` parameter for minimum dot intensity.
-    separation_nm: float
-        Minimum separation between dots
-    crop_nm: float
-        Length of a cube in which to measure dot intensity.
-    detect_first_round_only: bool
-        If True, run detection only on initial round.  Otherwise, run detection on all rounds.
-
-    Returns
-    -------
-    ddf_coords : dask.DataFrame
-        Coordinate information about detected dots.
-        Columns are z, y, x, mass, round_detected, channel_detected
-        Index is feature
-    ddf_signal: dask.DataFrame
-        Signal measurement for each dot in ddf_array.
-        Index matches ddf_array
-        Columns are "round", "channel", "signal"
-    """
-    resolution_nm = image.attrs["resolution"]
-    diameter_px, separation_px, crop_px = convert_nm_to_px(
-        resolution_nm, diameter_nm, separation_nm, crop_nm
-    )
-    ddf_coords, ddf_signal = featurize(
-        image.data,
-        diameter_px,
-        minmass,
-        separation_px,
-        crop_px,
-        detect_first_round_only,
-        overlap,
-    )
-
-    rounds = image["round"].values
-    channels = image["channel"].values
-
-    # The outputs so far as based on the underlying dask array, within indexing
-    # from zero round and channel.  Need to remap them to the real round/channel
-    # values.
-    remap_column(ddf_coords, "round_detected", rounds)
-    remap_column(ddf_coords, "channel_detected", channels)
-    remap_column(ddf_signal, "round", rounds)
-    remap_column(ddf_signal, "channel", channels)
-
-    return ddf_coords, ddf_signal
-
-
-def featurize_combinatorial_xr(
-    image,
-    diameter_nm,
-    minmass,
-    separation_nm,
-    crop_nm,
+    separation,
+    crop,
     barcode_to_gene,
     confidence_threshold,
 ):
@@ -153,16 +82,16 @@ def featurize_combinatorial_xr(
     -----------
     image: dask.Array with dims (round, channel, z, y, x)
         Image intensity.
-    diameter_nm: float
+    diameter: tuple of size 3
         Rough diameter of dots.
     minmass: float
         The `trackpy` parameter for minimum dot intensity.
-    separation_nm: float
+    separation: tuple of size 3
         Minimum separation between dots
-    crop_nm: float
+    crop: tuple of size 3
         Length of a cube in which to measure dot intensity.
     barcode_to_gene: dict
-        Mapping from an integer string of channel numbers (i.e. "12052") to a gene name.
+        Mapping from an tuple of channels (i.e. (1,3,2,4)) to a gene name.
     confidence_threshold: float
         Minimum confidence value to consider a base call "good".
         See `measurement` module for details.
@@ -186,12 +115,12 @@ def featurize_combinatorial_xr(
         Index is "feature"
         Columns are "round", "call", "confidence"
     """
-    ddf_coords, ddf_signal = featurize_xr(
+    ddf_coords, ddf_signal = featurize(
         image,
-        diameter_nm,
+        diameter,
         minmass,
-        separation_nm,
-        crop_nm,
+        separation,
+        crop,
         detect_first_round_only=True,
     )
     from . import call
@@ -202,7 +131,12 @@ def featurize_combinatorial_xr(
     return ddf_coords, ddf_signal, ddf_gene, ddf_barcode
 
 
-def convert_nm_to_px(resolution_nm, diameter_nm, separation_nm, crop_nm):
+def to_odd_int(x):
+    """Returns the smallest odd integer larger than `x`."""
+    return int(np.ceil(x) // 2 * 2 + 1)
+
+
+def convert_featurization_params(resolution_nm, diameter_nm, separation_nm, crop_nm):
     """Converts the featurization parameters to pixels, based on the 3d voxel resolution.
 
     Parameters may be either length 1 or length 3.
@@ -217,14 +151,3 @@ def convert_nm_to_px(resolution_nm, diameter_nm, separation_nm, crop_nm):
     crop_px = tuple(to_odd_int(v) for v in crop_nm / resolution_nm)
 
     return diameter_px, separation_px, crop_px
-
-
-def to_odd_int(x):
-    """Returns the smallest odd integer larger than `x`."""
-    return int(np.ceil(x) // 2 * 2 + 1)
-
-
-def remap_column(df, column, indices):
-    series = pd.Series(indices, dtype=df[column].dtype)
-    df[column] = df[column].map(series)
-    return df

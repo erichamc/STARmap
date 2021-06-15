@@ -38,16 +38,6 @@ def add_acquisition(models, key):
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
 
-def sel_coord(data, coord, value):
-    """Select by single coord value from a xr.DataArray.  Dimensions of size 1 are not squeezed.
-
-    This does not (yet) support non-full-rank subset selection on a multi-dimensional coordinate.
-    """
-    coord_where = data[coord].where(data[coord] == value, drop=True)
-    indexer = {d: coord_where[d] for d in data[coord].dims}
-    return data.sel(indexer)
-
-
 def update_metadata_key(models, key):
     path = (models.Acquisition & key).fetch1("acquisition_path")
     prefix = (models.AcquisitionRoundPrefix & key).fetch1("acquisition_round_prefix")
@@ -81,8 +71,9 @@ def make_readable_tiff_path(key, tp):
 
 
 class MultiRoundViz:
-    def __init__(self, model, col_prefix):
+    def __init__(self, model, chn_model, col_prefix):
         self.model = model
+        self.chn_model = chn_model
         self.col_prefix = col_prefix
 
     def full_viz(self, key, kind):
@@ -102,9 +93,10 @@ class MultiRoundViz:
         else:
             raise ValueError("Unknown viz kind: %s" % kind)
         key_rnd = (self.model & key_rnd).fetch1()
+        ch_names = (self.chn_model & key_rnd).channel_names()
         rnd = key_rnd["acquisition_round"]
         name = key2text(key_rnd) + f"-r{rnd}-{kind}"
-        return (name, key_rnd[column])
+        return (name, key_rnd[column], ch_names)
 
 
 def segment_viz(models, key, z_max=False):
@@ -119,8 +111,12 @@ def segment_viz_paths(models, key, z_max=False):
         as_dict=True, order_by="acquisition_round"
     )
 
+    chn_query = models.Acquisition.AcquisitionChannel & key
+
     # Nucleus stain and segment
-    nucleus_rnd = (models.NucleusSegmentParams & key).fetch1("nucleus_round_base")
+    nucleus_rnd, nucleus_stain = (models.NucleusSegmentParams & key).fetch1(
+        "nucleus_round_base", "nucleus_stain_base"
+    )
     nucleus_reg_path = reg_rnds[nucleus_rnd]["register_convert_round_viz_" + suffix]
     nucleus_reg_text = text + f"-R{nucleus_rnd}"
 
@@ -128,9 +124,12 @@ def segment_viz_paths(models, key, z_max=False):
         "nucleus_segment_convert_viz_" + suffix
     )
     nucleus_seg_text = text + "-nuc-seg"
+    nucleus_channels = (chn_query & {"acquisition_round": nucleus_rnd}).channel_names()
 
     # Cell stain and segment
-    cell_rnd = (models.CellSegmentParams & key).fetch1("cell_round_base")
+    cell_rnd, cell_stain = (models.CellSegmentParams & key).fetch1(
+        "cell_round_base", "cell_stain_base"
+    )
     cell_reg_path = reg_rnds[cell_rnd]["register_convert_round_viz_" + suffix]
     cell_reg_text = text + f"-R{cell_rnd}"
 
@@ -138,6 +137,7 @@ def segment_viz_paths(models, key, z_max=False):
         "cell_segment_convert_viz_" + suffix
     )
     cell_seg_text = text + "-cell-seg"
+    cell_channels = (chn_query & {"acquisition_round": cell_rnd}).channel_names()
 
     # Cell expand
     cell_expand_seg_path = (models.CellExpandConvert & key).fetch1(
@@ -146,21 +146,25 @@ def segment_viz_paths(models, key, z_max=False):
     cell_expand_seg_text = text + "-cell-expand"
 
     return [
-        (nucleus_seg_text, nucleus_seg_path),
-        (cell_seg_text, cell_seg_path),
-        (cell_expand_seg_text, cell_expand_seg_path),
-        (nucleus_reg_text, nucleus_reg_path),
-        (cell_reg_text, cell_reg_path),
+        (nucleus_seg_text, nucleus_seg_path, ["nuc_seg"]),
+        (cell_seg_text, cell_seg_path, ["cell_seg"]),
+        (cell_expand_seg_text, cell_expand_seg_path, cell_channels),
+        (nucleus_reg_text, nucleus_reg_path, nucleus_channels),
+        (cell_reg_text, cell_reg_path, cell_channels),
     ]
 
 
 def key2text(key):
     ordered_names = [
         "acquisition_name",
+        "preprocess_params_name",
         "stitch_params_name",
         "register_stain_params_name",
         "register_comb_params_name",
         "register_full_params_name",
         "normalize_params_name",
+        "nucleus_segment_params_name",
+        "cell_segment_params_name",
+        "cell_expand_params_name",
     ]
     return "-".join(key[name] for name in ordered_names if name in key)

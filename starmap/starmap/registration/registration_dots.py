@@ -1,7 +1,6 @@
 """Methods for registering dots across multiple rounds and channels."""
-
+import dask.array as da
 import numpy as np
-import xarray as xr
 
 # TODO: Determine depth automatically from shift sizes
 
@@ -10,94 +9,56 @@ class RegistrationError(Exception):
     """Error occurred during StarMap registration procedure."""
 
 
-def calculate_dot_shifts(data, chn_base, upsample_factor=1):
+def calculate_dot_shifts(data, chn_idx, upsample_factor=1):
     """Calculate shifts for each (round, channel) relative to the base round and channel.
 
     Two shifts are applied:
         - Intra-channel: Register rounds to initial round
-        - Inter-channel: Sums channels within round and registers each channel to `chn_base`
+        - Inter-channel: Sums channels within round and registers each channel to `chn_idx`
 
     Parameters
     ----------
-    data: xarray.DataArray of shape (rounds, channels, z, y, x)
+    data: array with dims: round, channel, z, y, x
         Data to register
-    chn_base : int
+    chn_idx : int
         Channel to register all other channels against
     upsample_factor : int
         Images will be registered to within `1 / upsample_factor` of a pixel.
 
     Returns
     -------
-    shift_info : array chunked like `data`, carrying data with shape (3, 5):
-        3: kinds of shift: intra-channel, inter-channel, and final
-        5: shift calculation (3d shift, error, diffphase)
+    shifts: array with dims: round, channel, z_chunk, y_chunk, x_chunk, z, y, x
     """
-    # Rechunk data so that all rounds and channels for a region are chunked together.
-    data = data.chunk({"round": -1, "channel": -1})
+    assert data.ndim == 5
+    data = da.asarray(data)
 
-    (chn_idx,) = np.where(data["channel"] == chn_base)
-    chn_idx = chn_idx.item()
+    # Rechunk data so that all rounds and channels for a block are chunked together.
+    data = data.rechunk({0: -1, 1: -1})
 
-    # Need dask since xarray.map_blocks does not support changing chunks or axes.
-    # Verify dimension ordering before dropping out of xarray into dask.
-    assert data.dims == ("round", "channel", "z", "y", "x")
-    shifts = data.data.map_blocks(
+    return data.map_blocks(
         calculate_dot_shifts_chunk,
-        dtype=np.float32,
-        chunks=(data.shape[0], data.shape[1], 1, 1, 1, 3, 5),
-        new_axis=(5, 6),
+        dtype=np.float64,
+        chunks=(data.shape[0], data.shape[1], 1, 1, 1, 3),
+        new_axis=5,
         chn_idx=chn_idx,
         upsample_factor=upsample_factor,
     )
-    # TODO: Create descriptive coordinates for kind and shift
-    coords = [
-        ("round", data.coords["round"].data),
-        ("channel", data.coords["channel"].data),
-    ]
-    for idx, dim in enumerate(
-        ["z_chunk", "y_chunk", "x_chunk", "shift_kind", "shift"], 2
-    ):
-        coords.append((dim, range(shifts.shape[idx])))
-    return xr.DataArray(shifts, coords=coords, name="shifts")
 
 
-def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor):
+def calculate_dot_shifts_chunk(chunk, chn_idx, upsample_factor=1):
     """Calculate registration shifts for a single chunk.  See `calculate_shifts` for details."""
-    # TODO: equalize?
-    if chunk.ndim != 5:
-        raise ValueError(
-            "Registration works on 5-d chunks (round, channel, z, y, x), but shape given is %s"
-            % chunk.shape
-        )
+    shifts_intra, data_shift = intrachannel_reg(chunk, upsample_factor)
+    shifts_inter = interchannel_reg(data_shift.max(0), chn_idx, upsample_factor)
 
-    ds_intra, data_shifted = intrachannel_registration(chunk, upsample_factor)
-
-    # Remove edges with nan's that were shifted in during intrachannel registration.
-    shift_max = ds_intra["shift"].max(dim=["round", "channel"]).values
-    shift_min = ds_intra["shift"].min(dim=["round", "channel"]).values
-
-    shift_max = np.ceil(shift_max).astype(np.int64)
-    shift_min = np.floor(shift_min).astype(np.int64)
-    slice_z = slice(shift_max[0], data_shifted.shape[2] + shift_min[0])
-    slice_y = slice(shift_max[1], data_shifted.shape[3] + shift_min[1])
-    slice_x = slice(shift_max[2], data_shifted.shape[4] + shift_min[2])
-    data_shifted = data_shifted[:, :, slice_z, slice_y, slice_x]
-    num_nan = np.count_nonzero(np.isnan(data_shifted))
-    if num_nan:
-        raise RegistrationError("Algorithm error: Shifted edges has failed.")
-
-    # Max project across rounds.
-    ds_inter = interchannel_registration(data_shifted, chn_idx, upsample_factor)
-
-    shift_info = full_reg(ds_intra, ds_inter)
+    # Broadcast shifts_inter across all rounds.
+    shift_info = shifts_intra + shifts_inter[None]
 
     # Add  the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
-    return np.expand_dims(shift_info, (2, 3, 4)).astype(
-        np.float32
-    )  # shape = (nrounds, nchannels, 1, 1, 1, 3, 5)
+    # shape = (nrounds, nchannels, 1, 1, 1, 3)
+    return np.expand_dims(shift_info, (2, 3, 4))
 
 
-def intrachannel_registration(data, upsample_factor):
+def intrachannel_reg(data, upsample_factor):
     """Register all the rounds to the initial round, calculating each channel independently.
 
     Parameters
@@ -109,8 +70,8 @@ def intrachannel_registration(data, upsample_factor):
 
     Returns
     -------
-    registered: xr.Dataset
-        Contains the shifts, error, and phase difference calculated for each round/channel in input data
+    shifts: array
+        Contains the shifts for each round/channel in input data
     data_shifted: array with same shape as `data`
         Data after shifting for intrachannel offsets
     """
@@ -121,20 +82,7 @@ def intrachannel_registration(data, upsample_factor):
     num_channels = data.shape[1]
     num_dims = len(data.shape) - 2
 
-    data_vars = {
-        "shift": (
-            ("round", "channel", "dim"),
-            np.zeros((num_rounds, num_channels, num_dims)),
-        ),
-        "error": (("round", "channel"), np.zeros((num_rounds, num_channels))),
-        "diffphase": (("round", "channel"), np.zeros((num_rounds, num_channels))),
-    }
-    coords = {
-        "round": range(num_rounds),
-        "channel": range(num_channels),
-        "dim": range(num_dims),
-    }
-    registered = xr.Dataset(data_vars=data_vars, coords=coords)
+    shifts = np.zeros((num_rounds, num_channels, num_dims))
 
     data_shifted = np.empty_like(data)
 
@@ -150,13 +98,13 @@ def intrachannel_registration(data, upsample_factor):
         for rnd in range(num_rounds):
             if rnd == 0:
                 data_shifted[rnd, chn] = data[rnd, chn]
-                shift, error, diffphase = np.zeros(3), np.nan, np.nan
+                shift = np.zeros(3)
             else:
                 data_slice[:] = cp.asarray(data[rnd, chn])
                 data_fft[:] = fft.fftn(data_slice)
                 from cucim.skimage import registration
 
-                shift, error, diffphase = registration.phase_cross_correlation(
+                shift, _, _ = registration.phase_cross_correlation(
                     data_fft_base,
                     data_fft,
                     upsample_factor=upsample_factor,
@@ -166,28 +114,31 @@ def intrachannel_registration(data, upsample_factor):
 
                 data_slice[:] = ndimage.shift(data_slice, shift)
                 data_shifted[rnd, chn] = cp.asnumpy(data_slice)
-                shift, error, diffphase = (
-                    cp.asnumpy(shift),
-                    cp.asnumpy(error),
-                    cp.asnumpy(diffphase),
-                )
-                # Upsampling > 1 returns an array of size one instead of scalar.
-                if error.shape == (1,):
-                    error = error[0]
-            loc = {"round": rnd, "channel": chn}
-            registered["shift"].loc[loc] = shift
-            registered["error"].loc[loc] = error
-            registered["diffphase"].loc[loc] = diffphase
+                shift = cp.asnumpy(shift)
+            shifts[rnd, chn] = shift
 
-    return registered, data_shifted
+    # Trim edges to remove zeros shifted in during intrachannel registration.
+    shift_max = shifts.max(axis=(0, 1))
+    shift_min = shifts.min(axis=(0, 1))
+
+    shift_max = np.ceil(shift_max).astype(np.int64)
+    shift_min = np.floor(shift_min).astype(np.int64)
+
+    slice_z = slice(shift_max[0], data_shifted.shape[2] + shift_min[0])
+    slice_y = slice(shift_max[1], data_shifted.shape[3] + shift_min[1])
+    slice_x = slice(shift_max[2], data_shifted.shape[4] + shift_min[2])
+
+    data_shifted = data_shifted[:, :, slice_z, slice_y, slice_x]
+
+    return shifts, data_shifted
 
 
-def interchannel_registration(data_shifted, chn_idx, upsample_factor):
+def interchannel_reg(data_shifted, chn_idx, upsample_factor):
     """Register all channels to `chn_idx`.
 
     Parameters
     ----------
-    data_shifted: array of shape (round, channel, z, y, x)
+    data_shifted: array with dims: channel, z, y, x
         Data to register, pre-corrected for round-to-round movement.
     chn_idx: int
         Channel to register all other channels against
@@ -196,24 +147,16 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
 
     Returns
     -------
-    registered: xr.Dataset
-        Contains the shifts, error, and phase difference calculated for each channel in input data
+    shifts: array
+        Contains the shifts calculated for each channel in input data
     """
     import cupy as cp
     from cupyx.scipy import fft
 
-    data_shifted = data_shifted.max(axis=0)  # Max project across rounds
-
     num_channels = data_shifted.shape[0]
     num_dims = len(data_shifted.shape) - 1
 
-    data_vars = {
-        "shift": (("channel", "dim"), np.zeros((num_channels, num_dims))),
-        "error": (("channel"), np.zeros((num_channels))),
-        "diffphase": (("channel"), np.zeros((num_channels))),
-    }
-    coords = {"channel": range(num_channels), "dim": range(num_dims)}
-    registered = xr.Dataset(data_vars=data_vars, coords=coords)
+    shifts = np.zeros((num_channels, num_dims))
 
     # Each round-channel slice is added to GPU in each inner loop to avoid consuming too much memory.
     # Perform FFT outside of registration.phase_cross_correlation and use space='fourier', which avoids
@@ -223,66 +166,19 @@ def interchannel_registration(data_shifted, chn_idx, upsample_factor):
     del data_base
     for chn in range(num_channels):
         if chn == chn_idx:
-            shift, error, diffphase = np.zeros(3), np.nan, np.nan
-        else:
-            data_slice = cp.asarray(data_shifted[chn])
-            data_fft = fft.fftn(data_slice)
-            del data_slice
-            from cucim.skimage import registration
+            continue
+        data_slice = cp.asarray(data_shifted[chn])
+        data_fft = fft.fftn(data_slice)
+        del data_slice
+        from cucim.skimage import registration
 
-            shift, error, diffphase = registration.phase_cross_correlation(
-                data_fft_base,
-                data_fft,
-                upsample_factor=upsample_factor,
-                space="fourier",
-            )
-            del data_fft
-            shift, error, diffphase = (
-                cp.asnumpy(shift),
-                cp.asnumpy(error),
-                cp.asnumpy(diffphase),
-            )
-            # Upsampling > 1 returns an array of size one instead of scalar.
-            if error.shape == (1,):
-                error = error[0]
-
-        loc = {"channel": chn}
-        registered["shift"].loc[loc] = shift
-        registered["error"].loc[loc] = error
-        registered["diffphase"].loc[loc] = diffphase
+        shift, _, _ = registration.phase_cross_correlation(
+            data_fft_base,
+            data_fft,
+            upsample_factor=upsample_factor,
+            space="fourier",
+        )
+        del data_fft
+        shifts[chn] = cp.asnumpy(shift)
     del data_fft_base
-    return registered
-
-
-def full_reg(ds_intra, ds_inter):
-    """Calculate final shifts to initial data array.
-
-    Parameters
-    ----------
-    dfs_intra: xr.Dataset
-        Intra-channel shifts with index (rnd, chn) and columns reg_shift (3d array), error, and diffphase
-    df_inter: xr.Dataset
-        Inter-channel shifts with index (chn,) and columns reg_shift (3d array), error, and diffphase
-
-    Returns
-    -------
-    shift_info : array of shape (nrounds, nchannels, 3, 5)
-        Data about the shift for all (round, channel) combinations is indexed by dimensinos 5 (size 3) and 6 (size 5):
-            5 params: Intra-channel ed shift vector, RMS error, and diffphase
-            5 params: Intra-round 3d shift vector, RMS error, and diffphase
-            5 params: Total 3d shift vector, NaN, and NaN
-    """
-    shape = (len(ds_intra["round"]), len(ds_intra["channel"]), 3, 5)
-    shift_info = np.full(shape, np.nan, dtype=np.float32)
-
-    shift_info[..., 0, :3] = ds_intra["shift"]
-    shift_info[..., 0, 3] = ds_intra["error"]
-    shift_info[..., 0, 4] = ds_intra["diffphase"]
-
-    shift_info[..., 1, :3] = ds_inter["shift"]
-    shift_info[..., 1, 3] = ds_inter["error"]
-    shift_info[..., 1, 4] = ds_inter["diffphase"]
-
-    shift_info[..., 2, :3] = ds_intra["shift"] + ds_inter["shift"]
-
-    return shift_info
+    return shifts
