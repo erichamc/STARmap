@@ -91,6 +91,9 @@ FROM base AS starmap
 ENV GROUP_INSTALL=${NB_GID:-root}
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
+USER $USER_INSTALL
+ENV PIP_NO_CACHE_DIR=1
+
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     mpi4py==3.0.3 \
@@ -104,9 +107,7 @@ RUN pip install --upgrade \
     git+https://github.com/dask/dask.git@ca94cb9fce5fd487330d0eac97063f2970ee1781#egg=dask \
     git+https://github.com/deisseroth-lab/distributed.git@3bbb2c12eee8ae1388235a33d7008a432e4d12d5#egg=distributed
 
-USER $USER_INSTALL
 COPY requirements.txt /starmap/requirements.txt
-ENV PIP_NO_CACHE_DIR=1
 
 RUN pip install --requirement /starmap/requirements.txt
 
