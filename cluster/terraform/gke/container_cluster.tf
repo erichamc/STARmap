@@ -1,4 +1,4 @@
-resource "google_container_cluster" "tfer--starmap-002D-prod-002D-20201008" {
+resource "google_container_cluster" "starmap_cluster" {
   addons_config {
     network_policy_config {
       disabled = "true"
@@ -44,7 +44,6 @@ resource "google_container_cluster" "tfer--starmap-002D-prod-002D-20201008" {
 
   networking_mode = "VPC_NATIVE"
   node_locations  = ["us-central1-a", "us-central1-b"]
-  node_version    = "1.19.9-gke.1400"
   project         = "starmap-251322"
 
   release_channel {

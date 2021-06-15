@@ -4,7 +4,7 @@ resource "google_container_node_pool" "igneous" {
     min_node_count = "1"
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -56,10 +56,9 @@ resource "google_container_node_pool" "igneous" {
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhub-002D-user-002D-pool-002D-large" {
+resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-large" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -71,7 +70,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -124,10 +123,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhub-002D-user-002D-pool-002D-large-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-large-002D-gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -139,7 +137,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -204,10 +202,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhub-002D-user-002D-pool-002D-small" {
+resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-small" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -219,7 +216,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -272,10 +269,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhub-002D-user-002D-pool-002D-xlarge" {
+resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-xlarge" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -287,7 +283,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "1"
   location           = "us-central1-f"
 
@@ -340,10 +336,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhub-002D-user-002D-pool-002D-xlarge-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_jhub-002D-user-002D-pool-002D-xlarge-002D-gpu" {
   autoscaling {
     max_node_count = "5"
     min_node_count = "0"
@@ -355,7 +350,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -420,10 +415,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_jhu
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_manager-002D-pool" {
+resource "google_container_node_pool" "starmap_cluster_manager-002D-pool" {
   autoscaling {
     max_node_count = "20"
     min_node_count = "0"
@@ -435,7 +429,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_man
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "7"
   location           = "us-central1-f"
 
@@ -477,10 +471,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_man
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-cpu-002D-sm2" {
+resource "google_container_node_pool" "starmap_cluster_wrkr-002D-cpu-002D-sm2" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -492,7 +485,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -540,7 +533,6 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
 resource "google_container_node_pool" "wrkr-cpu" {
@@ -555,7 +547,7 @@ resource "google_container_node_pool" "wrkr-cpu" {
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -602,10 +594,9 @@ resource "google_container_node_pool" "wrkr-cpu" {
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-gpu" {
+resource "google_container_node_pool" "starmap_cluster_wrkr-002D-gpu" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -617,7 +608,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -677,10 +668,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-gpu-002D-big" {
+resource "google_container_node_pool" "starmap_cluster_wrkr-002D-gpu-002D-big" {
   autoscaling {
     max_node_count = "400"
     min_node_count = "0"
@@ -692,7 +682,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "10"
   location           = "us-central1-f"
 
@@ -752,10 +742,9 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
 
-resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrkr-002D-stitch" {
+resource "google_container_node_pool" "starmap_cluster_wrkr-002D-stitch" {
   autoscaling {
     max_node_count = "20"
     min_node_count = "0"
@@ -768,7 +757,7 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     ]
   }
 
-  cluster            = google_container_cluster.tfer--starmap-002D-prod-002D-20201008.name
+  cluster            = google_container_cluster.starmap_cluster.name
   initial_node_count = "0"
   location           = "us-central1-f"
 
@@ -839,5 +828,4 @@ resource "google_container_node_pool" "tfer--starmap-002D-prod-002D-20201008_wrk
     max_unavailable = "0"
   }
 
-  version = "1.19.9-gke.1400"
 }
