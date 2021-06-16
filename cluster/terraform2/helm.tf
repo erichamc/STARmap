@@ -1,6 +1,6 @@
 resource "helm_release" "starchart" {
   name              = "starchart"
-  chart             = "../startchart"
+  chart             = "../starchart"
   namespace         = "starmap"
   dependency_update = true
   create_namespace  = true

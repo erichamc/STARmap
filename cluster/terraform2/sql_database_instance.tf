@@ -14,14 +14,16 @@ resource "google_sql_database_instance" "starmap_db_instance" {
     availability_type = "REGIONAL"
 
     ip_configuration {
-      authorized_networks {
-        name  = "croat work"
-        value = "171.65.93.102"
+      dynamic "authorized_networks" {
+        for_each = var.db_authorized_networks
+        content {
+          name  = authorized_networks.value.name
+          value = authorized_networks.value.value
+        }
       }
-
-      ipv4_enabled    = "true"
+      ipv4_enabled    = true
       private_network = google_compute_network.starmap_network.id
-      require_ssl     = "false"
+      require_ssl     = false
     }
 
     location_preference {
@@ -40,8 +42,8 @@ resource "google_sql_database_instance" "starmap_db_instance" {
       #   retention_unit   = "COUNT"
       # }
 
-      binary_log_enabled = "true"
-      enabled            = "true"
+      binary_log_enabled = true
+      enabled            = true
       # location                       = "us"
       # point_in_time_recovery_enabled = "false"
       # start_time                     = "09:00"

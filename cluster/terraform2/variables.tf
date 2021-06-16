@@ -32,3 +32,17 @@ variable "runner_enabled" {
 variable "starmap_image_tag" {
   type = string
 }
+
+variable "db_user" {
+  type = string
+}
+
+variable "db_pass" {
+  type = string
+}
+
+variable "db_authorized_networks" {
+  description = "The networks that can connect to cloudsql"
+  type        = list(any)
+  default     = []
+}
