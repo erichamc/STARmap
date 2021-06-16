@@ -1,7 +1,5 @@
 resource "google_container_cluster" "starmap_cluster" {
-  name     = var.cluster_name
-  location = var.cluster_zone
-
+  name            = var.cluster_name
   networking_mode = "VPC_NATIVE"
 
   # IP Allocation Policy required for VPC_NATIVE cluster.

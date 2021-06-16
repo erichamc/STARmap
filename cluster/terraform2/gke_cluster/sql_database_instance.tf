@@ -5,9 +5,8 @@ resource "random_id" "suffix" {
 resource "google_sql_database_instance" "starmap_db_instance" {
   # Names cannot be reused for 7-10 days after deleting, so make each attempt unique.
   name                = "${var.cluster_name}-${random_id.suffix.hex}"
-  region              = var.cluster_region
   database_version    = "MYSQL_5_7"
-  deletion_protection = true
+  deletion_protection = false
 
   settings {
     activation_policy = "ALWAYS"
@@ -24,10 +23,6 @@ resource "google_sql_database_instance" "starmap_db_instance" {
       ipv4_enabled    = true
       private_network = google_compute_network.starmap_network.id
       require_ssl     = false
-    }
-
-    location_preference {
-      zone = var.cluster_zone
     }
 
     # maintenance_window {

@@ -3,7 +3,6 @@ resource "google_compute_address" "frontend" {
   description  = "Data Portal"
   name         = "${var.cluster_name}-frontend"
   network_tier = "PREMIUM"
-  region       = var.cluster_region
 }
 
 resource "google_compute_address" "jhub" {
@@ -11,7 +10,6 @@ resource "google_compute_address" "jhub" {
   description  = "JupyterHub"
   name         = "${var.cluster_name}-jhub"
   network_tier = "PREMIUM"
-  region       = var.cluster_region
 }
 
 resource "google_compute_address" "viewer" {
@@ -19,5 +17,4 @@ resource "google_compute_address" "viewer" {
   description  = "Data Viewer"
   name         = "${var.cluster_name}-viewer"
   network_tier = "PREMIUM"
-  region       = var.cluster_region
 }

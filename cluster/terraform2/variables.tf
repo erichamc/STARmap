@@ -2,10 +2,6 @@ variable "project" {
   type = string
 }
 
-variable "cluster_name" {
-  type = string
-}
-
 variable "cluster_region" {
   type    = string
   default = "us-central1"
@@ -24,12 +20,7 @@ variable "gpu_node_zones" {
   default = ["us-central1-b", "us-central1-a", "us-central1-f"]
 }
 
-variable "runner_enabled" {
-  type    = string
-  default = true
-}
-
-variable "starmap_image_tag" {
+variable "cluster_name" {
   type = string
 }
 
@@ -45,4 +36,13 @@ variable "db_authorized_networks" {
   description = "The networks that can connect to cloudsql"
   type        = list(any)
   default     = []
+}
+
+variable "runner_enabled" {
+  type    = string
+  default = true
+}
+
+variable "starmap_image_tag" {
+  type = string
 }
