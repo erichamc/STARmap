@@ -27,26 +27,6 @@ services:
       context: ./starmap
       args:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:${TAG}
-    environment:
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-NOTSET}
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-NOTSET}
-      - DJ_HOST=datajoint_db
-      - DJ_USER
-      - DJ_PASS
-      - STARMAP_DB_PREFIX
-      - STARMAP_PROCESSED_DATA_PATH=/data/processed
-      - STARMAP_VIZ_DATA_PATH=/data/viz
-      - SQS_QUEUE=default
-      - SQS_ENDPOINT_URL=http://sqs:9324
-      - TESTDATA_BIG=/data/testdata.big
-    volumes:
-      - ${TMPDIR:-/tmp}/processed:/data/processed
-      - ${TMPDIR:-/tmp}/viz:/data/viz
-      - /media/ssd/starmap/testdata.big:/data/testdata.big
-    runtime: nvidia
-    depends_on:
-      - datajoint_db
-      - sqs
 
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:${TAG}
@@ -54,71 +34,11 @@ services:
       context: ./starmap
       args:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
-    environment:
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-NOTSET}
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-NOTSET}
-      - JHUB_PASS=argon2:$$argon2id$$v=19$$m=10240,t=10,p=8$$mvuSUDf2QH8h/GZpchx+NQ$$3IDWRA3mnTi9Ii9kvMtVHA
-      - DJ_HOST=datajoint_db
-      - DJ_USER
-      - DJ_PASS
-      - STARMAP_DB_PREFIX
-      - STARMAP_PROCESSED_DATA_PATH=/data/processed
-      - STARMAP_VIZ_DATA_PATH=/data/viz
-      - STARMAP_VIEWER=http://localhost:8181
-      - SQS_QUEUE=default
-      - SQS_ENDPOINT_URL=http://sqs:9324
-    ports:
-      - 8282:8888
-    volumes:
-      - ${TMPDIR:-/tmp}/processed:/data/processed
-      - ${TMPDIR:-/tmp}/viz:/data/viz
-    runtime: nvidia
-    depends_on:
-      - datajoint_db
-      - sqs
 
   starmap_frontend:
     image: gcr.io/starmap-251322/starmap_frontend:${TAG}
     build: ./frontend
-    ports:
-      - 8080:80
-    environment:
-      - DJ_HOST=datajoint_db
-      - DJ_USER
-      - DJ_PASS
-      - STARMAP_DB_PREFIX
-      - STARMAP_VIEWER=http://localhost:8181
-      - SECRET_KEY
-      - FRONTEND_CLIENT_ID
-      - FRONTEND_CLIENT_SECRET
-    depends_on:
-      - datajoint_db
 
   starmap_viewer:
     image: gcr.io/starmap-251322/starmap_viewer:${TAG}
     build: ./viewer
-    ports:
-      - 8181:80
-
-  datajoint_db:
-    image: datajoint/mysql:5.7
-    volumes:
-      - ${TMPDIR:-/tmp}/db:/var/lib/mysql
-    environment:
-      - MYSQL_ROOT_PASSWORD
-    ports:
-      - "3307:3306"
-
-  sqs:
-    image: roribio16/alpine-sqs
-    ports:
-      - "9324:9324"
-      - "9325:9325"
-
-  downsample:
-    image: seunglab/igneous@sha256:b359fce8e5b3e5061d6b4800fd61cd2b9b9c8c10e2b5f87f11984d1a3ee7cdfb
-    environment:
-      - SQS_URL=sqs://default
-      - SQS_ENDPOINT_URL=http://sqs:9324
-    depends_on:
-      - sqs

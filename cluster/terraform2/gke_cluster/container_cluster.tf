@@ -1,12 +1,15 @@
 resource "google_container_cluster" "starmap_cluster" {
   name            = var.cluster_name
   networking_mode = "VPC_NATIVE"
-
+  network         = google_compute_network.starmap_network.self_link
+  subnetwork      = google_compute_subnetwork.starmap_subnetwork.self_link
   # IP Allocation Policy required for VPC_NATIVE cluster.
   ip_allocation_policy {}
 
+  min_master_version = "1.21.1-gke.400"
+
   release_channel {
-    channel = "STABLE"
+    channel = "RAPID"
   }
 
   # We can't create a cluster with no node pool defined, but we want to only use

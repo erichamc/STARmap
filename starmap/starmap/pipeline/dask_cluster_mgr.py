@@ -9,7 +9,6 @@ import signal
 import socket
 
 import dask_gateway
-import datajoint as dj
 from prometheus_client import parser
 from tenacity import retry, stop_after_delay, wait_random_exponential
 
@@ -32,22 +31,26 @@ def create_gateway(as_worker=False):
 
 
 class DaskClusterManager:
-    def __init__(self, kind, models, gateway=None, hostname=None):
+    def __init__(
+        self,
+        kind,
+        cluster_defn,
+        table_join,
+        cluster_details_model,
+        gateway=None,
+        hostname=None,
+    ):
         signal.signal(signal.SIGINT, self.shutdown_gracefully)
         signal.signal(signal.SIGTERM, self.shutdown_gracefully)
 
         self.kind = kind
-        self._models = models
+        self._cluster_defn = cluster_defn
+        self.table_join = table_join
+        self._cluster_details_model = cluster_details_model
         if hostname is None:
             hostname = socket.gethostname()
 
-        try:
-            cluster_defn = (
-                self._models.DaskCluster & {"cluster_kind": self.kind}
-            ).fetch1()
-        except dj.DataJointError as err:
-            raise DaskClusterError("Worker kind not known: %s" % self.kind) from err
-        logger.info("Cluster definition: %s", cluster_defn)
+        logger.info("Cluster definition for %s: %s", kind, cluster_defn)
 
         # The api_token is associated with a set of clusters.  A cluster created with
         # an api_token can only be accessed using that api_token.  The hash of the
@@ -79,7 +82,6 @@ class DaskClusterManager:
                 "worker_memory",
                 "num_gpus",
                 "affinity_label",
-                "skip_decide_worker",
             ]
             for key in option_keys:
                 if cluster_defn[key] is not None:
@@ -111,7 +113,7 @@ class DaskClusterManager:
             cluster_kind=kind,
             cluster_name=cluster_name,
         )
-        self._models.DaskClusterDetails.insert1(self._cluster_details)
+        self._cluster_details_model.insert1(self._cluster_details)
         logger.info("Successfully created cluster: %s %s", kind, cluster_name)
 
     def __enter__(self):
@@ -122,7 +124,7 @@ class DaskClusterManager:
 
     def shutdown_gracefully(self, signum=None, frame=None):
         logger.info("Shutting down with signal %s", signum)
-        (self._models.DaskClusterDetails & self._cluster_details).delete_quick()
+        (self._cluster_details_model & self._cluster_details).delete_quick()
         if self.cluster:
             self.cluster.shutdown()
         self.cluster = None
@@ -151,30 +153,23 @@ class DaskClusterManager:
                         return
 
     def scale_or_adapt(self):
-        query = self._models.DaskCluster & {"cluster_kind": self.kind}
-        adapt = query.fetch1("adapt")
-        adapt = int(adapt)
-        if adapt:
+        if self._cluster_defn["adapt"]:
             self.adapt()
         else:
             self.scale()
 
     def scale(self):
-        query = self._models.DaskCluster & {"cluster_kind": self.kind}
-        num_workers = query.fetch1("num_workers")
+        num_workers = self._cluster_defn["num_workers"]
         self._scale(num_workers)
 
     def adapt(self):
-        query = self._models.DaskCluster & {"cluster_kind": self.kind}
-        min_workers, num_workers = query.fetch1("min_workers", "num_workers")
+        min_workers = self._cluster_defn["min_workers"]
+        num_workers = self._cluster_defn["num_workers"]
         self._adapt(min_workers, num_workers)
 
     def _adapt(self, min_workers, max_workers):
         if not self.cluster:
             return
-
-        # convert np.int returned by datajoint
-        min_workers, max_workers = int(min_workers), int(max_workers)
         logger.info("Adapting cluster in range %d - %d", min_workers, max_workers)
         self.cluster.adapt(min_workers, max_workers)
         self.cluster_check(min_workers)
@@ -182,11 +177,8 @@ class DaskClusterManager:
     def _scale(self, num_workers):
         if not self.cluster:
             return
-
-        num_workers = int(num_workers)  # convert np.int returned by datajoint
         logger.info("Scaling cluster to %d", num_workers)
         self.cluster.scale(num_workers)
-
         min_workers = max(1, num_workers // 2)
         self.cluster_check(min_workers)
 

@@ -1,0 +1,258 @@
+jupyterhub:
+  proxy:
+    service:
+      loadBalancerIP: UNSET
+    # FIXME: Only enable this if a url is provided.
+    # https:
+    #   enabled: true
+    #   hosts:
+    #     - jhub.starmap.dlab.science
+    #   letsencrypt:
+    #     contactEmail: croat@stanford.edu
+    secretToken: UNSET
+    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
+    # Still need to bounce autohttps after cluster comes up.
+    traefik:
+      image:
+        tag: v2.3
+  hub:
+    # TODO: Turn back on authentication when testing is done.
+    # config:
+    #   Authenticator:
+    #     admin_users:
+    #       - chrisroat
+    #       - erichamc
+    #     allowed_users:
+    #       - chrisroat
+    #       - deissero
+    #       - erichamc
+    #       - weallen
+    #       - yiming7chen
+    #       - Yiming7Chen
+    #       - worker
+    #   GitHubOAuthenticator:
+    #     client_id: UNSET
+    #     client_secret: UNSET
+    #     oauth_callback_url: UNSET
+    #   JupyterHub:
+    #     authenticator_class: github
+    services:
+      dask-gateway:
+        apiToken: UNSET
+    extraEnv:
+      WORKER_TOKEN:
+        valueFrom:
+          secretKeyRef:
+            name: common-secrets
+            key: WORKER_TOKEN
+    extraConfig:
+      10-workerConfig: |
+        c.JupyterHub.load_groups.update({'worker': ['worker']})
+        c.JupyterHub.api_tokens = {os.environ['WORKER_TOKEN']: 'worker'}
+
+  scheduling:
+    userScheduler:
+      enabled: true
+    podPriority:
+      # enabled: true
+      enabled: false
+    userPlaceholder:
+      # enabled: true
+      enabled: false
+      replicas: 1
+    userPods:
+      nodeAffinity:
+        matchNodePurpose: require
+  cull:
+    timeout: 259200 # (seconds) Cull server older than 3 days
+    every: 3600 # (seconds) Check every hour
+
+  singleuser:
+    memory:
+      limit: 20G
+      guarantee: 20G
+    cpu:
+      limit: 3
+      guarantee: 3
+    image:
+      name: gcr.io/starmap-251322/starmap_notebook
+      tag: null
+      pullPolicy: Always
+    startTimeout: 600
+    storage:
+      capacity: 50Gi
+    extraEnv:
+      DJ_HOST:
+        valueFrom:
+          secretKeyRef:
+            name: db-secrets
+            key: DJ_HOST
+      DJ_USER:
+        valueFrom:
+          secretKeyRef:
+            name: db-secrets
+            key: DJ_USER
+      DJ_PASS:
+        valueFrom:
+          secretKeyRef:
+            name: db-secrets
+            key: DJ_PASS
+      STARMAP_DB:
+        valueFrom:
+          secretKeyRef:
+            name: db-secrets
+            key: STARMAP_DB
+      AWS_ACCESS_KEY_ID:
+        valueFrom:
+          secretKeyRef:
+            name: aws-secrets
+            key: AWS_ACCESS_KEY_ID
+      AWS_SECRET_ACCESS_KEY:
+        valueFrom:
+          secretKeyRef:
+            name: aws-secrets
+            key: AWS_SECRET_ACCESS_KEY
+      SQS_URL:
+        valueFrom:
+          secretKeyRef:
+            name: aws-secrets
+            key: SQS_URL
+      SQS_REGION_NAME:
+        valueFrom:
+          secretKeyRef:
+            name: aws-secrets
+            key: SQS_REGION_NAME
+      WORKER_TOKEN:
+        valueFrom:
+          secretKeyRef:
+            name: common-secrets
+            key: WORKER_TOKEN
+    profileList:
+      - display_name: "Small ($120/month)"
+        description: "3 CPUs, 20GB RAM"
+        default: true
+      - display_name: "Large ($970/month)"
+        description: "30 CPUs, 160GB RAM"
+        kubespawner_override:
+          mem_limit: 160G
+          mem_guarantee: 160G
+          cpu_limit: 30
+          cpu_guarantee: 30
+      - display_name: "Large with GPU ($1150/month)"
+        description: "30 CPUs, 160GB RAM, 1 GPU"
+        kubespawner_override:
+          mem_limit: 160G
+          mem_guarantee: 160G
+          cpu_limit: 30
+          cpu_guarantee: 30
+          extra_resource_guarantees:
+            nvidia.com/gpu: 1
+          extra_resource_limits:
+            nvidia.com/gpu: 1
+dask-gateway:
+  gateway:
+    auth:
+      jupyterhub:
+        apiToken: UNSET
+    backend:
+      image:
+        name: gcr.io/starmap-251322/starmap_worker
+        tag: null
+        pullPolicy: Always
+      scheduler:
+        cores:
+          request: 1
+          limit: 1
+        memory:
+          request: 4G
+          limit: 4G
+        extraPodConfig:
+          affinity:
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: cloud.google.com/gke-preemptible
+                        operator: DoesNotExist
+
+    # Note that certain extra{Pod,Container}Config is handled in extraConfig below.
+    # One cannot have a YAML stanza above together with the corresponding stanza in
+    # options_handler below.
+
+    extraConfig:
+      optionHandler: |
+        from dask_gateway_server.options import Bool, Options, Integer, Float, Select
+        def options_handler(options):
+            opts = {
+                "adaptive_period": 30,
+                "worker_cores": options.worker_cores,
+                "worker_memory": int(options.worker_memory * 2**30),
+                "worker_extra_container_config": {
+                    "resources": {
+                        "limits": {"cpu": options.reserved_cores },
+                        "requests": {"cpu": options.reserved_cores }
+                    },
+                    "volumeMounts": [{
+                        "mountPath": "/workdir",
+                        "name": "workdir"
+                    }],
+                    "env": [{
+                        "name": "DASK_TEMPORARY_DIRECTORY",
+                        "value": "/workdir"
+                    }],
+                    "envFrom": [{
+                        "secretRef": {"name": "aws-secrets"}
+                    }],
+                },
+                "worker_extra_pod_config": {
+                    "tolerations": [{
+                        "key": "k8s.dask.org/dedicated",
+                        "operator": "Equal",
+                        "value": "worker",
+                        "effect": "NoSchedule"
+                    }],
+                    "affinity": {
+                        "nodeAffinity": {
+                            "requiredDuringSchedulingIgnoredDuringExecution": {
+                                "nodeSelectorTerms": [{
+                                    "matchExpressions": [{
+                                        "key": "cloud.google.com/gke-preemptible",
+                                        "operator": "Exists"
+                                    }]
+                                }]
+                            }
+                        }
+                    },
+                    "volumes": [{
+                        "name": "workdir",
+                        "emptyDir": {}
+                    }],
+                }
+            }
+
+            if options.affinity_label == "stitcher":
+                opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
+                opts["worker_extra_pod_config"]["tolerations"].append({
+                    "key": "starmap.org/role",
+                    "operator": "Equal",
+                    "value": "stitcher",
+                    "effect": "NoSchedule"
+                })
+
+            if options.num_gpus > 0:
+                opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
+                if "resources" not in opts["worker_extra_container_config"]:
+                    opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
+                opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
+                opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
+            return opts
+
+
+        c.Backend.cluster_options = Options(
+            Integer("worker_cores", default=6, label="Worker Cores"),
+            Float("reserved_cores", default=6, label="Reserved Cores"),
+            Integer("worker_memory", default=48, label="Worker Memory"),
+            Integer("num_gpus", default=0, label="Worker GPUs"),
+            Select("affinity_label", ["none", "stitcher"], default="none"),
+            handler=options_handler,
+        )

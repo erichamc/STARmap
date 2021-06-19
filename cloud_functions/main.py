@@ -4,7 +4,7 @@ import os
 import re
 
 # Logging in datajoint.settings outputs the database password to INFO logs!
-logging.getLogger('datajoint.settings').setLevel(logging.WARNING)
+logging.getLogger("datajoint.settings").setLevel(logging.WARNING)
 
 
 class DoneFileMonitorError(Exception):
@@ -13,33 +13,36 @@ class DoneFileMonitorError(Exception):
 
 def gcs():
     import gcsfs
+
     return gcsfs.GCSFileSystem()
 
 
 def done_file_monitor(data, context):
     """Main entry point for handling StarMap done files based on GCS file trigger."""
-    bucket = data['bucket']
-    blob_name = data['name']
-    filename = f'gs://{bucket}/{blob_name}'
+    bucket = data["bucket"]
+    blob_name = data["name"]
+    filename = f"gs://{bucket}/{blob_name}"
     print('File notification for "%s"' % filename)
 
-    if not filename.endswith('.done'):
+    if not filename.endswith(".done"):
         return
 
-    print('Found done file')
+    print("Found done file")
     file_prefix = filename[:-5]
 
-    json_filename = file_prefix + '.json'
+    json_filename = file_prefix + ".json"
     if gcs().exists(json_filename):
-        print('Schema done file')
+        print("Schema done file")
         acquisition_name = get_acquisition_name_from_schema(filename)
         insert_acquisition(acquisition_name, filename)
     else:
-        print('Round done file')
+        print("Round done file")
         base_prefix = os.path.basename(file_prefix)
         acquisition_name, rnd = get_round_details(filename)
         # Real json_filename needs to be constructed.
-        json_filename = get_json_filename_from_round_done_file(acquisition_name, filename)
+        json_filename = get_json_filename_from_round_done_file(
+            acquisition_name, filename
+        )
         insert_round(acquisition_name, rnd, base_prefix)
 
 
@@ -50,25 +53,29 @@ def get_acquisition_name_from_schema(done_filename):
       name = 20200106OFC8s3
     """
     basename = os.path.basename(done_filename)
-    match = re.match(r'^(?P<name>[^_]+)_[^_]+_config\.done$', basename)
+    match = re.match(r"^(?P<name>[^_]+)_[^_]+_config\.done$", basename)
     if not match:
-        raise DoneFileMonitorError('Invalid format for done file: %s' % basename)
-    return match.group('name')
+        raise DoneFileMonitorError("Invalid format for done file: %s" % basename)
+    return match.group("name")
 
 
 def get_json_filename_from_round_done_file(acquisition_name, done_filename):
-    json_pattern = os.path.join(os.path.dirname(done_filename), acquisition_name + '*.json')
+    json_pattern = os.path.join(
+        os.path.dirname(done_filename), acquisition_name + "*.json"
+    )
     globs = gcs().glob(json_pattern)
     if len(globs) != 1:
-        raise DoneFileMonitorError('Could not locate schema json file: %s' % json_pattern)
+        raise DoneFileMonitorError(
+            "Could not locate schema json file: %s" % json_pattern
+        )
     return globs[0]
 
 
 def get_secret(client, secret_name):
-    project_id = os.environ['GCP_PROJECT']
-    resource_name = f'projects/{project_id}/secrets/{secret_name}/versions/latest'
+    project_id = os.environ["GCP_PROJECT"]
+    resource_name = f"projects/{project_id}/secrets/{secret_name}/versions/latest"
     response = client.access_secret_version(resource_name)
-    return response.payload.data.decode('UTF-8')
+    return response.payload.data.decode("UTF-8")
 
 
 def get_round_details(done_filename):
@@ -79,34 +86,43 @@ def get_round_details(done_filename):
       round = 9
     """
     basename = os.path.basename(done_filename)
-    match = re.match(r'^(?P<name>[^_]+)_round(?P<round>\d+)_\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.\d{2}\.done$', basename)
+    match = re.match(
+        r"^(?P<name>[^_]+)_round(?P<round>\d+)_\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.\d{2}\.done$",
+        basename,
+    )
     if not match:
-        raise DoneFileMonitorError('Invalid format for done file: %s' % basename)
-    return match.groups(['name', 'round'])
+        raise DoneFileMonitorError("Invalid format for done file: %s" % basename)
+    return match.groups(["name", "round"])
 
 
 def insert_acquisition(name, done_filename):
     models = get_models()
     models.AcquisitionDoneFile.insert1(
-        dict(acquisition_name=name, acquisition_done_file=done_filename))
+        dict(acquisition_name=name, acquisition_done_file=done_filename)
+    )
 
 
 def insert_round(acquisition_name, rnd, prefix):
     models = get_models()
     models.AcquisitionRoundPrefix.insert1(
-        dict(acquisition_name=acquisition_name, acquisition_round=rnd, acquisition_round_prefix=prefix))
+        dict(
+            acquisition_name=acquisition_name,
+            acquisition_round=rnd,
+            acquisition_round_prefix=prefix,
+        )
+    )
 
 
 def get_models():
     from google.cloud import secretmanager
+
     client = secretmanager.SecretManagerServiceClient()
 
-    starmap_db_prefix = os.environ['STARMAP_DB_PREFIX']
-    os.environ['DJ_HOST'] = get_secret(client, 'dj-host')
-    os.environ['DJ_USER'] = get_secret(client, 'dj-user')
-    os.environ['DJ_PASS'] = get_secret(client, 'dj-pass')
-
-    db_name = f'{starmap_db_prefix}_starmap'
+    dn_name = os.environ["STARMAP_DB"]
+    os.environ["DJ_HOST"] = get_secret(client, "dj-host")
+    os.environ["DJ_USER"] = get_secret(client, "dj-user")
+    os.environ["DJ_PASS"] = get_secret(client, "dj-pass")
 
     from datajoint import schemas
-    return schemas.VirtualModule('models.py', db_name)
+
+    return schemas.VirtualModule("models.py", db_name)

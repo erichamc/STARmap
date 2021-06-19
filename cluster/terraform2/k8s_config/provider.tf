@@ -1,6 +1,10 @@
 terraform {
   required_version = ">= 0.13"
   required_providers {
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 3.70.0"
+    }
     kubernetes = {
       source  = "hashicorp/kubernetes"
       version = ">= 2.0.3"
@@ -13,5 +17,50 @@ terraform {
       source  = "hashicorp/helm"
       version = ">= 2.1.0"
     }
+  }
+}
+
+provider "google" {
+  project = data.terraform_remote_state.gke_cluster.outputs.project
+  region  = data.terraform_remote_state.gke_cluster.outputs.cluster_region
+  zone    = data.terraform_remote_state.gke_cluster.outputs.cluster_zone
+}
+
+data "google_client_config" "default" {}
+
+data "google_container_cluster" "gke_cluster" {
+  name     = data.terraform_remote_state.gke_cluster.outputs.google_container_cluster_starmap_cluster_name
+  location = data.terraform_remote_state.gke_cluster.outputs.google_container_cluster_starmap_cluster_location
+}
+
+provider "kubernetes" {
+  host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+  token = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(
+    data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+  )
+}
+
+provider "kubectl" {
+  host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+  token = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(
+    data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+  )
+  load_config_file = false
+}
+
+provider "helm" {
+  kubernetes {
+    host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+    token = data.google_client_config.default.access_token
+    cluster_ca_certificate = base64decode(
+      data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+    )
+  }
+  experiments {
+    # Experimental setting to diff the underlying helm charts.
+    # https://github.com/hashicorp/terraform-provider-helm/pull/702
+    manifest = true
   }
 }

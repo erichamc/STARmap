@@ -33,7 +33,7 @@
 "oauthlib","3.1.1","BSD License","The OAuthlib Community","https://github.com/oauthlib/oauthlib"
 "panel","0.11.3","BSD License","HoloViz","http://panel.holoviz.org"
 "param","1.10.1","BSD License","HoloViz","http://param.holoviz.org/"
-"prompt-toolkit","3.0.18","BSD License","Jonathan Slenders","https://github.com/prompt-toolkit/python-prompt-toolkit"
+"prompt-toolkit","3.0.19","BSD License","Jonathan Slenders","https://github.com/prompt-toolkit/python-prompt-toolkit"
 "pycparser","2.20","BSD License","Eli Bendersky","https://github.com/eliben/pycparser"
 "pyct","0.4.8","BSD License","HoloViz","https://github.com/pyviz-dev/pyct"
 "python-dotenv","0.17.1","BSD License","Saurabh Kumar","https://github.com/theskumar/python-dotenv"

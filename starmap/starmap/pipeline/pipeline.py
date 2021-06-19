@@ -49,12 +49,11 @@ def check_full(rounds, channels):
         raise PipelineError(msg)
 
 
-def get_schema_and_models(prefix=None):
+def get_schema_and_models(db_name=None):
     import datajoint as dj
 
-    if prefix is None:
-        prefix = os.environ["STARMAP_DB_PREFIX"]
-    db_name = f"{prefix}_starmap"
+    if db_name is None:
+        db_name = os.environ["STARMAP_DB"]
     schema = dj.schema(db_name)
 
     class ParamsMixin:
@@ -66,19 +65,14 @@ def get_schema_and_models(prefix=None):
         """Provides methods for creating paths unique to a db key."""
 
         def proc_path(self, column, key):
-            return self._path(column, key, "processing_dir")
+            return self._path(column, key, "PROCESSING_PATH")
 
         def viz_path(self, column, key):
-            return self._path(column, key, "visualization_dir")
+            return self._path(column, key, "VISUALIZATION_PATH")
 
-        def _path(self, column, key, metadata_name):
+        def _path(self, column, key, path_var):
             """Given a key, provide a unique path based on the base directory, db and table."""
-            query = Pipeline.Constants & {"name": metadata_name}
-            try:
-                basedir = query.fetch1("value")
-            except dj.DataJointError as err:
-                raise PipelineError(f"Missing {metadata_name} in Metadata tbl") from err
-
+            basedir = os.environ[path_var]
             primary_attrs = set(self.primary_key)
             try:
                 primary_key = {a: key[a] for a in primary_attrs}
@@ -87,7 +81,7 @@ def get_schema_and_models(prefix=None):
 
             key_hash = dj.hash.key_hash(primary_key)
             path_full = io.join(
-                basedir, self.database, self.table_name, column, key_hash
+                basedir, "data", self.database, self.table_name, column, key_hash
             )
             key[column] = path_full
             return path_full
@@ -140,48 +134,12 @@ def get_schema_and_models(prefix=None):
 
     class Pipeline:
         @schema
-        class Constants(dj.Lookup):
-            definition = """
-            name: varchar(32)
-            ---
-            value: varchar(2000)
-            """
-
-        @schema
-        class DaskCluster(dj.Lookup):
-            definition = """
-            cluster_kind: varchar(32)
-            ---
-            worker_cores: int
-            reserved_cores: int
-            worker_memory: int  # GB
-            num_gpus: int
-            affinity_label = NULL: varchar(30)
-            skip_decide_worker: int
-            min_workers: int
-            num_workers: int
-            adapt: int
-            """
-
-        @schema
-        class DaskClusterTableJoin(dj.Lookup):
-            definition = """
-            dask_cluster_table_join_id : int auto_increment
-            ---
-            -> DaskCluster
-            table_name : varchar(300)
-            stitch_algorithm = NULL : varchar(30)
-            max_calls : int
-            dask_cluster_table_join_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-        @schema
         class DaskClusterDetails(dj.Lookup):
             definition = """
             api_token_hash: char(32)
             hostname: varchar(253)
             ---
-            -> DaskCluster
+            cluster_kind: varchar(32)
             cluster_name: char(64)
             dask_cluster_name_ts = CURRENT_TIMESTAMP : timestamp
             """

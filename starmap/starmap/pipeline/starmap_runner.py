@@ -3,6 +3,8 @@
 import atexit
 import argparse
 import logging
+import json
+import os
 import time
 
 from starmap import pipeline
@@ -10,10 +12,34 @@ from starmap import pipeline
 logger = logging.getLogger(__name__)
 
 
-def main(cluster_kind):
+class StarMapRunnerError(Exception):
+    pass
+
+
+def main(cluster_kind, dask_clusters, dask_table_join):
     schema, models = pipeline.get_schema_and_models()
+    existing_tables = pipeline.get_sorted_computed_tables(schema, models)
+    existing_tables = set(existing_tables)
+    configured_tables = {e["table"] for e in dask_table_join}
+    if existing_tables != configured_tables:
+        unconfigured = existing_tables - configured_tables
+        extra = configured_tables - existing_tables
+        raise StarMapRunnerError(
+            "Bad table config.  Unconfigured tables: %s.  Extra tables: %s"
+            % (unconfigured, extra)
+        )
+
+    cluster_defn = dask_clusters[cluster_kind]
+    table_join = {
+        e["table"]: (e["algo"], e["max_calls"])
+        for e in dask_table_join
+        if e["kind"] == cluster_kind
+    }
+
     gateway = pipeline.create_gateway()
-    mgr_to_cleanup = pipeline.DaskClusterManager(cluster_kind, models, gateway)
+    mgr_to_cleanup = pipeline.DaskClusterManager(
+        cluster_kind, cluster_defn, table_join, models.DaskClusterDetails, gateway
+    )
 
     # Make sure the mgr is cleaned if there is a problem.
     # This might not be necessary, but there seems to be some way for
@@ -46,7 +72,11 @@ def main(cluster_kind):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    choices = pipeline.get_models().DaskCluster().fetch("cluster_kind").tolist()
+
+    dask_clusters = os.environ["DASK_CLUSTERS"]
+    dask_clusters = json.loads(dask_clusters)
+    choices = list(dask_clusters.keys())
+
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "--cluster",
@@ -58,4 +88,7 @@ if __name__ == "__main__":
     import prometheus_client as prom
 
     prom.start_http_server(8080)
-    main(args.cluster)
+
+    dask_table_join = os.environ["DASK_TABLE_JOIN"]
+    dask_table_join = json.loads(dask_table_join)
+    main(args.cluster, dask_clusters, dask_table_join)

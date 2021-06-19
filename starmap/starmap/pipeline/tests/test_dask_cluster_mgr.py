@@ -54,18 +54,21 @@ def gateway(testdata, find_free_port):
     process.terminate()
 
 
-@pytest.fixture(autouse=True)
-def setup_db(models):
-    clusters = [
-        ("c1", 2, 2, 20, 0, None, 0, 0, 0, 0),
-        ("c2", 8, 8, 180, 0, None, 0, 0, 0, 0),
-    ]
-    models.DaskCluster.insert(clusters)
-
-
 @pytest.mark.slow("Takes many seconds to start of server and create db")
 def test_dask_cluster_mgr(gateway, models):
-    with pipeline.DaskClusterManager("c1", models, gateway) as mgr:
+    cluster_defn = {
+        "worker_cores": 1,
+        "reserved_cores": 15,
+        "worker_memory": 90,
+        "min_workers": 1,
+        "num_workers": 1,
+        "num_gpus": 1,
+        "affinity_label": "stitcher",
+        "adapt": False,
+    }
+    with pipeline.DaskClusterManager(
+        "c1", cluster_defn, None, models.DaskClusterDetails, gateway
+    ) as mgr:
         # Verify kind is set correctly
         assert mgr.kind == "c1"  #
         # Verify the db entry is correct
@@ -75,14 +78,9 @@ def test_dask_cluster_mgr(gateway, models):
     # Check that the db is cleaned up.
     assert len(models.DaskClusterDetails()) == 0
 
-    # Non-existent cluster kind raises exception.
-    with pytest.raises(pipeline.DaskClusterError):
-        pipeline.DaskClusterManager("c3", models, gateway)
-
-    # Check that the db is cleaned up.
-    assert len(models.DaskClusterDetails()) == 0
-
-    with pipeline.DaskClusterManager("local", models, gateway) as mgr:
+    with pipeline.DaskClusterManager(
+        "local", None, None, models.DaskClusterDetails, gateway
+    ) as mgr:
         assert mgr.kind == "local"
         assert mgr.client is None
         assert mgr.cluster is None

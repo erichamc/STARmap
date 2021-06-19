@@ -40,6 +40,13 @@ def testdata():
     return pathlib.Path(__file__).parent / "testdata"
 
 
+@pytest.fixture(autouse=True)
+def output_paths(tmp_path, monkeypatch):
+    """Required env vars for the pipeline to run."""
+    monkeypatch.setenv("PROCESSING_PATH", str(tmp_path / "processing"))
+    monkeypatch.setenv("VISUALIZATION_PATH", str(tmp_path / "visualization"))
+
+
 @pytest.fixture
 def dj_env(monkeypatch):
     required_env_vars = ["DJ_HOST", "DJ_USER", "DJ_PASS"]
@@ -51,11 +58,11 @@ def dj_env(monkeypatch):
         )
         return
 
-    monkeypatch.setenv("STARMAP_DB_PREFIX", "dev_test" + uuid.uuid4().hex[:16])
+    monkeypatch.setenv("STARMAP_DB", "dev_test" + uuid.uuid4().hex[:16])
 
 
 @pytest.fixture()
-def schema_models_empty(dj_env):
+def schema_models(dj_env):
     from starmap import pipeline
 
     schema, models = pipeline.get_schema_and_models()
@@ -63,17 +70,30 @@ def schema_models_empty(dj_env):
     schema.drop(force=True)
 
 
-@pytest.fixture()
-def schema_models(dj_env, tmp_path):
-    from starmap.pipeline import starmap_db_init
-
-    proc_path = tmp_path / "proc"
-    viz_path = tmp_path / "viz"
-    schema, models = starmap_db_init.init(str(proc_path), str(viz_path), "local")
-    yield schema, models
-    schema.drop(force=True)
-
-
 @pytest.fixture
 def models(schema_models):
     return schema_models[1]
+
+
+@pytest.fixture
+def cluster_mgr(schema_models):
+    from starmap import pipeline
+
+    schema, models = schema_models
+    cluster_defn = {
+        "worker_cores": 0,
+        "reserved_cores": 0,
+        "worker_memory": 0,
+        "min_workers": 0,
+        "num_workers": 0,
+        "num_gpus": 0,
+        "affinity_label": None,
+        "adapt": False,
+    }
+
+    computed_tables = pipeline.get_sorted_computed_tables(schema, models)
+    # Local clusters use max_calls=0 (which will be None) for all tables.
+    table_join = {t: (None, 0) for t in computed_tables}
+    return pipeline.DaskClusterManager(
+        "local", cluster_defn, table_join, models.DaskClusterDetails
+    )

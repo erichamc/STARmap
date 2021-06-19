@@ -24,7 +24,7 @@ shift
 
 pushd ${subdir}
 
-rm -f Pipfile.lock requirements.txt licenses.csv
+rm -f Pipfile.lock requirements.txt licenses.csv dep_graph.txt
 
 pipenv --rm
 pipenv lock

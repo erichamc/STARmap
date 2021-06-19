@@ -104,8 +104,8 @@ RUN pip install igneous-pipeline
 
 # Add distributed update with skip_decide_worker feature.
 RUN pip install --upgrade \
-    git+https://github.com/dask/dask.git@ca94cb9fce5fd487330d0eac97063f2970ee1781#egg=dask \
-    git+https://github.com/deisseroth-lab/distributed.git@3bbb2c12eee8ae1388235a33d7008a432e4d12d5#egg=distributed
+    git+https://github.com/dask/dask.git@80f860bce022d015b53b67adc60f376ec1559929#egg=dask \
+    git+https://github.com/dask/distributed.git@fced981adf6b8d95900cc3e089237201251f803f#egg=distributed
 
 COPY requirements.txt /starmap/requirements.txt
 

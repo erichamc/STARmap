@@ -1,0 +1,278 @@
+[
+    {
+        "table": "CellExpandConvert", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "CellSegmentConvert", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "ConvexHull", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "FeatureSegmentJoin", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "FeatureSparseSegmentJoin", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "Featurize", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "NormalizeRound", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "NucleusSegmentConvert", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "RawDataQaRound", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "RegisterConvertRound", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "StitchRound", 
+        "kind": "cpu-1-45", 
+        "algo": "adjacent", 
+        "max_calls": 1
+    }, 
+    {
+        "table": "StitchConvertRound", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "TiffStackRound", 
+        "kind": "cpu-1-6", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "Analyze", 
+        "kind": "cpu-1-24", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "FeaturizeSparse", 
+        "kind": "cpu-1-24", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "CellExpand", 
+        "kind": "gpu-20", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "RegisterFullRound", 
+        "kind": "gpu-20", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "RegisterComb", 
+        "kind": "gpu-20", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "RegisterStainRound", 
+        "kind": "gpu-20", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "PreprocessRound", 
+        "kind": "gpu-40", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "CellSegment", 
+        "kind": "mxnet-40", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "NucleusSegment", 
+        "kind": "mxnet-40", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "StitchRound", 
+        "kind": "stitch", 
+        "algo": "terastitch", 
+        "max_calls": 1
+    }, 
+    {
+        "table": "AnalyzeCarryOver", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "CorrectCarryOver", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 1
+    }, 
+    {
+        "table": "Acquisition", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "AcquisitionMetadata", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "AcquisitionRoundMetadata", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "Normalize", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "NormalizeDone", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "Preprocess", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterStain", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterFull", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterFullDone", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterConvert", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterViz", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterVizRound", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "RegisterVizDone", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "SegmentViz", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "Stitch", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "StitchDone", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "StitchConvert", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "StitchViz", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "StitchVizRound", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "StitchVizDone", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }, 
+    {
+        "table": "TiffStack", 
+        "kind": "local", 
+        "algo": null, 
+        "max_calls": 0
+    }
+]

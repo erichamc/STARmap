@@ -1,4 +1,4 @@
 resource "google_compute_network" "starmap_network" {
-  description = "Default network for the project"
+  description = "Private network for the cluster"
   name        = var.cluster_name
 }

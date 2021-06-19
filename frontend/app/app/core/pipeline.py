@@ -2,6 +2,7 @@
 import base64
 import collections
 import hashlib
+import json
 import logging
 import os
 import pickle
@@ -21,7 +22,6 @@ from flask import (
     Markup,
     abort,
     flash,
-    json,
     jsonify,
     redirect,
     render_template,
@@ -43,9 +43,7 @@ DASK_GATEWAY = "https://jhub.starmap.dlab.science/services/dask-gateway"
 
 logger = logging.getLogger(__name__)
 
-models = dj.create_virtual_module(
-    "pipeline.py", os.environ["STARMAP_DB_PREFIX"] + "_starmap"
-)
+models = dj.create_virtual_module("pipeline.py", os.environ["STARMAP_DB"])
 
 pipeline_bp = Blueprint("pipeline", __name__)
 default_breadcrumb_root(pipeline_bp, ".")
@@ -208,8 +206,10 @@ def clusters():
 def todo():
     table_names = get_sorted_computed_tables(models.schema, models)
     work = []
-    join = models.DaskClusterTableJoin.fetch("table_name", "cluster_kind")
-    join = dict(zip(*join))
+
+    join = os.environ["DASK_TABLE_JOIN"]
+    join = json.loads(join)
+    join = {e["table"]: e["kind"] for e in join}
 
     processing = getattr(models, "Processing")
     specification = getattr(models, "Specification")

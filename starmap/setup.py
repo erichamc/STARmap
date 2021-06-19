@@ -26,7 +26,6 @@ setuptools.setup(
     python_requires=">=3.7",
     scripts=[
         "starmap/pipeline/starmap_runner.py",
-        "starmap/pipeline/starmap_db_init.py",
     ],
     install_requires=[
         # Direct dependencies
@@ -37,6 +36,7 @@ setuptools.setup(
         "dask[complete]==2021.6.0",
         "dask_gateway==0.9.0",
         "datajoint>=0.12",
+        "gcsfs>=0.8",
         "h5py>=2.10",
         "lmfit>=1.0.0",
         "mpi4py==3.0.3",
@@ -58,7 +58,6 @@ setuptools.setup(
         "distributed==2021.6.0",
         "imagecodecs>=2020.2.18",
         "fsspec>=2021.4.0",
-        "gcsfs>=0.8",
         "numba>=0.48",
         "tables>=3.6",
     ],

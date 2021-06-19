@@ -12,7 +12,9 @@ from starmap import starmap_api, pipeline, storage
 
 
 @pytest.mark.slow(reason="20 seconds")
-def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_big):
+def test_single_round_combinatorial(
+    schema_models, cluster_mgr, tmp_path, testdata, testdata_big
+):
     schema, models = schema_models
     psf_dirname = str(testdata / "config4.ijm")
     models.PreprocessParams.insert1(
@@ -93,6 +95,7 @@ def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_
     ) = setup_pipeline(
         schema,
         models,
+        cluster_mgr,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -130,6 +133,7 @@ def test_single_round_combinatorial(schema_models, tmp_path, testdata, testdata_
 )
 def test_bOt16smv2(
     schema_models,
+    cluster_mgr,
     tmp_path,
     testdata,
     testdata_big,
@@ -197,6 +201,7 @@ def test_bOt16smv2(
     ) = setup_pipeline(
         schema,
         models,
+        cluster_mgr,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -240,6 +245,7 @@ def test_bOt16smv2(
 @pytest.mark.slow(reason="4 minutes")
 def test_20201028ofc200retro4v2(
     schema_models,
+    cluster_mgr,
     tmp_path,
     testdata,
     testdata_big,
@@ -308,6 +314,7 @@ def test_20201028ofc200retro4v2(
     ) = setup_pipeline(
         schema,
         models,
+        cluster_mgr,
         tmp_path,
         testdata_big,
         spec_pipeline,
@@ -402,6 +409,7 @@ def setup_common_spec(models, dna_rnd):
 def setup_pipeline(
     schema,
     models,
+    cluster_mgr,
     tmp_path,
     testdata_big,
     spec_pipeline,
@@ -428,9 +436,8 @@ def setup_pipeline(
     # The topological sort order that `pipeline.populate` is not guaranteed to
     # fully complete an acquisition in less than 3 passes.
 
-    mgr = pipeline.DaskClusterManager("local", models)
     for _ in range(3):
-        pipeline.populate(schema, models, mgr)
+        pipeline.populate(schema, models, cluster_mgr)
 
     num_rounds = len(models.Acquisition.AcquisitionRound())
     num_channels = len(models.Acquisition.AcquisitionChannel()) // num_rounds

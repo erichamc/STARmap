@@ -17,8 +17,7 @@ def client():
 
 @pytest.fixture(autouse=True)
 def models():
-    schema = os.environ["STARMAP_DB_PREFIX"]
-    db_name = f"{schema}_starmap"
+    db_name = os.environ["STARMAP_DB"]
     models = dj.create_virtual_module("pipeline_test_models.py", db_name)
     delete_all_tables(models)
     yield models

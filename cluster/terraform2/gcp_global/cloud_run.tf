@@ -1,0 +1,50 @@
+resource "google_cloud_run_service" "viewer" {
+  name     = "viewer"
+  location = var.cluster_region
+
+  template {
+    spec {
+      containers {
+        image = "gcr.io/starmap-251322/starmap_viewer:${var.starmap_image_tag}"
+        ports {
+          container_port = 80
+          name           = "http1"
+        }
+      }
+    }
+  }
+  traffic {
+    percent         = 100
+    latest_revision = true
+  }
+}
+
+resource "google_cloud_run_domain_mapping" "viewer" {
+  location = google_cloud_run_service.viewer.location
+  name     = var.viewer_url
+
+  metadata {
+    namespace = var.project
+  }
+
+  spec {
+    route_name = google_cloud_run_service.viewer.name
+  }
+}
+
+data "google_iam_policy" "noauth" {
+  binding {
+    role = "roles/run.invoker"
+    members = [
+      "allUsers",
+    ]
+  }
+}
+
+resource "google_cloud_run_service_iam_policy" "noauth" {
+  location = google_cloud_run_service.viewer.location
+  project  = google_cloud_run_service.viewer.project
+  service  = google_cloud_run_service.viewer.name
+
+  policy_data = data.google_iam_policy.noauth.policy_data
+}

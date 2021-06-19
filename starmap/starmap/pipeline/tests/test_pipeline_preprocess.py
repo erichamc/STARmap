@@ -6,7 +6,7 @@ from starmap import io, io_lib, pipeline, storage
 
 
 @pytest.mark.slow(reason="13 seconds")
-def test_qa(schema_models, testdata_big):
+def test_qa(schema_models, cluster_mgr, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
@@ -25,8 +25,7 @@ def test_qa(schema_models, testdata_big):
         )
     )
 
-    mgr = pipeline.DaskClusterManager("local", models)
-    pipeline.populate(schema, models, mgr)
+    pipeline.populate(schema, models, cluster_mgr)
 
     chn, num, img = models.RawDataQaRound.Fov().fetch(
         "raw_data_qa_round_channel", "raw_data_qa_round_num", "raw_data_qa_round_image"
@@ -39,7 +38,7 @@ def test_qa(schema_models, testdata_big):
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="2 minutes")
-def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
+def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
@@ -83,11 +82,10 @@ def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
-    mgr = pipeline.DaskClusterManager("local", models)
     # The topological sort order that `pipeline.populate` is not guaranteed to
     # fully complete an acquisition in less than 3 passes.
     for _ in range(3):
-        pipeline.populate(schema, models, mgr)
+        pipeline.populate(schema, models, cluster_mgr)
 
     stitch_solutions_path = (models.StitchRound & params).fetch1(
         "stitch_round_solutions_path"
@@ -117,7 +115,7 @@ def test_pipeline_stitch_nodeconv(schema_models, testdata_big):
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="40 seconds")
-def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
+def test_pipeline_deconvolve(schema_models, cluster_mgr, testdata, testdata_big):
     schema, models = schema_models
 
     acq_name = "testacq"
@@ -162,8 +160,7 @@ def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
         {"acquisition_name": acq_name, "specification_params_name": "test-params"}
     )
 
-    mgr = pipeline.DaskClusterManager("local", models)
-    pipeline.populate(schema, models, mgr)
+    pipeline.populate(schema, models, cluster_mgr)
 
     tiff_path = models.TiffStackRound().fetch1("tiff_stack_round_path")
     deconv_path = models.PreprocessRound().fetch1("preprocess_round_path")
@@ -181,7 +178,7 @@ def test_pipeline_deconvolve(schema_models, testdata, testdata_big):
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="12 seconds")
-def test_pipeline_passthrough(schema_models, testdata, testdata_big):
+def test_pipeline_passthrough(schema_models, cluster_mgr, testdata, testdata_big):
     schema, models = schema_models
 
     acq_name = "testacq"
@@ -215,8 +212,7 @@ def test_pipeline_passthrough(schema_models, testdata, testdata_big):
         {"acquisition_name": acq_name, "specification_params_name": "noop-spec"}
     )
 
-    mgr = pipeline.DaskClusterManager("local", models)
-    pipeline.populate(schema, models, mgr)
+    pipeline.populate(schema, models, cluster_mgr)
 
     tiff_path = models.TiffStackRound().fetch1("tiff_stack_round_path")
     deconv_path = models.PreprocessRound().fetch1("preprocess_round_path")

@@ -6,3 +6,9 @@ terraform {
     }
   }
 }
+
+provider "google" {
+  project = var.project
+  region  = var.cluster_region
+  zone    = var.cluster_zone
+}
