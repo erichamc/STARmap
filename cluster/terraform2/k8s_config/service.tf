@@ -6,7 +6,7 @@ resource "kubernetes_service" "frontend" {
 
   spec {
     external_traffic_policy = "Cluster"
-    load_balancer_ip        = data.terraform_remote_state.gcp_global.outputs.google_compute_address_frontend_address
+    load_balancer_ip        = data.terraform_remote_state.gke_cluster.outputs.google_compute_address_frontend_address
 
     port {
       port        = "80"

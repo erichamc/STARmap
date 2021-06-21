@@ -8,7 +8,6 @@ resource "google_cloud_run_service" "viewer" {
         image = "gcr.io/starmap-251322/starmap_viewer:${var.starmap_image_tag}"
         ports {
           container_port = 80
-          name           = "http1"
         }
       }
     }
@@ -21,7 +20,7 @@ resource "google_cloud_run_service" "viewer" {
 
 resource "google_cloud_run_domain_mapping" "viewer" {
   location = google_cloud_run_service.viewer.location
-  name     = var.viewer_url
+  name     = local.viewer_url
 
   metadata {
     namespace = var.project

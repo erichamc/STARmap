@@ -1,3 +1,11 @@
+// Global deployment information
+data "terraform_remote_state" "gcp_global" {
+  backend = "local"
+  config = {
+    path = "../gcp_global/terraform.tfstate"
+  }
+}
+
 variable "project" {
   type = string
 }

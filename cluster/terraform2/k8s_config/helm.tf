@@ -27,7 +27,7 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.proxy.service.loadBalancerIP"
-    value = data.terraform_remote_state.gcp_global.outputs.google_compute_address_jhub_address
+    value = data.terraform_remote_state.gke_cluster.outputs.google_compute_address_jhub_address
   }
 
   set {

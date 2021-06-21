@@ -10,7 +10,13 @@ variable "starmap_image_tag" {
   type = string
 }
 
-variable "viewer_url" {
-  description = "URL where data viewer will be served.  It's CNAME record needs to point to ghs.googlehosted.com"
-  type        = string
+variable "domain" {
+  type    = string
+  default = "dlab.science"
+}
+
+variable "viewer_subdomain" {
+  type    = string
+  default = "viewer"
+
 }

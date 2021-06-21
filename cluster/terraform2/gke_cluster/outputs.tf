@@ -54,3 +54,11 @@ output "google_container_cluster_starmap_cluster_name" {
 output "google_container_cluster_starmap_cluster_location" {
   value = google_container_cluster.starmap_cluster.location
 }
+
+output "google_compute_address_frontend_address" {
+  value = google_compute_address.frontend.address
+}
+
+output "google_compute_address_jhub_address" {
+  value = google_compute_address.jhub.address
+}
