@@ -299,11 +299,11 @@
                 "complete"
             ],
             "hashes": [
-                "sha256:234f62f8e9e5fd60cd669de16ad29b2c7bdad76c3a2ff0ac1eb854e80106f5af",
-                "sha256:ac4ec1e622bc220a057ad424ec5303f8ad96a70d672ccdb4ad60bf56d00fa1b7"
+                "sha256:8fd0949fbd273181784b635f21713aea0784ef01a805104931fa0cd6ae233ba8",
+                "sha256:a14096602565661605ede0f15c5478a930fcc8b52b8a77a17b1fcae8c23a30ae"
             ],
             "markers": "python_version >= '3.7'",
-            "version": "==2021.6.0"
+            "version": "==2021.6.1"
         },
         "dask-gateway": {
             "hashes": [
@@ -329,10 +329,10 @@
         },
         "distributed": {
             "hashes": [
-                "sha256:0ad3db5d2618fc29291b02e8ebc7a1ff6cfce5013455143c3e1bce438b2b5a48",
-                "sha256:3f4b1ab97a4027c57314ab9e546dae6e4ce4dc61c7ea47e80abe32cfd475c05f"
+                "sha256:67bf61fd6022a397625f69b20a1c7c1cf0167b6441e008f0ed86dc8785d46057",
+                "sha256:6ff4f7c199c17b7191c37073cb89315af4e17f4e26450bf757ef273cc9bfa8de"
             ],
-            "version": "==2021.6.0"
+            "version": "==2021.6.1"
         },
         "fasteners": {
             "hashes": [

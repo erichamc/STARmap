@@ -102,11 +102,6 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
 # Install igneous in order to use its command-line interface.
 RUN pip install igneous-pipeline
 
-# Add distributed update with skip_decide_worker feature.
-RUN pip install --upgrade \
-    git+https://github.com/dask/dask.git@80f860bce022d015b53b67adc60f376ec1559929#egg=dask \
-    git+https://github.com/dask/distributed.git@fced981adf6b8d95900cc3e089237201251f803f#egg=distributed
-
 COPY requirements.txt /starmap/requirements.txt
 
 RUN pip install --requirement /starmap/requirements.txt
