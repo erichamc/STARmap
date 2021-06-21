@@ -150,7 +150,17 @@ def igneous_downsample(src, queue, **kwargs):
     """
     if io.is_local(src):
         src = f"file://{src}"
-    command.execute(["igneous", "downsample", src, "--queue", queue, "--volumetric"])
+    command.execute(
+        [
+            "igneous",
+            "downsample",
+            src,
+            "--queue",
+            queue,
+            "--volumetric",
+            "--fill-missing",
+        ]
+    )
 
 
 def igneous_local(src, **kwargs):
