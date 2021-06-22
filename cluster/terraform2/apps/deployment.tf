@@ -98,110 +98,113 @@ resource "kubernetes_deployment" "runner" {
   }
 }
 
-# resource "kubernetes_deployment" "frontend" {
-#   metadata {
-#     name      = "frontend"
-#     namespace = kubernetes_namespace.starmap.metadata[0].name
-#     labels    = { app = "frontend" }
-#   }
-#   spec {
-#     selector {
-#       match_labels = { app = "frontend" }
-#     }
-#     template {
-#       metadata {
-#         labels = { app = "frontend" }
-#       }
-#       spec {
-#         container {
-#           name              = "frontend"
-#           image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
-#           image_pull_policy = "Always"
+resource "kubernetes_deployment" "frontend" {
+  # Depends on the runners to have created the database.
+  depends_on = [kubernetes_deployment.runner]
 
-#           resources {
-#             limits = {
-#               cpu    = "800m"
-#               memory = "5Gi"
-#             }
-#             requests = {
-#               cpu    = "800m"
-#               memory = "5Gi"
-#             }
-#           }
+  metadata {
+    name      = "frontend"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+    labels    = { app = "frontend" }
+  }
+  spec {
+    selector {
+      match_labels = { app = "frontend" }
+    }
+    template {
+      metadata {
+        labels = { app = "frontend" }
+      }
+      spec {
+        container {
+          name              = "frontend"
+          image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
+          image_pull_policy = "Always"
 
-#           port {
-#             name           = "http"
-#             container_port = "80"
-#           }
-#           liveness_probe {
-#             http_get {
-#               port = "http"
-#               path = "/"
-#             }
-#           }
-#           readiness_probe {
-#             http_get {
-#               port = "http"
-#               path = "/"
-#             }
-#           }
+          resources {
+            limits = {
+              cpu    = "800m"
+              memory = "5Gi"
+            }
+            requests = {
+              cpu    = "800m"
+              memory = "5Gi"
+            }
+          }
 
-#           # TODO: This cannot be part of env_from (below) because the
-#           # variable name is different than the key name.  We should unify
-#           # these names in the code where this variable is implicitly used,
-#           # and have the code always use WORKER_TOKEN.
-#           env {
-#             name = "JUPYTERHUB_API_TOKEN"
-#             value_from {
-#               secret_key_ref {
-#                 key      = "WORKER_TOKEN"
-#                 name     = kubernetes_secret.common_secrets.metadata.0.name
-#                 optional = "false"
-#               }
-#             }
-#           }
-#           env {
-#             name  = "STARMAP_NGAUTH_SERVER"
-#             value = var.ngauth_server
-#           }
-#           env {
-#             name  = "STARMAP_VIEWER"
-#             value = "https://${google_cloud_run_domain_mapping.viewer.name}"
-#           }
-#           env {
-#             name  = "DASK_GATEWAY_SERVICES"
-#             value = "https://${google_dns_record_set.jhub.name}/services/dask-gateway"
-#           }
+          port {
+            name           = "http"
+            container_port = "80"
+          }
+          liveness_probe {
+            http_get {
+              port = "http"
+              path = "/"
+            }
+          }
+          readiness_probe {
+            http_get {
+              port = "http"
+              path = "/"
+            }
+          }
 
-#           env_from {
-#             config_map_ref {
-#               name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
-#               optional = false
-#             }
-#           }
-#           env_from {
-#             config_map_ref {
-#               name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
-#               optional = false
-#             }
-#           }
-#           env_from {
-#             secret_ref {
-#               name     = kubernetes_secret.frontend_secrets.name
-#               optional = false
-#             }
-#           }
-#           env_from {
-#             secret_ref {
-#               name     = kubernetes_secret.db_secrets.metadata.0.name
-#               optional = false
-#             }
-#           }
-#         }
-#       }
-#     }
-#   }
-# }
+          # TODO: This cannot be part of env_from (below) because the
+          # variable name is different than the key name.  We should unify
+          # these names in the code where this variable is implicitly used,
+          # and have the code always use WORKER_TOKEN.
+          env {
+            name = "JUPYTERHUB_API_TOKEN"
+            value_from {
+              secret_key_ref {
+                key      = "WORKER_TOKEN"
+                name     = kubernetes_secret.common_secrets.metadata.0.name
+                optional = "false"
+              }
+            }
+          }
+          env {
+            name  = "STARMAP_NGAUTH_SERVER"
+            value = var.ngauth_server
+          }
+          env {
+            name  = "STARMAP_VIEWER"
+            value = "https://${google_cloud_run_domain_mapping.viewer.name}"
+          }
+          env {
+            name  = "DASK_GATEWAY_SERVICES"
+            value = "https://${google_dns_record_set.jhub.name}/services/dask-gateway"
+          }
+
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            secret_ref {
+              name     = kubernetes_secret.frontend_secrets.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            secret_ref {
+              name     = kubernetes_secret.db_secrets.metadata.0.name
+              optional = false
+            }
+          }
+        }
+      }
+    }
+  }
+}
 
 resource "kubernetes_deployment" "igneous" {
   metadata {
