@@ -160,7 +160,7 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "DASK_GATEWAY_SERVICES"
-            value = "https://${google_dns_record_set.jhub.name}/services/dask-gateway"
+            value = "https://${trimsuffix(google_dns_record_set.jhub.name, ".")}/services/dask-gateway"
           }
 
           env_from {
