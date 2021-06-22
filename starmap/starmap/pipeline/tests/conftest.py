@@ -87,7 +87,7 @@ def cluster_mgr(schema_models):
         "min_workers": 0,
         "num_workers": 0,
         "num_gpus": 0,
-        "affinity_label": None,
+        "specialization": None,
         "adapt": False,
     }
 

@@ -5,5 +5,5 @@ c.Backend.cluster_options = Options(  # noqa
     Float("reserved_cores", default=1, label="Reserved Cores"),
     Integer("worker_memory", default=1, label="Worker Memory"),
     Integer("num_gpus", default=0, label="Worker GPUs"),
-    Select("affinity_label", ["none", "stitcher"], default="none"),
+    Select("specialization", ["none", "stitcher"], default="none"),
 )
