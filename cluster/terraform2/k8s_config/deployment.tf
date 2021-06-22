@@ -166,7 +166,7 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "STARMAP_VIEWER"
-            value = "https://${data.terraform_remote_state.gcp_global.outputs.google_cloud_run_domain_mapping_viewer_name}"
+            value = "https://${google_cloud_run_domain_mapping.viewer.name}"
           }
           env {
             name  = "DASK_GATEWAY_SERVICES"

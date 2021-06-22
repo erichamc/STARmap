@@ -1,6 +1,6 @@
 locals {
-  managed_zone = data.terraform_remote_state.gcp_global.outputs.google_dns_managed_zone_viewer_name
-  dns_name     = data.terraform_remote_state.gcp_global.outputs.google_dns_managed_zone_viewer_dns_name
+  managed_zone = data.terraform_remote_state.gcp_global.outputs.google_dns_managed_zone_dns_zone_name
+  dns_name     = data.terraform_remote_state.gcp_global.outputs.google_dns_managed_zone_dns_zone_dns_name
 }
 
 resource "google_dns_record_set" "jhub" {
@@ -16,5 +16,13 @@ resource "google_dns_record_set" "frontend" {
   name         = "data.${var.cluster_name}.${local.dns_name}"
   type         = "A"
   rrdatas      = [google_compute_address.frontend.address]
+  ttl          = 300
+}
+
+resource "google_dns_record_set" "viewer" {
+  managed_zone = local.managed_zone
+  name         = "viewer.${var.cluster_name}.${local.dns_name}"
+  type         = "CNAME"
+  rrdatas      = ["ghs.googlehosted.com."]
   ttl          = 300
 }

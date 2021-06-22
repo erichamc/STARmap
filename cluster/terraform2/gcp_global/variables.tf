@@ -14,9 +14,3 @@ variable "domain" {
   type    = string
   default = "dlab.science"
 }
-
-variable "viewer_subdomain" {
-  type    = string
-  default = "viewer"
-
-}

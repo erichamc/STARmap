@@ -13,3 +13,7 @@ output "helm_release_daskhub_metadata_version" {
 output "kubernetes_horizontal_pod_autoscaler_igneous_cpu_target_utilization" {
   value = kubernetes_horizontal_pod_autoscaler.igneous.spec.0.metric.0.resource.0.target.0.average_utilization
 }
+
+output "google_cloud_run_service_viewer_status_url" {
+  value = google_cloud_run_service.viewer.status.0.url
+}

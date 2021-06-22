@@ -3,7 +3,7 @@ output "project" {
 }
 
 output "cluster_name" {
-  value = var.cluster_region
+  value = var.cluster_name
 }
 
 output "cluster_region" {
@@ -69,4 +69,8 @@ output "google_dns_record_set_frontend_name" {
 
 output "google_dns_record_set_jhub_name" {
   value = trimsuffix(google_dns_record_set.jhub.name, ".")
+}
+
+output "google_dns_record_set_viewer_name" {
+  value = trimsuffix(google_dns_record_set.viewer.name, ".")
 }
