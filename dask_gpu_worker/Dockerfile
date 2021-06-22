@@ -1,15 +1,16 @@
 ################################################################################################################################
-# From https://github.com/ContinuumIO/docker-images/blob/f145ec86a6543fa28812d5ed947edf3443d8a88a/miniconda3/debian/Dockerfile #
+# From https://github.com/ContinuumIO/docker-images/blob/e634230653d68ded4ad23ea8408533cfe109a352/miniconda3/debian/Dockerfile #
 ################################################################################################################################
 
 FROM nvidia/cuda:10.1-devel-ubuntu18.04 AS miniconda
 
-LABEL MAINTAINER="croat@stanford.edu"
+LABEL maintainer="croat@stanford.edu"
 
 ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
 
+# hadolint ignore=DL3008
 RUN apt-get update -q && \
-    apt-get install -q -y \
+    apt-get install -q -y --no-install-recommends \
     bzip2 \
     ca-certificates \
     git \
@@ -20,7 +21,8 @@ RUN apt-get update -q && \
     mercurial \
     subversion \
     wget \
-    && apt-get clean
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
 
 ENV PATH /opt/conda/bin:$PATH
 
@@ -44,7 +46,7 @@ RUN wget --quiet https://repo.anaconda.com/miniconda/Miniconda3-${CONDA_VERSION}
     /opt/conda/bin/conda clean -afy
 
 ##########################################################################################################
-# From https://github.com/dask/dask-docker/blob/eaa153642cf2e4e4d96bb673429efcdd08421758/base/Dockerfile #
+# From https://github.com/dask/dask-docker/blob/299bd40ed655d6b1ddde4209c737ce6f101d1b73/base/Dockerfile #
 ##########################################################################################################
 
 FROM miniconda AS dask_worker
@@ -58,8 +60,8 @@ RUN conda install --yes \
     distributed==2021.6.1 \
     lz4==3.1.3 \
     nomkl==1.0 \
-    numpy==1.20.2 \
-    pandas==1.2.3 \
+    numpy==1.20.3 \
+    pandas==1.2.4 \
     tini==0.18.0 \
     jupyter-server-proxy=3.0.2 \
     && conda clean -tipsy \
