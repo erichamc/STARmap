@@ -21,16 +21,15 @@ terraform {
 }
 
 provider "google" {
-  project = data.terraform_remote_state.gke_cluster.outputs.project
-  region  = data.terraform_remote_state.gke_cluster.outputs.cluster_region
-  zone    = data.terraform_remote_state.gke_cluster.outputs.cluster_zone
+  project = data.terraform_remote_state.cluster.outputs.project
+  region  = data.terraform_remote_state.cluster.outputs.cluster_region
 }
 
 data "google_client_config" "default" {}
 
 data "google_container_cluster" "gke_cluster" {
-  name     = data.terraform_remote_state.gke_cluster.outputs.google_container_cluster_starmap_cluster_name
-  location = data.terraform_remote_state.gke_cluster.outputs.google_container_cluster_starmap_cluster_location
+  name     = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_name
+  location = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_location
 }
 
 provider "kubernetes" {

@@ -21,17 +21,17 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.hub.config.GitHubOAuthenticator.oauth_callback_url"
-    value = "https://${data.terraform_remote_state.gke_cluster.outputs.google_dns_record_set_jhub_name}/hub/oauth_callback"
+    value = "https://${google_dns_record_set.jhub.name}/hub/oauth_callback"
   }
 
   set {
     name  = "jupyterhub.proxy.service.loadBalancerIP"
-    value = data.terraform_remote_state.gke_cluster.outputs.google_compute_address_jhub_address
+    value = google_compute_address.jhub.address
   }
 
   set {
     name  = "jupyterhub.proxy.https.hosts"
-    value = "{${data.terraform_remote_state.gke_cluster.outputs.google_dns_record_set_jhub_name}}"
+    value = "{${trimsuffix(google_dns_record_set.jhub.name, ".")}}"
   }
 
   set {

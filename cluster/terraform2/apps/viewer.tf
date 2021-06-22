@@ -1,6 +1,6 @@
 resource "google_cloud_run_service" "viewer" {
-  name     = "viewer-${data.terraform_remote_state.gke_cluster.outputs.cluster_name}"
-  location = data.terraform_remote_state.gke_cluster.outputs.cluster_region
+  name     = "viewer-${local.cluster_name}"
+  location = local.cluster_region
 
   template {
     spec {
@@ -19,12 +19,12 @@ resource "google_cloud_run_service" "viewer" {
 }
 
 resource "google_cloud_run_domain_mapping" "viewer" {
+  name     = trimsuffix(google_dns_record_set.viewer.name, ".")
   location = google_cloud_run_service.viewer.location
-  name     = data.terraform_remote_state.gke_cluster.outputs.google_dns_record_set_viewer_name
 
   metadata {
     # This namespace must be the project name.
-    namespace = data.terraform_remote_state.gke_cluster.outputs.project
+    namespace = data.google_container_cluster.gke_cluster.project
   }
 
   spec {

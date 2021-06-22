@@ -13,8 +13,8 @@ module "output_directory_config" {
   name      = "output-directory-config"
   namespace = kubernetes_namespace.starmap.metadata[0].name
   data = {
-    PROCESSING_PATH    = data.terraform_remote_state.gke_cluster.outputs.google_storage_bucket_starmap_processing
-    VISUALIZATION_PATH = data.terraform_remote_state.gke_cluster.outputs.google_storage_bucket_starmap_viewer
+    PROCESSING_PATH    = local.bucket_starmap_processing
+    VISUALIZATION_PATH = local.bucket_starmap_viewer
   }
 }
 

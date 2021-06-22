@@ -1,4 +1,5 @@
-# Required for private IP use with Cloud SQL
+# Peering required for private IP use with Cloud SQL.
+
 resource "google_compute_global_address" "google_managed_services" {
   address_type  = "INTERNAL"
   description   = "IP Range for peer networks."

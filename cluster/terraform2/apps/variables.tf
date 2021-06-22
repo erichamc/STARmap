@@ -1,17 +1,16 @@
-// Global deployment information
-data "terraform_remote_state" "gcp_global" {
+// Information about underlying GKE cluster
+data "terraform_remote_state" "cluster" {
   backend = "local"
   config = {
-    path = "../gcp_global/terraform.tfstate"
+    path = "../cluster/terraform.tfstate"
   }
 }
 
-// Information from underlying GKE cluster
-data "terraform_remote_state" "gke_cluster" {
-  backend = "local"
-  config = {
-    path = "../gke_cluster/terraform.tfstate"
-  }
+# Create some short local variables for some long remote variable names.
+locals {
+  cluster_name   = data.terraform_remote_state.cluster.outputs.cluster_name
+  cluster_region = data.terraform_remote_state.cluster.outputs.cluster_region
+  db_ip_address = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_private_ip_address
 }
 
 // Configuration variables.
@@ -27,6 +26,32 @@ variable "starmap_image_tag" {
 
 variable "runners_enabled" {
   type = bool
+}
+
+variable "db_user" {
+  type    = string
+  default = "dj_user"
+}
+
+variable "db_pass" {
+  type        = string
+  description = "Password for var.db_user.  If left null, a random password will be assigned."
+  default     = null
+}
+
+variable "raw_bucket" {
+  type    = string
+  default = null
+}
+
+variable "processing_bucket" {
+  type    = string
+  default = null
+}
+
+variable "viewer_bucket" {
+  type    = string
+  default = null
 }
 
 variable "igneous_dockerhub_tag" {

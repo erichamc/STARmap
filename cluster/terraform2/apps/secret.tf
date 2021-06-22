@@ -1,7 +1,3 @@
-locals {
-  db_name = data.terraform_remote_state.gke_cluster.outputs.google_sql_database_instance_starmap_db_instance_name
-}
-
 module "aws_secrets" {
   source    = "./updating_secret"
   name      = "aws-secrets"
@@ -30,10 +26,10 @@ module "db_secrets" {
   name      = "db-secrets"
   namespace = kubernetes_namespace.starmap.metadata[0].name
   data = {
-    DJ_HOST    = data.terraform_remote_state.gke_cluster.outputs.google_sql_database_instance_starmap_db_instance_private_ip_address
-    DJ_USER    = data.terraform_remote_state.gke_cluster.outputs.google_sql_user_dj_user_name
-    DJ_PASS    = data.terraform_remote_state.gke_cluster.outputs.google_sql_user_dj_user_password
-    STARMAP_DB = local.db_name
+    DJ_HOST    = local.db_ip_address
+    DJ_USER    = google_sql_user.dj_user.name
+    DJ_PASS    = google_sql_user.dj_user.password
+    STARMAP_DB = google_sql_database.starmap_db.name
   }
 }
 

@@ -98,110 +98,110 @@ resource "kubernetes_deployment" "runner" {
   }
 }
 
-resource "kubernetes_deployment" "frontend" {
-  metadata {
-    name      = "frontend"
-    namespace = kubernetes_namespace.starmap.metadata[0].name
-    labels    = { app = "frontend" }
-  }
-  spec {
-    selector {
-      match_labels = { app = "frontend" }
-    }
-    template {
-      metadata {
-        labels = { app = "frontend" }
-      }
-      spec {
-        container {
-          name              = "frontend"
-          image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
-          image_pull_policy = "Always"
+# resource "kubernetes_deployment" "frontend" {
+#   metadata {
+#     name      = "frontend"
+#     namespace = kubernetes_namespace.starmap.metadata[0].name
+#     labels    = { app = "frontend" }
+#   }
+#   spec {
+#     selector {
+#       match_labels = { app = "frontend" }
+#     }
+#     template {
+#       metadata {
+#         labels = { app = "frontend" }
+#       }
+#       spec {
+#         container {
+#           name              = "frontend"
+#           image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
+#           image_pull_policy = "Always"
 
-          resources {
-            limits = {
-              cpu    = "800m"
-              memory = "5Gi"
-            }
-            requests = {
-              cpu    = "800m"
-              memory = "5Gi"
-            }
-          }
+#           resources {
+#             limits = {
+#               cpu    = "800m"
+#               memory = "5Gi"
+#             }
+#             requests = {
+#               cpu    = "800m"
+#               memory = "5Gi"
+#             }
+#           }
 
-          port {
-            name           = "http"
-            container_port = "80"
-          }
-          liveness_probe {
-            http_get {
-              port = "http"
-              path = "/"
-            }
-          }
-          readiness_probe {
-            http_get {
-              port = "http"
-              path = "/"
-            }
-          }
+#           port {
+#             name           = "http"
+#             container_port = "80"
+#           }
+#           liveness_probe {
+#             http_get {
+#               port = "http"
+#               path = "/"
+#             }
+#           }
+#           readiness_probe {
+#             http_get {
+#               port = "http"
+#               path = "/"
+#             }
+#           }
 
-          # TODO: This cannot be part of env_from (below) because the
-          # variable name is different than the key name.  We should unify
-          # these names in the code where this variable is implicitly used,
-          # and have the code always use WORKER_TOKEN.
-          env {
-            name = "JUPYTERHUB_API_TOKEN"
-            value_from {
-              secret_key_ref {
-                key      = "WORKER_TOKEN"
-                name     = module.common_secrets.name
-                optional = "false"
-              }
-            }
-          }
-          env {
-            name  = "STARMAP_NGAUTH_SERVER"
-            value = var.ngauth_server
-          }
-          env {
-            name  = "STARMAP_VIEWER"
-            value = "https://${google_cloud_run_domain_mapping.viewer.name}"
-          }
-          env {
-            name  = "DASK_GATEWAY_SERVICES"
-            value = "https://${data.terraform_remote_state.gke_cluster.outputs.google_dns_record_set_jhub_name}/services/dask-gateway"
-          }
+#           # TODO: This cannot be part of env_from (below) because the
+#           # variable name is different than the key name.  We should unify
+#           # these names in the code where this variable is implicitly used,
+#           # and have the code always use WORKER_TOKEN.
+#           env {
+#             name = "JUPYTERHUB_API_TOKEN"
+#             value_from {
+#               secret_key_ref {
+#                 key      = "WORKER_TOKEN"
+#                 name     = module.common_secrets.name
+#                 optional = "false"
+#               }
+#             }
+#           }
+#           env {
+#             name  = "STARMAP_NGAUTH_SERVER"
+#             value = var.ngauth_server
+#           }
+#           env {
+#             name  = "STARMAP_VIEWER"
+#             value = "https://${google_cloud_run_domain_mapping.viewer.name}"
+#           }
+#           env {
+#             name  = "DASK_GATEWAY_SERVICES"
+#             value = "https://${google_dns_record_set.jhub.name}/services/dask-gateway"
+#           }
 
-          env_from {
-            config_map_ref {
-              name     = module.dask_gateway_config.name
-              optional = false
-            }
-          }
-          env_from {
-            config_map_ref {
-              name     = module.dask_cluster_config.name
-              optional = false
-            }
-          }
-          env_from {
-            secret_ref {
-              name     = module.frontend_secrets.name
-              optional = false
-            }
-          }
-          env_from {
-            secret_ref {
-              name     = module.db_secrets.name
-              optional = false
-            }
-          }
-        }
-      }
-    }
-  }
-}
+#           env_from {
+#             config_map_ref {
+#               name     = module.dask_gateway_config.name
+#               optional = false
+#             }
+#           }
+#           env_from {
+#             config_map_ref {
+#               name     = module.dask_cluster_config.name
+#               optional = false
+#             }
+#           }
+#           env_from {
+#             secret_ref {
+#               name     = module.frontend_secrets.name
+#               optional = false
+#             }
+#           }
+#           env_from {
+#             secret_ref {
+#               name     = module.db_secrets.name
+#               optional = false
+#             }
+#           }
+#         }
+#       }
+#     }
+#   }
+# }
 
 resource "kubernetes_deployment" "igneous" {
   metadata {
