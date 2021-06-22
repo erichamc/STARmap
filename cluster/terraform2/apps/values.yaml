@@ -4,16 +4,14 @@ jupyterhub:
       loadBalancerIP: UNSET
     https:
       enabled: true
-      hosts:
-        - UNSET
+      hosts: []
       letsencrypt:
         contactEmail: croat@stanford.edu
     secretToken: UNSET
     # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
-    # Still need to bounce autohttps after cluster comes up.
     traefik:
       image:
-        tag: v2.3
+        tag: v2.4.8
   hub:
     config:
       Authenticator:
