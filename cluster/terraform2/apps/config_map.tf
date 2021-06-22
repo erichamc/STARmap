@@ -1,27 +1,30 @@
-module "dask_cluster_config" {
-  source    = "./updating_config_map"
-  name      = "dask-cluster-config"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_config_map" "dask_cluster_config" {
+  metadata {
+    name      = "dask-cluster-config"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     DASK_CLUSTERS   = file("${path.module}/dask_clusters_config.json")
     DASK_TABLE_JOIN = file("${path.module}/dask_table_join_config.json")
   }
 }
 
-module "output_directory_config" {
-  source    = "./updating_config_map"
-  name      = "output-directory-config"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_config_map" "output_directory_config" {
+  metadata {
+    name      = "output-directory-config"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     PROCESSING_PATH    = local.bucket_starmap_processing
     VISUALIZATION_PATH = local.bucket_starmap_viewer
   }
 }
 
-module "dask_gateway_config" {
-  source    = "./updating_config_map"
-  name      = "dask-gateway-config"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_config_map" "dask_gateway_config" {
+  metadata {
+    name      = "dask-gateway-config"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     DASK_GATEWAY__ADDRESS       = "http://proxy-http:8000/services/dask-gateway"
     DASK_GATEWAY__AUTH__TYPE    = "jupyterhub"

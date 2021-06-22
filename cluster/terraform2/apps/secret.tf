@@ -1,7 +1,8 @@
-module "aws_secrets" {
-  source    = "./updating_secret"
-  name      = "aws-secrets"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_secret" "aws_secrets" {
+  metadata {
+    name      = "aws-secrets"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     AWS_ACCESS_KEY_ID     = var.aws_access_key_id
     AWS_SECRET_ACCESS_KEY = var.aws_secret_access_key
@@ -12,19 +13,21 @@ module "aws_secrets" {
   }
 }
 
-module "common_secrets" {
-  source    = "./updating_secret"
-  name      = "common-secrets"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_secret" "common_secrets" {
+  metadata {
+    name      = "common-secrets"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     WORKER_TOKEN = var.worker_token
   }
 }
 
-module "db_secrets" {
-  source    = "./updating_secret"
-  name      = "db-secrets"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_secret" "db_secrets" {
+  metadata {
+    name      = "db-secrets"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     DJ_HOST    = local.db_ip_address
     DJ_USER    = google_sql_user.dj_user.name
@@ -33,10 +36,11 @@ module "db_secrets" {
   }
 }
 
-module "frontend_secrets" {
-  source    = "./updating_secret"
-  name      = "frontend-secrets"
-  namespace = kubernetes_namespace.starmap.metadata[0].name
+resource "kubernetes_secret" "frontend_secrets" {
+  metadata {
+    name      = "frontend-secrets"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
   data = {
     FRONTEND_CLIENT_ID     = var.frontend_client_id
     FRONTEND_CLIENT_SECRET = var.frontend_client_secret

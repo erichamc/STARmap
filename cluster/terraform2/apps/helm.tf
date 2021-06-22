@@ -61,11 +61,11 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.hub.extraEnv.WORKER_TOKEN.valueFrom.secretKeyRef.name"
-    value = module.common_secrets.name
+    value = kubernetes_secret.common_secrets.metadata.0.name
   }
 
   set {
     name  = "jupyterhub.singleuser.extraEnv.WORKER_TOKEN.valueFrom.secretKeyRef.name"
-    value = module.common_secrets.name
+    value = kubernetes_secret.common_secrets.metadata.0.name
   }
 }

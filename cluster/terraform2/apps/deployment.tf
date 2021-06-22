@@ -57,38 +57,38 @@ resource "kubernetes_deployment" "runner" {
             value_from {
               secret_key_ref {
                 key      = "WORKER_TOKEN"
-                name     = module.common_secrets.name
+                name     = kubernetes_secret.common_secrets.metadata.0.name
                 optional = "false"
               }
             }
           }
           env_from {
             config_map_ref {
-              name     = module.dask_gateway_config.name
+              name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
               optional = false
             }
           }
           env_from {
             config_map_ref {
-              name     = module.dask_cluster_config.name
+              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
               optional = false
             }
           }
           env_from {
             config_map_ref {
-              name     = module.output_directory_config.name
+              name     = kubernetes_config_map.output_directory_config.metadata.0.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = module.aws_secrets.name
+              name     = kubernetes_secret.aws_secrets.metadata.0.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = module.db_secrets.name
+              name     = kubernetes_secret.db_secrets.metadata.0.name
               optional = false
             }
           }
@@ -155,7 +155,7 @@ resource "kubernetes_deployment" "runner" {
 #             value_from {
 #               secret_key_ref {
 #                 key      = "WORKER_TOKEN"
-#                 name     = module.common_secrets.name
+#                 name     = kubernetes_secret.common_secrets.metadata.0.name
 #                 optional = "false"
 #               }
 #             }
@@ -175,25 +175,25 @@ resource "kubernetes_deployment" "runner" {
 
 #           env_from {
 #             config_map_ref {
-#               name     = module.dask_gateway_config.name
+#               name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
 #               optional = false
 #             }
 #           }
 #           env_from {
 #             config_map_ref {
-#               name     = module.dask_cluster_config.name
+#               name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
 #               optional = false
 #             }
 #           }
 #           env_from {
 #             secret_ref {
-#               name     = module.frontend_secrets.name
+#               name     = kubernetes_secret.frontend_secrets.name
 #               optional = false
 #             }
 #           }
 #           env_from {
 #             secret_ref {
-#               name     = module.db_secrets.name
+#               name     = kubernetes_secret.db_secrets.metadata.0.name
 #               optional = false
 #             }
 #           }
@@ -249,7 +249,7 @@ resource "kubernetes_deployment" "igneous" {
 
           env_from {
             secret_ref {
-              name     = module.aws_secrets.name
+              name     = kubernetes_secret.aws_secrets.metadata.0.name
               optional = false
             }
           }
