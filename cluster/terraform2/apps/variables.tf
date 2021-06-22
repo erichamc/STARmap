@@ -10,7 +10,7 @@ data "terraform_remote_state" "cluster" {
 locals {
   cluster_name   = data.terraform_remote_state.cluster.outputs.cluster_name
   cluster_region = data.terraform_remote_state.cluster.outputs.cluster_region
-  db_ip_address = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_private_ip_address
+  db_ip_address  = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_private_ip_address
 }
 
 // Configuration variables.
@@ -24,8 +24,18 @@ variable "starmap_image_tag" {
   type = string
 }
 
-variable "runners_enabled" {
-  type = bool
+variable "runner_replicas" {
+  type = map(number)
+  default = {
+    "local" : 4,
+    "cpu-7" : 4,
+    "cpu-21" : 2,
+    "cpu-45" : 2,
+    "gpu-21" : 2,
+    "gpu-45" : 2,
+    "mxnet-45" : 2,
+    "stitch" : 6,
+  }
 }
 
 variable "db_user" {

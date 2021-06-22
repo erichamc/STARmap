@@ -1,18 +1,5 @@
-locals {
-  runner_settings = var.runners_enabled ? {
-    "local" : { replicas = 4 },
-    "cpu-7" : { replicas = 4 },
-    "cpu-21" : { replicas = 2 },
-    "cpu-45" : { replicas = 2 },
-    "gpu-21" : { replicas = 2 },
-    "gpu-45" : { replicas = 2 },
-    "mxnet-45" : { replicas = 2 },
-    "stitch" : { replicas = 6 },
-  } : {}
-}
-
 resource "kubernetes_deployment" "runner" {
-  for_each = local.runner_settings
+  for_each = var.runner_replicas
 
   metadata {
     name      = "runner-${each.key}"
@@ -20,7 +7,7 @@ resource "kubernetes_deployment" "runner" {
     labels    = { app = "runner-${each.key}" }
   }
   spec {
-    replicas = each.value.replicas
+    replicas = each.value
     selector {
       match_labels = { app = "runner-${each.key}" }
     }
