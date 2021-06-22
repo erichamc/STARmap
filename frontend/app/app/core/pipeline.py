@@ -207,6 +207,7 @@ def todo():
 
     join = os.environ["DASK_TABLE_JOIN"]
     join = json.loads(join)
+    join = join["join_data"]
     join = {e["table"]: e["kind"] for e in join}
 
     processing = getattr(models, "Processing")
