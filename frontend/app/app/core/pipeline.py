@@ -38,9 +38,6 @@ class PipelineError(Exception):
     """Error in frontend pipeline processing."""
 
 
-# TODO: Avoid hard-coding this:
-DASK_GATEWAY = "https://jhub.starmap.dlab.science/services/dask-gateway"
-
 logger = logging.getLogger(__name__)
 
 models = dj.create_virtual_module("pipeline.py", os.environ["STARMAP_DB"])
@@ -147,7 +144,8 @@ def index():
 
 
 def cid2link(cluster_id):
-    return f"{DASK_GATEWAY}/clusters/{cluster_id}/status"
+    dask_gateway_services = os.environ["DASK_GATEWAY_SERVICES"]
+    return f"{dask_gateway_services}/clusters/{cluster_id}/status"
 
 
 @pipeline_bp.route("/jobs", methods=["GET", "POST"])

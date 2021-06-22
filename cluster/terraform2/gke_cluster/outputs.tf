@@ -62,3 +62,11 @@ output "google_compute_address_frontend_address" {
 output "google_compute_address_jhub_address" {
   value = google_compute_address.jhub.address
 }
+
+output "google_dns_record_set_frontend_name" {
+  value = trimsuffix(google_dns_record_set.frontend.name, ".")
+}
+
+output "google_dns_record_set_jhub_name" {
+  value = trimsuffix(google_dns_record_set.jhub.name, ".")
+}

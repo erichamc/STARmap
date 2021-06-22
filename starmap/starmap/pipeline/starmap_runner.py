@@ -91,4 +91,5 @@ if __name__ == "__main__":
 
     dask_table_join = os.environ["DASK_TABLE_JOIN"]
     dask_table_join = json.loads(dask_table_join)
+    dask_table_join = dask_table_join["join_data"]
     main(args.cluster, dask_clusters, dask_table_join)

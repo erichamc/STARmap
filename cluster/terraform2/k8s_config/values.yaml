@@ -2,13 +2,12 @@ jupyterhub:
   proxy:
     service:
       loadBalancerIP: UNSET
-    # FIXME: Only enable this if a url is provided.
-    # https:
-    #   enabled: true
-    #   hosts:
-    #     - jhub.starmap.dlab.science
-    #   letsencrypt:
-    #     contactEmail: croat@stanford.edu
+    https:
+      enabled: true
+      hosts:
+        - UNSET
+      letsencrypt:
+        contactEmail: croat@stanford.edu
     secretToken: UNSET
     # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
     # Still need to bounce autohttps after cluster comes up.
@@ -16,26 +15,25 @@ jupyterhub:
       image:
         tag: v2.3
   hub:
-    # TODO: Turn back on authentication when testing is done.
-    # config:
-    #   Authenticator:
-    #     admin_users:
-    #       - chrisroat
-    #       - erichamc
-    #     allowed_users:
-    #       - chrisroat
-    #       - deissero
-    #       - erichamc
-    #       - weallen
-    #       - yiming7chen
-    #       - Yiming7Chen
-    #       - worker
-    #   GitHubOAuthenticator:
-    #     client_id: UNSET
-    #     client_secret: UNSET
-    #     oauth_callback_url: UNSET
-    #   JupyterHub:
-    #     authenticator_class: github
+    config:
+      Authenticator:
+        admin_users:
+          - chrisroat
+          - erichamc
+        allowed_users:
+          - chrisroat
+          - deissero
+          - erichamc
+          - weallen
+          - yiming7chen
+          - Yiming7Chen
+          - worker
+      GitHubOAuthenticator:
+        client_id: UNSET
+        client_secret: UNSET
+        oauth_callback_url: UNSET
+      JupyterHub:
+        authenticator_class: github
     services:
       dask-gateway:
         apiToken: UNSET
@@ -43,7 +41,7 @@ jupyterhub:
       WORKER_TOKEN:
         valueFrom:
           secretKeyRef:
-            name: common-secrets
+            name: UNSET
             key: WORKER_TOKEN
     extraConfig:
       10-workerConfig: |
@@ -166,14 +164,6 @@ dask-gateway:
         memory:
           request: 4G
           limit: 4G
-        extraPodConfig:
-          affinity:
-            nodeAffinity:
-              requiredDuringSchedulingIgnoredDuringExecution:
-                nodeSelectorTerms:
-                  - matchExpressions:
-                      - key: cloud.google.com/gke-preemptible
-                        operator: DoesNotExist
 
     # Note that certain extra{Pod,Container}Config is handled in extraConfig below.
     # One cannot have a YAML stanza above together with the corresponding stanza in
@@ -206,9 +196,9 @@ dask-gateway:
                 },
                 "worker_extra_pod_config": {
                     "tolerations": [{
-                        "key": "k8s.dask.org/dedicated",
+                        "key": "cloud.google.com/gke-preemptible",
                         "operator": "Equal",
-                        "value": "worker",
+                        "value": "true",
                         "effect": "NoSchedule"
                     }],
                     "affinity": {
@@ -230,12 +220,12 @@ dask-gateway:
                 }
             }
 
-            if options.affinity_label == "stitcher":
+            if options.specialization == "stitcher":
                 opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
                 opts["worker_extra_pod_config"]["tolerations"].append({
-                    "key": "starmap.org/role",
+                    "key": "starmap.org/bigdisk",
                     "operator": "Equal",
-                    "value": "stitcher",
+                    "value": "true",
                     "effect": "NoSchedule"
                 })
 
@@ -253,6 +243,6 @@ dask-gateway:
             Float("reserved_cores", default=6, label="Reserved Cores"),
             Integer("worker_memory", default=48, label="Worker Memory"),
             Integer("num_gpus", default=0, label="Worker GPUs"),
-            Select("affinity_label", ["none", "stitcher"], default="none"),
+            Select("specialization", ["none", "stitcher"], default="none"),
             handler=options_handler,
         )

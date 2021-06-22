@@ -1,12 +1,12 @@
 locals {
   runner_settings = var.runners_enabled ? {
     "local" : { replicas = 4 },
-    "cpu-1-6" : { replicas = 4 },
-    "cpu-1-24" : { replicas = 2 },
-    "cpu-1-45" : { replicas = 2 },
-    "gpu-20" : { replicas = 2 },
-    "gpu-40" : { replicas = 2 },
-    "mxnet-40" : { replicas = 2 },
+    "cpu-7" : { replicas = 4 },
+    "cpu-21" : { replicas = 2 },
+    "cpu-45" : { replicas = 2 },
+    "gpu-21" : { replicas = 2 },
+    "gpu-45" : { replicas = 2 },
+    "mxnet-45" : { replicas = 2 },
     "stitch" : { replicas = 6 },
   } : {}
 }
@@ -57,51 +57,39 @@ resource "kubernetes_deployment" "runner" {
             value_from {
               secret_key_ref {
                 key      = "WORKER_TOKEN"
-                name     = kubernetes_secret.common_secrets.metadata[0].name
+                name     = module.common_secrets.name
                 optional = "false"
               }
             }
           }
           env_from {
             config_map_ref {
-              name     = kubernetes_config_map.dask_gateway_config.metadata[0].name
+              name     = module.dask_gateway_config.name
               optional = false
             }
           }
           env_from {
             config_map_ref {
-              name     = kubernetes_config_map.dask_cluster_config.metadata[0].name
+              name     = module.dask_cluster_config.name
               optional = false
             }
           }
           env_from {
             config_map_ref {
-              name     = kubernetes_config_map.output_directory_config.metadata[0].name
+              name     = module.output_directory_config.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = kubernetes_secret.aws_secrets.metadata[0].name
+              name     = module.aws_secrets.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = kubernetes_secret.db_secrets.metadata[0].name
+              name     = module.db_secrets.name
               optional = false
-            }
-          }
-        }
-        affinity {
-          node_affinity {
-            required_during_scheduling_ignored_during_execution {
-              node_selector_term {
-                match_expressions {
-                  key      = "cloud.google.com/gke-preemptible"
-                  operator = "DoesNotExist"
-                }
-              }
             }
           }
         }
@@ -167,7 +155,7 @@ resource "kubernetes_deployment" "frontend" {
             value_from {
               secret_key_ref {
                 key      = "WORKER_TOKEN"
-                name     = kubernetes_secret.common_secrets.metadata[0].name
+                name     = module.common_secrets.name
                 optional = "false"
               }
             }
@@ -180,28 +168,32 @@ resource "kubernetes_deployment" "frontend" {
             name  = "STARMAP_VIEWER"
             value = "https://${data.terraform_remote_state.gcp_global.outputs.google_cloud_run_domain_mapping_viewer_name}"
           }
+          env {
+            name  = "DASK_GATEWAY_SERVICES"
+            value = "https://${data.terraform_remote_state.gke_cluster.outputs.google_dns_record_set_jhub_name}/services/dask-gateway"
+          }
 
           env_from {
             config_map_ref {
-              name     = kubernetes_config_map.dask_gateway_config.metadata[0].name
+              name     = module.dask_gateway_config.name
               optional = false
             }
           }
           env_from {
             config_map_ref {
-              name     = kubernetes_config_map.dask_cluster_config.metadata[0].name
+              name     = module.dask_cluster_config.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = kubernetes_secret.frontend_secrets.metadata[0].name
+              name     = module.frontend_secrets.name
               optional = false
             }
           }
           env_from {
             secret_ref {
-              name     = kubernetes_secret.db_secrets.metadata[0].name
+              name     = module.db_secrets.name
               optional = false
             }
           }
@@ -236,11 +228,11 @@ resource "kubernetes_deployment" "igneous" {
           resources {
             limits = {
               cpu    = "15500m"
-              memory = "55G"
+              memory = "100G"
             }
             requests = {
               cpu    = "15500m"
-              memory = "55G"
+              memory = "100G"
             }
           }
 
@@ -257,7 +249,7 @@ resource "kubernetes_deployment" "igneous" {
 
           env_from {
             secret_ref {
-              name     = kubernetes_secret.aws_secrets.metadata[0].name
+              name     = module.aws_secrets.name
               optional = false
             }
           }
@@ -278,9 +270,9 @@ resource "kubernetes_deployment" "igneous" {
 
         toleration {
           effect   = "NoSchedule"
-          key      = "starmap.org/role"
+          key      = "cloud.google.com/gke-preemptible"
           operator = "Equal"
-          value    = "igneous"
+          value    = "true"
         }
 
         affinity {
@@ -288,9 +280,8 @@ resource "kubernetes_deployment" "igneous" {
             required_during_scheduling_ignored_during_execution {
               node_selector_term {
                 match_expressions {
-                  key      = "starmap.org/node-purpose"
-                  operator = "In"
-                  values   = ["igneous"]
+                  key      = "cloud.google.com/gke-preemptible"
+                  operator = "Exists"
                 }
               }
             }

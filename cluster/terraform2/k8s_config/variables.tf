@@ -30,8 +30,8 @@ variable "runners_enabled" {
 }
 
 variable "igneous_dockerhub_tag" {
-  type  = string
-  value = "sha256:3572417040509a33c303bb1464b84779372c7e969dc56ec859210351704502eb"
+  type    = string
+  default = "sha256:3572417040509a33c303bb1464b84779372c7e969dc56ec859210351704502eb"
 }
 
 variable "ngauth_server" {
@@ -71,11 +71,6 @@ variable "jhub_client_id" {
 
 variable "jhub_client_secret" {
   type = string
-}
-
-variable "jhub_url" {
-  description = "URL for JupyterHub that is registered with a GitHub OAuth App for authentication."
-  type        = string
 }
 
 // Internal secrets for security.
