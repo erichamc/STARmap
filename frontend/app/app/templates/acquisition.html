@@ -27,6 +27,15 @@
                 data-kind="Tiff Directory" data-rawdir="{{ raw_tiff_dir }}">{{ rnd }}</a>
                 {% endfor %}
             </dd>
+
+            <dt>
+                Raw QA
+            </dt>
+            <dd>
+                {% for rnd, key in raw_qa_keys %}
+                <a href="{{ url_for('pipeline.raw_data_qa', key=key) }}">{{ rnd }}</a>
+                {% endfor %}
+            </dd>
         </dl>
 
         <div>

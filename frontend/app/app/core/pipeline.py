@@ -382,6 +382,11 @@ def acquisition(acquisition_name):
     )
     raw_tiff_dirs = zip(*raw_tiff_dirs)
 
+    raw_qa_keys = (models.RawDataQaRound & restrict).fetch(
+        "KEY", order_by="acquisition_round"
+    )
+    raw_qa_keys = [(k["acquisition_round"], encode(k)) for k in raw_qa_keys]
+
     processings = models.Processing * models.Specification & restrict
     processings = processings.fetch(
         "acquisition_name",
@@ -396,6 +401,7 @@ def acquisition(acquisition_name):
         processings=processings,
         raw_ims_prefixes=raw_ims_prefixes,
         raw_tiff_dirs=raw_tiff_dirs,
+        raw_qa_keys=raw_qa_keys,
     )
 
 
@@ -683,43 +689,63 @@ def stitch_viz(key, kind):
 @register_breadcrumb(pipeline_bp, ".raw_data_qa", "Raw Data QA")
 def raw_data_qa(key):
     key = decode(key)
-    rnds, fovs, arrs = (models.RawDataQaRound.Fov & key).fetch(
-        "acquisition_round",
-        "raw_data_qa_round_fov_num",
-        "raw_data_qa_round_fov",
-        order_by="acquisition_round",
-    )
+    df = (models.RawDataQaRound.Fov & key).fetch(format="frame")
+
+    unique_acqs = sorted(df.index.unique(level="acquisition_name"))
+    unique_fovs = sorted(df.index.unique(level="raw_data_qa_round_num"))
+    unique_rnds = sorted(df.index.unique(level="acquisition_round"))
+    unique_chns = sorted(df.index.unique(level="raw_data_qa_round_channel"))
 
     script, div = None, None
     x_range, y_range = None, None
 
     plots = []
-    for rnd, fov, arr in zip(rnds, fovs, arrs):
-        plots_chn = []
-        for chn, arr_chn in enumerate(arr):
-            data = np.flipud(arr_chn.data)
+    for acq in unique_acqs:
+        for fov in unique_fovs:
+            for rnd in unique_rnds:
+                plots_chn = []
+                for chn in unique_chns:
+                    data = df.loc[(acq, rnd, chn, fov), "raw_data_qa_round_image"]
+                    data = np.flipud(data)
 
-            plot = plotting.figure(
-                title=f"FOV {fov} Round {rnd} Channel {chn}",
-                tooltips=[("x", "$x{int}"), ("y", "$y{int}"), ("value", "@image{0.1}")],
-                active_scroll="wheel_zoom",
-                match_aspect=True,
-                plot_height=500,
-                plot_width=500,
-                x_range=x_range,
-                y_range=y_range,
-                x_axis_label="x",
-                y_axis_label="y",
-            )
+                    plot = plotting.figure(
+                        title=f"FOV {fov} Round {rnd} Channel {chn}",
+                        tooltips=[
+                            ("x", "$x{int}"),
+                            ("y", "$y{int}"),
+                            ("value", "@image{int}"),
+                        ],
+                        active_scroll="wheel_zoom",
+                        match_aspect=True,
+                        plot_height=400,
+                        plot_width=400,
+                        x_range=x_range,
+                        y_range=y_range,
+                        x_axis_label="x",
+                        y_axis_label="y",
+                    )
 
-            plot.x_range.range_padding = 0
-            plot.y_range.range_padding = 0
+                    plot.x_range.range_padding = 0
+                    plot.y_range.range_padding = 0
 
-            plot.image(image=[data], y=0, x=0, dh=data.shape[0], dw=data.shape[1])
-            plot.grid.grid_line_width = 0
+                    low, high = np.quantile(data, [0.001, 0.999])
+                    # low, high = data.min(), data.max()
+                    color_mapper = bokeh_models.LinearColorMapper(
+                        palette="Viridis256", low=low, high=high
+                    )
 
-            x_range, y_range = plot.x_range, plot.y_range
-            plots_chn.append(plot)
+                    plot.image(
+                        image=[data],
+                        y=0,
+                        x=0,
+                        dh=data.shape[0],
+                        dw=data.shape[1],
+                        color_mapper=color_mapper,
+                    )
+                    plot.grid.grid_line_width = 0
+
+                    x_range, y_range = plot.x_range, plot.y_range
+                    plots_chn.append(plot)
         plots.append(plots_chn)
 
     plots = layouts.gridplot(plots)
