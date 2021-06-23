@@ -157,6 +157,10 @@ dask-gateway:
         memory:
           request: 4G
           limit: 4G
+        extraContainerConfig:
+          env:
+            - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
+              value: "120s"
 
     # Note that certain extra{Pod,Container}Config is handled in extraConfig below.
     # One cannot have a YAML stanza above together with the corresponding stanza in
