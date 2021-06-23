@@ -1,6 +1,10 @@
 terraform {
   required_version = ">= 0.13"
   required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "~> 3.0"
+    }
     google = {
       source  = "hashicorp/google"
       version = ">= 3.70.0"
@@ -18,6 +22,10 @@ terraform {
       version = ">= 2.1.0"
     }
   }
+}
+
+provider "aws" {
+  region = "us-west-1"
 }
 
 provider "google" {

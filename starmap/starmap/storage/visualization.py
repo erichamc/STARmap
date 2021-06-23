@@ -57,8 +57,17 @@ def write_cloud_volume(
         logging.info("Igneous installation found; performing downsampling")
         queue = os.environ.get("SQS_URL")
         if queue:
+            try:
+                aws_access_key_id = os.enviorn["AWS_ACCESS_KEY_ID"]
+                aws_secret_access_key = os.environ["AWS_SECRET_ACCESS_KEY"]
+            except KeyError as err:
+                raise KeyError("Must supply AWS credentials if using SQS_URL") from err
             task_downsample = dask.delayed(igneous_downsample)(
-                path, queue, dep_task=task_write
+                path,
+                queue,
+                aws_access_key_id,
+                aws_secret_access_key,
+                dep_task=task_write,
             )
         else:
             task_downsample = dask.delayed(igneous_local)(path, dep_task=task_write)
@@ -142,12 +151,20 @@ def index_bits(big, small):
     return np.sum(ratio_bits)
 
 
-def igneous_downsample(src, queue, **kwargs):
+def igneous_downsample(
+    src, queue, aws_access_key_id=None, aws_secret_access_key=None, **kwargs
+):
     """Submit tasks for downsampling jobs.
 
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the original data.
     """
+    env = None
+    if aws_access_key_id is not None and aws_secret_access_key is not None:
+        env = {
+            "AWS_ACCESS_KEY_ID": aws_access_key_id,
+            "AWS_SECRET_ACCESS_KEY": aws_secret_access_key,
+        }
     if io.is_local(src):
         src = f"file://{src}"
     command.execute(
@@ -159,7 +176,8 @@ def igneous_downsample(src, queue, **kwargs):
             queue,
             "--volumetric",
             "--fill-missing",
-        ]
+        ],
+        env=env,
     )
 
 

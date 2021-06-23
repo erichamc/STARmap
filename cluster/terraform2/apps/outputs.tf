@@ -62,3 +62,7 @@ output "google_dns_record_set_jhub_name" {
 output "google_dns_record_set_viewer_name" {
   value = trimsuffix(google_dns_record_set.viewer.name, ".")
 }
+
+output "aws_sqs_queue_igneous_queue_id" {
+  value = aws_sqs_queue.igneous_queue.id
+}

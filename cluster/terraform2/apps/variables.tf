@@ -76,14 +76,6 @@ variable "ngauth_server" {
 
 // External configuration and credentails.
 
-variable "sqs_url" {
-  type = string
-}
-
-variable "sqs_region_name" {
-  type = string
-}
-
 variable "aws_access_key_id" {
   type = string
 }

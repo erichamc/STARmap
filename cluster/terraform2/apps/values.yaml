@@ -113,11 +113,6 @@ jupyterhub:
           secretKeyRef:
             name: aws-secrets
             key: SQS_URL
-      SQS_REGION_NAME:
-        valueFrom:
-          secretKeyRef:
-            name: aws-secrets
-            key: SQS_REGION_NAME
       WORKER_TOKEN:
         valueFrom:
           secretKeyRef:
@@ -187,9 +182,6 @@ dask-gateway:
                     "env": [{
                         "name": "DASK_TEMPORARY_DIRECTORY",
                         "value": "/workdir"
-                    }],
-                    "envFrom": [{
-                        "secretRef": {"name": "aws-secrets"}
                     }],
                 },
                 "worker_extra_pod_config": {

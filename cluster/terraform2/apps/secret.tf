@@ -6,8 +6,7 @@ resource "kubernetes_secret" "aws_secrets" {
   data = {
     AWS_ACCESS_KEY_ID     = var.aws_access_key_id
     AWS_SECRET_ACCESS_KEY = var.aws_secret_access_key
-    SQS_REGION_NAME       = var.sqs_region_name
-    SQS_URL               = var.sqs_url
+    SQS_URL               = aws_sqs_queue.igneous_queue.id
     QUEUE_TYPE            = "aws"
     LEASE_SECONDS         = 3600
   }
