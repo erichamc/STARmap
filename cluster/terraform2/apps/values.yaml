@@ -164,7 +164,7 @@ dask-gateway:
 
     extraConfig:
       optionHandler: |
-        from dask_gateway_server.options import Bool, Options, Integer, Float, Select
+        from dask_gateway_server.options import Bool, Options, Integer, Float, String
         def options_handler(options):
             opts = {
                 "adaptive_period": 30,
@@ -210,14 +210,23 @@ dask-gateway:
                 }
             }
 
-            if options.specialization == "stitcher":
-                opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
-                opts["worker_extra_pod_config"]["tolerations"].append({
-                    "key": "starmap.org/bigdisk",
+            if options.node_pool:
+                toleration = {
+                    "key": "starmap.org/dedicated",
                     "operator": "Equal",
-                    "value": "true",
+                    "value": options.node_pool,
                     "effect": "NoSchedule"
-                })
+                }
+                opts["worker_extra_pod_config"]["tolerations"].append(toleration)
+                match_expression = {
+                    "key": "starmap.org/node-purpose",
+                    "operator": "In",
+                    "values": [options.node_pool],
+                }
+                opts["worker_extra_pod_config"]["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"][0]["matchExpressions"].append(match_expression)
+
+                if options.node_pool == "stitcher":
+                    opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
 
             if options.num_gpus > 0:
                 opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
@@ -229,10 +238,10 @@ dask-gateway:
 
 
         c.Backend.cluster_options = Options(
-            Integer("worker_cores", default=6, label="Worker Cores"),
-            Float("reserved_cores", default=6, label="Reserved Cores"),
-            Integer("worker_memory", default=48, label="Worker Memory"),
+            Integer("worker_cores", default=1, label="Worker Cores"),
+            Float("reserved_cores", default=1, label="Reserved Cores"),
+            Integer("worker_memory", default=6, label="Worker Memory"),
             Integer("num_gpus", default=0, label="Worker GPUs"),
-            Select("specialization", ["none", "stitcher"], default="none"),
+            String("node_pool", label="Node Pool"),
             handler=options_handler,
         )

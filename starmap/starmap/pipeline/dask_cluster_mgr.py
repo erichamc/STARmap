@@ -81,7 +81,7 @@ class DaskClusterManager:
                 "reserved_cores",
                 "worker_memory",
                 "num_gpus",
-                "specialization",
+                "node_pool",
             ]
             for key in option_keys:
                 if cluster_defn[key] is not None:

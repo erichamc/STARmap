@@ -63,7 +63,7 @@ def test_dask_cluster_mgr(gateway, models):
         "min_workers": 1,
         "num_workers": 1,
         "num_gpus": 1,
-        "specialization": "stitcher",
+        "node_pool": "stitcher",
         "adapt": False,
     }
     with pipeline.DaskClusterManager(

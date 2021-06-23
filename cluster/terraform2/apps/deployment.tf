@@ -263,6 +263,13 @@ resource "kubernetes_deployment" "igneous" {
           value    = "true"
         }
 
+        toleration {
+          effect   = "NoSchedule"
+          key      = "starmap.org/dedicated"
+          operator = "Equal"
+          value    = "igneous"
+        }
+
         affinity {
           node_affinity {
             required_during_scheduling_ignored_during_execution {
@@ -270,6 +277,11 @@ resource "kubernetes_deployment" "igneous" {
                 match_expressions {
                   key      = "cloud.google.com/gke-preemptible"
                   operator = "Exists"
+                }
+                match_expressions {
+                  key      = "starmap.org/node-purpose"
+                  operator = "In"
+                  values   = ["igneous"]
                 }
               }
             }

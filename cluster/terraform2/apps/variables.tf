@@ -75,6 +75,9 @@ variable "ngauth_server" {
 }
 
 // External configuration and credentails.
+variable "aws_region" {
+  type = string
+}
 
 variable "aws_access_key_id" {
   type = string
