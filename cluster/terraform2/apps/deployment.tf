@@ -45,7 +45,7 @@ resource "kubernetes_stateful_set" "runner" {
             value_from {
               secret_key_ref {
                 key      = "WORKER_TOKEN"
-                name     = kubernetes_secret.common_secrets.metadata.0.name
+                name     = "common-secrets"
                 optional = "false"
               }
             }
@@ -143,7 +143,7 @@ resource "kubernetes_deployment" "frontend" {
             value_from {
               secret_key_ref {
                 key      = "WORKER_TOKEN"
-                name     = kubernetes_secret.common_secrets.metadata.0.name
+                name     = "common-secrets"
                 optional = "false"
               }
             }

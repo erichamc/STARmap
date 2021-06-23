@@ -39,7 +39,7 @@ jupyterhub:
       WORKER_TOKEN:
         valueFrom:
           secretKeyRef:
-            name: UNSET
+            name: common-secrets
             key: WORKER_TOKEN
     extraConfig:
       10-workerConfig: |

@@ -12,13 +12,17 @@ resource "kubernetes_secret" "aws_secrets" {
   }
 }
 
+resource "random_password" "worker_token" {
+  length = 24
+}
+
 resource "kubernetes_secret" "common_secrets" {
   metadata {
     name      = "common-secrets"
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    WORKER_TOKEN = var.worker_token
+    WORKER_TOKEN = random_password.worker_token.result
   }
 }
 
@@ -35,6 +39,10 @@ resource "kubernetes_secret" "db_secrets" {
   }
 }
 
+resource "random_password" "frontend_secret_key" {
+  length = 24
+}
+
 resource "kubernetes_secret" "frontend_secrets" {
   metadata {
     name      = "frontend-secrets"
@@ -43,6 +51,6 @@ resource "kubernetes_secret" "frontend_secrets" {
   data = {
     FRONTEND_CLIENT_ID     = var.frontend_client_id
     FRONTEND_CLIENT_SECRET = var.frontend_client_secret
-    SECRET_KEY             = var.frontend_secret_key
+    SECRET_KEY             = random_password.frontend_secret_key.result
   }
 }

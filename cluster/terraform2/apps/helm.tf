@@ -1,3 +1,11 @@
+resource "random_password" "jhub_proxy_token" {
+  length = 24
+}
+
+resource "random_password" "api_token" {
+  length = 24
+}
+
 resource "helm_release" "daskhub" {
   name              = "daskhub"
   repository        = "https://helm.dask.org/"
@@ -36,12 +44,12 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.proxy.secretToken"
-    value = var.jhub_token
+    value = random_password.jhub_proxy_token.result
   }
 
   set {
     name  = "jupyterhub.hub.services.dask-gateway.apiToken"
-    value = var.jhub_token
+    value = random_password.api_token.result
   }
 
   set {
@@ -51,21 +59,11 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "dask-gateway.gateway.auth.jupyterhub.apiToken"
-    value = var.jhub_token
+    value = random_password.api_token.result
   }
 
   set {
     name  = "dask-gateway.gateway.backend.image.tag"
     value = var.starmap_image_tag
-  }
-
-  set {
-    name  = "jupyterhub.hub.extraEnv.WORKER_TOKEN.valueFrom.secretKeyRef.name"
-    value = kubernetes_secret.common_secrets.metadata.0.name
-  }
-
-  set {
-    name  = "jupyterhub.singleuser.extraEnv.WORKER_TOKEN.valueFrom.secretKeyRef.name"
-    value = kubernetes_secret.common_secrets.metadata.0.name
   }
 }

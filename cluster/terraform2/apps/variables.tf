@@ -102,17 +102,3 @@ variable "jhub_client_id" {
 variable "jhub_client_secret" {
   type = string
 }
-
-// Internal secrets for security.
-
-variable "frontend_secret_key" {
-  type = string
-}
-
-variable "worker_token" {
-  type = string
-}
-
-variable "jhub_token" {
-  type = string
-}
