@@ -87,4 +87,6 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
             io_lib.write_tiff(local_tiff_path, arr)
 
         if not io.is_local(tiff_path):
-            io.copy(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
+            # TODO: Recursive copy in GCS works slightly differently -- directory does
+            # not have to exist.
+            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
