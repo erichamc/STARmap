@@ -33,6 +33,8 @@ resource "google_container_node_pool" "worker4" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-4"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "100"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -67,6 +69,8 @@ resource "google_container_node_pool" "worker4_gpu" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-4"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "100"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -109,6 +113,8 @@ resource "google_container_node_pool" "worker8" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-8"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "100"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -143,6 +149,8 @@ resource "google_container_node_pool" "worker8_gpu" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-8"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "100"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -185,6 +193,8 @@ resource "google_container_node_pool" "worker16" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-16"
+    disk_type    = "pd-ssd"
+    disk_size_gb = "100"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -219,9 +229,9 @@ resource "google_container_node_pool" "worker16_gpu_bigdisk" {
   initial_node_count = "0"
   node_config {
     machine_type = "n1-highmem-16"
-    image_type   = "COS"
-    disk_size_gb = "5000"
     disk_type    = "pd-ssd"
+    disk_size_gb = "5000"
+    image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
       "https://www.googleapis.com/auth/logging.write",
