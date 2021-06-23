@@ -1,4 +1,4 @@
-resource "kubernetes_deployment" "runner" {
+resource "kubernetes_stateful_set" "runner" {
   for_each = var.runner_replicas
 
   metadata {
@@ -7,7 +7,8 @@ resource "kubernetes_deployment" "runner" {
     labels    = { app = "runner-${each.key}" }
   }
   spec {
-    replicas = each.value
+    replicas     = each.value
+    service_name = kubernetes_service.runner[each.key].metadata.0.name
     selector {
       match_labels = { app = "runner-${each.key}" }
     }
@@ -86,9 +87,6 @@ resource "kubernetes_deployment" "runner" {
 }
 
 resource "kubernetes_deployment" "frontend" {
-  # Depends on the runners to have created the database.
-  depends_on = [kubernetes_deployment.runner]
-
   metadata {
     name      = "frontend"
     namespace = kubernetes_namespace.starmap.metadata[0].name

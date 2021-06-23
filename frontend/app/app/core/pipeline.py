@@ -170,7 +170,7 @@ def jobs():
     jobs = models.schema.jobs.fetch(as_dict=True, order_by="timestamp desc")
     for job in jobs:
         host = job["host"]
-        match = re.match(r"^runner-(?P<kind>.*)-\w+-\w+$", host)
+        match = re.match(r"^runner-(?P<kind>.*)-\d+$", host)
         kind = match.group("kind")
         name, cluster_link = cmap.get((host, kind), (None, None))
         job["cluster_kind"] = kind
