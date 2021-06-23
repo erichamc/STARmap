@@ -69,7 +69,7 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
             local_h5_path = h5_path
         else:
             local_h5_path = io.join(tmpdir, "h5", "local.h5")
-            io.gcs().get_file(h5_path, local_h5_path)
+            io.copy(h5_path, local_h5_path)
 
         for channel in range(num_channels):
             group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
@@ -87,4 +87,4 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
             io_lib.write_tiff(local_tiff_path, arr)
 
         if not io.is_local(tiff_path):
-            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
+            io.copy(io.join(tmpdir, "tiff"), tiff_path, recursive=True)

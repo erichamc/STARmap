@@ -103,15 +103,21 @@ def remove(path):
     return os.remove(path)
 
 
-def copy(src, dst):
+def copy(src, dst, recursive=False):
     src_gcs = is_gcs(src)
     dst_gcs = is_gcs(dst)
     if src_gcs ^ dst_gcs:  # XOR
-        logger.debug("gsutil copying %s %s", src, dst)
-        command.execute(["gsutil", "-mq", "cp", src, dst])
-        # TODO: handle recursive directories.
-    elif src_gcs:
-        logger.debug("gcs <--> gcs copying %s %s", src, dst)
-        gcs().copy(src, dst)
+        logger.info("gsutil copy (recursive=%s) %s -> %s", recursive, src, dst)
+        if recursive:
+            command.execute(["gsutil", "-mq", "cp", "-r", src, dst])
+        else:
+            command.execute(["gsutil", "-mq", "cp", src, dst])
+    elif src_gcs:  # Both on GCS
+        logger.info("gcs copy (recursive=%s) %s -> %s", recursive, src, dst)
+        gcs().copy(src, dst, recursive=recursive)
     else:
-        shutil.copy2(src, dst)
+        logger.info("local copy (recursive=%s) %s -> %s", recursive, src, dst)
+        if recursive:
+            shutil.copytree(src, dst)
+        else:
+            shutil.copy2(src, dst)
