@@ -10,8 +10,9 @@ resource "kubernetes_stateful_set" "runner" {
     }
   }
   spec {
-    replicas     = each.value
-    service_name = kubernetes_service.runner[each.key].metadata.0.name
+    pod_management_policy = "Parallel"
+    replicas              = each.value
+    service_name          = kubernetes_service.runner[each.key].metadata.0.name
     selector {
       match_labels = { app = "runner-${each.key}" }
     }
