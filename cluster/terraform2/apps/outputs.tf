@@ -1,7 +1,3 @@
-output "db_name" {
-  value = google_sql_database.starmap_db.name
-}
-
 output "starmap_image_tag" {
   value = var.starmap_image_tag
 }
