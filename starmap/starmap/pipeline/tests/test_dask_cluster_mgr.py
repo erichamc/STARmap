@@ -1,4 +1,6 @@
 import atexit
+import hashlib
+import socket
 import subprocess
 import time
 
@@ -93,3 +95,43 @@ def test_dask_cluster_mgr(gateway, models):
     assert len(models.DaskClusterDetails()) == 0
 
     # TODO: Test scaling non-local cluster by giving the gateway access to resources.
+
+
+@pytest.mark.slow("Takes many seconds to start of server and create db")
+def test_existing_cluster(gateway, models):
+    cluster_defn = {
+        "worker_cores": 1,
+        "reserved_cores": 15,
+        "worker_memory": 90,
+        "min_workers": 1,
+        "num_workers": 1,
+        "num_gpus": 1,
+        "node_pool": "stitcher",
+        "adapt": False,
+    }
+
+    api_token = "test"
+    api_token_hash = hashlib.md5(api_token.encode()).hexdigest()
+    hostname = socket.gethostname()
+
+    models.DaskClusterDetails.insert1(
+        dict(
+            api_token_hash=api_token_hash,
+            hostname=hostname,
+            cluster_kind="c1",
+            cluster_name="existingcluster",
+        )
+    )
+
+    with pipeline.DaskClusterManager(
+        "c1",
+        cluster_defn,
+        None,
+        models.DaskClusterDetails,
+        gateway,
+        api_token,
+    ) as mgr:
+        restrict = dict(api_token_hash=api_token_hash, hostname=hostname)
+        cluster_name = (models.DaskClusterDetails & restrict).fetch1("cluster_name")
+        assert cluster_name != "existingcluster"
+        assert cluster_name == mgr.cluster.name

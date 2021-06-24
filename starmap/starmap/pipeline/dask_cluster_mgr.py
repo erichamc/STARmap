@@ -38,7 +38,7 @@ class DaskClusterManager:
         table_join,
         cluster_details_model,
         gateway=None,
-        hostname=None,
+        api_token=None,
     ):
         signal.signal(signal.SIGINT, self.shutdown_gracefully)
         signal.signal(signal.SIGTERM, self.shutdown_gracefully)
@@ -47,8 +47,7 @@ class DaskClusterManager:
         self._cluster_defn = cluster_defn
         self.table_join = table_join
         self._cluster_details_model = cluster_details_model
-        if hostname is None:
-            hostname = socket.gethostname()
+        hostname = socket.gethostname()
 
         logger.info("Cluster definition for %s: %s", kind, cluster_defn)
 
@@ -57,16 +56,16 @@ class DaskClusterManager:
         # token is used in database insert/fetch, as the database is readable to
         # all users.
         if gateway and hasattr(gateway.auth, "api_token"):
+            if api_token is not None:
+                raise ValueError("Cannot provide api_token and authenticated gateway")
             api_token = gateway.auth.api_token
-            hash_object = hashlib.md5(api_token.encode("utf-8"))
-
-            # Using the hash of the token ensures users tokens do not leak to others
-            # via inspection of the database table.
-            api_token_hash = hash_object.hexdigest()
-        else:  # In non-auth settings, each manager gets unique random id.
-            import random
-
-            api_token_hash = "%030x" % random.randrange(16 ** 32)
+        else:
+            if api_token is None:
+                raise ValueError("Must provide api_token if not using authentication")
+        # Using the hash of the token ensures users tokens do not leak to others
+        # via inspection of the database table.
+        hasher = hashlib.md5(api_token.encode())
+        api_token_hash = hasher.hexdigest()
 
         if kind == "local":
             self.cluster = None
@@ -113,8 +112,16 @@ class DaskClusterManager:
             cluster_kind=kind,
             cluster_name=cluster_name,
         )
+
+        restrict = dict(api_token_hash=api_token_hash, hostname=hostname)
+        old_cluster_query = self._cluster_details_model & restrict
+        if len(old_cluster_query):
+            old_cluster_details = old_cluster_query.fetch1()
+            logger.error("Existing cluster being removed: %s", old_cluster_details)
+            gateway.stop_cluster(old_cluster_details["cluster_name"])
+            old_cluster_query.delete_quick()
         self._cluster_details_model.insert1(self._cluster_details)
-        logger.info("Successfully created cluster: %s %s", kind, cluster_name)
+        logger.info("Successfully created cluster: %s", self._cluster_details)
 
     def __enter__(self):
         return self
