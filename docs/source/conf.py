@@ -18,7 +18,7 @@
 # -- Project information -----------------------------------------------------
 
 project = 'starmap'
-copyright = '2020, Chris Roat'
+copyright = '2021, Stanford University'
 author = 'Chris Roat'
 
 # The full version, including alpha/beta/rc tags
