@@ -5,6 +5,9 @@ resource "kubernetes_stateful_set" "runner" {
     name      = "runner-${each.key}"
     namespace = kubernetes_namespace.starmap.metadata[0].name
     labels    = { app = "runner-${each.key}" }
+    annotations = {
+      "cloud.google.com/neg" = jsonencode({ ingress = true })
+    }
   }
   spec {
     replicas     = each.value
@@ -83,6 +86,12 @@ resource "kubernetes_stateful_set" "runner" {
         }
       }
     }
+  }
+  timeouts {
+    create = "20m"
+    read   = "10m"
+    update = "20m"
+    delete = "10m"
   }
 }
 
