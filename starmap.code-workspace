@@ -1,19 +1,18 @@
 {
   "folders": [
     {
-      "name": "cluster",
-      "path": "cluster"
+      "path": "."
     },
     {
-      "name": "frontend",
-      "path": "frontend"
-    },
-    {
-      "name": "starmap",
       "path": "starmap"
     },
     {
-      "name": "viewer",
+      "path": "infrastructure"
+    },
+    {
+      "path": "frontend"
+    },
+    {
       "path": "viewer"
     },
     {
@@ -27,9 +26,6 @@
     },
     {
       "path": "psf"
-    },
-    {
-      "path": "."
     }
   ],
   "settings": {

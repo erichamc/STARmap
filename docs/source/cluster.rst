@@ -85,7 +85,7 @@ The initial cluster configuration requires information about the Google project 
 location under which the resources are created.  Additionally, if anyone requires
 direct access to the database (say, for debugging), their IP address is required.
 
-File: ``cluster/terraform/cluster/terraform.tfvars``
+File: ``infrastructure/cluster/terraform.tfvars``
 
 Example:
 
@@ -111,7 +111,7 @@ The main application configuration requires the version of the StarMap
 docker images that should be used, and the various credentials for
 AWS and sign-in.
 
-File: ``cluster/terraform/apps/terraform.tfvars``
+File: ``infrastructure/apps/terraform.tfvars``
 
 Example:
 
@@ -139,7 +139,7 @@ Need to have AWS and Google credentials in environment.
 
 .. code-block:: bash
 
-   cd cluster/terraform/cluster
+   cd infrastructure/cluster
    terraform init
    terraform apply
 
