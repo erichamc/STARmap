@@ -50,7 +50,7 @@
         },
         {
             "table": "RawDataQaRound",
-            "kind": "cpu-7",
+            "kind": "local",
             "algo": null,
             "max_calls": 1
         },
