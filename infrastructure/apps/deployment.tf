@@ -1,4 +1,4 @@
-resource "kubernetes_stateful_set" "runner" {
+resource "kubernetes_deployment" "runner" {
   for_each = var.runner_replicas
 
   metadata {
@@ -10,9 +10,7 @@ resource "kubernetes_stateful_set" "runner" {
     }
   }
   spec {
-    pod_management_policy = "Parallel"
-    replicas              = each.value
-    service_name          = kubernetes_service.runner[each.key].metadata.0.name
+    replicas = each.value
     selector {
       match_labels = { app = "runner-${each.key}" }
     }
@@ -87,12 +85,6 @@ resource "kubernetes_stateful_set" "runner" {
         }
       }
     }
-  }
-  timeouts {
-    create = "20m"
-    read   = "10m"
-    update = "20m"
-    delete = "10m"
   }
 }
 
