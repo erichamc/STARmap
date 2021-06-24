@@ -95,5 +95,5 @@ def cluster_mgr(schema_models):
     # Local clusters use max_calls=0 (which will be None) for all tables.
     table_join = {t: (None, 0) for t in computed_tables}
     return pipeline.DaskClusterManager(
-        "local", cluster_defn, table_join, models.DaskClusterDetails
+        "local", cluster_defn, table_join, models.DaskClusterDetails, api_token="test"
     )

@@ -125,3 +125,17 @@ def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
         (grid_z / radius_z) ** 2 + (grid_y / radius_y) ** 2 + (grid_x / radius_x) ** 2
     )
     return np.array(distance_sq <= 1, dtype=dtype)
+
+
+def proj(arr, axis, keepdims=False):
+    """Returns first non-zero element along given axis for numpy or dask array."""
+
+    def first_nonzero(a):
+        return a[np.argmax(a != 0)]
+
+    result = np.apply_along_axis(first_nonzero, axis, arr)
+    if keepdims:
+        # expand_dims not implemented for dask array.
+        # result = np.expand_dims(result, axis)
+        result = result.reshape(arr.shape[:axis] + (1,) + arr.shape[axis + 1 :])
+    return result

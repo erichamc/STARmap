@@ -92,11 +92,21 @@ def get_schema_and_models(db_name=None):
         def convert_round(self, path, resolution, prefix, key, layer_type):
             arr = storage.read_array(path)
             if arr.ndim == 4:
-                arr_z = arr.max(axis=1, keepdims=True)
-                arr_z = arr_z.rechunk((-1, -1, 4096, 4096))
+                if layer_type == "segmentation":
+                    arr_z = utils.proj(arr, axis=1, keepdims=True)
+                else:
+                    arr_z = arr.max(axis=1, keepdims=True)
+                arr_z = arr_z.rechunk((-1, -1, 2048, 2048))
             elif arr.ndim == 3:
-                arr_z = arr.max(axis=0, keepdims=True)
-                arr_z = arr_z.rechunk((-1, 4096, 4096))
+                if layer_type == "segmentation":
+                    arr_z = utils.proj(arr, axis=0, keepdims=True)
+                else:
+                    arr_z = arr.max(axis=0, keepdims=True)
+                arr_z = arr_z.rechunk((-1, 2048, 2048))
+            else:
+                raise PipelineError(
+                    "Invalid #dims (only 3 or 4 supported): %d" % arr.ndim
+                )
             tasks = self.write_z_proj(arr_z, resolution, prefix, key)
             tasks = tasks + self.write_viz(
                 arr, arr_z, resolution, prefix, key, layer_type
@@ -113,9 +123,7 @@ def get_schema_and_models(db_name=None):
             # Make tiff filename readable, as they are often downloaded.
             path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
             key[column_tiff] = path_tiff
-            task_tiff = storage.write_imagej_tiff(
-                arr_z, path_tiff, resolution, compression=("DEFLATE", 1)
-            )
+            task_tiff = storage.write_imagej_tiff(arr_z, path_tiff, resolution)
             return task_z, task_tiff
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):

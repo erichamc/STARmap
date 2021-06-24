@@ -3,7 +3,7 @@ import dask.array as da
 import numpy as np
 
 from starmap import random_utils
-from starmap.segmentation.utils import label_offset, merge_segments, remove_oob
+from starmap.segmentation.segmentation_utils import label_offset, merge_segments, remove_oob
 
 
 def segment_cell(

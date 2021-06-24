@@ -168,10 +168,11 @@ def igneous_downsample(
     """
     env = None
     if aws_access_key_id is not None and aws_secret_access_key is not None:
-        env = {
+        aws_env = {
             "AWS_ACCESS_KEY_ID": aws_access_key_id,
             "AWS_SECRET_ACCESS_KEY": aws_secret_access_key,
         }
+        env = {**os.environ, **aws_env}
     if io.is_local(src):
         src = f"file://{src}"
     command.execute(
