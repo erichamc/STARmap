@@ -13,7 +13,10 @@ resource "kubernetes_secret" "aws_secrets" {
 }
 
 resource "random_password" "worker_token" {
-  length = 24
+  length           = 64
+  lower            = false
+  upper            = false
+  override_special = "abcdef"
 }
 
 resource "kubernetes_secret" "common_secrets" {
@@ -40,7 +43,10 @@ resource "kubernetes_secret" "db_secrets" {
 }
 
 resource "random_password" "frontend_secret_key" {
-  length = 24
+  length           = 64
+  lower            = false
+  upper            = false
+  override_special = "abcdef"
 }
 
 resource "kubernetes_secret" "frontend_secrets" {

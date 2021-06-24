@@ -1,9 +1,15 @@
 resource "random_password" "jhub_proxy_token" {
-  length = 24
+  length           = 64
+  lower            = false
+  upper            = false
+  override_special = "abcdef"
 }
 
 resource "random_password" "api_token" {
-  length = 24
+  length           = 64
+  lower            = false
+  upper            = false
+  override_special = "abcdef"
 }
 
 resource "helm_release" "daskhub" {
