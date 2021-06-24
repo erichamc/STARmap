@@ -58,7 +58,7 @@ def write_cloud_volume(
         queue = os.environ.get("SQS_URL")
         if queue:
             try:
-                aws_access_key_id = os.enviorn["AWS_ACCESS_KEY_ID"]
+                aws_access_key_id = os.environ["AWS_ACCESS_KEY_ID"]
                 aws_secret_access_key = os.environ["AWS_SECRET_ACCESS_KEY"]
             except KeyError as err:
                 raise KeyError("Must supply AWS credentials if using SQS_URL") from err
