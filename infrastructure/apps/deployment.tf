@@ -30,12 +30,12 @@ resource "kubernetes_stateful_set" "runner" {
 
           resources {
             limits = {
-              cpu    = each.key == "local" ? "1" : "0.2"
-              memory = each.key == "local" ? "10Gi" : "2Gi"
+              cpu    = "1"
+              memory = "10Gi"
             }
             requests = {
-              cpu    = each.key == "local" ? "1" : "0.2"
-              memory = each.key == "local" ? "10Gi" : "2Gi"
+              cpu    = "1"
+              memory = "10Gi"
             }
           }
 
