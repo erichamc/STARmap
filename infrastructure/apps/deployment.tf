@@ -86,6 +86,11 @@ resource "kubernetes_deployment" "runner" {
       }
     }
   }
+  timeouts {
+    create = "20m"
+    update = "20m"
+    delete = "10m"
+  }
 }
 
 resource "kubernetes_deployment" "frontend" {
