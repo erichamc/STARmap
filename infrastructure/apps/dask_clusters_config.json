@@ -12,7 +12,7 @@
     "cpu-21": {
         "worker_cores": 1,
         "reserved_cores": 1,
-        "worker_memory": 7,
+        "worker_memory": 21,
         "min_workers": 0,
         "num_workers": 200,
         "num_gpus": 0,

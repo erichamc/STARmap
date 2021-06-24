@@ -68,7 +68,7 @@
         },
         {
             "table": "StitchConvertRound",
-            "kind": "cpu-7",
+            "kind": "cpu-21",
             "algo": null,
             "max_calls": 1
         },
