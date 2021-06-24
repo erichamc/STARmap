@@ -98,50 +98,57 @@ def _write_cloud_volume(arr, resolution, path, layer_type, overwrite, chunk_shap
 
 def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
     vol_shape = arr.shape[:3]
+
+    # delete_existing parameter is not supported on GCS, so ourselves.
+    if overwrite and io.exists(path):
+        io.rmtree(path, ignore_errors=True)
+
     shard_shape = arr.chunksize[:3]
     num_channels = arr.shape[3]
 
     # For bit calculations, see discussion at:
     # https://github.com/google/tensorstore/issues/13
-    minishard_bits = 0  # 1 minishard per shard
+    minishard_bits = 0  # We use 1 minishard per shard
     shard_bits = index_bits(vol_shape, shard_shape)
     chunk_bits = index_bits(vol_shape, chunk_shape)
     preshift_bits = np.maximum(0, chunk_bits - shard_bits - minishard_bits)
 
-    driver = "gcs" if io.is_gcs(path) else "file"
+    spec = {
+        "driver": "neuroglancer_precomputed",
+        "multiscale_metadata": {
+            "type": layer_type,
+            "data_type": arr.dtype.name,
+            "num_channels": num_channels,
+        },
+        "scale_metadata": {
+            "size": vol_shape,
+            "chunk_size": chunk_shape,
+            "resolution": resolution,
+            "encoding": "raw",
+            "sharding": {
+                "@type": "neuroglancer_uint64_sharded_v1",
+                "preshift_bits": preshift_bits,
+                "hash": "identity",
+                "minishard_bits": minishard_bits,
+                "shard_bits": shard_bits,
+                "minishard_index_encoding": "gzip",
+                "data_encoding": "gzip",
+            },
+        },
+        "create": True,
+        "delete_existing": False,
+    }
 
-    dataset_future = ts.open(
-        {
-            "driver": "neuroglancer_precomputed",
-            "kvstore": {
-                "driver": driver,
-                "path": path,
-            },
-            "multiscale_metadata": {
-                "type": layer_type,
-                "data_type": arr.dtype.name,
-                "num_channels": num_channels,
-            },
-            "scale_metadata": {
-                "size": vol_shape,
-                "chunk_size": chunk_shape,
-                "resolution": resolution,
-                "encoding": "raw",
-                "sharding": {
-                    "@type": "neuroglancer_uint64_sharded_v1",
-                    "preshift_bits": preshift_bits,
-                    "hash": "identity",
-                    "minishard_bits": minishard_bits,
-                    "shard_bits": shard_bits,
-                    "minishard_index_encoding": "gzip",
-                    "data_encoding": "gzip",
-                },
-            },
-            "create": True,
-            "delete_existing": overwrite,
-        }
-    )
-    return dataset_future.result()
+    if io.is_gcs(path):
+        bucket, bucket_path = io.split_gcs(path)
+        spec["kvstore"] = {"driver": "gcs", "bucket": bucket}
+        spec["path"] = bucket_path
+    else:
+        spec["kvstore"] = {"driver": "file", "path": path}
+
+    print(spec)
+
+    return ts.open(spec).result()
 
 
 def index_bits(big, small):

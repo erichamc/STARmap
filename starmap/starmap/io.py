@@ -3,6 +3,7 @@
 import glob as _glob
 import logging
 import os
+import re
 import shutil
 from urllib import request
 
@@ -23,6 +24,13 @@ def is_local(fname):
 
 def is_gcs(fname):
     return fname.startswith("gs://")
+
+
+def split_gcs(path):
+    match = re.match("gs://([^/]*)/(.*)", path)
+    if not match:
+        raise ValueError("Could not parse as gcs bucket %s" % path)
+    return match.groups()
 
 
 def fopen(fname, mode):

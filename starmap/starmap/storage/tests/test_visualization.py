@@ -7,6 +7,7 @@ import pytest
 import tensorstore as ts
 
 from starmap import storage
+from starmap.storage import visualization
 
 
 @pytest.mark.parametrize(
@@ -45,6 +46,13 @@ def test_write_cloud_volume(
     if expected_mips is not None and shutil.which("igneous"):
         for mip in expected_mips:
             read_scale(path, mip)
+
+
+@pytest.mark.skip(reason="Needs acccess to specific GCS bucket")
+def test_gcs_ts_dataset():
+    arr = da.ones((64, 64, 64, 1), dtype=np.uint16)
+    path = "gs://starmap-dev/test_gcs_ts_dataset"
+    visualization.ts_dataset(arr, path, "image", (1, 1, 1), True, (64, 64, 64))
 
 
 def read_scale(path, scale_index):
