@@ -188,7 +188,6 @@ def igneous_downsample(
             src,
             "--queue",
             queue,
-            "--volumetric",
             "--fill-missing",
         ],
         env=env,
