@@ -12,6 +12,49 @@ database, and underlying cluster.  The second stage deploys the applications:
 Neuroglancer viewer, JupyterHub, StarMap runners, Dask Clusters, and
 Data Portal.
 
+
+One Time Setup
+==============
+
+Google Group for Authentication
+-------------------------------
+
+Setup a Google Group with users that should have access to the cluster.
+The group will give them the following access:
+
+- Read access to raw data and processed data in cloud Buckets
+- Access to the Data Portal website (eventually)
+- Access to the JupyterHub servers (eventually)
+
+The group is input via the variable ``access_group``.
+
+Unfortunately, access to Neuroglancer is cannot be provided by the group,
+so the individual users of the group need to be copy-pasted into the
+variable ``access_users``.
+
+
+Neuroglancer Authentication Server
+----------------------------------
+
+The `NGAuth Server`_ document describes how to set up the server.  The steps
+around permissions and project creation are already done by Terraformer, so
+only steps 2-6 & 8 should be necessary.  As an example of the allowed origins
+format for starmap clusters, the pattern is::
+
+   ^((http://localhost(|:[0-9]+))|(https://viewer\.starmap(-[^\W_]+)?\.dlab\.science))$
+
+
+.. code-block:: bash
+
+   cd viewer/neuroglancer/ngauth_server
+   mkdir secrets
+   # Enter secrets from steps 3-5 in the secrets subdirectory.
+   # Make sure you are authenticated to the cloud project.
+   gcloud app create
+
+.. _NGAuth Server: https://github.com/google/neuroglancer/tree/master/ngauth_server
+
+
 Google APIs
 ===========
 
@@ -37,9 +80,6 @@ TODO: Setup global DNS Managed Zone
 Credentials
 ===========
 
-Sign-in
-~~~~~~~
-
 Sign-in is done separately for the frontend and for the JupyterHub (TODO: unify logins!).
 For sign-in to the JupyterHub cluster and StarMap frontend via OAuth, a client id and client secret are needed - see
 `ZeroToJupyterHub Authentication`_.   If the OAuth provider allows multiple redirect urls (like Google),
@@ -56,15 +96,15 @@ For each system, a pair of CLIENT_ID and CLIENT_SECRET are needed.
 TODO: Unify Frontend and JupyterHub under Google Groups
 
 
-AWS
-~~~
+Amazon Web Services
+-------------------
 
 The AWS Simple Queue System is used for managing some cluster tasks.  Credentials (AWS_ACCESS_KEY_ID
 and AWS_SECRET_ACCESS_KEY) for an IAM user with the ability to create and use SQS are required.
 
 
 Service accounts
-~~~~~~~~~~~~~~~~
+----------------
 
 TODO: Need to automatically provision service accounts for
 
