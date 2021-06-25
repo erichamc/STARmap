@@ -31,8 +31,8 @@ provider "aws" {
 }
 
 provider "google" {
-  project = data.terraform_remote_state.cluster.outputs.project
-  region  = data.terraform_remote_state.cluster.outputs.cluster_region
+  project = local.project
+  region  = local.cluster_region
 }
 
 data "google_client_config" "default" {}

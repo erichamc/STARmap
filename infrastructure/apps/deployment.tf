@@ -157,7 +157,7 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "STARMAP_NGAUTH_SERVER"
-            value = "https://${data.terraform_remote_state.cluster.outputs.project}.appspot.com"
+            value = "https://${local.project}.appspot.com"
 
           }
           env {

@@ -24,6 +24,11 @@ resource "helm_release" "daskhub" {
   ]
 
   set {
+    name  = "jupyterhub.singleuser.extraEnv.GOOGLE_COMPUTE_PROJECT.value"
+    value = local.project
+  }
+
+  set {
     name  = "jupyterhub.hub.config.GitHubOAuthenticator.client_id"
     value = var.jhub_client_id
   }

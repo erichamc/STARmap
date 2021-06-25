@@ -78,6 +78,8 @@ jupyterhub:
     storage:
       capacity: 50Gi
     extraEnv:
+      GOOGLE_COMPUTE_PROJECT:
+        value: UNSET
       DJ_HOST:
         valueFrom:
           secretKeyRef:

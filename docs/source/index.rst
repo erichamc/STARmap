@@ -10,6 +10,7 @@ StarMap
    :maxdepth: 2
    :hidden:
 
+   jupyterhub
    cluster
    tools
    development

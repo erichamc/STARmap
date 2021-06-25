@@ -35,8 +35,7 @@ resource "kubernetes_secret" "db_secrets" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    # For simplicity, we make the db name the same as the instance name.
-    STARMAP_DB = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_name
+    STARMAP_DB = local.db_name
     DJ_HOST    = local.db_ip_address
     DJ_USER    = google_sql_user.dj_user.name
     DJ_PASS    = google_sql_user.dj_user.password
