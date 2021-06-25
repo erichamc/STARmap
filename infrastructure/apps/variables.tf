@@ -59,7 +59,7 @@ variable "viewer_bucket" {
 
 variable "igneous_dockerhub_tag" {
   type    = string
-  default = "sha256:3572417040509a33c303bb1464b84779372c7e969dc56ec859210351704502eb"
+  default = "sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
 }
 
 variable "access_group" {
