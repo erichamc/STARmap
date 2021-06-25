@@ -33,7 +33,7 @@ setuptools.setup(
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555",
         "cupy-cuda101>=9.1",
         "cucim>=21.06.0",
-        "dask[complete]==2021.6.1",
+        "dask[complete]==2021.6.2",
         "dask_gateway==0.9.0",
         "datajoint>=0.12",
         "gcsfs>=0.8",
@@ -55,7 +55,7 @@ setuptools.setup(
         # Underlying technologies not always listed as direct dependencies.
         "cloudpickle>=1.3",
         "cython>=0.29",
-        "distributed==2021.6.1",
+        "distributed==2021.6.2",
         "imagecodecs>=2020.2.18",
         "fsspec>=2021.4.0",
         "numba>=0.48",
