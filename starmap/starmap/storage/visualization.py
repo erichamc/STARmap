@@ -19,16 +19,17 @@ class VisualizationError(Exception):
 
 
 def write_cloud_volume(
-    arr, resolution, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
+    arr, resolution_zyx, path, layer_type, overwrite=False, chunk_shape_zyx=(64, 64, 64)
 ):
-    # The cloudvolumes are all assumed to be 4-d.  Segmentation volumes are 3-d and
-    # need to be expanded to a singleton channel dimension.
+    # The cloudvolumes are all 4-d.  Volumes that are 3-d and need to be expanded
+    # with a singleton channel dimension.
     if arr.ndim == 3:
-        arr = arr[None]  # Add in channel dimension
+        arr = arr[None]
     elif arr.ndim != 4:
         raise VisualizationError("Cannot store arrays with dims: %s" % arr.ndim)
 
-    if layer_type == "segmentation":  # No bool or signed int segmentation layers
+    # No bool or signed int segmentation layers
+    if layer_type == "segmentation":
         dtype_conversion = {
             "int64": "uint64",
             "int32": "uint32",
@@ -42,7 +43,7 @@ def write_cloud_volume(
             arr = arr.astype(new_dtype)
 
     task_write = _write_cloud_volume(
-        arr, resolution, path, layer_type, overwrite, chunk_shape_zyx
+        arr, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
     )
 
     task_stats = None
@@ -82,29 +83,34 @@ def write_hist(arr, path_hist):
     return hist.rechunk(-1).to_zarr(path_hist, compute=False)
 
 
-def _write_cloud_volume(arr, resolution, path, layer_type, overwrite, chunk_shape_zyx):
-    if not da.core._check_regular_chunks(arr.chunks):
+def _write_cloud_volume(
+    arr_czyx, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
+):
+    if not da.core._check_regular_chunks(arr_czyx.chunks):
         raise ValueError(
             "Attempt to save array with irregular "
             "chunking, please call `arr.rechunk(...)` first."
         )
 
-    chunk_shape = np.flip(chunk_shape_zyx)
-    arr = arr.T
+    arr_xyzc = arr_czyx.T
+    chunk_shape_xyz = np.flip(chunk_shape_zyx)
+    resolution_xyz = np.flip(resolution_zyx)
 
-    dataset = ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape)
-    return arr.store(dataset, lock=False, compute=False)
+    dataset = ts_dataset(
+        arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shape_xyz
+    )
+    return arr_xyzc.store(dataset, lock=False, compute=False)
 
 
-def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
-    vol_shape = arr.shape[:3]
+def ts_dataset(arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shape):
+    vol_shape = arr_xyzc.shape[:3]
 
     # delete_existing parameter is not supported on GCS, so ourselves.
     if overwrite and io.exists(path):
         io.rmtree(path, ignore_errors=True)
 
-    shard_shape = arr.chunksize[:3]
-    num_channels = arr.shape[3]
+    shard_shape = arr_xyzc.chunksize[:3]
+    num_channels = arr_xyzc.shape[3]
 
     # For bit calculations, see discussion at:
     # https://github.com/google/tensorstore/issues/13
@@ -117,13 +123,13 @@ def ts_dataset(arr, path, layer_type, resolution, overwrite, chunk_shape):
         "driver": "neuroglancer_precomputed",
         "multiscale_metadata": {
             "type": layer_type,
-            "data_type": arr.dtype.name,
+            "data_type": arr_xyzc.dtype.name,
             "num_channels": num_channels,
         },
         "scale_metadata": {
             "size": vol_shape,
             "chunk_size": chunk_shape,
-            "resolution": resolution,
+            "resolution": resolution_xyz,
             "encoding": "raw",
             "sharding": {
                 "@type": "neuroglancer_uint64_sharded_v1",
