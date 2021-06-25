@@ -35,6 +35,7 @@ def viewer_state(data_paths):
     )
 
     for idx, (name, path, channel_names) in enumerate(data_paths):
+        path_cv = f"precomputed://{path}"
         path_hist = io.join(path, "hist.zarr")
 
         info = io_lib.read_json(f"{path}/info")
@@ -42,9 +43,9 @@ def viewer_state(data_paths):
 
         if layer_type == "image":
             shader = round_details(path_hist, channel_names)
-            state.layers[name] = ng.ImageLayer(source=path, shader=shader)
+            state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
         elif layer_type == "segmentation":
-            state.layers[name] = ng.SegmentationLayer(source=path)
+            state.layers[name] = ng.SegmentationLayer(source=path_cv)
         else:
             raise ValueError("Unknown layer type: %s" % layer_type)
 
