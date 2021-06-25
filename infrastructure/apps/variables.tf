@@ -69,9 +69,14 @@ variable "igneous_dockerhub_tag" {
   default = "sha256:3572417040509a33c303bb1464b84779372c7e969dc56ec859210351704502eb"
 }
 
-variable "ngauth_server" {
-  type    = string
-  default = "https://starmap-251322.appspot.com"
+variable "access_group" {
+  description = "Google Group used to control access to cluster resources."
+  type        = string
+}
+
+variable "access_users" {
+  description = "Members of the var.access_group, needed separately by Neuroglancer."
+  type        = list(string)
 }
 
 // External configuration and credentails.

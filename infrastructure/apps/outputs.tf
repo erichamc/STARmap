@@ -26,16 +26,12 @@ output "google_compute_address_jhub_address" {
   value = google_compute_address.jhub.address
 }
 
-output "google_storage_bucket_starmap_raw" {
-  value = local.bucket_starmap_raw
-}
-
 output "google_storage_bucket_starmap_processing" {
-  value = local.bucket_starmap_processing
+  value = google_storage_bucket.starmap_processing.name
 }
 
 output "google_storage_bucket_starmap_viewer" {
-  value = local.bucket_starmap_viewer
+  value = google_storage_bucket.starmap_viewer.name
 }
 
 output "google_sql_user_dj_user_name" {

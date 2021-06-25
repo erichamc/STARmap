@@ -1,3 +1,29 @@
+# This file contains older, legacy setup that will be removed.
+
+resource "google_dns_record_set" "viewer" {
+  managed_zone = google_dns_managed_zone.dns_zone.name
+  name         = "viewer.starmap.${google_dns_managed_zone.dns_zone.dns_name}"
+  type         = "CNAME"
+  rrdatas      = ["ghs.googlehosted.com."]
+  ttl          = 300
+}
+
+resource "google_dns_record_set" "jhub" {
+  managed_zone = google_dns_managed_zone.dns_zone.name
+  name         = "jhub.starmap.${google_dns_managed_zone.dns_zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["35.224.124.93"]
+  ttl          = 300
+}
+
+resource "google_dns_record_set" "frontend" {
+  managed_zone = google_dns_managed_zone.dns_zone.name
+  name         = "starmap.${google_dns_managed_zone.dns_zone.dns_name}"
+  type         = "A"
+  rrdatas      = ["34.70.1.82"]
+  ttl          = 300
+}
+
 resource "google_cloud_run_service" "viewer" {
   name     = "viewer"
   location = var.cluster_region
@@ -20,7 +46,7 @@ resource "google_cloud_run_service" "viewer" {
 
 resource "google_cloud_run_domain_mapping" "viewer" {
   location = google_cloud_run_service.viewer.location
-  name     = local.viewer_url
+  name     = trimsuffix(google_dns_record_set.viewer.name, ".")
 
   metadata {
     namespace = var.project

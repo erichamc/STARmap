@@ -15,8 +15,8 @@ resource "kubernetes_config_map" "output_directory_config" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    PROCESSING_PATH    = local.bucket_starmap_processing
-    VISUALIZATION_PATH = local.bucket_starmap_viewer
+    PROCESSING_PATH    = "gs://${google_storage_bucket.starmap_processing.name}"
+    VISUALIZATION_PATH = "gs://${google_storage_bucket.starmap_viewer.name}"
   }
 }
 
