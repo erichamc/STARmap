@@ -57,9 +57,10 @@ variable "viewer_bucket" {
   default = null
 }
 
-variable "igneous_dockerhub_tag" {
+variable "igneous_image" {
   type    = string
-  default = "sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
+  default = "gcr.io/starmap-251322/igneous:2021.6.2"
+  #  default = "seunglab/igneous@sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
 }
 
 variable "access_group" {

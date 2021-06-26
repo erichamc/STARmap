@@ -216,7 +216,7 @@ resource "kubernetes_deployment" "igneous" {
       spec {
         container {
           name              = "igneous"
-          image             = "seunglab/igneous@${var.igneous_dockerhub_tag}"
+          image             = var.igneous_image
           image_pull_policy = "Always"
           command           = ["python"]
           args              = ["/igneous/igneous/task_execution.py", "-p", "0"]
