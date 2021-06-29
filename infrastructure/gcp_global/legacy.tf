@@ -1,4 +1,13 @@
 # This file contains older, legacy setup that will be removed.
+variable "cluster_region" {
+  type    = string
+  default = "us-central1"
+}
+
+variable "starmap_image_tag" {
+  type    = string
+  default = "2021.6.25"
+}
 
 resource "google_dns_record_set" "viewer" {
   managed_zone = google_dns_managed_zone.dns_zone.name

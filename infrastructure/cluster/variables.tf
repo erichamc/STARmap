@@ -3,15 +3,18 @@ variable "project" {
 }
 
 variable "cluster_region" {
-  type = string
+  type    = string
+  default = "us-central1"
 }
 
 variable "cluster_zone" {
-  type = string
+  type    = string
+  default = "us-central1-f"
 }
 
 variable "gpu_node_zones" {
-  type = list(string)
+  type    = list(string)
+  default = ["us-central1-b", "us-central1-a", "us-central1-f"]
 }
 
 variable "cluster_name" {

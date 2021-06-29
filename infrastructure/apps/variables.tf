@@ -75,7 +75,8 @@ variable "access_users" {
 
 // External configuration and credentails.
 variable "aws_region" {
-  type = string
+  type    = string
+  default = "us-west-1"
 }
 
 variable "aws_access_key_id" {
