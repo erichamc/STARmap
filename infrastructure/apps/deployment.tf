@@ -1,4 +1,10 @@
 resource "kubernetes_deployment" "runner" {
+
+  # Depends on the helm release.  If this is updated after the helm release,
+  # it may launch new dask clusters using older containers from the older
+  # helm release configuration.
+  depends_on = [helm_release.daskhub]
+
   for_each = var.runner_replicas
 
   metadata {
