@@ -8,11 +8,13 @@ USER root
 ENV USER_INSTALL=${NB_USER:-root}
 ENV HOMEDIR=${HOME:-/root}
 
+# openssh-client is needed because openmpi checks for the existance of ssh.
 RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
     cmake \
     curl \
     openmpi-bin \
+    openssh-client \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
