@@ -16,7 +16,7 @@ resource "google_container_node_pool" "manager" {
     }
   }
   autoscaling {
-    max_node_count = "20"
+    max_node_count = "30"
     min_node_count = "1"
   }
 
