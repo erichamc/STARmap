@@ -157,8 +157,8 @@ dask-gateway:
           request: 1
           limit: 1
         memory:
-          request: 4G
-          limit: 4G
+          request: 3G
+          limit: 3G
         extraContainerConfig:
           env:
             - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
