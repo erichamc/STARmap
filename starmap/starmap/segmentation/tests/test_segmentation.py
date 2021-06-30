@@ -8,7 +8,7 @@ from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-UPDATE_TESTDATA = True
+UPDATE_TESTDATA = False
 
 
 @pytest.fixture(autouse=True)
