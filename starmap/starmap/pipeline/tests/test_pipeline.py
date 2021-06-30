@@ -609,7 +609,7 @@ def check_carry_over(
     num_carry_over_dots,
     num_corrected_labels,
 ):
-    rounds, channels = (models.Acquisition & proc).sequential_encodings()
+    rounds, channels = models.Acquisition().sequential_encodings(proc)
     nrounds = len(rounds)
     nchannels = len(channels)
 

@@ -214,8 +214,8 @@ def get_schema_and_models(db_name=None):
             acquisition_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            def combinatorial_encodings(self):
-                query = self.AcquisitionRound * self.AcquisitionChannel
+            def combinatorial_encodings(self, key):
+                query = (self.AcquisitionRound * self.AcquisitionChannel) & key
                 query = query & {"acquisition_round_kind": "combinatorial"}
                 query = query & {"acquisition_channel_encoding": "combinatorial"}
                 rounds, channels = query.fetch(
@@ -224,12 +224,12 @@ def get_schema_and_models(db_name=None):
                 check_full(rounds, channels)
                 return sorted(set(rounds)), sorted(set(channels))
 
-            def sequential_encodings(self):
+            def sequential_encodings(self, key):
                 restrict = [
                     {"acquisition_channel_encoding": e}
                     for e in {"DAPI", "RNA", "null", "", None}
                 ]
-                query = self.AcquisitionRound * self.AcquisitionChannel
+                query = (self.AcquisitionRound * self.AcquisitionChannel) & key
                 query = query - {"acquisition_round_kind": "combinatorial"} - restrict
                 rounds, channels = query.fetch(
                     "acquisition_round", "acquisition_channel"
@@ -892,9 +892,7 @@ def get_schema_and_models(db_name=None):
                 orig_key = key.copy()
                 key["register_comb_begin_ts"] = datetime.utcnow()
 
-                rounds, channels = (
-                    Pipeline.Acquisition & key
-                ).combinatorial_encodings()
+                rounds, channels = Pipeline.Acquisition().combinatorial_encodings(key)
 
                 if len(rounds) <= 1:
                     self.insert1(key)
@@ -1006,9 +1004,10 @@ def get_schema_and_models(db_name=None):
                     shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
                     if shifts_comb is not None:
                         # Combinatorial data is relative to first combinatorial round.
-                        rounds, channels = (
-                            Pipeline.Acquisition & key
-                        ).combinatorial_encodings()
+                        (
+                            rounds,
+                            channels,
+                        ) = Pipeline.Acquisition().combinatorial_encodings(key)
                         curr_rnd = key["acquisition_round"]
                         shifts_comb = shifts_comb[curr_rnd - rounds[0]]
 
@@ -1231,7 +1230,7 @@ def get_schema_and_models(db_name=None):
                 )
 
                 # Filter to just the sequential rounds/channels
-                rounds, channels = (Pipeline.Acquisition & key).sequential_encodings()
+                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
                 # Multi-dim fancy indexing does not work
                 # data_reg = data_reg[rounds, channels]
                 data_reg = data_reg[rounds][:, channels]
@@ -1311,7 +1310,7 @@ def get_schema_and_models(db_name=None):
                 )
                 data = storage.read_array(path_reg)
 
-                _, channels = (Pipeline.Acquisition & key).combinatorial_encodings()
+                _, channels = Pipeline.Acquisition().combinatorial_encodings(key)
                 data = data[channels]
 
                 from starmap import featurization
@@ -1418,7 +1417,7 @@ def get_schema_and_models(db_name=None):
 
                 res_query = Pipeline.PreprocessRound & key & {"acquisition_round": 0}
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
-                _, channels = (Pipeline.Acquisition & key).combinatorial_encodings()
+                _, channels = Pipeline.Acquisition().combinatorial_encodings(key)
 
                 # The barcode map needs to be adjusted from the raw channels numbers into
                 # the combinatorial-channel numbers, which start from zero and are contiguous.
@@ -2023,7 +2022,7 @@ def get_schema_and_models(db_name=None):
                 bg_subtraction = params["analyse_params_bg_subtract"]
 
                 # Filter to just the sequential rounds/channels
-                rounds, channels = (Pipeline.Acquisition & key).sequential_encodings()
+                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
 
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
