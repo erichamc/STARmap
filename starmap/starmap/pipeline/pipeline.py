@@ -215,7 +215,12 @@ def get_schema_and_models(db_name=None):
             """
 
             def combinatorial_encodings(self, key):
-                query = (self.AcquisitionRound * self.AcquisitionChannel) & key
+                # Encodings are not round specific, so remove round from key.
+                ekey = key.copy()
+                if "acquisition_round" in ekey:
+                    del ekey["acquisition_round"]
+
+                query = (self.AcquisitionRound * self.AcquisitionChannel) & ekey
                 query = query & {"acquisition_round_kind": "combinatorial"}
                 query = query & {"acquisition_channel_encoding": "combinatorial"}
                 rounds, channels = query.fetch(
@@ -225,11 +230,16 @@ def get_schema_and_models(db_name=None):
                 return sorted(set(rounds)), sorted(set(channels))
 
             def sequential_encodings(self, key):
+                # Encodings are not round specific, so remove round from key.
+                ekey = key.copy()
+                if "acquisition_round" in ekey:
+                    del ekey["acquisition_round"]
+
                 restrict = [
                     {"acquisition_channel_encoding": e}
                     for e in {"DAPI", "RNA", "null", "", None}
                 ]
-                query = (self.AcquisitionRound * self.AcquisitionChannel) & key
+                query = (self.AcquisitionRound * self.AcquisitionChannel) & ekey
                 query = query - {"acquisition_round_kind": "combinatorial"} - restrict
                 rounds, channels = query.fetch(
                     "acquisition_round", "acquisition_channel"
@@ -1004,14 +1014,12 @@ def get_schema_and_models(db_name=None):
                     shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
                     if shifts_comb is not None:
                         # Combinatorial data is relative to first combinatorial round.
-                        (
-                            rounds,
-                            channels,
-                        ) = Pipeline.Acquisition().combinatorial_encodings(key)
-                        curr_rnd = key["acquisition_round"]
-                        shifts_comb = shifts_comb[curr_rnd - rounds[0]]
+                        rnds, chns = Pipeline.Acquisition().combinatorial_encodings(key)
 
-                        key_base = {**key, "acquisition_round": rounds[0]}
+                        curr_rnd = key["acquisition_round"]
+                        shifts_comb = shifts_comb[curr_rnd - rnds[0]]
+
+                        key_base = {**key, "acquisition_round": rnds[0]}
                         shifts_base = (Pipeline.RegisterStainRound & key_base).fetch1(
                             "register_stain_round"
                         )
@@ -1024,7 +1032,7 @@ def get_schema_and_models(db_name=None):
                         # shifts has shape (all_channels, z_chunk, y_chunk, x_chunk, shifts)
                         # shifts_comb has shape (comb_channels, z_chunk, y_chunk, x_chunk, shifts)
                         # shifts_base has shape (z_chunk, y_chunk, x_chunk, shifts)
-                        shifts[channels] = shifts_comb + shifts_base
+                        shifts[chns] = shifts_comb + shifts_base
 
                 key["register_full_round_shifts"] = shifts
 
