@@ -24,7 +24,7 @@ def mxnet_autotune_off(monkeypatch):
     [
         ("80x224x224_input", None, False, "80x224x224_expected"),
         ("80x224x224_input", (1, 3, 3), False, "80x224x224_expected_smooth"),
-        ("80x224x448_input", None, False, "80x224x448_expected"),
+        ("80x224x448_input", None, True, "80x224x448_expected"),
     ],
 )
 def test_segment_nucleus(testdata, image, filter_sigma, chunked, expected):
