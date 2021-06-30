@@ -330,12 +330,16 @@ def test_20201028ofc200retro4v2(
 
     # fmt: off
     detected_genes = {
-        'Bcl11b', 'Calb2', 'Caln1', 'Camk2d', 'Chodl', 'Clstn2', 'Col25a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn',
-        'Ddah1', 'Dpy19l1', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp5', 'Inadl', 'Lgals1',
-        'Lpl', 'Necab1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17',
-        'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rhou', 'Rorb',
-        'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Timp2', 'Tox', 'Vwc2',
-        'Wnt5a'
+        'Bcl11b', 'Bhlhe40', 'Calb2', 'Caln1', 'Camk2d', 'Car2', 'Cck', 'Cdh13', 'Cdh2',
+        'Chodl', 'Clstn2', 'Col11a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1',
+        'Ddit4l', 'Dpy19l1', 'Enpp2', 'Fam19a2', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6',
+        'Gpd1', 'Gpr139', 'Id2', 'Igfbp4', 'Igfbp5', 'Inadl', 'Lamp5', 'Lgals1', 'Lpl',
+        'Lsp1', 'Myl4', 'Necab1', 'Nell1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1',
+        'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1',
+        'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rasgrf2', 'Rhou',
+        'Satb1', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6',
+        'Sv2c', 'Tac2', 'Tenm2', 'Timp2', 'Tle4', 'Tox', 'Tshz2', 'Unc5b', 'Vwc2', 'Wnt5a',
+        'Zbtb18'
     }
     # fmt: on
     check_combinatorial(
@@ -347,7 +351,7 @@ def test_20201028ofc200retro4v2(
         shape_zyx,
         num_features=624,
         num_feature_segments_join=398,
-        num_gene_calls=262,
+        num_gene_calls=354,
         detected_genes=detected_genes,
     )
 

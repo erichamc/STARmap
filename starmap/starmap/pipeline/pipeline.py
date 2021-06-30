@@ -1017,7 +1017,7 @@ def get_schema_and_models(db_name=None):
                         rnds, chns = Pipeline.Acquisition().combinatorial_encodings(key)
 
                         curr_rnd = key["acquisition_round"]
-                        shifts_comb = shifts_comb[curr_rnd - rnds[0]]
+                        shifts_comb_rnd = shifts_comb[curr_rnd - rnds[0]]
 
                         key_base = {**key, "acquisition_round": rnds[0]}
                         shifts_base = (Pipeline.RegisterStainRound & key_base).fetch1(
@@ -1032,7 +1032,22 @@ def get_schema_and_models(db_name=None):
                         # shifts has shape (all_channels, z_chunk, y_chunk, x_chunk, shifts)
                         # shifts_comb has shape (comb_channels, z_chunk, y_chunk, x_chunk, shifts)
                         # shifts_base has shape (z_chunk, y_chunk, x_chunk, shifts)
-                        shifts[chns] = shifts_comb + shifts_base
+
+                        ######################################################################################
+                        # FIXME: The micro-registration seems to be bad.  In the test_20201028ofc200retro4v2,
+                        # a "bug" lead to significantly more calls.  During the investigation, doing
+                        # no correction even improved over the "correct" code.
+
+                        # original: 262 calls
+                        # no correction: ~300 calls
+                        # "minor" correction (thought to be a bug): 354 calls
+
+                        # Original:
+                        # shifts[chns] = shifts_comb_rnd + shifts_base
+
+                        # The "minor correction" based on the initial rounds of combinatorial shifts:
+                        shifts[chns] = shifts[chns] + shifts_comb[0]
+                        ######################################################################################
 
                 key["register_full_round_shifts"] = shifts
 
