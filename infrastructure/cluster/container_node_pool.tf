@@ -104,7 +104,7 @@ resource "google_container_node_pool" "worker" {
 
 locals {
   jhub_config = {
-    "jhub4" : { "machine_type" : "n1-highmem-4", "gpu" : false }
+    "jhub4" : { "machine_type" : "n1-highmem-8", "gpu" : false }
     "jhub32" : { "machine_type" : "n1-highmem-32", "gpu" : false }
     "jhub32-gpu" : { "machine_type" : "n1-highmem-32", "gpu" : true }
   }
