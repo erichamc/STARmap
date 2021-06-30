@@ -1,9 +1,18 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
+import gc
+import logging
+
 import dask.array as da
 import numpy as np
 
 from starmap import random_utils
-from starmap.segmentation.segmentation_utils import label_offset, merge_segments, remove_oob
+from starmap.segmentation.segmentation_utils import (
+    label_offset,
+    merge_segments,
+    remove_oob,
+)
+
+logger = logging.getLogger(__name__)
 
 
 def segment_cell(
@@ -165,6 +174,7 @@ def segment_chunk(
     block_info=None,
 ):
     """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
+    logger.info("Segmenting chunk")
     # Until templates are allowed in map_blocks, use this hack.
     if sum(chunk.shape) == 0:
         return np.zeros(chunk.shape, dtype=np.uint32)
@@ -206,6 +216,7 @@ def segment_chunk(
 
     model = models.Cellpose(gpu=True, model_type=model_type, net_avg=not fast_mode)
 
+    logger.info("Evaluating model")
     segments, _, _, _ = model.eval(
         chunk,
         batch_size=16,
@@ -217,6 +228,10 @@ def segment_chunk(
         tile=not fast_mode,
     )
 
+    logger.info("Starting gc collect")
+    gc.collect()
+
+    logger.info("Updating bits")
     # Some bits are reserved for identifying which chunk the segmentation was done in.
     segments_max = segments.max()
     shift, offset = label_offset(block_info)
@@ -229,8 +244,11 @@ def segment_chunk(
 
     segments = segments.astype(np.uint32)
 
+    logger.info("Removing oob")
+
     remove_oob(segments, orig_depth)  # Modifies in-place
     segments <<= shift
     segments[segments > 0] += offset
 
+    logger.info("Done segmenting chunk")
     return segments

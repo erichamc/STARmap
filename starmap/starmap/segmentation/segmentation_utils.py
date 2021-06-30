@@ -5,6 +5,8 @@ import dask.array as da
 import numpy as np
 from scipy import ndimage
 
+logger = logging.getLogger(__name__)
+
 
 def label_offset(block_info):
     if block_info is not None:
@@ -34,7 +36,7 @@ def remove_oob(segments, depth):
         if not inside:
             segments[oslice][segments[oslice] == label] = 0
     if missing_labels:
-        logging.warning(
+        logger.warning(
             "Found %d missing labels:\n%s",
             len(missing_labels),
             missing_labels,
@@ -79,6 +81,7 @@ def merge_segments(segments, depth, boundary):
 
 
 def merge_segments_chunk(data, orig_depth):
+    logger.info("Merging segments")
     if data.ndim > 3:
         raise NotImplementedError("Segment merging not implemented for >3 dimensions")
 
@@ -234,4 +237,5 @@ def merge_segments_chunk(data, orig_depth):
                 out[n23_0, n23_1, n23_2],
             )
 
+    logger.info("Done merging segments")
     return out
