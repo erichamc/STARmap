@@ -65,11 +65,11 @@ jupyterhub:
 
   singleuser:
     memory:
-      limit: 20G
-      guarantee: 20G
+      limit: 45G
+      guarantee: 45G
     cpu:
-      limit: 3
-      guarantee: 3
+      limit: 7
+      guarantee: 7
     image:
       name: gcr.io/starmap-251322/starmap_notebook
       tag: null
@@ -121,8 +121,8 @@ jupyterhub:
             name: common-secrets
             key: WORKER_TOKEN
     profileList:
-      - display_name: "Small ($120/month)"
-        description: "3 CPUs, 20GB RAM"
+      - display_name: "Small ($240/month)"
+        description: "7 CPUs, 45GB RAM"
         default: true
       - display_name: "Large ($970/month)"
         description: "30 CPUs, 160GB RAM"
@@ -157,8 +157,8 @@ dask-gateway:
           request: 1
           limit: 1
         memory:
-          request: 3G
-          limit: 3G
+          request: 20G
+          limit: 20G
         extraContainerConfig:
           env:
             - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL

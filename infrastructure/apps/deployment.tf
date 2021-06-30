@@ -35,12 +35,12 @@ resource "kubernetes_deployment" "runner" {
 
           resources {
             limits = {
-              cpu    = "0.9"
-              memory = "8Gi"
+              cpu    = "1"
+              memory = "40G"
             }
             requests = {
-              cpu    = "0.9"
-              memory = "8Gi"
+              cpu    = "1"
+              memory = "40G"
             }
           }
 
