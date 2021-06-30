@@ -44,7 +44,7 @@ def segment_cell(
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     data = da.stack([cell, nucleus], axis=-1)
-    # data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
+    data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
     return segment(data, [1, 2], "cyto", diameter, filter_sigma, fast_mode)
 
 
@@ -151,11 +151,8 @@ def segment(
         fast_mode=fast_mode,
         orig_depth=depth,
     )
-
     depth_intermediate_trim = tuple(d // 2 for d in depth)
-    depth_final_trim = tuple(
-        d - d // 2 for d in depth
-    )  # Same as depth_intermediate_trim except for odd depths
+    depth_final_trim = tuple(d - d // 2 for d in depth)
 
     segments = da.overlap.trim_overlap(
         segments, depth_intermediate_trim, boundary=boundary
