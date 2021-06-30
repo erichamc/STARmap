@@ -878,6 +878,7 @@ def viewer_redirect(payload):
 
     if ngauth_server:
         stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
+        stage_dct["crossSectionScale"] = 32  # set a zoom level
         updated_prefix = f"gs+ngauth+{ngauth_server}/"
         for layer in stage_dct["layers"]:
             for source in layer["source"]:
