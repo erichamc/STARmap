@@ -70,7 +70,7 @@ def trim_small_chunks(chunks, min_chunk):
         Original data with edge chunks possibly removed.
     """
     if not da.core._check_regular_chunks(chunks):
-        raise ValueError("Trimming chunks requires regular chunking")
+        raise ValueError("Cannot trim chunks with irregular chunking: %s" % chunks)
 
     return tuple(get_limit(c, min_chunk) for c in chunks)
 

@@ -86,11 +86,9 @@ def write_hist(arr, path_hist):
 def _write_cloud_volume(
     arr_czyx, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
 ):
-    if not da.core._check_regular_chunks(arr_czyx.chunks):
-        raise ValueError(
-            "Attempt to save array with irregular "
-            "chunking, please call `arr.rechunk(...)` first."
-        )
+    chunks = arr_czyx.chunks
+    if not da.core._check_regular_chunks(chunks):
+        raise ValueError("Cannot use cloud volume with irregular chunking: %s" % chunks)
 
     arr_xyzc = arr_czyx.T
     chunk_shape_xyz = np.flip(chunk_shape_zyx)
