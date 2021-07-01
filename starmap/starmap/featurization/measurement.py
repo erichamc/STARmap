@@ -1,4 +1,6 @@
 """Algorithms for measuring statistics of RNA dots in a multi-round, multi-channel image."""
+import functools
+import operator
 
 import dask
 import dask.array as da
@@ -41,35 +43,40 @@ def measure_signal(image, ddf_array, crop, depth=None):
     assert image.numblocks[2:] == ddf_array.shape
 
     image = da.asarray(image).rechunk({0: 1, 1: -1})
+
+    slices_orig = da.core.slices_from_chunks(image.chunks)
+    offsets = [tuple(c.start for c in aslice[2:]) for aslice in slices_orig]
+
     if depth is not None:
         assert len(depth) == 3
         depth_overlap = (0, 0) + tuple(depth)
         image = da.overlap.overlap(image, depth=depth_overlap, boundary="reflect")
 
     crop = np.asarray(crop)
-    block_iter_all = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
+
+    indices = np.ndindex(*image.numblocks)
+    slices = da.core.slices_from_chunks(image.chunks)
+    chunks = map(functools.partial(operator.getitem, image), slices)
+
     signal = []
-    for idx_chunk, chunk in block_iter_all:
+    for idx_chunk, chunk, offset in zip(indices, chunks, offsets):
+        rnd = idx_chunk[0]
         ddf = ddf_array[idx_chunk[2:]]
         ddf_signal_chunk = dask.delayed(measure_chunk)(
-            chunk, ddf, crop, depth, idx_chunk
+            chunk, ddf, crop, depth, rnd, offset
         )
         signal.append(ddf_signal_chunk)
 
     return dd.from_delayed(signal, meta=META)
 
 
-def measure_chunk(chunk, df, crop, depth, idx_chunk):
+def measure_chunk(chunk, df, crop, depth, rnd, offset):
     """Measures statistics of dots in a numpy-based image."""
     assert chunk.shape[0] == 1
 
-    if depth is None:
-        offsets = np.multiply(idx_chunk[2:], chunk.shape[2:])
-    else:
-        chunk_shape = chunk.shape[2:] - 2 * np.array(depth)
-        offsets = np.multiply(idx_chunk[2:], chunk_shape[2:]) - depth
-
-    centers = df[["z", "y", "x"]].values - offsets
+    centers = df[["z", "y", "x"]].values - offset
+    if depth is not None:
+        centers = centers + depth
 
     num_features = len(df.index)
     num_channels = chunk.shape[1]
@@ -84,7 +91,6 @@ def measure_chunk(chunk, df, crop, depth, idx_chunk):
         signal[index] = np.sum(chunk[slices], axis=(2, 3, 4))
 
     idx = np.repeat(df.index, num_channels)
-    rnd = idx_chunk[0]
     channel = np.tile(range(num_channels), num_features)
     signal = signal.flatten()
 
