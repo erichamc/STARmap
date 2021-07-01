@@ -1770,7 +1770,7 @@ def get_schema_and_models(db_name=None):
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
 
                 footprint_px = tuple(
-                    int(d) for d in footprint_nm / np.asarray(resolution_nm)
+                    max(1, np.ceil(d)) for d in footprint_nm / np.asarray(resolution_nm)
                 )
                 footprint = utils.ellipsoid(*footprint_px)
 
