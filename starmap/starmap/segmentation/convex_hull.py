@@ -1,4 +1,7 @@
 """Utility for creating convex hulls of segmentation images."""
+import functools
+import operator
+
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -28,19 +31,21 @@ def find_hulls(segments, depth):
         array of n-d points in the `hull` column.
     """
     segments = da.asarray(segments)
-    if not da.core._check_regular_chunks(segments.chunks):
-        raise ValueError(
-            "Irregular chunking not supported, please call `.rechunk(...)` first."
-        )
 
-    overlapping = da.overlap.overlap(segments, depth=depth, boundary=0)
-    chunks = overlapping.to_delayed().ravel()
+    slices_orig = da.core.slices_from_chunks(segments.chunks)
+    offsets = [np.array([c.start for c in aslice]) for aslice in slices_orig]
 
-    results = []
-    for chunk in chunks:
-        chunk_offset = np.array(chunk.key[1:]) * np.array(segments.chunksize)
-        result = dask.delayed(find_hulls_chunk)(chunk, depth, chunk_offset)
-        results.append(result)
+    if depth is not None:
+        segments = da.overlap.overlap(segments, depth=depth, boundary=0)
+
+    slices = da.core.slices_from_chunks(segments.chunks)
+    chunks = map(functools.partial(operator.getitem, segments), slices)
+
+    results = [
+        dask.delayed(find_hulls_chunk)(chunk, depth, offset)
+        for chunk, offset in zip(chunks, offsets)
+    ]
+
     df_meta = pd.DataFrame(
         columns=["hull"],
         index=pd.Index([], dtype=np.int64, name="hull_id"),
@@ -59,13 +64,13 @@ def coerce(item, ndim):
     return item
 
 
-def find_hulls_chunk(segments, depth=None, chunk_offset=None):
+def find_hulls_chunk(segments, depth=None, offset=None):
     """Find convex hulls of regions in a single numpy array.
 
     Ignores hulls with midpoints in the border regions, which are pixels from neighboring chunks.
     Uses depth and chunk_offset to determine global coordinates for convex hull points.
     """
-    chunk_offset = coerce(chunk_offset, segments.ndim)
+    offset = coerce(offset, segments.ndim)
     depth = coerce(depth, segments.ndim)
 
     # For efficiency, relabel starting from 1.
@@ -85,7 +90,7 @@ def find_hulls_chunk(segments, depth=None, chunk_offset=None):
             points = np.argwhere(bbox == label_new)
             hull = get_hull_points(points)
             if hull is not None:
-                obj_offset = np.array([o.start for o in obj]) + chunk_offset - depth
+                obj_offset = np.array([o.start for o in obj]) + offset - depth
                 hull += obj_offset
                 # PyArrow output does not support 2d numpy arrays as Series elements, so flatten to a list of arrays.
                 # https://stackoverflow.com/questions/56266147/save-a-pandas-dataframe-with-a-column-with-2d-arrays-as-a-parquet-file-in-python
