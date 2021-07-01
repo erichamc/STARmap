@@ -5,18 +5,15 @@ resource "kubernetes_service" "frontend" {
   }
 
   spec {
-    external_traffic_policy = "Cluster"
-    load_balancer_ip        = google_compute_address.frontend.address
+    type = "NodePort"
 
     port {
-      port        = "80"
+      port        = "60000"
       target_port = "http"
     }
 
     selector = {
       app = kubernetes_deployment.frontend.metadata.0.labels.app
     }
-
-    type = "LoadBalancer"
   }
 }

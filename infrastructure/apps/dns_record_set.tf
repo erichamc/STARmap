@@ -23,7 +23,7 @@ resource "google_dns_record_set" "frontend" {
   managed_zone = local.managed_zone
   name         = "data.${local.cluster_name}.${local.dns_name}"
   type         = "A"
-  rrdatas      = [google_compute_address.frontend.address]
+  rrdatas      = [google_compute_global_address.frontend.address]
   ttl          = 300
 }
 

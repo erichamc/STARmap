@@ -33,6 +33,10 @@ if "FRONTEND_CLIENT_ID" in os.environ:
     # The before_request setup needs to happen *before* the blueprints are registered below.
     @pipeline_bp.before_request
     def check_valid_login():
+        # The main page does not need authorization.  It is used
+        # by health and readiness monitors.
+        if request.path == "/":
+            return
         if not github.authorized:
             session["next_url"] = request.url
             return redirect(url_for("github.login"))
