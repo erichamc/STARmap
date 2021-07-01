@@ -49,14 +49,14 @@
         "node_pool": "worker8-gpu",
         "adapt": true
     },
-    "mxnet-45": {
+    "mxnet-90": {
         "worker_cores": 1,
         "reserved_cores": 1,
-        "worker_memory": 45,
+        "worker_memory": 90,
         "min_workers": 0,
         "num_workers": 100,
         "num_gpus": 1,
-        "node_pool": "worker8-gpu",
+        "node_pool": "worker16-gpu",
         "adapt": true
 
     },
