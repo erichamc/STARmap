@@ -1,4 +1,6 @@
 """Algorithms for detecting RNA dots in a multi-round, multi-channel image."""
+import functools
+import operator
 import warnings
 
 import dask
@@ -64,22 +66,28 @@ def detect_features(image, diameter, minmass, separation, depth=None):
     assert image.ndim == 5
     image = da.asarray(image).rechunk({0: 1, 1: -1})
 
+    slices_orig = da.core.slices_from_chunks(image.chunks)
+    offsets = [tuple(c.start for c in aslice[2:]) for aslice in slices_orig]
+
     if depth is not None:
         assert len(depth) == 3
         depth_overlap = (0, 0) + tuple(depth)
         image = da.overlap.overlap(image, depth=depth_overlap, boundary="reflect")
 
+    indices = np.ndindex(*image.numblocks)
+
+    slices = da.core.slices_from_chunks(image.chunks)
+    chunks = map(functools.partial(operator.getitem, image), slices)
+
+    total_blocks = np.prod(image.numblocks)
+    shift = int(np.ceil(np.log2(total_blocks)))
+
     ddf_all = np.empty(image.numblocks, dtype=object)
-    block_iter = zip(np.ndindex(*image.numblocks), image.to_delayed().flatten())
-    for idx_chunk, chunk in block_iter:
+    for idx_chunk, chunk, offset in zip(indices, chunks, offsets):
+        rnd = idx_chunk[0]
+        block_index = np.ravel_multi_index(idx_chunk, image.numblocks)
         ddf_delayed = dask.delayed(detect_features_chunk)(
-            chunk,
-            diameter,
-            minmass,
-            separation,
-            depth,
-            idx_chunk,
-            image.numblocks,
+            chunk, diameter, minmass, separation, depth, offset, rnd, shift, block_index
         )
         ddf_all[idx_chunk] = dd.from_delayed(ddf_delayed, meta=META)
 
@@ -98,7 +106,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
 
 
 def detect_features_chunk(
-    chunk, diameter, minmass, separation, depth, idx_chunk, num_blocks
+    chunk, diameter, minmass, separation, depth, offset, rnd, shift, block_index
 ):
     df = []
     for channel in range(chunk.shape[1]):
@@ -110,27 +118,18 @@ def detect_features_chunk(
         df.append(df_cc)
     df = pd.concat(df)
 
-    chunk_shape_spatial = np.asarray(chunk.shape[2:])
-
     # Need to filter out detections in the overlap-borders.
     if depth is not None:
-        chunk_shape_spatial -= 2 * np.asarray(depth)
         df[["z", "y", "x"]] -= depth
-
-        ddf_spatial = df[["z", "y", "x"]]
-        keep = (ddf_spatial > 0) & (ddf_spatial < chunk_shape_spatial)
+        chunk_shape_spatial = np.asarray(chunk.shape[2:]) - 2 * np.asarray(depth)
+        keep = (df[["z", "y", "x"]] > 0) & (df[["z", "y", "x"]] < chunk_shape_spatial)
         df = df[keep.all(axis=1)]
-
         if df.empty:
-            return META
+            return META.copy()
 
     df = df.sort_values(["z", "y", "x"])
-    df[["z", "y", "x"]] += np.multiply(idx_chunk[2:], chunk_shape_spatial)
-    df["round_detected"] = idx_chunk[0]
-
-    total_blocks = np.prod(num_blocks)
-    shift = int(np.ceil(np.log2(total_blocks)))
-    block_index = np.ravel_multi_index(idx_chunk, num_blocks)
+    df[["z", "y", "x"]] += offset
+    df["round_detected"] = rnd
 
     df = df.reset_index(drop=True)
     df.index = (df.index.values << shift) + block_index
@@ -160,9 +159,6 @@ def detect_features_chunk_channel(chunk, diameter, minmass, separation, depth):
 
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
     # so return an (empty) frame with correct metadata.
-    if df.empty:
-        return META_CHAN_CHUNK.copy()
-
     df = df.dropna()
     if df.empty:
         return META_CHAN_CHUNK.copy()
