@@ -1,4 +1,7 @@
 """Method to match points to convex hulls."""
+import functools
+import operator
+
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -14,12 +17,14 @@ def join(ddf_coords, segments):
 
     Parameters
     ----------
-    df_coords : dask.DataFrame
+    ddf_coords : dask.DataFrame
         Feature coordinates in columns: z, y, x
-        Each partition of a dask.DataFrame should be for a corresponding segment in
-        `segments.data.to_delayed().ravel()`.
-    segment_arr : da.Array
+    segments : da.Array
         Segmentation image with 3-dimensions: z, y ,yx
+
+    The partitions of ddf_coords and segments should be in one to one correspondance,
+    where the features in ddf_coords partition N should be within segments partition N.
+    The ddf_coords coordinates should be in the global coordinate system.
 
     Returns
     -------
@@ -29,24 +34,20 @@ def join(ddf_coords, segments):
     """
     assert segments.ndim == 3
     segments = da.asarray(segments)
-    if not da.core._check_regular_chunks(segments.chunks):
-        raise ValueError(
-            "Irregular chunking not supported, please call `.rechunk(...)` first."
-        )
 
-    df_list = ddf_coords[["z", "y", "x"]].to_delayed()
-    arr_list = segments.to_delayed().ravel()
+    if ddf_coords.npartitions != segments.npartitions:
+        raise ValueError("Dask dataframe npartitions != dask array npartitions")
 
-    if len(df_list) != len(arr_list):
-        raise ValueError(
-            "Dask dataframe partitions are not aligned with number of dask array chunks"
-        )
+    df_list = ddf_coords[["z", "y", "x"]].partitions
 
-    results = []
-    for frame, chunk in zip(df_list, arr_list):
-        offsets = np.array(chunk.key[1:]) * np.array(segments.chunksize)
-        result = dask.delayed(join_chunk)(frame, chunk, offsets)
-        results.append(result)
+    slices = da.core.slices_from_chunks(segments.chunks)
+    chunks = map(functools.partial(operator.getitem, segments), slices)
+    offsets = [np.array([c.start for c in aslice]) for aslice in slices]
+
+    results = [
+        dask.delayed(join_chunk)(df, chunk, offset)
+        for df, chunk, offset in zip(df_list, chunks, offsets)
+    ]
 
     meta = dd.utils.make_meta(
         [("segment_id", np.int64)], index=pd.Index([], dtype=np.int64, name="feature")
@@ -54,7 +55,7 @@ def join(ddf_coords, segments):
     return dd.from_delayed(results, meta=meta)
 
 
-def join_chunk(frame, chunk, offsets):
+def join_chunk(frame, chunk, offset):
     """Find the segment corresponding to each dataframe row.
 
     Parameters
@@ -63,7 +64,7 @@ def join_chunk(frame, chunk, offsets):
         Locations of features in the global coordinates system, in columns
     chunk: np.ndarray
         Segmentation image.
-    offsets:
+    offset:
         Offsets of this chunk in the global coordinate system.
 
     Returns
@@ -72,35 +73,26 @@ def join_chunk(frame, chunk, offsets):
         index: frame.index
         columns: segment_id
     """
-    if offsets.ndim != 1:
-        raise ValueError("Offsets should be a 1-dim array")
-    num_frame_columns = len(frame.columns)
-    if num_frame_columns != chunk.ndim:
-        raise ValueError(
-            "Number of dataframe columns (%d) do not match the number of dimensions in the chunk (%d)"
-            % (num_frame_columns, chunk.ndim)
-        )
-    if num_frame_columns != offsets.shape[0]:
-        raise ValueError(
-            "Number of dataframe columns (%d) do not matchin the size of offsets (%d)"
-            % (num_frame_columns, offsets.shape[0])
-        )
+    ncols = len(frame.columns)
+    if ncols != chunk.ndim:
+        raise ValueError("# df cols (%d) != chunk dims (%d)" % (ncols, chunk.ndim))
+    if (ncols,) != offset.shape:
+        raise ValueError("# df cols (%d) != offset shape (%s)" % (ncols, offset.shape))
 
-    frame -= offsets
+    frame -= offset
 
     frame_min = frame.min()
     frame_max = frame.max()
     if (frame_min < 0).any() or (frame_max >= chunk.shape).any():
         msg = (
-            "Frame and chunks are not coordinate aligned: offsets=%s chunk_shape=%s frame_shape=%s min=%s max=%s"
-            % (offsets, chunk.shape, frame.shape, frame_min, frame_max)
+            "Frame and chunks are not aligned: offsets=%s chunk_shape=%s frame_shape=%s min=%s max=%s"
+            % (offset, chunk.shape, frame.shape, frame_min, frame_max)
         )
         raise ValueError(msg)
 
     points = frame.to_numpy().astype(np.int64)
-    points = tuple(
-        points.T.tolist()
-    )  # format into a tuple of 3 arrays, for multi-dim fancy indexing.
+    # format into a tuple of 3 arrays, for multi-dim fancy indexing.
+    points = tuple(points.T.tolist())
     values = chunk[points]
     result = pd.DataFrame({"segment_id": values}, index=frame.index)
     result = result[result["segment_id"] != 0]
