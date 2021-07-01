@@ -88,8 +88,14 @@ def join_chunk(frame, chunk, offsets):
 
     frame -= offsets
 
-    if (frame.min() < 0).any() or (frame.max() >= chunk.shape).any():
-        raise ValueError("Frame and chunks are not coordinate aligned.")
+    frame_min = frame.min()
+    frame_max = frame.max()
+    if (frame_min < 0).any() or (frame_max >= chunk.shape).any():
+        msg = (
+            "Frame and chunks are not coordinate aligned: offsets=%s chunk_shape=%s frame_shape=%s min=%s max=%s"
+            % (offsets, chunk.shape, frame.shape, frame_min, frame_max)
+        )
+        raise ValueError(msg)
 
     points = frame.to_numpy().astype(np.int64)
     points = tuple(
