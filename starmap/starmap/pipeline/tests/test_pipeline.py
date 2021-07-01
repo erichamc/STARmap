@@ -222,10 +222,10 @@ def test_bOt16smv2(
         proc,
         api,
         num_features_sparse=40,
-        num_feature_sparse_segments_join=33,
+        num_feature_sparse_segments_join=35,
         num_carry_over=1,
         num_carry_over_per_channel=1,
-        num_carry_over_dots=14,
+        num_carry_over_dots=10,
         num_corrected_labels=92,
     )
     check_combinatorial(
@@ -350,7 +350,7 @@ def test_20201028ofc200retro4v2(
         num_comb_channels,
         shape_zyx,
         num_features=624,
-        num_feature_segments_join=398,
+        num_feature_segments_join=409,
         num_gene_calls=354,
         detected_genes=detected_genes,
     )
