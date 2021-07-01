@@ -89,7 +89,7 @@ def find_hulls_chunk(segments, depth=None, chunk_offset=None):
                 hull += obj_offset
                 # PyArrow output does not support 2d numpy arrays as Series elements, so flatten to a list of arrays.
                 # https://stackoverflow.com/questions/56266147/save-a-pandas-dataframe-with-a-column-with-2d-arrays-as-a-parquet-file-in-python
-                hulls.append([p for p in hull])
+                hulls.append([p.astype(np.int32) for p in hull])
                 label_orig = new2orig[label_new]
                 index.append(label_orig)
 
@@ -103,7 +103,7 @@ def get_hull_points(pnts):
         hull = qhull.ConvexHull(pnts)
     except qhull.QhullError:
         return None
-    return hull.points[hull.vertices].astype(np.int32)
+    return hull.points[hull.vertices]
 
 
 def inside(obj, mins, maxes):
