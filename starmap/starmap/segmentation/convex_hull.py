@@ -92,9 +92,7 @@ def find_hulls_chunk(segments, depth=None, offset=None):
             if hull is not None:
                 obj_offset = np.array([o.start for o in obj]) + offset - depth
                 hull += obj_offset
-                # PyArrow output does not support 2d numpy arrays as Series elements, so flatten to a list of arrays.
-                # https://stackoverflow.com/questions/56266147/save-a-pandas-dataframe-with-a-column-with-2d-arrays-as-a-parquet-file-in-python
-                hulls.append([p.astype(np.int32) for p in hull])
+                hulls.append(format_hull(hull))
                 label_orig = new2orig[label_new]
                 index.append(label_orig)
 
@@ -117,3 +115,9 @@ def inside(obj, mins, maxes):
         if mid_d < min_d or mid_d >= max_d:
             return False
     return True
+
+
+def format_hull(hull):
+    # PyArrow output does not support 2d numpy arrays as Series elements, so flatten to a list of arrays.
+    # https://stackoverflow.com/questions/56266147/save-a-pandas-dataframe-with-a-column-with-2d-arrays-as-a-parquet-file-in-python
+    return [p for p in hull.astype(np.int32)]

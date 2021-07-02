@@ -1873,12 +1873,13 @@ def get_schema_and_models(db_name=None):
                 depth = tuple(footprint + diameter)
 
                 ddf = segmentation.find_hulls(cell_expand, depth)
+                ddf = ddf.repartition(npartitions=1)
 
                 # Need schema to cover cases with empty partitions
                 # https://github.com/dask/dask/issues/6243
                 import pyarrow as pa
 
-                schema = {"hull": pa.list_(pa.list_(pa.int64()))}
+                schema = {"hull": pa.list_(pa.list_(pa.int32()))}
                 path = self.proc_path("convex_hull_path", key)
                 tasks = storage.write_df(ddf, path, overwrite=True, schema=schema)
                 utils.compute(tasks)

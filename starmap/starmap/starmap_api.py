@@ -209,7 +209,7 @@ class DataApi:
         path_cell_join = query.fetch1("feature_segment_join_path")
         return storage.read_df(path_cell_join)
 
-    def cells(self):
+    def hulls(self):
         """Returns dask.DataFrame of convex_hulls of cells.
 
         Returns

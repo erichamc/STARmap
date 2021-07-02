@@ -102,21 +102,26 @@ def test_find_hulls_chunk():
     segments = da.asarray(segments, chunks=8)
     df_actual = segmentation.find_hulls(segments, depth=(4, 4, 4))
 
-    hull = np.array(
+    # Cannot compare arrays as dataframe elements
+    # df_expected = pd.DataFrame({"hull": [hull]}, index=pd.Index([2], name="hull_id"))
+    # assert_eq(df_actual, df_expected)
+    df_actual = df_actual.compute()
+
+    np.testing.assert_equal(df_actual.index, [2])
+
+    hull_actual = df_actual.iloc[0]["hull"]
+    hull_expected = np.array(
         [
-            [
-                [3, 5, 5],
-                [4, 5, 3],
-                [4, 5, 7],
-                [5, 4, 5],
-                [5, 5, 2],
-                [5, 5, 8],
-                [5, 6, 5],
-                [6, 5, 3],
-                [6, 5, 7],
-                [7, 5, 5],
-            ]
+            [3, 5, 5],
+            [4, 5, 3],
+            [4, 5, 7],
+            [5, 4, 5],
+            [5, 5, 2],
+            [5, 5, 8],
+            [5, 6, 5],
+            [6, 5, 3],
+            [6, 5, 7],
+            [7, 5, 5],
         ]
     )
-    df_expected = pd.DataFrame({"hull": [hull]}, index=pd.Index([2], name="hull_id"))
-    assert_eq(df_actual, df_expected)
+    np.testing.assert_equal(hull_actual, hull_expected)

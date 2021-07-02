@@ -591,7 +591,7 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 
     assert len(models.SegmentViz & proc) == 1
 
-    frame = api.cells().compute()
+    frame = api.hulls().compute()
     assert frame.shape[0] == num_hulls
 
 
