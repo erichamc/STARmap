@@ -223,23 +223,31 @@ class DataApi:
         )
         return storage.read_df(path)
 
-    def stain_info(self):
-        """Returns coordinates and signals of stain measurements.
+    def segment_metadata(self):
+        """Returns coordinates sizes of segments.
 
         Returns
         -------
-        ddf_com: dask.DataFrame
-            Index: segment, ki
-            Columns: round, channel, sum, encoding
-        ddf_signal: dask.DataFrame
-            Index: segment, round, kind, channel
-            Columns: sum
+        ddf_metadata: dask.DataFrame
+            Index: --unused--
+            Columns: segment, kind, count, com_0, com_1, com_2
         """
         query = self.models.Analyze * self.models.Specification & self.key
-        com_path, signal_path = query.fetch1("analyze_com_path", "analyze_signal_path")
-        ddf_com = storage.read_df(com_path)
-        ddf_signal = storage.read_df(signal_path)
-        return ddf_com, ddf_signal
+        path = query.fetch1("analyze_com_path")
+        return storage.read_df(path)
+
+    def segment_signal(self):
+        """Returns summed signal of segments.
+
+        Returns
+        -------
+        ddf_signal: dask.DataFrame
+            Index: --unused--
+            Columns: segment, round, kind, channel, sum
+        """
+        query = self.models.Analyze * self.models.Specification & self.key
+        path = query.fetch1("analyze_signal_path")
+        return storage.read_df(path)
 
     def sparse_dot_info(self):
         """Returns details about sparse features.

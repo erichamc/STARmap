@@ -596,9 +596,9 @@ def check_segmentation(models, proc, api, shape_zyx, num_hulls):
 
 
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
-    df_com, df_signal = api.stain_info()
-    df_com, df_signal = dask.compute(df_com, df_signal)
-    assert df_com.shape[0] == num_analyze_stats
+    df_metadata = api.segment_metadata().compute()
+    df_signal = api.segment_signal().compute()
+    assert df_metadata.shape[0] == num_analyze_stats
     assert df_signal.shape[0] == num_analyze_signals
 
 
