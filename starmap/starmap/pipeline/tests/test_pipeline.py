@@ -2,7 +2,6 @@
 import shutil
 from datetime import datetime
 
-import dask
 import numpy as np
 import pytest
 import tifffile
@@ -553,8 +552,10 @@ def check_combinatorial(
         assert len(models.Featurize() & proc) == 1
 
     if num_features is not None:
-        dot_info = api.dot_info()
-        df_coords, df_signal, df_gene, df_barcode = dask.compute(*dot_info)
+        df_coords = api.dot_metadata().compute()
+        df_signal = api.dot_signal().compute()
+        df_gene = api.dot_gene_call().compute()
+        df_barcode = api.dot_barcode().compute()
 
         assert df_coords.shape[0] == num_features
         num_signal_rows = num_features * num_comb_rounds * num_comb_channels
@@ -617,8 +618,8 @@ def check_carry_over(
     nrounds = len(rounds)
     nchannels = len(channels)
 
-    df_coords, df_signal = api.sparse_dot_info()
-    df_coords, df_signal = dask.compute(df_coords, df_signal)
+    df_coords = api.sparse_dot_metadata().compute()
+    df_signal = api.sparse_dot_signal().compute()
 
     assert df_coords.shape[0] == num_features_sparse
     num_signal_rows = num_features_sparse * nrounds * nchannels
@@ -639,7 +640,7 @@ def check_carry_over(
     matrix = api.carry_over_matrix()
     assert matrix.shape == (nchannels, nrounds, nrounds)
 
-    df_signal_corrected = api.stain_signals_corrected()
+    df_signal_corrected = api.segment_signal_corrected()
     assert df_signal_corrected.shape[0] == nchannels * nrounds * num_corrected_labels
 
 

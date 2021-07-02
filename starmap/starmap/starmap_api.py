@@ -169,32 +169,27 @@ class DataApi:
         path = query.fetch1(column)
         return storage.read_array(path)
 
-    def dot_info(self):
-        """Returns details about detected features.
+    def dot_metadata(self):
+        """Returns dot coordinates and size."""
+        return self._dot_helper("coords")
 
-        Returns
-        -------
-        ddf_coords: dask.DataFrame
-            Index: feature
-            Columns: z, y, x, mass, round_detected, channel_detected, barcode, confidence, nbad, gene
-        df_signal: pd.DataFrame
-            Index: feature
-            Columns: round, channel, signal
-        """
+    def dot_signal(self):
+        """Returns dot signals."""
+        return self._dot_helper("signal")
+
+    def dot_gene_call(self):
+        """Returns dot gene calls."""
+        return self._dot_helper("gene")
+
+    def dot_barcode(self):
+        """Returns dot barcodes."""
+        return self._dot_helper("barcode")
+
+    def _dot_helper(self, kind):
+        """Helper function for return dots."""
         query = self.models.Featurize * self.models.Specification & self.key
-        coords_path, signal_path, df_gene_path, df_barcode_path = query.fetch1(
-            "featurize_coords_path",
-            "featurize_signal_path",
-            "featurize_gene_path",
-            "featurize_barcode_path",
-        )
-
-        ddf_coords = storage.read_df(coords_path)
-        ddf_signal = storage.read_df(signal_path)
-        ddf_gene = storage.read_df(df_gene_path)
-        ddf_barcode = storage.read_df(df_barcode_path)
-
-        return ddf_coords, ddf_signal, ddf_gene, ddf_barcode
+        path = query.fetch1(f"featurize_{kind}_path")
+        return storage.read_df(path)
 
     def dot_cell_join(self):
         """Returns the dot to cell mapping.
@@ -228,7 +223,7 @@ class DataApi:
 
         Returns
         -------
-        ddf_metadata: dask.DataFrame
+        ddf_segment_metadata: dask.DataFrame
             Index: --unused--
             Columns: segment, kind, count, com_0, com_1, com_2
         """
@@ -241,7 +236,7 @@ class DataApi:
 
         Returns
         -------
-        ddf_signal: dask.DataFrame
+        ddf_segment_signal: dask.DataFrame
             Index: --unused--
             Columns: segment, round, kind, channel, sum
         """
@@ -249,27 +244,31 @@ class DataApi:
         path = query.fetch1("analyze_signal_path")
         return storage.read_df(path)
 
-    def sparse_dot_info(self):
-        """Returns details about sparse features.
+    def sparse_dot_metadata(self):
+        """Returns sparse dot locations.
 
         Returns
         -------
-        ddf_coords: dask.DataFrame
+        ddf_sparse_dot_metadata: dask.DataFrame
             Index: feature
             Columns: z, y, x, mass, round_detected, channel_detected
-        df_signal: pd.DataFrame
+        """
+        query = self.models.FeaturizeSparse * self.models.Specification & self.key
+        path = query.fetch1("featurize_sparse_coords_path")
+        return storage.read_df(path)
+
+    def sparse_dot_signal(self):
+        """Returns sparse dot signal.
+
+        Returns
+        -------
+        ddf_sparse_dot_signal: pd.DataFrame
             Index: feature
             Columns: round, channel, signal
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
-        ddf_coords_path, ddf_signal_path = query.fetch1(
-            "featurize_sparse_coords_path", "featurize_sparse_signal_path"
-        )
-
-        ddf_coords = storage.read_df(ddf_coords_path)
-        ddf_signal = storage.read_df(ddf_signal_path)
-
-        return ddf_coords, ddf_signal
+        path = query.fetch1("featurize_sparse_signal_path")
+        return storage.read_df(path)
 
     def sparse_dot_cell_join(self):
         """Returns sparse dot to cell mapping.
@@ -333,7 +332,7 @@ class DataApi:
         query = self.models.CorrectCarryOver * self.models.Specification & self.key
         return query.fetch1("correct_carry_over_matrix")
 
-    def stain_signals_corrected(self):
+    def segment_signal_corrected(self):
         query = self.models.CorrectCarryOver * self.models.Specification & self.key
         series_bytes = query.fetch1("correct_carry_over_signal")
         return storage.bytes_to_pd(series_bytes)
