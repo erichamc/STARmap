@@ -36,6 +36,7 @@
     "prettier.proseWrap": "always",
     "python.linting.flake8Enabled": true,
     "editor.formatOnSave": true,
-    "python.linting.pylintEnabled": false
+    "python.linting.pylintEnabled": false,
+    "python.languageServer": "Jedi"
   }
 }
