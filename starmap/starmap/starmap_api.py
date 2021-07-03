@@ -72,7 +72,7 @@ class DataApi:
         )
         return query.fetch1("stitch_round_path")
 
-    def stitched_data(self, rnd):
+    def stitched_dask(self, rnd):
         """Returns stitched, but unaligned data.
 
         Parameters
@@ -120,7 +120,7 @@ class DataApi:
         )
         return query.fetch1(column)
 
-    def registered_data(self, rnd, kind="3d"):
+    def registered_dask(self, rnd, kind="3d"):
         """Returns aligned data.
 
         Parameters
@@ -138,7 +138,7 @@ class DataApi:
         path = self.registered_path(rnd, kind=kind)
         return storage.read_array(path)
 
-    def nucleus_segmentation_data(self):
+    def nucleus_segmentation_dask(self):
         """Returns 3-d array of labels corresponding to nuclear segmentation.
 
         Returns
@@ -150,7 +150,7 @@ class DataApi:
         path = query.fetch1("nucleus_segment_path")
         return storage.read_array(path)
 
-    def cell_segmentation_data(self, expanded=True):
+    def cell_segmentation_dask(self, expanded=True):
         """Returns 3-d array of labels corresponding to cell segmentation.
 
         Returns
@@ -189,7 +189,7 @@ class DataApi:
         """Helper function for return dots."""
         query = self.models.Featurize * self.models.Specification & self.key
         path = query.fetch1(f"featurize_{kind}_path")
-        return storage.read_df(path)
+        return storage.read_df(path).compute()
 
     def dot_cell_join(self):
         """Returns the dot to cell mapping.
@@ -202,7 +202,7 @@ class DataApi:
         """
         query = self.models.FeatureSegmentJoin * self.models.Specification & self.key
         path_cell_join = query.fetch1("feature_segment_join_path")
-        return storage.read_df(path_cell_join)
+        return storage.read_df(path_cell_join).compute()
 
     def hulls(self):
         """Returns dask.DataFrame of convex_hulls of cells.
@@ -213,10 +213,10 @@ class DataApi:
             Index: hull_id
             Column: hull (list of coordinates)
         """
-        path = (self.models.ConvexHull * self.models.Specification & self.key).fetch1(
-            "convex_hull_path"
-        )
-        return storage.read_df(path)
+        df_bytes = (
+            self.models.ConvexHull * self.models.Specification & self.key
+        ).fetch1("convex_hull")
+        return storage.bytes_to_pd(df_bytes)
 
     def segment_metadata(self):
         """Returns coordinates sizes of segments.
@@ -228,8 +228,8 @@ class DataApi:
             Columns: segment, kind, count, com_0, com_1, com_2
         """
         query = self.models.Analyze * self.models.Specification & self.key
-        path = query.fetch1("analyze_com_path")
-        return storage.read_df(path)
+        df_bytes = query.fetch1("analyze_com")
+        return storage.bytes_to_pd(df_bytes)
 
     def segment_signal(self):
         """Returns summed signal of segments.
@@ -241,8 +241,8 @@ class DataApi:
             Columns: segment, round, kind, channel, sum
         """
         query = self.models.Analyze * self.models.Specification & self.key
-        path = query.fetch1("analyze_signal_path")
-        return storage.read_df(path)
+        df_bytes = query.fetch1("analyze_signal")
+        return storage.bytes_to_pd(df_bytes)
 
     def sparse_dot_metadata(self):
         """Returns sparse dot locations.
@@ -255,7 +255,7 @@ class DataApi:
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
         path = query.fetch1("featurize_sparse_coords_path")
-        return storage.read_df(path)
+        return storage.read_df(path).compute()
 
     def sparse_dot_signal(self):
         """Returns sparse dot signal.
@@ -268,7 +268,7 @@ class DataApi:
         """
         query = self.models.FeaturizeSparse * self.models.Specification & self.key
         path = query.fetch1("featurize_sparse_signal_path")
-        return storage.read_df(path)
+        return storage.read_df(path).compute()
 
     def sparse_dot_cell_join(self):
         """Returns sparse dot to cell mapping.
@@ -283,7 +283,7 @@ class DataApi:
             self.models.FeatureSparseSegmentJoin * self.models.Specification & self.key
         )
         path = query.fetch1("feature_sparse_segment_join_path")
-        return storage.read_df(path)
+        return storage.read_df(path).compute()
 
     def carry_over(self):
         """Returns pandas.DataFrame with per-round per-channel carry over fractions in subsequent rounds.

@@ -77,7 +77,7 @@ def apply_carry_over_correction(
     df_signal, df_stats, df_stats_chan, max_delta, min_frac
 ):
     """Calculates the true signal, given the observed signal and the carry-over statistics."""
-    df_signal.reset_index(inplace=True)
+    df_signal = df_signal.reset_index()
     df_stats.reset_index(inplace=True)
     df_stats_chan.reset_index(inplace=True)
 
@@ -130,7 +130,8 @@ def apply_carry_over_correction(
     denormalize(df_result, ["round"], rounds)
     denormalize(df_result, ["channel"], channels)
 
-    df_result.set_index(["kind", "channel", "round", "segment"], inplace=True)
+    df_result.set_index(["kind", "round", "channel", "segment"], inplace=True)
+    df_result.sort_index(inplace=True)
     return matrix, df_result["sum_corrected"]
 
 

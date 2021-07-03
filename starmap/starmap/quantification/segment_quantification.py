@@ -15,50 +15,24 @@ from skimage import segmentation
 KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
 
 
-def quantify_segments(image, mask_nucleus, mask_cell, skip=None):
-    """Analyze total signal with masks, optionally masking pixels below certain levels.
-
-    Analysis is performed on cells, nuclei, and cells with nuclei removed.
+def quantify_com(nucleus, cell):
+    """Analyze the center of mass for the given segments.
 
     Parameters
     ----------
-    image: array with dims: round, channel, spatial dims
-        Raw signal data
-    mask_nucleus: array with spatial dims
+    nucleus: array with spatial dims
         Nucleus segment labels.
-    mask_cell: array with spatial dims
+    cell: array with spatial dims
         Cell segment labels.
-    skip: list or set of tuples
-        Tuples represent (rnd, channel) combinations that should be skipped
 
     Returns
     -------
-    ddf_signal: dask.DataFrame
-        index: segment
-        columns: kind, round, channel, count, sum
     ddf_stats: dask.DataFrame
-        index: segment
-        columns: kind, count, weight, com_0, com_1, ...
+        index: kind, segment
+        columns: count, weight, com_0, com_1, ...
     """
-    assert image.shape[2:] == mask_nucleus.shape
-    assert image.shape[2:] == mask_cell.shape
-
-    image = da.asarray(image)
-    mask_nucleus = da.asarray(mask_nucleus)
-    mask_cell = da.asarray(mask_cell)
-
-    assert image.chunks[2:] == mask_nucleus.chunks
-    assert image.chunks[2:] == mask_cell.chunks
-
-    ddf_com = quantify_com(mask_nucleus, mask_cell)
-
-    image = image.rechunk({0: 1, 1: -1})
-    ddf_signal = quantify_signal(image, mask_nucleus, mask_cell, skip)
-
-    return ddf_com, ddf_signal
-
-
-def quantify_com(nucleus, cell):
+    nucleus = da.asarray(nucleus)
+    cell = da.asarray(cell)
     assert nucleus.chunks == cell.chunks
 
     slices = da.core.slices_from_chunks(nucleus.chunks)
@@ -74,12 +48,12 @@ def quantify_com(nucleus, cell):
     # The data is small, so can fit in memory for the groupby and cross-chunk
     # COM calculation.
     ddf_com = ddf_com.repartition(npartitions=1)
-    ddf_com = ddf_com.groupby(["segment", "kind"], observed=True).sum()
+    ddf_com = ddf_com.groupby(["kind", "segment"], observed=True).sum()
 
     for dim in range(nucleus.ndim):
         ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
 
-    return ddf_com.reset_index()
+    return ddf_com
 
 
 def make_meta_com(ndim):
@@ -130,7 +104,30 @@ def analyze_com_mask(mask, offset):
     return pd.DataFrame(data, index=pd.Int64Index(segments, name="segment"))
 
 
-def quantify_signal(image, nucleus, cell, skip=None):
+def quantify_signal(image, nucleus, cell):
+    """Analyze total signal with masks.
+
+    Analysis is performed on cells, nuclei, and cells with nuclei removed.
+
+    Parameters
+    ----------
+    image: array with dims: round, channel, spatial dims
+        Raw signal data
+    nucleus: array with spatial dims
+        Nucleus segment labels.
+    cell: array with spatial dims
+        Cell segment labels.
+
+    Returns
+    -------
+    ddf_signal: dask.DataFrame
+        index: kind, round, channel, segment
+        columns: sum
+    """
+    image = da.asarray(image).rechunk({0: 1, 1: -1})
+    nucleus = da.asarray(nucleus)
+    cell = da.asarray(cell)
+
     assert nucleus.chunks == cell.chunks
     assert image.chunks[2:] == cell.chunks
 
@@ -153,7 +150,7 @@ def quantify_signal(image, nucleus, cell, skip=None):
     for image_index, image_chunk, nucleus_chunk, cell_chunk in block_iter:
         rnd = image_index[0]
         ddf_signal_chunk = dask.delayed(analyze_signal_chunk)(
-            image_chunk, nucleus_chunk, cell_chunk, rnd, skip
+            image_chunk, nucleus_chunk, cell_chunk, rnd
         )
         ddf_signal.append(ddf_signal_chunk)
 
@@ -162,12 +159,9 @@ def quantify_signal(image, nucleus, cell, skip=None):
 
     # The data is small, so can fit in memory for the cross-chunk sum.
     ddf_signal = ddf_signal.repartition(npartitions=1)
-    groupby = ["segment", "kind", "round", "channel"]
+    groupby = ["kind", "round", "channel", "segment"]
     ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
-
-    ddf_signal = ddf_signal.reset_index()
-
-    return ddf_signal.astype({"round": np.int8, "channel": np.int8})
+    return ddf_signal["sum"]
 
 
 def make_meta_signal():
@@ -182,13 +176,13 @@ def make_meta_signal():
     )
 
 
-def analyze_signal_chunk(image, nucleus, cell, rnd, skip):
+def analyze_signal_chunk(image, nucleus, cell, rnd):
     cell_body = cell.copy()
     cell_body[nucleus > 0] = 0
 
-    df_n = analyze_signal_mask(image, nucleus, rnd, skip)
-    df_c = analyze_signal_mask(image, cell, rnd, skip)
-    df_cb = analyze_signal_mask(image, cell_body, rnd, skip)
+    df_n = analyze_signal_mask(image, nucleus, rnd)
+    df_c = analyze_signal_mask(image, cell, rnd)
+    df_cb = analyze_signal_mask(image, cell_body, rnd)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -200,7 +194,7 @@ def analyze_signal_chunk(image, nucleus, cell, rnd, skip):
     return df.astype({"kind": KIND_DTYPE})
 
 
-def analyze_signal_mask(image, mask, rnd, skip):
+def analyze_signal_mask(image, mask, rnd):
     assert image.shape[0] == 1
 
     objs, segments = find_objects(mask)
@@ -208,8 +202,6 @@ def analyze_signal_mask(image, mask, rnd, skip):
     total = np.empty(len(segments), np.float32)
     df = []
     for channel in range(image.shape[1]):
-        if skip is not None and (rnd, channel) in skip:
-            continue
         img_chan = image[0, channel]
         for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
             total[idx_obj] = measurements.sum(

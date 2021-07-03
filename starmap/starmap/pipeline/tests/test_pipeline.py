@@ -493,7 +493,7 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
         query = models.RegisterFullRound & proc & {"acquisition_round": rnd}
         shifts = query.fetch1("register_full_round_shifts")
         assert shifts.shape == (num_channels, 1, 1, 1, 3)
-        data_reg = api.registered_data(rnd)
+        data_reg = api.registered_dask(rnd)
         assert data_reg.shape == (num_channels,) + shape_zyx
 
     assert len(models.RegisterFullDone & proc) == 1
@@ -552,10 +552,10 @@ def check_combinatorial(
         assert len(models.Featurize() & proc) == 1
 
     if num_features is not None:
-        df_coords = api.dot_metadata().compute()
-        df_signal = api.dot_signal().compute()
-        df_gene = api.dot_gene_call().compute()
-        df_barcode = api.dot_barcode().compute()
+        df_coords = api.dot_metadata()
+        df_signal = api.dot_signal()
+        df_gene = api.dot_gene_call()
+        df_barcode = api.dot_barcode()
 
         assert df_coords.shape[0] == num_features
         num_signal_rows = num_features * num_comb_rounds * num_comb_channels
@@ -563,7 +563,7 @@ def check_combinatorial(
         assert df_barcode.shape[0] == num_features * num_comb_rounds
 
         if num_feature_segments_join is not None:
-            df_cell_join = api.dot_cell_join().compute()
+            df_cell_join = api.dot_cell_join()
             assert df_cell_join.shape[0] == num_feature_segments_join
 
         if num_gene_calls is not None:
@@ -574,31 +574,31 @@ def check_combinatorial(
 
 
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):
-    nuc_seg = api.nucleus_segmentation_data()
+    nuc_seg = api.nucleus_segmentation_dask()
     assert nuc_seg.shape == shape_zyx
     assert_viz_shapes(
         models.NucleusSegmentConvert & proc, "nucleus_segment_convert", shape_zyx
     )
 
-    cell_seg = api.cell_segmentation_data(expanded=False)
+    cell_seg = api.cell_segmentation_dask(expanded=False)
     assert cell_seg.shape == shape_zyx
     assert_viz_shapes(
         models.CellSegmentConvert & proc, "cell_segment_convert", shape_zyx
     )
 
-    cell_seg = api.cell_segmentation_data(expanded=True)
+    cell_seg = api.cell_segmentation_dask(expanded=True)
     assert cell_seg.shape == shape_zyx
     assert_viz_shapes(models.CellExpandConvert & proc, "cell_expand_convert", shape_zyx)
 
     assert len(models.SegmentViz & proc) == 1
 
-    frame = api.hulls().compute()
+    frame = api.hulls()
     assert frame.shape[0] == num_hulls
 
 
 def check_sequential(api, num_analyze_stats, num_analyze_signals):
-    df_metadata = api.segment_metadata().compute()
-    df_signal = api.segment_signal().compute()
+    df_metadata = api.segment_metadata()
+    df_signal = api.segment_signal()
     assert df_metadata.shape[0] == num_analyze_stats
     assert df_signal.shape[0] == num_analyze_signals
 
@@ -618,14 +618,14 @@ def check_carry_over(
     nrounds = len(rounds)
     nchannels = len(channels)
 
-    df_coords = api.sparse_dot_metadata().compute()
-    df_signal = api.sparse_dot_signal().compute()
+    df_coords = api.sparse_dot_metadata()
+    df_signal = api.sparse_dot_signal()
 
     assert df_coords.shape[0] == num_features_sparse
     num_signal_rows = num_features_sparse * nrounds * nchannels
     assert df_signal.shape[0] == num_signal_rows
 
-    df_cell_join = api.sparse_dot_cell_join().compute()
+    df_cell_join = api.sparse_dot_cell_join()
     assert df_cell_join.shape[0] == num_feature_sparse_segments_join
 
     frame = api.carry_over()

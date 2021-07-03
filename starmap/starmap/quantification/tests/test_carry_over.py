@@ -169,6 +169,8 @@ def test_apply_correction():
     df_signal = pd.DataFrame(
         data, columns=["kind", "segment", "round", "channel", "sum"]
     )
+    df_signal = df_signal.set_index(["kind", "round", "channel", "segment"])
+    df_signal = df_signal["sum"]
 
     # Not testing matrix here, since it is tested in other tests.
     _, df_corr = quantification.apply_carry_over_correction(
@@ -186,7 +188,7 @@ def test_apply_correction():
     df_expected = pd.DataFrame(
         expected, columns=["kind", "segment", "round", "channel", "sum_corrected"]
     )
-    df_expected = df_expected.set_index(["kind", "channel", "round", "segment"])
+    df_expected = df_expected.set_index(["kind", "round", "channel", "segment"])
     df_expected = df_expected["sum_corrected"]
     pd.testing.assert_series_equal(df_corr, df_expected)
 

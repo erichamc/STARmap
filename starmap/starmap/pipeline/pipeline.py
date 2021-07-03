@@ -1843,7 +1843,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpand
             ---
             convex_hull_begin_ts: timestamp
-            convex_hull_path: varchar(2000)
+            convex_hull: longblob
             convex_hull_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1873,16 +1873,12 @@ def get_schema_and_models(db_name=None):
                 depth = tuple(footprint + diameter)
 
                 ddf = segmentation.find_hulls(cell_expand, depth)
+
+                # This is O(100MB), so can be brought into memory and stored in db.
                 ddf = ddf.repartition(npartitions=1)
+                (df,) = utils.compute(ddf)
 
-                # Need schema to cover cases with empty partitions
-                # https://github.com/dask/dask/issues/6243
-                import pyarrow as pa
-
-                schema = {"hull": pa.list_(pa.list_(pa.int32()))}
-                path = self.proc_path("convex_hull_path", key)
-                tasks = storage.write_df(ddf, path, overwrite=True, schema=schema)
-                utils.compute(tasks)
+                key["convex_hull"] = storage.pd_to_bytes(df)
                 self.insert1(key)
 
         @schema
@@ -2030,8 +2026,8 @@ def get_schema_and_models(db_name=None):
             ---
             analyze_begin_ts: timestamp
 
-            analyze_com_path: varchar(2000)
-            analyze_signal_path: varchar(2000)
+            analyze_com: longblob
+            analyze_signal: longblob
 
             analyze_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -2044,14 +2040,8 @@ def get_schema_and_models(db_name=None):
                 )
                 cell_seg_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
 
-                com_path = self.proc_path("analyze_com_path", key)
-                signal_path = self.proc_path("analyze_signal_path", key)
-
                 params = (Pipeline.AnalyzeParams & key).fetch1()
                 bg_subtraction = params["analyse_params_bg_subtract"]
-
-                # Filter to just the sequential rounds/channels
-                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
 
                 register_paths = (Pipeline.RegisterFullRound & key).fetch(
                     "register_full_round_path", order_by="acquisition_round"
@@ -2071,26 +2061,44 @@ def get_schema_and_models(db_name=None):
                         data_reg > bg_subtraction, data_reg - bg_subtraction, 0
                     )
 
+                # Filter to just the sequential rounds/channels
+                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
+
                 # Multi-dim fancy indexing does not work
                 # data_reg = data_reg[rounds, channels]
                 data_reg = data_reg[rounds][:, channels]
 
                 from starmap import quantification
 
-                ddf_com, ddf_signal = quantification.quantify_segments(
+                ddf_com = quantification.quantify_com(data_nuc_seg, data_cell_seg)
+                ddf_signal = quantification.quantify_signal(
                     data_reg, data_nuc_seg, data_cell_seg
                 )
-                ddf_signal["round"] = ddf_signal["round"] + rounds[0]
-                ddf_signal["channel"] = ddf_signal["channel"].map(channels.__getitem__)
 
-                ddf_com.attrs.setdefault("processing", []).append(params)
-                ddf_signal.attrs.setdefault("processing", []).append(params)
+                # Data is small, so bring into memory.
+                df_com, df_sig = utils.compute(ddf_com, ddf_signal)
 
-                tasks = [
-                    storage.write_df(ddf_com, com_path, overwrite=True),
-                    storage.write_df(ddf_signal, signal_path, overwrite=True),
-                ]
-                utils.compute(tasks)
+                # Remap the round and channels back to their original values.
+                round_levels = df_sig.index.levels[df_sig.index.names.index("round")]
+                df_sig.index = df_sig.index.set_levels(
+                    round_levels + rounds[0], level="round"
+                )
+
+                chn_levels = df_sig.index.levels[df_sig.index.names.index("channel")]
+                df_sig.index = df_sig.index.set_levels(
+                    chn_levels.map(channels.__getitem__),
+                    level="channel",
+                )
+
+                df_com.sort_index(inplace=True)
+                df_sig.sort_index(inplace=True)
+
+                df_com.attrs.setdefault("processing", []).append(params)
+                df_sig.attrs.setdefault("processing", []).append(params)
+
+                key["analyze_com"] = storage.pd_to_bytes(df_com)
+                key["analyze_signal"] = storage.pd_to_bytes(df_sig)
+
                 self.insert1(key)
 
         @schema
@@ -2124,9 +2132,8 @@ def get_schema_and_models(db_name=None):
                 max_delta = params["correct_carry_over_max_delta"]
                 min_frac = params["correct_carry_over_min_frac"]
 
-                signal_path = (Pipeline.Analyze & key).fetch1("analyze_signal_path")
-                ddf_signal = storage.read_df(signal_path).reset_index()
-                df_signal = ddf_signal.compute()
+                df_signal_bytes = (Pipeline.Analyze & key).fetch1("analyze_signal")
+                df_signal = storage.bytes_to_pd(df_signal_bytes)
 
                 carry_over_bytes = (Pipeline.AnalyzeCarryOver & key).fetch1(
                     "analyze_carry_over"
