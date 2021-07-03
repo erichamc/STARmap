@@ -25,7 +25,7 @@ class DataApi:
         }
         self.models = models if models is not None else pipeline.get_models()
 
-    def metadata(self):
+    def acquisition_metadata(self, rnd=0):
         """Return the metadata for one round of the acquisition.  Typically, all rounds are identical.
 
         Parameters
@@ -36,21 +36,27 @@ class DataApi:
         Returns
         -------
         metadata : dict
-            Key-value pairing of
-
         """
-        fields = [
-            f"acquisition_round_{suffix}"
-            for suffix in (
-                "stitch_params",
-                "resolution",
-                "shape",
-                "num_channels",
-                "dtype",
-            )
-        ]
-        query = self.models.AcquisitionRoundMetadata & self.key
-        return query.fetch(*fields, as_dict=True)[0]
+        query = (
+            self.models.AcquisitionRoundMetadata & self.key & {"acquisition_round": rnd}
+        )
+        return query.fetch1()
+
+    def encodings(self):
+        """The fluorophore and encoding for each round, channel combination.
+
+        Returns
+        -------
+        df : pd.DataFrame
+            index: round, channel
+            columns: flurophore, encoding
+        """
+        query = self.models.Acquisition.AcquisitionChannel & self.key
+        df = query.fetch(format="frame")
+        df = df.droplevel("acquisition_name")
+        df.index.rename(["round", "channel"], inplace=True)
+        df.rename(columns={"acquisition_channel_encoding": "encoding"}, inplace=True)
+        return df
 
     def stitched_path(self, rnd):
         """Return path to stitched, but unregistered data.
