@@ -47,7 +47,6 @@ def quantify_com(nucleus, cell):
 
     # The data is small, so can fit in memory for the groupby and cross-chunk
     # COM calculation.
-    ddf_com = ddf_com.repartition(npartitions=1)
     ddf_com = ddf_com.groupby(["kind", "segment"], observed=True).sum()
 
     for dim in range(nucleus.ndim):
@@ -158,7 +157,6 @@ def quantify_signal(image, nucleus, cell):
     ddf_signal = dd.from_delayed(ddf_signal, meta=signal_meta)
 
     # The data is small, so can fit in memory for the cross-chunk sum.
-    ddf_signal = ddf_signal.repartition(npartitions=1)
     groupby = ["kind", "round", "channel", "segment"]
     ddf_signal = ddf_signal.groupby(groupby, observed=True).sum()
     return ddf_signal["sum"]

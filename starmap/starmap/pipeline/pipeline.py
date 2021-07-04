@@ -1875,7 +1875,6 @@ def get_schema_and_models(db_name=None):
                 ddf = segmentation.find_hulls(cell_expand, depth)
 
                 # This is O(100MB), so can be brought into memory and stored in db.
-                ddf = ddf.repartition(npartitions=1)
                 (df,) = utils.compute(ddf)
 
                 key["convex_hull"] = storage.pd_to_bytes(df)
