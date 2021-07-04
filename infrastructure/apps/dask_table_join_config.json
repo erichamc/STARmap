@@ -14,7 +14,7 @@
         },
         {
             "table": "ConvexHull",
-            "kind": "cpu-21",
+            "kind": "cpu-7",
             "algo": null,
             "max_calls": 1
         },
@@ -80,7 +80,7 @@
         },
         {
             "table": "Analyze",
-            "kind": "cpu-45",
+            "kind": "cpu-21",
             "algo": null,
             "max_calls": 1
         },
