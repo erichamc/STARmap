@@ -1053,6 +1053,7 @@ def get_schema_and_models(db_name=None):
 
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth)
 
+                data_reg = data_reg.rechunk({0: -1})  # Write all channels together
                 path = self.proc_path("register_full_round_path", key)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
                 utils.compute(tasks)
