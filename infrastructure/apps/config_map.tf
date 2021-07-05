@@ -1,12 +1,25 @@
-resource "kubernetes_config_map" "dask_cluster_config" {
-  metadata {
-    name      = "dask-cluster-config"
-    namespace = kubernetes_namespace.starmap.metadata[0].name
-  }
-  data = {
+locals {
+  dask_cluster_config = {
     DASK_CLUSTERS   = file("${path.module}/dask_clusters_config.json")
     DASK_TABLE_JOIN = file("${path.module}/dask_table_join_config.json")
   }
+}
+
+resource "random_id" "dask_cluster_config" {
+  byte_length = 4
+  keepers     = local.dask_cluster_config
+}
+
+# The dask config is expected to change during normal running as the cluster
+# parameters are tweaked.  The use of a random suffix based on the config
+# data will cause a pod mounting this config_map to restart when the config
+# is changed.
+resource "kubernetes_config_map" "dask_cluster_config" {
+  metadata {
+    name      = "dask-cluster-config-${random_id.dask_cluster_config.hex}"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+  data = random_id.dask_cluster_config.keepers
 }
 
 resource "kubernetes_config_map" "output_directory_config" {
