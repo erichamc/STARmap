@@ -1771,7 +1771,7 @@ def get_schema_and_models(db_name=None):
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
 
                 footprint_px = tuple(
-                    max(1, np.ceil(d)) for d in footprint_nm / np.asarray(resolution_nm)
+                    np.ceil(f) for f in footprint_nm / np.asarray(resolution_nm)
                 )
                 footprint = utils.ellipsoid(*footprint_px)
 
@@ -1852,9 +1852,18 @@ def get_schema_and_models(db_name=None):
                 key["convex_hull_begin_ts"] = datetime.utcnow()
                 from starmap import segmentation
 
-                diameter_um, round_base = (Pipeline.CellSegmentParams & key).fetch1(
-                    "diameter_um", "cell_round_base"
+                query = Pipeline.CellSegmentParams & key
+                diameter_um, filter_sigma_nm, round_base = query.fetch1(
+                    "diameter_um", "filter_sigma_nm", "cell_round_base"
                 )
+                res_key = {**key, "acquisition_round": round_base}
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
+                )
+                diameter_px, _ = segmentation.convert_segmentation_params(
+                    resolution_nm, diameter_um, filter_sigma_nm
+                )
+
                 footprint_nm, iterations = (Pipeline.CellExpandParams & key).fetch1(
                     "footprint_nm", "iterations"
                 )
@@ -1864,14 +1873,11 @@ def get_schema_and_models(db_name=None):
                 )
                 cell_expand = storage.read_array(cell_expand_path)
 
-                res_key = {**key, "acquisition_round": round_base}
-                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
-                    "preprocess_round_resolution"
+                footprint_px = iterations * (
+                    np.ceil(f) for f in footprint_nm / resolution_nm
                 )
-
-                footprint = iterations * (footprint_nm / resolution_nm).astype(int)
-                diameter = (1000 * diameter_um / resolution_nm).astype(int)
-                depth = tuple(footprint + diameter)
+                # Double the diameter.
+                depth = tuple(2 * d + f for d, f in zip(diameter_px, footprint_px))
 
                 ddf = segmentation.find_hulls(cell_expand, depth)
 

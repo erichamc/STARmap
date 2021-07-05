@@ -13,10 +13,12 @@ def convert_segmentation_params(resolution_nm, diameter_um, filter_sigma_nm=None
     assert len(resolution_nm) == 3, "Resolution must have length 3"
     resolution_nm = np.asarray(resolution_nm)
 
-    diameter_px = tuple(int(d) for d in 1000 * diameter_um / resolution_nm)
+    diameter_px = tuple(int(np.ceil(d)) for d in 1000 * diameter_um / resolution_nm)
 
     filter_sigma_px = None
     if filter_sigma_nm is not None:
-        filter_sigma_px = tuple(int(s) for s in filter_sigma_nm / resolution_nm)
+        filter_sigma_px = tuple(
+            int(np.ceil(s)) for s in filter_sigma_nm / resolution_nm
+        )
 
     return diameter_px, filter_sigma_px
