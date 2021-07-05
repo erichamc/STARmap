@@ -3,10 +3,12 @@
 import hashlib
 import logging
 import os
+import random
 import re
 import requests
 import signal
 import socket
+import time
 
 import dask_gateway
 from prometheus_client import parser
@@ -131,11 +133,16 @@ class DaskClusterManager:
 
     def shutdown_gracefully(self, signum=None, frame=None):
         logger.info("Shutting down with signal %s", signum)
-        (self._cluster_details_model & self._cluster_details).delete_quick()
         if self.cluster:
+            # Add some randomization to avoid overwhelming the gateway
+            # in case many clusters are shutting down simultaneously.
+            time.sleep(random.uniform(0, 5))
+            logger.info("Stopping cluster")
             self.cluster.shutdown()
-        self.cluster = None
-        self.client = None
+            self.cluster = None
+            self.client = None
+        logger.info("Cleaning up database")
+        (self._cluster_details_model & self._cluster_details).delete_quick()
 
     def health_check(self):
         if self.cluster is None:
