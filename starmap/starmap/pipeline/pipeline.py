@@ -1873,11 +1873,10 @@ def get_schema_and_models(db_name=None):
                 )
                 cell_expand = storage.read_array(cell_expand_path)
 
-                footprint_px = iterations * (
-                    np.ceil(f) for f in footprint_nm / resolution_nm
+                footprint_px = iterations * np.array(
+                    [np.ceil(f) for f in footprint_nm / resolution_nm]
                 )
-                # Double the diameter.
-                depth = tuple(2 * d + f for d, f in zip(diameter_px, footprint_px))
+                depth = tuple(d + f for d, f in zip(diameter_px, footprint_px))
 
                 ddf = segmentation.find_hulls(cell_expand, depth)
 

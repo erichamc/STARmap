@@ -214,18 +214,18 @@ def test_bOt16smv2(
     assert num_comb_channels == 0
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=36)
-    check_sequential(api, num_analyze_stats=92, num_analyze_signals=736)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=46)
+    check_sequential(api, num_analyze_stats=121, num_analyze_signals=968)
     check_carry_over(
         models,
         proc,
         api,
         num_features_sparse=40,
-        num_feature_sparse_segments_join=35,
+        num_feature_sparse_segments_join=34,
         num_carry_over=1,
         num_carry_over_per_channel=1,
-        num_carry_over_dots=10,
-        num_corrected_labels=92,
+        num_carry_over_dots=12,
+        num_corrected_labels=121,
     )
     check_combinatorial(
         models,
@@ -324,8 +324,8 @@ def test_20201028ofc200retro4v2(
     )
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=209)
-    check_sequential(api, num_analyze_stats=486, num_analyze_signals=1944)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=195)
+    check_sequential(api, num_analyze_stats=448, num_analyze_signals=1792)
 
     # fmt: off
     detected_genes = {
@@ -349,7 +349,7 @@ def test_20201028ofc200retro4v2(
         num_comb_channels,
         shape_zyx,
         num_features=624,
-        num_feature_segments_join=409,
+        num_feature_segments_join=394,
         num_gene_calls=354,
         detected_genes=detected_genes,
     )
