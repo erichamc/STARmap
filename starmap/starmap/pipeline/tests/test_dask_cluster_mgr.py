@@ -69,7 +69,7 @@ def test_dask_cluster_mgr(gateway, models):
         "adapt": False,
     }
     with pipeline.DaskClusterManager(
-        "c1", cluster_defn, None, models.DaskClusterDetails, gateway
+        "c1", cluster_defn, None, models.DaskClusterDetails, gateway, "test_token"
     ) as mgr:
         # Verify kind is set correctly
         assert mgr.kind == "c1"  #
@@ -80,8 +80,18 @@ def test_dask_cluster_mgr(gateway, models):
     # Check that the db is cleaned up.
     assert len(models.DaskClusterDetails()) == 0
 
+    cluster_defn = {
+        "worker_cores": 0,
+        "reserved_cores": 0,
+        "worker_memory": 0,
+        "min_workers": 0,
+        "num_workers": 0,
+        "num_gpus": 0,
+        "node_pool": None,
+        "adapt": False,
+    }
     with pipeline.DaskClusterManager(
-        "local", None, None, models.DaskClusterDetails, gateway
+        "local", cluster_defn, None, models.DaskClusterDetails, gateway, "test_token"
     ) as mgr:
         assert mgr.kind == "local"
         assert mgr.client is None
