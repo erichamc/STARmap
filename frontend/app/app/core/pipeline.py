@@ -151,6 +151,8 @@ def cid2link(cluster_id):
 @pipeline_bp.route("/jobs", methods=["GET", "POST"])
 @register_breadcrumb(pipeline_bp, ".jobs", "Jobs")
 def jobs():
+    refresh = request.args.get("refresh")
+
     form = forms.JobForm()
     if request.method == "POST":
         if form.all_jobs.data:
@@ -178,7 +180,7 @@ def jobs():
         job["cluster_name"] = name
         job["cluster_link"] = cluster_link
 
-    return render_template("jobs.html", jobs=jobs, form=form)
+    return render_template("jobs.html", jobs=jobs, form=form, refresh=refresh)
 
 
 @pipeline_bp.route("/clusters")

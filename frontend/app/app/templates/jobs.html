@@ -2,6 +2,12 @@
 
 {% block title %}Current Jobs{% endblock %}
 
+{% block head %}
+{% if refresh is not none %}
+<meta http-equiv="refresh" content="{{ refresh }}">
+{% endif %}
+{% endblock %}
+
 {% block content %}
 
 {{ dialog_form(form, 'deleteJobs', 'Delete Jobs', 'Delete') }}
