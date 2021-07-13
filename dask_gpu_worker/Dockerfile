@@ -2,7 +2,7 @@
 # From https://github.com/ContinuumIO/docker-images/blob/e634230653d68ded4ad23ea8408533cfe109a352/miniconda3/debian/Dockerfile #
 ################################################################################################################################
 
-FROM nvidia/cuda:10.1-devel-ubuntu18.04 AS miniconda
+FROM nvidia/cuda:10.2-devel-ubuntu18.04 AS miniconda
 
 LABEL maintainer="croat@stanford.edu"
 

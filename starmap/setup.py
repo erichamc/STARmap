@@ -30,7 +30,7 @@ setuptools.setup(
     install_requires=[
         # Direct dependencies
         "cellpose==0.6.5",
-        "cupy-cuda101>=9.1",
+        "cupy-cuda102>=9.1",
         "cucim>=21.06.0",
         "dask[complete]==2021.6.2",
         "dask_gateway==0.9.0",

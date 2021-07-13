@@ -98,7 +98,7 @@
 "cachetools","4.2.2","MIT License","Thomas Kemmer","https://github.com/tkem/cachetools/"
 "cffi","1.14.6","MIT License","Armin Rigo, Maciej Fijalkowski","http://cffi.readthedocs.org"
 "colorlog","5.0.1","MIT License","Sam Clements","https://github.com/borntyping/python-colorlog"
-"cupy-cuda101","9.2.0","MIT License","Seiya Tokui","https://cupy.dev/"
+"cupy-cuda102","9.2.0","MIT License","Seiya Tokui","https://cupy.dev/"
 "fastrlock","0.6","MIT License","Stefan Behnel","https://github.com/scoder/fastrlock"
 "flake8","3.9.2","MIT License","Tarek Ziade","https://gitlab.com/pycqa/flake8"
 "future","0.18.2","MIT License","Ed Schofield","https://python-future.org"
