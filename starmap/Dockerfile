@@ -124,5 +124,8 @@ RUN pip install igneous-pipeline
 COPY requirements.txt /starmap/requirements.txt
 RUN pip install --use-feature=2020-resolver --requirement /starmap/requirements.txt
 
+# Load cellpose models onto image at build time.
+RUN python -c "from cellpose import models"
+
 COPY . /starmap/
 RUN pip install --no-deps /starmap
