@@ -26,7 +26,7 @@ variable "runner_replicas" {
     "cpu-45" : 2,
     "gpu-21" : 2,
     "gpu-45" : 2,
-    "mxnet-45" : 2,
+    "segment-90" : 2,
     "stitch" : 6,
   }
 }

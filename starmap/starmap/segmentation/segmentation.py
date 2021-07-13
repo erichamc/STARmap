@@ -196,14 +196,6 @@ def segment_chunk(
             )
         chunk = cp.asnumpy(chunk_cp)
 
-    # Set random seed for reproducibility.
-    import mxnet
-
-    seed = random_utils.info2seed(block_info, "segmentation-mxnet")
-    # mxnet random needs a single int (not uint32).  Combine the first 2 uint32 of the info2seed.
-    mx_seed = (seed[0] << 32) + seed[1]
-    mxnet.random.seed(mx_seed)
-
     seed = random_utils.info2seed(block_info, "segmentation-numpy")
     np.random.seed(seed)
 

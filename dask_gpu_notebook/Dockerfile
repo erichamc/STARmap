@@ -191,7 +191,6 @@ RUN apt-get update \
 
 USER $NB_USER
 
-# mxnet-cu101mkl requires older python-graphviz package
 RUN conda install --yes \
     -c conda-forge \
     python==3.8.10 \
@@ -206,7 +205,6 @@ RUN conda install --yes \
     seaborn==0.11.1 \
     ipywidgets==7.6.3 \
     dask-labextension==5.0.2 \
-    python-graphviz==0.8.4 \
     && jupyter labextension install @jupyter-widgets/jupyterlab-manager dask-labextension@5.0.0 \
     && conda clean -tipsy \
     && jupyter lab clean \

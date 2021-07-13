@@ -1,5 +1,5 @@
 {
-    "join_data" : [
+    "join_data": [
         {
             "table": "CellExpandConvert",
             "kind": "cpu-7",
@@ -122,13 +122,13 @@
         },
         {
             "table": "CellSegment",
-            "kind": "mxnet-90",
+            "kind": "segment-90",
             "algo": null,
             "max_calls": 1
         },
         {
             "table": "NucleusSegment",
-            "kind": "mxnet-90",
+            "kind": "segment-90",
             "algo": null,
             "max_calls": 1
         },

@@ -34,14 +34,6 @@ def random():
 
 
 @pytest.fixture
-def mxrandom():
-    """Sets a deterministic seed for the mxnet random number generator."""
-    import mxnet
-
-    mxnet.random.seed(42)
-
-
-@pytest.fixture
 def darandom():
     """Sets a deterministic seed for the dask random number generator."""
     import dask.array as da

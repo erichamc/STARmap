@@ -29,8 +29,7 @@ setuptools.setup(
     ],
     install_requires=[
         # Direct dependencies
-        # Cellpose is a custom version which includes the model data as part of the package.
-        "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@2e738880316ca39c61a5cb39fd9284fcb39ee555",
+        "cellpose==0.6.5",
         "cupy-cuda101>=9.1",
         "cucim>=21.06.0",
         "dask[complete]==2021.6.2",

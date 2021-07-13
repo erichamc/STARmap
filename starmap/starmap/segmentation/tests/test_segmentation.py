@@ -11,12 +11,6 @@ from starmap import segmentation
 UPDATE_TESTDATA = False
 
 
-@pytest.fixture(autouse=True)
-def mxnet_autotune_off(monkeypatch):
-    # Turn off auto-tune to remove extra randomness.
-    monkeypatch.setenv("MXNET_CUDNN_AUTOTUNE_DEFAULT", "0")
-
-
 @pytest.mark.gpu
 @pytest.mark.slow(reason="35 seconds")
 @pytest.mark.parametrize(
@@ -92,7 +86,8 @@ def test_segment_bug():
         image, "cyto", diameter=(3, 5, 5), fast_mode=True
     )
     assert actual.shape == shape
-    actual = actual.compute()
+    with dask.config.set(scheduler="synchronous"):
+        actual = actual.compute()
     assert actual.shape == shape
 
 
