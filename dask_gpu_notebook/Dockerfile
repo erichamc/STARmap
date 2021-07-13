@@ -9,7 +9,7 @@
 # Ubuntu 18.04 (bionic)
 # https://hub.docker.com/_/ubuntu/?tab=tags&name=bionic
 # OS/ARCH: linux/amd64
-ARG ROOT_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
+ARG ROOT_CONTAINER=nvidia/cuda:10.2-runtime-ubuntu18.04
 ARG BASE_CONTAINER=$ROOT_CONTAINER
 FROM $BASE_CONTAINER AS jupyter_nb
 

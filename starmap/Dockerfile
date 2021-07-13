@@ -1,36 +1,18 @@
 ARG BASE_CONTAINER
-FROM ${BASE_CONTAINER} AS base
 
-LABEL maintainer="Chris Roat <croat@stanford.edu>"
+##############################################
+# Build terastitcher on seperate devel image #
+##############################################
+FROM nvidia/cuda:10.2-devel-ubuntu18.04 AS terastitcher_builder
 
-USER root
-# If building a notebook, install as $NB_USER in $HOME, else install as root in /root.
-ENV USER_INSTALL=${NB_USER:-root}
-ENV HOMEDIR=${HOME:-/root}
-
-# openssh-client is needed because openmpi checks for the existance of ssh.
 RUN apt-get update \
-    && apt-get install -yq --no-install-recommends \
-    cmake \
-    curl \
-    openmpi-bin \
-    openssh-client \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
+    && apt-get install -y --no-install-recommends \
+    git cmake
 
-# Install Google Cloud SDK
-WORKDIR /google_cloud_sdk
-RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
-RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
-RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
-
-ENV PATH /usr/local/bin:$PATH
-
-# Install terastitcher
 # Checkout commit that patches a memory allocation error.
 # While volumeconverter is not directly needed, the build
 # will not work without specifying it.
-WORKDIR /terastitcher
+
 # Only supports through gcc 8.  Extra cmake args to use when building on
 # newer systems with later versions of gcc:
 #   -DCMAKE_C_COMPILER=/usr/bin/gcc-8
@@ -44,18 +26,43 @@ RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
     -DWITH_UTILITY_MODULE_volumeconverter:BOOL=1 \
     -DWITH_UTILITY_MODULE_mergedisplacements:BOOL=1 \
     -S src/ \
-    && make \
-    && cp bin/terastitcher bin/teraconverter bin/mergedisplacements \
-    src/utils/pyscripts/paraconverter.py src/utils/pyscripts/Parastitcher.py \
-    /usr/local/bin \
-    && rm -rf /terastitcher
+    && make
+
+
+
+FROM ${BASE_CONTAINER} AS base
+
+LABEL maintainer="Chris Roat <croat@stanford.edu>"
+
+COPY --from=terastitcher_builder \
+    TeraStitcher/bin/terastitcher \
+    TeraStitcher/bin/teraconverter \
+    TeraStitcher/bin/mergedisplacements \
+    TeraStitcher/src/utils/pyscripts/paraconverter.py \
+    TeraStitcher/src/utils/pyscripts/Parastitcher.py \
+    /usr/local/bin/
+
+USER root
+# If building a notebook, install as $NB_USER in $HOME, else install as root in /root.
+ENV USER_INSTALL=${NB_USER:-root}
+ENV HOMEDIR=${HOME:-/root}
+ENV PATH /usr/local/bin:$PATH
+
+# openssh-client is needed because openmpi checks for the existance of ssh.
+RUN apt-get update \
+    && apt-get install -yq --no-install-recommends \
+    curl \
+    openmpi-bin \
+    openssh-client \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install Google Cloud SDK
+RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
+RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
+RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
 
 WORKDIR ${HOMEDIR}
-
-# Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
-# However, that means every time the starmap code changes, these dependencies will be re-computed,
-# re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
-# we take advantage of docker's caching of build steps, and install the dependencies early.
 
 ###############################################################################
 # Using multi-stage build for python wheels needs gigabytes of deps to build. #
@@ -80,9 +87,13 @@ WORKDIR ${HOMEDIR}/wheels
 
 # crcmod needs to be compiled for gsutil chunked upload/download.
 # mpi4py needed to run terastitcher in parallel mode
+# posix-ipc needed for igneous-pipeline
+# psutil 5.4.3 needed for igneous-pipeline
 RUN pip wheel \
     crcmod==1.7 \
-    mpi4py==3.0.3
+    mpi4py==3.0.3 \
+    posix-ipc==1.0.5 \
+    psutil==5.4.3
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
@@ -99,14 +110,19 @@ ENV PIP_NO_CACHE_DIR=1
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     mpi4py==3.0.3 \
+    posix-ipc==1.0.5 \
+    psutil==5.4.3 \
     && rm -rf ${HOMEDIR}/wheels
 
 # Install igneous in order to use its command-line interface.
 RUN pip install igneous-pipeline
 
+# Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
+# However, that means every time the starmap code changes, these dependencies will be re-computed,
+# re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
+# we take advantage of docker's caching of build steps, and install the dependencies early.
 COPY requirements.txt /starmap/requirements.txt
-
-RUN pip install --requirement /starmap/requirements.txt
+RUN pip install --use-feature=2020-resolver --requirement /starmap/requirements.txt
 
 COPY . /starmap/
 RUN pip install --no-deps /starmap

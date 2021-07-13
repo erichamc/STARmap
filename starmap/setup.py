@@ -59,5 +59,7 @@ setuptools.setup(
         "fsspec>=2021.4.0",
         "numba>=0.48",
         "tables>=3.6",
+        # The igneous-pipeline optional install requires an older version of psutil:
+        "psutil==5.4.3",
     ],
 )
