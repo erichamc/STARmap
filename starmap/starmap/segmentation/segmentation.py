@@ -1,5 +1,4 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
-import gc
 import logging
 
 import dask.array as da
@@ -208,7 +207,7 @@ def segment_chunk(
     logger.info("Evaluating model")
     segments, _, _, _ = model.eval(
         chunk,
-        batch_size=16,
+        batch_size=4,
         channels=channels,
         diameter=diameter,
         do_3D=True,
@@ -216,9 +215,6 @@ def segment_chunk(
         augment=not fast_mode,
         tile=not fast_mode,
     )
-
-    logger.info("Starting gc collect")
-    gc.collect()
 
     logger.info("Updating bits")
     # Some bits are reserved for identifying which chunk the segmentation was done in.
