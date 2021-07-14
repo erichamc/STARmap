@@ -47,6 +47,7 @@ setuptools.setup(
         "prometheus_client>=0.11",
         "scikit-image>=0.17",
         "scipy>=1.4",
+        "stringcase",
         "tenacity>=7",
         "tensorstore==0.1.11",
         "tifffile>=2020.2.16",

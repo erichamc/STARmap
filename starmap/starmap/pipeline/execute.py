@@ -2,6 +2,7 @@
 import logging
 
 import prometheus_client as prom
+import stringcase
 
 from starmap import pipeline
 
@@ -44,7 +45,12 @@ def populate(
         # Clear out SIGTERM errors that may have accumulated.
         # TODO: Catch these at the exact point of failure, rather than have every job
         # continuously querying for them.
-        (schema.jobs & {"error_message": "SystemExit: SIGTERM received"}).delete_quick()
+        raw_table_name = "__" + stringcase.snakecase(table_name)
+        sigterm_key = {
+            "table_name": raw_table_name,
+            "error_message": "SystemExit: SIGTERM received",
+        }
+        (schema.jobs & sigterm_key).delete_quick()
 
         logger.info("populating %s", table_name)
 
