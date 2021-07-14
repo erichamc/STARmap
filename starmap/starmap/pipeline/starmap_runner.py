@@ -53,12 +53,10 @@ def main(cluster_kind, dask_clusters, dask_table_join):
         while True:
             start = time.time()
 
-            cluster_mgr.scale_or_adapt()
-
             pipeline.populate(
                 schema,
                 models,
-                cluster_mgr=cluster_mgr,
+                cluster_mgr,
                 reserve=True,
                 suppress_exc=True,
             )

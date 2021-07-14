@@ -35,6 +35,8 @@ def populate(
     sorted_tables = pipeline.get_sorted_computed_tables(schema, models)
     logger.info("Full table ordering: %s", sorted_tables)
 
+    no_work = True
+
     for table_name in sorted_tables:
         # Only work on tables assigned to this cluster_name in the join table.
         if table_name not in cluster_mgr.table_join:
@@ -57,14 +59,6 @@ def populate(
         stitch_algorithm, max_calls = cluster_mgr.table_join[table_name]
         if max_calls == 0:
             max_calls = None
-        # Remove per-table scaling for now.  May overwhelm dask gateway when
-        # lots of tables have no work.
-        # try:
-        #     cluster_mgr.scale_by_table(table_name)
-        # except pipeline.DaskClusterError:
-        #     SCALING_FAILURE_COUNTER.label(kind=kind, table=table_name).inc()
-        #     logging.error("Could not scale cluster for %s", table_name)
-        #     break
 
         table = getattr(models, table_name)
         needs_gpu = table.heading.table_status.get("comment") == "gpu"
@@ -74,6 +68,13 @@ def populate(
             restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
             restrict.append(restrict_query.fetch("KEY"))
             logger.info("restriction:\n%s", restrict)
+
+        work = table()._jobs_to_do(restrict) - table()
+        if len(work) == 0:
+            continue
+
+        no_work = False
+        cluster_mgr.scale_or_adapt()
 
         if kind == "local" and needs_gpu:
             logger.info("Running with gpu in single-threaded mode")
@@ -87,6 +88,9 @@ def populate(
             populate_table(
                 table, restrict, reserve, max_calls, kind, table_name, suppress_exc
             )
+
+    if no_work:
+        cluster_mgr.scale(0)
 
 
 def populate_table(table, restrict, reserve, max_calls, kind, table_name, suppress_exc):
