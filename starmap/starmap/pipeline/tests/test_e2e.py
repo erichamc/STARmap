@@ -1,4 +1,5 @@
 """Tests for running all pipeline stages outside of pipeline framework."""
+import dask
 import dask.array as da
 import pytest
 import numpy as np
@@ -72,11 +73,10 @@ def test_e2e(testdata_big):
     df_hulls = segmentation.find_hulls(data_exp_seg, depth=(50, 50, 50))
     assert df_hulls.shape[1] == 1
 
-    df_com, df_signal = quantification.quantify_segments(
-        data_reg, data_nuc_seg, data_exp_seg
-    )
-    assert df_com.shape[1] == 6
-    assert df_signal.shape[1] == 5
+    ddf_com = quantification.quantify_com(data_nuc_seg, data_exp_seg)
+    ddf_signal = quantification.quantify_signal(data_reg, data_nuc_seg, data_exp_seg)
+    assert ddf_com.shape[1] == 4
+    assert ddf_signal.dtype == np.float32
 
     df_coords, df_comb, df_gene, df_barcode = featurization.featurize_combinatorial(
         data_reg,
