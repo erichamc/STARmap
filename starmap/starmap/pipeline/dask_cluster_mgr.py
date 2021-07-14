@@ -12,7 +12,6 @@ import time
 
 import dask_gateway
 from prometheus_client import parser
-from tenacity import retry, stop_after_delay, wait_random_exponential
 
 logger = logging.getLogger(__name__)
 
@@ -186,7 +185,7 @@ class DaskClusterManager:
             return
         logger.info("Adapting cluster in range %d - %d", min_workers, max_workers)
         self.cluster.adapt(min_workers, max_workers)
-        self.cluster_check(min_workers)
+        self.client.wait_for_workers(min_workers)
 
     def _scale(self, num_workers):
         if not self.cluster:
@@ -194,16 +193,4 @@ class DaskClusterManager:
         logger.info("Scaling cluster to %d", num_workers)
         self.cluster.scale(num_workers)
         min_workers = max(1, num_workers // 2)
-        self.cluster_check(min_workers)
-
-    @retry(
-        stop=stop_after_delay(1200),
-        wait=wait_random_exponential(multiplier=1, min=10, max=60),
-    )
-    def cluster_check(self, min_workers):
-        if not self.cluster:
-            return
-        current_workers = len(self.cluster.scheduler_info["workers"])
-        if current_workers < min_workers:
-            msg = "Cluster not ready: %s of desired %s" % (current_workers, min_workers)
-            raise DaskClusterError(msg)
+        self.client.wait_for_workers(min_workers)
