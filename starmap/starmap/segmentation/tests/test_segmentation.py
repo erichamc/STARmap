@@ -8,7 +8,7 @@ from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-UPDATE_TESTDATA = False
+UPDATE_TESTDATA = True
 
 
 @pytest.mark.gpu
