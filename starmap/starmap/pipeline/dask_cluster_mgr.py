@@ -182,7 +182,7 @@ class DaskClusterManager:
             num_workers = self._cluster_defn["num_workers"]
         logger.info("Scaling cluster to %d", num_workers)
         self.cluster.scale(num_workers)
-        min_workers = max(1, num_workers // 2)
+        min_workers = 1 if num_workers == 1 else num_workers // 2
         self.client.wait_for_workers(min_workers)
 
     def adapt(self, min_workers=None, num_workers=None):
