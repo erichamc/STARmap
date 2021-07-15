@@ -8,20 +8,20 @@ from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-UPDATE_TESTDATA = True
+UPDATE_TESTDATA = False
 
 
 @pytest.mark.gpu
 @pytest.mark.slow(reason="35 seconds")
 @pytest.mark.parametrize(
-    "image,filter_sigma,chunked,expected",
+    "image,sigma,chunked,expected",
     [
         ("80x224x224_input", None, False, "80x224x224_expected"),
         ("80x224x224_input", (1, 3, 3), False, "80x224x224_expected_smooth"),
         ("80x224x448_input", None, True, "80x224x448_expected"),
     ],
 )
-def test_segment_nucleus(testdata, image, filter_sigma, chunked, expected):
+def test_segment_nucleus(testdata, image, sigma, chunked, expected):
     """Tests segmentation on dask array."""
     data_image = read(testdata, image)
 
@@ -32,7 +32,7 @@ def test_segment_nucleus(testdata, image, filter_sigma, chunked, expected):
         data_image,
         "cyto",
         diameter=(10, 30, 30),
-        filter_sigma=filter_sigma,
+        sigma=sigma,
         fast_mode=True,
     )
 
@@ -52,9 +52,9 @@ def test_segment_nucleus(testdata, image, filter_sigma, chunked, expected):
 @pytest.mark.gpu
 @pytest.mark.slow(reason="35 seconds")
 @pytest.mark.parametrize(
-    "filter_sigma,expected", [(None, "expected"), ((1, 3, 3), "filter_expected")]
+    "sigma,expected", [(None, "expected"), ((1, 3, 3), "filter_expected")]
 )
-def test_segment_cell(testdata, filter_sigma, expected):
+def test_segment_cell(testdata, sigma, expected):
     """Tests cell segmentation on dask array."""
     data_cell = read(testdata, "cell_80x224x224_input_rna")
     data_nucleus = read(testdata, "cell_80x224x224_input_dapi")
@@ -63,7 +63,7 @@ def test_segment_cell(testdata, filter_sigma, expected):
         data_cell,
         data_nucleus,
         diameter=(10, 30, 30),
-        filter_sigma=filter_sigma,
+        sigma=sigma,
         fast_mode=True,
     )
 

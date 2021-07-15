@@ -18,7 +18,7 @@ def segment_cell(
     cell,
     nucleus,
     diameter,
-    filter_sigma=None,
+    sigma=None,
     fast_mode=False,
 ):
     """Use cellpose to segment cells in 2-channel fluorescence data.
@@ -31,7 +31,7 @@ def segment_cell(
         Stain image for nucleus detection
     diameter : tuple of size 3
         Approximate diameter (in pixels) of a segmented region, i.e. cell width
-    filter_sigma: tuple of size 3
+    sigma: tuple of size 3
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
@@ -44,14 +44,14 @@ def segment_cell(
     """
     data = da.stack([cell, nucleus], axis=-1)
     data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
-    return segment(data, [1, 2], "cyto", diameter, filter_sigma, fast_mode)
+    return segment(data, [1, 2], "cyto", diameter, sigma, fast_mode)
 
 
 def segment_nucleus(
     nucleus,
     model_type,
     diameter,
-    filter_sigma=None,
+    sigma=None,
     fast_mode=False,
 ):
     """Use cellpose to segment nucleus in single-channel fluorescence data.
@@ -64,7 +64,7 @@ def segment_nucleus(
         Cellpose model to use
     diameter : tuple of size 3
         Approximate diameter (in pixels) of a segmented region, i.e. cell width
-    filter_sigma: tuple of size 3
+    sigma: tuple of size 3
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
@@ -74,7 +74,8 @@ def segment_nucleus(
     segments : array of int32 with same shape as input
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    return segment(nucleus, [0, 0], model_type, diameter, filter_sigma, fast_mode)
+    data = da.stack([nucleus], axis=-1)
+    return segment(data, [0, 0], model_type, diameter, sigma, fast_mode)
 
 
 def segment(
@@ -82,14 +83,14 @@ def segment(
     channels,
     model_type,
     diameter,
-    filter_sigma=None,
+    sigma=None,
     fast_mode=False,
 ):
     """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
     ----------
-    data : array of shape (z, y, x) or (z, y, x, channel)
+    data : array of shape (z, y, x, channel)
         Image used for detection of maxima and running watershed
     channels : array of int with size 2
         See cellpose
@@ -97,7 +98,7 @@ def segment(
         "cyto" or "nuclei"
     diameter : tuple of size 3
         Approximate diameter (in pixels) of a segmented region, i.e. cell width
-    filter_sigma: tuple of size 3
+    sigma: tuple of size 3
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
@@ -107,21 +108,18 @@ def segment(
         segments : array of int32 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    assert data.ndim in {3, 4}
+    assert data.ndim == 4
+    assert data.shape[3] in {1, 2}
 
     data = da.asarray(data)
 
     depth = np.array(diameter)
-    if filter_sigma is not None:
-        depth += filter_sigma
+    if sigma is not None:
+        depth += sigma
     depth = tuple(depth)
 
-    if data.ndim == 3:
-        depth_full = tuple(depth)
-        drop_axis = None
-    else:  # 4-d data includes a channel
-        depth_full = tuple(depth) + (0,)  # No chunking in channel direction
-        drop_axis = 3
+    depth_full = tuple(depth) + (0,)  # No chunking in channel direction
+    drop_axis = 3
 
     boundary = "reflect"
 
@@ -146,7 +144,7 @@ def segment(
         channels=channels,
         model_type=model_type,
         diameter=diameter_cellpose,
-        filter_sigma=filter_sigma,
+        sigma=sigma,
         fast_mode=fast_mode,
         orig_depth=depth,
     )
@@ -164,7 +162,7 @@ def segment_chunk(
     channels,
     model_type,
     diameter,
-    filter_sigma,
+    sigma,
     fast_mode,
     orig_depth,
     block_info=None,
@@ -175,31 +173,24 @@ def segment_chunk(
     if sum(chunk.shape) == 0:
         return np.zeros(chunk.shape, dtype=np.uint32)
 
-    if filter_sigma is not None:
+    if sigma is not None:
         import cupy as cp
         from cupyx.scipy import ndimage
 
+        # 4d data has the cell/nucleus channel as the final dimension
+        # Unfortunate that this is the last dimension, which makes this memory access
+        # quite inefficient (accessing every-other element of array)
         chunk_cp = cp.asarray(chunk)
-
-        if chunk.ndim == 3:
-            chunk_cp[:] = ndimage.gaussian_filter(chunk_cp, sigma=filter_sigma)
-        else:  # 4d data has the cell/nucleus channel as the final dimension
-            # Unfortunate that this is the last dimension, which makes this memory access
-            # quite inefficient (accessing every-other element of array)
-            assert chunk.shape[-1] == 2
-            chunk_cp[..., 0] = ndimage.gaussian_filter(
-                chunk_cp[..., 0], sigma=filter_sigma
-            )
-            chunk_cp[..., 1] = ndimage.gaussian_filter(
-                chunk_cp[..., 1], sigma=filter_sigma
-            )
+        chunk_cp[..., 0] = ndimage.gaussian_filter(chunk_cp[..., 0], sigma=sigma)
+        if chunk_cp.shape[3] > 1:
+            chunk_cp[..., 1] = ndimage.gaussian_filter(chunk_cp[..., 1], sigma=sigma)
         chunk = cp.asnumpy(chunk_cp)
 
+    # Cellpose seems to have some randomness, which is made deterministic by using the block_info
+    # has a hash to generated a numpy seed.
     seed = random_utils.info2seed(block_info, "segmentation-numpy")
     np.random.seed(seed)
 
-    # Import only when used.  Otherwise, it look for cuda immediately, even on a non-cuda client
-    # that is not running this library.
     from cellpose import models
 
     model = models.Cellpose(gpu=True, model_type=model_type, net_avg=not fast_mode)
@@ -209,6 +200,8 @@ def segment_chunk(
         chunk,
         batch_size=4,
         channels=channels,
+        z_axis=0,
+        channel_axis=3,
         diameter=diameter,
         do_3D=True,
         net_avg=not fast_mode,
