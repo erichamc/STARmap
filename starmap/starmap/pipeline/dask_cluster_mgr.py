@@ -137,7 +137,11 @@ class DaskClusterManager:
             # in case many clusters are shutting down simultaneously.
             time.sleep(random.uniform(0, 5))
             logger.info("Stopping cluster")
-            self.cluster.shutdown()
+            try:
+                self.cluster.shutdown()
+            except:
+                time.sleep(random.uniform(0, 5))
+                self.cluster.shutdown()
             self.cluster = None
             self.client = None
         logger.info("Cleaning up database")
