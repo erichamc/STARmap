@@ -2,7 +2,6 @@
 import logging
 
 import prometheus_client as prom
-import stringcase
 
 from starmap import pipeline
 
@@ -13,11 +12,6 @@ POPULATE_HIST = prom.Histogram(
     "Time spent populating a datajoint table",
     ["kind", "table"],
     buckets=(1, 3, 10, 30, 60, 180, 300, 900, 1800, 2700, 3600, float("inf")),
-)
-SCALING_FAILURE_COUNTER = prom.Counter(
-    "scaling_failures",
-    "Number of times cluster could not be scaled for work",
-    ["kind", "table"],
 )
 
 
@@ -44,24 +38,21 @@ def populate(
 
         cluster_mgr.health_check()
 
+        logger.info("populating %s", table_name)
+        table = getattr(models, table_name)
+
         # Clear out SIGTERM errors that may have accumulated.
         # TODO: Catch these at the exact point of failure, rather than have every job
         # continuously querying for them.
-        raw_table_name = "__" + stringcase.snakecase(table_name)
         sigterm_key = {
-            "table_name": raw_table_name,
+            "table_name": table.table_name,
             "error_message": "SystemExit: SIGTERM received",
         }
         (schema.jobs & sigterm_key).delete_quick()
 
-        logger.info("populating %s", table_name)
-
         stitch_algorithm, max_calls = cluster_mgr.table_join[table_name]
         if max_calls == 0:
             max_calls = None
-
-        table = getattr(models, table_name)
-        needs_gpu = table.heading.table_status.get("comment") == "gpu"
 
         restrict = []
         if stitch_algorithm:
@@ -69,13 +60,15 @@ def populate(
             restrict.append(restrict_query.fetch("KEY"))
             logger.info("restriction:\n%s", restrict)
 
-        work = table()._jobs_to_do(restrict) - table()
+        reserved = (schema.jobs & {"table_name": table.table_name}).fetch("key")
+        work = table()._jobs_to_do(restrict) - table() - reserved
         if len(work) == 0:
             continue
 
         no_work = False
         cluster_mgr.scale_or_adapt()
 
+        needs_gpu = table.heading.table_status.get("comment") == "gpu"
         if kind == "local" and needs_gpu:
             logger.info("Running with gpu in single-threaded mode")
             import dask
