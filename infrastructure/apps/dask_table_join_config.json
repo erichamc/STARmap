@@ -80,7 +80,7 @@
         },
         {
             "table": "Analyze",
-            "kind": "cpu-21",
+            "kind": "cpu-45",
             "algo": null,
             "max_calls": 1
         },
