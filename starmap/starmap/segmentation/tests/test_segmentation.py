@@ -8,7 +8,7 @@ from dask.array.utils import assert_eq
 
 from starmap import segmentation
 
-UPDATE_TESTDATA = False
+UPDATE_TESTDATA = True
 
 
 @pytest.mark.gpu
@@ -83,7 +83,7 @@ def test_segment_bug():
 
     image = da.zeros(shape, dtype=np.uint16, chunks=chunks)
     actual = segmentation.segment_nucleus(
-        image, "cyto", diameter=(3, 5, 5), fast_mode=True
+        image, "cyto", diameter=(1, 5, 5), fast_mode=True
     )
     assert actual.shape == shape
     with dask.config.set(scheduler="synchronous"):

@@ -20,6 +20,7 @@ def segment_cell(
     diameter,
     sigma=None,
     fast_mode=False,
+    use_anisotropy=False,
 ):
     """Use cellpose to segment cells in 2-channel fluorescence data.
 
@@ -35,7 +36,8 @@ def segment_cell(
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
-
+    use_anisotropy : bool
+        If true, use anisotropy parameter of cellpose
 
     Returns
     -------
@@ -44,7 +46,7 @@ def segment_cell(
     """
     data = da.stack([cell, nucleus], axis=-1)
     data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
-    return segment(data, [1, 2], "cyto", diameter, sigma, fast_mode)
+    return segment(data, [1, 2], "cyto", diameter, sigma, fast_mode, use_anisotropy)
 
 
 def segment_nucleus(
@@ -53,6 +55,7 @@ def segment_nucleus(
     diameter,
     sigma=None,
     fast_mode=False,
+    use_anisotropy=False,
 ):
     """Use cellpose to segment nucleus in single-channel fluorescence data.
 
@@ -68,6 +71,8 @@ def segment_nucleus(
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
+    use_anisotropy : bool
+        If true, use anisotropy parameter of cellpose
 
     Returns
     -------
@@ -75,7 +80,7 @@ def segment_nucleus(
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     data = da.stack([nucleus], axis=-1)
-    return segment(data, [0, 0], model_type, diameter, sigma, fast_mode)
+    return segment(data, [0, 0], model_type, diameter, sigma, fast_mode, use_anisotropy)
 
 
 def segment(
@@ -85,6 +90,7 @@ def segment(
     diameter,
     sigma=None,
     fast_mode=False,
+    use_anisotropy=False,
 ):
     """Use cellpose to segment nuclei in fluorescence data.
 
@@ -102,7 +108,8 @@ def segment(
         Optional smoothing filter applied prior to segmentation.
     fast_mode : bool
         In fast mode, network averaging, tiling, and augmentation are turned off.
-
+    use_anisotropy : bool
+        If true, use anisotropy parameter of cellpose
 
     Returns:
         segments : array of int32 with same shape as input
@@ -110,15 +117,20 @@ def segment(
     """
     assert data.ndim == 4
     assert data.shape[3] in {1, 2}
+    assert diameter[1] == diameter[2], diameter
+
+    diameter_yx = diameter[1]
+    anisotropy = diameter[1] / diameter[0] if use_anisotropy else None
 
     data = da.asarray(data)
 
-    depth = np.array(diameter)
+    depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
         depth += sigma
-    depth = tuple(depth)
 
-    depth_full = tuple(depth) + (0,)  # No chunking in channel direction
+    depth = tuple(np.ceil(depth).astype(np.int64))
+
+    depth_full = depth + (0,)  # No chunking in channel direction
     drop_axis = 3
 
     boundary = "reflect"
@@ -128,9 +140,6 @@ def segment(
     chunks = tuple(
         tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth)
     )
-
-    # TODO: Handle anistropy, instead of passing single number as diamter
-    diameter_cellpose = diameter[1]
 
     segments = da.map_overlap(
         segment_chunk,
@@ -143,7 +152,8 @@ def segment(
         dtype=np.uint32,
         channels=channels,
         model_type=model_type,
-        diameter=diameter_cellpose,
+        diameter_yx=diameter_yx,
+        anisotropy=anisotropy,
         sigma=sigma,
         fast_mode=fast_mode,
         orig_depth=depth,
@@ -161,7 +171,8 @@ def segment_chunk(
     chunk,
     channels,
     model_type,
-    diameter,
+    diameter_yx,
+    anisotropy,
     sigma,
     fast_mode,
     orig_depth,
@@ -202,8 +213,9 @@ def segment_chunk(
         channels=channels,
         z_axis=0,
         channel_axis=3,
-        diameter=diameter,
+        diameter=diameter_yx,
         do_3D=True,
+        anisotropy=anisotropy,
         net_avg=not fast_mode,
         augment=not fast_mode,
         tile=not fast_mode,

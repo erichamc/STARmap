@@ -1494,6 +1494,7 @@ def get_schema_and_models(db_name=None):
             diameter_um: float
             filter_sigma_nm = NULL : int
             fast_mode = 0 : tinyint
+            use_anisotropy = 0 : tinyint
             """
 
         @schema
@@ -1535,6 +1536,7 @@ def get_schema_and_models(db_name=None):
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
+                use_anisotropy = params["use_anisotropy"]
 
                 res_query = Pipeline.PreprocessRound & key & round_base
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
@@ -1558,6 +1560,7 @@ def get_schema_and_models(db_name=None):
                     diameter_px,
                     filter_sigma_px,
                     fast_mode,
+                    use_anisotropy,
                 )
 
                 path = self.proc_path("nucleus_segment_path", key)
@@ -1609,6 +1612,7 @@ def get_schema_and_models(db_name=None):
             diameter_um: float
             filter_sigma_nm = NULL : int
             fast_mode = 0 : tinyint
+            use_anisotropy = 0 : tinyint
             """
 
         @schema
@@ -1660,6 +1664,7 @@ def get_schema_and_models(db_name=None):
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
+                use_anisotropy = params["use_anisotropy"]
 
                 channel_query = Pipeline.Acquisition.AcquisitionChannel & key
 
@@ -1693,6 +1698,7 @@ def get_schema_and_models(db_name=None):
                     diameter_px,
                     filter_sigma_px,
                     fast_mode,
+                    use_anisotropy,
                 )
 
                 path = self.proc_path("cell_segment_path", key)
