@@ -229,12 +229,12 @@ resource "kubernetes_deployment" "igneous" {
 
           resources {
             limits = {
-              cpu    = "15500m"
-              memory = "100G"
+              cpu    = "7.3"
+              memory = "45G"
             }
             requests = {
-              cpu    = "15500m"
-              memory = "100G"
+              cpu    = "7.3"
+              memory = "45G"
             }
           }
 

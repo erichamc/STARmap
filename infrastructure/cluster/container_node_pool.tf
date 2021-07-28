@@ -34,7 +34,7 @@ locals {
     "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : true },
     "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : true },
     "worker16-gpu" : { "machine_type" : "n1-highmem-16", "gpu" : true },
-    "igneous" : { "machine_type" : "n1-highmem-16", "gpu" : false },
+    "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : false },
     "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : true, "disk_size_gb" : "5000" },
   }
 }
