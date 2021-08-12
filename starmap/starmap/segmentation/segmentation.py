@@ -1,17 +1,19 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
+import functools
 import logging
+import operator
 
+import dask
 import dask.array as da
 import numpy as np
 
-from starmap import random_utils
-from starmap.segmentation.segmentation_utils import (
-    label_offset,
-    merge_segments,
-    remove_oob,
-)
+from starmap.segmentation import segmentation_utils
 
 logger = logging.getLogger(__name__)
+
+
+class SegmentationError(Exception):
+    """Error in image segmentation."""
 
 
 def segment_cell(
@@ -21,6 +23,8 @@ def segment_cell(
     sigma=None,
     fast_mode=False,
     use_anisotropy=False,
+    iou_depth=2,
+    iou_threshold=0.7,
 ):
     """Use cellpose to segment cells in 2-channel fluorescence data.
 
@@ -38,6 +42,13 @@ def segment_cell(
         In fast mode, network averaging, tiling, and augmentation are turned off.
     use_anisotropy : bool
         If true, use anisotropy parameter of cellpose
+    iou_depth: dask depth parameter
+        Number of pixels of overlap to use in intersection-over-union calculation when
+        linking segments across neighboring dask chunks.
+    iou_threshold: float
+        Minimum intersection-over-union in neighboring dask chunks to be considered
+        the same segment.  The region for calculating IOU is given by the iou_depth
+        parameter.
 
     Returns
     -------
@@ -45,8 +56,17 @@ def segment_cell(
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     data = da.stack([cell, nucleus], axis=-1)
-    data = data.rechunk({-1: -1})  # cell/nucleus data is stacked together
-    return segment(data, [1, 2], "cyto", diameter, sigma, fast_mode, use_anisotropy)
+    return segment(
+        data,
+        [1, 2],
+        "cyto",
+        diameter,
+        sigma,
+        fast_mode,
+        use_anisotropy,
+        iou_depth,
+        iou_threshold,
+    )
 
 
 def segment_nucleus(
@@ -56,6 +76,8 @@ def segment_nucleus(
     sigma=None,
     fast_mode=False,
     use_anisotropy=False,
+    iou_depth=2,
+    iou_threshold=0.7,
 ):
     """Use cellpose to segment nucleus in single-channel fluorescence data.
 
@@ -73,6 +95,13 @@ def segment_nucleus(
         In fast mode, network averaging, tiling, and augmentation are turned off.
     use_anisotropy : bool
         If true, use anisotropy parameter of cellpose
+    iou_depth: dask depth parameter
+        Number of pixels of overlap to use in intersection-over-union calculation when
+        linking segments across neighboring dask chunks.
+    iou_threshold: float
+        Minimum intersection-over-union in neighboring dask chunks to be considered
+        the same segment.  The region for calculating IOU is given by the iou_depth
+        parameter.
 
     Returns
     -------
@@ -80,24 +109,36 @@ def segment_nucleus(
         Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
     data = da.stack([nucleus], axis=-1)
-    return segment(data, [0, 0], model_type, diameter, sigma, fast_mode, use_anisotropy)
+    return segment(
+        data,
+        [0, 0],
+        model_type,
+        diameter,
+        sigma,
+        fast_mode,
+        use_anisotropy,
+        iou_depth,
+        iou_threshold,
+    )
 
 
 def segment(
-    data,
+    image,
     channels,
     model_type,
     diameter,
     sigma=None,
     fast_mode=False,
     use_anisotropy=False,
+    iou_depth=2,
+    iou_threshold=0.7,
 ):
     """Use cellpose to segment nuclei in fluorescence data.
 
     Parameters
     ----------
-    data : array of shape (z, y, x, channel)
-        Image used for detection of maxima and running watershed
+    image : array of shape (z, y, x, channel)
+        Image used for detection of objects
     channels : array of int with size 2
         See cellpose
     model_type : str
@@ -110,19 +151,27 @@ def segment(
         In fast mode, network averaging, tiling, and augmentation are turned off.
     use_anisotropy : bool
         If true, use anisotropy parameter of cellpose
+    iou_depth: dask depth parameter
+        Number of pixels of overlap to use in intersection-over-union calculation when
+        linking segments across neighboring dask chunks.
+    iou_threshold: float
+        Minimum intersection-over-union in neighboring dask chunks to be considered
+        the same segment.  The region for calculating IOU is given by the iou_depth
+        parameter.
 
     Returns:
         segments : array of int32 with same shape as input
             Each segmented cell is assigned a number and all its pixels contain that value (0 is background)
     """
-    assert data.ndim == 4
-    assert data.shape[3] in {1, 2}
+    assert image.ndim == 4, image.ndim
+    assert image.shape[-1] in {1, 2}, image.shape
     assert diameter[1] == diameter[2], diameter
 
     diameter_yx = diameter[1]
-    anisotropy = diameter[1] / diameter[0] if use_anisotropy else None
+    anisotropy = diameter[0] / diameter[1] if use_anisotropy else None
 
-    data = da.asarray(data)
+    image = da.asarray(image)
+    image = image.rechunk({-1: -1})  # color channel is chunked together
 
     depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
@@ -130,41 +179,81 @@ def segment(
 
     depth = tuple(np.ceil(depth).astype(np.int64))
 
-    depth_full = depth + (0,)  # No chunking in channel direction
-    drop_axis = 3
-
     boundary = "reflect"
 
-    # The `segment_chunk` function does not automatically trim the chunks, which is what trim=False now expects,
-    # so chunks parameter is used to inform `map_overlap` to expect chunks larger by 2*depth.
-    chunks = tuple(
-        tuple(c + 2 * ddim for c in cdim) for cdim, ddim in zip(data.chunks, depth)
+    # No chunking in channel direction
+    image = da.overlap.overlap(image, depth + (0,), boundary)
+
+    block_iter = zip(
+        np.ndindex(*image.numblocks),
+        map(
+            functools.partial(operator.getitem, image),
+            da.core.slices_from_chunks(image.chunks),
+        ),
     )
 
-    segments = da.map_overlap(
-        segment_chunk,
-        data,
-        depth=depth_full,
-        boundary=boundary,
-        trim=False,
-        chunks=chunks,
-        drop_axis=drop_axis,
-        dtype=np.uint32,
-        channels=channels,
-        model_type=model_type,
-        diameter_yx=diameter_yx,
-        anisotropy=anisotropy,
-        sigma=sigma,
-        fast_mode=fast_mode,
-        orig_depth=depth,
-    )
-    depth_intermediate_trim = tuple(d // 2 for d in depth)
-    depth_final_trim = tuple(d - d // 2 for d in depth)
+    labeled_blocks = np.empty(image.numblocks[:-1], dtype=object)
+    total = None
+    for index, input_block in block_iter:
+        # Note that the chunks returned by segment_chunk have an extra border of 1
+        # pixel in each dimension (on the high end) used for linking them together.
+        labeled_block, n = dask.delayed(segment_chunk, nout=2)(
+            input_block,
+            channels,
+            model_type,
+            diameter_yx,
+            anisotropy,
+            sigma,
+            fast_mode,
+            index,
+        )
 
-    segments = da.overlap.trim_overlap(
-        segments, depth_intermediate_trim, boundary=boundary
-    )
-    return merge_segments(segments, depth_final_trim, boundary=boundary)
+        shape = input_block.shape[:-1]
+        labeled_block = da.from_delayed(labeled_block, shape=shape, dtype=np.uint32)
+
+        n = dask.delayed(np.uint32)(n)
+        n = da.from_delayed(n, shape=(), dtype=np.uint32)
+
+        total = n if total is None else total + n
+
+        block_label_offset = da.where(labeled_block > 0, total, np.uint32(0))
+        labeled_block += block_label_offset
+
+        labeled_blocks[index[:-1]] = labeled_block
+        total += n
+
+    # Put all the blocks together
+    block_labeled = da.block(labeled_blocks.tolist())
+
+    depth = da.overlap.coerce_depth(len(depth), depth)
+
+    if np.prod(block_labeled.numblocks) > 1:
+        iou_depth = da.overlap.coerce_depth(len(depth), iou_depth)
+
+        if any(iou_depth[ax] > depth[ax] for ax in depth.keys()):
+            raise SegmentationError("iou_depth (%s) > depth (%s)" % (iou_depth, depth))
+
+        trim_depth = {k: depth[k] - iou_depth[k] for k in depth.keys()}
+        block_labeled = da.overlap.trim_internal(
+            block_labeled, trim_depth, boundary=boundary
+        )
+        block_labeled = segmentation_utils.link_labels(
+            block_labeled,
+            total,
+            iou_depth,
+            iou_threshold=iou_threshold,
+        )
+
+        block_labeled = da.overlap.trim_internal(
+            block_labeled, iou_depth, boundary=boundary
+        )
+
+    else:
+        block_labeled = da.overlap.trim_internal(
+            block_labeled, depth, boundary=boundary
+        )
+
+    return block_labeled
 
 
 def segment_chunk(
@@ -175,15 +264,13 @@ def segment_chunk(
     anisotropy,
     sigma,
     fast_mode,
-    orig_depth,
-    block_info=None,
+    index,
 ):
-    """Perform segmentation on an individual chunk.  See `segmentation_cellpose` above."""
-    logger.info("Segmenting chunk")
-    # Until templates are allowed in map_blocks, use this hack.
-    if sum(chunk.shape) == 0:
-        return np.zeros(chunk.shape, dtype=np.uint32)
+    """Perform segmentation on an individual chunk.
 
+    Note that the depth is mostly trimmed off (except for 1 pixel) within this function,
+    rather than left to the client.  This helps keep the client's dask task graph smaller.
+    """
     if sigma is not None:
         import cupy as cp
         from cupyx.scipy import ndimage
@@ -193,14 +280,13 @@ def segment_chunk(
         # quite inefficient (accessing every-other element of array)
         chunk_cp = cp.asarray(chunk)
         chunk_cp[..., 0] = ndimage.gaussian_filter(chunk_cp[..., 0], sigma=sigma)
-        if chunk_cp.shape[3] > 1:
+        if chunk_cp.shape[-1] > 1:
             chunk_cp[..., 1] = ndimage.gaussian_filter(chunk_cp[..., 1], sigma=sigma)
         chunk = cp.asnumpy(chunk_cp)
 
-    # Cellpose seems to have some randomness, which is made deterministic by using the block_info
-    # has a hash to generated a numpy seed.
-    seed = random_utils.info2seed(block_info, "segmentation-numpy")
-    np.random.seed(seed)
+    # Cellpose seems to have some randomness, which is made deterministic by using the block
+    # details as a random seed.
+    np.random.seed(index)
 
     from cellpose import models
 
@@ -220,25 +306,6 @@ def segment_chunk(
         augment=not fast_mode,
         tile=not fast_mode,
     )
-
-    logger.info("Updating bits")
-    # Some bits are reserved for identifying which chunk the segmentation was done in.
-    segments_max = segments.max()
-    shift, offset = label_offset(block_info)
-    allowed_segments = (1 << (31 - shift)) - 1
-    if segments_max >= allowed_segments:
-        raise ValueError(
-            "Too many features in chunk; found %s, allowed %d"
-            % (segments_max, allowed_segments)
-        )
-
-    segments = segments.astype(np.uint32)
-
-    logger.info("Removing oob")
-
-    remove_oob(segments, orig_depth)  # Modifies in-place
-    segments <<= shift
-    segments[segments > 0] += offset
-
     logger.info("Done segmenting chunk")
-    return segments
+
+    return segments.astype(np.uint32), segments.max()

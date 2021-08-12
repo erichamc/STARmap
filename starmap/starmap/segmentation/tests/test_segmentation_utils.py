@@ -3,99 +3,164 @@ import dask.array as da
 import numpy as np
 import pytest
 
+from dask.array.utils import assert_eq
+
 from starmap.segmentation import segmentation_utils
 
 
 @pytest.mark.smoke
-def test_remove_oob():
-    """Verify objects near borders are removed, but not in center region."""
-    data = np.zeros((5, 5), dtype=np.int64)
-    data[2, 2] = 1
-    data[4, 4] = 2
-    data[0:2, 0:2] = 3
-
-    segmentation_utils.remove_oob(data, depth=2)
-
-    expected = np.zeros((5, 5), dtype=np.int64)
-    expected[2, 2] = 1
-
-    np.testing.assert_array_equal(data, expected)
+@pytest.mark.parametrize(
+    "data,expected",
+    [
+        ([0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]),
+        ([0, 1, 1, 2, 2, 0], [0, 1, 1, 1, 1, 0]),
+        (
+            [
+                [0, 1, 1, 2, 2, 0],
+                [0, 1, 1, 2, 2, 0],
+            ],
+            [
+                [0, 1, 1, 1, 1, 0],
+                [0, 1, 1, 1, 1, 0],
+            ],
+        ),
+        (
+            [
+                [0, 1, 1, 2, 2, 0],
+                [0, 3, 3, 4, 4, 0],
+            ],
+            [
+                [0, 1, 1, 1, 1, 0],
+                [0, 2, 2, 2, 2, 0],
+            ],
+        ),
+        (
+            [
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 2, 0],
+                [0, 2, 0],
+                [0, 0, 0],
+            ],
+            [
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 1, 0],
+                [0, 0, 0],
+            ],
+        ),
+        (
+            [
+                [0, 1, 1, 2, 2, 0],
+                [0, 3, 3, 4, 4, 0],
+                [0, 3, 3, 4, 4, 0],
+                [0, 5, 5, 6, 6, 0],
+                [0, 5, 5, 6, 6, 0],
+                [0, 7, 7, 8, 8, 0],
+            ],
+            [
+                [0, 1, 1, 1, 1, 0],
+                [0, 2, 2, 2, 2, 0],
+                [0, 2, 2, 2, 2, 0],
+                [0, 2, 2, 2, 2, 0],
+                [0, 2, 2, 2, 2, 0],
+                [0, 3, 3, 3, 3, 0],
+            ],
+        ),
+        (
+            [
+                [1, 2, 3, 7, 8, 9],
+                [4, 5, 5, 10, 10, 11],
+                [6, 5, 5, 10, 10, 12],
+                [13, 14, 14, 19, 19, 20],
+                [15, 14, 14, 19, 19, 21],
+                [16, 17, 18, 22, 23, 24],
+            ],
+            [
+                [1, 2, 3, 2, 3, 7],
+                [4, 5, 5, 5, 5, 8],
+                [6, 5, 5, 5, 5, 9],
+                [4, 5, 5, 5, 5, 8],
+                [6, 5, 5, 5, 5, 9],
+                [10, 11, 12, 11, 12, 13],
+            ],
+        ),
+    ],
+)
+def test_link_labels(data, expected):
+    data = np.array(data, dtype=np.uint32)
+    nlabels = np.max(data)
+    data = da.asarray(data, chunks=3)
+    result = segmentation_utils.link_labels(data, nlabels, depth=1)
+    assert_eq(result, expected)
 
 
 @pytest.mark.smoke
-def test_merge_segments():
-    # Original image would have 2 chunks of size 4x4.  This data is the result of adding
-    # a boundary of size depth around each each.
-    depth = 2
-    data = np.array(
-        [
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            [0, 0, 0, 0, 1, 0, 0, 0],
-            # Segment found in overlap regions of 2 neighboring chunks
-            [0, 0, 0, 0, 2, 0, 0, 0],
-            [0, 0, 0, 0, 2, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-        ]
-    )
-    data = da.from_array(data, chunks=8)
+def test_link_labels_complex_case():
+    """Case with asymmetric depth.
 
-    # The "1" segment is transferred to the bottom chunk, and then everything is trimmed to
-    # original size.
-    expected = np.array(
-        [
-            [0, 0, 0, 0],
-            [0, 0, 1, 0],
-            [0, 0, 1, 0],
-            [0, 0, 1, 0],
-            [0, 0, 1, 0],
-            [0, 0, 1, 0],
-            [0, 0, 0, 0],
-            [0, 0, 0, 0],
-        ]
-    )
+    Core is 4x6:
+    111110
+    111110
+    111022
+    011033
+    """
+    data = [
+        [0, 0, 0, 1, 1, 0, 0, 3, 3, 0, 0, 0, 0, 0],
+        [0, 0, 1, 1, 1, 1, 1, 3, 3, 3, 3, 0, 0, 0],
+        [0, 0, 1, 1, 1, 1, 1, 3, 3, 3, 3, 0, 0, 0],
+        [0, 0, 1, 1, 1, 0, 2, 3, 3, 0, 4, 4, 4, 4],
+        [0, 0, 5, 5, 5, 5, 5, 9, 9, 9, 9, 0, 0, 11],
+        [0, 0, 5, 5, 5, 0, 6, 9, 9, 0, 10, 10, 11, 11],
+        [0, 0, 0, 5, 5, 0, 7, 9, 9, 0, 11, 11, 11, 11],
+        [0, 0, 0, 8, 8, 0, 7, 12, 12, 0, 11, 13, 13, 14],
+    ]
+    data = np.array(data, dtype=np.uint32)
+    data = da.asarray(data, chunks=(4, 7))
 
-    actual = segmentation_utils.merge_segments(data, depth=depth, boundary="reflect")
-    np.testing.assert_equal(actual, expected)
+    expected = [
+        [0, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 0, 0, 0],
+        [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
+        [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0],
+        [0, 0, 1, 1, 1, 0, 2, 1, 1, 0, 2, 2, 2, 2],
+        [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 3],
+        [0, 0, 1, 1, 1, 0, 2, 1, 1, 0, 2, 2, 3, 3],
+        [0, 0, 0, 1, 1, 0, 3, 1, 1, 0, 3, 3, 3, 3],
+        [0, 0, 0, 4, 4, 0, 3, 4, 4, 0, 3, 5, 5, 6],
+    ]
+    result = segmentation_utils.link_labels(data, np.max(data), depth=(1, 2))
+    assert_eq(result, expected)
 
 
 @pytest.mark.smoke
-def test_merge_segments_across_corners():
-    # Original image would have 4 chunks of size 2x2.  This data is the result of adding
-    # a boundary of size depth around each each.
-    depth = 1
-    data = np.array(
-        [
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 0, 0, 0, 0],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-            [0, 0, 0, 0, 1, 1, 1, 1],
-        ]
-    )
-    data = da.from_array(data, chunks=4)
+def test_link_labels_threshold():
+    data = [
+        [0, 1, 1, 2, 2, 0],
+        [0, 1, 1, 2, 2, 0],
+        [0, 1, 1, 3, 3, 0],
+    ]
+    data = np.array(data, dtype=np.uint32)
+    data = da.asarray(data, chunks=3)
 
-    expected = np.array(
-        [
-            [0, 0, 0, 0],
-            [0, 1, 1, 1],
-            [0, 1, 1, 1],
-            [0, 1, 1, 1],
-        ]
+    expected = [
+        [0, 1, 1, 2, 2, 0],
+        [0, 1, 1, 2, 2, 0],
+        [0, 1, 1, 3, 3, 0],
+    ]
+    result = segmentation_utils.link_labels(
+        data, np.max(data), depth=1, iou_threshold=0.8
     )
+    assert_eq(result, expected)
 
-    actual = segmentation_utils.merge_segments(data, depth=depth, boundary="reflect")
-    np.testing.assert_equal(actual, expected)
+    expected = [
+        [0, 1, 1, 1, 1, 0],
+        [0, 1, 1, 1, 1, 0],
+        [0, 1, 1, 2, 2, 0],
+    ]
+    result = segmentation_utils.link_labels(
+        data, np.max(data), depth=1, iou_threshold=0.5
+    )
+    assert_eq(result, expected)
