@@ -23,7 +23,7 @@ def link_labels(block_labeled, total, depth, iou_threshold=1):
 
 
 def label_adjacency_graph(labels, nlabels, depth, iou_threshold):
-    all_mappings = [da.empty((2, 0), dtype=np.uint32, chunks=1)]
+    all_mappings = [da.empty((2, 0), dtype=np.int32, chunks=1)]
 
     slices_and_axes = get_slices_and_axes(labels.chunks, labels.shape, depth)
     for face_slice, axis in slices_and_axes:
@@ -40,7 +40,7 @@ def _across_block_iou_delayed(face, axis, iou_threshold):
     """Delayed version of :func:`_across_block_label_grouping`."""
     _across_block_label_grouping_ = dask.delayed(_across_block_label_iou)
     grouped = _across_block_label_grouping_(face, axis, iou_threshold)
-    return da.from_delayed(grouped, shape=(2, np.nan), dtype=np.uint32)
+    return da.from_delayed(grouped, shape=(2, np.nan), dtype=np.int32)
 
 
 def _across_block_label_iou(face, axis, iou_threshold):

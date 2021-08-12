@@ -91,11 +91,11 @@ from starmap.segmentation import segmentation_utils
     ],
 )
 def test_link_labels(data, expected):
-    data = np.array(data, dtype=np.uint32)
+    data = np.array(data, dtype=np.int32)
     nlabels = np.max(data)
     data = da.asarray(data, chunks=3)
     result = segmentation_utils.link_labels(data, nlabels, depth=1)
-    assert_eq(result, expected)
+    assert_eq(result, np.array(expected, dtype=np.int32))
 
 
 @pytest.mark.smoke
@@ -118,7 +118,7 @@ def test_link_labels_complex_case():
         [0, 0, 0, 5, 5, 0, 7, 9, 9, 0, 11, 11, 11, 11],
         [0, 0, 0, 8, 8, 0, 7, 12, 12, 0, 11, 13, 13, 14],
     ]
-    data = np.array(data, dtype=np.uint32)
+    data = np.array(data, dtype=np.int32)
     data = da.asarray(data, chunks=(4, 7))
 
     expected = [
@@ -132,7 +132,7 @@ def test_link_labels_complex_case():
         [0, 0, 0, 4, 4, 0, 3, 4, 4, 0, 3, 5, 5, 6],
     ]
     result = segmentation_utils.link_labels(data, np.max(data), depth=(1, 2))
-    assert_eq(result, expected)
+    assert_eq(result, np.array(expected, dtype=np.int32))
 
 
 @pytest.mark.smoke
@@ -142,7 +142,7 @@ def test_link_labels_threshold():
         [0, 1, 1, 2, 2, 0],
         [0, 1, 1, 3, 3, 0],
     ]
-    data = np.array(data, dtype=np.uint32)
+    data = np.array(data, dtype=np.int32)
     data = da.asarray(data, chunks=3)
 
     expected = [
@@ -153,7 +153,7 @@ def test_link_labels_threshold():
     result = segmentation_utils.link_labels(
         data, np.max(data), depth=1, iou_threshold=0.8
     )
-    assert_eq(result, expected)
+    assert_eq(result, np.array(expected, dtype=np.int32))
 
     expected = [
         [0, 1, 1, 1, 1, 0],
@@ -163,4 +163,4 @@ def test_link_labels_threshold():
     result = segmentation_utils.link_labels(
         data, np.max(data), depth=1, iou_threshold=0.5
     )
-    assert_eq(result, expected)
+    assert_eq(result, np.array(expected, dtype=np.int32))

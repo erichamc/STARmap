@@ -33,8 +33,9 @@ setuptools.setup(
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@852ec1e90e3c4c810d9a3adfe7fecbd4ecec7cd2",
         "cupy-cuda102>=9.1",
         "cucim>=21.06.0",
-        "dask[complete]==2021.7.0",
+        "dask[complete]==2021.7.2",
         "dask_gateway==0.9.0",
+        "dask_image>=0.6",
         "datajoint>=0.12",
         "gcsfs>=0.8",
         "h5py>=2.10",
@@ -46,6 +47,7 @@ setuptools.setup(
         "pyarrow>=0.16",
         "prometheus_client>=0.11",
         "scikit-image>=0.17",
+        "scikit-learn>=0.24",
         "scipy>=1.4",
         "stringcase",
         "tenacity>=7",
@@ -60,7 +62,5 @@ setuptools.setup(
         "fsspec>=2021.4.0",
         "numba>=0.48",
         "tables>=3.6",
-        # The igneous-pipeline optional install requires an older version of psutil:
-        "psutil==5.4.3",
     ],
 )

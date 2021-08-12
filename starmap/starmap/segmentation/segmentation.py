@@ -209,14 +209,14 @@ def segment(
         )
 
         shape = input_block.shape[:-1]
-        labeled_block = da.from_delayed(labeled_block, shape=shape, dtype=np.uint32)
+        labeled_block = da.from_delayed(labeled_block, shape=shape, dtype=np.int32)
 
-        n = dask.delayed(np.uint32)(n)
-        n = da.from_delayed(n, shape=(), dtype=np.uint32)
+        n = dask.delayed(np.int32)(n)
+        n = da.from_delayed(n, shape=(), dtype=np.int32)
 
         total = n if total is None else total + n
 
-        block_label_offset = da.where(labeled_block > 0, total, np.uint32(0))
+        block_label_offset = da.where(labeled_block > 0, total, np.int32(0))
         labeled_block += block_label_offset
 
         labeled_blocks[index[:-1]] = labeled_block
@@ -308,4 +308,4 @@ def segment_chunk(
     )
     logger.info("Done segmenting chunk")
 
-    return segments.astype(np.uint32), segments.max()
+    return segments.astype(np.int32), segments.max()

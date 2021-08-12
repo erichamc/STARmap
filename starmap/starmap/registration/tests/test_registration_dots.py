@@ -49,7 +49,8 @@ def test_calculate_shifts(vol):
         [
             [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: channel 0
             [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]],  # base: channel 1
-        ]
+        ],
+        dtype=np.float64,
     )
 
     for chn_idx in range(vol.shape[1]):
@@ -66,10 +67,13 @@ def test_calculate_shifts(vol):
 @pytest.mark.smoke
 def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
-    expected = [
-        [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: channel 0
-        [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]],  # base: channel 1
-    ]
+    expected = np.array(
+        [
+            [[[0, 0, 0], [-2, -1, 1]], [[-1, 0, -1], [0, 1, -1]]],  # base: channel 0
+            [[[2, 1, -1], [0, 0, 0]], [[1, 1, -2], [2, 2, -2]]],  # base: channel 1
+        ],
+        dtype=np.float64,
+    )
 
     for chn_idx in range(vol.shape[1]):
         shifts = registration_dots.calculate_dot_shifts_chunk(vol, chn_idx)
