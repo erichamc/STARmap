@@ -67,12 +67,6 @@ class RegisterStainForm(FlaskForm):
     register_stain_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
     )
-    register_stain_round_base = IntegerField(
-        "Base round for registration", validators=[NumberRange(0)]
-    )
-    register_stain_base = StringField(
-        "Stain to use for registration", validators=[DataRequired()]
-    )
     register_stain_upsample_factor = IntegerField(
         "Factor to upsample",
         description="Images will be registered to 1/N pixels",
@@ -181,13 +175,6 @@ class NucleusSegmentForm(FlaskForm):
     nucleus_segment_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
     )
-    nucleus_round_base = IntegerField(
-        "Round to use for nucleus detection", validators=[NumberRange(0)]
-    )
-    nucleus_stain_base = StringField(
-        "Stain to use for nucleus detection",
-        validators=[DataRequired(), Length(max=STRING_MAX_LEN)],
-    )
     model_type = SelectField(
         "Cellpose model type",
         choices=[("cyto", "Cytoplasm"), ("nuclei", "Nuclear")],
@@ -218,20 +205,6 @@ class CellSegmentForm(FlaskForm):
 
     cell_segment_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
-    )
-    cell_round_base = IntegerField(
-        "Round to use for cell detection", validators=[NumberRange(0)]
-    )
-    cell_stain_base = StringField(
-        "Stain to use for cell detection",
-        validators=[DataRequired(), Length(max=STRING_MAX_LEN)],
-    )
-    nucleus_round_base = IntegerField(
-        "Round to use for nucleus stain", validators=[NumberRange(0)]
-    )
-    nucleus_stain_base = StringField(
-        "Stain to use for nucleus stain",
-        validators=[DataRequired(), Length(max=STRING_MAX_LEN)],
     )
     diameter_um = FloatField(
         "Approximate diameter of nuclei (microns)",

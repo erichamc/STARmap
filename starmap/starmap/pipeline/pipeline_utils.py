@@ -111,25 +111,24 @@ def segment_viz_paths(models, key, z_max=False):
         as_dict=True, order_by="acquisition_round"
     )
 
+    acq_key = {"acquisition_name": key["acquisition_name"]}
+    enc_query = models.Acquisition.AcquisitionChannel & acq_key
+    cell_rnd, _ = enc_query.encoding_first_appearance("RNA")
+    nuc_rnd, _ = enc_query.encoding_first_appearance("DAPI")
+
     chn_query = models.Acquisition.AcquisitionChannel & key
 
     # Nucleus stain and segment
-    nucleus_rnd, nucleus_stain = (models.NucleusSegmentParams & key).fetch1(
-        "nucleus_round_base", "nucleus_stain_base"
-    )
-    nucleus_reg_path = reg_rnds[nucleus_rnd]["register_convert_round_viz_" + suffix]
-    nucleus_reg_text = text + f"-R{nucleus_rnd}"
+    nucleus_reg_path = reg_rnds[nuc_rnd]["register_convert_round_viz_" + suffix]
+    nucleus_reg_text = text + f"-R{nuc_rnd}"
 
     nucleus_seg_path = (models.NucleusSegmentConvert & key).fetch1(
         "nucleus_segment_convert_viz_" + suffix
     )
     nucleus_seg_text = text + "-nuc-seg"
-    nucleus_channels = (chn_query & {"acquisition_round": nucleus_rnd}).channel_names()
+    nucleus_channels = (chn_query & {"acquisition_round": nuc_rnd}).channel_names()
 
     # Cell stain and segment
-    cell_rnd, cell_stain = (models.CellSegmentParams & key).fetch1(
-        "cell_round_base", "cell_stain_base"
-    )
     cell_reg_path = reg_rnds[cell_rnd]["register_convert_round_viz_" + suffix]
     cell_reg_text = text + f"-R{cell_rnd}"
 

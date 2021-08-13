@@ -264,9 +264,18 @@ def get_schema_and_models(db_name=None):
                 acquisition_channel_encoding = NULL: varchar(200)
                 """
 
-                def encoding_channel(self, encoding):
+                def encoding_first_appearance(self, encoding):
                     query = self & {"acquisition_channel_encoding": encoding}
-                    return query.fetch1("acquisition_channel")
+                    rnds, chns = query.fetch(
+                        "acquisition_round",
+                        "acquisition_channel",
+                        order_by="acquisition_round",
+                    )
+                    if not len(rnds):
+                        raise PipelineError(
+                            "Could not find %s in table:\n%s" % (encoding, self)
+                        )
+                    return rnds[0], chns[0]
 
                 def combinatorial_channels(self):
                     query = self & {"acquisition_channel_encoding": "combinatorial"}
@@ -809,8 +818,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             register_stain_params_name: varchar(30)
             ---
-            register_stain_round_base: int
-            register_stain_base: varchar(200)
             register_stain_upsample_factor: int
             """
 
@@ -840,9 +847,11 @@ def get_schema_and_models(db_name=None):
                 key["register_stain_round_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.RegisterStainParams & key).fetch1()
-                round_base = params["register_stain_round_base"]
-                stain_base = params["register_stain_base"]
                 upsample_factor = params["register_stain_upsample_factor"]
+
+                acq_key = {"acquisition_name": key["acquisition_name"]}
+                encoding_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
+                round_base, chn_base = encoding_query.encoding_first_appearance("DAPI")
 
                 rnd_base_key = {**key, "acquisition_round": round_base}
                 # TODO: Can this check be moved up into the key_source.
@@ -854,9 +863,6 @@ def get_schema_and_models(db_name=None):
                         round_base,
                     )
                     return
-
-                query = Pipeline.Acquisition.AcquisitionChannel & key
-                chn_base = query.encoding_channel(stain_base)
 
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
                 sel = (chn_base,) + tuple(slice(s) for s in shape)
@@ -1024,15 +1030,15 @@ def get_schema_and_models(db_name=None):
                     shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
                     if shifts_comb is not None:
                         # Combinatorial data is relative to first combinatorial round.
-                        rnds, chns = Pipeline.Acquisition().combinatorial_encodings(key)
+                        _, chns = Pipeline.Acquisition().combinatorial_encodings(key)
 
-                        curr_rnd = key["acquisition_round"]
-                        shifts_comb_rnd = shifts_comb[curr_rnd - rnds[0]]
+                        # curr_rnd = key["acquisition_round"]
+                        # shifts_comb_rnd = shifts_comb[curr_rnd - rnds[0]]
 
-                        key_base = {**key, "acquisition_round": rnds[0]}
-                        shifts_base = (Pipeline.RegisterStainRound & key_base).fetch1(
-                            "register_stain_round"
-                        )
+                        # key_base = {**key, "acquisition_round": rnds[0]}
+                        # shifts_base = (Pipeline.RegisterStainRound & key_base).fetch1(
+                        #    "register_stain_round"
+                        # )
 
                         # The combinatorial channels have a per-channel shift applied on
                         # top of their base round stain shift.  The original stain shifts is
@@ -1498,8 +1504,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             nucleus_segment_params_name: varchar(30)
             ---
-            nucleus_round_base: int
-            nucleus_stain_base: varchar(200)
             model_type = 'cyto' : enum("cyto", "nuclei")
             diameter_um: float
             filter_sigma_nm = NULL : int
@@ -1526,7 +1530,7 @@ def get_schema_and_models(db_name=None):
             class Round(dj.Part):
                 definition = """
                 -> NucleusSegment
-                -> RegisterFullRound
+                -> RegisterFullRound.proj(nucleus_round='acquisition_round')
                 """
 
             def make(self, key):
@@ -1534,29 +1538,30 @@ def get_schema_and_models(db_name=None):
                 key["nucleus_segment_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
-                round_base = {"acquisition_round": params["nucleus_round_base"]}
 
-                reg_query = Pipeline.RegisterFullRound & key & round_base
+                acq_key = {"acquisition_name": key["acquisition_name"]}
+                encoding_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
+                nuc_rnd, nuc_chn = encoding_query.encoding_first_appearance("DAPI")
+
+                rnd_key = {"acquisition_round": nuc_rnd}
+
+                reg_query = Pipeline.RegisterFullRound & key & rnd_key
                 if not len(reg_query):
-                    logging.info("Segmentation waiting for reg: %s", round_base)
+                    logging.info("Segmentation waiting for reg: %s", rnd_key)
                     return
 
-                stain_base = params["nucleus_stain_base"]
                 model_type = params["model_type"]
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
                 use_anisotropy = params["use_anisotropy"]
 
-                res_query = Pipeline.PreprocessRound & key & round_base
+                res_query = Pipeline.PreprocessRound & key & rnd_key
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
-
-                chn_query = Pipeline.Acquisition.AcquisitionChannel & key & round_base
-                chn_base = chn_query.encoding_channel(stain_base)
 
                 path_reg = reg_query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
-                data_reg = data_reg[chn_base]
+                data_reg = data_reg[nuc_chn]
 
                 from starmap import segmentation
 
@@ -1577,7 +1582,8 @@ def get_schema_and_models(db_name=None):
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
-                self.Round.insert1({**orig_key, **round_base})
+                nuc_proj_key = {"nucleus_round": nuc_rnd}
+                self.Round.insert1({**orig_key, **nuc_proj_key})
 
         @schema
         class NucleusSegmentConvert(dj.Computed, ConvertTableMixin):
@@ -1598,10 +1604,8 @@ def get_schema_and_models(db_name=None):
                 key["nucleus_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
 
-                round_base = (Pipeline.NucleusSegmentParams & key).fetch1(
-                    "nucleus_round_base"
-                )
-                res_key = {**key, "acquisition_round": round_base}
+                nuc_rnd = (Pipeline.NucleusSegment.Round & key).fetch1("nucleus_round")
+                res_key = {**key, "acquisition_round": nuc_rnd}
 
                 resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
                     "preprocess_round_resolution"
@@ -1615,10 +1619,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             cell_segment_params_name: varchar(30)
             ---
-            cell_round_base: int
-            cell_stain_base: varchar(200)
-            nucleus_round_base: int
-            nucleus_stain_base: varchar(200)
             diameter_um: float
             filter_sigma_nm = NULL : int
             fast_mode = 0 : tinyint
@@ -1652,49 +1652,41 @@ def get_schema_and_models(db_name=None):
                 orig_key = key.copy()
                 key["cell_segment_begin_ts"] = datetime.utcnow()
 
-                params = (Pipeline.CellSegmentParams & key).fetch1()
+                acq_key = {"acquisition_name": key["acquisition_name"]}
+                enc_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
+                cell_rnd, cell_chn = enc_query.encoding_first_appearance("RNA")
+                nuc_rnd, nuc_chn = enc_query.encoding_first_appearance("DAPI")
 
-                cell_round = params["cell_round_base"]
-                cell_round_key = {"acquisition_round": cell_round}
-                nuc_round = params["nucleus_round_base"]
-                nuc_round_key = {"acquisition_round": nuc_round}
+                cell_rnd_key = {"acquisition_round": cell_rnd}
+                nuc_rnd_key = {"acquisition_round": nuc_rnd}
 
-                cell_query = Pipeline.RegisterFullRound & key & cell_round_key
+                cell_query = Pipeline.RegisterFullRound & key & cell_rnd_key
                 if not len(cell_query):
-                    logging.info("Cell seg. round not registered: %s", cell_round_key)
+                    logging.info("Cell seg. round not registered: %s", cell_rnd_key)
                     return
 
-                nuc_query = Pipeline.RegisterFullRound & key & nuc_round_key
+                nuc_query = Pipeline.RegisterFullRound & key & nuc_rnd_key
                 if not len(nuc_query):
-                    logging.info("Nuc seg. round not registered: %s", nuc_round_key)
+                    logging.info("Nuc seg. round not registered: %s", nuc_rnd_key)
                     return
 
-                cell_stain = params["cell_stain_base"]
-                nuc_stain = params["nucleus_stain_base"]
+                params = (Pipeline.CellSegmentParams & key).fetch1()
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
                 use_anisotropy = params["use_anisotropy"]
 
-                channel_query = Pipeline.Acquisition.AcquisitionChannel & key
-
-                cell_channel = (channel_query & cell_round_key).encoding_channel(
-                    cell_stain
-                )
                 cell_path = cell_query.fetch1("register_full_round_path")
                 cell_data = storage.read_array(cell_path)
-                cell_data = cell_data[cell_channel]
+                cell_data = cell_data[cell_chn]
 
-                nuc_channel = (channel_query & nuc_round_key).encoding_channel(
-                    nuc_stain
-                )
                 nuc_path = nuc_query.fetch1("register_full_round_path")
                 nuc_data = storage.read_array(nuc_path)
-                nuc_data = nuc_data[nuc_channel]
+                nuc_data = nuc_data[nuc_chn]
 
-                resolution_nm = (
-                    Pipeline.PreprocessRound & key & cell_round_key
-                ).fetch1("preprocess_round_resolution")
+                resolution_nm = (Pipeline.PreprocessRound & key & cell_rnd_key).fetch1(
+                    "preprocess_round_resolution"
+                )
 
                 from starmap import segmentation
 
@@ -1715,8 +1707,8 @@ def get_schema_and_models(db_name=None):
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
-                cell_proj_key = {"cell_round": cell_round}
-                nuc_proj_key = {"nucleus_round": nuc_round}
+                cell_proj_key = {"cell_round": cell_rnd}
+                nuc_proj_key = {"nucleus_round": nuc_rnd}
                 self.Round.insert1({**orig_key, **cell_proj_key, **nuc_proj_key})
 
         @schema
@@ -1738,11 +1730,8 @@ def get_schema_and_models(db_name=None):
                 key["cell_segment_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
 
-                round_base = (Pipeline.CellSegmentParams & key).fetch1(
-                    "cell_round_base"
-                )
-                res_key = {**key, "acquisition_round": round_base}
-
+                cell_rnd = (Pipeline.CellSegment.Round & key).fetch1("cell_round")
+                res_key = {**key, "acquisition_round": cell_rnd}
                 resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
                     "preprocess_round_resolution"
                 )
@@ -1779,12 +1768,11 @@ def get_schema_and_models(db_name=None):
                 footprint_nm = params["footprint_nm"]
                 iterations = params["iterations"]
 
-                cell_round = (Pipeline.CellSegmentParams & key).fetch1(
-                    "cell_round_base"
+                cell_rnd = (Pipeline.CellSegment.Round & key).fetch1("cell_round")
+                res_key = {**key, "acquisition_round": cell_rnd}
+                resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
+                    "preprocess_round_resolution"
                 )
-                cell_round_key = {"acquisition_round": cell_round}
-                res_query = Pipeline.PreprocessRound & key & cell_round_key
-                resolution_nm = res_query.fetch1("preprocess_round_resolution")
 
                 footprint_px = tuple(
                     np.ceil(f) for f in footprint_nm / np.asarray(resolution_nm)
@@ -1822,11 +1810,9 @@ def get_schema_and_models(db_name=None):
             def make(self, key):
                 key["cell_expand_convert_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
-                round_base = (Pipeline.CellSegmentParams & key).fetch1(
-                    "cell_round_base"
-                )
-                res_key = {**key, "acquisition_round": round_base}
 
+                cell_rnd = (Pipeline.CellSegment.Round & key).fetch1("cell_round")
+                res_key = {**key, "acquisition_round": cell_rnd}
                 resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
                     "preprocess_round_resolution"
                 )
@@ -1869,13 +1855,16 @@ def get_schema_and_models(db_name=None):
                 from starmap import segmentation
 
                 query = Pipeline.CellSegmentParams & key
-                diameter_um, filter_sigma_nm, round_base = query.fetch1(
-                    "diameter_um", "filter_sigma_nm", "cell_round_base"
+                diameter_um, filter_sigma_nm = query.fetch1(
+                    "diameter_um", "filter_sigma_nm"
                 )
-                res_key = {**key, "acquisition_round": round_base}
+
+                cell_rnd = (Pipeline.CellSegment.Round & key).fetch1("cell_round")
+                res_key = {**key, "acquisition_round": cell_rnd}
                 resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
                     "preprocess_round_resolution"
                 )
+
                 diameter_px, _ = segmentation.convert_segmentation_params(
                     resolution_nm, diameter_um, filter_sigma_nm
                 )

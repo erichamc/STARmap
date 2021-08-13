@@ -44,8 +44,6 @@ def test_single_round_combinatorial(
     models.RegisterStainParams.insert1(
         dict(
             register_stain_params_name="reg-stain",
-            register_stain_round_base=0,
-            register_stain_base="DAPI",
             register_stain_upsample_factor=1,
         )
     )
@@ -140,7 +138,7 @@ def test_bOt16smv2(
     darandom,
 ):
     schema, models = schema_models
-    setup_common_spec(models, dna_rnd=2)
+    setup_common_spec(models)
 
     models.PreprocessParams.insert1(
         dict(preprocess_params_name="preprocess", preprocess_bg_subtract=100)
@@ -251,7 +249,7 @@ def test_20201028ofc200retro4v2(
     darandom,
 ):
     schema, models = schema_models
-    setup_common_spec(models, dna_rnd=7)
+    setup_common_spec(models)
 
     psf_dirname = str(testdata / "config4.ijm")
     models.PreprocessParams.insert1(
@@ -354,7 +352,7 @@ def test_20201028ofc200retro4v2(
     )
 
 
-def setup_common_spec(models, dna_rnd):
+def setup_common_spec(models):
     models.StitchParams.insert1(
         dict(
             stitch_params_name="stitch",
@@ -366,8 +364,6 @@ def setup_common_spec(models, dna_rnd):
     models.RegisterStainParams.insert1(
         dict(
             register_stain_params_name="reg-stain",
-            register_stain_round_base=0,
-            register_stain_base="DAPI",
             register_stain_upsample_factor=2,
         )
     )
@@ -380,8 +376,6 @@ def setup_common_spec(models, dna_rnd):
     models.NucleusSegmentParams.insert1(
         dict(
             nucleus_segment_params_name="nuc-seg",
-            nucleus_round_base=0,
-            nucleus_stain_base="DAPI",
             model_type="cyto",
             diameter_um=10,
             fast_mode=True,
@@ -390,10 +384,6 @@ def setup_common_spec(models, dna_rnd):
     models.CellSegmentParams.insert1(
         dict(
             cell_segment_params_name="cell-seg",
-            cell_round_base=dna_rnd,
-            cell_stain_base="RNA",
-            nucleus_round_base=0,
-            nucleus_stain_base="DAPI",
             diameter_um=10,
             fast_mode=True,
         )
