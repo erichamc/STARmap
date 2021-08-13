@@ -1,6 +1,6 @@
 """Forms for entering metadata for StarMap pipeline."""
 
-from app.core.form_utils import IntTupleField, StringTupleField, TupleSize
+from app.core.form_utils import IntTupleField, TupleSize
 from flask_wtf import FlaskForm
 from wtforms import BooleanField, FloatField, IntegerField, SelectField, StringField
 from wtforms.validators import (
@@ -51,9 +51,13 @@ class PreprocessForm(FlaskForm):
         "Value to subtract from all pixels prior to deconvolution",
         validators=[DataRequired()],
     )
-    preprocess_skip_deconv_encodings = StringTupleField(
-        "Encodings for which to skip deconv",
-        description="Comma-separated.  Can use quoting if comma in encoding name.",
+    preprocess_tophat_diameter_nm = FloatField(
+        "Diameter of tophat shape used in background subtraction",
+        validators=[DataRequired()],
+    )
+    preprocess_tophat_filter_sigma_nm = FloatField(
+        "Gaussian smoothing sigma for tophat generated background estimation",
+        validators=[DataRequired()],
     )
 
 
@@ -204,6 +208,9 @@ class NucleusSegmentForm(FlaskForm):
         "Turn off cellpose network averaging, tiling, and augmentation",
         validators=[Optional()],
     )
+    use_anisotropy = BooleanField(
+        "Enable anisotropic cellpose algorithm", validators=[Optional()]
+    )
 
 
 class CellSegmentForm(FlaskForm):
@@ -239,6 +246,9 @@ class CellSegmentForm(FlaskForm):
     fast_mode = BooleanField(
         "Turn off cellpose network averaging, tiling, and augmentation",
         validators=[Optional()],
+    )
+    use_anisotropy = BooleanField(
+        "Enable anisotropic cellpose algorithm", validators=[Optional()]
     )
 
 

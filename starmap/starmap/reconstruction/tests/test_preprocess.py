@@ -40,11 +40,7 @@ def img(orig, psf):
 def test_preprocess_chunk(testdata, orig, psf, img):
     """Verify the processing of one single chunk of the dataset."""
     actual = preprocess.preprocess_chunk(
-        img,
-        psf,
-        deconv_iters=35,
-        tophat_selem=None,
-        filter_sigma=None,
+        img, tophat_selem=None, tophat_filter_sigma=None, psf=psf, deconv_iters=35
     )
     testfile = testdata / "test_preprocess_chunk.npz"
     if REWRITE_TESTDATA:
@@ -59,11 +55,7 @@ def test_preprocess_chunk(testdata, orig, psf, img):
 def test_preprocess_off(img):
     """Verify when preprocessing is completely off."""
     actual = preprocess.preprocess_chunk(
-        img,
-        None,
-        deconv_iters=35,
-        tophat_selem=None,
-        filter_sigma=None,
+        img, tophat_selem=None, tophat_filter_sigma=None, psf=None, deconv_iters=35
     )
     np.testing.assert_equal(actual, img)
 
@@ -73,7 +65,7 @@ def test_preprocess_off(img):
 def test_preprocess_chunk_subtract(testdata, orig, psf, img):
     """Verify the tophat transform removes background."""
     actual = preprocess.preprocess_chunk(
-        img, psf, deconv_iters=35, tophat_selem=None, filter_sigma=1
+        img, tophat_selem=None, tophat_filter_sigma=None, psf=psf, deconv_iters=35
     )
     testfile = testdata / "test_preprocess_chunk_subtract.npz"
     if REWRITE_TESTDATA:
@@ -89,7 +81,7 @@ def test_preprocess_chunk_tophat(testdata, orig, psf, img):
     """Verify the tophat transform removes background."""
     img = img + 100  # Add background, which tophat will remove
     actual = preprocess.preprocess_chunk(
-        img, psf, deconv_iters=35, tophat_selem=SPHERE, filter_sigma=3
+        img, tophat_selem=SPHERE, tophat_filter_sigma=3, psf=psf, deconv_iters=35
     )
     testfile = testdata / "test_preprocess_chunk_tophat.npz"
     if REWRITE_TESTDATA:
@@ -105,11 +97,11 @@ def test_preprocess_image(testdata, orig, psf, img):
     """Verify the processing of a full dataset."""
     actual = preprocess.preprocess_image(
         img,
-        psf,
-        deconv_iters=35,
-        tophat_selem=None,
-        filter_sigma=None,
         bg_subtract=None,
+        tophat_selem=None,
+        tophat_filter_sigma=None,
+        deconv_psf=psf,
+        deconv_iters=35,
     )
     testfile = testdata / "test_preprocess_image.npz"
     if REWRITE_TESTDATA:
@@ -119,29 +111,31 @@ def test_preprocess_image(testdata, orig, psf, img):
     np.testing.assert_allclose(actual, expected)
 
 
+@pytest.mark.smoke
 def test_preprocess_image_off(img):
     """Verify the processing of a full dataset."""
     actual = preprocess.preprocess_image(
         img,
+        bg_subtract=None,
+        tophat_selem=None,
+        tophat_filter_sigma=None,
         deconv_psf=None,
         deconv_iters=35,
-        tophat_selem=None,
-        filter_sigma=None,
-        bg_subtract=None,
     )
     np.testing.assert_allclose(actual, img)
 
 
+@pytest.mark.smoke
 def test_preprocess_image_bg_subtract(img):
     """Verify the processing of a full dataset."""
     # Add 10 to image so that we don't have a problem with negative numbers.
     actual = preprocess.preprocess_image(
         img + 10,
+        bg_subtract=2,
+        tophat_selem=None,
+        tophat_filter_sigma=None,
         deconv_psf=None,
         deconv_iters=35,
-        tophat_selem=None,
-        filter_sigma=None,
-        bg_subtract=2,
     )
     np.testing.assert_allclose(actual, img + 8)
 
@@ -153,11 +147,11 @@ def test_preprocess_image_tophat_and_3dfilter(testdata, orig, psf, img):
     img = img + 100  # Add background, which tophat will remove
     actual = preprocess.preprocess_image(
         img,
-        psf,
-        deconv_iters=35,
-        tophat_selem=SPHERE,
-        filter_sigma=(1, 1, 1),
         bg_subtract=None,
+        tophat_selem=SPHERE,
+        tophat_filter_sigma=(1, 1, 1),
+        deconv_psf=psf,
+        deconv_iters=35,
     )
     testfile = testdata / "test_preprocess_image_tophat_and_3dfilter.npz"
     if REWRITE_TESTDATA:

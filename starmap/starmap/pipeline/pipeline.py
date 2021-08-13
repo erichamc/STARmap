@@ -417,7 +417,8 @@ def get_schema_and_models(db_name=None):
 
             preprocess_bg_subtract = NULL: float
 
-            preprocess_skip_deconv_encodings = NULL: blob
+            preprocess_tophat_diameter_nm = NULL : float
+            preprocess_tophat_filter_sigma_nm = NULL : float
             """
 
         @schema
@@ -461,7 +462,17 @@ def get_schema_and_models(db_name=None):
                 psf_path = params["preprocess_psf_dirname"]
                 deconv_iters = params["preprocess_deconv_iters"]
                 bg_subtract = params["preprocess_bg_subtract"]
-                skip_encodings = params["preprocess_skip_deconv_encodings"]
+                tophat_diameter_nm = params["preprocess_tophat_diameter_nm"]
+                tophat_filter_sigma_nm = params["preprocess_tophat_filter_sigma_nm"]
+
+                from starmap import reconstruction
+
+                (
+                    tophat_selem,
+                    tophat_filter_sigma,
+                ) = reconstruction.convert_preprocess_params(
+                    resolution_nm, tophat_diameter_nm, tophat_filter_sigma_nm
+                )
 
                 # Fastpath: if no preprocessing desired, then reference original tiff stacks.
                 if (
@@ -470,6 +481,8 @@ def get_schema_and_models(db_name=None):
                     and pixel_step_z is None
                     and psf_path is None
                     and bg_subtract is None
+                    and tophat_selem is None
+                    and tophat_filter_sigma is None
                 ):
                     key["preprocess_round_path"] = tiff_path
                     key["preprocess_round_resolution"] = tuple(resolution_nm)
@@ -486,20 +499,15 @@ def get_schema_and_models(db_name=None):
                     zoom_xy = query.fetch("acquisition_channel", "zoom_xy")
                     zoom_xy = dict(zip(*zoom_xy))
 
-                # TODO: Find a better way to get this?
                 deconv_channels = []
                 query = Pipeline.Acquisition.AcquisitionChannel & key
                 acq_channels = query.fetch(order_by="acquisition_channel")
                 for acq_channel in acq_channels:
                     encoding = acq_channel["acquisition_channel_encoding"]
-                    if encoding in {"", "null", None}:
-                        continue
-                    if skip_encodings is not None and encoding in skip_encodings:
-                        continue
-                    deconv_channels.append(acq_channel["acquisition_channel"])
+                    if encoding not in {"DAPI", "RNA", "", "null", None}:
+                        deconv_channels.append(acq_channel["acquisition_channel"])
 
                 path = self.proc_path("preprocess_round_path", key)
-                from starmap import reconstruction
 
                 tasks = reconstruction.preprocess_tiff_stack(
                     tiff_path,
@@ -508,9 +516,11 @@ def get_schema_and_models(db_name=None):
                     zoom_xy,
                     pixel_rescale_xy,
                     pixel_step_z,
+                    bg_subtract,
+                    tophat_selem,
+                    tophat_filter_sigma,
                     psf_path,
                     deconv_iters,
-                    bg_subtract,
                 )
                 utils.compute(tasks)
 

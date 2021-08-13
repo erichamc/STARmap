@@ -107,7 +107,7 @@ def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
 
     stitch_path = (models.StitchRound & params).fetch1("stitch_round_path")
     stitch_arr = storage.read_array(stitch_path)
-    assert stitch_arr.shape == (2, 55, 3992, 3985)
+    assert stitch_arr.shape == (2, 55, 3973, 3964)
     assert len(models.StitchConvertRound & params) == 1
     assert len(models.StitchVizRound & params) == 1
     assert len(models.StitchVizDone & params) == 1
@@ -132,7 +132,6 @@ def test_pipeline_deconvolve(schema_models, cluster_mgr, testdata, testdata_big)
             preprocess_psf_dirname=psf_dir,
             preprocess_deconv_iters=1,
             preprocess_bg_subtract=110,
-            preprocess_skip_deconv_encodings=("DAPI",),
         )
     )
 

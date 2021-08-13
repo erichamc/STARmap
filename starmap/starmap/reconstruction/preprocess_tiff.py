@@ -13,9 +13,11 @@ def preprocess_tiff_stack(
     zoom_xy,
     pixel_rescale_xy,
     pixel_step_z,
+    bg_subtract,
+    tophat_selem,
+    tophat_filter_sigma,
     psf_dirname,
     deconv_iters,
-    bg_subtract,
 ):
     """Copies over updated terastitcher XML files and returns dasks tasks to preprocess a tiff stack."""
 
@@ -54,9 +56,11 @@ def preprocess_tiff_stack(
                         zoom_xy.get(channel),
                         pixel_rescale_xy,
                         pixel_step_z,
+                        bg_subtract,
+                        tophat_selem,
+                        tophat_filter_sigma,
                         psf,
                         deconv_iters,
-                        bg_subtract,
                     )
                 else:
                     task = dask.delayed(io.copy)(in_file, out_file)
@@ -71,9 +75,11 @@ def preprocess_tiff(
     zoom_xy,
     pixel_rescale_xy,
     pixel_step_z,
+    bg_subtract,
+    tophat_selem,
+    tophat_filter_sigma,
     deconv_psf,
     deconv_iters,
-    bg_subtract,
 ):
     raw_data = io_lib.read_tiff(in_file)
     scaled_data = rescaling.rescale_image(
@@ -84,11 +90,11 @@ def preprocess_tiff(
     )
     result = preprocess.preprocess_image(
         scaled_data,
+        bg_subtract=bg_subtract,
+        tophat_selem=tophat_selem,
+        tophat_filter_sigma=tophat_filter_sigma,
         deconv_psf=deconv_psf,
         deconv_iters=deconv_iters,
-        tophat_selem=None,
-        filter_sigma=None,
-        bg_subtract=bg_subtract,
     )
 
     # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially

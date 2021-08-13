@@ -1,7 +1,4 @@
 """Helper fields and validators for StarMap forms."""
-import csv
-import io
-
 from wtforms import Field
 from wtforms.validators import ValidationError
 from wtforms.widgets import TextInput
@@ -41,23 +38,3 @@ class TupleSize:
             raise ValidationError("Must be a tuple")
         if len(field.data) != self.size:
             raise ValidationError(self.size_message)
-
-
-# Use csv module to correctly handle things like quoting.
-class StringTupleField(Field):
-    """Form field that handles comma-separated lists of strings."""
-
-    widget = TextInput()
-
-    def _value(self):
-        if self.data:
-            output = io.StringIO()
-            writer = csv.writer(output)
-            writer.writerow(self.data)
-            return output.getvalue().strip()
-        return ""
-
-    def process_formdata(self, valuelist):
-        if valuelist:
-            reader = csv.reader([valuelist[0]])
-            self.data = tuple(x.strip() for x in list(reader)[0])

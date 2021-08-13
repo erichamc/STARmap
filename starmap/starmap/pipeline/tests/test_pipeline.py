@@ -213,18 +213,18 @@ def test_bOt16smv2(
     assert num_comb_channels == 0
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=58)
-    check_sequential(api, num_analyze_stats=148, num_analyze_signals=1184)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=60)
+    check_sequential(api, num_analyze_stats=159, num_analyze_signals=1272)
     check_carry_over(
         models,
         proc,
         api,
         num_features_sparse=40,
-        num_feature_sparse_segments_join=36,
+        num_feature_sparse_segments_join=34,
         num_carry_over=1,
         num_carry_over_per_channel=1,
-        num_carry_over_dots=8,
-        num_corrected_labels=148,
+        num_carry_over_dots=12,
+        num_corrected_labels=159,
     )
     check_combinatorial(
         models,
@@ -322,20 +322,21 @@ def test_20201028ofc200retro4v2(
     )
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=131)
-    check_sequential(api, num_analyze_stats=376, num_analyze_signals=1504)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=506)
+    check_sequential(api, num_analyze_stats=1066, num_analyze_signals=4264)
 
     # fmt: off
     detected_genes = {
-        'Bcl11b', 'Bhlhe40', 'Calb2', 'Caln1', 'Camk2d', 'Car2', 'Cck', 'Cdh13', 'Cdh2',
-        'Chodl', 'Clstn2', 'Col11a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1',
-        'Ddit4l', 'Dpy19l1', 'Enpp2', 'Fam19a2', 'Gad1', 'Garnl3', 'Gnal', 'Gnb4', 'Gpc6',
-        'Gpd1', 'Gpr139', 'Id2', 'Igfbp4', 'Igfbp5', 'Inadl', 'Lamp5', 'Lgals1', 'Lpl',
-        'Lsp1', 'Myl4', 'Necab1', 'Nell1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1',
-        'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1',
-        'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rasgrf2', 'Rhou',
-        'Satb1', 'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sox5', 'Spon1', 'Stxbp6',
-        'Sv2c', 'Tac2', 'Tenm2', 'Timp2', 'Tle4', 'Tox', 'Tshz2', 'Unc5b', 'Vwc2', 'Wnt5a',
+        'Bcl11b', 'Bhlhe40', 'Calb2', 'Caln1', 'Camk2d', 'Car2', 'Cck', 'Cdh13',
+        'Cdh2', 'Chodl', 'Clstn2', 'Col11a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf',
+        'Dcn', 'Ddah1', 'Ddit4l', 'Dpy19l1', 'Enpp2', 'Fam19a2', 'Gad1', 'Garnl3',
+        'Gnal', 'Gnb4', 'Gpc6', 'Gpd1', 'Gpr139', 'Id2', 'Igfbp4', 'Igfbp5',
+        'Inadl', 'Lamp5', 'Lgals1', 'Lpl', 'Lsp1', 'Necab1', 'Nell1',
+        'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1',
+        'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk',
+        'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rasgrf2', 'Rhou', 'Satb1', 'Serpini1',
+        'Shisa6', 'Slc17a7', 'Sncg', 'Sobp', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2',
+        'Tenm2', 'Timp2', 'Tle4', 'Tox', 'Tshz2', 'Unc5b', 'Vwc2', 'Wnt5a',
         'Zbtb18'
     }
     # fmt: on
@@ -347,8 +348,8 @@ def test_20201028ofc200retro4v2(
         num_comb_channels,
         shape_zyx,
         num_features=624,
-        num_feature_segments_join=288,
-        num_gene_calls=354,
+        num_feature_segments_join=349,
+        num_gene_calls=357,
         detected_genes=detected_genes,
     )
 

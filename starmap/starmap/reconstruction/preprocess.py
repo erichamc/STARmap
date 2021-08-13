@@ -23,11 +23,11 @@ class PreprocessError(Exception):
 # TODO: Revisit this default.  Now using a fixed multiplier of 0.5 and dtype of float32
 def preprocess_image(
     image,
+    bg_subtract,
+    tophat_selem,
+    tophat_filter_sigma,
     deconv_psf,
     deconv_iters,
-    tophat_selem,
-    filter_sigma,
-    bg_subtract,
     block_size_voxels=2 ** 24,
 ):
     """Apply background filtering and run deconvolution on a dask.array.
@@ -36,16 +36,16 @@ def preprocess_image(
     ----------
     image : 3d np.array
         Data to filter and deconvolve.
+    bg_subtract: float
+        Number to subtract from the image.  Used for camera noise.
+    tophat_selem : 3d np.array
+        Structuring element of the top-hat transform used in background estimation.
+    tophat_filter_sigma : int or tuple of int
+        Size of the Gaussian fiter to run on background estimate with top-hat transform.
     deconv_psf : 3d np.array
         PSF for deconvolutions
     deconv_iters : int
         Number of iterations to perform of the Richardson-Lucy deconvolution step.
-    tophat_selem : 3d np.array
-        Structuring element of the top-hat transform used in background estimation.
-    filter_sigma : int or tuple of int
-        Size of the Gaussian fiter to run on background estimate post-top-hat transform.
-    bg_subtract: float
-        Number to subtract from the image.  Used for camera noise.
 
     Returns
     -------
@@ -56,7 +56,7 @@ def preprocess_image(
         image = da.clip(image - bg_subtract, 0, None)
 
     # Take a fastpath if no GPU work is needed.
-    if deconv_psf is None and tophat_selem is None and filter_sigma is None:
+    if deconv_psf is None and tophat_selem is None and tophat_filter_sigma is None:
         return image
 
     if deconv_psf is not None:
@@ -69,8 +69,8 @@ def preprocess_image(
     if tophat_selem is not None:
         depth = np.maximum(depth, tophat_selem.shape)
 
-    if filter_sigma is not None:
-        depth = np.maximum(depth, filter_sigma, dtype=np.int64)
+    if tophat_filter_sigma is not None:
+        depth = np.maximum(depth, tophat_filter_sigma, dtype=np.int64)
 
     depth = tuple(depth)
     logger.info("preprocessing depth is set to %s", depth)
@@ -85,15 +85,15 @@ def preprocess_image(
         depth=depth,
         boundary="reflect",
         dtype=np.float32,
+        tophat_selem=tophat_selem,
+        tophat_filter_sigma=tophat_filter_sigma,
         psf=deconv_psf,
         deconv_iters=deconv_iters,
-        tophat_selem=tophat_selem,
-        filter_sigma=filter_sigma,
     )
 
 
 def preprocess_chunk(
-    chunk, psf, deconv_iters, tophat_selem, filter_sigma, block_info=None
+    chunk, tophat_selem, tophat_filter_sigma, psf, deconv_iters, block_info=None
 ):
     """Apply background removal followed by deconvolution for a single chunk.
 
@@ -103,16 +103,8 @@ def preprocess_chunk(
 
     chunk_cp = cp.asarray(chunk)
 
-    # if bg_subtract is not None:
-    #     if not isinstance(bg_subtract, bool):
-    #         chunk_cp = cp.clip(chunk_cp - bg_subtract, 0)
-    #     elif bg_subtract:
-    #         seed = random_utils.info2seed(block_info, "preprocess")
-    #         bg_est = filters.background(chunk, seed)
-    #         chunk_cp = cp.clip(chunk_cp - bg_est, 0)
-
     if tophat_selem is not None:
-        chunk_cp = filters.dots(chunk_cp, tophat_selem, filter_sigma)
+        chunk_cp = filters.dots(chunk_cp, tophat_selem, tophat_filter_sigma)
 
     if psf is not None:
         psf_cp = cp.asarray(psf)
