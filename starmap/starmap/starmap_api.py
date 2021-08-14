@@ -288,8 +288,8 @@ class DataApi:
         query = (
             self.models.FeatureSparseSegmentJoin * self.models.Specification & self.key
         )
-        path = query.fetch1("feature_sparse_segment_join_path")
-        return storage.read_df(path).compute()
+        df_bytes = query.fetch1("feature_sparse_segment_join")
+        return storage.bytes_to_pd(df_bytes)
 
     def carry_over(self):
         """Returns pandas.DataFrame with per-round per-channel carry over fractions in subsequent rounds.

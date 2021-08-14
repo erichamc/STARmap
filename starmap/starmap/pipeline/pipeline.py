@@ -1933,7 +1933,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpand
             ---
             feature_sparse_segment_join_begin_ts: timestamp
-            feature_sparse_segment_join_path: varchar(2000)
+            feature_sparse_segment_join: longblob
             feature_sparse_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1951,10 +1951,8 @@ def get_schema_and_models(db_name=None):
                 from starmap import feature_segment_join
 
                 df_join = feature_segment_join.join(ddf_coords, segment_arr)
-
-                path = self.proc_path("feature_sparse_segment_join_path", key)
-                tasks = storage.write_df(df_join, path, overwrite=True)
-                utils.compute(tasks)
+                (df_join,) = utils.compute(df_join)
+                key["feature_sparse_segment_join"] = storage.pd_to_bytes(df_join)
                 self.insert1(key)
 
         @schema
@@ -1993,18 +1991,14 @@ def get_schema_and_models(db_name=None):
                     "featurize_sparse_coords_path",
                     "featurize_sparse_signal_path",
                 )
-
-                df_segjoin_path = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
-                    "feature_sparse_segment_join_path"
-                )
-
                 ddf_crd = storage.read_df(df_crd_path)
                 ddf_sig = storage.read_df(df_sig_path)
-                ddf_segjoin = storage.read_df(df_segjoin_path)
+                df_crd, df_sig = utils.compute(ddf_crd, ddf_sig)
 
-                df_crd, df_sig, df_segjoin = utils.compute(
-                    ddf_crd, ddf_sig, ddf_segjoin
+                df_segjoin_bytes = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
+                    "feature_sparse_segment_join"
                 )
+                df_segjoin = storage.bytes_to_pd(df_segjoin_bytes)
 
                 from starmap import quantification
 
