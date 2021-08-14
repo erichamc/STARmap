@@ -1,7 +1,9 @@
 resource "google_container_node_pool" "manager" {
   name               = "manager"
   cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "1"
+  location           = var.cluster_region
+  node_locations     = [var.cluster_zone]
+  initial_node_count = 1
 
   node_config {
     machine_type = "n1-highmem-2"
@@ -16,8 +18,8 @@ resource "google_container_node_pool" "manager" {
     }
   }
   autoscaling {
-    max_node_count = "30"
-    min_node_count = "1"
+    max_node_count = 30
+    min_node_count = 1
   }
 
   lifecycle {
@@ -35,7 +37,7 @@ locals {
     "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : true },
     "worker16-gpu" : { "machine_type" : "n1-highmem-16", "gpu" : true },
     "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : false },
-    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : true, "disk_size_gb" : "5000" },
+    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : true, "disk_size_gb" : 5000 },
   }
 }
 resource "google_container_node_pool" "worker" {
@@ -43,12 +45,13 @@ resource "google_container_node_pool" "worker" {
 
   name               = each.key
   cluster            = google_container_cluster.starmap_cluster.name
-  node_locations     = each.value.gpu ? var.gpu_node_zones : null
-  initial_node_count = "0"
+  location           = var.cluster_region
+  node_locations     = each.value.gpu ? var.gpu_node_zones : [var.cluster_zone]
+  initial_node_count = 0
   node_config {
     machine_type = each.value.machine_type
-    disk_type    = lookup(each.value, "disk_type", "pd-ssd")
-    disk_size_gb = lookup(each.value, "disk_size_gb", "100")
+    disk_type    = "pd-ssd"
+    disk_size_gb = lookup(each.value, "disk_size_gb", 100)
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
@@ -75,7 +78,7 @@ resource "google_container_node_pool" "worker" {
     dynamic "guest_accelerator" {
       for_each = each.value.gpu ? [0] : []
       content {
-        count = "1"
+        count = 1
         type  = "nvidia-tesla-t4"
       }
     }
@@ -93,8 +96,8 @@ resource "google_container_node_pool" "worker" {
     }
   }
   autoscaling {
-    max_node_count = "400"
-    min_node_count = "0"
+    max_node_count = 400
+    min_node_count = 0
   }
   lifecycle {
     ignore_changes = [
@@ -115,7 +118,9 @@ resource "google_container_node_pool" "jhub" {
 
   name               = each.key
   cluster            = google_container_cluster.starmap_cluster.name
-  initial_node_count = "0"
+  location           = var.cluster_region
+  node_locations     = each.value.gpu ? var.gpu_node_zones : [var.cluster_zone]
+  initial_node_count = 0
   node_config {
     machine_type = each.value.machine_type
     image_type   = "COS"
@@ -135,7 +140,7 @@ resource "google_container_node_pool" "jhub" {
     dynamic "guest_accelerator" {
       for_each = each.value.gpu ? [0] : []
       content {
-        count = "2"
+        count = 2
         type  = "nvidia-tesla-t4"
       }
     }
@@ -152,8 +157,8 @@ resource "google_container_node_pool" "jhub" {
     }
   }
   autoscaling {
-    max_node_count = "5"
-    min_node_count = "0"
+    max_node_count = 5
+    min_node_count = 0
   }
   lifecycle {
     ignore_changes = [

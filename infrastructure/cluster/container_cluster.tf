@@ -1,12 +1,14 @@
 resource "google_container_cluster" "starmap_cluster" {
   name            = var.cluster_name
+  location        = var.cluster_region
+  node_locations  = [var.cluster_zone]
   networking_mode = "VPC_NATIVE"
   network         = google_compute_network.starmap_network.self_link
   subnetwork      = google_compute_subnetwork.starmap_subnetwork.self_link
   # IP Allocation Policy required for VPC_NATIVE cluster.
   ip_allocation_policy {}
 
-  min_master_version = "1.21.1-gke.1800"
+  min_master_version = "1.21.3-gke.900"
 
   release_channel {
     channel = "RAPID"
