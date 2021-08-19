@@ -3,23 +3,23 @@ terraform {
   required_providers {
     aws = {
       source  = "hashicorp/aws"
-      version = "~> 3.0"
+      version = "= 3.54.0"
     }
     google = {
       source  = "hashicorp/google"
-      version = ">= 3.70.0"
+      version = "= 3.80.0"
     }
     kubernetes = {
       source  = "hashicorp/kubernetes"
-      version = ">= 2.0.3"
+      version = "= 2.4.1"
     }
     kubectl = {
       source  = "gavinbunney/kubectl"
-      version = ">= 1.7.1"
+      version = "= 1.11.3"
     }
     helm = {
       source  = "hashicorp/helm"
-      version = ">= 2.1.0"
+      version = "= 2.2.0"
     }
   }
 }
@@ -68,8 +68,10 @@ provider "helm" {
     )
   }
   experiments {
-    # Experimental setting to diff the underlying helm charts.
+    # Experimental setting "manifest" to diff the underlying helm charts.
     # https://github.com/hashicorp/terraform-provider-helm/pull/702
-    manifest = true
+    # Turned off due to recent bug:
+    # https://github.com/hashicorp/terraform-provider-helm/issues/752
+    manifest = false
   }
 }
