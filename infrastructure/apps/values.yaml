@@ -77,9 +77,25 @@ jupyterhub:
     startTimeout: 600
     storage:
       capacity: 50Gi
+      extraVolumes:
+        - name: gcs-readonly
+          secret:
+            secretName: UNSET
+      extraVolumeMounts:
+        - name: gcs-readonly
+          mountPath: /var/secrets/google
+    lifecycleHooks:
+      postStart:
+        exec:
+          command:
+            - "sh"
+            - "-c"
+            - "gcloud auth activate-service-account --key-file=${GOOGLE_APPLICATION_CREDENTIALS}"
     extraEnv:
       GOOGLE_COMPUTE_PROJECT:
         value: UNSET
+      GOOGLE_APPLICATION_CREDENTIALS:
+        value: /var/secrets/google/key.json
       DJ_HOST:
         valueFrom:
           secretKeyRef:

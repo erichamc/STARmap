@@ -69,6 +69,11 @@ resource "helm_release" "daskhub" {
   }
 
   set {
+    name  = "jupyterhub.singleuser.storage.extraVolumes[0].secret.secretName"
+    value = kubernetes_secret.gcs_readonly.metadata[0].name
+  }
+
+  set {
     name  = "dask-gateway.gateway.auth.jupyterhub.apiToken"
     value = random_password.api_token.result
   }

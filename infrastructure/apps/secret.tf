@@ -60,3 +60,13 @@ resource "kubernetes_secret" "frontend_secrets" {
     SECRET_KEY             = random_password.frontend_secret_key.result
   }
 }
+
+resource "kubernetes_secret" "gcs_readonly" {
+  metadata {
+    name      = "gcs-readonly"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+  data = {
+    "key.json" = base64decode(google_service_account_key.gcs_readonly.private_key)
+  }
+}
