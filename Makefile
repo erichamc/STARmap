@@ -6,7 +6,7 @@
 TAG := $(shell python3 starmap/setup.py --version version | tr + -)
 
 push: build
-	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_viewer starmap_frontend dask_gpu_worker dask_gpu_notebook
+	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
 build: build_base
 	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
