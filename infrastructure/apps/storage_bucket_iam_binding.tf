@@ -1,31 +1,59 @@
 resource "google_storage_bucket_iam_binding" "prod_storage" {
-  bucket = "starmap-prod"
+  bucket = var.prod_bucket
   role   = "roles/storage.objectViewer"
-  members = [
-    "group:${var.access_group}",
-    "serviceAccount:${google_service_account.gcs_readonly.email}"
-  ]
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readonly.email}"
+    ],
+    [for u in var.allowed_users : "user:${u}"]
+  )
+}
+
+resource "google_storage_bucket_iam_binding" "prod_storage_admin" {
+  bucket  = var.prod_bucket
+  role    = "roles/storage.objectAdmin"
+  members = [for u in var.admin_users : "user:${u}"]
 }
 
 resource "google_storage_bucket_iam_binding" "processing_storage" {
   bucket = google_storage_bucket.starmap_processing.name
   role   = "roles/storage.objectViewer"
-  members = [
-    "group:${var.access_group}",
-    "serviceAccount:${google_service_account.gcs_readonly.email}"
-  ]
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readonly.email}"
+    ],
+    [for u in var.allowed_users : "user:${u}"]
+  )
 }
 
+resource "google_storage_bucket_iam_binding" "processing_storage_admin" {
+  bucket  = google_storage_bucket.starmap_processing.name
+  role    = "roles/storage.objectAdmin"
+  members = [for u in var.admin_users : "user:${u}"]
+}
+
+# NOTE: Neuroglancer cannot due lookups in Google Groups, so if a
+# Google Group is used for authentication, the users will still
+# need to be listed here.
 resource "google_storage_bucket_iam_binding" "viewer_storage" {
   bucket = google_storage_bucket.starmap_viewer.name
   role   = "roles/storage.objectViewer"
-  members = concat([
-    "group:${var.access_group}",
-    "serviceAccount:${google_service_account.gcs_readonly.email}",
-    "serviceAccount:${local.project}@appspot.gserviceaccount.com",
-  ], [for u in var.access_users : "user:${u}"])
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readonly.email}",
+      "serviceAccount:${local.project}@appspot.gserviceaccount.com",
+    ],
+    [for u in var.allowed_users : "user:${u}"]
+  )
 }
 
+resource "google_storage_bucket_iam_binding" "viewer_storage_admin" {
+  bucket  = google_storage_bucket.starmap_viewer.name
+  role    = "roles/storage.objectAdmin"
+  members = [for u in var.admin_users : "user:${u}"]
+}
+
+# Needed for Neuroglancer's authentication server.
 resource "google_storage_bucket_iam_binding" "viewer_security" {
   bucket = google_storage_bucket.starmap_viewer.name
   role   = "roles/iam.securityReviewer"

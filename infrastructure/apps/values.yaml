@@ -14,24 +14,14 @@ jupyterhub:
         tag: v2.4.8
   hub:
     config:
-      Authenticator:
-        admin_users:
-          - chrisroat
-          - erichamc
-        allowed_users:
-          - chrisroat
-          - deissero
-          - erichamc
-          - weallen
-          - yiming7chen
-          - Yiming7Chen
-          - worker
-      GitHubOAuthenticator:
+      JupyterHub:
+        authenticator_class: google
+      GoogleOAuthenticator:
         client_id: UNSET
         client_secret: UNSET
         oauth_callback_url: UNSET
-      JupyterHub:
-        authenticator_class: github
+        allowed_users: []
+        admin_users: []
     services:
       dask-gateway:
         apiToken: UNSET

@@ -42,17 +42,7 @@ variable "db_pass" {
   default     = null
 }
 
-variable "raw_bucket" {
-  type    = string
-  default = null
-}
-
-variable "processing_bucket" {
-  type    = string
-  default = null
-}
-
-variable "viewer_bucket" {
+variable "prod_bucket" {
   type    = string
   default = null
 }
@@ -63,13 +53,13 @@ variable "igneous_image" {
   #  default = "seunglab/igneous@sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
 }
 
-variable "access_group" {
-  description = "Google Group used to control access to cluster resources."
-  type        = string
+variable "allowed_users" {
+  description = "Members with access to the cluster resources (JHub, GCS Buckets, etc)"
+  type        = list(string)
 }
 
-variable "access_users" {
-  description = "Members of the var.access_group, needed separately by Neuroglancer."
+variable "admin_users" {
+  description = "Members with admin access to the cluster resources (JHub, GCS Buckets, etc)"
   type        = list(string)
 }
 
@@ -95,10 +85,10 @@ variable "frontend_client_secret" {
   type = string
 }
 
-variable "jhub_client_id" {
+variable "google_client_id" {
   type = string
 }
 
-variable "jhub_client_secret" {
+variable "google_client_secret" {
   type = string
 }

@@ -29,18 +29,28 @@ resource "helm_release" "daskhub" {
   }
 
   set {
-    name  = "jupyterhub.hub.config.GitHubOAuthenticator.client_id"
-    value = var.jhub_client_id
+    name  = "jupyterhub.hub.config.GoogleOAuthenticator.client_id"
+    value = var.google_client_id
   }
 
   set {
-    name  = "jupyterhub.hub.config.GitHubOAuthenticator.client_secret"
-    value = var.jhub_client_secret
+    name  = "jupyterhub.hub.config.GoogleOAuthenticator.client_secret"
+    value = var.google_client_secret
   }
 
   set {
-    name  = "jupyterhub.hub.config.GitHubOAuthenticator.oauth_callback_url"
-    value = "https://${google_dns_record_set.jhub.name}/hub/oauth_callback"
+    name  = "jupyterhub.hub.config.GoogleOAuthenticator.oauth_callback_url"
+    value = "https://${trimsuffix(google_dns_record_set.jhub.name, ".")}/hub/oauth_callback"
+  }
+
+  set {
+    name  = "jupyterhub.hub.config.GoogleOAuthenticator.admin_users"
+    value = "{${join(",", var.admin_users)}}"
+  }
+
+  set {
+    name  = "jupyterhub.hub.config.GoogleOAuthenticator.allowed_users"
+    value = "{${join(",", var.allowed_users)}}"
   }
 
   set {

@@ -16,21 +16,22 @@ Data Portal.
 One Time Setup
 ==============
 
-Google Group for Authentication
+Google Authentication
 -------------------------------
 
-Setup a Google Group with users that should have access to the cluster.
-The group will give them the following access:
+Google accounts are used to provide:
 
-- Read access to raw data and processed data in cloud Buckets
-- Access to the Data Portal website (eventually)
-- Access to the JupyterHub servers (eventually)
+- Read access to raw and processed data in GCS buckets
+- Login to Data Portal
+- Login to JupyterHub
+- Neuroglancer authentication for viewing data
 
-The group is input via the variable ``access_group``.
-
-Unfortunately, access to Neuroglancer is cannot be provided by the group,
-so the individual users of the group need to be copy-pasted into the
-variable ``access_users``.
+The list of accounts are specified in the variable ``allowed_users``.
+Admin privileges to the GCS Buckets and JupyterHub portal can be given
+to a subet of accounts by specifying them instead in the variable
+``admin_users``.  Note that any Google Account, including Google Workspaces,
+can be used -- be sure to always include the domain (e.g. user@stanford.edu
+or user@gmail.com).
 
 
 Neuroglancer Authentication Server
