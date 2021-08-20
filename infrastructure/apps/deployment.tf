@@ -162,6 +162,10 @@ resource "kubernetes_deployment" "frontend" {
             }
           }
           env {
+            name  = "FRONTEND_USERS"
+            value = join(",", concat(var.allowed_users, var.admin_users))
+          }
+          env {
             name  = "STARMAP_NGAUTH_SERVER"
             value = "https://${local.project}.appspot.com"
 

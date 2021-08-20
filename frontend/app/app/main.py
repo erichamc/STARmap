@@ -7,7 +7,7 @@ import stringcase
 from app.core.pipeline import pipeline_bp
 from flask import Flask, abort, redirect, request, session, url_for
 from flask_breadcrumbs import Breadcrumbs
-from flask_dance.contrib.github import github, make_github_blueprint
+from flask_dance.contrib.google import google, make_google_blueprint
 from flask_moment import Moment
 
 # For testing locally without https
@@ -20,14 +20,7 @@ Moment(app)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY")
 app.config["MOMENT_DEFAULT_FORMAT"] = "YYYY-MM-DD HH:mm"
 
-allowed_github_users = [
-    "chrisroat",
-    "deissero",
-    "erichamc",
-    "weallen",
-    "yiming7chen",
-    "Yiming7Chen",
-]
+allowed_users = set(os.environ["FRONTEND_USERS"].split(","))
 
 if "FRONTEND_CLIENT_ID" in os.environ:
     # The before_request setup needs to happen *before* the blueprints are registered below.
@@ -37,21 +30,22 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         # by health and readiness monitors.
         if request.path == "/":
             return
-        if not github.authorized:
+        if not google.authorized:
             session["next_url"] = request.url
-            return redirect(url_for("github.login"))
-        resp = github.get("/user")
+            return redirect(url_for("google.login"))
+        resp = google.get("/oauth2/v1/userinfo")
         if not resp.ok:
             abort(401)
         data = resp.json()
-        if data["login"] not in allowed_github_users:
+        if data["email"] not in allowed_users:
             abort(403)
 
-    github_bp = make_github_blueprint(
+    login_bp = make_google_blueprint(
         client_id=os.environ["FRONTEND_CLIENT_ID"],
         client_secret=os.environ["FRONTEND_CLIENT_SECRET"],
+        scope=["profile", "email"],
     )
-    app.register_blueprint(github_bp, url_prefix="/login")
+    app.register_blueprint(login_bp, url_prefix="/login")
 
 app.register_blueprint(pipeline_bp)
 
