@@ -26,7 +26,6 @@ from flask import (
     redirect,
     render_template,
     request,
-    session,
     url_for,
 )
 from flask.helpers import send_from_directory
@@ -138,8 +137,6 @@ def send_static(path):
 @register_breadcrumb(pipeline_bp, ".", "StarMap")
 def index():
     """Endpoint for basic landing page."""
-    if "next_url" in session:
-        redirect(session["next_url"])
     return render_template("index.html")
 
 

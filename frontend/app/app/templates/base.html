@@ -69,6 +69,14 @@
                     {%- endfor -%}
                 </ol>
             </div>
+            {% if authorized_email %}
+            <div class="navbar-nav">
+                <p class="navbar-text">{{ authorized_email }}</p>
+                <a role="button" class="btn btn-sm" href="/logout">
+                    <i class="fa fa-sign-out"></i> Logout
+                </a>
+            </div>
+            {% endif %}
         </div>
     </nav>
 

@@ -23,6 +23,7 @@ setuptools.setup(
     ],
     python_requires=">=3.7",
     install_requires=[
+        "blinker",
         "bokeh",
         "datajoint>=0.12",
         "flask",
