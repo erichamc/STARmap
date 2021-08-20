@@ -164,13 +164,9 @@ Example:
    aws_access_key_id     = "***"
    aws_secret_access_key = "***"
 
-   # GitHub
-   frontend_client_id     = "***"
-   frontend_client_secret = "***"
-
-   # GitHub
-   jhub_client_id     = "***"
-   jhub_client_secret = "***"
+   # Google
+   google_client_id     = "***"
+   google_client_secret = "***"
 
 
 Deploy cluster

@@ -43,7 +43,11 @@ if "FRONTEND_CLIENT_ID" in os.environ:
     login_bp = make_google_blueprint(
         client_id=os.environ["FRONTEND_CLIENT_ID"],
         client_secret=os.environ["FRONTEND_CLIENT_SECRET"],
-        scope=["profile", "email"],
+        scope=[
+            "https://www.googleapis.com/auth/userinfo.email",
+            "https://www.googleapis.com/auth/userinfo.profile",
+            "openid",
+        ],
     )
     app.register_blueprint(login_bp, url_prefix="/login")
 

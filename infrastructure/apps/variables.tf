@@ -77,14 +77,6 @@ variable "aws_secret_access_key" {
   type = string
 }
 
-variable "frontend_client_id" {
-  type = string
-}
-
-variable "frontend_client_secret" {
-  type = string
-}
-
 variable "google_client_id" {
   type = string
 }

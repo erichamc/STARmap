@@ -49,16 +49,24 @@ resource "random_password" "frontend_secret_key" {
   override_special = "abcdef"
 }
 
-resource "kubernetes_secret" "frontend_secrets" {
-  metadata {
-    name      = "frontend-secrets"
-    namespace = kubernetes_namespace.starmap.metadata[0].name
-  }
-  data = {
-    FRONTEND_CLIENT_ID     = var.frontend_client_id
-    FRONTEND_CLIENT_SECRET = var.frontend_client_secret
+locals {
+  frontend_secrets = {
+    FRONTEND_CLIENT_ID     = var.google_client_id
+    FRONTEND_CLIENT_SECRET = var.google_client_secret
     SECRET_KEY             = random_password.frontend_secret_key.result
   }
+}
+
+resource "random_id" "frontend_secrets" {
+  byte_length = 4
+  keepers     = local.frontend_secrets
+}
+resource "kubernetes_secret" "frontend_secrets" {
+  metadata {
+    name      = "frontend-secrets-${random_id.frontend_secrets.hex}"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+  data = random_id.frontend_secrets.keepers
 }
 
 resource "kubernetes_secret" "gcs_readonly" {
