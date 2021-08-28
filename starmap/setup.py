@@ -33,7 +33,7 @@ setuptools.setup(
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@852ec1e90e3c4c810d9a3adfe7fecbd4ecec7cd2",
         "cupy-cuda102>=9.1",
         "cucim>=21.06.0",
-        "dask[complete]==2021.7.2",
+        "dask[complete]==2021.8.1",
         "dask_gateway==0.9.0",
         "dask_image>=0.6",
         # Datajoint is a custom version which adds direct support for dask and fsspec.
