@@ -40,7 +40,7 @@ flask==2.0.1; python_version >= '3.6'
 fsspec[gcs,s3]==2021.7.0; python_version >= '3.6'
 future==0.18.2; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
 gcsfs==2021.7.0
-git+https://github.com/deisseroth-lab/cellpose.git@852ec1e90e3c4c810d9a3adfe7fecbd4ecec7cd2#egg=cellpose
+git+https://github.com/deisseroth-lab/cellpose.git@34258c92d1db819cb522ed296a86f9dace64b02d#egg=cellpose
 git+https://github.com/deisseroth-lab/datajoint-python.git@eff49ae3f9a266077795953da1e3e38c27ba6032#egg=datajoint
 google-apitools==0.5.32; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
 google-auth-oauthlib==0.4.5; python_version >= '3.6'

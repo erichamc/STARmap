@@ -40,7 +40,7 @@
 "Pygments","2.10.0","BSD License","Georg Brandl","https://pygments.org/"
 "Werkzeug","2.0.1","BSD License","Armin Ronacher","https://palletsprojects.com/p/werkzeug/"
 "backcall","0.2.0","BSD License","Thomas Kluyver","https://github.com/takluyver/backcall"
-"cellpose","0.0.1.26.dev233+g852ec1e","BSD License","Marius Pachitariu and Carsen Stringer","https://github.com/MouseLand/cellpose"
+"cellpose","0.0.1.26.dev253+g34258c9","BSD License","Marius Pachitariu and Carsen Stringer","https://github.com/MouseLand/cellpose"
 "click","8.0.1","BSD License","Armin Ronacher","https://palletsprojects.com/p/click/"
 "cloudpickle","1.6.0","BSD License","Cloudpipe","https://github.com/cloudpipe/cloudpickle"
 "dask","2021.8.1","BSD License","UNKNOWN","https://github.com/dask/dask/"
