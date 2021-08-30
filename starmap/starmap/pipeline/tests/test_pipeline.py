@@ -1,5 +1,7 @@
 """Tests for pipeline_test.py"""
+import pathlib
 import shutil
+import uuid
 from datetime import datetime
 
 import numpy as np
@@ -675,19 +677,22 @@ def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big, resolution
         models.AcquisitionMetadata.populate()
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
 
-        tiff_path = tmp_path / "tiff_stack" / f"rnd{rnd}"
+        models.TiffStack.populate()
+        tsr = models.TiffStackRound()
+        attr = tsr.heading["tiff_stack_round_path"]
+        unique_id = uuid.uuid1()
+        tiff_path = tsr.external[attr.store]._make_uuid_path(unique_id)
         tiff_stack_round_key = {
             **acq_round,
             "acquisition_round": rnd,
-            "tiff_stack_round_path": str(tiff_path),
+            "tiff_stack_round_path": unique_id,
             "tiff_stack_round_begin_ts": datetime.utcnow(),
         }
-        models.TiffStack.populate()
-        models.TiffStackRound().insert1(tiff_stack_round_key, allow_direct_insert=True)
+        tsr.insert1(tiff_stack_round_key, allow_direct_insert=True)
 
         # Write fake data to tiff stack.
         for chn, data_chn in enumerate(data_rnd):
-            tiff_path_chn = tiff_path / f"CH_{chn}" / "F0.tif"
+            tiff_path_chn = pathlib.Path(tiff_path) / f"CH_{chn}" / "F0.tif"
             tiff_path_chn.parent.mkdir(parents=True)
             tifffile.imwrite(tiff_path_chn, data_chn)
 

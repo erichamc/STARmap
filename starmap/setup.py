@@ -37,7 +37,7 @@ setuptools.setup(
         "dask_gateway==0.9.0",
         "dask_image>=0.6",
         # Datajoint is a custom version which adds direct support for dask and fsspec.
-        "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@eff49ae3f9a266077795953da1e3e38c27ba6032",
+        "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@54949dba52c220add38b43b513f38d2ce261da05",
         "gcsfs>=0.8",
         "h5py>=2.10",
         "lmfit>=1.0.0",

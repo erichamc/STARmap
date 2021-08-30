@@ -1,6 +1,7 @@
 """Datajoint pipeline schema for starmap pipeline."""
 import logging
 import os
+import uuid
 from datetime import datetime
 
 import dask.array as da
@@ -56,6 +57,17 @@ def get_schema_and_models(db_name=None):
         db_name = os.environ["STARMAP_DB"]
     schema = dj.schema(db_name)
 
+    dj.config["stores"] = {
+        "processing": {
+            "protocol": "fsspec",
+            "location": os.environ["PROCESSING_PATH"] + "/data",
+        },
+        "visualization": {
+            "protocol": "fsspec",
+            "location": os.environ["VISUALIZATION_PATH"] + "/data",
+        },
+    }
+
     class ParamsMixin:
         @property
         def key_source(self):
@@ -64,27 +76,20 @@ def get_schema_and_models(db_name=None):
     class PathTableMixin:
         """Provides methods for creating paths unique to a db key."""
 
-        def proc_path(self, column, key):
-            return self._path(column, key, "PROCESSING_PATH")
+        def owned_filepath(self, column, key):
+            attr = self.heading[column]
+            assert attr.is_owned_filepath
 
-        def viz_path(self, column, key):
-            return self._path(column, key, "VISUALIZATION_PATH")
+            # primary_attrs = set(self.primary_key)
+            # try:
+            #    primary_key = {a: key[a] for a in primary_attrs}
+            # except KeyError as err:
+            #    raise PipelineError("key needs all primary attributes") from err
+            # unique_id = uuid.UUID(dj.hash.key_hash(primary_key))
+            unique_id = uuid.uuid1()
 
-        def _path(self, column, key, path_var):
-            """Given a key, provide a unique path based on the base directory, db and table."""
-            basedir = os.environ[path_var]
-            primary_attrs = set(self.primary_key)
-            try:
-                primary_key = {a: key[a] for a in primary_attrs}
-            except KeyError as err:
-                raise PipelineError("key needs all primary attributes") from err
-
-            key_hash = dj.hash.key_hash(primary_key)
-            path_full = io.join(
-                basedir, "data", self.database, self.table_name, column, key_hash
-            )
-            key[column] = path_full
-            return path_full
+            key[column] = unique_id
+            return self.external[attr.store]._make_uuid_path(unique_id)
 
     class ConvertTableMixin(PathTableMixin):
         """Provides methods for doing conversion of data to z-proj, tiff, and viz formats."""
@@ -115,26 +120,23 @@ def get_schema_and_models(db_name=None):
 
         def write_z_proj(self, arr_z, resolution, prefix, key):
             column_z = f"{prefix}_z_path"
-            path_z = self.proc_path(column_z, key)
+            path_z = self.owned_filepath(column_z, key)
             task_z = storage.write_array(arr_z, path_z, overwrite=True)
 
             column_tiff = f"{prefix}_tiff_path"
-            path_tiff = self.viz_path(column_tiff, key)
-            # Make tiff filename readable, as they are often downloaded.
-            path_tiff = pipeline_utils.make_readable_tiff_path(key, path_tiff)
-            key[column_tiff] = path_tiff
+            path_tiff = self.owned_filepath(column_tiff, key)
             task_tiff = storage.write_imagej_tiff(arr_z, path_tiff, resolution)
             return task_z, task_tiff
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
             column = f"{prefix}_viz_path"
-            path = self.viz_path(column, key)
+            path = self.owned_filepath(column, key)
             task = storage.write_cloud_volume(
                 arr, resolution, path, layer_type=layer_type, overwrite=True
             )
 
             column_z = f"{prefix}_viz_z_path"
-            path_z = self.viz_path(column_z, key)
+            path_z = self.owned_filepath(column_z, key)
             task_z = storage.write_cloud_volume(
                 arr_z, resolution, path_z, layer_type=layer_type, overwrite=True
             )
@@ -353,7 +355,7 @@ def get_schema_and_models(db_name=None):
             -> AcquisitionRoundMetadata
             ---
             tiff_stack_round_begin_ts : timestamp
-            tiff_stack_round_path = NULL : varchar(2000)
+            tiff_stack_round_path = NULL : owned_filepath@processing
             tiff_stack_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -374,7 +376,7 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_fov_len",
                 )
 
-                path = self.proc_path("tiff_stack_round_path", key)
+                path = self.owned_filepath("tiff_stack_round_path", key)
                 tasks = storage.ims_to_tiff_stack(
                     full_prefix, num_channels, shape, fov_len, path
                 )
@@ -448,7 +450,7 @@ def get_schema_and_models(db_name=None):
             -> TiffStackRound
             ---
             preprocess_round_begin_ts: timestamp
-            preprocess_round_path: varchar(2000)
+            preprocess_round_path: owned_filepath@processing
             preprocess_round_resolution: blob
 
             preprocess_round_end_ts = CURRENT_TIMESTAMP : timestamp
@@ -516,7 +518,7 @@ def get_schema_and_models(db_name=None):
                     if encoding not in {"DAPI", "RNA", "", "null", None}:
                         deconv_channels.append(acq_channel["acquisition_channel"])
 
-                path = self.proc_path("preprocess_round_path", key)
+                path = self.owned_filepath("preprocess_round_path", key)
 
                 tasks = reconstruction.preprocess_tiff_stack(
                     tiff_path,
@@ -574,8 +576,8 @@ def get_schema_and_models(db_name=None):
             -> PreprocessRound
             ---
             stitch_round_begin_ts: timestamp
-            stitch_round_path: varchar(2000)
-            stitch_round_solutions_path: varchar(2000)
+            stitch_round_path: owned_filepath@processing
+            stitch_round_solutions_path: owned_filepath@processing
 
             stitch_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -603,8 +605,8 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_fov_len",
                 )
 
-                path = self.proc_path("stitch_round_path", key)
-                solutions_path = self.proc_path("stitch_round_solutions_path", key)
+                path = self.owned_filepath("stitch_round_path", key)
+                solutions_path = self.owned_filepath("stitch_round_solutions_path", key)
 
                 params = (Pipeline.StitchParams & key).fetch1()
 
@@ -714,10 +716,10 @@ def get_schema_and_models(db_name=None):
             ---
             stitch_convert_round_begin_ts: timestamp
 
-            stitch_convert_round_z_path: varchar(2000)
-            stitch_convert_round_viz_path: varchar(2000)
-            stitch_convert_round_viz_z_path: varchar(2000)
-            stitch_convert_round_tiff_path: varchar(2000)
+            stitch_convert_round_z_path: owned_filepath@processing
+            stitch_convert_round_viz_path: owned_filepath@visualization
+            stitch_convert_round_viz_z_path: owned_filepath@visualization
+            stitch_convert_round_tiff_path: owned_filepath@visualization
 
             stitch_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -992,7 +994,7 @@ def get_schema_and_models(db_name=None):
             register_full_round_begin_ts: timestamp
 
             register_full_round_shifts: longblob
-            register_full_round_path: varchar(2000)
+            register_full_round_path: owned_filepath@processing
 
             register_full_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1070,7 +1072,7 @@ def get_schema_and_models(db_name=None):
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth)
 
                 data_reg = data_reg.rechunk({0: -1})  # Write all channels together
-                path = self.proc_path("register_full_round_path", key)
+                path = self.owned_filepath("register_full_round_path", key)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
                 utils.compute(tasks)
 
@@ -1126,10 +1128,10 @@ def get_schema_and_models(db_name=None):
             ---
             register_convert_round_begin_ts: timestamp
 
-            register_convert_round_z_path: varchar(2000)
-            register_convert_round_viz_path: varchar(2000)
-            register_convert_round_viz_z_path: varchar(2000)
-            register_convert_round_tiff_path: varchar(2000)
+            register_convert_round_z_path: owned_filepath@processing
+            register_convert_round_viz_path: owned_filepath@visualization
+            register_convert_round_viz_z_path: owned_filepath@visualization
+            register_convert_round_tiff_path: owned_filepath@visualization
 
             register_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1238,16 +1240,16 @@ def get_schema_and_models(db_name=None):
             -> FeaturizeSparseParams
             ---
             featurize_sparse_begin_ts: timestamp
-            featurize_sparse_coords_path: varchar(2000)
-            featurize_sparse_signal_path: varchar(2000)
+            featurize_sparse_coords_path: owned_filepath@processing
+            featurize_sparse_signal_path: owned_filepath@processing
             featurize_sparse_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 key["featurize_sparse_begin_ts"] = datetime.utcnow()
 
-                coords_path = self.proc_path("featurize_sparse_coords_path", key)
-                signal_path = self.proc_path("featurize_sparse_signal_path", key)
+                coords_path = self.owned_filepath("featurize_sparse_coords_path", key)
+                signal_path = self.owned_filepath("featurize_sparse_signal_path", key)
 
                 params = (Pipeline.FeaturizeSparseParams & key).fetch1()
                 minmass = params["featurize_sparse_minmass"]
@@ -1329,7 +1331,7 @@ def get_schema_and_models(db_name=None):
             -> RegisterFullRound
             ---
             normalize_round_begin_ts: timestamp
-            normalize_round_path: varchar(2000)
+            normalize_round_path: owned_filepath@processing
             normalize_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1358,7 +1360,7 @@ def get_schema_and_models(db_name=None):
                 channel_ref = channels.index(channel_base)
                 data_norm = featurization.normalize(data, channel_ref)
 
-                path = self.proc_path("normalize_round_path", key)
+                path = self.owned_filepath("normalize_round_path", key)
                 tasks = storage.write_array(data_norm, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
@@ -1424,20 +1426,26 @@ def get_schema_and_models(db_name=None):
             -> FeaturizeParams
             ---
             featurize_begin_ts: timestamp
-            featurize_coords_path: varchar(2000)
-            featurize_signal_path: varchar(2000)
-            featurize_gene_path: varchar(2000)
-            featurize_barcode_path: varchar(2000)
+            featurize_coords_path: owned_filepath@processing
+            featurize_signal_path: owned_filepath@processing
+            featurize_gene_path: owned_filepath@processing
+            featurize_barcode_path: owned_filepath@processing
             featurize_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
                 key["featurize_begin_ts"] = datetime.utcnow()
 
-                featurize_coords_path = self.proc_path("featurize_coords_path", key)
-                featurize_signal_path = self.proc_path("featurize_signal_path", key)
-                featurize_gene_path = self.proc_path("featurize_gene_path", key)
-                featurize_barcode_path = self.proc_path("featurize_barcode_path", key)
+                featurize_coords_path = self.owned_filepath(
+                    "featurize_coords_path", key
+                )
+                featurize_signal_path = self.owned_filepath(
+                    "featurize_signal_path", key
+                )
+                featurize_gene_path = self.owned_filepath("featurize_gene_path", key)
+                featurize_barcode_path = self.owned_filepath(
+                    "featurize_barcode_path", key
+                )
 
                 barcode_map = (Pipeline.Acquisition & key).fetch1(
                     "acquisition_barcode_map"
@@ -1519,7 +1527,7 @@ def get_schema_and_models(db_name=None):
             -> NucleusSegmentParams
             ---
             nucleus_segment_begin_ts: timestamp
-            nucleus_segment_path: varchar(2000)
+            nucleus_segment_path: owned_filepath@processing
             nucleus_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1578,7 +1586,7 @@ def get_schema_and_models(db_name=None):
                     use_anisotropy,
                 )
 
-                path = self.proc_path("nucleus_segment_path", key)
+                path = self.owned_filepath("nucleus_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
@@ -1592,10 +1600,10 @@ def get_schema_and_models(db_name=None):
             ---
             nucleus_segment_convert_begin_ts: timestamp
 
-            nucleus_segment_convert_z_path: varchar(2000)
-            nucleus_segment_convert_viz_path: varchar(2000)
-            nucleus_segment_convert_viz_z_path: varchar(2000)
-            nucleus_segment_convert_tiff_path: varchar(2000)
+            nucleus_segment_convert_z_path: owned_filepath@processing
+            nucleus_segment_convert_viz_path: owned_filepath@visualization
+            nucleus_segment_convert_viz_z_path: owned_filepath@visualization
+            nucleus_segment_convert_tiff_path: owned_filepath@visualization
 
             nucleus_segment_convert_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1633,7 +1641,7 @@ def get_schema_and_models(db_name=None):
             -> CellSegmentParams
             ---
             cell_segment_begin_ts: timestamp
-            cell_segment_path: varchar(2000)
+            cell_segment_path: owned_filepath@processing
             cell_segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1703,7 +1711,7 @@ def get_schema_and_models(db_name=None):
                     use_anisotropy,
                 )
 
-                path = self.proc_path("cell_segment_path", key)
+                path = self.owned_filepath("cell_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils.compute(tasks)
                 self.insert1(key)
@@ -1718,10 +1726,10 @@ def get_schema_and_models(db_name=None):
             ---
             cell_segment_convert_begin_ts: timestamp
 
-            cell_segment_convert_z_path: varchar(2000)
-            cell_segment_convert_viz_path: varchar(2000)
-            cell_segment_convert_viz_z_path: varchar(2000)
-            cell_segment_convert_tiff_path: varchar(2000)
+            cell_segment_convert_z_path: owned_filepath@processing
+            cell_segment_convert_viz_path: owned_filepath@visualization
+            cell_segment_convert_viz_z_path: owned_filepath@visualization
+            cell_segment_convert_tiff_path: owned_filepath@visualization
 
             cell_segment_convert_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1757,7 +1765,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpandParams
             ---
             cell_expand_begin_ts: timestamp
-            cell_expand_path: varchar(2000)
+            cell_expand_path: owned_filepath@processing
             cell_expand_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1786,7 +1794,7 @@ def get_schema_and_models(db_name=None):
 
                 data = segmentation.segment_dilation(data_seg, footprint, iterations)
 
-                path = self.proc_path("cell_expand_path", key)
+                path = self.owned_filepath("cell_expand_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
 
                 utils.compute(tasks)
@@ -1799,10 +1807,10 @@ def get_schema_and_models(db_name=None):
             ---
             cell_expand_convert_begin_ts: timestamp
 
-            cell_expand_convert_z_path: varchar(2000)
-            cell_expand_convert_viz_path: varchar(2000)
-            cell_expand_convert_viz_z_path: varchar(2000)
-            cell_expand_convert_tiff_path: varchar(2000)
+            cell_expand_convert_z_path: owned_filepath@processing
+            cell_expand_convert_viz_path: owned_filepath@visualization
+            cell_expand_convert_viz_z_path: owned_filepath@visualization
+            cell_expand_convert_tiff_path: owned_filepath@visualization
 
             cell_expand_convert_end_ts = CURRENT_TIMESTAMP : timestamp
             """
@@ -1898,7 +1906,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpand
             ---
             feature_segment_join_begin_ts: timestamp
-            feature_segment_join_path: varchar(2000)
+            feature_segment_join_path: owned_filepath@processing
             feature_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1917,7 +1925,7 @@ def get_schema_and_models(db_name=None):
 
                 df_hull_join = feature_segment_join.join(ddf_coords, segment_arr)
 
-                feature_segment_join_path = self.proc_path(
+                feature_segment_join_path = self.owned_filepath(
                     "feature_segment_join_path", key
                 )
                 tasks = storage.write_df(

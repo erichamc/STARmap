@@ -57,19 +57,6 @@ def update_metadata_key(models, key):
     return key
 
 
-def make_readable_tiff_path(key, tp):
-    """Add helpful filename prefix to tiffs that are downloaded."""
-    dirname = io.dirname(tp)
-    basename = io.basename(tp)
-    acq = key["acquisition_name"]
-    if "acquisition_round" in key:
-        rnd = key["acquisition_round"]
-        basename = f"{acq}-R{rnd}-{basename}.tiff"
-    else:
-        basename = f"{acq}-{basename}.tiff"
-    return io.join(dirname, basename)
-
-
 class MultiRoundViz:
     def __init__(self, model, chn_model, col_prefix):
         self.model = model
@@ -92,11 +79,12 @@ class MultiRoundViz:
             column = f"{self.col_prefix}_z_path"
         else:
             raise ValueError("Unknown viz kind: %s" % kind)
-        key_rnd = (self.model & key_rnd).fetch1()
-        ch_names = (self.chn_model & key_rnd).channel_names()
+        model_restrict = {k: key_rnd[k] for k in self.model.primary_key}
+        model_key_rnd = (self.model & model_restrict).fetch1()
+        chn_names = (self.chn_model & model_key_rnd).channel_names()
         rnd = key_rnd["acquisition_round"]
-        name = key2text(key_rnd) + f"-r{rnd}-{kind}"
-        return (name, key_rnd[column], ch_names)
+        name = key2text(model_key_rnd) + f"-r{rnd}-{kind}"
+        return (name, model_key_rnd[column], chn_names)
 
 
 def segment_viz(models, key, z_max=False):
