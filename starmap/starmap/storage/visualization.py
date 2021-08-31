@@ -198,6 +198,6 @@ def igneous_local(src, **kwargs):
     `kwargs` is not used.   It is there to allow code to force this to be a dependency
     of a dask task which is storing the original data.
     """
-    with tempfile.TemporaryDirectory(dir="/workdir") as queue:
+    with tempfile.TemporaryDirectory() as queue:
         igneous_downsample(src, queue)
         command.execute(["igneous", "execute", "--min-sec", "0.1", queue])

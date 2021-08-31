@@ -27,6 +27,9 @@ setuptools.setup(
     scripts=[
         "starmap/pipeline/starmap_runner.py",
     ],
+    package_data={
+        "starmap": ["segmentation/cellpose_models/*"],
+    },
     install_requires=[
         # Direct dependencies
         # Cellpose is a custom version which removes global logging.

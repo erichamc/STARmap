@@ -31,6 +31,7 @@ def test_rescale_image_xy_float():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 @pytest.mark.parametrize("max_img_slice_bytes", [6e8, 1500])
 def test_zoom_xy_and_crop(max_img_slice_bytes):
     """Test correctness of zoom_xy_and_crop, including low-mem case that causes slicing."""
@@ -43,6 +44,7 @@ def test_zoom_xy_and_crop(max_img_slice_bytes):
     np.testing.assert_equal(actual, expected)
 
 
+@pytest.mark.gpu
 @pytest.mark.parametrize(
     "shape",
     [

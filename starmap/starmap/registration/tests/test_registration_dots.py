@@ -43,6 +43,7 @@ def vol():
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_calculate_shifts(vol):
     """Test chunked registration for all base rounds and channels."""
     expected = np.array(
@@ -65,6 +66,7 @@ def test_calculate_shifts(vol):
 
 
 @pytest.mark.smoke
+@pytest.mark.gpu
 def test_calculate_shifts_chunk(vol):
     """Test single chunk registration for all base rounds and channels."""
     expected = np.array(
