@@ -2,6 +2,7 @@
 import functools
 import logging
 import operator
+import os
 
 import dask
 import dask.array as da
@@ -10,6 +11,9 @@ import numpy as np
 from starmap.segmentation import segmentation_utils
 
 logger = logging.getLogger(__name__)
+
+dir_path = os.path.dirname(os.path.realpath(__file__))
+os.environ["CELLPOSE_LOCAL_MODELS_PATH"] = os.path.join(dir_path, "cellpose_models")
 
 
 class SegmentationError(Exception):
