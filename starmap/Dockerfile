@@ -28,8 +28,6 @@ RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
     -S src/ \
     && make
 
-
-
 FROM ${BASE_CONTAINER} AS base
 
 LABEL maintainer="Chris Roat <croat@stanford.edu>"
@@ -48,19 +46,27 @@ ENV USER_INSTALL=${NB_USER:-root}
 ENV HOMEDIR=${HOME:-/root}
 ENV PATH /usr/local/bin:$PATH
 
+# Install openmpi, Google Cloud SDK, and Fiji.  Fiji includes the "Diffraction PSF 3D"
+# plugin. Fiji is limited to version 1.51 because later version no longer run the plugin.
 # openssh-client is needed because openmpi checks for the existance of ssh.
 RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
     curl \
     openmpi-bin \
     openssh-client \
+    && echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" \
+    | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list \
+    && curl https://packages.cloud.google.com/apt/doc/apt-key.gpg \
+    | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add - \
+    && apt-get update \
+    && apt-get install -y google-cloud-sdk \
     && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Google Cloud SDK
-RUN echo "deb [signed-by=/usr/share/keyrings/cloud.google.gpg] https://packages.cloud.google.com/apt cloud-sdk main" | tee -a /etc/apt/sources.list.d/google-cloud-sdk.list
-RUN curl https://packages.cloud.google.com/apt/doc/apt-key.gpg | apt-key --keyring /usr/share/keyrings/cloud.google.gpg add -
-RUN apt-get update && apt-get install -y google-cloud-sdk && apt-get clean
+    && rm -rf /var/lib/apt/lists/* \
+    && gsutil cp gs://starmap-prod/source_code/fiji-linux64-1.51w.tgz /tmp \
+    && mkdir /opt/fiji \
+    && tar -xzf /tmp/fiji-linux64-1.51w.tgz -C /opt/fiji \
+    && ln -s /opt/fiji/Fiji.app/ImageJ-linux64 /usr/local/bin/fiji \
+    && rm -rf /tmp/fiji-linux64-1.51w.tgz
 
 WORKDIR ${HOMEDIR}
 
