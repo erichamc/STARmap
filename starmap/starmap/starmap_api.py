@@ -207,8 +207,8 @@ class DataApi:
             Column: hull_id
         """
         query = self.models.FeatureSegmentJoin * self.models.Specification & self.key
-        path_cell_join = query.fetch1("feature_segment_join_path")
-        return storage.read_df(path_cell_join).compute()
+        df_bytes = query.fetch1("feature_segment_join")
+        return storage.bytes_to_pd(df_bytes)
 
     def hulls(self):
         """Returns dask.DataFrame of convex_hulls of cells.
@@ -219,9 +219,8 @@ class DataApi:
             Index: hull_id
             Column: hull (list of coordinates)
         """
-        df_bytes = (
-            self.models.ConvexHull * self.models.Specification & self.key
-        ).fetch1("convex_hull")
+        query = self.models.ConvexHull * self.models.Specification & self.key
+        df_bytes = query.fetch1("convex_hull")
         return storage.bytes_to_pd(df_bytes)
 
     def segment_metadata(self):

@@ -1927,7 +1927,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpand
             ---
             feature_segment_join_begin_ts: timestamp
-            feature_segment_join_path: owned_filepath@processing
+            feature_segment_join: longblob
             feature_segment_join_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1944,15 +1944,9 @@ def get_schema_and_models(db_name=None):
 
                 from starmap import feature_segment_join
 
-                df_hull_join = feature_segment_join.join(ddf_coords, segment_arr)
-
-                feature_segment_join_path = self.owned_filepath(
-                    "feature_segment_join_path", key
-                )
-                tasks = storage.write_df(
-                    df_hull_join, feature_segment_join_path, overwrite=True
-                )
-                utils.compute(tasks)
+                ddf_hull_join = feature_segment_join.join(ddf_coords, segment_arr)
+                (df_hull_join,) = utils.compute(ddf_hull_join)
+                key["feature_segment_join"] = storage.pd_to_bytes(df_hull_join)
                 self.insert1(key)
 
         @schema
