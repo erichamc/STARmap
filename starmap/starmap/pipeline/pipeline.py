@@ -495,7 +495,9 @@ def get_schema_and_models(db_name=None):
                     and tophat_selem is None
                     and tophat_filter_sigma is None
                 ):
-                    key["preprocess_round_path"] = tiff_path
+                    # NOTE: Paths are stored as uuids, which datajoint will re-interpret.
+                    # To extract the uuid from an existing path, it is just the last part of the path.
+                    key["preprocess_round_path"] = uuid.UUID(io.basename(tiff_path))
                     key["preprocess_round_resolution"] = tuple(resolution_nm)
                     self.insert1(key)
                     return
