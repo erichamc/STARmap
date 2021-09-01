@@ -17,12 +17,6 @@
     },
     {
       "path": "cloud_functions"
-    },
-    {
-      "path": "dask_gpu_notebook"
-    },
-    {
-      "path": "dask_gpu_worker"
     }
   ],
   "settings": {
