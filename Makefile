@@ -1,13 +1,13 @@
 # Helpful targets for common chores.
 
-# Use docker-compose 1.28.0:
-# sudo curl -L "https://github.com/docker/compose/releases/download/1.28.0/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+.EXPORT_ALL_VARIABLES:
 
 # All subdirectories should have same version -- use the starmap version.
 # Tags cannot contain plus sign:
 # https://docs.docker.com/engine/reference/commandline/tag/
-.EXPORT_ALL_VARIABLES:
 TAG = $(shell python3 starmap/setup.py --version version | tr + -)
+
+# Turn off native builds, which are having SSL mismatch issues
 COMPOSE_DOCKER_CLI_BUILD = 0
 
 build_base:
@@ -20,6 +20,8 @@ build: build_base
 push: build
 	docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
+# Testing
+
 build_worker:
 	docker-compose build miniforge3 dask_worker starmap_worker
 
@@ -29,5 +31,11 @@ smoke_test:
 pipeline_test:
 	docker-compose run test pytest /starmap/starmap/pipeline/tests/test_pipeline.py
 
+pipeline_preprocess_test:
+	docker-compose run test pytest /starmap/starmap/pipeline/tests/test_pipeline_preprocess.py
+
 segmentation_test:
 	docker-compose run test pytest /starmap/starmap/segmentation
+
+terastitcher_test:
+	docker-compose run test pytest /starmap/starmap/stitch/tests/test_stitch.py::test_terastitch[True]

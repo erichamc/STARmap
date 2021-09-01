@@ -1,3 +1,6 @@
+# Use docker-compose 1.28.0:
+# sudo curl -L "https://github.com/docker/compose/releases/download/1.28.0/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+
 # In order to use "runtime: nvidia", the following is needed:
 #
 # $ cat /etc/docker/daemon.json
@@ -13,7 +16,6 @@
 version: "3.7"
 
 services:
-
   miniforge3:
     image: gcr.io/starmap-251322/miniforge3:${TAG}
     build:
@@ -83,7 +85,7 @@ services:
     environment:
       - MYSQL_ROOT_PASSWORD=simple
     healthcheck:
-      test: ["CMD", "mysqladmin" ,"ping", "-h", "localhost"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: "10s"
       retries: 6
 
