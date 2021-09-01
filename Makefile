@@ -23,5 +23,11 @@ push: build
 build_worker:
 	docker-compose build miniforge3 dask_worker starmap_worker
 
-test: build_worker
-	docker-compose up test
+smoke_test:
+	docker-compose run --remove-orphans test pytest -m smoke /starmap
+
+pipeline_test:
+	docker-compose run --remove-orphans test pytest /starmap/starmap/pipeline/tests/test_pipeline.py
+
+segmentation_test:
+	docker-compose run --remove-orphans test pytest /starmap/starmap/segmentation
