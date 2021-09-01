@@ -1,6 +1,7 @@
 from starmap import utils
 
 from .preprocess_tiff import preprocess_tiff_stack  # noqa
+from .psf import create_theoretical_psf  # noqa
 
 
 def convert_preprocess_params(
