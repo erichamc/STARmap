@@ -423,7 +423,12 @@ def get_schema_and_models(db_name=None):
             preprocess_pixel_rescale_xy = NULL : float
             preprocess_pixel_step_z = NULL : int
 
-            preprocess_psf_dirname = NULL: varchar(2000)
+            preprocess_psf_method = NULL : varchar(30)
+            preprocess_psf_wavelengths_nm = NULL : blob
+            preprocess_psf_index_of_refraction = NULL : float
+            preprocess_psf_numerical_aperture = NULL : float
+            preprocess_psf_diameter_um = NULL : float
+
             preprocess_deconv_iters = NULL: int
 
             preprocess_bg_subtract = NULL: float
@@ -467,16 +472,30 @@ def get_schema_and_models(db_name=None):
                 )
                 params = (Pipeline.PreprocessParams & key).fetch1()
 
+                psf_method = params["preprocess_psf_method"]
+                psf_wavelengths_nm = params["preprocess_psf_wavelengths_nm"]
+                psf_index = params["preprocess_psf_index_of_refraction"]
+                psf_na = params["preprocess_psf_numerical_aperture"]
+                psf_diameter_um = params["preprocess_psf_diameter_um"]
+
                 corr_version = params["color_correction_version"]
                 pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
                 pixel_step_z = params["preprocess_pixel_step_z"]
-                psf_path = params["preprocess_psf_dirname"]
                 deconv_iters = params["preprocess_deconv_iters"]
                 bg_subtract = params["preprocess_bg_subtract"]
                 tophat_diameter_nm = params["preprocess_tophat_diameter_nm"]
                 tophat_filter_sigma_nm = params["preprocess_tophat_filter_sigma_nm"]
 
                 from starmap import reconstruction
+
+                psf_data = reconstruction.create_theoretical_psf(
+                    psf_method,
+                    psf_wavelengths_nm,
+                    psf_index,
+                    psf_na,
+                    psf_diameter_um,
+                    resolution_nm,
+                )
 
                 (
                     tophat_selem,
@@ -490,7 +509,7 @@ def get_schema_and_models(db_name=None):
                     corr_version is None
                     and pixel_rescale_xy is None
                     and pixel_step_z is None
-                    and psf_path is None
+                    and psf_data is None
                     and bg_subtract is None
                     and tophat_selem is None
                     and tophat_filter_sigma is None
@@ -532,7 +551,7 @@ def get_schema_and_models(db_name=None):
                     bg_subtract,
                     tophat_selem,
                     tophat_filter_sigma,
-                    psf_path,
+                    psf_data,
                     deconv_iters,
                 )
                 utils.compute(tasks)

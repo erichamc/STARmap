@@ -1,6 +1,6 @@
 import dask
 
-from starmap import io, io_lib, storage
+from starmap import io, io_lib
 from starmap.storage import terastitcher_xml
 
 from . import preprocess, rescaling
@@ -16,14 +16,10 @@ def preprocess_tiff_stack(
     bg_subtract,
     tophat_selem,
     tophat_filter_sigma,
-    psf_dirname,
+    psf_data,
     deconv_iters,
 ):
     """Copies over updated terastitcher XML files and returns dasks tasks to preprocess a tiff stack."""
-
-    psf_full = None
-    if psf_dirname is not None:
-        psf_full = storage.read_array(psf_dirname)
 
     if zoom_xy is None:
         zoom_xy = {}
@@ -48,8 +44,8 @@ def preprocess_tiff_stack(
             else:
                 if channel in channels:
                     psf = None
-                    if psf_full is not None:
-                        psf = psf_full[channel]
+                    if psf_data is not None:
+                        psf = psf_data[channel]
                     task = dask.delayed(preprocess_tiff)(
                         in_file,
                         out_file,

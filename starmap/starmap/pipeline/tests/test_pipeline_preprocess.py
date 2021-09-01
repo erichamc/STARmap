@@ -122,14 +122,16 @@ def test_pipeline_deconvolve(schema_models, cluster_mgr, testdata, testdata_big)
     prefix = "testacq_round0_2020-02-03_14.16.23"
     done_file = str(testdata_big / "preprocess" / acq_name / (prefix + ".done"))
 
-    psf_dir = str(testdata / "psf_2channel")
-
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(
         dict(
             preprocess_params_name="testpsf",
             color_correction_version=0,
-            preprocess_psf_dirname=psf_dir,
+            preprocess_psf_method="fiji",
+            preprocess_psf_wavelengths_nm=[775, 525],
+            preprocess_psf_index_of_refraction=1.3339,
+            preprocess_psf_numerical_aperture=1.2,
+            preprocess_psf_diameter_um=8,
             preprocess_deconv_iters=1,
             preprocess_bg_subtract=110,
         )

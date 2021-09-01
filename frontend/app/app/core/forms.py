@@ -39,10 +39,20 @@ class PreprocessForm(FlaskForm):
         description="Optional.  Must be > 1",
     )
 
-    preprocess_psf_dirname = StringField(
-        "Directory of PSF in zarr format",
-        validators=[DataRequired(), Length(max=PATH_MAX_LEN)],
+    preprocess_psf_method = SelectField(
+        "PSF Generation method",
+        choices=[("", "No Deconvolution"), ("fiji", "Fiji")],
+        default="fiji",
     )
+    preprocess_psf_wavelengths_nm = IntTupleField(
+        "Channel Wavelengths",
+        validators=[TupleSize(5)],
+        description="Comma-separated list of length 5",
+    )
+    preprocess_psf_index_of_refraction = FloatField("Index of Refraction")
+    preprocess_psf_numerical_aperture = FloatField("Numerical Aperture")
+    preprocess_psf_diameter_um = FloatField("PSF Diameter")
+
     preprocess_deconv_iters = IntegerField(
         "Number of Richardson-Lucy deconvolution iterations to perform",
         validators=[DataRequired()],
