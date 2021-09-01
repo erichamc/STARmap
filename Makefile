@@ -1,18 +1,27 @@
 # Helpful targets for common chores.
 
+# Use docker-compose 1.28.0:
+# sudo curl -L "https://github.com/docker/compose/releases/download/1.28.0/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+
 # All subdirectories should have same version -- use the starmap version.
 # Tags cannot contain plus sign:
 # https://docs.docker.com/engine/reference/commandline/tag/
-TAG := $(shell python3 starmap/setup.py --version version | tr + -)
-
-push: build
-	@TAG=$(TAG) docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_frontend
-
-build: build_base
-	@TAG=$(TAG) docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
+.EXPORT_ALL_VARIABLES:
+TAG = $(shell python3 starmap/setup.py --version version | tr + -)
+COMPOSE_DOCKER_CLI_BUILD = 0
 
 build_base:
-	@TAG=$(TAG) docker-compose build --quiet --parallel dask_gpu_worker dask_gpu_notebook
+	docker-compose build --quiet --parallel miniforge3 base_notebook
+	docker-compose build --quiet --parallel dask_worker dask_notebook
 
-build_worker: build_base
-	@TAG=$(TAG) docker-compose build starmap_worker
+build: build_base
+	docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
+
+push: build
+	docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_frontend
+
+build_worker:
+	docker-compose build miniforge3 dask_worker starmap_worker
+
+test: build_worker
+	docker-compose up test

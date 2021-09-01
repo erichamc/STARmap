@@ -13,27 +13,69 @@
 version: "3.7"
 
 services:
-  dask_gpu_worker:
-    image: gcr.io/starmap-251322/dask_gpu_worker:${TAG}
-    build: ./dask_gpu_worker
 
-  dask_gpu_notebook:
-    image: gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
-    build: ./dask_gpu_notebook
+  miniforge3:
+    image: gcr.io/starmap-251322/miniforge3:${TAG}
+    build:
+      context: github.com/deisseroth-lab/miniforge-images.git#base-arg:ubuntu
+      dockerfile: Dockerfile
+      args:
+        BASE_CONTAINER: nvidia/cuda:11.2.2-runtime-ubuntu20.04
+        TARGETPLATFORM: "amd64"
+
+  dask_worker:
+    image: gcr.io/starmap-251322/dask_worker:${TAG}
+    build:
+      context: github.com/deisseroth-lab/dask-docker.git#worker-base-arg:base
+      dockerfile: Dockerfile
+      args:
+        BASE_CONTAINER: gcr.io/starmap-251322/miniforge3:${TAG}
+        python: "3.8"
+        release: "2021.8.1"
 
   starmap_worker:
     image: gcr.io/starmap-251322/starmap_worker:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_worker:${TAG}
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_worker:${TAG}
+        - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
+
+  test:
+    image: gcr.io/starmap-251322/starmap_worker:${TAG}
+    command: pytest -m smoke /starmap
+    deploy:
+      resources:
+        reservations:
+          devices:
+          - capabilities: [gpu]
+
+  base_notebook:
+    image: gcr.io/starmap-251322/base-notebook:lab
+    build:
+      context: github.com/jupyter/docker-stacks.git#master:base-notebook
+      dockerfile: Dockerfile
+      args:
+        ROOT_CONTAINER: nvidia/cuda:11.2.2-runtime-ubuntu20.04
+        PYTHON_VERSION: "3.8"
+
+  dask_notebook:
+    image: gcr.io/starmap-251322/dask_notebook:${TAG}
+    build:
+      context: github.com/deisseroth-lab/dask-docker.git#worker-base-arg:notebook
+      dockerfile: Dockerfile
+      args:
+        base: gcr.io/starmap-251322
+        python: "3.8"
+        release: "2021.8.1"
 
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_gpu_notebook:${TAG}
+        - BASE_CONTAINER=gcr.io/starmap-251322/dask_notebook:${TAG}
+        - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
 
   starmap_frontend:
     image: gcr.io/starmap-251322/starmap_frontend:${TAG}

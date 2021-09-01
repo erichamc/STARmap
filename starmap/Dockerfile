@@ -1,23 +1,22 @@
 ARG BASE_CONTAINER
+ARG DEVEL_CONTAINER
 
 ##############################################
 # Build terastitcher on seperate devel image #
 ##############################################
-FROM nvidia/cuda:10.2-devel-ubuntu18.04 AS terastitcher_builder
+FROM ${DEVEL_CONTAINER} AS terastitcher_builder
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-    git cmake
-
-# Checkout commit that patches a memory allocation error.
+# Need commit that patches a memory allocation error.
 # While volumeconverter is not directly needed, the build
 # will not work without specifying it.
-
 # Only supports through gcc 8.  Extra cmake args to use when building on
 # newer systems with later versions of gcc:
 #   -DCMAKE_C_COMPILER=/usr/bin/gcc-8
 #   -DCMAKE_CXX_COMPILER=/usr/bin/g++-8
-RUN git clone https://github.com/deisseroth-lab/TeraStitcher.git \
+ENV DEBIAN_FRONTEND noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git cmake \
+    && git clone https://github.com/deisseroth-lab/TeraStitcher.git \
     && cd TeraStitcher \
     && git checkout 2afbd77a7a194331ad198003237af4bd61502fd6 \
     && cmake \
@@ -49,6 +48,7 @@ ENV PATH /usr/local/bin:$PATH
 # Install openmpi, Google Cloud SDK, and Fiji.  Fiji includes the "Diffraction PSF 3D"
 # plugin. Fiji is limited to version 1.51 because later version no longer run the plugin.
 # openssh-client is needed because openmpi checks for the existance of ssh.
+ENV DEBIAN_FRONTEND noninteractive
 RUN apt-get update \
     && apt-get install -yq --no-install-recommends \
     curl \
@@ -94,18 +94,16 @@ WORKDIR ${HOMEDIR}/wheels
 # crcmod needs to be compiled for gsutil chunked upload/download.
 # mpi4py needed to run terastitcher in parallel mode
 # posix-ipc needed for igneous-pipeline
-# psutil 5.4.3 needed for igneous-pipeline
 RUN pip wheel \
     crcmod==1.7 \
     mpi4py==3.0.3 \
-    posix-ipc==1.0.5 \
-    psutil==5.4.3
+    posix-ipc==1.0.5
 
 ###############################################################
 # Install final deps using wheels out of wheel_builder stage  #
 ###############################################################
 
-FROM base AS starmap
+FROM base AS starmap_base
 
 ENV GROUP_INSTALL=${NB_GID:-root}
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
@@ -113,25 +111,21 @@ COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wh
 USER $USER_INSTALL
 ENV PIP_NO_CACHE_DIR=1
 
+# Install igneous in order to use its command-line interface.
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     mpi4py==3.0.3 \
     posix-ipc==1.0.5 \
-    psutil==5.4.3 \
-    && rm -rf ${HOMEDIR}/wheels
-
-# Install igneous in order to use its command-line interface.
-RUN pip install igneous-pipeline
+    && rm -rf ${HOMEDIR}/wheels \
+    && pip install igneous-pipeline
 
 # Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
 # we take advantage of docker's caching of build steps, and install the dependencies early.
-COPY requirements.txt /starmap/requirements.txt
-RUN pip install --use-feature=2020-resolver --requirement /starmap/requirements.txt
-
-# Load cellpose models onto image at build time.
-RUN python -c "from cellpose import models"
+COPY requirements.txt requirements_dev.txt /starmap/
+RUN pip install --requirement /starmap/requirements.txt \
+    && pip install --requirement /starmap/requirements_dev.txt
 
 COPY . /starmap/
 RUN pip install --no-deps /starmap

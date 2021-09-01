@@ -31,6 +31,7 @@ pipenv lock
 pipenv install --dev
 pipenv graph --reverse > dep_graph.txt
 
-pipenv lock -r | grep -v "-e \." > requirements.txt
+pipenv lock --requirements | grep -v "-e \." > requirements.txt
+pipenv lock --requirements --dev-only > requirements_dev.txt
 pipenv run pip-licenses --from=mixed --format=csv --order=license --with-authors \
      --with-url | grep -v starmap > licenses.csv

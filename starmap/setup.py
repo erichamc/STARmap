@@ -34,7 +34,7 @@ setuptools.setup(
         # Direct dependencies
         # Cellpose is a custom version which removes global logging.
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@34258c92d1db819cb522ed296a86f9dace64b02d",
-        "cupy-cuda102>=9.1",
+        "cupy-cuda112>=9.1",
         "cucim>=21.06.0",
         "dask[complete]==2021.8.1",
         "dask_gateway==0.9.0",
@@ -67,4 +67,5 @@ setuptools.setup(
         "numba>=0.48",
         "tables>=3.6",
     ],
+    extras_require={"test": ["pytest", "pytest-benchmark"]},
 )
