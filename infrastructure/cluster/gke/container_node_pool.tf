@@ -1,7 +1,6 @@
 resource "google_container_node_pool" "manager" {
   name               = "manager"
   cluster            = google_container_cluster.starmap_cluster.name
-  location           = var.cluster_region
   node_locations     = [var.cluster_zone]
   initial_node_count = 1
 
@@ -45,7 +44,6 @@ resource "google_container_node_pool" "worker" {
 
   name               = each.key
   cluster            = google_container_cluster.starmap_cluster.name
-  location           = var.cluster_region
   node_locations     = each.value.gpu ? var.gpu_node_zones : [var.cluster_zone]
   initial_node_count = 0
   node_config {
@@ -118,7 +116,6 @@ resource "google_container_node_pool" "jhub" {
 
   name               = each.key
   cluster            = google_container_cluster.starmap_cluster.name
-  location           = var.cluster_region
   node_locations     = each.value.gpu ? var.gpu_node_zones : [var.cluster_zone]
   initial_node_count = 0
   node_config {

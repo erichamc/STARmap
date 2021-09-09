@@ -1,5 +1,5 @@
 resource "google_service_account" "gcs_readonly" {
-  account_id   = "gcs-ro-${local.cluster_name}"
+  account_id   = "gcs-ro-${var.cluster_name}"
   display_name = "GCS Readonly Service Account"
 }
 

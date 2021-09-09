@@ -167,7 +167,7 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "STARMAP_NGAUTH_SERVER"
-            value = "https://${local.project}.appspot.com"
+            value = "https://${var.project}.appspot.com"
 
           }
           env {
@@ -225,8 +225,9 @@ resource "kubernetes_deployment" "igneous" {
       }
       spec {
         container {
-          name              = "igneous"
-          image             = var.igneous_image
+          name  = "igneous"
+          image = "gcr.io/starmap-251322/igneous:2021.6.2"
+          # image = "seunglab/igneous@sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
           image_pull_policy = "Always"
           command           = ["python"]
           args              = ["/igneous/igneous/task_execution.py", "-p", "0"]

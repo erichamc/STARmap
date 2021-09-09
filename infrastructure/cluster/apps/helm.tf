@@ -25,7 +25,7 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.singleuser.extraEnv.GOOGLE_COMPUTE_PROJECT.value"
-    value = local.project
+    value = var.project
   }
 
   set {

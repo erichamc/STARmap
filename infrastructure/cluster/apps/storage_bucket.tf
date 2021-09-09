@@ -1,13 +1,13 @@
 resource "google_storage_bucket" "starmap_processing" {
-  name                        = "${local.cluster_name}-processing"
-  location                    = local.cluster_region
+  name                        = "${var.cluster_name}-processing"
+  location                    = var.cluster_region
   storage_class               = "STANDARD"
   uniform_bucket_level_access = "true"
 }
 
 resource "google_storage_bucket" "starmap_viewer" {
-  name                        = "${local.cluster_name}-viewer"
-  location                    = local.cluster_region
+  name                        = "${var.cluster_name}-viewer"
+  location                    = var.cluster_region
   storage_class               = "STANDARD"
   uniform_bucket_level_access = "true"
 }

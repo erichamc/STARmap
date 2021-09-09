@@ -1,0 +1,70 @@
+terraform {
+  # May become incompatible with later versions, since it depends on the deprecated
+  # ability to configure providers within child modules.
+  required_version = ">= 0.13"
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 3.0"
+    }
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 3.70.0"
+    }
+    http = {
+      source  = "hashicorp/http"
+      version = ">= 2.1.0"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = ">= 2.2.0"
+    }
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = ">= 2.4.1"
+    }
+    kubectl = {
+      source  = "gavinbunney/kubectl"
+      version = ">= 1.11.3"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = ">= 3.1.0"
+    }
+  }
+}
+
+data "google_client_config" "default" {}
+
+# NOTE: Configuring providers within child modules has been deprecated since
+# Terraform 0.11.  However, there is no alternative to having the following
+# k8s-type providers depend on the underlying cluster being provisioned
+# prior to provider instantiation.  Gory details:
+# https://github.com/hashicorp/terraform/issues/2430
+provider "kubernetes" {
+  host                   = "https://${var.cluster_endpoint}"
+  token                  = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(var.cluster_certificate)
+}
+
+provider "kubectl" {
+  host                   = "https://${var.cluster_endpoint}"
+  token                  = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(var.cluster_certificate)
+  load_config_file       = false
+}
+
+provider "helm" {
+  kubernetes {
+    host                   = "https://${var.cluster_endpoint}"
+    token                  = data.google_client_config.default.access_token
+    cluster_ca_certificate = base64decode(var.cluster_certificate)
+  }
+  experiments {
+    # Experimental setting "manifest" to diff the underlying helm charts.
+    # https://github.com/hashicorp/terraform-provider-helm/pull/702
+    # Turned off due to recent bug:
+    # https://github.com/hashicorp/terraform-provider-helm/issues/752
+    manifest = false
+  }
+}

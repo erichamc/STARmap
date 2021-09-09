@@ -35,8 +35,8 @@ resource "kubernetes_secret" "db_secrets" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    STARMAP_DB = local.db_name
-    DJ_HOST    = local.db_ip_address
+    STARMAP_DB = var.db_name
+    DJ_HOST    = var.db_ip_address
     DJ_USER    = google_sql_user.dj_user.name
     DJ_PASS    = google_sql_user.dj_user.password
   }

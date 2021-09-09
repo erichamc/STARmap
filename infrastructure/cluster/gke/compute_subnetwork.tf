@@ -4,4 +4,5 @@ resource "google_compute_subnetwork" "starmap_subnetwork" {
   ip_cidr_range = "10.0.0.0/22"
   name          = "${google_compute_network.starmap_network.name}-subnet"
   network       = google_compute_network.starmap_network.self_link
+  purpose       = "PRIVATE"
 }

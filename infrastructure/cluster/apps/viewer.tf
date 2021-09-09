@@ -1,12 +1,13 @@
 resource "google_cloud_run_service" "viewer" {
-  name     = "viewer-${local.cluster_name}"
-  location = local.cluster_region
+  name     = "viewer-${var.cluster_name}"
+  location = var.cluster_region
 
   template {
     spec {
       containers {
         image = "gcr.io/starmap-251322/starmap_viewer:${var.starmap_image_tag}"
         ports {
+          name           = "http1"
           container_port = 80
         }
       }
@@ -24,7 +25,7 @@ resource "google_cloud_run_domain_mapping" "viewer" {
 
   metadata {
     # This namespace must be the project name.
-    namespace = data.google_container_cluster.gke_cluster.project
+    namespace = var.project
   }
 
   spec {

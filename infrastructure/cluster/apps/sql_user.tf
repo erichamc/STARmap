@@ -5,8 +5,8 @@ resource "random_password" "dj_pass" {
 }
 
 resource "google_sql_user" "dj_user" {
-  instance = local.db_instance
-  name     = var.db_user
+  instance = var.db_instance
+  name     = "dj_user"
   host     = "%"
   password = var.db_pass != null ? var.db_pass : random_password.dj_pass.result
 }
