@@ -109,8 +109,6 @@ def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
     stitch_arr = storage.read_array(stitch_path)
     assert stitch_arr.shape == (2, 55, 3973, 3964)
     assert len(models.StitchConvertRound & params) == 1
-    assert len(models.StitchVizRound & params) == 1
-    assert len(models.StitchVizDone & params) == 1
 
 
 @pytest.mark.gpu

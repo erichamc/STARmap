@@ -13,7 +13,7 @@ import zlib
 import datajoint as dj
 import numpy as np
 import stringcase
-from app.core import forms
+from app.core import forms, visualization
 from bokeh import embed, layouts
 from bokeh import models as bokeh_models
 from bokeh import plotting
@@ -23,13 +23,13 @@ from flask import (
     abort,
     flash,
     jsonify,
-    redirect,
     render_template,
     request,
     url_for,
 )
 from flask.helpers import send_from_directory
 from flask_breadcrumbs import default_breadcrumb_root, register_breadcrumb
+from neuroglancer import url_state
 from wtforms import SelectField
 
 
@@ -606,30 +606,34 @@ def processing(acquisition_name, specification_params_name):
     key = ((models.Specification * models.Processing) & restrict).fetch1()
     key = {name: value for name, value in key.items() if value is not None}
 
-    has_stitch_viz = len(models.StitchVizDone & key)
+    num_rounds = len(models.Acquisition.AcquisitionRound & key)
+
+    stitch_viz_rnds, stitch_tiff_paths = (models.StitchConvertRound & key).fetch(
+        "acquisition_round",
+        "stitch_convert_round_tiff_path",
+        order_by="acquisition_round",
+    )
+    stitch_tiffs = zip(stitch_viz_rnds, stitch_tiff_paths)
+    has_stitch_viz = len(stitch_viz_rnds) == num_rounds
 
     reg_key = lambda r: encode({**key, "acquisition_round": r})
     reg_rnds = (models.RegisterFullRound & key).fetch("acquisition_round")
     reg_rnds = {r: reg_key(r) for r in reg_rnds}
 
-    stitch_tiffs = (models.StitchConvertRound & key).fetch(
-        "acquisition_round",
-        "stitch_convert_round_tiff_path",
-        order_by="acquisition_round",
-    )
-    stitch_tiffs = zip(*stitch_tiffs)
-    reg_tiffs = (models.RegisterConvertRound & key).fetch(
+    reg_viz_rnds, reg_tiff_paths = (models.RegisterConvertRound & key).fetch(
         "acquisition_round",
         "register_convert_round_tiff_path",
         order_by="acquisition_round",
     )
-    reg_tiffs = zip(*reg_tiffs)
+    reg_tiffs = zip(reg_viz_rnds, reg_tiff_paths)
+    has_reg_viz = len(reg_viz_rnds) == num_rounds
 
-    stitch_viz_rnds = (models.StitchVizRound & key).fetch("acquisition_round")
-    reg_viz_rnds = (models.RegisterVizRound & key).fetch("acquisition_round")
-    has_reg_viz = len(models.RegisterVizDone & key)
+    has_seg_viz = (
+        len(models.NucleusSegmentConvert & key)
+        and len(models.CellSegmentConvert & key)
+        and len(models.CellExpandConvert & key)
+    )
 
-    has_seg_viz = len(models.SegmentViz & key)
     return render_template(
         "processing.html",
         key=key,
@@ -643,45 +647,6 @@ def processing(acquisition_name, specification_params_name):
         has_reg_viz=has_reg_viz,
         has_seg_viz=has_seg_viz,
     )
-
-
-@pipeline_bp.route(
-    "/stitch_viz_round/<string:key>/<int:rnd>/<string:kind>", methods=["GET"]
-)
-def stitch_viz_round(key, rnd, kind):
-    key = decode(key)
-    key["acquisition_round"] = rnd
-
-    if kind == "3d":
-        column = "stitch_viz_round_payload"
-    elif kind == "zmax":
-        column = "stitch_viz_round_z_payload"
-    else:
-        abort(400)
-
-    try:
-        payload = (models.StitchVizRound & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
-
-
-@pipeline_bp.route("/stitch_viz/<string:key>/<string:kind>", methods=["GET"])
-def stitch_viz(key, kind):
-    key = decode(key)
-
-    if kind == "3d":
-        column = "stitch_viz_done_payload"
-    elif kind == "zmax":
-        column = "stitch_viz_done_z_payload"
-    else:
-        abort(400)
-
-    try:
-        payload = (models.StitchVizDone & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
 
 
 @pipeline_bp.route("/raw_data_qa/<string:key>", methods=["GET"])
@@ -817,72 +782,60 @@ def register_qa(key):
     return render_template("register_qa.html", key=key, script=script, div=div)
 
 
-@pipeline_bp.route(
-    "/register_round_viz/<string:key>/<int:rnd>/<string:kind>", methods=["GET"]
-)
-def register_round_viz(key, rnd, kind):
-    key = decode(key)
-    key["acquisition_round"] = rnd
-
-    if kind == "3d":
-        column = "register_viz_round_payload"
-    elif kind == "zmax":
-        column = "register_viz_round_z_payload"
-    else:
-        abort(400)
-
-    try:
-        payload = (models.RegisterVizRound & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
+@pipeline_bp.route("/stitch_viz/<string:key>/<string:kind>")
+@pipeline_bp.route("/stitch_viz/<string:key>/<string:kind>/<int:rnd>")
+def stitch_viz(key, kind, rnd=None):
+    viz = visualization.MultiRoundViz(
+        models.StitchConvertRound,
+        models.Acquisition.AcquisitionChannel,
+        "stitch_convert_round_viz",
+    )
+    return viz_common(viz, key, kind, rnd)
 
 
-@pipeline_bp.route("/register_viz/<string:key>/<string:kind>", methods=["GET"])
-def register_viz(key, kind):
-    if kind == "3d":
-        column = "register_viz_done_payload"
-    elif kind == "zmax":
-        column = "register_viz_done_z_payload"
-    else:
-        abort(400)
+@pipeline_bp.route("/register_viz/<string:key>/<string:kind>")
+@pipeline_bp.route("/register_viz/<string:key>/<string:kind>/<int:rnd>")
+def register_viz(key, kind, rnd=None):
+    viz = visualization.MultiRoundViz(
+        models.RegisterConvertRound,
+        models.Acquisition.AcquisitionChannel,
+        "register_convert_round_viz",
+    )
+    return viz_common(viz, key, kind, rnd)
+
+
+def viz_common(viz, key, kind, rnd=None):
     key = decode(key)
     try:
-        payload = (models.RegisterVizDone & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
+        if rnd is not None:
+            key["acquisition_round"] = rnd
+            state = viz.round_viz(key, kind)
+        else:
+            state = viz.full_viz(key, kind)
+    except (dj.DataJointError, ValueError) as err:
+        return "Link not available: %s %s %s\n%s" % (key, rnd, kind, err), 500
+    return viewer_redirect(state)
 
 
 @pipeline_bp.route("/segment_viz/<string:key>/<string:kind>", methods=["GET"])
 def segment_viz(key, kind):
-    if kind == "3d":
-        column = "segment_viz_payload"
-    elif kind == "zmax":
-        column = "segment_viz_z_payload"
-    else:
-        abort(400)
-    key = decode(key)
     try:
-        payload = (models.SegmentViz & key).fetch1(column)
-    except dj.DataJointError as err:
-        return "Link not available: %s\n%s" % (key, err), 500
-    return viewer_redirect(payload)
+        state = visualization.segment_viz(models, key, kind)
+    except (dj.DataJointError, ValueError) as err:
+        return "Link not available: %s %s\n%s" % (key, kind, err), 500
+    return viewer_redirect(state)
 
 
-def viewer_redirect(payload):
+def viewer_redirect(state):
     # TODO: Move away from env vars here.
     viewer_url = os.environ["STARMAP_VIEWER"]
     ngauth_server = os.environ.get("STARMAP_NGAUTH_SERVER")
 
     if ngauth_server:
-        stage_dct = json.loads(payload)  # neuroglancer.ViewerState as dictionary
-        stage_dct["crossSectionScale"] = 5e-6  # set a zoom level
+        state.cross_section_scale = 5e-6  # set a zoom level
         updated_prefix = f"gs+ngauth+{ngauth_server}/"
-        for layer in stage_dct["layers"]:
-            for source in layer["source"]:
-                source["url"] = source["url"].replace("gs://", updated_prefix)
-        payload = json.dumps(stage_dct)
+        for layer in state.layers:
+            for source in layer.source:
+                source.url = source.url.replace("gs://", updated_prefix)
 
-    payload = urllib.parse.quote(payload)
-    return redirect(f"{viewer_url}/#!{payload}")
+    return url_state.to_url(state, viewer_url)

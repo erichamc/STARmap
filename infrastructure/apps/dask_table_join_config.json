@@ -211,30 +211,6 @@
             "max_calls": 0
         },
         {
-            "table": "RegisterViz",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "RegisterVizRound",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "RegisterVizDone",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "SegmentViz",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
             "table": "Stitch",
             "kind": "local",
             "algo": null,
@@ -248,24 +224,6 @@
         },
         {
             "table": "StitchConvert",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "StitchViz",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "StitchVizRound",
-            "kind": "local",
-            "algo": null,
-            "max_calls": 0
-        },
-        {
-            "table": "StitchVizDone",
             "kind": "local",
             "algo": null,
             "max_calls": 0

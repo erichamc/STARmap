@@ -25,13 +25,15 @@ setuptools.setup(
     install_requires=[
         "blinker",
         "bokeh",
-        "datajoint>=0.12",
+        # Datajoint is a custom version which adds support for fsspec and `owned_filepath`.
+        "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@54949dba52c220add38b43b513f38d2ce261da05",
         "flask",
         "flask-breadcrumbs",
         "flask-dance",
         "flask-moment",
         "flask-wtf",
         "holoviews",
+        "neuroglancer",
         "numpy",
         "scikit-image",
         "stringcase",

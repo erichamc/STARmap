@@ -46,10 +46,9 @@ def write_cloud_volume(
         arr, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
     )
 
-    task_stats = None
+    arr_hist = None
     if layer_type == "image":
-        path_hist = io.join(path, "hist.zarr")
-        task_stats = write_hist(arr, path_hist)
+        arr_hist = create_hist(arr)
 
     task_downsample = None
     if not shutil.which("igneous"):
@@ -72,15 +71,15 @@ def write_cloud_volume(
             )
         else:
             task_downsample = dask.delayed(igneous_local)(path, dep_task=task_write)
-    return (task_write, task_stats, task_downsample)
+    return (task_write, task_downsample, arr_hist)
 
 
-def write_hist(arr, path_hist):
+def create_hist(arr):
     if arr.dtype.name not in {"uint8", "int8", "uint16", "int16"}:
         raise ValueError("Not implemented for dtype %s" % arr.dtype)
     bins = np.arange(65536 + 1)  # +1 for upper edge of bin
     hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-    return hist.rechunk(-1).to_zarr(path_hist, compute=False)
+    return hist.rechunk(-1)
 
 
 def _write_cloud_volume(

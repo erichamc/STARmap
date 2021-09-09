@@ -112,11 +112,14 @@ def get_schema_and_models(db_name=None):
                 raise PipelineError(
                     "Invalid #dims (only 3 or 4 supported): %d" % arr.ndim
                 )
-            tasks = self.write_z_proj(arr_z, resolution, prefix, key)
-            tasks = tasks + self.write_viz(
+            results_z = self.write_z_proj(arr_z, resolution, prefix, key)
+            results_viz = self.write_viz(
                 arr, arr_z, resolution, prefix, key, layer_type
             )
-            utils.compute(tasks)
+            results_z, results_viz = utils.compute(results_z, results_viz)
+            if layer_type == "image":
+                key[f"{prefix}_viz_hist"] = results_viz["hist"]
+                key[f"{prefix}_viz_z_hist"] = results_viz["hist_z"]
 
         def write_z_proj(self, arr_z, resolution, prefix, key):
             column_z = f"{prefix}_z_path"
@@ -126,21 +129,28 @@ def get_schema_and_models(db_name=None):
             column_tiff = f"{prefix}_tiff_path"
             path_tiff = self.owned_filepath(column_tiff, key)
             task_tiff = storage.write_imagej_tiff(arr_z, path_tiff, resolution)
-            return task_z, task_tiff
+            return {"write_z": task_z, "write_tiff": task_tiff}
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
             column = f"{prefix}_viz_path"
             path = self.owned_filepath(column, key)
-            task = storage.write_cloud_volume(
+            task_w, task_d, arr_hist = storage.write_cloud_volume(
                 arr, resolution, path, layer_type=layer_type, overwrite=True
             )
 
             column_z = f"{prefix}_viz_z_path"
             path_z = self.owned_filepath(column_z, key)
-            task_z = storage.write_cloud_volume(
+            task_w_z, task_d_z, arr_hist_z = storage.write_cloud_volume(
                 arr_z, resolution, path_z, layer_type=layer_type, overwrite=True
             )
-            return task, task_z
+            return {
+                "write_cv": task_w,
+                "write_cv_downsample": task_d,
+                "hist": arr_hist,
+                "write_cv_z": task_w_z,
+                "write_cv_downsample_z": task_d_z,
+                "hist_z": arr_hist_z,
+            }
 
     class Pipeline:
         @schema
@@ -739,7 +749,9 @@ def get_schema_and_models(db_name=None):
 
             stitch_convert_round_z_path: owned_filepath@processing
             stitch_convert_round_viz_path: owned_filepath@visualization
+            stitch_convert_round_viz_hist: mediumblob
             stitch_convert_round_viz_z_path: owned_filepath@visualization
+            stitch_convert_round_viz_z_hist: mediumblob
             stitch_convert_round_tiff_path: owned_filepath@visualization
 
             stitch_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
@@ -754,87 +766,6 @@ def get_schema_and_models(db_name=None):
                 prefix = "stitch_convert_round"
                 self.convert_round(path, resolution_nm, prefix, key, "image")
                 self.insert1(key)
-
-        @schema
-        class StitchViz(dj.Computed):
-            definition = """
-            -> StitchConvert
-            """
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
-        class StitchVizRound(dj.Computed, PathTableMixin):
-            definition = """
-            -> StitchViz
-            -> StitchConvertRound
-            ---
-            stitch_viz_round_begin_ts: timestamp
-
-            stitch_viz_round_payload: longblob
-            stitch_viz_round_z_payload: longblob
-
-            stitch_viz_round_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-                key["stitch_viz_round_begin_ts"] = datetime.utcnow()
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchConvertRound,
-                    Pipeline.Acquisition.AcquisitionChannel,
-                    "stitch_convert_round_viz",
-                )
-                key["stitch_viz_round_payload"] = viz.round_viz(key, kind="3d")
-                key["stitch_viz_round_z_payload"] = viz.round_viz(key, kind="zmax")
-                self.insert1(key)
-
-        @schema
-        class StitchVizDone(dj.Computed):
-            definition = """
-            -> StitchViz
-            ---
-            stitch_viz_done_payload: longblob
-            stitch_viz_done_z_payload: longblob
-            stitch_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            class Round(dj.Part):
-                definition = """
-                -> StitchVizDone
-                -> StitchVizRound
-                """
-
-            def make(self, key):
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound() & key)
-                query = Pipeline.StitchVizRound() & key
-                stitch_viz_rnds = query.fetch(
-                    "acquisition_round", order_by="acquisition_round"
-                )
-                stitch_viz_rnds = list(stitch_viz_rnds)
-                if num_acq != len(stitch_viz_rnds):
-                    logger.info(
-                        "Stitch viz still in process for %s - #acquired: %d, viz complete: %s",
-                        key,
-                        num_acq,
-                        stitch_viz_rnds,
-                    )
-                    return
-
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.StitchConvertRound,
-                    Pipeline.Acquisition.AcquisitionChannel,
-                    "stitch_convert_round_viz",
-                )
-
-                orig_key = key.copy()
-                key["stitch_viz_done_payload"] = viz.full_viz(key, kind="3d")
-                key["stitch_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
-                self.insert1(key)
-
-                self.Round.insert(
-                    [{**orig_key, "acquisition_round": rnd} for rnd in stitch_viz_rnds]
-                )
 
         @schema
         class RegisterStainParams(dj.Manual):
@@ -1151,7 +1082,9 @@ def get_schema_and_models(db_name=None):
 
             register_convert_round_z_path: owned_filepath@processing
             register_convert_round_viz_path: owned_filepath@visualization
+            register_convert_round_viz_hist: mediumblob
             register_convert_round_viz_z_path: owned_filepath@visualization
+            register_convert_round_viz_z_hist: mediumblob
             register_convert_round_tiff_path: owned_filepath@visualization
 
             register_convert_round_end_ts = CURRENT_TIMESTAMP : timestamp
@@ -1168,80 +1101,6 @@ def get_schema_and_models(db_name=None):
                 prefix = "register_convert_round"
                 self.convert_round(path, resolution_nm, prefix, key, "image")
                 self.insert1(key)
-
-        @schema
-        class RegisterViz(dj.Computed):
-            definition = """
-            -> RegisterConvert
-            """
-
-            def make(self, key):
-                self.insert1(key)
-
-        @schema
-        class RegisterVizRound(dj.Computed):
-            definition = """
-            -> RegisterViz
-            -> RegisterConvertRound
-            ---
-            register_viz_round_payload: longblob
-            register_viz_round_z_payload: longblob
-            """
-
-            def make(self, key):
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterConvertRound,
-                    Pipeline.Acquisition.AcquisitionChannel,
-                    "register_convert_round_viz",
-                )
-                key["register_viz_round_payload"] = viz.round_viz(key, kind="3d")
-                key["register_viz_round_z_payload"] = viz.round_viz(key, kind="zmax")
-                self.insert1(key)
-
-        @schema
-        class RegisterVizDone(dj.Computed):
-            definition = """
-            -> RegisterViz
-            ---
-            register_viz_done_payload: longblob
-            register_viz_done_z_payload: longblob
-            register_viz_done_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            class Round(dj.Part):
-                definition = """
-                -> RegisterVizDone
-                -> RegisterVizRound
-                """
-
-            def make(self, key):
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                reg_viz_rnds = (Pipeline.RegisterVizRound & key).fetch(
-                    "acquisition_round", order_by="acquisition_round"
-                )
-                reg_viz_rnds = list(reg_viz_rnds)
-                if num_acq != len(reg_viz_rnds):
-                    logger.info(
-                        "Registration viz still in process for %s - #acquired: %d, reg viz complete: %s",
-                        key,
-                        num_acq,
-                        reg_viz_rnds,
-                    )
-                    return
-
-                viz = pipeline_utils.MultiRoundViz(
-                    Pipeline.RegisterConvertRound,
-                    Pipeline.Acquisition.AcquisitionChannel,
-                    "register_convert_round_viz",
-                )
-
-                orig_key = key.copy()
-                key["register_viz_done_payload"] = viz.full_viz(key, kind="3d")
-                key["register_viz_done_z_payload"] = viz.full_viz(key, kind="zmax")
-                self.insert1(key)
-                self.Round.insert(
-                    [{**orig_key, "acquisition_round": rnd} for rnd in reg_viz_rnds]
-                )
 
         @schema
         class FeaturizeSparseParams(dj.Manual):
@@ -1848,25 +1707,6 @@ def get_schema_and_models(db_name=None):
 
                 prefix = "cell_expand_convert"
                 self.convert_round(path, resolution_nm, prefix, key, "segmentation")
-                self.insert1(key)
-
-        @schema
-        class SegmentViz(dj.Computed):
-            definition = """
-            -> NucleusSegmentConvert
-            -> CellSegmentConvert
-            -> CellExpandConvert
-            ---
-            segment_viz_payload: longblob
-            segment_viz_z_payload: longblob
-            segment_viz_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-                key["segment_viz_payload"] = pipeline_utils.segment_viz(Pipeline, key)
-                key["segment_viz_z_payload"] = pipeline_utils.segment_viz(
-                    Pipeline, key, z_max=True
-                )
                 self.insert1(key)
 
         @schema

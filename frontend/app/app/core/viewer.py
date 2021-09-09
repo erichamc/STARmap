@@ -1,13 +1,8 @@
 """Module to produce Neuromancer cloud viewer configurations for StarMap Cloud Volumes."""
-
-import json
 import math
 
-import dask.array as da
 import neuroglancer as ng
 import numpy as np
-
-from starmap import io, io_lib
 
 # Default colors for the first 6 channels of an image.
 COLORS = ["red", "green", "blue", "yellow", "cyan", "magenta"]
@@ -15,12 +10,6 @@ COLORS = ["red", "green", "blue", "yellow", "cyan", "magenta"]
 
 class ViewerError(Exception):
     """Error occurred when creating viewer information."""
-
-
-def get_payload(data_paths):
-    """Creates an ASCII payload for viewing a stage of a StarMap dataset in nueroglancer."""
-    state = viewer_state(data_paths)
-    return json.dumps(state.to_json(), ensure_ascii=True)
 
 
 def viewer_state(data_paths):
@@ -34,20 +23,13 @@ def viewer_state(data_paths):
         [ng.row_layout(children=[]) for _ in range(num_rows)]
     )
 
-    for idx, (name, path, channel_names) in enumerate(data_paths):
+    for idx, (name, path, channel_names, hist) in enumerate(data_paths):
         path_cv = f"precomputed://{path}"
-        path_hist = io.join(path, "hist.zarr")
-
-        info = io_lib.read_json(f"{path}/info")
-        layer_type = info["type"]
-
-        if layer_type == "image":
-            shader = round_details(path_hist, channel_names)
+        if hist:
+            shader = round_details(hist, channel_names)
             state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
-        elif layer_type == "segmentation":
-            state.layers[name] = ng.SegmentationLayer(source=path_cv)
         else:
-            raise ValueError("Unknown layer type: %s" % layer_type)
+            state.layers[name] = ng.SegmentationLayer(source=path_cv)
 
         row = idx // num_cols
         layers = [name]
@@ -58,13 +40,12 @@ def viewer_state(data_paths):
     return state
 
 
-def round_details(path_hist, channel_names):
+def round_details(hist, channel_names):
     """Create fragment shader code for rendering images in cloud viewer.
 
     See:
     https://github.com/google/neuroglancer/blob/master/src/neuroglancer/sliceview/image_layer_rendering.md
     """
-    hist = da.from_zarr(path_hist).compute(scheduler="synchronous")
     cumsum = np.cumsum(hist, axis=1).T / np.sum(hist, axis=1)
     bins = np.arange(65536 + 1)  # +1 for upper edge of bin
 

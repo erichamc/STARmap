@@ -1,8 +1,7 @@
 """Common methods for pipeline tests."""
-import dask.array as da
 import tensorstore as ts
 
-from starmap import io, io_lib, storage
+from starmap import io_lib, storage
 
 
 def assert_shape(path, shape):
@@ -32,31 +31,33 @@ def assert_shape_tiff(path, shape):
     assert data.shape == shape, path
 
 
-def assert_viz_shapes(query, prefix, shape):
+def assert_stats(hist, nchan):
+    assert hist.ndim == 2
+    assert hist.shape[0] == nchan
+
+
+def assert_viz(query, prefix, shape, nchan=None):
     if len(shape) == 3:
         shape_zmax = (1,) + shape[1:]
     elif len(shape) == 4:
         shape_zmax = tuple((shape[0], 1, shape[2], shape[3]))
 
-    suffixes = ["z_path", "viz_path", "viz_z_path", "tiff_path"]
-    path_names = [f"{prefix}_{suffix}" for suffix in suffixes]
-    paths = query.fetch1(*path_names)
+    suffixes = [
+        "z_path",
+        "tiff_path",
+        "viz_path",
+        "viz_z_path",
+    ]
+    attrs = [f"{prefix}_{suffix}" for suffix in suffixes]
+    data = query.fetch1(*attrs)
 
-    assert_shape(paths[0], shape_zmax)  # z_path
-    assert_shape_cv(paths[1], shape)  # viz_path
-    assert_shape_cv(paths[2], shape_zmax)  # viz_z_path
-    assert_shape_tiff(paths[3], shape_zmax)  # tiff_path
+    assert_shape(data[0], shape_zmax)  # z_path
+    assert_shape_tiff(data[1], shape_zmax)  # tiff_path
+    assert_shape_cv(data[2], shape)  # viz_path
+    assert_shape_cv(data[3], shape_zmax)  # viz_z_path
 
-
-def assert_viz_stats(query, prefix, nchan):
-    path_names = [f"{prefix}_{suffix}" for suffix in ["viz_path", "viz_z_path"]]
-    paths = query.fetch1(*path_names)
-    for path in paths:
-        assert_stats_path(path, nchan)
-
-
-def assert_stats_path(path, nchan):
-    path_hist = io.join(path, "hist.zarr")
-    hist = da.from_zarr(path_hist).compute(scheduler="synchronous")
-    assert hist.ndim == 2, path_hist
-    assert hist.shape[0] == nchan, path_hist
+    if nchan is not None:
+        attrs = [f"{prefix}_{suffix}" for suffix in ["viz_hist", "viz_z_hist"]]
+        data = query.fetch1(*attrs)
+        assert_stats(data[0], nchan)  # viz_hist
+        assert_stats(data[1], nchan)  # viz_z_hist

@@ -7,7 +7,7 @@ from datetime import datetime
 import numpy as np
 import pytest
 import tifffile
-from utils import assert_viz_shapes, assert_viz_stats
+from utils import assert_viz
 
 from starmap import starmap_api, pipeline, storage
 
@@ -462,14 +462,7 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
     assert len(models.StitchConvertRound()) == num_rounds
     for rnd in range(num_rounds):
         query = models.StitchConvertRound & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(query, "stitch_convert_round", shape_czyx)
-        assert_viz_stats(query, "stitch_convert_round", num_channels)
-
-    assert len(models.StitchViz()) == 1
-
-    assert len(models.StitchVizRound()) == num_rounds
-
-    assert len(models.StitchVizDone()) == 1
+        assert_viz(query, "stitch_convert_round", shape_czyx, num_channels)
 
     assert len(models.RegisterStain()) == 1
 
@@ -496,12 +489,7 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
     assert len(models.RegisterConvertRound()) == num_rounds
     for rnd in range(num_rounds):
         query = models.RegisterConvertRound & proc & {"acquisition_round": rnd}
-        assert_viz_shapes(query, "register_convert_round", shape_czyx)
-        assert_viz_stats(query, "register_convert_round", num_channels)
-
-    assert len(models.RegisterViz & proc) == 1
-    assert len(models.RegisterVizRound & proc) == num_rounds
-    assert len(models.RegisterVizDone & proc) == 1
+        assert_viz(query, "register_convert_round", shape_czyx, num_channels)
 
 
 def check_combinatorial(
@@ -569,21 +557,17 @@ def check_combinatorial(
 def check_segmentation(models, proc, api, shape_zyx, num_hulls):
     nuc_seg = api.nucleus_segmentation_dask()
     assert nuc_seg.shape == shape_zyx
-    assert_viz_shapes(
+    assert_viz(
         models.NucleusSegmentConvert & proc, "nucleus_segment_convert", shape_zyx
     )
 
     cell_seg = api.cell_segmentation_dask(expanded=False)
     assert cell_seg.shape == shape_zyx
-    assert_viz_shapes(
-        models.CellSegmentConvert & proc, "cell_segment_convert", shape_zyx
-    )
+    assert_viz(models.CellSegmentConvert & proc, "cell_segment_convert", shape_zyx)
 
     cell_seg = api.cell_segmentation_dask(expanded=True)
     assert cell_seg.shape == shape_zyx
-    assert_viz_shapes(models.CellExpandConvert & proc, "cell_expand_convert", shape_zyx)
-
-    assert len(models.SegmentViz & proc) == 1
+    assert_viz(models.CellExpandConvert & proc, "cell_expand_convert", shape_zyx)
 
     frame = api.hulls()
     assert frame.shape[0] == num_hulls
