@@ -28,8 +28,8 @@ resource "kubernetes_config_map" "output_directory_config" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    PROCESSING_PATH    = "gs://${google_storage_bucket.starmap_processing.name}"
-    VISUALIZATION_PATH = "gs://${google_storage_bucket.starmap_viewer.name}"
+    PROCESSING_PATH    = "gs://${data.terraform_remote_state.cluster.outputs.google_storage_bucket_starmap_processing}"
+    VISUALIZATION_PATH = "gs://${data.terraform_remote_state.cluster.outputs.google_storage_bucket_starmap_viewer}"
   }
 }
 

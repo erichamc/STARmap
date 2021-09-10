@@ -5,7 +5,7 @@ resource "random_password" "dj_pass" {
 }
 
 resource "google_sql_user" "dj_user" {
-  instance = var.db_instance
+  instance = google_sql_database_instance.starmap_db_instance.name
   name     = "dj_user"
   host     = "%"
   password = var.db_pass != null ? var.db_pass : random_password.dj_pass.result

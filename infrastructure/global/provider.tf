@@ -5,9 +5,9 @@ terraform {
       source  = "hashicorp/google"
       version = ">= 3.70.0"
     }
-    random = {
-      source  = "hashicorp/random"
-      version = ">= 3.1.0"
-    }
   }
+}
+
+provider "google" {
+  project = var.project
 }

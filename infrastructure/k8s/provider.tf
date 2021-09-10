@@ -36,29 +36,53 @@ terraform {
 
 data "google_client_config" "default" {}
 
+data "google_container_cluster" "gke_cluster" {
+  name     = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_name
+  location = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_location
+}
+
+provider "google" {
+  project = var.project
+  region  = var.cluster_region
+  zone    = var.cluster_zone
+}
+
+provider "aws" {
+  region     = var.aws_region
+  access_key = var.aws_access_key_id
+  secret_key = var.aws_secret_access_key
+}
+
+
 # NOTE: Configuring providers within child modules has been deprecated since
 # Terraform 0.11.  However, there is no alternative to having the following
 # k8s-type providers depend on the underlying cluster being provisioned
 # prior to provider instantiation.  Gory details:
 # https://github.com/hashicorp/terraform/issues/2430
 provider "kubernetes" {
-  host                   = "https://${var.cluster_endpoint}"
-  token                  = data.google_client_config.default.access_token
-  cluster_ca_certificate = base64decode(var.cluster_certificate)
+  host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+  token = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(
+    data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+  )
 }
 
 provider "kubectl" {
-  host                   = "https://${var.cluster_endpoint}"
-  token                  = data.google_client_config.default.access_token
-  cluster_ca_certificate = base64decode(var.cluster_certificate)
-  load_config_file       = false
+  host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+  token = data.google_client_config.default.access_token
+  cluster_ca_certificate = base64decode(
+    data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+  )
+  load_config_file = false
 }
 
 provider "helm" {
   kubernetes {
-    host                   = "https://${var.cluster_endpoint}"
-    token                  = data.google_client_config.default.access_token
-    cluster_ca_certificate = base64decode(var.cluster_certificate)
+    host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
+    token = data.google_client_config.default.access_token
+    cluster_ca_certificate = base64decode(
+      data.google_container_cluster.gke_cluster.master_auth[0].cluster_ca_certificate,
+    )
   }
   experiments {
     # Experimental setting "manifest" to diff the underlying helm charts.

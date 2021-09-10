@@ -172,11 +172,11 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "STARMAP_VIEWER"
-            value = "https://${google_cloud_run_domain_mapping.viewer.name}"
+            value = "https://${data.terraform_remote_state.cluster.outputs.google_dns_record_set_viewer_name}"
           }
           env {
             name  = "DASK_GATEWAY_SERVICES"
-            value = "https://${trimsuffix(google_dns_record_set.jhub.name, ".")}/services/dask-gateway"
+            value = "https://${data.terraform_remote_state.cluster.outputs.google_dns_record_set_jhub_name}/services/dask-gateway"
           }
 
           env_from {

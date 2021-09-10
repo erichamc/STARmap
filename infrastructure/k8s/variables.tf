@@ -1,7 +1,3 @@
-variable "domain" {
-  type = string
-}
-
 variable "project" {
   type = string
 }
@@ -16,16 +12,6 @@ variable "cluster_region" {
 
 variable "cluster_zone" {
   type = string
-}
-
-variable "gpu_node_zones" {
-  type = list(string)
-}
-
-variable "db_authorized_networks" {
-  description = "The networks that can connect to cloudsql"
-  type        = list(any)
-  default     = []
 }
 
 variable "starmap_image_tag" {
@@ -44,17 +30,6 @@ variable "runner_replicas" {
     "segment-90" : 0,
     "stitch" : 0,
   }
-}
-
-variable "db_pass" {
-  type        = string
-  description = "Password for database.  If left null, a random password will be assigned."
-  default     = null
-}
-
-variable "prod_bucket" {
-  type    = string
-  default = null
 }
 
 variable "allowed_users" {

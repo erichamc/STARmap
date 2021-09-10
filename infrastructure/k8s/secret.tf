@@ -34,11 +34,12 @@ resource "kubernetes_secret" "db_secrets" {
     name      = "db-secrets"
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
+
   data = {
-    STARMAP_DB = var.db_name
-    DJ_HOST    = var.db_ip_address
-    DJ_USER    = google_sql_user.dj_user.name
-    DJ_PASS    = google_sql_user.dj_user.password
+    STARMAP_DB = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_name
+    DJ_HOST    = data.terraform_remote_state.cluster.outputs.google_sql_database_instance_starmap_db_instance_private_ip_address
+    DJ_USER    = data.terraform_remote_state.cluster.outputs.google_sql_user_dj_user_name
+    DJ_PASS    = data.terraform_remote_state.cluster.outputs.google_sql_user_dj_user_password
   }
 }
 
@@ -75,6 +76,6 @@ resource "kubernetes_secret" "gcs_readonly" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    "key.json" = base64decode(google_service_account_key.gcs_readonly.private_key)
+    "key.json" = base64decode(data.terraform_remote_state.cluster.outputs.kubernetes_secret_gcs_readonly_private_key)
   }
 }
