@@ -1,4 +1,5 @@
 """Website for monitoring and interacting with STARmap pipeline."""
+import logging
 import os
 import urllib.parse
 
@@ -10,6 +11,9 @@ from flask_breadcrumbs import Breadcrumbs
 from flask_dance.consumer import oauth_authorized
 from flask_dance.contrib.google import google, make_google_blueprint
 from flask_moment import Moment
+from oauthlib.oauth2.rfc6749.errors import TokenExpiredError
+
+logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
 Breadcrumbs(app=app)
@@ -31,7 +35,11 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         if not google.authorized:
             session["next_url"] = request.url
             return redirect(url_for("google.login"))
-        resp = google.get("/oauth2/v1/userinfo")
+        try:
+            resp = google.get("/oauth2/v1/userinfo")
+        except TokenExpiredError as e:
+            logger.error("Redirecting because of expired token: %s", str(e))
+            return redirect(url_for("google.login"))
         if not resp.ok:
             abort(401)
         data = resp.json()
