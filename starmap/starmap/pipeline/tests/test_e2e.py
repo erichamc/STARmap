@@ -1,5 +1,4 @@
 """Tests for running all pipeline stages outside of pipeline framework."""
-import dask
 import dask.array as da
 import pytest
 import numpy as np

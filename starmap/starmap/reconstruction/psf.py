@@ -57,6 +57,7 @@ def create_theoretical_psf(
     return np.stack(data)
 
 
+# flake8: noqa
 FIJI_TEMPLATE = """
 directory = getArgument()
 size_xy = %(size_xy)d

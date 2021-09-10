@@ -34,9 +34,7 @@ def calculate_psf(beads_img, shape, min_distance=1, num_peaks=np.inf):
     assert beads_img.ndim == len(shape)
     shape = np.asarray(shape)
 
-    centers = peak_local_max(beads_img,
-                             min_distance=min_distance,
-                             num_peaks=num_peaks)
+    centers = peak_local_max(beads_img, min_distance=min_distance, num_peaks=num_peaks)
 
     stamps_orig = extract_stamps(beads_img, centers, shape)
     stamps_reg = register(stamps_orig)
@@ -47,7 +45,7 @@ def calculate_psf(beads_img, shape, min_distance=1, num_peaks=np.inf):
 
 
 def extract_stamps(img, centers, shape):
-    full_shape = (len(centers), ) + tuple(shape)
+    full_shape = (len(centers),) + tuple(shape)
     lower = shape // 2
     upper = shape - lower
     stamps = np.empty(full_shape, dtype=img.dtype)
@@ -62,8 +60,8 @@ def register(stamps, upsample=0.1):
     registered = np.empty_like(stamps)
     registered[0] = stamps[0]  # First image is reference.
     for idx in range(1, stamps.shape[0]):
-        shift, _, _ = phase_cross_correlation(stamps[0],
-                                              stamps[idx],
-                                              upsample_factor=upsample)
+        shift, _, _ = phase_cross_correlation(
+            stamps[0], stamps[idx], upsample_factor=upsample
+        )
         registered[idx] = ndimage.shift(stamps[idx], shift)
     return registered

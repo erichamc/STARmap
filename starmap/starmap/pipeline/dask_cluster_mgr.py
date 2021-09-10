@@ -139,7 +139,7 @@ class DaskClusterManager:
             logger.info("Stopping cluster")
             try:
                 self.cluster.shutdown()
-            except:
+            except:  # noqa: E722
                 time.sleep(random.uniform(0, 5))
                 self.cluster.shutdown()
             self.cluster = None

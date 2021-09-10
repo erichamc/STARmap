@@ -1,4 +1,4 @@
-module "starmap_20210619" {
+module "prod_cluster" {
   source = "./cluster"
 
   project        = var.project
