@@ -4,8 +4,8 @@ resource "kubernetes_ingress" "frontend" {
     name      = "frontend"
     namespace = kubernetes_namespace.starmap.metadata[0].name
     annotations = {
-      "kubernetes.io/ingress.global-static-ip-name" : data.terraform_remote_state.cluster.outputs.google_compute_global_address_frontend_name
-      "ingress.gcp.kubernetes.io/pre-shared-cert" : data.terraform_remote_state.cluster.outputs.google_compute_managed_ssl_certificate_frontend_name
+      "kubernetes.io/ingress.global-static-ip-name" : local.google_compute_global_address_frontend_name
+      "ingress.gcp.kubernetes.io/pre-shared-cert" : local.google_compute_managed_ssl_certificate_frontend_name
       "kubernetes.io/ingress.allow-http" : "false"
     }
   }

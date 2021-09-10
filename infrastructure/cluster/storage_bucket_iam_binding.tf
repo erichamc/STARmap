@@ -41,7 +41,7 @@ resource "google_storage_bucket_iam_binding" "viewer_storage" {
   members = concat(
     [
       "serviceAccount:${google_service_account.gcs_readonly.email}",
-      "serviceAccount:${var.project}@appspot.gserviceaccount.com",
+      "serviceAccount:${local.project}@appspot.gserviceaccount.com",
     ],
     [for u in var.allowed_users : "user:${u}"]
   )
@@ -58,6 +58,6 @@ resource "google_storage_bucket_iam_binding" "viewer_security" {
   bucket = google_storage_bucket.starmap_viewer.name
   role   = "roles/iam.securityReviewer"
   members = [
-    "serviceAccount:${var.project}@appspot.gserviceaccount.com",
+    "serviceAccount:${local.project}@appspot.gserviceaccount.com",
   ]
 }

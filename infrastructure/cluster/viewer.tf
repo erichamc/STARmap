@@ -25,7 +25,7 @@ resource "google_cloud_run_domain_mapping" "viewer" {
 
   metadata {
     # This namespace must be the project name.
-    namespace = var.project
+    namespace = local.project
   }
 
   spec {

@@ -1,15 +1,3 @@
-data "terraform_remote_state" "global" {
-  backend = "local"
-  config = {
-    path = "../global/terraform.tfstate"
-  }
-}
-
-locals {
-  managed_zone = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_name
-  dns_name     = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_dns_name
-}
-
 resource "google_dns_record_set" "jhub" {
   managed_zone = local.managed_zone
   name         = "jhub.${var.cluster_name}.${local.dns_name}"

@@ -1,9 +1,5 @@
 output "project" {
-  value = var.project
-}
-
-output "cluster_name" {
-  value = var.cluster_name
+  value = local.project
 }
 
 output "cluster_region" {
@@ -12,6 +8,10 @@ output "cluster_region" {
 
 output "cluster_zone" {
   value = var.cluster_zone
+}
+
+output "starmap_image_tag" {
+  value = var.starmap_image_tag
 }
 
 output "google_container_cluster_starmap_cluster_name" {
@@ -94,4 +94,12 @@ output "google_dns_record_set_viewer_name" {
 output "kubernetes_secret_gcs_readonly_private_key" {
   value     = google_service_account_key.gcs_readonly.private_key
   sensitive = true
+}
+
+output "allowed_users" {
+  value = var.allowed_users
+}
+
+output "admin_users" {
+  value = var.admin_users
 }

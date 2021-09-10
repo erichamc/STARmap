@@ -13,7 +13,7 @@ terraform {
 }
 
 provider "google" {
-  project = var.project
+  project = local.project
   region  = var.cluster_region
   zone    = var.cluster_zone
 }

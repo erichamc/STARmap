@@ -1,23 +1,3 @@
-variable "project" {
-  type = string
-}
-
-variable "cluster_name" {
-  type = string
-}
-
-variable "cluster_region" {
-  type = string
-}
-
-variable "cluster_zone" {
-  type = string
-}
-
-variable "starmap_image_tag" {
-  type = string
-}
-
 variable "runner_replicas" {
   type = map(number)
   default = {
@@ -30,16 +10,6 @@ variable "runner_replicas" {
     "segment-90" : 0,
     "stitch" : 0,
   }
-}
-
-variable "allowed_users" {
-  description = "Members with access to the cluster resources (JHub, GCS Buckets, etc)"
-  type        = list(string)
-}
-
-variable "admin_users" {
-  description = "Members with admin access to the cluster resources (JHub, GCS Buckets, etc)"
-  type        = list(string)
 }
 
 // External configuration and credentails.

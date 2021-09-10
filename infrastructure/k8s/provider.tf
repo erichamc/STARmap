@@ -37,14 +37,14 @@ terraform {
 data "google_client_config" "default" {}
 
 data "google_container_cluster" "gke_cluster" {
-  name     = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_name
-  location = data.terraform_remote_state.cluster.outputs.google_container_cluster_starmap_cluster_location
+  name     = local.google_container_cluster_starmap_cluster_name
+  location = local.google_container_cluster_starmap_cluster_location
 }
 
 provider "google" {
-  project = var.project
-  region  = var.cluster_region
-  zone    = var.cluster_zone
+  project = local.project
+  region  = local.cluster_region
+  zone    = local.cluster_zone
 }
 
 provider "aws" {
