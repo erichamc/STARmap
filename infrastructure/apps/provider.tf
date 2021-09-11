@@ -32,6 +32,10 @@ terraform {
       version = ">= 3.1.0"
     }
   }
+  backend "gcs" {
+    bucket = "starmap-terraform"
+    prefix = "tfstate/apps"
+  }
 }
 
 data "google_client_config" "default" {}

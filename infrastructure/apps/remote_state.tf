@@ -1,7 +1,8 @@
 data "terraform_remote_state" "cluster" {
-  backend = "local"
+  backend = "gcs"
   config = {
-    path = "../cluster/terraform.tfstate"
+    bucket = "starmap-terraform"
+    prefix = "tfstate/cluster"
   }
 }
 

@@ -55,46 +55,29 @@ format for starmap clusters, the pattern is::
 
 .. _NGAuth Server: https://github.com/google/neuroglancer/tree/master/ngauth_server
 
+Terraform Remote State
+----------------------
 
-Google APIs
-===========
+Terraform's current state is stored in a GCS remote backend.  To create
+a bucket for storing the state, with object versioning turned on, do:
 
-Enable the following APIs, if there are not already activated:
+.. code-block:: bash
 
-- Cloud DNS
-- Cloud Functions
-- Cloud Resource Manager
-- Cloud Run
-- Cloud SQL Admin API
-- Compute Engine
-- Identity and Access Management (IAM)
-- Kubernetes Engine
-- Policy Troubleshooter
-- Service Networking
-
-DNS Managed zone
-================
-
-TODO: Setup global DNS Managed Zone
+   gsutil mb gs://starmap-terraform
+   gsutil versioning set on gs://starmap-terraform
 
 
 Credentials
 ===========
 
-Sign-in is done separately for the frontend and for the JupyterHub (TODO: unify logins!).
-For sign-in to the JupyterHub cluster and StarMap frontend via OAuth, a client id and client secret are needed - see
-`ZeroToJupyterHub Authentication`_.   If the OAuth provider allows multiple redirect urls (like Google),
-the same credentials can be used on the frontend and jhub.  If only a single redirect url is allowed (like GitHub),
-and two different sets of credentials are needed.  The callback paths on your hostname are:
+For technical reasons, sign-in is done separately for the frontend and for the JupyterHub.
+Google sign-in is used, which needs a client id and client secret are needed - see
+`ZeroToJupyterHub Authentication`_.   Google allows multiple redirect urls,
+so the same credentials can be used on the frontend and jhub.
+The callback paths on your hostname are:
 
 - JupterHub: ``/hub/oauth_callback``
 - Frontend: ``/login/github/authorized`` (GitHub) and ``/login/google/authorized`` (Google)
-
-The allowed user names need to be setup in the ``cluster/values.yaml`` and ``frontent/main.py`` configuration.
-
-For each system, a pair of CLIENT_ID and CLIENT_SECRET are needed.
-
-TODO: Unify Frontend and JupyterHub under Google Groups
 
 
 Amazon Web Services
@@ -124,26 +107,13 @@ Cluster Configuration
 
 The initial cluster configuration requires information about the Google project and
 location under which the resources are created.  Additionally, if anyone requires
-direct access to the database (say, for debugging), their IP address is required.
+direct access to the database for debugging, their IP address is required.
 
-File: ``infrastructure/cluster/terraform.tfvars``
+The needed configuration variables are in ``infrastructure/cluster/variables.tf``
+and should be specified in ``infrastructure/cluster/terraform.tfvars``.
 
-Example:
-
-.. code-block:: tf
-
-   cluster_name = "starmap-20210619"
-   project = "***"
-   cluster_region = "us-central1"
-   cluster_zone = "us-central1-f"
-   gpu_node_zones = ["us-central1-b", "us-central1-a", "us-central1-f"]
-   db_authorized_networks = [
-      {
-         name  = "debbie's home"
-         value = "XX.XX.XX.XX"
-      }
-   ]
-
+Copies of the current configuration are kept in
+``gs://starmap-terraform/tfvars/cluster/terraform.tfvars``.
 
 Application Configuration
 ~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -152,27 +122,17 @@ The main application configuration requires the version of the StarMap
 docker images that should be used, and the various credentials for
 AWS and sign-in.
 
-File: ``infrastructure/apps/terraform.tfvars``
+The needed configuration variables are in ``infrastructure/apps/variables.tf``
+and should be specified in ``infrastructure/apps/terraform.tfvars``.
 
-Example:
-
-.. code-block:: tf
-
-   starmap_image_tag = "2021.6.38"
-
-   aws_region            = "us-west-1"
-   aws_access_key_id     = "***"
-   aws_secret_access_key = "***"
-
-   # Google
-   google_client_id     = "***"
-   google_client_secret = "***"
+Copies of the current configuration are kept in
+``gs://starmap-terraform/tfvars/apps/terraform.tfvars``.
 
 
 Deploy cluster
 ==============
 
-Need to have AWS and Google credentials in environment.
+Need to have Google credentials in environment.
 
 .. code-block:: bash
 
