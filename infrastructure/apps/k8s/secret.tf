@@ -36,10 +36,10 @@ resource "kubernetes_secret" "db_secrets" {
   }
 
   data = {
-    STARMAP_DB = var.google_sql_database_instance_starmap_db_instance_name
-    DJ_HOST    = var.google_sql_database_instance_starmap_db_instance_private_ip_address
-    DJ_USER    = var.google_sql_user_dj_user_name
-    DJ_PASS    = var.google_sql_user_dj_user_password
+    STARMAP_DB = var.db_instance_name
+    DJ_HOST    = var.db_instance_private_ip
+    DJ_USER    = var.db_user_name
+    DJ_PASS    = var.db_user_password
   }
 }
 

@@ -2,11 +2,11 @@ variable "project" {
   type = string
 }
 
-variable "managed_zone" {
+variable "dns_zone_name" {
   type = string
 }
 
-variable "dns_name" {
+variable "dns_zone_dns_name" {
   type = string
 }
 

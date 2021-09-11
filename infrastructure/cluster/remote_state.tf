@@ -6,7 +6,7 @@ data "terraform_remote_state" "global" {
 }
 
 locals {
-  project      = data.terraform_remote_state.global.outputs.project
-  managed_zone = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_name
-  dns_name     = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_dns_name
+  project           = data.terraform_remote_state.global.outputs.project
+  dns_zone_name     = data.terraform_remote_state.global.outputs.dns_zone_name
+  dns_zone_dns_name = data.terraform_remote_state.global.outputs.dns_zone_dns_name
 }

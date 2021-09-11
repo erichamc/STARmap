@@ -40,7 +40,7 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.hub.config.GoogleOAuthenticator.oauth_callback_url"
-    value = "https://${var.google_dns_record_set_jhub_name}/hub/oauth_callback"
+    value = "https://${var.dns_jhub}/hub/oauth_callback"
   }
 
   set {
@@ -55,12 +55,12 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.proxy.service.loadBalancerIP"
-    value = var.google_compute_address_jhub_address
+    value = var.jhub_address
   }
 
   set {
     name  = "jupyterhub.proxy.https.hosts"
-    value = "{${var.google_dns_record_set_jhub_name}}"
+    value = "{${var.dns_jhub}}"
   }
 
   set {

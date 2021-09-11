@@ -4,8 +4,8 @@ resource "kubernetes_ingress" "frontend" {
     name      = "frontend"
     namespace = kubernetes_namespace.starmap.metadata[0].name
     annotations = {
-      "kubernetes.io/ingress.global-static-ip-name" : var.google_compute_global_address_frontend_name
-      "ingress.gcp.kubernetes.io/pre-shared-cert" : var.google_compute_managed_ssl_certificate_frontend_name
+      "kubernetes.io/ingress.global-static-ip-name" : var.frontend_address_name
+      "ingress.gcp.kubernetes.io/pre-shared-cert" : var.ssl_certificate_frontend
       "kubernetes.io/ingress.allow-http" : "false"
     }
   }

@@ -13,6 +13,6 @@ module "prod_gke" {
   allowed_users          = var.allowed_users
   admin_users            = var.admin_users
 
-  managed_zone = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_name
-  dns_name     = data.terraform_remote_state.global.outputs.google_dns_managed_zone_dns_zone_dns_name
+  dns_zone_name     = local.dns_zone_name
+  dns_zone_dns_name = local.dns_zone_dns_name
 }

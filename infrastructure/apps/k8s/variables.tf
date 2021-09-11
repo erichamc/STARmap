@@ -53,47 +53,47 @@ variable "google_client_secret" {
   type = string
 }
 
-variable "google_storage_bucket_starmap_processing" {
+variable "gcs_bucket_processing" {
   type = string
 }
 
-variable "google_storage_bucket_starmap_viewer" {
+variable "gcs_bucket_viewer" {
   type = string
 }
 
-variable "google_dns_record_set_viewer_name" {
+variable "dns_viewer" {
   type = string
 }
 
-variable "google_dns_record_set_jhub_name" {
+variable "dns_jhub" {
   type = string
 }
 
-variable "google_compute_address_jhub_address" {
+variable "jhub_address" {
   type = string
 }
 
-variable "google_compute_global_address_frontend_name" {
+variable "frontend_address_name" {
   type = string
 }
 
-variable "google_compute_managed_ssl_certificate_frontend_name" {
+variable "ssl_certificate_frontend" {
   type = string
 }
 
-variable "google_sql_database_instance_starmap_db_instance_name" {
+variable "db_instance_name" {
   type = string
 }
 
-variable "google_sql_database_instance_starmap_db_instance_private_ip_address" {
+variable "db_instance_private_ip" {
   type = string
 }
 
-variable "google_sql_user_dj_user_name" {
+variable "db_user_name" {
   type = string
 }
 
-variable "google_sql_user_dj_user_password" {
+variable "db_user_password" {
   type = string
 }
 

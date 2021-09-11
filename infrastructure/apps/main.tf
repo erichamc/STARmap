@@ -9,23 +9,23 @@ module "prod_k8s" {
   google_client_secret  = var.google_client_secret
 
   project           = local.project
-  cluster_name      = local.google_container_cluster_starmap_cluster_name
+  cluster_name      = local.cluster_name
   starmap_image_tag = local.starmap_image_tag
   admin_users       = local.admin_users
   allowed_users     = local.allowed_users
 
-  google_storage_bucket_starmap_processing             = local.google_storage_bucket_starmap_processing
-  google_storage_bucket_starmap_viewer                 = local.google_storage_bucket_starmap_viewer
-  google_dns_record_set_viewer_name                    = local.google_dns_record_set_viewer_name
-  google_dns_record_set_jhub_name                      = local.google_dns_record_set_jhub_name
-  google_compute_address_jhub_address                  = local.google_compute_address_jhub_address
-  google_compute_global_address_frontend_name          = local.google_compute_global_address_frontend_name
-  google_compute_managed_ssl_certificate_frontend_name = local.google_compute_managed_ssl_certificate_frontend_name
+  gcs_bucket_processing    = local.gcs_bucket_processing
+  gcs_bucket_viewer        = local.gcs_bucket_viewer
+  dns_viewer               = local.dns_viewer
+  dns_jhub                 = local.dns_jhub
+  jhub_address             = local.jhub_address
+  frontend_address_name    = local.frontend_address_name
+  ssl_certificate_frontend = local.ssl_certificate_frontend
 
-  google_sql_database_instance_starmap_db_instance_name               = local.google_sql_database_instance_starmap_db_instance_name
-  google_sql_database_instance_starmap_db_instance_private_ip_address = local.google_sql_database_instance_starmap_db_instance_private_ip_address
-  google_sql_user_dj_user_name                                        = local.google_sql_user_dj_user_name
-  google_sql_user_dj_user_password                                    = local.google_sql_user_dj_user_password
+  db_instance_name       = local.db_instance_name
+  db_instance_private_ip = local.db_instance_private_ip
+  db_user_name           = local.db_user_name
+  db_user_password       = local.db_user_password
 
   gcs_readonly_private_key = local.gcs_readonly_private_key
 }

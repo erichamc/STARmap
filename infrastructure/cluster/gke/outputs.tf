@@ -1,77 +1,62 @@
-output "google_container_cluster_starmap_cluster_name" {
+output "cluster_name" {
   value = google_container_cluster.starmap_cluster.name
 }
 
-output "google_container_cluster_starmap_cluster_location" {
+output "cluster_location" {
   value = google_container_cluster.starmap_cluster.location
 }
 
-output "google_container_cluster_starmap_cluster_endpoint" {
-  value = google_container_cluster.starmap_cluster.endpoint
-}
-
-output "google_container_cluster_starmap_cluster_certificate" {
-  value = google_container_cluster.starmap_cluster.master_auth[0].cluster_ca_certificate
-}
-
-output "google_sql_database_instance_starmap_db_instance_name" {
+output "db_instance_name" {
   value = google_sql_database_instance.starmap_db_instance.name
 }
 
-output "google_sql_database_instance_starmap_db_instance_private_ip_address" {
+output "db_instance_private_ip" {
   value = google_sql_database_instance.starmap_db_instance.private_ip_address
 }
 
-output "google_sql_database_instance_starmap_db_instance_public_ip_address" {
+output "db_instance_public_ip" {
   value = google_sql_database_instance.starmap_db_instance.public_ip_address
 }
 
-output "google_sql_user_dj_user_name" {
+output "db_user_name" {
   value = google_sql_user.dj_user.name
 }
 
-output "google_sql_user_dj_user_password" {
+output "db_user_password" {
   value     = google_sql_user.dj_user.password
   sensitive = true
 }
 
-output "google_cloud_run_service_viewer_status_url" {
+output "viewer_status_url" {
   value = google_cloud_run_service.viewer.status.0.url
 }
 
-output "google_compute_global_address_frontend_address" {
-  value = google_compute_global_address.frontend.address
-}
-
-output "google_compute_global_address_frontend_name" {
+output "frontend_address_name" {
   value = google_compute_global_address.frontend.name
 }
 
-output "google_compute_managed_ssl_certificate_frontend_name" {
+output "ssl_certificate_frontend" {
   value = google_compute_managed_ssl_certificate.frontend.name
 }
 
-output "google_compute_address_jhub_address" {
+output "jhub_address" {
   value = google_compute_address.jhub.address
 }
 
-output "google_storage_bucket_starmap_processing" {
+output "gcs_bucket_processing" {
   value = google_storage_bucket.starmap_processing.name
 }
 
-output "google_storage_bucket_starmap_viewer" {
+output "gcs_bucket_viewer" {
   value = google_storage_bucket.starmap_viewer.name
 }
 
-output "google_dns_record_set_frontend_name" {
-  value = trimsuffix(google_dns_record_set.frontend.name, ".")
-}
 
-output "google_dns_record_set_jhub_name" {
+output "dns_jhub" {
   value = trimsuffix(google_dns_record_set.jhub.name, ".")
 }
 
-output "google_dns_record_set_viewer_name" {
+output "dns_viewer" {
   value = trimsuffix(google_dns_record_set.viewer.name, ".")
 }
 

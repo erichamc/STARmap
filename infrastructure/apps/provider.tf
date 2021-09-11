@@ -33,8 +33,8 @@ terraform {
 data "google_client_config" "default" {}
 
 data "google_container_cluster" "gke_cluster" {
-  name     = local.google_container_cluster_starmap_cluster_name
-  location = local.google_container_cluster_starmap_cluster_location
+  name     = local.cluster_name
+  location = local.cluster_location
 }
 
 provider "google" {

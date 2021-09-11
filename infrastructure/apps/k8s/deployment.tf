@@ -172,11 +172,11 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "STARMAP_VIEWER"
-            value = "https://${var.google_dns_record_set_viewer_name}"
+            value = "https://${var.dns_viewer}"
           }
           env {
             name  = "DASK_GATEWAY_SERVICES"
-            value = "https://${var.google_dns_record_set_jhub_name}/services/dask-gateway"
+            value = "https://${var.dns_jhub}/services/dask-gateway"
           }
 
           env_from {
