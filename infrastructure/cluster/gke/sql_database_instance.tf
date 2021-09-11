@@ -25,24 +25,11 @@ resource "google_sql_database_instance" "starmap_db_instance" {
       require_ssl     = false
     }
 
-    # maintenance_window {
-    #   hour = "0"
-    # }
-
     tier = "db-n1-standard-1"
 
     backup_configuration {
-      # backup_retention_settings {
-      #   retained_backups = "7"
-      #   retention_unit   = "COUNT"
-      # }
-
       binary_log_enabled = true
       enabled            = true
-      # location                       = "us"
-      # point_in_time_recovery_enabled = "false"
-      # start_time                     = "09:00"
-      # transaction_log_retention_days = "7"
     }
 
     # Database flags required by DataJoint

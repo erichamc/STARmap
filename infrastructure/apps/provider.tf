@@ -7,6 +7,10 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 3.0"
     }
+    google = {
+      source  = "hashicorp/google"
+      version = ">= 3.70.0"
+    }
     http = {
       source  = "hashicorp/http"
       version = ">= 2.1.0"

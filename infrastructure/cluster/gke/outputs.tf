@@ -27,10 +27,6 @@ output "db_user_password" {
   sensitive = true
 }
 
-output "viewer_status_url" {
-  value = google_cloud_run_service.viewer.status.0.url
-}
-
 output "frontend_address_name" {
   value = google_compute_global_address.frontend.name
 }
@@ -50,7 +46,6 @@ output "gcs_bucket_processing" {
 output "gcs_bucket_viewer" {
   value = google_storage_bucket.starmap_viewer.name
 }
-
 
 output "dns_jhub" {
   value = trimsuffix(google_dns_record_set.jhub.name, ".")

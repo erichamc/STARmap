@@ -29,3 +29,13 @@ module "prod_k8s" {
 
   gcs_readonly_private_key = local.gcs_readonly_private_key
 }
+
+module "prod_cloud_run" {
+  source = "./cloud_run"
+
+  project           = local.project
+  cluster_name      = local.cluster_name
+  cluster_region    = local.cluster_region
+  starmap_image_tag = local.starmap_image_tag
+  dns_viewer        = local.dns_viewer
+}

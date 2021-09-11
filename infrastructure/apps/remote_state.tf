@@ -16,8 +16,8 @@ locals {
 
   gcs_bucket_processing    = data.terraform_remote_state.cluster.outputs.gcs_bucket_processing
   gcs_bucket_viewer        = data.terraform_remote_state.cluster.outputs.gcs_bucket_viewer
-  dns_viewer               = data.terraform_remote_state.cluster.outputs.dns_viewer
   dns_jhub                 = data.terraform_remote_state.cluster.outputs.dns_jhub
+  dns_viewer               = data.terraform_remote_state.cluster.outputs.dns_viewer
   jhub_address             = data.terraform_remote_state.cluster.outputs.jhub_address
   frontend_address_name    = data.terraform_remote_state.cluster.outputs.frontend_address_name
   ssl_certificate_frontend = data.terraform_remote_state.cluster.outputs.ssl_certificate_frontend

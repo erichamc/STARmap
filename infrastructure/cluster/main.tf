@@ -1,7 +1,7 @@
 module "prod_gke" {
   source = "./gke"
 
-  project                = local.project
+  project                = var.project
   cluster_name           = var.cluster_name
   cluster_region         = var.cluster_region
   cluster_zone           = var.cluster_zone
@@ -13,6 +13,6 @@ module "prod_gke" {
   allowed_users          = var.allowed_users
   admin_users            = var.admin_users
 
-  dns_zone_name     = local.dns_zone_name
-  dns_zone_dns_name = local.dns_zone_dns_name
+  dns_zone_name     = google_dns_managed_zone.dns_zone.name
+  dns_zone_dns_name = google_dns_managed_zone.dns_zone.dns_name
 }

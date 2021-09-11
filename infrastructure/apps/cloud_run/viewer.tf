@@ -20,7 +20,7 @@ resource "google_cloud_run_service" "viewer" {
 }
 
 resource "google_cloud_run_domain_mapping" "viewer" {
-  name     = trimsuffix(google_dns_record_set.viewer.name, ".")
+  name     = var.dns_viewer
   location = google_cloud_run_service.viewer.location
 
   metadata {

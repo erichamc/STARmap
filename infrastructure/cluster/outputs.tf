@@ -1,5 +1,9 @@
 output "project" {
-  value = local.project
+  value = var.project
+}
+
+output "dns_zone_name_servers" {
+  value = google_dns_managed_zone.dns_zone.name_servers
 }
 
 output "cluster_region" {
@@ -41,10 +45,6 @@ output "db_user_name" {
 output "db_user_password" {
   value     = module.prod_gke.db_user_password
   sensitive = true
-}
-
-output "viewer_status_url" {
-  value = module.prod_gke.viewer_status_url
 }
 
 output "frontend_address_name" {
