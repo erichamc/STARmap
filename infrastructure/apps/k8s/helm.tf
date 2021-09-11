@@ -25,7 +25,7 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.singleuser.extraEnv.GOOGLE_COMPUTE_PROJECT.value"
-    value = local.project
+    value = var.project
   }
 
   set {
@@ -40,27 +40,27 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.hub.config.GoogleOAuthenticator.oauth_callback_url"
-    value = "https://${local.google_dns_record_set_jhub_name}/hub/oauth_callback"
+    value = "https://${var.google_dns_record_set_jhub_name}/hub/oauth_callback"
   }
 
   set {
     name  = "jupyterhub.hub.config.GoogleOAuthenticator.admin_users"
-    value = "{${join(",", local.admin_users)}}"
+    value = "{${join(",", var.admin_users)}}"
   }
 
   set {
     name  = "jupyterhub.hub.config.GoogleOAuthenticator.allowed_users"
-    value = "{${join(",", local.allowed_users)}}"
+    value = "{${join(",", var.allowed_users)}}"
   }
 
   set {
     name  = "jupyterhub.proxy.service.loadBalancerIP"
-    value = local.google_compute_address_jhub_address
+    value = var.google_compute_address_jhub_address
   }
 
   set {
     name  = "jupyterhub.proxy.https.hosts"
-    value = "{${local.google_dns_record_set_jhub_name}}"
+    value = "{${var.google_dns_record_set_jhub_name}}"
   }
 
   set {
@@ -75,7 +75,7 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "jupyterhub.singleuser.image.tag"
-    value = local.starmap_image_tag
+    value = var.starmap_image_tag
   }
 
   set {
@@ -90,6 +90,6 @@ resource "helm_release" "daskhub" {
 
   set {
     name  = "dask-gateway.gateway.backend.image.tag"
-    value = local.starmap_image_tag
+    value = var.starmap_image_tag
   }
 }

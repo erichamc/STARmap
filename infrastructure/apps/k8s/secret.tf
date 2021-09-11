@@ -36,10 +36,10 @@ resource "kubernetes_secret" "db_secrets" {
   }
 
   data = {
-    STARMAP_DB = local.google_sql_database_instance_starmap_db_instance_name
-    DJ_HOST    = local.google_sql_database_instance_starmap_db_instance_private_ip_address
-    DJ_USER    = local.google_sql_user_dj_user_name
-    DJ_PASS    = local.google_sql_user_dj_user_password
+    STARMAP_DB = var.google_sql_database_instance_starmap_db_instance_name
+    DJ_HOST    = var.google_sql_database_instance_starmap_db_instance_private_ip_address
+    DJ_USER    = var.google_sql_user_dj_user_name
+    DJ_PASS    = var.google_sql_user_dj_user_password
   }
 }
 
@@ -76,6 +76,6 @@ resource "kubernetes_secret" "gcs_readonly" {
     namespace = kubernetes_namespace.starmap.metadata[0].name
   }
   data = {
-    "key.json" = base64decode(local.kubernetes_secret_gcs_readonly_private_key)
+    "key.json" = base64decode(var.gcs_readonly_private_key)
   }
 }

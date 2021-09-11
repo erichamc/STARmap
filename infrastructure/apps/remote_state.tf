@@ -1,4 +1,3 @@
-// Information about underlying GKE cluster
 data "terraform_remote_state" "cluster" {
   backend = "local"
   config = {
@@ -30,5 +29,5 @@ locals {
   google_sql_user_dj_user_name                                        = data.terraform_remote_state.cluster.outputs.google_sql_user_dj_user_name
   google_sql_user_dj_user_password                                    = data.terraform_remote_state.cluster.outputs.google_sql_user_dj_user_password
 
-  kubernetes_secret_gcs_readonly_private_key = data.terraform_remote_state.cluster.outputs.kubernetes_secret_gcs_readonly_private_key
+  gcs_readonly_private_key = data.terraform_remote_state.cluster.outputs.gcs_readonly_private_key
 }

@@ -7,10 +7,6 @@ terraform {
       source  = "hashicorp/aws"
       version = ">= 3.0"
     }
-    google = {
-      source  = "hashicorp/google"
-      version = ">= 3.70.0"
-    }
     http = {
       source  = "hashicorp/http"
       version = ">= 2.1.0"
@@ -53,12 +49,6 @@ provider "aws" {
   secret_key = var.aws_secret_access_key
 }
 
-
-# NOTE: Configuring providers within child modules has been deprecated since
-# Terraform 0.11.  However, there is no alternative to having the following
-# k8s-type providers depend on the underlying cluster being provisioned
-# prior to provider instantiation.  Gory details:
-# https://github.com/hashicorp/terraform/issues/2430
 provider "kubernetes" {
   host  = "https://${data.google_container_cluster.gke_cluster.endpoint}"
   token = data.google_client_config.default.access_token

@@ -15,84 +15,84 @@ output "starmap_image_tag" {
 }
 
 output "google_container_cluster_starmap_cluster_name" {
-  value = google_container_cluster.starmap_cluster.name
+  value = module.prod_gke.google_container_cluster_starmap_cluster_name
 }
 
 output "google_container_cluster_starmap_cluster_location" {
-  value = google_container_cluster.starmap_cluster.location
+  value = module.prod_gke.google_container_cluster_starmap_cluster_location
 }
 
 output "google_container_cluster_starmap_cluster_endpoint" {
-  value = google_container_cluster.starmap_cluster.endpoint
+  value = module.prod_gke.google_container_cluster_starmap_cluster_endpoint
 }
 
 output "google_container_cluster_starmap_cluster_certificate" {
-  value = google_container_cluster.starmap_cluster.master_auth[0].cluster_ca_certificate
+  value = module.prod_gke.google_container_cluster_starmap_cluster_certificate
 }
 
 output "google_sql_database_instance_starmap_db_instance_name" {
-  value = google_sql_database_instance.starmap_db_instance.name
+  value = module.prod_gke.google_sql_database_instance_starmap_db_instance_name
 }
 
 output "google_sql_database_instance_starmap_db_instance_private_ip_address" {
-  value = google_sql_database_instance.starmap_db_instance.private_ip_address
+  value = module.prod_gke.google_sql_database_instance_starmap_db_instance_private_ip_address
 }
 
 output "google_sql_database_instance_starmap_db_instance_public_ip_address" {
-  value = google_sql_database_instance.starmap_db_instance.public_ip_address
+  value = module.prod_gke.google_sql_database_instance_starmap_db_instance_public_ip_address
 }
 
 output "google_sql_user_dj_user_name" {
-  value = google_sql_user.dj_user.name
+  value = module.prod_gke.google_sql_user_dj_user_name
 }
 
 output "google_sql_user_dj_user_password" {
-  value     = google_sql_user.dj_user.password
+  value     = module.prod_gke.google_sql_user_dj_user_password
   sensitive = true
 }
 
 output "google_cloud_run_service_viewer_status_url" {
-  value = google_cloud_run_service.viewer.status.0.url
+  value = module.prod_gke.google_cloud_run_service_viewer_status_url
 }
 
 output "google_compute_global_address_frontend_address" {
-  value = google_compute_global_address.frontend.address
+  value = module.prod_gke.google_compute_global_address_frontend_address
 }
 
 output "google_compute_global_address_frontend_name" {
-  value = google_compute_global_address.frontend.name
+  value = module.prod_gke.google_compute_global_address_frontend_name
 }
 
 output "google_compute_managed_ssl_certificate_frontend_name" {
-  value = google_compute_managed_ssl_certificate.frontend.name
+  value = module.prod_gke.google_compute_managed_ssl_certificate_frontend_name
 }
 
 output "google_compute_address_jhub_address" {
-  value = google_compute_address.jhub.address
+  value = module.prod_gke.google_compute_address_jhub_address
 }
 
 output "google_storage_bucket_starmap_processing" {
-  value = google_storage_bucket.starmap_processing.name
+  value = module.prod_gke.google_storage_bucket_starmap_processing
 }
 
 output "google_storage_bucket_starmap_viewer" {
-  value = google_storage_bucket.starmap_viewer.name
+  value = module.prod_gke.google_storage_bucket_starmap_viewer
 }
 
 output "google_dns_record_set_frontend_name" {
-  value = trimsuffix(google_dns_record_set.frontend.name, ".")
+  value = module.prod_gke.google_dns_record_set_frontend_name
 }
 
 output "google_dns_record_set_jhub_name" {
-  value = trimsuffix(google_dns_record_set.jhub.name, ".")
+  value = module.prod_gke.google_dns_record_set_jhub_name
 }
 
 output "google_dns_record_set_viewer_name" {
-  value = trimsuffix(google_dns_record_set.viewer.name, ".")
+  value = module.prod_gke.google_dns_record_set_viewer_name
 }
 
-output "kubernetes_secret_gcs_readonly_private_key" {
-  value     = google_service_account_key.gcs_readonly.private_key
+output "gcs_readonly_private_key" {
+  value     = module.prod_gke.gcs_readonly_private_key
   sensitive = true
 }
 

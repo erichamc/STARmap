@@ -27,7 +27,7 @@ resource "kubernetes_deployment" "runner" {
       spec {
         container {
           name              = "runner"
-          image             = "gcr.io/starmap-251322/starmap_worker:${local.starmap_image_tag}"
+          image             = "gcr.io/starmap-251322/starmap_worker:${var.starmap_image_tag}"
           image_pull_policy = "Always"
 
           command = ["starmap_runner.py"]
@@ -116,7 +116,7 @@ resource "kubernetes_deployment" "frontend" {
       spec {
         container {
           name              = "frontend"
-          image             = "gcr.io/starmap-251322/starmap_frontend:${local.starmap_image_tag}"
+          image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
           image_pull_policy = "Always"
 
           resources {
@@ -163,20 +163,20 @@ resource "kubernetes_deployment" "frontend" {
           }
           env {
             name  = "FRONTEND_USERS"
-            value = join(",", concat(local.allowed_users, local.admin_users))
+            value = join(",", concat(var.allowed_users, var.admin_users))
           }
           env {
             name  = "STARMAP_NGAUTH_SERVER"
-            value = "https://${local.project}.appspot.com"
+            value = "https://${var.project}.appspot.com"
 
           }
           env {
             name  = "STARMAP_VIEWER"
-            value = "https://${local.google_dns_record_set_viewer_name}"
+            value = "https://${var.google_dns_record_set_viewer_name}"
           }
           env {
             name  = "DASK_GATEWAY_SERVICES"
-            value = "https://${local.google_dns_record_set_jhub_name}/services/dask-gateway"
+            value = "https://${var.google_dns_record_set_jhub_name}/services/dask-gateway"
           }
 
           env_from {
