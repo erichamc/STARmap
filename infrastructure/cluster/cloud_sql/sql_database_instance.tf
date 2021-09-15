@@ -21,7 +21,7 @@ resource "google_sql_database_instance" "starmap_db_instance" {
         }
       }
       ipv4_enabled    = true
-      private_network = google_compute_network.starmap_network.id
+      private_network = var.network_id
       require_ssl     = false
     }
 

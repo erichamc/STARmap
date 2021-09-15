@@ -3,8 +3,8 @@ resource "google_container_cluster" "starmap_cluster" {
   location        = var.cluster_region
   node_locations  = [var.cluster_zone]
   networking_mode = "VPC_NATIVE"
-  network         = google_compute_network.starmap_network.self_link
-  subnetwork      = google_compute_subnetwork.starmap_subnetwork.self_link
+  network         = var.network_id
+  subnetwork      = var.subnetwork_id
   # IP Allocation Policy required for VPC_NATIVE cluster.
   ip_allocation_policy {}
 

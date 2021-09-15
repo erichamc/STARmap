@@ -2,8 +2,12 @@ output "project" {
   value = var.project
 }
 
-output "dns_zone_name_servers" {
-  value = google_dns_managed_zone.dns_zone.name_servers
+output "allowed_users" {
+  value = var.allowed_users
+}
+
+output "admin_users" {
+  value = var.admin_users
 }
 
 output "cluster_region" {
@@ -18,33 +22,50 @@ output "starmap_image_tag" {
   value = var.starmap_image_tag
 }
 
+output "dns_zone_name_servers" {
+  value = google_dns_managed_zone.dns_zone.name_servers
+}
+
+output "db_instance_name" {
+  value = module.prod_db.db_instance_name
+}
+
+output "db_instance_private_ip" {
+  value = module.prod_db.db_instance_private_ip
+}
+
+output "db_instance_public_ip" {
+  value = module.prod_db.db_instance_public_ip
+}
+
+output "db_user_name" {
+  value = module.prod_db.db_user_name
+}
+
+output "db_user_password" {
+  value     = module.prod_db.db_user_password
+  sensitive = true
+}
+
+output "gcs_bucket_processing" {
+  value = module.prod_storage.gcs_bucket_processing
+}
+
+output "gcs_bucket_viewer" {
+  value = module.prod_storage.gcs_bucket_viewer
+}
+
+output "gcs_readonly_private_key" {
+  value     = module.prod_storage.gcs_readonly_private_key
+  sensitive = true
+}
+
 output "cluster_name" {
   value = module.prod_gke.cluster_name
 }
 
 output "cluster_location" {
   value = module.prod_gke.cluster_location
-}
-
-output "db_instance_name" {
-  value = module.prod_gke.db_instance_name
-}
-
-output "db_instance_private_ip" {
-  value = module.prod_gke.db_instance_private_ip
-}
-
-output "db_instance_public_ip" {
-  value = module.prod_gke.db_instance_public_ip
-}
-
-output "db_user_name" {
-  value = module.prod_gke.db_user_name
-}
-
-output "db_user_password" {
-  value     = module.prod_gke.db_user_password
-  sensitive = true
 }
 
 output "frontend_address_name" {
@@ -59,31 +80,10 @@ output "jhub_address" {
   value = module.prod_gke.jhub_address
 }
 
-output "gcs_bucket_processing" {
-  value = module.prod_gke.gcs_bucket_processing
-}
-
-output "gcs_bucket_viewer" {
-  value = module.prod_gke.gcs_bucket_viewer
-}
-
 output "dns_jhub" {
   value = module.prod_gke.dns_jhub
 }
 
 output "dns_viewer" {
   value = module.prod_gke.dns_viewer
-}
-
-output "gcs_readonly_private_key" {
-  value     = module.prod_gke.gcs_readonly_private_key
-  sensitive = true
-}
-
-output "allowed_users" {
-  value = var.allowed_users
-}
-
-output "admin_users" {
-  value = var.admin_users
 }
