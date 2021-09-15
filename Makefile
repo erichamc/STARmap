@@ -26,16 +26,16 @@ build_worker:
 	docker-compose build miniforge3 dask_worker starmap_worker
 
 smoke_test:
-	docker-compose run test pytest -m smoke /starmap
+	docker-compose -f docker-compose.test.yml run test pytest -m smoke /starmap
 
 pipeline_test:
-	docker-compose run test pytest /starmap/starmap/pipeline/tests/test_pipeline.py
+	docker-compose -f docker-compose.test.yml run test pytest /starmap/starmap/pipeline/tests/test_pipeline.py
 
 pipeline_preprocess_test:
-	docker-compose run test pytest /starmap/starmap/pipeline/tests/test_pipeline_preprocess.py
+	docker-compose -f docker-compose.test.yml run test pytest /starmap/starmap/pipeline/tests/test_pipeline_preprocess.py
 
 segmentation_test:
-	docker-compose run test pytest /starmap/starmap/segmentation
+	docker-compose -f docker-compose.test.yml run test pytest /starmap/starmap/segmentation
 
 terastitcher_test:
-	docker-compose run test pytest /starmap/starmap/stitch/tests/test_stitch.py::test_terastitch[True]
+	docker-compose -f docker-compose.test.yml run test pytest /starmap/starmap/stitch/tests/test_stitch.py::test_terastitch[True]

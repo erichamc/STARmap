@@ -1,0 +1,46 @@
+# Use docker-compose 1.28.0:
+# sudo curl -L "https://github.com/docker/compose/releases/download/1.28.0/docker-compose-$(uname -s)-$(uname -m)" -o /usr/local/bin/docker-compose
+
+# In order to use "runtime: nvidia", the following is needed:
+#
+# $ cat /etc/docker/daemon.json
+# {
+#   "runtimes": {
+#       "nvidia": {
+#           "path": "nvidia-container-runtime",
+#           "runtimeArgs": []
+#       }
+#   }
+# }
+
+version: "3.7"
+
+services:
+  testdb:
+    image: datajoint/mysql:5.7
+    ports:
+      - "3306"
+    environment:
+      - MYSQL_ROOT_PASSWORD=simple
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: "10s"
+      retries: 6
+
+  test:
+    image: gcr.io/starmap-251322/starmap_worker:${TAG}
+    volumes:
+      - ${TESTDATA_BIG:?TESTDATA_BIG env var not set}:/testdata_big
+    environment:
+      - TESTDATA_BIG=/testdata_big
+      - DJ_HOST=testdb
+      - DJ_USER=root
+      - DJ_PASS=simple
+    depends_on:
+      testdb:
+        condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]

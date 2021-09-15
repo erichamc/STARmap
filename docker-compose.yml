@@ -77,32 +77,3 @@ services:
   starmap_viewer:
     image: gcr.io/starmap-251322/starmap_viewer:${TAG}
     build: ./viewer
-
-  testdb:
-    image: datajoint/mysql:5.7
-    ports:
-      - "3306"
-    environment:
-      - MYSQL_ROOT_PASSWORD=simple
-    healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
-      interval: "10s"
-      retries: 6
-
-  test:
-    image: gcr.io/starmap-251322/starmap_worker:${TAG}
-    volumes:
-      - ${TESTDATA_BIG:?TESTDATA_BIG env var not set}:/testdata_big
-    environment:
-      - TESTDATA_BIG=/testdata_big
-      - DJ_HOST=testdb
-      - DJ_USER=root
-      - DJ_PASS=simple
-    depends_on:
-      testdb:
-        condition: service_healthy
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - capabilities: [gpu]
