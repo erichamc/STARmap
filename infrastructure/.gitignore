@@ -1,4 +1,2 @@
 .terraform/
-terraform.tfstate*
-*.tfvars
-.terraform.tfstate.lock.info
+*.auto.tfvars
