@@ -16,4 +16,10 @@ resource "kubernetes_service" "frontend" {
       app = kubernetes_deployment.frontend.metadata.0.labels.app
     }
   }
+  lifecycle {
+    # GKE adds annotations that confuse terraformer.  We do not use any annotations,
+    # so just ignore all annotations.
+    # https://github.com/hashicorp/terraform-provider-kubernetes/issues/445
+    ignore_changes = [metadata[0].annotations]
+  }
 }
