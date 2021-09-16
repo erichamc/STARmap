@@ -32,6 +32,8 @@ jupyterhub:
             name: common-secrets
             key: WORKER_TOKEN
     extraConfig:
+      # Note that work needs to be part of the following helm variable set in helm.tf:
+      #  jupyterhub.hub.config.GoogleOAuthenticator.allowed_users
       10-workerConfig: |
         c.JupyterHub.load_groups.update({'worker': ['worker']})
         c.JupyterHub.api_tokens = {os.environ['WORKER_TOKEN']: 'worker'}

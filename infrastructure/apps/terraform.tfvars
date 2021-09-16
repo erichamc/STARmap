@@ -1,7 +1,7 @@
 starmap_image_tag = "2021.9.0"
 
 runner_replicas = {
-  "local" : 0,
+  "local" : 1,
   "cpu-7" : 0,
   "cpu-21" : 0,
   "cpu-45" : 0,

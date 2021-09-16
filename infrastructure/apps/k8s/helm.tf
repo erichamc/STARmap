@@ -49,8 +49,9 @@ resource "helm_release" "daskhub" {
   }
 
   set {
-    name  = "jupyterhub.hub.config.GoogleOAuthenticator.allowed_users"
-    value = "{${join(",", var.allowed_users)}}"
+    name = "jupyterhub.hub.config.GoogleOAuthenticator.allowed_users"
+    # worker is a special user that runners use for authenticating with dask-gateway.
+    value = "{${join(",", var.allowed_users)},worker}"
   }
 
   set {
