@@ -73,6 +73,7 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         )
         assert resp.ok, resp.text
         del auth_bp.token
+        del session["authorized_email"]
         return redirect("/")
 
     @app.context_processor
