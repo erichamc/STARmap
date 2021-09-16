@@ -1,6 +1,7 @@
 module "prod_k8s" {
   source = "./k8s"
 
+  starmap_image_tag     = var.starmap_image_tag
   runner_replicas       = var.runner_replicas
   aws_region            = var.aws_region
   aws_access_key_id     = var.aws_access_key_id
@@ -8,11 +9,10 @@ module "prod_k8s" {
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
 
-  project           = local.project
-  cluster_name      = local.cluster_name
-  starmap_image_tag = local.starmap_image_tag
-  admin_users       = local.admin_users
-  allowed_users     = local.allowed_users
+  project       = local.project
+  cluster_name  = local.cluster_name
+  admin_users   = local.admin_users
+  allowed_users = local.allowed_users
 
   gcs_bucket_processing    = local.gcs_bucket_processing
   gcs_bucket_viewer        = local.gcs_bucket_viewer
@@ -33,9 +33,10 @@ module "prod_k8s" {
 module "prod_cloud_run" {
   source = "./cloud_run"
 
-  project           = local.project
-  cluster_name      = local.cluster_name
-  cluster_region    = local.cluster_region
-  starmap_image_tag = local.starmap_image_tag
-  dns_viewer        = local.dns_viewer
+  starmap_image_tag = var.starmap_image_tag
+
+  project        = local.project
+  cluster_name   = local.cluster_name
+  cluster_region = local.cluster_region
+  dns_viewer     = local.dns_viewer
 }

@@ -22,10 +22,6 @@ variable "gpu_node_zones" {
   type = list(string)
 }
 
-variable "starmap_image_tag" {
-  type = string
-}
-
 variable "db_authorized_networks" {
   description = "The networks that can connect to cloudsql"
   type        = list(any)

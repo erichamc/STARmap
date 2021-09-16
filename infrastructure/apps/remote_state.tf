@@ -7,13 +7,12 @@ data "terraform_remote_state" "cluster" {
 }
 
 locals {
-  project           = data.terraform_remote_state.cluster.outputs.project
-  cluster_name      = data.terraform_remote_state.cluster.outputs.cluster_name
-  cluster_region    = data.terraform_remote_state.cluster.outputs.cluster_region
-  cluster_zone      = data.terraform_remote_state.cluster.outputs.cluster_zone
-  starmap_image_tag = data.terraform_remote_state.cluster.outputs.starmap_image_tag
-  admin_users       = data.terraform_remote_state.cluster.outputs.admin_users
-  allowed_users     = data.terraform_remote_state.cluster.outputs.allowed_users
+  project        = data.terraform_remote_state.cluster.outputs.project
+  cluster_name   = data.terraform_remote_state.cluster.outputs.cluster_name
+  cluster_region = data.terraform_remote_state.cluster.outputs.cluster_region
+  cluster_zone   = data.terraform_remote_state.cluster.outputs.cluster_zone
+  admin_users    = data.terraform_remote_state.cluster.outputs.admin_users
+  allowed_users  = data.terraform_remote_state.cluster.outputs.allowed_users
 
   gcs_bucket_processing    = data.terraform_remote_state.cluster.outputs.gcs_bucket_processing
   gcs_bucket_viewer        = data.terraform_remote_state.cluster.outputs.gcs_bucket_viewer

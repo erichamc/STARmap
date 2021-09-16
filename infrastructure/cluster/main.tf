@@ -34,9 +34,8 @@ module "prod_gke" {
   network_id    = module.prod_network.network_id
   subnetwork_id = module.prod_network.subnetwork_id
 
-  cluster_name      = var.cluster_name
-  cluster_region    = var.cluster_region
-  cluster_zone      = var.cluster_zone
-  gpu_node_zones    = var.gpu_node_zones
-  starmap_image_tag = var.starmap_image_tag
+  cluster_name   = var.cluster_name
+  cluster_region = var.cluster_region
+  cluster_zone   = var.cluster_zone
+  gpu_node_zones = var.gpu_node_zones
 }

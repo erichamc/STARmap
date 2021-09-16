@@ -1,3 +1,7 @@
+variable "starmap_image_tag" {
+  type = string
+}
+
 variable "runner_replicas" {
   type = map(number)
   default = {

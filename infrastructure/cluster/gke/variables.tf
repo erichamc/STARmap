@@ -29,7 +29,3 @@ variable "cluster_zone" {
 variable "gpu_node_zones" {
   type = list(string)
 }
-
-variable "starmap_image_tag" {
-  type = string
-}

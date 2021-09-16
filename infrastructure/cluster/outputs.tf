@@ -18,10 +18,6 @@ output "cluster_zone" {
   value = var.cluster_zone
 }
 
-output "starmap_image_tag" {
-  value = var.starmap_image_tag
-}
-
 output "dns_zone_name_servers" {
   value = google_dns_managed_zone.dns_zone.name_servers
 }
