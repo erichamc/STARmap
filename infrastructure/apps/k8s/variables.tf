@@ -19,9 +19,10 @@ variable "allowed_users" {
 }
 
 variable "runner_replicas" {
-  type = map(number)
+  description = "Number of starmap runners to launch of each kind.  Each replica manages a dask cluster of that type."
+  type        = map(number)
   default = {
-    "local" : 0,
+    "local" : 1,
     "cpu-7" : 0,
     "cpu-21" : 0,
     "cpu-45" : 0,
@@ -29,6 +30,10 @@ variable "runner_replicas" {
     "gpu-45" : 0,
     "segment-90" : 0,
     "stitch" : 0,
+  }
+  validation {
+    condition     = sum(values(var.runner_replicas)) > 0
+    error_message = "Must have at least 1 runner_replica."
   }
 }
 

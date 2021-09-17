@@ -3,9 +3,7 @@ variable "starmap_image_tag" {
 }
 
 variable "runner_replicas" {
-  # When launching a cluster, at least on of these should be non-zero, so that the database gets created immediately.
-  description = "Number of starmap runners to launch of each kind.  Each replica manages a dask cluster of that type."
-  type        = map(number)
+  type = map(number)
   default = {
     "local" : 1,
     "cpu-7" : 0,
