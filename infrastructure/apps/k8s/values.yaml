@@ -8,10 +8,6 @@ jupyterhub:
       letsencrypt:
         contactEmail: croat@stanford.edu
     secretToken: UNSET
-    # Needed for HTTPS to avoid a "Unable to obtain ACME certificate for domains..." error in autohttps, inside proxy-public.
-    traefik:
-      image:
-        tag: v2.4.8
   hub:
     config:
       JupyterHub:

@@ -111,13 +111,17 @@ COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wh
 USER $USER_INSTALL
 ENV PIP_NO_CACHE_DIR=1
 
-# Install igneous in order to use its command-line interface.
+# Install:
+# - custom-built wheels
+# - jupyter-server-proxy for notebook
+# - igneous in order to use its command-line interface
 RUN pip install --find-links ${HOMEDIR}/wheels \
     crcmod==1.7 \
     mpi4py==3.0.3 \
     posix-ipc==1.0.5 \
-    && rm -rf ${HOMEDIR}/wheels \
-    && pip install igneous-pipeline
+    jupyter-server-proxy \
+    igneous-pipeline \
+    && rm -rf ${HOMEDIR}/wheels
 
 # Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
