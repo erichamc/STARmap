@@ -16,6 +16,8 @@
 version: "3.7"
 
 services:
+  # WORKER - starmap_worker is based on rebuilds of 2 existing images using cuda as base container
+
   miniforge3:
     image: gcr.io/starmap-251322/miniforge3:${TAG}
     build:
@@ -43,6 +45,7 @@ services:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_worker:${TAG}
         - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
 
+  # NOTEBOOK - starmap_notebook is based on rebuilds of 2 existing images using cuda as base container
   base_notebook:
     image: gcr.io/starmap-251322/base-notebook:lab
     build:
@@ -55,7 +58,7 @@ services:
   dask_notebook:
     image: gcr.io/starmap-251322/dask_notebook:${TAG}
     build:
-      context: github.com/deisseroth-lab/dask-docker.git#worker-base-arg:notebook
+      context: github.com/deisseroth-lab/dask-docker.git#singleuser:notebook
       dockerfile: Dockerfile
       args:
         base: gcr.io/starmap-251322
@@ -70,9 +73,13 @@ services:
         - BASE_CONTAINER=gcr.io/starmap-251322/dask_notebook:${TAG}
         - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
 
+  # FRONTEND
+
   starmap_frontend:
     image: gcr.io/starmap-251322/starmap_frontend:${TAG}
     build: ./frontend
+
+  # VIEWER
 
   starmap_viewer:
     image: gcr.io/starmap-251322/starmap_viewer:${TAG}

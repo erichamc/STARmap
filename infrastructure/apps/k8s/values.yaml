@@ -52,6 +52,7 @@ jupyterhub:
     every: 3600 # (seconds) Check every hour
 
   singleuser:
+    defaultUrl: "/lab"
     memory:
       limit: 45G
       guarantee: 45G
