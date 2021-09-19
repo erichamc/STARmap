@@ -439,11 +439,17 @@ def paramsets_group(params_type):
 @register_breadcrumb(pipeline_bp, ".paramsets.group.create", "Create")
 def paramsets_group_create(params_type):
     config = config_dct[params_type]
-    form = config["form"]()
+    model = config["params_model"]
+    params_name = f"{params_type}_params_name"
+
+    prefill_data = None
+    prefill_name = request.args.get("prefill")
+    if prefill_name:
+        prefill_data = (model & {params_name: prefill_name}).fetch1()
+
+    form = config["form"](data=prefill_data)
 
     if request.method == "POST":
-        model = config["params_model"]
-        params_name = f"{params_type}_params_name"
         params_title = stringcase.titlecase(model.table_name)
         if not form.validate_on_submit():
             logger.error("Error creating %s: %s", params_title, str(form.errors))
