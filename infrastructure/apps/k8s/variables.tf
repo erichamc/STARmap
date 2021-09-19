@@ -86,7 +86,7 @@ variable "ssl_certificate_frontend" {
   type = string
 }
 
-variable "db_instance_name" {
+variable "db_name" {
   type = string
 }
 

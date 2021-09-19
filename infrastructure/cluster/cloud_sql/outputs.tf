@@ -1,4 +1,4 @@
-output "db_instance_name" {
+output "db_name" {
   value = google_sql_database_instance.starmap_db_instance.name
 }
 

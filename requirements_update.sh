@@ -12,7 +12,6 @@
 
 set -e
 
-
 if (( $# != 1 ))
 then
   echo "Usage: Please supply a subdirectory as an argument"
@@ -26,7 +25,7 @@ pushd ${subdir}
 
 rm -f Pipfile.lock requirements.txt licenses.csv dep_graph.txt
 
-pipenv --rm
+pipenv --rm || true
 pipenv lock
 pipenv install --dev
 pipenv graph --reverse > dep_graph.txt

@@ -22,8 +22,12 @@ output "dns_zone_name_servers" {
   value = google_dns_managed_zone.dns_zone.name_servers
 }
 
-output "db_instance_name" {
-  value = module.prod_db.db_instance_name
+output "network_name" {
+  value = module.prod_network.network_name
+}
+
+output "db_name" {
+  value = module.prod_db.db_name
 }
 
 output "db_instance_private_ip" {
@@ -43,6 +47,10 @@ output "db_user_password" {
   sensitive = true
 }
 
+output "gcs_bucket_data" {
+  value = var.prod_bucket
+}
+
 output "gcs_bucket_processing" {
   value = module.prod_storage.gcs_bucket_processing
 }
@@ -54,6 +62,10 @@ output "gcs_bucket_viewer" {
 output "gcs_readonly_private_key" {
   value     = module.prod_storage.gcs_readonly_private_key
   sensitive = true
+}
+
+output "gcs_readonly_email" {
+  value = module.prod_storage.gcs_readonly_email
 }
 
 output "cluster_name" {

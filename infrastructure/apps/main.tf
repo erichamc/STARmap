@@ -22,7 +22,7 @@ module "prod_k8s" {
   frontend_address_name    = local.frontend_address_name
   ssl_certificate_frontend = local.ssl_certificate_frontend
 
-  db_instance_name       = local.db_instance_name
+  db_name                = local.db_name
   db_instance_private_ip = local.db_instance_private_ip
   db_user_name           = local.db_user_name
   db_user_password       = local.db_user_password
@@ -39,4 +39,20 @@ module "prod_cloud_run" {
   cluster_name   = local.cluster_name
   cluster_region = local.cluster_region
   dns_viewer     = local.dns_viewer
+}
+
+module "prod_cloud_function" {
+  source = "./cloud_function"
+
+  cluster_name = local.cluster_name
+
+  gcs_bucket_data       = local.gcs_bucket_data
+  gcs_bucket_processing = local.gcs_bucket_processing
+  gcs_readonly_email    = local.gcs_readonly_email
+  network_name          = local.network_name
+
+  db_name                = local.db_name
+  db_instance_private_ip = local.db_instance_private_ip
+  db_user_name           = local.db_user_name
+  db_user_password       = local.db_user_password
 }

@@ -17,17 +17,26 @@ def gcs():
     return gcsfs.GCSFileSystem()
 
 
-def done_file_monitor(data, context):
+def done_file_by_http(request):
+    """Main entry point for handling StarMap done files based on http trigger."""
+    filename = request.args['filename']
+    print('HTTP notification for "%s"' % filename)
+    done_file_monitor(filename)
+    return 'OK'
+
+
+def done_file_by_trigger(data, context):
     """Main entry point for handling StarMap done files based on GCS file trigger."""
     bucket = data["bucket"]
     blob_name = data["name"]
     filename = f"gs://{bucket}/{blob_name}"
-    print('File notification for "%s"' % filename)
-
     if not filename.endswith(".done"):
         return
+    print('GCS Trigger notification for "%s"' % filename)
+    done_file_monitor(filename)
 
-    print("Found done file")
+
+def done_file_monitor(filename):
     file_prefix = filename[:-5]
 
     json_filename = file_prefix + ".json"
@@ -53,7 +62,7 @@ def get_acquisition_name_from_schema(done_filename):
       name = 20200106OFC8s3
     """
     basename = os.path.basename(done_filename)
-    match = re.match(r"^(?P<name>[^_]+)_[^_]+_config\.done$", basename)
+    match = re.match(r"^(?P<name>[^_]+).*_config\.done$", basename)
     if not match:
         raise DoneFileMonitorError("Invalid format for done file: %s" % basename)
     return match.group("name")
@@ -69,13 +78,6 @@ def get_json_filename_from_round_done_file(acquisition_name, done_filename):
             "Could not locate schema json file: %s" % json_pattern
         )
     return globs[0]
-
-
-def get_secret(client, secret_name):
-    project_id = os.environ["GCP_PROJECT"]
-    resource_name = f"projects/{project_id}/secrets/{secret_name}/versions/latest"
-    response = client.access_secret_version(resource_name)
-    return response.payload.data.decode("UTF-8")
 
 
 def get_round_details(done_filename):
@@ -114,15 +116,7 @@ def insert_round(acquisition_name, rnd, prefix):
 
 
 def get_models():
-    from google.cloud import secretmanager
-
-    client = secretmanager.SecretManagerServiceClient()
-
-    dn_name = os.environ["STARMAP_DB"]
-    os.environ["DJ_HOST"] = get_secret(client, "dj-host")
-    os.environ["DJ_USER"] = get_secret(client, "dj-user")
-    os.environ["DJ_PASS"] = get_secret(client, "dj-pass")
-
     from datajoint import schemas
 
+    db_name = os.environ["STARMAP_DB"]
     return schemas.VirtualModule("models.py", db_name)
