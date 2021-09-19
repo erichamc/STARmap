@@ -23,6 +23,7 @@ from flask import (
     abort,
     flash,
     jsonify,
+    redirect,
     render_template,
     request,
     url_for,
@@ -424,12 +425,26 @@ def pgroup_bc():
 )
 def paramsets_group(params_type):
     config = config_dct[params_type]
-    form = config["form"]()
     model = config["params_model"]
     params_name = f"{params_type}_params_name"
-    params_title = stringcase.titlecase(model.table_name)
+    groups = model.fetch(params_name, order_by=params_name).tolist()
+    return render_template(
+        "paramsets_group.html",
+        params_type=params_type,
+        groups=groups,
+    )
+
+
+@pipeline_bp.route("/paramsets/<string:params_type>/create", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".paramsets.group.create", "Create")
+def paramsets_group_create(params_type):
+    config = config_dct[params_type]
+    form = config["form"]()
 
     if request.method == "POST":
+        model = config["params_model"]
+        params_name = f"{params_type}_params_name"
+        params_title = stringcase.titlecase(model.table_name)
         if not form.validate_on_submit():
             logger.error("Error creating %s: %s", params_title, str(form.errors))
 
@@ -454,12 +469,12 @@ def paramsets_group(params_type):
                     f'Created new {params_title} "{form[params_name].data}"',
                     category="success",
                 )
+                url = url_for("pipeline.paramsets_group", params_type=params_type)
+                return redirect(url)
 
-    groups = model.fetch(params_name, order_by=params_name).tolist()
     return render_template(
-        "paramsets_group.html",
+        "paramsets_group_create.html",
         params_type=params_type,
-        groups=groups,
         form=form,
     )
 
@@ -827,7 +842,6 @@ def segment_viz(key, kind):
 
 
 def viewer_redirect(state):
-    # TODO: Move away from env vars here.
     viewer_url = os.environ["STARMAP_VIEWER"]
     ngauth_server = os.environ.get("STARMAP_NGAUTH_SERVER")
 
@@ -838,4 +852,5 @@ def viewer_redirect(state):
             for source in layer.source:
                 source.url = source.url.replace("gs://", updated_prefix)
 
-    return url_state.to_url(state, viewer_url)
+    url = url_state.to_url(state, viewer_url)
+    return redirect(url)

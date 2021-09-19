@@ -4,7 +4,13 @@
 
 {% block content %}
 
-{{ dialog_form(form, 'add' + params_type|titlecasens + 'Params', 'Create ' + params_type|titlecase + ' Params') }}
+<p>
+    <a href="{{ url_for('pipeline.paramsets_group_create', params_type=params_type) }}"
+       class="btn btn-primary"
+       role="button">
+       {{ 'Create ' + params_type|titlecase + ' Params' }}
+    </a>
+</p>
 
 {% if groups %}
 
