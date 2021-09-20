@@ -12,18 +12,43 @@
     </a>
 </p>
 
-{% if groups %}
+<table class="table table-bordered table-responsive w-auto">
+    <caption>List of {{ params_type|titlecase }} Params</caption>
+    <thead class="table-light">
+        <tr>
+            <th>Name</th>
+            <th>Duplicate</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for group in groups %}
+        <tr>
+            <td>
+                <a href="{{ url_for('pipeline.paramset', params_type=params_type, name=group) }}">
+                    {{ group }}
+                </a>
+            </td>
+            <td>
+                <a href="{{ url_for('pipeline.paramsets_group_create', params_type=params_type, prefill=group) }}">
+                    Duplicate
+                </a>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan=2>No data available in table</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
 
-{% for group in groups %}
-<div class="mt-4">
-    <a href="{{ url_for('pipeline.paramset', params_type=params_type, name=group) }}">
-    {{ group }}
-    </a>
-</div>
-{% endfor %}
-
-{% else %}
-No {{ params_type|titlecase }} parameter sets created yet.
-{% endif %}
-
+{% block scripts %}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('.data-table').DataTable({
+            stateSave: true
+        });
+    });
+</script>
 {% endblock %}

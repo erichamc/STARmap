@@ -446,6 +446,7 @@ def paramsets_group_create(params_type):
     prefill_name = request.args.get("prefill")
     if prefill_name:
         prefill_data = (model & {params_name: prefill_name}).fetch1()
+        prefill_data[params_name] += " Copy"
 
     form = config["form"](data=prefill_data)
 

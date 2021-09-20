@@ -24,7 +24,6 @@ class PreprocessForm(FlaskForm):
     )
     color_correction_version = IntegerField(
         "Color Correction Version",
-        validators=[DataRequired()],
         default=0,
         description="Version 0 is only current option",
     )
@@ -55,19 +54,19 @@ class PreprocessForm(FlaskForm):
 
     preprocess_deconv_iters = IntegerField(
         "Number of Richardson-Lucy deconvolution iterations to perform",
-        validators=[DataRequired()],
+        validators=[Optional()],
     )
     preprocess_bg_subtract = FloatField(
         "Value to subtract from all pixels prior to deconvolution",
-        validators=[DataRequired()],
+        validators=[Optional()],
     )
     preprocess_tophat_diameter_nm = FloatField(
         "Diameter of tophat shape used in background subtraction",
-        validators=[DataRequired()],
+        validators=[Optional()],
     )
     preprocess_tophat_filter_sigma_nm = FloatField(
         "Gaussian smoothing sigma for tophat generated background estimation",
-        validators=[DataRequired()],
+        validators=[Optional()],
     )
 
 
