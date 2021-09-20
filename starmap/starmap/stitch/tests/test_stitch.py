@@ -6,7 +6,8 @@ import pytest
 import tifffile
 from dask.array.utils import assert_eq
 
-from starmap import io, stitch, storage
+from starmap import stitch, storage
+from starmap.utils import os_lib
 
 DEBUG = False
 LAYOUT = [[[0, 7], [1, 6]]]
@@ -91,7 +92,7 @@ def test_terastitch(tmp_path, testdata_big, force_remote):
     )
     dask.compute(result)
 
-    xml_files = io.listdir(solutions_path)
+    xml_files = os_lib.listdir(solutions_path)
     expected_xml_files = {
         "CH_0_displproj.xml",
         "CH_0_import.xml",

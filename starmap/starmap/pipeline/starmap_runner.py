@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Pipeline worker that populates tables for a single cluster."""
-import atexit
 import argparse
-import logging
+import atexit
 import json
+import logging
 import os
 import time
 

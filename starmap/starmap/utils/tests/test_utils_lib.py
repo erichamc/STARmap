@@ -1,9 +1,27 @@
-import numpy as np
 import dask.array as da
-from dask.array.utils import assert_eq
+import numpy as np
 import pytest
+from dask.array.utils import assert_eq
 
-from starmap import utils
+from starmap.utils import utils_lib
+
+
+@pytest.mark.smoke
+@pytest.mark.parametrize(
+    "chunks,min_chunk,expected_shape",
+    [
+        (((5, 5), (5, 5), (5, 5)), 2, (10, 10, 10)),
+        (((5,), (3,), (1,)), 1000, (5, 3, 1)),
+        (((5, 5, 1), (5, 5), (5, 5)), 2, (10, 10, 10)),
+        (((5, 5), (5, 5, 1), (5, 5)), 2, (10, 10, 10)),
+        (((5, 5), (5, 5), (5, 5, 1)), 2, (10, 10, 10)),
+        (((5, 5), (5, 5), (5, 5)), 2, (10, 10, 10)),
+        (((5, 5, 1), (5, 5, 1), (5, 5, 1)), 2, (10, 10, 10)),
+    ],
+)
+def test_trim_small_chunks(chunks, min_chunk, expected_shape):
+    shape = utils_lib.trim_small_chunks(chunks, min_chunk)
+    assert shape == expected_shape
 
 
 @pytest.mark.smoke
@@ -12,7 +30,7 @@ def test_proj_1d(use_dask):
     arr = np.array([0, 0, 5, 0, 2, 1])
     if use_dask:
         arr = da.asarray(arr)
-    actual = utils.proj(arr, 0)
+    actual = utils_lib.proj(arr, 0)
     assert_eq(actual, 5)
 
 
@@ -34,8 +52,8 @@ def test_proj_3d(use_dask):
         [[1, 1, 2, 3, 0], [1, 1, 5, 0, 0], [2, 2, 1, 5, 2]], dtype=np.uint16
     )
 
-    actual = utils.proj(arr, 0)
+    actual = utils_lib.proj(arr, 0)
     np.testing.assert_equal(actual, expected)
 
-    actual = utils.proj(arr, 0, keepdims=True)
+    actual = utils_lib.proj(arr, 0, keepdims=True)
     np.testing.assert_equal(actual, expected[None])

@@ -11,8 +11,9 @@ import dask
 import dask.array as da
 import numpy as np
 
-from starmap import command, io, io_lib, storage
+from starmap import storage
 from starmap.storage import terastitcher_xml
+from starmap.utils import command_lib, io_lib, os_lib
 
 logger = logging.getLogger(__name__)
 
@@ -83,13 +84,13 @@ def terastitch_round(
     delayed : dask.Delayed
         A delayed task which will run the stitching when computed.
     """
-    if io.is_local(tiff_directory) != io.is_local(processed_path):
+    if os_lib.is_local(tiff_directory) != os_lib.is_local(processed_path):
         raise ValueError(
             "Raw data (%s) and processed data (%s) have to both be local or remote"
             % (tiff_directory, processed_path)
         )
 
-    if force_remote or not io.is_local(tiff_directory):
+    if force_remote or not os_lib.is_local(tiff_directory):
         clz = RemoteStitcher
     else:
         clz = LocalStitcher
@@ -163,46 +164,48 @@ class Stitcher:
             Output directroy to store the TIFF files.
         """
         # Extract IMS files into TIFF stacks in `dirname_solve`
-        if io.exists(dirname_solve):
-            io.rmtree(dirname_solve, ignore_errors=False)
-        io.makedirs(dirname_solve)
+        if os_lib.exists(dirname_solve):
+            os_lib.rmtree(dirname_solve, ignore_errors=False)
+        os_lib.makedirs(dirname_solve)
 
         # Each channel is imported, and the `stitch_channel` is used to calculate the stitching
         # solution.  Each channel's final xml file is stored in lexographic order within
         # `dirname_stitched_tiff`.
-        if io.exists(dirname_stitched_tiff):
-            io.rmtree(dirname_stitched_tiff, ignore_errors=False)
-        io.makedirs(dirname_stitched_tiff)
+        if os_lib.exists(dirname_stitched_tiff):
+            os_lib.rmtree(dirname_stitched_tiff, ignore_errors=False)
+        os_lib.makedirs(dirname_stitched_tiff)
 
-        for channel_dir in io.listdir(data_directory):
+        for channel_dir in os_lib.listdir(data_directory):
             if not channel_dir.startswith("CH_"):
                 raise ValueError("Bad channel directory: %s" % channel_dir)
             channel = int(channel_dir[3:])
 
-            xml_fname_orig = io.join(data_directory, channel_dir, channel_dir + ".xml")
-            dirname_solve_channel = io.join(dirname_solve, channel_dir)
-            io.makedirs(dirname_solve_channel)
-            xml_fname_solve = io.join(dirname_solve_channel, channel_dir + ".xml")
-
-            xml_data = io.fopen(xml_fname_orig, "r").read()
-            xml_data = terastitcher_xml.update_dir(
-                xml_data, io.join(data_directory, f"CH_{channel}")
+            xml_fname_orig = os_lib.join(
+                data_directory, channel_dir, channel_dir + ".xml"
             )
-            io.fopen(xml_fname_solve, "w").write(xml_data)
+            dirname_solve_channel = os_lib.join(dirname_solve, channel_dir)
+            os_lib.makedirs(dirname_solve_channel)
+            xml_fname_solve = os_lib.join(dirname_solve_channel, channel_dir + ".xml")
+
+            xml_data = os_lib.fopen(xml_fname_orig, "r").read()
+            xml_data = terastitcher_xml.update_dir(
+                xml_data, os_lib.join(data_directory, f"CH_{channel}")
+            )
+            os_lib.fopen(xml_fname_solve, "w").write(xml_data)
 
             compute = (
                 channel == self.stitch_channel
             )  # Only do full computation on one channel.
 
             fname_channel_xml = self.initial_processing(xml_fname_solve, compute)
-            io.copy(fname_channel_xml, dirname_stitched_tiff)
+            os_lib.copy(fname_channel_xml, dirname_stitched_tiff)
 
         # Ingest each channel's XML files and do final conversion to a stitched TIFF stack.
         self.full_stitch(dirname_stitched_tiff)
 
         # Output file format is RES<resolution>/CH_<c>/<y>/<y>_<x>/<y>_<x>_<z>.tiff
-        tiffs = io.glob(
-            io.join(dirname_stitched_tiff, "RES*", "CH_*", "*", "*_*", "*_*_*.tif")
+        tiffs = os_lib.glob(
+            os_lib.join(dirname_stitched_tiff, "RES*", "CH_*", "*", "*_*", "*_*_*.tif")
         )
         if not tiffs:
             raise TerastitchError(
@@ -210,13 +213,19 @@ class Stitcher:
             )
 
         # Copy XML solution files (including intermediate results) to remote destination.
-        io.makedirs(self.solutions_path, exist_ok=True)
-        solutions_glob = io.join(dirname_solve, "*", "*.xml")
-        final_glob = io.join(dirname_stitched_tiff, "*.xml")
-        txt_glob = io.join(dirname_stitched_tiff, "*.txt")
-        xml_files = io.glob(solutions_glob) + io.glob(final_glob) + io.glob(txt_glob)
+        os_lib.makedirs(self.solutions_path, exist_ok=True)
+        solutions_glob = os_lib.join(dirname_solve, "*", "*.xml")
+        final_glob = os_lib.join(dirname_stitched_tiff, "*.xml")
+        txt_glob = os_lib.join(dirname_stitched_tiff, "*.txt")
+        xml_files = (
+            os_lib.glob(solutions_glob)
+            + os_lib.glob(final_glob)
+            + os_lib.glob(txt_glob)
+        )
         for xml_file in xml_files:
-            io.copy(xml_file, io.join(self.solutions_path, io.basename(xml_file)))
+            os_lib.copy(
+                xml_file, os_lib.join(self.solutions_path, os_lib.basename(xml_file))
+            )
 
         # Store terastitcher's output TIFF stacks dask zarr storage.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
@@ -280,21 +289,21 @@ class Stitcher:
                         "python",
                         "/usr/local/bin/Parastitcher.py",
                     ] + cmd_list[2:]
-            command.execute(cmd_list, env=env)
+            command_lib.execute(cmd_list, env=env)
             prev_xml = stage_xml
         return prev_xml
 
     def full_stitch(self, dirname_stitched_tiff):
-        xml_glob = io.join(dirname_stitched_tiff, "*xml")
-        xml_file = list(io.glob(xml_glob))[
+        xml_glob = os_lib.join(dirname_stitched_tiff, "*xml")
+        xml_file = list(os_lib.glob(xml_glob))[
             0
         ]  # All XML files should give equivalent results.
         ref_sys, voxel_dims = terastitcher_xml.extract_coords(
-            io.fopen(xml_file, "r").read()
+            os_lib.fopen(xml_file, "r").read()
         )
 
-        fname_stitch_import_xml = io.join(dirname_stitched_tiff, "xml_import.xml")
-        command.execute(
+        fname_stitch_import_xml = os_lib.join(dirname_stitched_tiff, "xml_import.xml")
+        command_lib.execute(
             [
                 "terastitcher",
                 "--import",
@@ -334,15 +343,15 @@ class Stitcher:
             "--libtiff_uncompress",
         ]
 
-        output = command.execute(teraconverter_command + teraconverter_args)
+        output = command_lib.execute(teraconverter_command + teraconverter_args)
         io_lib.write_text(
-            io.join(dirname_stitched_tiff, "teraconverter.txt"), "".join(output)
+            os_lib.join(dirname_stitched_tiff, "teraconverter.txt"), "".join(output)
         )
 
         # Check the output for problems, since paraconverter does not fail properly.
 
         # Failures may leave directories starting with a 'V_'.
-        leftover_dirs = io.glob(io.join(dirname_stitched_tiff, "V_*"))
+        leftover_dirs = os_lib.glob(os_lib.join(dirname_stitched_tiff, "V_*"))
 
         # Check the output for problems.
         memory_problem = False
@@ -366,8 +375,8 @@ class LocalStitcher(Stitcher):
 
     @dask.delayed
     def stitch(self):
-        dirname_stitched_solve = io.join(self.worker_tmp, "stitched_solve")
-        dirname_stitched_tiff = io.join(self.worker_tmp, "stitched_tiff")
+        dirname_stitched_solve = os_lib.join(self.worker_tmp, "stitched_solve")
+        dirname_stitched_tiff = os_lib.join(self.worker_tmp, "stitched_tiff")
         return self.stitch_common(
             self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff
         )
@@ -380,12 +389,12 @@ class RemoteStitcher(Stitcher):
     def stitch(self):
         with dir_context(basedir=self.worker_tmp, cleanup=not self.debug) as workdir:
             # Copy data files locally.
-            dirname_raw_tiff = io.join(workdir, "raw_tiff")
-            dirname_stitched_solve = io.join(workdir, "stitched_solve")
-            dirname_stitched_tiff = io.join(workdir, "stitched_tiff")
+            dirname_raw_tiff = os_lib.join(workdir, "raw_tiff")
+            dirname_stitched_solve = os_lib.join(workdir, "stitched_solve")
+            dirname_stitched_tiff = os_lib.join(workdir, "stitched_tiff")
 
-            io.makedirs(dirname_raw_tiff)
-            command.execute(
+            os_lib.makedirs(dirname_raw_tiff)
+            command_lib.execute(
                 [
                     "gsutil",
                     "-mq",
@@ -420,9 +429,9 @@ def tiff_round(dirname, chunks, dtype):
     data : da.Array
     """
     res_dir, shape_zyx = parse_res_dir(dirname)
-    res_dir = io.join(dirname, res_dir)
+    res_dir = os_lib.join(dirname, res_dir)
 
-    channels = [c for c in sorted(io.listdir(res_dir)) if c != "cmap.bin"]
+    channels = [c for c in sorted(os_lib.listdir(res_dir)) if c != "cmap.bin"]
     expected = [f"CH_{c}" for c in range(len(channels))]
     if channels != expected:
         raise TerastitchError(
@@ -435,9 +444,11 @@ def tiff_round(dirname, chunks, dtype):
 
     ch_arrays = []
     for chn_name in channels:
-        ch_dir = io.join(res_dir, chn_name)
+        ch_dir = os_lib.join(res_dir, chn_name)
         curr_shape = list(chunks)
-        y_dirs = [io.join(ch_dir, f) for f in io.listdir(ch_dir) if f != "mdata.bin"]
+        y_dirs = [
+            os_lib.join(ch_dir, f) for f in os_lib.listdir(ch_dir) if f != "mdata.bin"
+        ]
         if len(y_dirs) != expected_counts[1]:
             raise TerastitchError(
                 "Expected %s y-dirs, found: %s" % (expected_counts[1], y_dirs)
@@ -451,7 +462,7 @@ def tiff_round(dirname, chunks, dtype):
             curr_shape[1] = (
                 remainders[1] if (is_y_last and remainders[1]) else chunks[1]
             )
-            x_dirs = [io.join(y_dir, f) for f in io.listdir(y_dir)]
+            x_dirs = [os_lib.join(y_dir, f) for f in os_lib.listdir(y_dir)]
             if len(x_dirs) != expected_counts[2]:
                 raise TerastitchError(
                     "Expected %s x-dirs, found: %s" % (expected_counts[2], x_dirs)
@@ -463,7 +474,7 @@ def tiff_round(dirname, chunks, dtype):
                 curr_shape[2] = (
                     remainders[2] if (is_x_last and remainders[2]) else chunks[2]
                 )
-                z_files = [io.join(x_dir, f) for f in io.listdir(x_dir)]
+                z_files = [os_lib.join(x_dir, f) for f in os_lib.listdir(x_dir)]
                 if len(z_files) != expected_counts[0]:
                     raise TerastitchError(
                         "Expected %s z-files, found: %s" % (expected_counts[0], z_files)
@@ -491,7 +502,7 @@ def tiff_round(dirname, chunks, dtype):
 
 
 def parse_res_dir(dirname):
-    res_dirs = [f for f in io.listdir(dirname) if f.startswith("RES(")]
+    res_dirs = [f for f in os_lib.listdir(dirname) if f.startswith("RES(")]
     if len(res_dirs) != 1:
         raise ValueError(
             "Expect exactly 1 resolution directory in %s, got: %s" % (dirname, res_dirs)
@@ -533,7 +544,7 @@ def terastitcher_order(dir_list):
 
 def dir_context(basedir, cleanup=True):
     """Creates a temporary directory.  Used for remote workers, which keep temp copies of data during work."""
-    io.makedirs(basedir, exist_ok=True)
+    os_lib.makedirs(basedir, exist_ok=True)
     if cleanup:
         return tempfile.TemporaryDirectory(
             dir=basedir
@@ -544,8 +555,8 @@ def dir_context(basedir, cleanup=True):
 
 def write_xml(dirname, basename, data):
     """Helper method to write xml for the given round in a specific directory."""
-    io.makedirs(dirname, exist_ok=True)
-    fname = io.join(dirname, basename + ".xml")
-    with io.fopen(fname, "w") as fout:
+    os_lib.makedirs(dirname, exist_ok=True)
+    fname = os_lib.join(dirname, basename + ".xml")
+    with os_lib.fopen(fname, "w") as fout:
         fout.write(data)
     return fname

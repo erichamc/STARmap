@@ -4,10 +4,10 @@ import pytest
 from scipy import ndimage
 from trackpy import artificial
 
-from starmap import utils
 from starmap.reconstruction import preprocess
+from starmap.utils import utils_lib
 
-SPHERE = utils.ellipsoid(10, 10, 10)
+SPHERE = utils_lib.ellipsoid(10, 10, 10)
 
 REWRITE_TESTDATA = False
 

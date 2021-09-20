@@ -4,7 +4,6 @@ import logging
 import dask
 import dask.array as da
 import numpy as np
-
 from dask_image.ndmeasure._utils import _label
 from sklearn import metrics as sk_metrics
 

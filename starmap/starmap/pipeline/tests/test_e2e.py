@@ -1,16 +1,10 @@
 """Tests for running all pipeline stages outside of pipeline framework."""
 import dask.array as da
-import pytest
 import numpy as np
+import pytest
 from scipy import ndimage
 
-from starmap import (
-    featurization,
-    quantification,
-    registration,
-    segmentation,
-    storage,
-)
+from starmap import featurization, quantification, registration, segmentation, storage
 
 
 @pytest.mark.slow  # about 150 seconds

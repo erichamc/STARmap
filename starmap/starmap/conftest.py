@@ -39,8 +39,3 @@ def darandom():
     import dask.array as da
 
     da.random.seed(42)
-
-
-@pytest.fixture
-def testdata():
-    return pathlib.Path(__file__).parent / "testdata"

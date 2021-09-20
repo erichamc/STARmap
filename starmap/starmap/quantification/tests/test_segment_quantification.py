@@ -4,7 +4,6 @@ import dask
 import numpy as np
 import pandas as pd
 import pytest
-
 from dask.dataframe.utils import assert_eq
 
 from starmap import quantification, storage

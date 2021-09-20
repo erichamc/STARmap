@@ -7,8 +7,9 @@ from datetime import datetime
 import dask.array as da
 import numpy as np
 
-from starmap import io, storage, utils
+from starmap import storage
 from starmap.storage import raw_data
+from starmap.utils import os_lib, utils_lib
 
 from . import pipeline_utils
 
@@ -98,13 +99,13 @@ def get_schema_and_models(db_name=None):
             arr = storage.read_array(path)
             if arr.ndim == 4:
                 if layer_type == "segmentation":
-                    arr_z = utils.proj(arr, axis=1, keepdims=True)
+                    arr_z = utils_lib.proj(arr, axis=1, keepdims=True)
                 else:
                     arr_z = arr.max(axis=1, keepdims=True)
                 arr_z = arr_z.rechunk((-1, -1, 2048, 2048))
             elif arr.ndim == 3:
                 if layer_type == "segmentation":
-                    arr_z = utils.proj(arr, axis=0, keepdims=True)
+                    arr_z = utils_lib.proj(arr, axis=0, keepdims=True)
                 else:
                     arr_z = arr.max(axis=0, keepdims=True)
                 arr_z = arr_z.rechunk((-1, 2048, 2048))
@@ -116,7 +117,7 @@ def get_schema_and_models(db_name=None):
             results_viz = self.write_viz(
                 arr, arr_z, resolution, prefix, key, layer_type
             )
-            results_z, results_viz = utils.compute(results_z, results_viz)
+            results_z, results_viz = utils_lib.compute(results_z, results_viz)
             if layer_type == "image":
                 key[f"{prefix}_viz_hist"] = results_viz["hist"]
                 key[f"{prefix}_viz_z_hist"] = results_viz["hist_z"]
@@ -376,7 +377,7 @@ def get_schema_and_models(db_name=None):
                 round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
                     "acquisition_round_prefix"
                 )
-                full_prefix = io.join(acq_path, round_prefix)
+                full_prefix = os_lib.join(acq_path, round_prefix)
 
                 num_channels, shape, fov_len = (
                     Pipeline.AcquisitionRoundMetadata & key
@@ -390,7 +391,7 @@ def get_schema_and_models(db_name=None):
                 tasks = storage.ims_to_tiff_stack(
                     full_prefix, num_channels, shape, fov_len, path
                 )
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -416,7 +417,7 @@ def get_schema_and_models(db_name=None):
                 key["raw_data_qa_round_begin_ts"] = datetime.utcnow()
                 path = (Pipeline.TiffStackRound & key).fetch1("tiff_stack_round_path")
 
-                from starmap import raw_data_qa
+                from starmap.pipeline import raw_data_qa
 
                 data = raw_data_qa.downsampled(path, prefix="raw_data_qa_round")
                 fov_data = [{**primary_key, **dct} for dct in data]
@@ -526,7 +527,7 @@ def get_schema_and_models(db_name=None):
                 ):
                     # NOTE: Paths are stored as uuids, which datajoint will re-interpret.
                     # To extract the uuid from an existing path, it is just the last part of the path.
-                    key["preprocess_round_path"] = uuid.UUID(io.basename(tiff_path))
+                    key["preprocess_round_path"] = uuid.UUID(os_lib.basename(tiff_path))
                     key["preprocess_round_resolution"] = tuple(resolution_nm)
                     self.insert1(key)
                     return
@@ -564,7 +565,7 @@ def get_schema_and_models(db_name=None):
                     psf_data,
                     deconv_iters,
                 )
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
 
                 rescale = [
                     pixel_step_z or 1,
@@ -654,7 +655,7 @@ def get_schema_and_models(db_name=None):
                     round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
                         "acquisition_round_prefix"
                     )
-                    full_prefix = io.join(acq_path, round_prefix)
+                    full_prefix = os_lib.join(acq_path, round_prefix)
                     layout = raw_data.extract_layout(full_prefix)
 
                 from starmap import stitch
@@ -677,7 +678,7 @@ def get_schema_and_models(db_name=None):
                     trim=trim,
                     use_gpu=use_gpu,
                 )
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -717,7 +718,9 @@ def get_schema_and_models(db_name=None):
                     arr = storage.read_array(path)
                     # TODO: Remove this hard-coding that removes small edge chunks
                     # and do something more intelligent.
-                    shape_trim = utils.trim_small_chunks(arr.chunks[1:], min_chunk=150)
+                    shape_trim = utils_lib.trim_small_chunks(
+                        arr.chunks[1:], min_chunk=150
+                    )
                     shapes_trim.append(shape_trim)
 
                 stitch_final_shape = np.min(shapes_trim, axis=0)
@@ -836,7 +839,7 @@ def get_schema_and_models(db_name=None):
                 shifts = registration.calculate_shifts(
                     data_base, data_stitch, upsample_factor
                 )
-                (shifts,) = utils.compute(shifts)
+                (shifts,) = utils_lib.compute(shifts)
 
                 key["register_stain_round"] = shifts
                 self.insert1(key)
@@ -908,7 +911,7 @@ def get_schema_and_models(db_name=None):
                 shifts = registration.calculate_dot_shifts(
                     data, chn_idx=channel_base, upsample_factor=upsample_factor
                 )
-                (shifts,) = utils.compute(shifts)
+                (shifts,) = utils_lib.compute(shifts)
                 key["register_comb"] = shifts
 
                 self.insert1(key)
@@ -1026,7 +1029,7 @@ def get_schema_and_models(db_name=None):
                 data_reg = data_reg.rechunk({0: -1})  # Write all channels together
                 path = self.owned_filepath("register_full_round_path", key)
                 tasks = storage.write_array(data_reg, path, overwrite=True)
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
 
                 self.insert1(key)
 
@@ -1183,7 +1186,7 @@ def get_schema_and_models(db_name=None):
                     storage.write_df(ddf_coords, coords_path, overwrite=True),
                     storage.write_df(ddf_signal, signal_path, overwrite=True),
                 ]
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1242,7 +1245,7 @@ def get_schema_and_models(db_name=None):
 
                 path = self.owned_filepath("normalize_round_path", key)
                 tasks = storage.write_array(data_norm, path, overwrite=True)
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1384,7 +1387,7 @@ def get_schema_and_models(db_name=None):
                     task = storage.write_df(ddf, path, overwrite=True)
                     tasks.append(task)
 
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1468,7 +1471,7 @@ def get_schema_and_models(db_name=None):
 
                 path = self.owned_filepath("nucleus_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
                 nuc_proj_key = {"nucleus_round": nuc_rnd}
                 self.Round.insert1({**orig_key, **nuc_proj_key})
@@ -1593,7 +1596,7 @@ def get_schema_and_models(db_name=None):
 
                 path = self.owned_filepath("cell_segment_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
                 cell_proj_key = {"cell_round": cell_rnd}
                 nuc_proj_key = {"nucleus_round": nuc_rnd}
@@ -1665,7 +1668,7 @@ def get_schema_and_models(db_name=None):
                 footprint_px = tuple(
                     np.ceil(f) for f in footprint_nm / np.asarray(resolution_nm)
                 )
-                footprint = utils.ellipsoid(*footprint_px)
+                footprint = utils_lib.ellipsoid(*footprint_px)
 
                 segment_path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
                 data_seg = storage.read_array(segment_path)
@@ -1677,7 +1680,7 @@ def get_schema_and_models(db_name=None):
                 path = self.owned_filepath("cell_expand_path", key)
                 tasks = storage.write_array(data, path, overwrite=True)
 
-                utils.compute(tasks)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
@@ -1755,7 +1758,7 @@ def get_schema_and_models(db_name=None):
                 ddf = segmentation.find_hulls(cell_expand, depth)
 
                 # This is O(100MB), so can be brought into memory and stored in db.
-                (df,) = utils.compute(ddf)
+                (df,) = utils_lib.compute(ddf)
 
                 key["convex_hull"] = storage.pd_to_bytes(df)
                 self.insert1(key)
@@ -1782,10 +1785,10 @@ def get_schema_and_models(db_name=None):
                 segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
                 segment_arr = storage.read_array(segment_path)
 
-                from starmap import feature_segment_join
+                from starmap.featurization import feature_segment_join
 
                 ddf_hull_join = feature_segment_join.join(ddf_coords, segment_arr)
-                (df_hull_join,) = utils.compute(ddf_hull_join)
+                (df_hull_join,) = utils_lib.compute(ddf_hull_join)
                 key["feature_segment_join"] = storage.pd_to_bytes(df_hull_join)
                 self.insert1(key)
 
@@ -1811,10 +1814,10 @@ def get_schema_and_models(db_name=None):
                 segment_path = (Pipeline.CellExpand & key).fetch1("cell_expand_path")
                 segment_arr = storage.read_array(segment_path)
 
-                from starmap import feature_segment_join
+                from starmap.featurization import feature_segment_join
 
                 df_join = feature_segment_join.join(ddf_coords, segment_arr)
-                (df_join,) = utils.compute(df_join)
+                (df_join,) = utils_lib.compute(df_join)
                 key["feature_sparse_segment_join"] = storage.pd_to_bytes(df_join)
                 self.insert1(key)
 
@@ -1856,7 +1859,7 @@ def get_schema_and_models(db_name=None):
                 )
                 ddf_crd = storage.read_df(df_crd_path)
                 ddf_sig = storage.read_df(df_sig_path)
-                df_crd, df_sig = utils.compute(ddf_crd, ddf_sig)
+                df_crd, df_sig = utils_lib.compute(ddf_crd, ddf_sig)
 
                 df_segjoin_bytes = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join"
@@ -1943,7 +1946,7 @@ def get_schema_and_models(db_name=None):
                 )
 
                 # Data is small, so bring into memory.
-                df_com, df_sig = utils.compute(ddf_com, ddf_signal)
+                df_com, df_sig = utils_lib.compute(ddf_com, ddf_signal)
 
                 # Remap the round and channels back to their original values.
                 round_levels = df_sig.index.levels[df_sig.index.names.index("round")]

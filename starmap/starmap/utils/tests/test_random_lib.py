@@ -2,7 +2,7 @@
 import numpy as np
 import pytest
 
-from starmap import random_utils
+from starmap.utils import random_lib
 
 
 @pytest.mark.smoke
@@ -24,7 +24,7 @@ def test_info2seed():
             "dtype": np.dtype("uint16"),
         },
     }
-    seed = random_utils.info2seed(block_info, "info2seedtest")
+    seed = random_lib.info2seed(block_info, "info2seedtest")
     np.testing.assert_equal(
         seed, np.array([1741115200, 3504016030, 966428049, 4202228647], dtype=np.uint32)
     )

@@ -9,7 +9,7 @@ import pytest
 import tifffile
 from utils import assert_viz
 
-from starmap import starmap_api, pipeline, storage
+from starmap import pipeline, starmap_api, storage
 
 
 @pytest.mark.slow(reason="20 seconds")

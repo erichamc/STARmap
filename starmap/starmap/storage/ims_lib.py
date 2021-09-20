@@ -1,8 +1,9 @@
 import dask
 import h5py
 
-from starmap import io, io_lib, storage
+from starmap import storage
 from starmap.storage import terastitcher_xml
+from starmap.utils import io_lib, os_lib
 
 
 def ims_to_tiff_stack(round_prefix, num_channels, shape, fov_len, path, fovs=None):
@@ -34,28 +35,28 @@ def ims_to_tiff_stack(round_prefix, num_channels, shape, fov_len, path, fovs=Non
                 )
                 tasks.append(task)
 
-    xml_ims = io.fopen(round_prefix + ".xml", "r").read()
+    xml_ims = os_lib.fopen(round_prefix + ".xml", "r").read()
     for channel in range(num_channels):
         # Update the original IMS XML from the scope to point to single-channel
         # TIFF stacks, with the orientation flipped (due to some mismatch between
         # the microscope and terastitcher XML formats).
         xml_channel = terastitcher_xml.flip(xml_ims)
         xml_channel = terastitcher_xml.update_dir(
-            xml_channel, io.join(path, f"CH_{channel}")
+            xml_channel, os_lib.join(path, f"CH_{channel}")
         )
         xml_channel = terastitcher_xml.update_num_channels(xml_channel, 1)
         xml_tiff = terastitcher_xml.update_fields(
             xml_channel, mapping, mapvalue_is_filename=True
         )
-        xml_fname = io.join(path, f"CH_{channel}", f"CH_{channel}.xml")
-        io.makedirs(io.dirname(xml_fname), exist_ok=True)
-        io.fopen(xml_fname, "w").write(xml_tiff)
+        xml_fname = os_lib.join(path, f"CH_{channel}", f"CH_{channel}.xml")
+        os_lib.makedirs(os_lib.dirname(xml_fname), exist_ok=True)
+        os_lib.fopen(xml_fname, "w").write(xml_tiff)
 
     return tasks
 
 
 def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
-    if io.is_local(h5_path):
+    if os_lib.is_local(h5_path):
         import contextlib
 
         ctx = contextlib.nullcontext()
@@ -65,11 +66,11 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
         ctx = tempfile.TemporaryDirectory(dir="/workdir")
 
     with ctx as tmpdir:
-        if io.is_local(h5_path):
+        if os_lib.is_local(h5_path):
             local_h5_path = h5_path
         else:
-            local_h5_path = io.join(tmpdir, "h5", "local.h5")
-            io.copy(h5_path, local_h5_path)
+            local_h5_path = os_lib.join(tmpdir, "h5", "local.h5")
+            os_lib.copy(h5_path, local_h5_path)
 
         for channel in range(num_channels):
             group = f"DataSet/ResolutionLevel 0/TimePoint 0/Channel {channel}/Data"
@@ -77,16 +78,16 @@ def convert_hdf5(h5_path, num_channels, shape, tiff_path, basename):
                 arr = h5file[group]
                 arr = arr[: shape[0], : shape[1], : shape[2]]
 
-            if io.is_local(tiff_path):
-                local_tiff_dir = io.join(tiff_path, f"CH_{channel}")
+            if os_lib.is_local(tiff_path):
+                local_tiff_dir = os_lib.join(tiff_path, f"CH_{channel}")
             else:
-                local_tiff_dir = io.join(tmpdir, "tiff", f"CH_{channel}")
-            io.makedirs(local_tiff_dir, exist_ok=True)
+                local_tiff_dir = os_lib.join(tmpdir, "tiff", f"CH_{channel}")
+            os_lib.makedirs(local_tiff_dir, exist_ok=True)
 
-            local_tiff_path = io.join(local_tiff_dir, basename)
+            local_tiff_path = os_lib.join(local_tiff_dir, basename)
             io_lib.write_tiff(local_tiff_path, arr)
 
-        if not io.is_local(tiff_path):
+        if not os_lib.is_local(tiff_path):
             # TODO: Recursive copy in GCS works slightly differently -- directory does
             # not have to exist.
-            io.gcs().put(io.join(tmpdir, "tiff"), tiff_path, recursive=True)
+            os_lib.gcs().put(os_lib.join(tmpdir, "tiff"), tiff_path, recursive=True)

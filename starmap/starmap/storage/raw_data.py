@@ -8,7 +8,7 @@ import dask.array as da
 import h5py
 import numpy as np
 
-from starmap import io, io_lib
+from starmap.utils import io_lib, os_lib
 
 from . import barcode, terastitcher_xml
 
@@ -21,11 +21,11 @@ class RawDataError(Exception):
 
 def get_config(data_dir, acquisition_name):
     fname_pattern = f"{acquisition_name}_*_config.json"
-    pattern = io.join(data_dir, fname_pattern)
-    files = io.glob(pattern)
+    pattern = os_lib.join(data_dir, fname_pattern)
+    files = os_lib.glob(pattern)
     if not files:
         raise RawDataError("Missing config files for %s" % fname_pattern)
-    schemas = [json.load(io.fopen(f, "r")) for f in files]
+    schemas = [json.load(os_lib.fopen(f, "r")) for f in files]
     full_schema = combine_schemas(schemas)
     if full_schema is None:
         logger.info("Schema not complete")
@@ -70,7 +70,7 @@ def extract_layout(round_prefix):
       [1, 4, 7, 10],
       [2, 3, 8,  9]]]
     """
-    data = io.fopen(round_prefix + ".xml", "r").read()
+    data = os_lib.fopen(round_prefix + ".xml", "r").read()
     matrix = terastitcher_xml.extract_layout(data)
     # Microscope writes out matrix flipped, so we need to correct it.
     matrix = np.flip(matrix)
@@ -109,7 +109,7 @@ def read_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
         fov_str = "F0"
     else:
         fov_str = "F" + str(fov).zfill(fov_len)
-    filename = io.join(tiff_path, f"CH_{channel}", f"{fov_str}.tif")
+    filename = os_lib.join(tiff_path, f"CH_{channel}", f"{fov_str}.tif")
     delayed = dask.delayed(io_lib.read_tiff)(filename)
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
@@ -117,23 +117,23 @@ def read_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
 def ims_metadata(prefix):
     """Returns resolution, shape, num_channels and dtype for a round."""
     pattern = prefix + "_F*.ims"
-    filenames = io.glob(pattern)
+    filenames = os_lib.glob(pattern)
     if filenames:
         filename = filenames[0]
         match = re.search(r"_F(?P<fov>\d+)\.ims", filename)
         fov_len = len(match.group("fov"))
     else:
         filename = prefix + ".ims"
-        if io.exists(filename):
+        if os_lib.exists(filename):
             fov_len = 0
         else:
             raise RawDataError("Was not able to locate FOV for %s" % prefix)
 
-    xml_data = io.fopen(prefix + ".xml", "r").read()
+    xml_data = os_lib.fopen(prefix + ".xml", "r").read()
     resolution = terastitcher_xml.extract_resolution(xml_data)
     layout = terastitcher_xml.extract_layout(xml_data).tolist()
 
-    with io.fopen(filename, "rb") as afile:
+    with os_lib.fopen(filename, "rb") as afile:
         with h5py.File(afile, "r") as h5f:
             dtype = h5f["DataSet/ResolutionLevel 0/TimePoint 0/Channel 0/Data"].dtype
             shape = []
@@ -157,7 +157,7 @@ ALIGN_PARAMS_RE = re.compile(r"--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)")
 
 def stitch_params(round_prefix):
     """Parses the BAT file produced by the microscope to find the expected stitching overlap in pixels."""
-    with io.fopen(round_prefix + ".bat", "r") as bat_file:
+    with os_lib.fopen(round_prefix + ".bat", "r") as bat_file:
         try:
             params = _stitch_params(bat_file)
         except RawDataError as err:

@@ -11,7 +11,7 @@ import dask.array as da
 import dask.dataframe as dd
 import pandas as pd
 
-from starmap import io_lib
+from starmap.utils import io_lib
 
 logger = logging.getLogger(__name__)
 

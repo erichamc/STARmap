@@ -3,7 +3,7 @@ import dask
 import dask.array as da
 import numpy as np
 
-from starmap import random_utils
+from starmap.utils import random_lib
 
 
 def normalize(data, channel_ref, subsample=100_000):
@@ -48,7 +48,7 @@ def subsample_data(data, subsample):
 
 def subsample_chunk(chunk, subsample_part, block_info=None):
     if subsample_part < chunk.size:
-        seed = random_utils.info2seed(block_info, "normalization")
+        seed = random_lib.info2seed(block_info, "normalization")
         random_state = np.random.RandomState(seed)
         result = random_state.choice(chunk.ravel(), subsample_part)
     else:

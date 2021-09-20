@@ -1,7 +1,7 @@
 import dask
 
-from starmap import io, io_lib
 from starmap.storage import terastitcher_xml
+from starmap.utils import io_lib, os_lib
 
 from . import preprocess, rescaling
 
@@ -25,22 +25,22 @@ def preprocess_tiff_stack(
         zoom_xy = {}
 
     tasks = []
-    for channel_dir in io.listdir(in_path):
+    for channel_dir in os_lib.listdir(in_path):
 
         channel = int(channel_dir[3:])  # e.g., CH_1
 
-        in_subdir = io.join(in_path, channel_dir)
-        out_subdir = io.join(out_path, channel_dir)
-        io.makedirs(out_subdir, exist_ok=True)
+        in_subdir = os_lib.join(in_path, channel_dir)
+        out_subdir = os_lib.join(out_path, channel_dir)
+        os_lib.makedirs(out_subdir, exist_ok=True)
 
-        for filename in io.listdir(in_subdir):
-            in_file = io.join(in_subdir, filename)
-            out_file = io.join(out_subdir, filename)
+        for filename in os_lib.listdir(in_subdir):
+            in_file = os_lib.join(in_subdir, filename)
+            out_file = os_lib.join(out_subdir, filename)
 
             if in_file.endswith(".xml"):
-                xml_data = io.fopen(in_file, "r").read()
+                xml_data = os_lib.fopen(in_file, "r").read()
                 xml_data = terastitcher_xml.update_dir(xml_data, out_subdir)
-                io.fopen(out_file, "w").write(xml_data)
+                os_lib.fopen(out_file, "w").write(xml_data)
             else:
                 if channel in channels:
                     psf = None
@@ -59,7 +59,7 @@ def preprocess_tiff_stack(
                         deconv_iters,
                     )
                 else:
-                    task = dask.delayed(io.copy)(in_file, out_file)
+                    task = dask.delayed(os_lib.copy)(in_file, out_file)
                 tasks.append(task)
 
     return tasks

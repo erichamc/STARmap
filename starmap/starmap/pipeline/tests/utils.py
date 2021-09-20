@@ -1,7 +1,8 @@
 """Common methods for pipeline tests."""
 import tensorstore as ts
 
-from starmap import io_lib, storage
+from starmap import storage
+from starmap.utils import io_lib
 
 
 def assert_shape(path, shape):

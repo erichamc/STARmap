@@ -3,7 +3,7 @@
 import dask.array as da
 import numpy as np
 
-from starmap import utils
+from starmap.utils import utils_lib
 
 
 class RegistrationError(Exception):
@@ -87,7 +87,7 @@ def apply_shifts(data, shifts, depth):
     #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
     #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
     #               called function.
-    return utils.blockwise_overlap(
+    return utils_lib.blockwise_overlap(
         apply_shift_chunk,
         "czyx",
         data,
@@ -113,7 +113,6 @@ def apply_shift_chunk(data, shift):
     shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk
 
     import cupy as cp
-
     from cupyx.scipy import ndimage
 
     data_cp = cp.asarray(data)

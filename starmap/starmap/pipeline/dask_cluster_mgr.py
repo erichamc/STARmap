@@ -5,12 +5,12 @@ import logging
 import os
 import random
 import re
-import requests
 import signal
 import socket
 import time
 
 import dask_gateway
+import requests
 from prometheus_client import parser
 
 logger = logging.getLogger(__name__)

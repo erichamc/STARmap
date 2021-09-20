@@ -2,7 +2,6 @@
 import dask.array as da
 import numpy as np
 import pytest
-
 from dask.array.utils import assert_eq
 
 from starmap.segmentation import segmentation_utils

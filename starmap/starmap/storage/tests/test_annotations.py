@@ -1,6 +1,6 @@
 import numpy as np
 
-from starmap import annotations
+from starmap.storage import annotations
 
 
 def test_write_point_annotations(tmp_path):

@@ -1,6 +1,6 @@
+from .convex_hull import find_hulls  # noqa
 from .dilation import segment_dilation  # noqa
 from .segmentation import segment, segment_cell, segment_nucleus  # noqa
-from .convex_hull import find_hulls  # noqa
 
 
 def convert_segmentation_params(resolution_nm, diameter_um, filter_sigma_nm=None):

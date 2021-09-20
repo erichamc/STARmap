@@ -9,7 +9,7 @@ import dask.array as da
 import numpy as np
 import tensorstore as ts
 
-from starmap import command, io
+from starmap.utils import command_lib, os_lib
 
 logger = logging.getLogger(__name__)
 
@@ -103,8 +103,8 @@ def ts_dataset(arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shap
     vol_shape = arr_xyzc.shape[:3]
 
     # delete_existing parameter is not supported on GCS, so ourselves.
-    if overwrite and io.exists(path):
-        io.rmtree(path, ignore_errors=True)
+    if overwrite and os_lib.exists(path):
+        os_lib.rmtree(path, ignore_errors=True)
 
     shard_shape = arr_xyzc.chunksize[:3]
     num_channels = arr_xyzc.shape[3]
@@ -142,8 +142,8 @@ def ts_dataset(arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shap
         "delete_existing": False,
     }
 
-    if io.is_gcs(path):
-        bucket, bucket_path = io.split_gcs(path)
+    if os_lib.is_gcs(path):
+        bucket, bucket_path = os_lib.split_gcs(path)
         spec["kvstore"] = {"driver": "gcs", "bucket": bucket}
         spec["path"] = bucket_path
     else:
@@ -176,9 +176,9 @@ def igneous_downsample(
             "AWS_SECRET_ACCESS_KEY": aws_secret_access_key,
         }
         env = {**os.environ, **aws_env}
-    if io.is_local(src):
+    if os_lib.is_local(src):
         src = f"file://{src}"
-    command.execute(
+    command_lib.execute(
         [
             "igneous",
             "downsample",
@@ -199,4 +199,4 @@ def igneous_local(src, **kwargs):
     """
     with tempfile.TemporaryDirectory() as queue:
         igneous_downsample(src, queue)
-        command.execute(["igneous", "execute", "--min-sec", "0.1", queue])
+        command_lib.execute(["igneous", "execute", "--min-sec", "0.1", queue])

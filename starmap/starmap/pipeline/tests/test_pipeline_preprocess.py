@@ -2,7 +2,8 @@
 import numpy as np
 import pytest
 
-from starmap import io, io_lib, pipeline, storage
+from starmap import pipeline, storage
+from starmap.utils import io_lib, os_lib
 
 
 @pytest.mark.slow(reason="13 seconds")
@@ -90,7 +91,7 @@ def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
     stitch_solutions_path = (models.StitchRound & params).fetch1(
         "stitch_round_solutions_path"
     )
-    xml_files = io.listdir(stitch_solutions_path)
+    xml_files = os_lib.listdir(stitch_solutions_path)
     expected_xml_files = {
         "CH_0_displproj.xml",
         "CH_0_import.xml",

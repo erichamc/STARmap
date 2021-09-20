@@ -7,7 +7,7 @@ import re
 import shutil
 from urllib import request
 
-from starmap import command
+from starmap.utils import command_lib
 
 logger = logging.getLogger(__name__)
 
@@ -67,7 +67,7 @@ def makedirs(path, exist_ok=False):
 
 def rmtree(path, ignore_errors):
     if is_gcs(path):
-        command.execute(["gsutil", "-mq", "rm", "-r", path])
+        command_lib.execute(["gsutil", "-mq", "rm", "-r", path])
     else:
         shutil.rmtree(path, ignore_errors)
 
@@ -116,7 +116,7 @@ def copy(src, dst):
     dst_gcs = is_gcs(dst)
     if src_gcs ^ dst_gcs:  # XOR
         logger.info("gsutil copy %s -> %s", src, dst)
-        command.execute(["gsutil", "-mq", "cp", src, dst])
+        command_lib.execute(["gsutil", "-mq", "cp", src, dst])
     elif src_gcs:  # Both on GCS
         logger.info("gcs copy %s -> %s", src, dst)
         gcs().copy(src, dst)

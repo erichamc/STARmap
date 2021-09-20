@@ -1,8 +1,8 @@
 """Common utilities for multiple piplines."""
 import logging
 
-from starmap import io
 from starmap.storage import raw_data
+from starmap.utils import os_lib
 
 logger = logging.getLogger(__name__)
 
@@ -12,7 +12,7 @@ def add_acquisition(models, key):
     acquisition_name, done_file = (models.AcquisitionDoneFile & key).fetch1(
         "acquisition_name", "acquisition_done_file"
     )
-    path = io.dirname(done_file)
+    path = os_lib.dirname(done_file)
     schema = raw_data.get_config(path, acquisition_name)
     if schema is None:
         logger.info("Done file does not correspond to final JSON file")
@@ -41,7 +41,7 @@ def add_acquisition(models, key):
 def update_metadata_key(models, key):
     path = (models.Acquisition & key).fetch1("acquisition_path")
     prefix = (models.AcquisitionRoundPrefix & key).fetch1("acquisition_round_prefix")
-    full_prefix = io.join(path, prefix)
+    full_prefix = os_lib.join(path, prefix)
 
     layout, resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(
         full_prefix

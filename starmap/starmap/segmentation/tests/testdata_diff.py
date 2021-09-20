@@ -1,12 +1,10 @@
 """Helper script fo analyzing differences in segmentation testdata."""
 import pathlib
-
-import matplotlib.pyplot as plt
-import matplotlib
-import tifffile
-
 from random import random
 
+import matplotlib
+import matplotlib.pyplot as plt
+import tifffile
 
 orig = pathlib.Path("testdata.orig")
 new = pathlib.Path("testdata")

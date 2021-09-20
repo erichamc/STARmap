@@ -5,7 +5,8 @@ import pytest
 from dask.array.utils import assert_eq
 from scipy import ndimage
 
-from starmap import segmentation, utils
+from starmap import segmentation
+from starmap.utils import utils_lib
 
 
 @pytest.mark.smoke
@@ -187,7 +188,7 @@ def test_dilation_big():
     data[3, 5, 5] = 1
     data = da.asarray(data)
 
-    footprint = utils.ellipsoid(1, 2, 2)
+    footprint = utils_lib.ellipsoid(1, 2, 2)
     actual_arr = segmentation.segment_dilation(data, footprint, iterations=2)
     assert_eq(actual_arr, EXPECTED)
 

@@ -1,4 +1,4 @@
-from starmap import utils
+from starmap.utils import utils_lib
 
 from .preprocess_tiff import preprocess_tiff_stack  # noqa
 from .psf import create_theoretical_psf  # noqa
@@ -23,7 +23,7 @@ def convert_preprocess_params(
         tophat_radius_px = tuple(
             np.ceil(f) for f in tophat_diameter_nm / resolution_nm / 2
         )
-        tophat_selem = utils.ellipsoid(*tophat_radius_px)
+        tophat_selem = utils_lib.ellipsoid(*tophat_radius_px)
 
     if tophat_filter_sigma_nm:
         tophat_filter_sigma = tuple(

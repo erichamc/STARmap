@@ -2,7 +2,7 @@
 
 import struct
 
-from starmap import io, io_lib
+from starmap.utils import io_lib, os_lib
 
 KEY = "spatial0"
 
@@ -10,14 +10,14 @@ KEY = "spatial0"
 def write_point_annotations(ids, coords_xyz, resolution_xyz, shape_xyz, dirname):
     """Create point annotation files for neuroglancer."""
 
-    res_dir = io.join(dirname, KEY)
-    io.makedirs(res_dir, exist_ok=True)
+    res_dir = os_lib.join(dirname, KEY)
+    os_lib.makedirs(res_dir, exist_ok=True)
 
     info = annotation_info(shape_xyz, resolution_xyz)
-    io_lib.write_json(io.join(dirname, "info"), info)
+    io_lib.write_json(os_lib.join(dirname, "info"), info)
 
     buffer = precomputed_coords(ids, coords_xyz)
-    io_lib.write_binary(io.join(res_dir, "0_0_0"), buffer)
+    io_lib.write_binary(os_lib.join(res_dir, "0_0_0"), buffer)
 
 
 # https://github.com/google/neuroglancer/issues/227#issuecomment-651919531
