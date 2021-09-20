@@ -91,9 +91,6 @@ class RegisterCombForm(FlaskForm):
     register_comb_params_name = StringField(
         "Params Name", validators=[DataRequired(), Length(max=NAME_MAX_LEN)]
     )
-    register_comb_channel_base = IntegerField(
-        "Base channel for registration", validators=[NumberRange(0)]
-    )
     register_comb_upsample_factor = IntegerField(
         "Factor to upsample",
         description="Images will be registered to 1/N pixels",
@@ -359,11 +356,6 @@ class StitchForm(FlaskForm):
         validators=[TupleSize(3)],
         description="Comma-separated list of length 3: z, y, x",
         default=(512, 512, 512),
-    )
-    # TODO: Make this the stain?  Allow it to be different per round?
-    stitch_channel = IntegerField(
-        "[Terastitch] Channel to use for stitching",
-        validators=[Optional(), NumberRange(0)],
     )
     num_threads = IntegerField(
         "[Terastitcher] Number of threads", validators=[Optional()]

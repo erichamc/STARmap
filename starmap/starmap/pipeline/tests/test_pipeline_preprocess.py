@@ -52,7 +52,6 @@ def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
         dict(
             stitch_params_name="tstitch",
             algorithm="terastitch",
-            stitch_channel=0,
             chunks=(128, 512, 512),
             use_gpu=True,
         )

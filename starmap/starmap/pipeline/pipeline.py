@@ -583,7 +583,6 @@ def get_schema_and_models(db_name=None):
             ---
             algorithm: varchar(200)
             layout = NULL: blob
-            stitch_channel = NULL: blob
             chunks: blob
             num_threads = NULL: int
             trim = NULL: blob
@@ -644,11 +643,13 @@ def get_schema_and_models(db_name=None):
 
                 algorithm = params["algorithm"]
                 layout = params["layout"]
-                stitch_channel = params["stitch_channel"]
                 chunks = params["chunks"]
                 num_threads = params["num_threads"]
                 trim = params["trim"]
                 use_gpu = params["use_gpu"]
+
+                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
+                _, stitch_channel = encoding_query.encoding_first_appearance("DAPI")
 
                 if layout is None:
                     acq_path = (Pipeline.Acquisition & key).fetch1("acquisition_path")
@@ -849,7 +850,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             register_comb_params_name: varchar(30)
             ---
-            register_comb_channel_base = NULL : int
             register_comb_upsample_factor = NULL : int
             """
 
@@ -896,9 +896,10 @@ def get_schema_and_models(db_name=None):
                     return
 
                 params = (Pipeline.RegisterCombParams & key).fetch1()
-                # TODO: Do channel by fluorophore?
-                channel_base = params["register_comb_channel_base"]
                 upsample_factor = params["register_comb_upsample_factor"]
+
+                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
+                _, channel_base = encoding_query.encoding_first_appearance("DAPI")
 
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
 

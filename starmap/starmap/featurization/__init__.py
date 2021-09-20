@@ -94,7 +94,7 @@ def featurize_combinatorial(
         Mapping from an tuple of channels (i.e. (1,3,2,4)) to a gene name.
     confidence_threshold: float
         Minimum confidence value to consider a base call "good".
-        See `measurement` module for details.
+        See `call` module for details.
 
     Returns
     -------
