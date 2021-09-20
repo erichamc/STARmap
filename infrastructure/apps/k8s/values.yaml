@@ -85,6 +85,16 @@ jupyterhub:
         value: UNSET
       GOOGLE_APPLICATION_CREDENTIALS:
         value: /var/secrets/google/key.json
+      PROCESSING_PATH:
+        valueFrom:
+          configMapKeyRef:
+            name: output-directory-config
+            key: PROCESSING_PATH
+      VISUALIZATION_PATH:
+        valueFrom:
+          configMapKeyRef:
+            name: output-directory-config
+            key: VISUALIZATION_PATH
       DJ_HOST:
         valueFrom:
           secretKeyRef:
