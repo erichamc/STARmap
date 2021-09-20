@@ -1,0 +1,18 @@
+{% from "_macros.html" import display_form %}
+{% extends 'base.html' %}
+
+{% block title %}Create Specification{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col">
+        {% if form %}
+        {{ display_form(form) }}
+        {% else %}
+        No Parameters Sets created yet!
+        {% endif %}
+    </div>
+</div>
+
+{% endblock %}

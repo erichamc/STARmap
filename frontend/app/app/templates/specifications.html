@@ -4,25 +4,43 @@
 
 {% block content %}
 
-{{ dialog_form(form, 'createSpecification', 'Create Specification') }}
-
-{% if spec_list %}
-
-{% for spec in spec_list %}
-<div class="mt-4">
-    <a href="{{ url_for('pipeline.specification', specification_params_name=spec) }}">
-    {{ spec }}
+<p>
+    <a href="{{ url_for('pipeline.specification_create') }}"
+       class="btn btn-primary"
+       role="button">
+       Create Specification
     </a>
-</div>
-{% endfor %}
+</p>
 
-{% else %}
 
-{% if form %}
-No Specifications created yet.
-{% else %}
-No Parameter Sets or Specifications created yet.
-{% endif %}
+<table class="table table-bordered table-responsive w-auto">
+    <caption>List of Specifications</caption>
+    <thead class="table-light">
+        <tr>
+            <th>Name</th>
+            <th>Duplicate</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for spec in spec_list %}
+        <tr>
+            <td>
+                <a href="{{ url_for('pipeline.specification', specification_params_name=spec) }}">
+                    {{ spec }}
+                </a>
+            </td>
+            <td>
+                <a href="{{ url_for('pipeline.specification_create', prefill=spec) }}">
+                    Duplicate
+                </a>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan=2>No data available in table</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
 
-{% endif %}
 {% endblock %}

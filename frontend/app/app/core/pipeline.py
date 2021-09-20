@@ -504,15 +504,31 @@ def paramset(params_type, name):
     )
 
 
-@pipeline_bp.route("/specification", methods=["GET", "POST"])
+@pipeline_bp.route("/specification", methods=["GET"])
 @register_breadcrumb(pipeline_bp, ".specifications", "Specifications")
 def specifications():
+    specs = models.Specification.fetch(
+        "specification_params_name", order_by="specification_params_name"
+    )
+    return render_template("specifications.html", spec_list=specs.tolist())
+
+
+@pipeline_bp.route("/specification/create", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".specifications.create", "Create")
+def specification_create():
     form = forms.SpecificationForm
     has_params = False
 
+    prefill_data = None
+    prefill_name = request.args.get("prefill")
+    if prefill_name:
+        prefill_data = (
+            models.Specification & {"specification_params_name": prefill_name}
+        ).fetch1()
+        prefill_data["specification_params_name"] += " Copy"
+
     for data in config_dct.values():
         model = data["params_model"]
-        # TODO: Is there anyway to do this as a single query and avoid all these queries?
         primary_kvs = model.fetch("KEY")
 
         if primary_kvs:
@@ -534,7 +550,7 @@ def specifications():
             setattr(form, field_name, field)
 
     if has_params:
-        form = form()
+        form = form(data=prefill_data)
     else:
         form = None
 
@@ -570,8 +586,7 @@ def specifications():
                     category="success",
                 )
 
-    spec_list = models.Specification.fetch("specification_params_name").tolist()
-    return render_template("specifications.html", form=form, spec_list=spec_list)
+    return render_template("specification_create.html", form=form)
 
 
 @pipeline_bp.route("/specification/<string:specification_params_name>", methods=["GET"])
