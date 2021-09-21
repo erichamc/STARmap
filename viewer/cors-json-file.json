@@ -1,19 +1,23 @@
 [
-    {
-      "origin": [
-          "http://localhost:80",
-          "http://localhost:8080",
-          "http://localhost:8081",
-          "http://localhost:8082",
-          "http://localhost:8888",
-          "http://localhost:8889",
-          "https://neuroglancer-demo.appspot.com",
-          "http://viewer.starmap.dlab.science",
-          "https://starmap-251322.appspot.com",
-          "http://starmap-251322.appspot.com"
-      ],
-      "responseHeader": ["Content-Type"],
-      "method": ["GET", "HEAD"],
-      "maxAgeSeconds": 3600
-    }
+  {
+    "origin": [
+      "http://localhost:80",
+      "http://localhost:8080",
+      "http://localhost:8081",
+      "http://localhost:8082",
+      "http://localhost:8888",
+      "http://localhost:8889",
+      "https://neuroglancer-demo.appspot.com",
+      "https://starmap-251322.appspot.com",
+      "http://starmap-251322.appspot.com"
+    ],
+    "responseHeader": [
+      "Content-Type"
+    ],
+    "method": [
+      "GET",
+      "HEAD"
+    ],
+    "maxAgeSeconds": 3600
+  }
 ]

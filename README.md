@@ -4,87 +4,16 @@ STARmap processing pipeline for at-scale data.
 
 ## Overview
 
-Main directories:
+Top-level:
 
-1. `cloud_functions`: Google Cloud function definitions, for monitoring _done_ files.
-1. `cluster`: Setup for main GKE cluster
-1. `downsample`: Setup for cluster that runs [Igneous](https://github.com/seung-lab/igneous) downsampling cluster.
-1. `dask_gpu_notebook`: Base images for StarMap jupyter notebook, setup with NVIDIA GPU and [Dask](https://dask.org/)
-   libraries.
-1. `dask_gpu_worker`: Base images for StarMap worker node, setup with NVIDIA GPU and [Dask](https://dask.org/)
-   libraries.
-1. `downsample`: Deployment details for downsampling cluster, which creates cloud-volumes amenable to viewing with the
-   `viewer`.
-1. `frontend`: Website for access to data and metadata.
-1. `psf`: Code for generating synthetic PSFs (using FIJI, installed separately)
-1. `starmap`: Main library code, [DataJoint](https://datajoint.io/) metadata tables, and worker+notebook containers.
-1. `viewer`: [Neuroglancer](https://github.com/google/neuroglancer) container and deployment for viewing volumetric
-   data.
+1. `docs`: Directory containing files for generating full documentation using [Sphinx](https://www.sphinx-doc.org/)
+1. `frontend`: Directory with [Flask](https://flask.palletsprojects.com/) application used to access data and setup
+   pipeline parameters.
+1. `infrastructure`: [Terraform](https://www.terraform.io/) configuration for GKE cluster, storage, and Kubernetes
+   applications.
+1. `starmap`: Python package containing image algorithm libraries and [DataJoint](https://datajoint.io/) pipeline
+   runners.
+1. `viewer`: Docker deployment built from a [git submodule](https://git-scm.com/book/en/v2/Git-Tools-Submodules) of
+   [Neuroglancer](https://github.com/google/neuroglancer). Used for viewing volumetric data.
 
-## Local Running
-
-A local cluster can be started, which brings up containers for:
-
-- [jupyterhub notebook server](http://localhost:8888) with starmap installed at
-- [frontend](http://localhost:8080) for viewing metadata and linking to data visualization
-- [neuroglancer viewer](http://localhost:8181)
-- [downsampling queue](http://localhost:9325) and a worker
-- mysql metadata database available at localhost:3306
-
-```bash
-make build
-make start
-```
-
-## Cloud Setup
-
-### Cloud Buckets
-
-The following three separate buckets are used to fully separate different types of data.
-
-- Raw data: microscope data and experiment metadata
-  - Write-only (no delete, no overwrite) by data acquisition
-  - Read-only by data pipelines
-- Processed data: intermediate data, qa plots, and final data products
-  - Read-write by data pipelines
-- Shared data: visualizations, possibly for sharing with collaborators
-  - Write-only by data pipelines
-  - World Readable, but restricted by IP address
-
-### Cloud Functions
-
-The following code is based on following the (instructions for connecting Cloud Functions to Cloud SQL instances)
-[https://cloud.google.com/sql/docs/mysql/connect-functions#private-ip].
-
-```
-gcloud services enable vpcaccess.googleapis.com
-
-gcloud compute networks vpc-access connectors create cloud-function-sql \
-  --network default \
-  --region us-central1 \
-  --range 10.8.0.0/28
-```
-
-### IP Addresses
-
-IP Addresses need to be created for the frontend and viewer. To reserve addresses or view the currently reserved
-addresses, go to the [External IP addresses](https://console.cloud.google.com/networking/addresses/) page.
-
-### CORS
-
-NB: This may not be necessary with newer version of Neuroglancer.
-
-It is important that the `viewer` address match what is in the [CORS file](viewer/cors-json-file.json).
-
-Currently, neuroglancer only can view data stored in publicly readable objects. Whenever new data is created in
-neuroglancer format (a "precomputed" cloud volume), the following should be run over the data, so that it can be viewed.
-We will work to remove this restriction by making neuroglancer authentication-aware for precomputed volumes.
-
-Additionally, due to browser security concerns when doing data fetches, we need to disable
-[CORS](http://performantcode.com/web/do-you-really-know-cors) checking. Essentially, browsers have to be careful when
-fetching data from `www.some-other-site.com` if you are visiting `www.what-i-want-to-view.com`. With this command, we
-allow our server and development hosts to access the data from within a browser.
-
-```bash
-gsutil cors set viewer/cors-json-file.json gs://starmap-share
-```
+For details, documentation is with the [docs](docs) directory.

@@ -10,6 +10,9 @@ TAG = $(shell python3 starmap/setup.py --version version | tr + -)
 # Turn off native builds, which are having SSL mismatch issues
 COMPOSE_DOCKER_CLI_BUILD = 0
 
+docs:
+	$(MAKE) -C docs html
+
 build_base:
 	docker-compose build --quiet --parallel miniforge3 base_notebook
 	docker-compose build --quiet --parallel dask_worker dask_notebook
@@ -39,3 +42,5 @@ segmentation_test:
 
 terastitcher_test:
 	docker-compose -f docker-compose.test.yml run test pytest /starmap/starmap/stitch/tests/test_stitch.py::test_terastitch[True]
+
+.PHONY: docs
