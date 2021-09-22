@@ -38,6 +38,17 @@ class PipelineError(Exception):
     """Error in frontend pipeline processing."""
 
 
+dj.config["stores"] = {
+    "processing": {
+        "protocol": "fsspec",
+        "location": os.environ["PROCESSING_PATH"] + "/data",
+    },
+    "visualization": {
+        "protocol": "fsspec",
+        "location": os.environ["VISUALIZATION_PATH"] + "/data",
+    },
+}
+
 logger = logging.getLogger(__name__)
 
 models = dj.create_virtual_module("pipeline.py", os.environ["STARMAP_DB"])

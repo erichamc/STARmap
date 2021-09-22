@@ -192,6 +192,12 @@ resource "kubernetes_deployment" "frontend" {
             }
           }
           env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.output_directory_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
             secret_ref {
               name     = kubernetes_secret.frontend_secrets.metadata.0.name
               optional = false
