@@ -35,7 +35,7 @@ services:
       args:
         BASE_CONTAINER: gcr.io/starmap-251322/miniforge3:${TAG}
         python: "3.8"
-        release: "2021.9.0"
+        release: "2021.9.1"
 
   starmap_worker:
     image: gcr.io/starmap-251322/starmap_worker:${TAG}
@@ -63,7 +63,7 @@ services:
       args:
         base: gcr.io/starmap-251322
         python: "3.8"
-        release: "2021.9.0"
+        release: "2021.9.1"
 
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:${TAG}
