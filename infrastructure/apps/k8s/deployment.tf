@@ -60,17 +60,32 @@ resource "kubernetes_deployment" "runner" {
           }
           env_from {
             config_map_ref {
-              name = kubernetes_config_map.cluster_config.metadata.0.name
+              name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.output_directory_config.metadata.0.name
+              optional = false
             }
           }
           env_from {
             secret_ref {
-              name = kubernetes_secret.aws_secrets.metadata.0.name
+              name     = kubernetes_secret.aws_secrets.metadata.0.name
+              optional = false
             }
           }
           env_from {
             secret_ref {
-              name = kubernetes_secret.db_secrets.metadata.0.name
+              name     = kubernetes_secret.db_secrets.metadata.0.name
+              optional = false
             }
           }
         }
@@ -153,6 +168,7 @@ resource "kubernetes_deployment" "frontend" {
           env {
             name  = "STARMAP_NGAUTH_SERVER"
             value = "https://${var.project}.appspot.com"
+
           }
           env {
             name  = "STARMAP_VIEWER"
@@ -165,17 +181,32 @@ resource "kubernetes_deployment" "frontend" {
 
           env_from {
             config_map_ref {
-              name = kubernetes_config_map.cluster_config.metadata.0.name
+              name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.output_directory_config.metadata.0.name
+              optional = false
             }
           }
           env_from {
             secret_ref {
-              name = kubernetes_secret.frontend_secrets.metadata.0.name
+              name     = kubernetes_secret.frontend_secrets.metadata.0.name
+              optional = false
             }
           }
           env_from {
             secret_ref {
-              name = kubernetes_secret.db_secrets.metadata.0.name
+              name     = kubernetes_secret.db_secrets.metadata.0.name
+              optional = false
             }
           }
         }
