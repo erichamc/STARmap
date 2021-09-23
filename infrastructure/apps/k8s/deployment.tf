@@ -231,9 +231,8 @@ resource "kubernetes_deployment" "igneous" {
       }
       spec {
         container {
-          name  = "igneous"
-          image = "gcr.io/starmap-251322/igneous:2021.6.2"
-          # image = "seunglab/igneous@sha256:fb5078247fdb19c9b49be8bf33731fc44a2252cbe2ca5b83957bdecb9a242e83"
+          name              = "igneous"
+          image             = "seunglab/igneous@sha256:30325f5a8be310d91cbb5a4ebddad527b5557b92e1eb8c9eb7eef4a7f0a4ed55"
           image_pull_policy = "Always"
           command           = ["python"]
           args              = ["/igneous/igneous/task_execution.py", "-p", "0"]
