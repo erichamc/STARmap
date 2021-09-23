@@ -25,7 +25,7 @@ def viewer_state(data_paths):
 
     for idx, (name, path, channel_names, hist) in enumerate(data_paths):
         path_cv = f"precomputed://{path}"
-        if hist:
+        if hist is not None:
             shader = round_details(hist, channel_names)
             state.layers[name] = ng.ImageLayer(source=path_cv, shader=shader)
         else:

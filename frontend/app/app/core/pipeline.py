@@ -854,14 +854,11 @@ def register_viz(key, kind, rnd=None):
 
 def viz_common(viz, key, kind, rnd=None):
     key = decode(key)
-    try:
-        if rnd is not None:
-            key["acquisition_round"] = rnd
-            state = viz.round_viz(key, kind)
-        else:
-            state = viz.full_viz(key, kind)
-    except (dj.DataJointError, ValueError) as err:
-        return "Link not available: %s %s %s\n%s" % (key, rnd, kind, err), 500
+    if rnd is not None:
+        key["acquisition_round"] = rnd
+        state = viz.round_viz(key, kind)
+    else:
+        state = viz.full_viz(key, kind)
     return viewer_redirect(state)
 
 

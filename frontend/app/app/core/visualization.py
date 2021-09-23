@@ -1,6 +1,10 @@
 from app.core import viewer
 
 
+class VisualizationError(Exception):
+    """Error creating Visualization payload."""
+
+
 class MultiRoundViz:
     def __init__(self, model, chn_model, col_prefix):
         self.model = model
@@ -30,7 +34,7 @@ class MultiRoundViz:
         path = model_key_rnd[f"{col_prefix}_path"]
         hist = model_key_rnd[f"{col_prefix}_hist"]
 
-        chn_names = (self.chn_model & model_key_rnd).channel_names()
+        chn_names = channel_names(self.chn_model & model_key_rnd)
 
         rnd = key_rnd["acquisition_round"]
         name = key2text(model_key_rnd) + f"-r{rnd}-{kind}"
@@ -58,8 +62,8 @@ def segment_viz_paths(models, key, kind):
 
     acq_key = {"acquisition_name": key["acquisition_name"]}
     enc_query = models.Acquisition.AcquisitionChannel & acq_key
-    cell_rnd, _ = enc_query.encoding_first_appearance("RNA")
-    nuc_rnd, _ = enc_query.encoding_first_appearance("DAPI")
+    cell_rnd = encoding_first_round(enc_query, "RNA")
+    nuc_rnd = encoding_first_round(enc_query, "DAPI")
 
     chn_query = models.Acquisition.AcquisitionChannel & key
 
@@ -72,7 +76,7 @@ def segment_viz_paths(models, key, kind):
     nucleus_seg_col = "nucleus_segment_convert_viz" + suffix
     nucleus_seg_path = (models.NucleusSegmentConvert & key).fetch1(nucleus_seg_col)
     nucleus_seg_text = text + "-nuc-seg"
-    nucleus_channels = (chn_query & {"acquisition_round": nuc_rnd}).channel_names()
+    nucleus_channels = channel_names(chn_query & {"acquisition_round": nuc_rnd})
 
     # Cell stain and segment
     cell_reg_col = "register_convert_round_viz" + suffix
@@ -83,7 +87,7 @@ def segment_viz_paths(models, key, kind):
     cell_seg_col = "cell_segment_convert_viz" + suffix
     cell_seg_path = (models.CellSegmentConvert & key).fetch1(cell_seg_col)
     cell_seg_text = text + "-cell-seg"
-    cell_channels = (chn_query & {"acquisition_round": cell_rnd}).channel_names()
+    cell_channels = channel_names(chn_query & {"acquisition_round": cell_rnd})
 
     # Cell expand
     cell_expand_seg_col = "cell_expand_convert_viz" + suffix
@@ -113,3 +117,29 @@ def key2text(key):
         "cell_expand_params_name",
     ]
     return "-".join(key[name] for name in ordered_names if name in key)
+
+
+def channel_names(acquisition_channel):
+    def chname(fluorophore, encoding):
+        if encoding is None:
+            return fluorophore
+        if encoding == "combinatorial":
+            return f"{fluorophore}_combinatorial"
+        return encoding
+
+    data = acquisition_channel.fetch(
+        "fluorophore",
+        "acquisition_channel_encoding",
+        order_by="acquisition_channel",
+    )
+    return [chname(f, e) for f, e in zip(*data)]
+
+
+def encoding_first_round(acquisition_channel, encoding):
+    query = acquisition_channel & {"acquisition_channel_encoding": encoding}
+    rnds = query.fetch("acquisition_round", order_by="acquisition_round")
+    if not len(rnds):
+        raise VisualizationError(
+            "Could not find %s in table:\n%s" % (encoding, acquisition_channel)
+        )
+    return rnds[0]

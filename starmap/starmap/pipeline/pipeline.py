@@ -290,25 +290,6 @@ def get_schema_and_models(db_name=None):
                         )
                     return rnds[0], chns[0]
 
-                def combinatorial_channels(self):
-                    query = self & {"acquisition_channel_encoding": "combinatorial"}
-                    return query.fetch("acquisition_channel").tolist()
-
-                def channel_names(self):
-                    def chname(fluorophore, encoding):
-                        if encoding is None:
-                            return fluorophore
-                        if encoding == "combinatorial":
-                            return f"{fluorophore}_combinatorial"
-                        return encoding
-
-                    data = self.fetch(
-                        "fluorophore",
-                        "acquisition_channel_encoding",
-                        order_by="acquisition_channel",
-                    )
-                    return [chname(f, e) for f, e in zip(*data)]
-
             def make(self, key):
                 pipeline_utils.add_acquisition(Pipeline, key)
 
