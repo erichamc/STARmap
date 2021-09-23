@@ -81,7 +81,7 @@ def test_preprocess_chunk_tophat(testdata, orig, psf, img):
     """Verify the tophat transform removes background."""
     img = img + 100  # Add background, which tophat will remove
     actual = preprocess.preprocess_chunk(
-        img, tophat_selem=SPHERE, tophat_filter_sigma=3, psf=psf, deconv_iters=35
+        img, tophat_selem=SPHERE, tophat_filter_sigma=3.5, psf=psf, deconv_iters=35
     )
     testfile = testdata / "test_preprocess_chunk_tophat.npz"
     if REWRITE_TESTDATA:
@@ -149,7 +149,7 @@ def test_preprocess_image_tophat_and_3dfilter(testdata, orig, psf, img):
         img,
         bg_subtract=None,
         tophat_selem=SPHERE,
-        tophat_filter_sigma=(1, 1, 1),
+        tophat_filter_sigma=(1.2, 1.0, 1.0),
         deconv_psf=psf,
         deconv_iters=35,
     )

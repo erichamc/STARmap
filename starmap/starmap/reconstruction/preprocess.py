@@ -64,15 +64,15 @@ def preprocess_image(
         deconv_psf = deconv_psf.astype(np.float32)
         depth = np.array(deconv_psf.shape) // 2
     else:
-        depth = np.zeros(image.ndim, dtype=np.int64)
+        depth = np.zeros(image.ndim)
 
     if tophat_selem is not None:
         depth = np.maximum(depth, tophat_selem.shape)
 
     if tophat_filter_sigma is not None:
-        depth = np.maximum(depth, tophat_filter_sigma, dtype=np.int64)
+        depth = np.maximum(depth, tophat_filter_sigma)
 
-    depth = tuple(depth)
+    depth = tuple(np.ceil(depth).astype(np.int64))
     logger.info("preprocessing depth is set to %s", depth)
 
     block_size_limit = block_size_voxels * image.itemsize
