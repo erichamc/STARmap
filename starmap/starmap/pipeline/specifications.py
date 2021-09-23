@@ -12,6 +12,19 @@ PARAMS = dict(
             preprocess_bg_subtract=100,
         ),
         dict(
+            preprocess_params_name="1.365-0.75-100-th3k",
+            color_correction_version=0,
+            preprocess_psf_method="fiji",
+            preprocess_psf_wavelengths_nm=[775, 525, 665, 445, 617],
+            preprocess_psf_index_of_refraction=1.365,
+            preprocess_psf_numerical_aperture=0.75,
+            preprocess_psf_diameter_um=10,
+            preprocess_deconv_iters=15,
+            preprocess_bg_subtract=100,
+            preprocess_tophat_diameter_nm=3000,
+            preprocess_tophat_filter_sigma_nm=3000,
+        ),
+        dict(
             preprocess_params_name="no-op",
         ),
     ],
@@ -156,6 +169,11 @@ SPECIFICATIONS = [
     dict(
         specification_params_name="20210920-thick-stitch",
         preprocess_params_name="1.365-0.75-100",
+        stitch_params_name="tstitch",
+    ),
+    dict(
+        specification_params_name="20210920-thick-stitch-th3k",
+        preprocess_params_name="1.365-0.75-100-th3k",
         stitch_params_name="tstitch",
     ),
     dict(
