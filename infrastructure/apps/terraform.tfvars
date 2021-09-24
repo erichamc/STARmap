@@ -1,4 +1,4 @@
-starmap_image_tag = "2021.9.9"
+starmap_image_tag = "2021.9.10"
 
 runner_replicas = {
   "local" : 2,
