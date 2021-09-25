@@ -2,7 +2,7 @@ variable "project" {
   type = string
 }
 
-variable "cluster_name" {
+variable "igneous_sqs_queue_id" {
   type = string
 }
 

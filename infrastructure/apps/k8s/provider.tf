@@ -1,12 +1,6 @@
 terraform {
-  # May become incompatible with later versions, since it depends on the deprecated
-  # ability to configure providers within child modules.
   required_version = ">= 0.13"
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 3.0"
-    }
     http = {
       source  = "hashicorp/http"
       version = ">= 2.1.0"

@@ -1,5 +1,12 @@
+resource "aws_sqs_queue" "igneous_queue" {
+  name                       = "starmap-igneous-${local.cluster_name}"
+  visibility_timeout_seconds = 120
+}
+
 module "prod_k8s" {
   source = "./k8s"
+
+  igneous_sqs_queue_id = aws_sqs_queue.igneous_queue.id
 
   starmap_image_tag     = var.starmap_image_tag
   runner_replicas       = var.runner_replicas
@@ -10,7 +17,6 @@ module "prod_k8s" {
   google_client_secret  = var.google_client_secret
 
   project       = local.project
-  cluster_name  = local.cluster_name
   admin_users   = local.admin_users
   allowed_users = local.allowed_users
 
