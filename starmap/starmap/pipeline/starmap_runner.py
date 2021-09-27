@@ -31,7 +31,7 @@ def main(cluster_kind, dask_clusters, dask_table_join):
 
     cluster_defn = dask_clusters[cluster_kind]
     table_join = {
-        e["table"]: (e["algo"], e["max_calls"])
+        e["table"]: (e.get("algo"), e.get("max_calls"), e.get("memory_gb"))
         for e in dask_table_join
         if e["kind"] == cluster_kind
     }

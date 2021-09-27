@@ -1,6 +1,7 @@
 """Methods for executing the pipeline."""
 import logging
 
+import dask
 import prometheus_client as prom
 
 from starmap import pipeline
@@ -50,9 +51,7 @@ def populate(
         }
         (schema.jobs & sigterm_key).delete_quick()
 
-        stitch_algorithm, max_calls = cluster_mgr.table_join[table_name]
-        if max_calls == 0:
-            max_calls = None
+        stitch_algorithm, max_calls, memory_gb = cluster_mgr.table_join[table_name]
 
         restrict = []
         if stitch_algorithm:
@@ -68,19 +67,29 @@ def populate(
         no_work = False
         cluster_mgr.scale_or_adapt()
 
-        needs_gpu = table.heading.table_status.get("comment") == "gpu"
-        if kind == "local" and needs_gpu:
-            logger.info("Running with gpu in single-threaded mode")
-            import dask
+        annotations = {}
+        if memory_gb:
+            annotations = {"resources": {"MEMORY_GB": memory_gb}}
 
-            with dask.config.set(scheduler="synchronous"):
+        with dask.annotate(**annotations):
+            needs_gpu = table.heading.table_status.get("comment") == "gpu"
+            if kind == "local" and needs_gpu:
+                logger.info("Running with gpu in single-threaded mode")
+
+                with dask.config.set(scheduler="synchronous"):
+                    populate_table(
+                        table,
+                        restrict,
+                        reserve,
+                        max_calls,
+                        kind,
+                        table_name,
+                        suppress_exc,
+                    )
+            else:
                 populate_table(
                     table, restrict, reserve, max_calls, kind, table_name, suppress_exc
                 )
-        else:
-            populate_table(
-                table, restrict, reserve, max_calls, kind, table_name, suppress_exc
-            )
 
     if no_work:
         cluster_mgr.scale(0)

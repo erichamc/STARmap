@@ -187,7 +187,9 @@ dask-gateway:
       optionHandler: |
         from dask_gateway_server.options import Bool, Options, Integer, Float, String
         def options_handler(options):
+            resources = {"MEMORY_GB: options.worker_memory}
             opts = {
+                "worker_cmd": ["dask-worker"]
                 "adaptive_period": 30,
                 "worker_cores": options.worker_cores,
                 "worker_memory": int(options.worker_memory * 2**30),
@@ -247,14 +249,17 @@ dask-gateway:
                 opts["worker_extra_pod_config"]["affinity"]["nodeAffinity"]["requiredDuringSchedulingIgnoredDuringExecution"]["nodeSelectorTerms"][0]["matchExpressions"].append(match_expression)
 
                 if options.node_pool == "stitcher":
-                    opts.setdefault("worker_cmd", ["dask-worker"]).append("--no-nanny")
+                    opts["worker_cmd"].append("--no-nanny")
 
             if options.num_gpus > 0:
-                opts.setdefault("worker_cmd", ["dask-worker"]).append("--resources=GPU=%d" % options.num_gpus)
+                resources["GPU"] = options.num_gpus
                 if "resources" not in opts["worker_extra_container_config"]:
                     opts["worker_extra_container_config"]["resources"] = {"limits": {}, "requests": {}}
                 opts["worker_extra_container_config"]["resources"]["limits"]["nvidia.com/gpu"] = options.num_gpus
                 opts["worker_extra_container_config"]["resources"]["requests"]["nvidia.com/gpu"] = options.num_gpus
+
+            resources = ",".join("%s=%s" % (k, v) for k, v in resources.items())
+            opts["worker_cmd"].append("--resources=%s" % resources)
             return opts
 
 

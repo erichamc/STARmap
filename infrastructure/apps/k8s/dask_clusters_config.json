@@ -1,27 +1,7 @@
 {
-    "cpu-7": {
-        "worker_cores": 3,
-        "reserved_cores": 3,
-        "worker_memory": 21,
-        "min_workers": 10,
-        "num_workers": 100,
-        "num_gpus": 0,
-        "node_pool": "worker8",
-        "adapt": true
-    },
-    "cpu-21": {
-        "worker_cores": 1,
-        "reserved_cores": 1,
-        "worker_memory": 21,
-        "min_workers": 20,
-        "num_workers": 200,
-        "num_gpus": 0,
-        "node_pool": "worker4",
-        "adapt": true
-    },
     "cpu-45": {
-        "worker_cores": 1,
-        "reserved_cores": 1,
+        "worker_cores": 6,
+        "reserved_cores": 6,
         "worker_memory": 45,
         "min_workers": 20,
         "num_workers": 200,

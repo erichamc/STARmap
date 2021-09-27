@@ -23,8 +23,6 @@ variable "runner_replicas" {
   type        = map(number)
   default = {
     "local" : 1,
-    "cpu-7" : 0,
-    "cpu-21" : 0,
     "cpu-45" : 0,
     "gpu-21" : 0,
     "gpu-45" : 0,
