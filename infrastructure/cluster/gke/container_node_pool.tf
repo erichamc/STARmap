@@ -6,10 +6,7 @@ resource "google_container_node_pool" "manager" {
   initial_node_count = 1
 
   node_config {
-    # A big machine is needed because starmap_runners required extensive memory due to issues
-    # with dask client memory consumption for certain workloads:
-    # https://github.com/dask/dask/issues/7851
-    machine_type = "n1-highmem-8"
+    machine_type = "n1-highmem-2"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
