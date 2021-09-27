@@ -8,7 +8,6 @@ variable "runner_replicas" {
     "local" : 1,
     "cpu-45" : 0,
     "gpu-21" : 0,
-    "gpu-45" : 0,
     "segment-90" : 0,
     "stitch" : 0,
   }

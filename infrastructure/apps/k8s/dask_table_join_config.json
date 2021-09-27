@@ -112,7 +112,7 @@
         },
         {
             "table": "PreprocessRound",
-            "kind": "gpu-45",
+            "kind": "gpu-21",
             "max_calls": 1
         },
         {
