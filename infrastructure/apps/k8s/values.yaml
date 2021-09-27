@@ -187,9 +187,9 @@ dask-gateway:
       optionHandler: |
         from dask_gateway_server.options import Bool, Options, Integer, Float, String
         def options_handler(options):
-            resources = {"MEMORY_GB: options.worker_memory}
+            resources = {"MEMORY_GB": options.worker_memory}
             opts = {
-                "worker_cmd": ["dask-worker"]
+                "worker_cmd": ["dask-worker"],
                 "adaptive_period": 30,
                 "worker_cores": options.worker_cores,
                 "worker_memory": int(options.worker_memory * 2**30),
