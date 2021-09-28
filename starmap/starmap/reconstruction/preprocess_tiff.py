@@ -77,15 +77,17 @@ def preprocess_tiff(
     deconv_psf,
     deconv_iters,
 ):
-    raw_data = io_lib.read_tiff(in_file)
-    scaled_data = rescaling.rescale_image(
-        raw_data,
+    data = io_lib.read_tiff(in_file)
+    orig_type = data.dtype
+    data = rescaling.rescale_image(
+        data,
         zoom_xy=zoom_xy,
         pixel_rescale_xy=pixel_rescale_xy,
         pixel_step_z=pixel_step_z,
     )
-    result = preprocess.preprocess_image(
-        scaled_data,
+
+    data = preprocess.preprocess_image(
+        data,
         bg_subtract=bg_subtract,
         tophat_selem=tophat_selem,
         tophat_filter_sigma=tophat_filter_sigma,
@@ -95,6 +97,5 @@ def preprocess_tiff(
 
     # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially
     # using 'synchronous'
-    result = result.compute(scheduler="synchronous")
-    result = result.astype(raw_data.dtype)
-    io_lib.write_tiff(out_file, result)
+    data = data.astype(orig_type).compute(scheduler="synchronous")
+    io_lib.write_tiff(out_file, data)
