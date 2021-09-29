@@ -3,8 +3,8 @@
         "worker_cores": 6,
         "reserved_cores": 6,
         "worker_memory": 45,
-        "min_workers": 30,
-        "num_workers": 30,
+        "min_workers": 50,
+        "num_workers": 50,
         "num_gpus": 0,
         "node_pool": "worker8",
         "adapt": true
@@ -13,8 +13,8 @@
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 21,
-        "min_workers": 100,
-        "num_workers": 100,
+        "min_workers": 200,
+        "num_workers": 200,
         "num_gpus": 1,
         "node_pool": "worker4-gpu",
         "adapt": true
