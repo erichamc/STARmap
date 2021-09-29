@@ -6,7 +6,7 @@ resource "google_container_node_pool" "manager" {
   initial_node_count = 1
 
   node_config {
-    machine_type = "n1-highmem-2"
+    machine_type = "n1-highmem-8"
     image_type   = "COS"
     oauth_scopes = [
       "https://www.googleapis.com/auth/devstorage.read_write",
