@@ -79,9 +79,10 @@ resource "helm_release" "daskhub" {
     value = var.starmap_image_tag
   }
 
+  # TODO: Find a way to set this to readonly for non-admin users.
   set {
     name  = "jupyterhub.singleuser.storage.extraVolumes[0].secret.secretName"
-    value = kubernetes_secret.gcs_readonly.metadata[0].name
+    value = kubernetes_secret.gcs_readwrite.metadata[0].name
   }
 
   set {

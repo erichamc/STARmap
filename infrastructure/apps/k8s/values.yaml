@@ -67,11 +67,11 @@ jupyterhub:
     storage:
       capacity: 50Gi
       extraVolumes:
-        - name: gcs-readonly
+        - name: gcs-access
           secret:
             secretName: UNSET
       extraVolumeMounts:
-        - name: gcs-readonly
+        - name: gcs-access
           mountPath: /var/secrets/google
     lifecycleHooks:
       postStart:

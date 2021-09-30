@@ -10,9 +10,14 @@ resource "google_storage_bucket_iam_binding" "prod_storage" {
 }
 
 resource "google_storage_bucket_iam_binding" "prod_storage_admin" {
-  bucket  = var.prod_bucket
-  role    = "roles/storage.objectAdmin"
-  members = [for u in var.admin_users : "user:${u}"]
+  bucket = var.prod_bucket
+  role   = "roles/storage.objectAdmin"
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readwrite.email}"
+    ],
+    [for u in var.admin_users : "user:${u}"]
+  )
 }
 
 resource "google_storage_bucket_iam_binding" "processing_storage" {
@@ -27,9 +32,14 @@ resource "google_storage_bucket_iam_binding" "processing_storage" {
 }
 
 resource "google_storage_bucket_iam_binding" "processing_storage_admin" {
-  bucket  = google_storage_bucket.starmap_processing.name
-  role    = "roles/storage.objectAdmin"
-  members = [for u in var.admin_users : "user:${u}"]
+  bucket = google_storage_bucket.starmap_processing.name
+  role   = "roles/storage.objectAdmin"
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readwrite.email}"
+    ],
+    [for u in var.admin_users : "user:${u}"]
+  )
 }
 
 # NOTE: Neuroglancer cannot due lookups in Google Groups, so if a
@@ -48,9 +58,14 @@ resource "google_storage_bucket_iam_binding" "viewer_storage" {
 }
 
 resource "google_storage_bucket_iam_binding" "viewer_storage_admin" {
-  bucket  = google_storage_bucket.starmap_viewer.name
-  role    = "roles/storage.objectAdmin"
-  members = [for u in var.admin_users : "user:${u}"]
+  bucket = google_storage_bucket.starmap_viewer.name
+  role   = "roles/storage.objectAdmin"
+  members = concat(
+    [
+      "serviceAccount:${google_service_account.gcs_readwrite.email}",
+    ],
+    [for u in var.admin_users : "user:${u}"]
+  )
 }
 
 # Needed for Neuroglancer's authentication server.

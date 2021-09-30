@@ -35,6 +35,7 @@ locals {
   db_user_name           = data.terraform_remote_state.cluster.outputs.db_user_name
   db_user_password       = data.terraform_remote_state.cluster.outputs.db_user_password
 
-  gcs_readonly_private_key = data.terraform_remote_state.cluster.outputs.gcs_readonly_private_key
-  gcs_readonly_email       = data.terraform_remote_state.cluster.outputs.gcs_readonly_email
+  gcs_readwrite_private_key = data.terraform_remote_state.cluster.outputs.gcs_readwrite_private_key
+  gcs_readonly_private_key  = data.terraform_remote_state.cluster.outputs.gcs_readonly_private_key
+  gcs_readonly_email        = data.terraform_remote_state.cluster.outputs.gcs_readonly_email
 }

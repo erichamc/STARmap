@@ -33,7 +33,8 @@ module "prod_k8s" {
   db_user_name           = local.db_user_name
   db_user_password       = local.db_user_password
 
-  gcs_readonly_private_key = local.gcs_readonly_private_key
+  gcs_readonly_private_key  = local.gcs_readonly_private_key
+  gcs_readwrite_private_key = local.gcs_readwrite_private_key
 }
 
 module "prod_cloud_run" {

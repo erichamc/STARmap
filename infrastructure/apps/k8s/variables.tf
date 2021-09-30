@@ -102,3 +102,7 @@ variable "db_user_password" {
 variable "gcs_readonly_private_key" {
   type = string
 }
+
+variable "gcs_readwrite_private_key" {
+  type = string
+}

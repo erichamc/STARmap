@@ -79,3 +79,13 @@ resource "kubernetes_secret" "gcs_readonly" {
     "key.json" = base64decode(var.gcs_readonly_private_key)
   }
 }
+
+resource "kubernetes_secret" "gcs_readwrite" {
+  metadata {
+    name      = "gcs-readwrite"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+  data = {
+    "key.json" = base64decode(var.gcs_readwrite_private_key)
+  }
+}

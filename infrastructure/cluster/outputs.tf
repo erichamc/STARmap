@@ -64,6 +64,11 @@ output "gcs_readonly_private_key" {
   sensitive = true
 }
 
+output "gcs_readwrite_private_key" {
+  value     = module.prod_storage.gcs_readwrite_private_key
+  sensitive = true
+}
+
 output "gcs_readonly_email" {
   value = module.prod_storage.gcs_readonly_email
 }
