@@ -134,5 +134,5 @@ RUN pip install --requirement /starmap/requirements.txt \
 COPY . /starmap/
 RUN pip install --no-deps /starmap
 
-RUN pip install git+https://github.com/dask/dask.git@9f5875070d4986b4f6eac6f0cf5b05f8b28e17e9 \
-    git+https://github.com/dask/distributed.git@ef281377339d8bfc88874f0c5a48d99564f66633
+RUN pip install git+https://github.com/dask/dask.git@7b1f30692975153ddbf0c856ab2c47f5ae10fbf6 \
+    git+https://github.com/dask/distributed.git@a8151a69ef89232be47f5a21f131ff97af3fa85c
