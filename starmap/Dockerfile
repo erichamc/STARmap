@@ -135,4 +135,4 @@ COPY . /starmap/
 RUN pip install --no-deps /starmap
 
 RUN pip install git+https://github.com/dask/dask.git@7b1f30692975153ddbf0c856ab2c47f5ae10fbf6 \
-    git+https://github.com/dask/distributed.git@a8151a69ef89232be47f5a21f131ff97af3fa85c
+    git+https://github.com/fjetter/distributed.git@4138c3d6d45648041c2a95684185de0c3fc2feb0
