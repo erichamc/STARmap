@@ -78,25 +78,26 @@ def create_hist(arr):
     if arr.dtype.name not in {"uint8", "int8", "uint16", "int16"}:
         raise ValueError("Not implemented for dtype %s" % arr.dtype)
     bins = np.arange(65536 + 1)  # +1 for upper edge of bin
-    hist = da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
-    return hist.rechunk(-1)
+    return da.stack([da.histogram(arr_chn, bins=bins)[0] for arr_chn in arr])
 
 
 def _write_cloud_volume(
-    arr_czyx, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
+    arr, resolution_zyx, path, layer_type, overwrite, chunk_shape_zyx
 ):
-    chunks = arr_czyx.chunks
+    """Write array in cloudvolume format. Array should be in czyx format."""
+    chunks = arr.chunks
     if not da.core._check_regular_chunks(chunks):
         raise ValueError("Cannot use cloud volume with irregular chunking: %s" % chunks)
 
-    arr_xyzc = arr_czyx.T
+    # Change from czyx to xyzc for cloudvolume format.
+    arr = arr.T
     chunk_shape_xyz = np.flip(chunk_shape_zyx)
     resolution_xyz = np.flip(resolution_zyx)
 
     dataset = ts_dataset(
-        arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shape_xyz
+        arr, path, layer_type, resolution_xyz, overwrite, chunk_shape_xyz
     )
-    return arr_xyzc.store(dataset, lock=False, compute=False)
+    return arr.store(dataset, lock=False, compute=False)
 
 
 def ts_dataset(arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shape):
@@ -148,8 +149,6 @@ def ts_dataset(arr_xyzc, path, layer_type, resolution_xyz, overwrite, chunk_shap
         spec["path"] = bucket_path
     else:
         spec["kvstore"] = {"driver": "file", "path": path}
-
-    print(spec)
 
     return ts.open(spec).result()
 
