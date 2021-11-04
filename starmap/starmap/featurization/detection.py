@@ -89,13 +89,13 @@ def detect_features(image, diameter, minmass, separation, depth=None):
         ddf_delayed = dask.delayed(detect_features_chunk)(
             chunk, diameter, minmass, separation, depth, offset, rnd, shift, block_index
         )
-        ddf_all[idx_chunk] = dd.from_delayed(ddf_delayed, meta=META)
+        ddf_all[idx_chunk] = ddf_delayed
 
     # Merge together all detections from every round for a given block
     ddf_array = np.empty(image.numblocks[2:], dtype=object)
     for idx_spatial in np.ndindex(*ddf_array.shape):
         idx_all = (...,) + idx_spatial
-        ddf = dd.concat(ddf_all[idx_all].flatten().tolist())
+        ddf = dd.from_delayed(ddf_all[idx_all].flatten().tolist(), meta=META)
         # Make a single partition per spatial block:
         # - Downstream code operates per-block
         # - Aligns dataframe partitions with gene call array blocks
