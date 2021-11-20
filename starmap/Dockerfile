@@ -127,9 +127,9 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
 # we take advantage of docker's caching of build steps, and install the dependencies early.
-COPY requirements.txt requirements_dev.txt /starmap/
+COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} requirements.txt requirements_dev.txt /starmap/
 RUN pip install --requirement /starmap/requirements.txt \
     && pip install --requirement /starmap/requirements_dev.txt
 
-COPY . /starmap/
+COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} . /starmap/
 RUN pip install --no-deps /starmap
