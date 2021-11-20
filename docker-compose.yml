@@ -30,12 +30,12 @@ services:
   dask_worker:
     image: gcr.io/starmap-251322/dask_worker:${TAG}
     build:
-      context: github.com/deisseroth-lab/dask-docker.git#worker-base-arg:base
+      context: github.com/dask/dask-docker.git#main:base
       dockerfile: Dockerfile
       args:
         BASE_CONTAINER: gcr.io/starmap-251322/miniforge3:${TAG}
         python: "3.8"
-        release: "2021.11.2"
+        release: "2021.11.1"
 
   starmap_worker:
     image: gcr.io/starmap-251322/starmap_worker:${TAG}
@@ -58,12 +58,12 @@ services:
   dask_notebook:
     image: gcr.io/starmap-251322/dask_notebook:${TAG}
     build:
-      context: github.com/deisseroth-lab/dask-docker.git#singleuser:notebook
+      context: github.com/deisseroth-lab/dask-docker.git#dlab:notebook
       dockerfile: Dockerfile
       args:
         base: gcr.io/starmap-251322
         python: "3.8"
-        release: "2021.11.2"
+        release: "2021.11.1"
 
   starmap_notebook:
     image: gcr.io/starmap-251322/starmap_notebook:${TAG}
