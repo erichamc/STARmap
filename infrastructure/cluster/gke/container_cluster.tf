@@ -8,7 +8,9 @@ resource "google_container_cluster" "starmap_cluster" {
   # IP Allocation Policy required for VPC_NATIVE cluster.
   ip_allocation_policy {}
 
-  min_master_version = "1.21.3-gke.2001"
+  # Need minimum of 1.22 to handle
+  # https://issuetracker.google.com/issues/204415098
+  min_master_version = "1.22.3-gke.700"
 
   release_channel {
     channel = "RAPID"
