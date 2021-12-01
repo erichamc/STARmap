@@ -1,4 +1,4 @@
-resource "kubernetes_ingress" "frontend" {
+resource "kubernetes_ingress_v1" "frontend" {
   wait_for_load_balancer = true
   metadata {
     name      = "frontend"
@@ -10,9 +10,13 @@ resource "kubernetes_ingress" "frontend" {
     }
   }
   spec {
-    backend {
-      service_name = kubernetes_service.frontend.metadata.0.name
-      service_port = kubernetes_service.frontend.spec.0.port.0.port
+    default_backend {
+      service {
+        name = kubernetes_service.frontend.metadata.0.name
+        port {
+          number = kubernetes_service.frontend.spec.0.port.0.port
+        }
+      }
     }
   }
 }
