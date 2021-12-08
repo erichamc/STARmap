@@ -13,6 +13,7 @@ black = "*"
 rope = "*"
 pytest-benchmark = "*"
 pip-licenses = "*"
+xmldiff = "*"
 dask-gateway-server = "*"  # for testing dask cluster management
 sqlalchemy = "*"  # for testing dask cluster management
 
