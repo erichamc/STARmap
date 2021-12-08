@@ -1,0 +1,267 @@
+{
+    "meta": {
+        "software_version": "0.05",
+        "name": "Ethan Richman",
+        "device": "alpha1_3",
+        "chemistry": "STARmap2.0"
+    },
+    "mappings": {
+        "dibase_to_fluor": {
+            "AA": "488",
+            "AC": "565",
+            "AG": "750",
+            "AT": "647",
+            "CA": "565",
+            "CC": "488",
+            "CG": "647",
+            "CT": "750",
+            "GA": "750",
+            "GC": "647",
+            "GG": "488",
+            "GT": "565",
+            "TA": "647",
+            "TC": "750",
+            "TG": "565",
+            "TT": "488"
+        },
+        "fluor_to_channel": {
+            "405": 3,
+            "488": 1,
+            "565": 4,
+            "647": 2,
+            "750": 0
+        },
+        "gene_to_barcode": {"Npy":["CACA", "CTCG"],"Sst":["CTAC", "CGAC"],"Vip":["CATC", "CTCC"],"Tac2":["CTGA", "CCAC"],"Cck":["CCGT", "CAAC"],"Penk":["CACC", "CATC"],"Crh":["CCGA", "CTCT"],"Cort":["CGCA", "CCAA"],"Tac1":["CGAG", "CGAA"],"Pdyn":["CTGA", "CGGT"],"Pthlh":["CCCT", "CTGT"],"Pnoc":["CGAA", "CTGG"],"Trh":["CCAT", "CGGA"],"Grp":["CCTG", "CGAT"],"Rln1":["CTCT", "CACC"],"Adcyap1":["CCGA", "CGAA"],"Nts":["CTGT", "CTGG"],"Nmb":["CTTC", "CAGC"],"Sstr2":["CCTT", "CCTC"],"Npy2r":["CGTG", "CCTA"],"Npy1r":["CCTT", "CAGG"],"Grpr":["CTCA", "CCCT"],"Cckbr":["CCAC", "CTTC"],"Ntsr2":["CAGG", "CCAA"],"Npy5r":["CTGC", "CAAG"],"Nmbr":["CTCC", "CTCA"],"Rxfp1":["CCAA", "CCGT"],"Sstr4":["CGAT", "CCCA"],"Trhr":["CGGT", "CAGT"],"Sstr1":["CCAA", "CGTG"],"Adcyap1r1":["CAGA", "CGTC"],"Crhr1":["CCAG", "CACA"],"Rxfp3":["CTAG", "CTCC"],"Oprl1":["CGCA", "CATG"],"Crhr2":["CCCG", "CTAA"],"Tacr3":["CCCA", "CAGA"],"Oprk1":["CAGG", "CACT"],"Tacr1":["CGGC", "CTAA"],"Pth1r":["CTGT", "CGCA"],"Vipr1":["CTCA", "CTGC"],"Oprm1":["CGCT", "CGTA"],"Trhr2":["CTTA", "CCGG"],"Vipr2":["CCGT", "CGTT"],"Rxfp2":["CATC", "CCGA"],"Oprd1":["CTAG", "CCAG"],"Ntsr1":["CTTA", "CGCC"],"Sstr3":["CATG", "CGCA"],"Gnai1":["CGTT", "CCAG"],"Gnai2":["CCCG", "CATT"],"Gnai3":["CAGT", "CGAG"],"Gnao1":["CAAC", "CACG"],"Gnaz":["CGAC", "CAGA"],"Gnaq":["CCTC", "CTAG"],"Gna11":["CGTA", "CGGA"],"Gna14":["CACG", "CAAG"],"Gna15":["CGTC", "CTGT"],"Gnas":["CGAA", "CCTC"],"Slc17a7":["CAAG", "CAGC"],"Slc32a1":["CGCC", "CAAT"],"Slc30a3":["CCAC", "CCAA"],"Cux2":["CCGC", "CATA"],"Rorb":["CATT", "CGGC"],"Fam84b":["CAGA", "CAGG"],"Syt6":["CTCG", "CTTG"],"Tshz2":["CACC", "CGAA"],"Rasgrf2":["CTGG", "CCTT"],"Calb2":["CATG", "CTGG"],"Nxph4":["CTTG", "CACG"],"Lamp5":["CTCA", "CGAG"],"Aqp4":["CACT", "CGCT"],"Ctss":["CGTG", "CAAC"],"Cldn5":["CGGA", "CACA"],"Setd1a":["CAAC", "CGGT"],"Cul1":["CGAA", "CGCT"],"Xpo7":["CATC", "CGTG"],"Trio":["CTCT", "CCGA"],"Cacna1g":["CACT", "CCAC"],"Sp4":["CCTC", "CACT"],"Gria3":["CTGG", "CAGA"],"Grin2a":["CCTA", "CCCA"],"Herc1":["CAAT", "CCGG"],"Rb1cc1":["CCAT", "CTCG"],"Drd2":["CTCC", "CGTT"]},
+        "reagent_to_location": {
+            "image-only": null,
+            "cR1": 1,
+            "cR2": 2,
+            "cR3": 3,
+            "cR4": 4,
+            "cR5": 5,
+            "cR6": 6,
+            "morph": 13
+        }
+    },
+    "rounds": {
+        "0": {
+            "405": "DAPI",
+            "488": null,
+            "565": null,
+            "647": null,
+            "750": null,
+            "reagent": "image-only"
+        },
+        "1": {
+            "405": "DAPI",
+            "488": "combinatorial",
+            "565": "combinatorial",
+            "647": "combinatorial",
+            "750": "combinatorial",
+            "reagent": "cR4"
+        },
+        "2": {
+            "405": "DAPI",
+            "488": null,
+            "565": null,
+            "647": null,
+            "750": null,
+            "reagent": "image-only"
+        }
+    },
+    "combinatorial_sequencing_settings": [
+        {
+            "consumable": "Strip",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 3
+        },
+        {
+            "consumable": "Wash",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 2
+        },
+        {
+            "consumable": "EQ",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "Reagent_n",
+            "volume": 1000,
+            "incubation_time_thick": 14400,
+            "incubation_time_thin": 7200,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "Wash",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 300,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 2
+        },
+        {
+            "consumable": "IB-A",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-B",
+            "volume": 500,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 300,
+            "syringe_only": false,
+            "remove_previous": false,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-A",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-B",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": false,
+            "repeats": 1
+        }
+    ],
+    "sequential_sequencing_settings": [
+        {
+            "consumable": "EQ",
+            "volume": 1000,
+            "incubation_time_thick": 600,
+            "incubation_time_thin": 300,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 2
+        },
+        {
+            "consumable": "Reagent_n",
+            "volume": 500,
+            "incubation_time_thick": 14400,
+            "incubation_time_thin": 7200,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "Wash",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 300,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 2
+        },
+        {
+            "consumable": "IB-A",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-B",
+            "volume": 500,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 300,
+            "syringe_only": false,
+            "remove_previous": false,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-A",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-B",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": false,
+            "repeats": 1
+        }
+    ],
+    "sequencing_settings_image_only": [
+        {
+            "consumable": "Strip",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 3
+        },
+        {
+            "consumable": "Wash",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 2
+        },
+        {
+            "consumable": "EQ",
+            "volume": 1000,
+            "incubation_time_thick": 1200,
+            "incubation_time_thin": 600,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-A",
+            "volume": 500,
+            "incubation_time_thick": 0,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": true,
+            "repeats": 1
+        },
+        {
+            "consumable": "IB-B",
+            "volume": 500,
+            "incubation_time_thick": 600,
+            "incubation_time_thin": 0,
+            "syringe_only": false,
+            "remove_previous": false,
+            "repeats": 1
+        }
+    ]
+}

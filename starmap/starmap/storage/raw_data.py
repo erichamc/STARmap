@@ -1,4 +1,5 @@
 """Convert raw IMS files to parallelizable formats."""
+import collections
 import json
 import logging
 import re
@@ -7,12 +8,26 @@ import dask
 import dask.array as da
 import h5py
 import numpy as np
+from jinja2 import Template
 
 from starmap.utils import io_lib, os_lib
 
 from . import barcode, terastitcher_xml
 
 logger = logging.getLogger(__name__)
+
+ImagingMetadata = collections.namedtuple(
+    "ImagingMetadata",
+    [
+        "layout",
+        "resolution",
+        "shape",
+        "num_channels",
+        "dtype",
+        "fov_len",
+        "stitch_params",
+    ],
+)
 
 
 class RawDataError(Exception):
@@ -114,22 +129,43 @@ def read_tiff(tiff_path, fov, shape, dtype, fov_len, channel):
     return da.from_delayed(delayed, shape=shape, dtype=dtype)
 
 
-def ims_metadata(prefix):
-    """Returns resolution, shape, num_channels and dtype for a round."""
-    pattern = prefix + "_F*.ims"
+def tiff_metadata(acquisition_path, acquisition_name):
+    """Returns ImagingMetadata for a TIFF-format based round."""
+    path = os_lib.join(acquisition_path, f"{acquisition_name}.imaging.json")
+    metadata = json.load(os_lib.fopen(path, "r"))
+    return _tiff_metadata(metadata)
+
+
+def _tiff_metadata(mdata):
+    dims = ["z", "y", "x"]
+    return ImagingMetadata(
+        layout=mdata["layout"]["ordering"],
+        resolution=tuple(mdata["imaging"]["voxel_dimensions_nm"][d] for d in dims),
+        shape=tuple(mdata["imaging"]["image_size_px"][d] for d in dims),
+        num_channels=len(mdata["channels"]),
+        dtype=mdata["imaging"]["data_type"],
+        fov_len=5,
+        stitch_params=tuple(mdata["layout"]["step_size_error_um"][d] for d in dims),
+    )
+
+
+def ims_metadata(acquisition_path, round_prefix):
+    """Returns ImagingMetadata for a given IMS-format based round."""
+    full_prefix = os_lib.join(acquisition_path, round_prefix)
+    pattern = full_prefix + "_F*.ims"
     filenames = os_lib.glob(pattern)
     if filenames:
         filename = filenames[0]
         match = re.search(r"_F(?P<fov>\d+)\.ims", filename)
         fov_len = len(match.group("fov"))
     else:
-        filename = prefix + ".ims"
+        filename = full_prefix + ".ims"
         if os_lib.exists(filename):
             fov_len = 0
         else:
-            raise RawDataError("Was not able to locate FOV for %s" % prefix)
+            raise RawDataError("Was not able to locate FOV for %s" % full_prefix)
 
-    xml_data = os_lib.fopen(prefix + ".xml", "r").read()
+    xml_data = os_lib.fopen(full_prefix + ".xml", "r").read()
     resolution = terastitcher_xml.extract_resolution(xml_data)
     layout = terastitcher_xml.extract_layout(xml_data).tolist()
 
@@ -149,21 +185,26 @@ def ims_metadata(prefix):
                     break
                 num_channels += 1
 
-    return layout, resolution, tuple(shape), num_channels, dtype.str, fov_len
-
-
-ALIGN_PARAMS_RE = re.compile(r"--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)")
-
-
-def stitch_params(round_prefix):
-    """Parses the BAT file produced by the microscope to find the expected stitching overlap in pixels."""
-    with os_lib.fopen(round_prefix + ".bat", "r") as bat_file:
+    with os_lib.fopen(full_prefix + ".bat", "r") as bat_file:
         try:
             params = _stitch_params(bat_file)
         except RawDataError as err:
             msg = "Cannot extra params from prefix %s" % round_prefix
             raise RawDataError(msg) from err
-    return tuple(int(p) for p in params)
+    stitch_params = tuple(int(p) for p in params)
+
+    return ImagingMetadata(
+        layout,
+        resolution,
+        tuple(shape),
+        num_channels,
+        dtype.str,
+        fov_len,
+        stitch_params,
+    )
+
+
+ALIGN_PARAMS_RE = re.compile(r"--sH=(?P<x>\d+) --sV=(?P<y>\d+) --sD=(?P<z>\d+)")
 
 
 def _stitch_params(bat_file):
@@ -173,3 +214,60 @@ def _stitch_params(bat_file):
             dct = match.groupdict()
             return tuple(int(dct[d]) for d in ["z", "y", "x"])
     raise RawDataError('Did not find "--sH=x --sV=y --sD=z" alignment params')
+
+
+def create_xml(
+    prefix,
+    layout_yx,
+    displacement_yx,
+    resolution_zyx,
+    n_chans=5,
+    bytes_per_chan=2,
+    mech_displacement_yx=(0, 0),
+):
+    resolution_zyx = np.asarray(resolution_zyx) / 1000
+    resolution_zyx[1] *= -1
+
+    layout_yx = np.asarray(layout_yx)
+    size_yx = layout_yx.shape
+
+    stack_list = []
+    for row, row_fovs in enumerate(layout_yx):
+        for col, fov in enumerate(row_fovs):
+            idx_yx = (row, col)
+            abs_yx = np.asarray(displacement_yx) * np.asarray(idx_yx)
+            img_regex = f"{prefix}_F{fov:05}.ims"
+            stack_list.append(dict(idx_yx=idx_yx, abs_yx=abs_yx, img_regex=img_regex))
+
+    data = dict(
+        size_yx=size_yx,
+        resolution_zyx=resolution_zyx,
+        n_chans=n_chans,
+        bytes_per_chan=bytes_per_chan,
+        mech_displacement_yx=mech_displacement_yx,
+        stack_list=stack_list,
+    )
+    return Template(TERASTITCHER_TEMPLATE).render(data)
+
+
+TERASTITCHER_TEMPLATE = """<?xml version="1.0" encoding="UTF-8"?>
+<TeraStitcher volume_format="TiledXY|3Dseries">
+        <stacks_dir value="."/>
+        <ref_sys ref1="-2" ref2="1" ref3="3"/>
+        <voxel_dims D="{{ "%.2f"|format(resolution_zyx[0]) }}" H="{{ "%0.2f"|format(resolution_zyx[2]) }}" V="{{ "%.2f"|format(resolution_zyx[1]) }}"/>
+        <origin D="0.0" H="0.0" V="0.0"/>
+        <mechanical_displacements H="{{ "%.1f"|format(mech_displacement_yx[1]) }}" V="{{ "%.1f"|format(mech_displacement_yx[0])  }}"/>
+        <dimensions stack_columns="{{ size_yx[1] }}" stack_rows="{{ size_yx[0] }}" stack_slices="-1"/>
+        <subimage resolution="0" timepoint="0"/>
+        <STACKS>
+                {% for stack in stack_list %}
+                <Stack ABS_D="0" ABS_H="{{ stack.abs_yx[1] }}" ABS_V="{{ stack.abs_yx[0] }}" COL="{{ stack.idx_yx[1] }}" ROW="{{ stack.idx_yx[0] }}" DIR_NAME="." IMG_REGEX="{{ stack.img_regex }}" N_BYTESxCHAN="{{ bytes_per_chan }}" N_CHANS="{{ n_chans }}" STITCHABLE="no">
+                        <NORTH_displacements/>
+                        <EAST_displacements/>
+                        <SOUTH_displacements/>
+                        <WEST_displacements/>
+                </Stack>
+                {% endfor %}
+        </STACKS>
+</TeraStitcher>
+"""

@@ -7,6 +7,10 @@ from starmap.utils import os_lib
 logger = logging.getLogger(__name__)
 
 
+class PipelineUtils(Exception):
+    """Error handling pipeline metadata."""
+
+
 def add_acquisition(models, key):
     """Add an acquisition and its corresponding metadata from a schema dictionary."""
     acquisition_name, done_file = (models.AcquisitionDoneFile & key).fetch1(
@@ -15,7 +19,8 @@ def add_acquisition(models, key):
     path = os_lib.dirname(done_file)
     schema = raw_data.get_config(path, acquisition_name)
     if schema is None:
-        logger.info("Done file does not correspond to final JSON file")
+        logger.error("Done file does not correspond to final JSON file")
+
     acq_dct = dict(
         acquisition_path=path, acquisition_barcode_map=schema.get("barcode_map")
     )
@@ -39,19 +44,26 @@ def add_acquisition(models, key):
 
 
 def update_metadata_key(models, key):
-    path = (models.Acquisition & key).fetch1("acquisition_path")
-    prefix = (models.AcquisitionRoundPrefix & key).fetch1("acquisition_round_prefix")
-    full_prefix = os_lib.join(path, prefix)
-
-    layout, resolution, shape, num_channels, dtype, fov_len = raw_data.ims_metadata(
-        full_prefix
+    name, path = (models.Acquisition & key).fetch1(
+        "acquisition_name", "acquisition_path"
     )
-    key["acquisition_round_layout"] = layout
-    key["acquisition_round_resolution"] = resolution
-    key["acquisition_round_shape"] = shape
-    key["acquisition_round_num_channels"] = num_channels
-    key["acquisition_round_dtype"] = dtype
-    key["acquisition_round_fov_len"] = fov_len
+    round_prefix = (models.AcquisitionRoundPrefix & key).fetch1(
+        "acquisition_round_prefix"
+    )
 
-    key["acquisition_round_stitch_params"] = raw_data.stitch_params(full_prefix)
+    tiff_imaging_path = os_lib.join(path, f"{name}.imaging.json")
+    is_tiff_data = os_lib.exists(tiff_imaging_path)
+
+    if is_tiff_data:
+        imaging_metadata = raw_data.tiff_metadata(path, name)
+    else:
+        imaging_metadata = raw_data.ims_metadata(path, round_prefix)
+
+    key["acquisition_round_layout"] = imaging_metadata.layout
+    key["acquisition_round_resolution"] = imaging_metadata.resolution
+    key["acquisition_round_shape"] = imaging_metadata.shape
+    key["acquisition_round_num_channels"] = imaging_metadata.num_channels
+    key["acquisition_round_dtype"] = imaging_metadata.dtype
+    key["acquisition_round_fov_len"] = imaging_metadata.fov_len
+    key["acquisition_round_stitch_params"] = imaging_metadata.stitch_params
     return key
