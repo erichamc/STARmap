@@ -324,6 +324,7 @@ def get_schema_and_models(db_name=None):
             acquisition_round_num_channels: int
             acquisition_round_dtype: varchar(20)
             acquisition_round_fov_len: int
+            acquisition_round_displacement: blob
             acquisition_round_metadata_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -354,24 +355,51 @@ def get_schema_and_models(db_name=None):
             def make(self, key):
                 key["tiff_stack_round_begin_ts"] = datetime.utcnow()
 
-                acq_path = (Pipeline.Acquisition & key).fetch1("acquisition_path")
+                acq_name, acq_path = (Pipeline.Acquisition & key).fetch1(
+                    "acquisition_name", "acquisition_path"
+                )
                 round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
                     "acquisition_round_prefix"
                 )
-                full_prefix = os_lib.join(acq_path, round_prefix)
-
-                num_channels, shape, fov_len = (
-                    Pipeline.AcquisitionRoundMetadata & key
-                ).fetch1(
-                    "acquisition_round_num_channels",
-                    "acquisition_round_shape",
-                    "acquisition_round_fov_len",
-                )
 
                 path = self.owned_filepath("tiff_stack_round_path", key)
-                tasks = storage.ims_to_tiff_stack(
-                    full_prefix, num_channels, shape, fov_len, path
+
+                (
+                    layout,
+                    resolution,
+                    shape,
+                    num_channels,
+                    dtype,
+                    fov_len,
+                    displacement,
+                ) = (Pipeline.AcquisitionRoundMetadata & key).fetch1(
+                    "acquisition_round_layout",
+                    "acquisition_round_resolution",
+                    "acquisition_round_shape",
+                    "acquisition_round_num_channels",
+                    "acquisition_round_dtype",
+                    "acquisition_round_fov_len",
+                    "acquisition_round_displacement",
                 )
+
+                if os_lib.exists(os_lib.join(acq_path, f"{acq_name}.imaging.json")):
+                    storage.tiff_stack_prepare(
+                        acq_path,
+                        round_prefix,
+                        layout,
+                        num_channels,
+                        resolution,
+                        dtype,
+                        displacement,
+                        path,
+                    )
+                else:
+                    full_prefix = os_lib.join(acq_path, round_prefix)
+
+                    tasks = storage.ims_to_tiff_stack(
+                        full_prefix, num_channels, shape, fov_len, path
+                    )
+
                 utils_lib.compute(tasks)
                 self.insert1(key)
 

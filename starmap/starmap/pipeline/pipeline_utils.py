@@ -59,11 +59,12 @@ def update_metadata_key(models, key):
     else:
         imaging_metadata = raw_data.ims_metadata(path, round_prefix)
 
+    key["acquisition_round_stitch_params"] = imaging_metadata.stitch_params
     key["acquisition_round_layout"] = imaging_metadata.layout
     key["acquisition_round_resolution"] = imaging_metadata.resolution
     key["acquisition_round_shape"] = imaging_metadata.shape
     key["acquisition_round_num_channels"] = imaging_metadata.num_channels
     key["acquisition_round_dtype"] = imaging_metadata.dtype
     key["acquisition_round_fov_len"] = imaging_metadata.fov_len
-    key["acquisition_round_stitch_params"] = imaging_metadata.stitch_params
+    key["acquisition_round_displacement"] = imaging_metadata.displacement
     return key

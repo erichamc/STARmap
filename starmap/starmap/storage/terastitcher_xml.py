@@ -54,11 +54,11 @@ def extract_layout(data):
     nslices = int(dims.attrib["stack_slices"])
     assert nslices == -1
 
-    matrix = np.full((nrows, ncols), -1, dtype=np.int64)
+    matrix = np.full((1, nrows, ncols), -1, dtype=np.int64)
 
     stacks = root.find("STACKS")
     if len(stacks) == 1:
-        matrix[0, 0] = 0
+        matrix[0, 0, 0] = 0
     else:
         for stack in stacks:
             img = stack.attrib["IMG_REGEX"]
@@ -66,7 +66,7 @@ def extract_layout(data):
             col = int(stack.attrib["COL"])
             row = int(stack.attrib["ROW"])
             field = int(field_search.group("field"))
-            matrix[row, col] = field
+            matrix[0, row, col] = field
     return matrix
 
 

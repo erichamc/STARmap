@@ -16,7 +16,7 @@ ROUND_NAME = "2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct"
 def test_ims_metadata(testdata_big):
     prefix_input = str(testdata_big / "raw_data" / "ims")
     mdata = raw_data.ims_metadata(prefix_input, ROUND_NAME)
-    assert mdata.layout == [[7, 0], [6, 1]]
+    assert mdata.layout == [[[7, 0], [6, 1]]]
     assert mdata.resolution == (1960, 300, 300)
     assert mdata.shape == (55, 2048, 2048)
     assert mdata.num_channels == 2

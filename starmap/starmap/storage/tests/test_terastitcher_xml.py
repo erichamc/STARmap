@@ -26,9 +26,11 @@ def test_extract_layout(testdata):
     actual = terastitcher_xml.extract_layout(data)
     expected = np.array(
         [
-            [11, 6, 5, 0],
-            [10, 7, 4, 1],
-            [9, 8, 3, 2],
+            [
+                [11, 6, 5, 0],
+                [10, 7, 4, 1],
+                [9, 8, 3, 2],
+            ]
         ]
     )
     assert (actual == expected).all()

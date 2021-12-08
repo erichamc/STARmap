@@ -26,6 +26,7 @@ ImagingMetadata = collections.namedtuple(
         "dtype",
         "fov_len",
         "stitch_params",
+        "displacement",
     ],
 )
 
@@ -89,7 +90,7 @@ def extract_layout(round_prefix):
     matrix = terastitcher_xml.extract_layout(data)
     # Microscope writes out matrix flipped, so we need to correct it.
     matrix = np.flip(matrix)
-    return np.expand_dims(matrix, 0).tolist()  # Add z-axis
+    return matrix.tolist()
 
 
 def read_round_adjacent_tiff(
@@ -138,14 +139,21 @@ def tiff_metadata(acquisition_path, acquisition_name):
 
 def _tiff_metadata(mdata):
     dims = ["z", "y", "x"]
+    shape = tuple(mdata["imaging"]["image_size_px"][d] for d in dims)
+    resolution_nm = np.asarray(mdata["imaging"]["voxel_dimensions_nm"][d] for d in dims)
+    step_size_error_um = np.asarray(
+        mdata["layout"]["step_size_error_um"][d] for d in dims
+    )
+    step_size_um = np.asarray(mdata["layout"]["step_size_eum"][d] for d in dims)
     return ImagingMetadata(
         layout=mdata["layout"]["ordering"],
-        resolution=tuple(mdata["imaging"]["voxel_dimensions_nm"][d] for d in dims),
-        shape=tuple(mdata["imaging"]["image_size_px"][d] for d in dims),
+        resolution=tuple(resolution_nm),
+        shape=shape,
         num_channels=len(mdata["channels"]),
         dtype=mdata["imaging"]["data_type"],
         fov_len=5,
-        stitch_params=tuple(mdata["layout"]["step_size_error_um"][d] for d in dims),
+        stitch_params=tuple(1000 * step_size_error_um / resolution_nm),
+        displacement=tuple(1000 * step_size_um / resolution_nm),
     )
 
 
@@ -193,6 +201,7 @@ def ims_metadata(acquisition_path, round_prefix):
             raise RawDataError(msg) from err
     stitch_params = tuple(int(p) for p in params)
 
+    displacement = (0, 0, 0)  # Not used in IMS data.
     return ImagingMetadata(
         layout,
         resolution,
@@ -201,6 +210,7 @@ def ims_metadata(acquisition_path, round_prefix):
         dtype.str,
         fov_len,
         stitch_params,
+        displacement,
     )
 
 
