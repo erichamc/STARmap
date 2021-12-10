@@ -8,7 +8,6 @@ import dask.array as da
 import numpy as np
 
 from starmap import storage
-from starmap.storage import raw_data
 from starmap.utils import os_lib, utils_lib
 
 from . import pipeline_utils
@@ -170,13 +169,7 @@ def get_schema_and_models(db_name=None):
             definition = """
             fluorophore: varchar(30)
             """
-            contents = [
-                ["405"],
-                ["488"],
-                ["594"],
-                ["647"],
-                ["750"],
-            ]
+            contents = [["405"], ["488"], ["565"], ["594"], ["647"], ["750"]]
 
         @schema
         class ColorCorrectionVersion(dj.Lookup):
@@ -201,11 +194,12 @@ def get_schema_and_models(db_name=None):
             zoom_xy: float
             """
             contents = [
-                [0, "750", 1.01052],
-                [0, "488", 1.00200],
-                [0, "647", 1.00882],
                 [0, "405", 1.00000],
+                [0, "488", 1.00200],
+                [0, "565", 1.00331],  # Not measured - just duplicated 594
                 [0, "594", 1.00331],
+                [0, "647", 1.00882],
+                [0, "750", 1.01052],
             ]
 
         @schema
@@ -383,8 +377,9 @@ def get_schema_and_models(db_name=None):
                 )
 
                 if os_lib.exists(os_lib.join(acq_path, f"{acq_name}.imaging.json")):
-                    storage.tiff_stack_prepare(
+                    tasks = storage.tiff_stack_prepare(
                         acq_path,
+                        acq_name,
                         round_prefix,
                         layout,
                         num_channels,
@@ -631,14 +626,14 @@ def get_schema_and_models(db_name=None):
                 query = Pipeline.AcquisitionRoundMetadata & key
                 (
                     stitch_params,
-                    resolution,
+                    mdata_layout,
                     shape,
                     num_channels,
                     dtype,
                     fov_len,
                 ) = query.fetch1(
                     "acquisition_round_stitch_params",
-                    "acquisition_round_resolution",
+                    "acquisition_round_layout",
                     "acquisition_round_shape",
                     "acquisition_round_num_channels",
                     "acquisition_round_dtype",
@@ -651,7 +646,7 @@ def get_schema_and_models(db_name=None):
                 params = (Pipeline.StitchParams & key).fetch1()
 
                 algorithm = params["algorithm"]
-                layout = params["layout"]
+                params_layout = params["layout"]
                 chunks = params["chunks"]
                 num_threads = params["num_threads"]
                 trim = params["trim"]
@@ -660,13 +655,7 @@ def get_schema_and_models(db_name=None):
                 encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
                 _, stitch_channel = encoding_query.encoding_first_appearance("DAPI")
 
-                if layout is None:
-                    acq_path = (Pipeline.Acquisition & key).fetch1("acquisition_path")
-                    round_prefix = (Pipeline.AcquisitionRoundPrefix & key).fetch1(
-                        "acquisition_round_prefix"
-                    )
-                    full_prefix = os_lib.join(acq_path, round_prefix)
-                    layout = raw_data.extract_layout(full_prefix)
+                layout = params_layout if params_layout is not None else mdata_layout
 
                 from starmap import stitch
 

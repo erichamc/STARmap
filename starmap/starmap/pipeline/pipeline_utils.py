@@ -1,7 +1,7 @@
 """Common utilities for multiple piplines."""
 import logging
+from starmap import storage
 
-from starmap.storage import raw_data
 from starmap.utils import os_lib
 
 logger = logging.getLogger(__name__)
@@ -17,7 +17,7 @@ def add_acquisition(models, key):
         "acquisition_name", "acquisition_done_file"
     )
     path = os_lib.dirname(done_file)
-    schema = raw_data.get_config(path, acquisition_name)
+    schema = storage.get_config(path, acquisition_name)
     if schema is None:
         logger.error("Done file does not correspond to final JSON file")
 
@@ -55,9 +55,9 @@ def update_metadata_key(models, key):
     is_tiff_data = os_lib.exists(tiff_imaging_path)
 
     if is_tiff_data:
-        imaging_metadata = raw_data.tiff_metadata(path, name)
+        imaging_metadata = storage.tiff_metadata(path, name)
     else:
-        imaging_metadata = raw_data.ims_metadata(path, round_prefix)
+        imaging_metadata = storage.ims_metadata(path, round_prefix)
 
     key["acquisition_round_stitch_params"] = imaging_metadata.stitch_params
     key["acquisition_round_layout"] = imaging_metadata.layout
