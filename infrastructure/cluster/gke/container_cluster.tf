@@ -8,12 +8,11 @@ resource "google_container_cluster" "starmap_cluster" {
   # IP Allocation Policy required for VPC_NATIVE cluster.
   ip_allocation_policy {}
 
-  # Need minimum of 1.22 to handle
+  # Move to v1.22 and delete node termination handler once dask-gateway can support v1.22.
   # https://issuetracker.google.com/issues/204415098
-  min_master_version = "1.22.3-gke.700"
-
+  min_master_version = "1.21.5-gke.1802"
   release_channel {
-    channel = "RAPID"
+    channel = "REGULAR"
   }
 
   # We can't create a cluster with no node pool defined, but we want to only use

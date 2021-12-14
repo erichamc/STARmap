@@ -23,6 +23,7 @@ module "prod_storage" {
   allowed_users  = var.allowed_users
   admin_users    = var.admin_users
   prod_bucket    = var.prod_bucket
+  force_destroy  = var.storage_force_destroy
 }
 
 module "prod_gke" {

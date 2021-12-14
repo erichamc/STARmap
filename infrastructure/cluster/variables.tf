@@ -48,3 +48,8 @@ variable "admin_users" {
   description = "Members with admin access to the cluster resources (JHub, GCS Buckets, etc)"
   type        = list(string)
 }
+
+variable "storage_force_destroy" {
+  description = "Destroy data in processing and viewer GCS buckets when destroying resources."
+  default     = false
+}

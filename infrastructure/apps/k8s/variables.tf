@@ -2,6 +2,14 @@ variable "project" {
   type = string
 }
 
+variable "cluster_name" {
+  type = string
+}
+
+variable "cluster_region" {
+  type = string
+}
+
 variable "igneous_sqs_queue_id" {
   type = string
 }

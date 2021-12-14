@@ -16,9 +16,11 @@ module "prod_k8s" {
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
 
-  project       = local.project
-  admin_users   = local.admin_users
-  allowed_users = local.allowed_users
+  project        = local.project
+  cluster_name   = local.cluster_name
+  cluster_region = local.cluster_region
+  admin_users    = local.admin_users
+  allowed_users  = local.allowed_users
 
   gcs_bucket_processing    = local.gcs_bucket_processing
   gcs_bucket_viewer        = local.gcs_bucket_viewer

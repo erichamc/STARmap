@@ -5,6 +5,7 @@ module "project-services" {
   project_id = var.project
 
   activate_apis = [
+    "cloudbuild.googleapis.com",
     "cloudfunctions.googleapis.com",
     "cloudresourcemanager.googleapis.com",
     "compute.googleapis.com",
