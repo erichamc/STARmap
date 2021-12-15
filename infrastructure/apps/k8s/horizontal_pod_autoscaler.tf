@@ -24,5 +24,36 @@ resource "kubernetes_horizontal_pod_autoscaler" "igneous" {
         }
       }
     }
+
+    behavior {
+      scale_down {
+        select_policy                = "Max"
+        stabilization_window_seconds = 120
+
+        policy {
+          period_seconds = 15
+          type           = "Percent"
+          value          = 100
+        }
+      }
+
+      scale_up {
+        select_policy                = "Max"
+        stabilization_window_seconds = 0
+
+        policy {
+          period_seconds = 15
+          type           = "Pods"
+          value          = 4
+        }
+        policy {
+          period_seconds = 15
+          type           = "Percent"
+          value          = 100
+        }
+      }
+    }
+
+
   }
 }
