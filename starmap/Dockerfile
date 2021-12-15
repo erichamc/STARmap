@@ -133,3 +133,5 @@ RUN pip install --requirement /starmap/requirements.txt \
 
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} . /starmap/
 RUN pip install --no-deps /starmap
+
+RUN pip install git+https://github.com/fjetter/distributed.git@96d4fd43682c379f9b39b6dc55f568872b766a47
