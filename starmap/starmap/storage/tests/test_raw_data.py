@@ -21,6 +21,11 @@ def test_ims_metadata(testdata_big):
     assert mdata.dtype == "<u2"
     assert mdata.fov_len == 2
     assert mdata.stitch_params == (1, 50, 50)
+    assert mdata.displacement is None
+    assert mdata.objective_magnification is None
+    assert mdata.index_of_refraction is None
+    assert mdata.numerical_aperture is None
+    assert mdata.wavelengths_nm is None
 
 
 @pytest.mark.smoke

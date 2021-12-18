@@ -11,5 +11,9 @@ ImagingMetadata = collections.namedtuple(
         "fov_len",
         "stitch_params",
         "displacement",
+        "objective_magnification",
+        "index_of_refraction",
+        "numerical_aperture",
+        "wavelengths_nm",
     ],
 )

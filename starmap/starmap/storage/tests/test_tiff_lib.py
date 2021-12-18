@@ -97,3 +97,8 @@ def test_tiff_metadata():
     assert actual.dtype == "<u2"
     assert actual.fov_len == 4
     assert actual.stitch_params == (1, 10, 10)
+    assert actual.displacement == (100.0, 2000.0, 2000.0)
+    assert actual.wavelengths_nm == (445, 775, 617, 665, 525)
+    assert actual.objective_magnification == 20
+    assert actual.index_of_refraction == 1.365
+    assert actual.numerical_aperture == 0.75

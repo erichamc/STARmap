@@ -158,16 +158,19 @@ def ims_metadata(acquisition_path, round_prefix):
             raise RawDataError(msg) from err
     stitch_params = tuple(int(p) for p in params)
 
-    displacement = (0, 0, 0)  # Not used in IMS data.
     return common.ImagingMetadata(
-        layout,
-        resolution,
-        tuple(shape),
-        num_channels,
-        dtype.str,
-        fov_len,
-        stitch_params,
-        displacement,
+        layout=layout,
+        resolution=resolution,
+        shape=tuple(shape),
+        num_channels=num_channels,
+        dtype=dtype.str,
+        fov_len=fov_len,
+        stitch_params=stitch_params,
+        displacement=None,
+        objective_magnification=None,
+        index_of_refraction=None,
+        numerical_aperture=None,
+        wavelengths_nm=None,
     )
 
 

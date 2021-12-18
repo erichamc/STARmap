@@ -228,7 +228,17 @@ def test_pipeline_tiff_input_stitch(schema_models, cluster_mgr, testdata_big):
     done_file = str(testdata_big / "preprocess" / acq_name / (acq_name + ".done"))
 
     # Insert a set of desired processing parameters
-    models.PreprocessParams().insert1(dict(preprocess_params_name="noop"))
+    models.PreprocessParams().insert1(
+        dict(
+            preprocess_params_name="testpsf",
+            color_correction_version=0,
+            preprocess_psf_method="fiji",
+            preprocess_psf_diameter_um=8,
+            preprocess_deconv_iters=1,
+            preprocess_bg_subtract=100,
+        )
+    )
+
     models.StitchParams().insert1(
         dict(
             stitch_params_name="tstitch",
@@ -239,8 +249,8 @@ def test_pipeline_tiff_input_stitch(schema_models, cluster_mgr, testdata_big):
     )
 
     params = {
-        "specification_params_name": "test-params",
-        "preprocess_params_name": "noop",
+        "specification_params_name": "tiff_input_stitch",
+        "preprocess_params_name": "testpsf",
         "stitch_params_name": "tstitch",
     }
     models.Specification.insert1(params)
@@ -260,7 +270,7 @@ def test_pipeline_tiff_input_stitch(schema_models, cluster_mgr, testdata_big):
     )
 
     models.Processing.insert1(
-        {"acquisition_name": acq_name, "specification_params_name": "test-params"}
+        {"acquisition_name": acq_name, "specification_params_name": "tiff_input_stitch"}
     )
 
     # The topological sort order that `pipeline.populate` is not guaranteed to

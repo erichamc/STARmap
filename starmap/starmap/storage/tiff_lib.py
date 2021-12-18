@@ -24,6 +24,12 @@ def _tiff_metadata(mdata):
         [mdata["layout"]["step_size_error_um"][d] for d in dims]
     )
     step_size_um = np.asarray([mdata["layout"]["step_size_um"][d] for d in dims])
+
+    optics = mdata["imaging"]["optics"]
+    chns = mdata["channels"]
+    filters = mdata["filters"]
+    wavelengths_nm = [filters[c["filter"]]["wavelength_peak_nm"] for c in chns]
+
     return common.ImagingMetadata(
         layout=mdata["layout"]["ordering"],
         resolution=tuple(resolution_nm),
@@ -33,6 +39,10 @@ def _tiff_metadata(mdata):
         fov_len=4,
         stitch_params=tuple(1000 * step_size_error_um / resolution_nm),
         displacement=tuple(1000 * step_size_um / resolution_nm),
+        objective_magnification=optics["objective_magnification"],
+        index_of_refraction=optics["index_of_refraction"],
+        numerical_aperture=optics["numerical_aperture"],
+        wavelengths_nm=tuple(wavelengths_nm),
     )
 
 

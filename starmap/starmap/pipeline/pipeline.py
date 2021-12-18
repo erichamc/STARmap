@@ -300,9 +300,31 @@ def get_schema_and_models(db_name=None):
         class AcquisitionMetadata(dj.Computed):
             definition = """
             -> Acquisition
+            ---
+            acquisition_wavelengths_nm = NULL : blob
+            acquisition_objective_magnification = NULL : float
+            acquisition_index_of_refraction = NULL : float
+            acquisition_numerical_aperture = NULL : float
             """
 
             def make(self, key):
+                acq_name, acq_path = (Pipeline.Acquisition & key).fetch1(
+                    "acquisition_name", "acquisition_path"
+                )
+                try:
+                    tiff_metadata = storage.tiff_metadata(acq_path, acq_name)
+                except FileNotFoundError:
+                    # Older data has no optical configuration
+                    pass
+                else:
+                    key["acquisition_wavelengths_nm"] = tiff_metadata.wavelengths_nm
+                    for md in [
+                        "objective_magnification",
+                        "index_of_refraction",
+                        "numerical_aperture",
+                    ]:
+                        key[f"acquisition_{md}"] = getattr(tiff_metadata, md)
+
                 self.insert1(key)
 
         @schema
@@ -318,7 +340,7 @@ def get_schema_and_models(db_name=None):
             acquisition_round_num_channels: int
             acquisition_round_dtype: varchar(20)
             acquisition_round_fov_len: int
-            acquisition_round_displacement: blob
+            acquisition_round_displacement = NULL : blob
             acquisition_round_metadata_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -477,8 +499,11 @@ def get_schema_and_models(db_name=None):
             """
 
             def make(self, key):
+                from starmap import reconstruction
+
                 key["preprocess_round_begin_ts"] = datetime.utcnow()
 
+                metadata = (Pipeline.AcquisitionMetadata & key).fetch1()
                 resolution_nm = (Pipeline.AcquisitionRoundMetadata & key).fetch1(
                     "acquisition_round_resolution"
                 )
@@ -488,10 +513,51 @@ def get_schema_and_models(db_name=None):
                 params = (Pipeline.PreprocessParams & key).fetch1()
 
                 psf_method = params["preprocess_psf_method"]
-                psf_wavelengths_nm = params["preprocess_psf_wavelengths_nm"]
-                psf_index = params["preprocess_psf_index_of_refraction"]
-                psf_na = params["preprocess_psf_numerical_aperture"]
-                psf_diameter_um = params["preprocess_psf_diameter_um"]
+
+                psf_data = None
+                if psf_method:
+                    psf_diameter_um = params["preprocess_psf_diameter_um"]
+
+                    # Optical configuration was sadly never included in the
+                    # original version of the metadata, so it is part of the pipeline
+                    # spec.
+                    # For newer data, optical configuration is part of the metadata.
+                    # So we now have to maintain all this extra gymnastics to check
+                    # where the data lives and make sure it is consistent.
+                    def merge_metadata(spec_key, md_key):
+                        spec_val = params[spec_key]
+                        md_val = metadata[md_key]
+                        if not ((spec_val is None) ^ (md_val is None)):
+                            raise PipelineError(
+                                "Both pipeline spec and metadata specified: {spec_val}, {md_val}"
+                            )
+                        if spec_val is not None:
+                            return spec_val
+                        return md_val
+
+                    psf_index = merge_metadata(
+                        "preprocess_psf_index_of_refraction",
+                        "acquisition_index_of_refraction",
+                    )
+                    psf_na = merge_metadata(
+                        "preprocess_psf_numerical_aperture",
+                        "acquisition_numerical_aperture",
+                    )
+                    psf_wavelengths_nm = merge_metadata(
+                        "preprocess_psf_wavelengths_nm",
+                        "acquisition_wavelengths_nm",
+                    )
+
+                    psf_data = reconstruction.create_theoretical_psf(
+                        psf_method,
+                        psf_wavelengths_nm,
+                        psf_index,
+                        psf_na,
+                        psf_diameter_um,
+                        resolution_nm,
+                    )
+
+                adsf
 
                 corr_version = params["color_correction_version"]
                 pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
@@ -500,17 +566,6 @@ def get_schema_and_models(db_name=None):
                 bg_subtract = params["preprocess_bg_subtract"]
                 tophat_diameter_nm = params["preprocess_tophat_diameter_nm"]
                 tophat_filter_sigma_nm = params["preprocess_tophat_filter_sigma_nm"]
-
-                from starmap import reconstruction
-
-                psf_data = reconstruction.create_theoretical_psf(
-                    psf_method,
-                    psf_wavelengths_nm,
-                    psf_index,
-                    psf_na,
-                    psf_diameter_um,
-                    resolution_nm,
-                )
 
                 (
                     tophat_selem,

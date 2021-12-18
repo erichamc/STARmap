@@ -14,9 +14,6 @@ class PsfError(Exception):
 def create_theoretical_psf(
     method, wavelengths_nm, index, na, diameter_um, resolution_nm
 ):
-    if method is None or method == "":
-        return None
-
     if method != "fiji":
         raise PsfError("Unknown theoretical PSF model: %s" % method)
 

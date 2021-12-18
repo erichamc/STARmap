@@ -657,7 +657,7 @@ def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big, resolution
             "acquisition_round_num_channels": data_arr.shape[1],
             "acquisition_round_dtype": data_arr.dtype.str,
             "acquisition_round_fov_len": 1,
-            "acquisition_round_displacement": (0, 0, 0),
+            "acquisition_round_displacement": None,
         }
         models.AcquisitionMetadata.populate()
         models.AcquisitionRoundMetadata.insert1(md_key, allow_direct_insert=True)
