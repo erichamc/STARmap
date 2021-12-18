@@ -1,3 +1,4 @@
+# pyright: reportUndefinedVariable=false
 from dask_gateway_server.options import Float, Integer, Options, String
 
 c.Backend.cluster_options = Options(  # noqa

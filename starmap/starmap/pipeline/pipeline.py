@@ -557,8 +557,6 @@ def get_schema_and_models(db_name=None):
                         resolution_nm,
                     )
 
-                adsf
-
                 corr_version = params["color_correction_version"]
                 pixel_rescale_xy = params["preprocess_pixel_rescale_xy"]
                 pixel_step_z = params["preprocess_pixel_step_z"]
