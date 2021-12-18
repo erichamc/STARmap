@@ -24,6 +24,7 @@ def segment_dilation(labels, footprint, iterations=1):
     depth = tuple(iterations * (np.array(footprint.shape) // 2))
     return labels.map_overlap(
         dilation_chunk,
+        boundary="reflect",
         footprint=footprint,
         iterations=iterations,
         depth=depth,

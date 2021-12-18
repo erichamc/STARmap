@@ -96,6 +96,7 @@ def apply_shifts(data, shifts, depth):
         "czyxs",
         depth=depth,
         dtype=data.dtype,
+        boundary="reflect",
         align_arrays=False,
         concatenate=True,
     )
