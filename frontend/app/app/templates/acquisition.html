@@ -104,8 +104,10 @@
             <dd>
                 <pre>
 {{ acquisition_info.acquisition_round_layout_shape|cross }}
-{%- for row in acquisition_info.acquisition_round_layout %}
-{% for el in row %}{{ "%3s" | format(el) }}{% endfor -%}
+{% for slice in acquisition_info.acquisition_round_layout %}
+{%- for row in slice %}
+{% for fov in row %}{{ "%4d" | format(fov) }} {% endfor %}
+{%- endfor %}
 {% endfor -%}
                 </pre>
             </dd>
