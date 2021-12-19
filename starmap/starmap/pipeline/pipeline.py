@@ -529,7 +529,7 @@ def get_schema_and_models(db_name=None):
                         md_val = metadata[md_key]
                         if not ((spec_val is None) ^ (md_val is None)):
                             raise PipelineError(
-                                "Both pipeline spec and metadata specified: {spec_val}, {md_val}"
+                                f"Exactly one of pipeline spec and metadata should be specified: {spec_val}, {md_val}"
                             )
                         if spec_val is not None:
                             return spec_val
