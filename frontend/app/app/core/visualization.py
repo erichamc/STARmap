@@ -73,7 +73,7 @@ def segment_viz_paths(models, key, kind):
     nucleus_reg_hist = reg_rnds[nuc_rnd][nucleus_reg_col + "_hist"]
     nucleus_reg_text = text + f"-R{nuc_rnd}"
 
-    nucleus_seg_col = "nucleus_segment_convert_viz" + suffix
+    nucleus_seg_col = "nucleus_segment_convert_viz" + suffix + "_path"
     nucleus_seg_path = (models.NucleusSegmentConvert & key).fetch1(nucleus_seg_col)
     nucleus_seg_text = text + "-nuc-seg"
     nucleus_channels = channel_names(chn_query & {"acquisition_round": nuc_rnd})
@@ -84,13 +84,13 @@ def segment_viz_paths(models, key, kind):
     cell_reg_hist = reg_rnds[cell_rnd][cell_reg_col + "_hist"]
     cell_reg_text = text + f"-R{cell_rnd}"
 
-    cell_seg_col = "cell_segment_convert_viz" + suffix
+    cell_seg_col = "cell_segment_convert_viz" + suffix + "_path"
     cell_seg_path = (models.CellSegmentConvert & key).fetch1(cell_seg_col)
     cell_seg_text = text + "-cell-seg"
     cell_channels = channel_names(chn_query & {"acquisition_round": cell_rnd})
 
     # Cell expand
-    cell_expand_seg_col = "cell_expand_convert_viz" + suffix
+    cell_expand_seg_col = "cell_expand_convert_viz" + suffix + "_path"
     cell_expand_seg_path = (models.CellExpandConvert & key).fetch1(cell_expand_seg_col)
     cell_expand_seg_text = text + "-cell-expand"
 
