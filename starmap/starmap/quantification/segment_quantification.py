@@ -1,7 +1,5 @@
 """Parallel computation of measurements over a labelled image."""
-import functools
 import itertools
-import operator
 
 import dask
 import dask.array as da
@@ -36,8 +34,8 @@ def quantify_com(nucleus, cell):
     assert nucleus.chunks == cell.chunks
 
     slices = da.core.slices_from_chunks(nucleus.chunks)
-    nucleus_chunks = map(functools.partial(operator.getitem, nucleus), slices)
-    cell_chunks = map(functools.partial(operator.getitem, cell), slices)
+    nucleus_chunks = nucleus.blocks.ravel()
+    cell_chunks = cell.blocks.ravel()
     offsets = [tuple(c.start for c in aslice) for aslice in slices]
 
     block_iter = zip(nucleus_chunks, cell_chunks, offsets)
@@ -130,12 +128,9 @@ def quantify_signal(image, nucleus, cell):
     assert nucleus.chunks == cell.chunks
     assert image.chunks[2:] == cell.chunks
 
-    image_slices = da.core.slices_from_chunks(image.chunks)
-    mask_slices = da.core.slices_from_chunks(nucleus.chunks)
-
-    image_chunks = map(functools.partial(operator.getitem, image), image_slices)
-    nucleus_chunks = map(functools.partial(operator.getitem, nucleus), mask_slices)
-    cell_chunks = map(functools.partial(operator.getitem, cell), mask_slices)
+    image_chunks = image.blocks.ravel()
+    nucleus_chunks = nucleus.blocks.ravel()
+    cell_chunks = cell.blocks.ravel()
 
     # Masks do not have cell/round dimension, so they need to be cycled when we
     # iterate over image chunks.

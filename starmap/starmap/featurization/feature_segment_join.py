@@ -1,7 +1,4 @@
 """Method to match points to convex hulls."""
-import functools
-import operator
-
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -41,7 +38,7 @@ def join(ddf_coords, segments):
     df_list = ddf_coords[["z", "y", "x"]].partitions
 
     slices = da.core.slices_from_chunks(segments.chunks)
-    chunks = map(functools.partial(operator.getitem, segments), slices)
+    chunks = segments.blocks.ravel()
     offsets = [np.array([c.start for c in aslice]) for aslice in slices]
 
     results = [

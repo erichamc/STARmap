@@ -1,7 +1,4 @@
 """Utility for creating convex hulls of segmentation images."""
-import functools
-import operator
-
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -38,8 +35,7 @@ def find_hulls(segments, depth):
     if depth is not None:
         segments = da.overlap.overlap(segments, depth=depth, boundary=0)
 
-    slices = da.core.slices_from_chunks(segments.chunks)
-    chunks = map(functools.partial(operator.getitem, segments), slices)
+    chunks = segments.blocks.ravel()
 
     results = [
         dask.delayed(find_hulls_chunk)(chunk, depth, offset)

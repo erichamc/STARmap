@@ -1,7 +1,4 @@
 """Algorithms for measuring statistics of RNA dots in a multi-round, multi-channel image."""
-import functools
-import operator
-
 import dask
 import dask.array as da
 import dask.dataframe as dd
@@ -55,8 +52,7 @@ def measure_signal(image, ddf_array, crop, depth=None):
     crop = np.asarray(crop)
 
     indices = np.ndindex(*image.numblocks)
-    slices = da.core.slices_from_chunks(image.chunks)
-    chunks = map(functools.partial(operator.getitem, image), slices)
+    chunks = image.blocks.ravel()
 
     signal = []
     for idx_chunk, chunk, offset in zip(indices, chunks, offsets):

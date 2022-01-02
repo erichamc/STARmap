@@ -1,6 +1,4 @@
 """Algorithms for detecting RNA dots in a multi-round, multi-channel image."""
-import functools
-import operator
 import warnings
 
 import dask
@@ -76,8 +74,7 @@ def detect_features(image, diameter, minmass, separation, depth=None):
 
     indices = np.ndindex(*image.numblocks)
 
-    slices = da.core.slices_from_chunks(image.chunks)
-    chunks = map(functools.partial(operator.getitem, image), slices)
+    chunks = image.blocks.ravel()
 
     total_blocks = np.prod(image.numblocks)
     shift = int(np.ceil(np.log2(total_blocks)))

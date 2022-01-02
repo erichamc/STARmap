@@ -1,7 +1,5 @@
 """Segments detected regions in an image use cellpose https://github.com/MouseLand/cellpose."""
-import functools
 import logging
-import operator
 import os
 
 import dask
@@ -187,14 +185,8 @@ def segment(
 
     # No chunking in channel direction
     image = da.overlap.overlap(image, depth + (0,), boundary)
-
-    block_iter = zip(
-        np.ndindex(*image.numblocks),
-        map(
-            functools.partial(operator.getitem, image),
-            da.core.slices_from_chunks(image.chunks),
-        ),
-    )
+    blocks = image.blocks.ravel()
+    block_iter = zip(np.ndindex(*image.numblocks), blocks)
 
     labeled_blocks = np.empty(image.numblocks[:-1], dtype=object)
     total = None
