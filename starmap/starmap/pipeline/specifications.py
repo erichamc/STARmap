@@ -84,10 +84,10 @@ PARAMS = dict(
         )
     ],
     normalize=[
-        # dict(
-        #     normalize_params_name="0",
-        #     normalize_channel_base=0,
-        # )
+        dict(
+            normalize_params_name="3",
+            normalize_channel_base=3,
+        )
     ],
     featurize=[
         dict(
@@ -199,6 +199,23 @@ SPECIFICATIONS = [
         register_comb_params_name="no-op",
         register_full_params_name="0-150",
         featurize_sparse_params_name="50-1k-8k-1k",
+        nucleus_segment_params_name="cyto-12-500",
+        cell_segment_params_name="15-500",
+        cell_expand_params_name="250-3",
+        analyze_carry_over_params_name="0.9-0.999",
+        analyze_params_name="35-100",
+        correct_carry_over_params_name="2-0.01",
+    ),
+    dict(
+        specification_params_name="20210920-th3k-tf",
+        preprocess_params_name="1.365-0.75-100-th3k-tf",
+        stitch_params_name="tstitch",
+        register_stain_params_name="10",
+        register_comb_params_name="10",
+        register_full_params_name="0-150",
+        featurize_sparse_params_name="50-1k-8k-1k",
+        normalize_params_name="3",
+        featurize_params_name="50-1k-1k-1k-5",
         nucleus_segment_params_name="cyto-12-500",
         cell_segment_params_name="15-500",
         cell_expand_params_name="250-3",
