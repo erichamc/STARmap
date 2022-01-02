@@ -35,6 +35,8 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         if not google.authorized:
             session["next_url"] = request.url
             return redirect(url_for("google.login"))
+        if "next_url" in session:
+            del session["next_url"]
         try:
             resp = google.get("/oauth2/v1/userinfo")
         except TokenExpiredError as e:
@@ -51,7 +53,6 @@ if "FRONTEND_CLIENT_ID" in os.environ:
     def redirect_to_next_url(blueprint, token):
         blueprint.token = token
         next_url = session["next_url"]
-        del session["next_url"]
         return redirect(next_url)
 
     auth_bp = make_google_blueprint(
