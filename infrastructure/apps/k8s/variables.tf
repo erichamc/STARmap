@@ -26,19 +26,19 @@ variable "allowed_users" {
   type = list(string)
 }
 
-variable "runner_replicas" {
+variable "runner_specs" {
   description = "Number of starmap runners to launch of each kind.  Each replica manages a dask cluster of that type."
-  type        = map(number)
+  type        = map(any)
   default = {
-    "local" : 1,
-    "cpu-45" : 0,
-    "gpu-21" : 0,
-    "segment-90" : 0,
-    "stitch" : 0,
+    "local" : { "memory" : "40G", "replicas" : 1 },
+    "cpu-45" : { "memory" : "10G", "replicas" : 0 },
+    "gpu-21" : { "memory" : "10G", "replicas" : 0 },
+    "segment-90" : { "memory" : "10G", "replicas" : 0 },
+    "stitch" : { "memory" : "10G", "replicas" : 0 },
   }
   validation {
-    condition     = sum(values(var.runner_replicas)) > 0
-    error_message = "Must have at least 1 runner_replica."
+    condition     = sum([for k, v in var.runner_specs : v["replicas"]]) > 0
+    error_message = "Must have at least 1 runner_specs."
   }
 }
 

@@ -2,14 +2,14 @@ variable "starmap_image_tag" {
   type = string
 }
 
-variable "runner_replicas" {
-  type = map(number)
+variable "runner_specs" {
+  type = map(any)
   default = {
-    "local" : 1,
-    "cpu-45" : 0,
-    "gpu-21" : 0,
-    "segment-90" : 0,
-    "stitch" : 0,
+    "local" : { "memory" : "40G", "replicas" : 1 },
+    "cpu-45" : { "memory" : "10G", "replicas" : 0 },
+    "gpu-21" : { "memory" : "10G", "replicas" : 0 },
+    "segment-90" : { "memory" : "10G", "replicas" : 0 },
+    "stitch" : { "memory" : "10G", "replicas" : 0 },
   }
 }
 

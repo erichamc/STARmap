@@ -9,7 +9,7 @@ module "prod_k8s" {
   igneous_sqs_queue_id = aws_sqs_queue.igneous_queue.id
 
   starmap_image_tag     = var.starmap_image_tag
-  runner_replicas       = var.runner_replicas
+  runner_specs          = var.runner_specs
   aws_region            = var.aws_region
   aws_access_key_id     = var.aws_access_key_id
   aws_secret_access_key = var.aws_secret_access_key

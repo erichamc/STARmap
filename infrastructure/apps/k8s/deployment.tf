@@ -5,7 +5,7 @@ resource "kubernetes_deployment" "runner" {
   # helm release configuration.
   depends_on = [helm_release.daskhub]
 
-  for_each = var.runner_replicas
+  for_each = var.runner_specs
 
   metadata {
     name      = "runner-${each.key}"
@@ -16,7 +16,7 @@ resource "kubernetes_deployment" "runner" {
     }
   }
   spec {
-    replicas = each.value
+    replicas = each.value["replicas"]
     selector {
       match_labels = { app = "runner-${each.key}" }
     }
@@ -36,11 +36,11 @@ resource "kubernetes_deployment" "runner" {
           resources {
             limits = {
               cpu    = "1"
-              memory = "10G"
+              memory = each.value["memory"]
             }
             requests = {
               cpu    = "1"
-              memory = "10G"
+              memory = each.value["memory"]
             }
           }
 

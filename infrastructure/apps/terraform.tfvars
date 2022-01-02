@@ -1,11 +1,11 @@
-starmap_image_tag = "2021.12.3"
+starmap_image_tag = "2021.12.5"
 
-runner_replicas = {
-  "local" : 1,
-  "cpu-45" : 0,
-  "gpu-21" : 0,
-  "segment-90" : 0,
-  "stitch" : 0,
+runner_specs = {
+  "local" : { "memory" : "40G", "replicas" : 1 },
+  "cpu-45" : { "memory" : "10G", "replicas" : 3 },
+  "gpu-21" : { "memory" : "10G", "replicas" : 3 },
+  "segment-90" : { "memory" : "10G", "replicas" : 3 },
+  "stitch" : { "memory" : "10G", "replicas" : 3 },
 }
 
 aws_region = "us-west-1"
