@@ -1597,8 +1597,12 @@ def get_schema_and_models(db_name=None):
 
                 acq_key = {"acquisition_name": key["acquisition_name"]}
                 enc_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
-                cell_rnd, cell_chn = enc_query.encoding_first_appearance("RNA")
                 nuc_rnd, nuc_chn = enc_query.encoding_first_appearance("DAPI")
+                try:
+                    cell_rnd, cell_chn = enc_query.encoding_first_appearance("RNA")
+                except PipelineError as err:
+                    logger.warning("Error in cell segmentation: %s", str(err))
+                    cell_rnd, cell_chn = nuc_rnd, nuc_chn
 
                 cell_rnd_key = {"acquisition_round": cell_rnd}
                 nuc_rnd_key = {"acquisition_round": nuc_rnd}
