@@ -88,7 +88,7 @@
             "table": "FeaturizeSparse",
             "kind": "cpu-45",
             "max_calls": 1,
-            "memory_gb": 21
+            "memory_gb": 45
         },
         {
             "table": "CellExpand",

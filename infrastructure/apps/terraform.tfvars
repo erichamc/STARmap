@@ -4,7 +4,7 @@ runner_replicas = {
   "local" : 1,
   "cpu-45" : 3,
   "gpu-21" : 3,
-  "segment-90" : 0,
+  "segment-90" : 2,
   "stitch" : 3,
 }
 
