@@ -1909,28 +1909,31 @@ def get_schema_and_models(db_name=None):
                 min_quantile = params["analyze_carry_over_min_quantile"]
                 max_quantile = params["analyze_carry_over_max_quantile"]
 
-                df_crd_path, df_sig_path = (Pipeline.FeaturizeSparse & key).fetch1(
+                query = Pipeline.FeaturizeSparse & key
+                ddf_coords_path, ddf_signal_path = query.fetch1(
                     "featurize_sparse_coords_path",
                     "featurize_sparse_signal_path",
                 )
-                ddf_crd = storage.read_df(df_crd_path)
-                ddf_sig = storage.read_df(df_sig_path)
-                df_crd, df_sig = utils_lib.compute(ddf_crd, ddf_sig)
+                ddf_coords = storage.read_df(ddf_coords_path)
+                ddf_signal = storage.read_df(ddf_signal_path)
 
                 df_segjoin_bytes = (Pipeline.FeatureSparseSegmentJoin & key).fetch1(
                     "feature_sparse_segment_join"
                 )
                 df_segjoin = storage.bytes_to_pd(df_segjoin_bytes)
 
-                from starmap import quantification
+                from starmap import quantification as quant
 
-                df_fi, df_st, df_sc = quantification.calculate_carry_over_correction(
-                    df_crd, df_sig, df_segjoin, min_quantile, max_quantile
+                ddf_full = quant.prefilter(ddf_coords, ddf_signal, df_segjoin)
+                (df_full,) = utils_lib.compute(ddf_full)
+
+                df_filter, df_stats, df_chan = quant.calculate_carry_over_correction(
+                    df_full, min_quantile, max_quantile
                 )
 
-                key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_fi)
-                key["analyze_carry_over"] = storage.pd_to_bytes(df_st)
-                key["analyze_carry_over_per_channel"] = storage.pd_to_bytes(df_sc)
+                key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_filter)
+                key["analyze_carry_over"] = storage.pd_to_bytes(df_stats)
+                key["analyze_carry_over_per_channel"] = storage.pd_to_bytes(df_chan)
 
                 self.insert1(key)
 

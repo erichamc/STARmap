@@ -12,9 +12,17 @@ class CarryOverError(Exception):
     """Problem occurred during calculation or application of carry over correction."""
 
 
-def calculate_carry_over_correction(
-    df_coords, df_signal, df_segment_join, min_quantile, max_quantile
-):
+def prefilter(ddf_coords, ddf_signal, df_segment_join):
+    ddf_coords = ddf_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
+    ddf_coords = ddf_coords[ddf_coords["segment_id"].isnull()]
+
+    ddf_full = ddf_coords.join(ddf_signal)
+    ddf_full = ddf_full[ddf_full["channel_detected"] == ddf_full["channel"]]
+
+    return ddf_full
+
+
+def calculate_carry_over_correction(df_full, min_quantile, max_quantile):
     """Analyze amount of signal present in later rounds for a detected dot.
 
     Analyzes is filtered for same-channel analysis with autofluoresence removed.  Quantiles
@@ -49,7 +57,7 @@ def calculate_carry_over_correction(
         index: channel_detected, channel, round_delta
         columns: num, median, mad
     """
-    df_filtered = filter_data(df_coords, df_signal, df_segment_join)
+    df_filtered = filter_data(df_full)
     df_stats, df_stats_chan = calc_stats(df_filtered, min_quantile, max_quantile)
     return df_filtered, df_stats, df_stats_chan
 
@@ -164,17 +172,8 @@ def correction_matrix(
     return matrix
 
 
-def filter_data(df_coords, df_signal, df_segment_join):
+def filter_data(df_full):
     """Selects relevant data for carry-over analysis and removes autofluoresence."""
-    logger.debug("Total number of sparse features: %d", len(df_coords.index))
-
-    df_coords = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
-    df_coords = df_coords[df_coords["segment_id"].isnull()]
-    logger.debug("Number of selected dots: %d", len(df_coords.index))
-
-    df_full = df_coords.join(df_signal)
-    df_full = df_full[df_full["channel_detected"] == df_full["channel"]]
-
     # Add detected signal and normalize.
     df_detect = df_full[df_full["round"] == df_full["round_detected"]]
     df_full["signal_detected"] = df_detect["signal"]

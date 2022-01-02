@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from dask.array.utils import assert_eq
+import dask.dataframe as dd
 
 from starmap import quantification
 from starmap.quantification import carry_over
@@ -14,6 +15,7 @@ def test_calculate_carry_over_correction():
     """Basic test that analysis works."""
     index = pd.Index([42, 44, 45, 92], name="feature")
     df_coords = pd.DataFrame({"round_detected": 0, "channel_detected": 0}, index=index)
+    ddf_coords = dd.from_pandas(df_coords, npartitions=2)
 
     df_signal = pd.DataFrame(
         {
@@ -23,15 +25,17 @@ def test_calculate_carry_over_correction():
         },
         index=pd.Index([42, 42, 44, 44, 45, 45, 92, 92], name="feature"),
     )
+    ddf_signal = dd.from_pandas(df_signal, npartitions=2)
 
     df_segment_join = pd.DataFrame(
         {"segment_id": 92}, index=pd.Index([100], name="feature")
     )
 
+    ddf_full = quantification.prefilter(ddf_coords, ddf_signal, df_segment_join)
+    df_full = ddf_full.compute()
+
     df_dots, df_stats, df_stats_chan = quantification.calculate_carry_over_correction(
-        df_coords,
-        df_signal,
-        df_segment_join,
+        df_full,
         min_quantile=0,
         max_quantile=1,
     )
