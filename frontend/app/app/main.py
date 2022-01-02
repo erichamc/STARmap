@@ -50,7 +50,9 @@ if "FRONTEND_CLIENT_ID" in os.environ:
     @oauth_authorized.connect
     def redirect_to_next_url(blueprint, token):
         blueprint.token = token
-        return redirect(session["next_url"])
+        next_url = session["next_url"]
+        del session["next_url"]
+        return redirect(next_url)
 
     auth_bp = make_google_blueprint(
         client_id=os.environ["FRONTEND_CLIENT_ID"],
@@ -74,6 +76,8 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         assert resp.ok, resp.text
         del auth_bp.token
         del session["authorized_email"]
+        if "next_url" in session:
+            del session["next_url"]
         return redirect("/")
 
     @app.context_processor
