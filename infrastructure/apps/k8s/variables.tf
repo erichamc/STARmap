@@ -30,7 +30,7 @@ variable "runner_specs" {
   description = "Number of starmap runners to launch of each kind.  Each replica manages a dask cluster of that type."
   type        = map(any)
   default = {
-    "local" : { "memory" : "40G", "replicas" : 1 },
+    "local" : { "memory" : "10G", "replicas" : 1 },
     "cpu-45" : { "memory" : "10G", "replicas" : 0 },
     "gpu-21" : { "memory" : "10G", "replicas" : 0 },
     "segment-90" : { "memory" : "10G", "replicas" : 0 },

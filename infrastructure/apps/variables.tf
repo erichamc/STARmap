@@ -5,7 +5,7 @@ variable "starmap_image_tag" {
 variable "runner_specs" {
   type = map(any)
   default = {
-    "local" : { "memory" : "40G", "replicas" : 1 },
+    "local" : { "memory" : "10G", "replicas" : 1 },
     "cpu-45" : { "memory" : "10G", "replicas" : 0 },
     "gpu-21" : { "memory" : "10G", "replicas" : 0 },
     "segment-90" : { "memory" : "10G", "replicas" : 0 },
