@@ -13,6 +13,20 @@ class CarryOverError(Exception):
 
 
 def prefilter(ddf_coords, ddf_signal, df_segment_join):
+    """Filter for isolated dots and only measurements from same channel as detection.
+
+    Coordinate and signal data can be large dask dataframes.  This filter is intended
+    to limit the amount of data read into memory for the standard analysis.
+
+    Parameters
+    ----------
+    ddf_coords: dask.DataFrame
+    ddf_signal: dask.DataFrame
+    df_segment_join: pd.DataFrame
+
+    Returns
+    -------
+    """
     ddf_coords = ddf_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
     ddf_coords = ddf_coords[ddf_coords["segment_id"].isnull()]
 
@@ -29,16 +43,11 @@ def calculate_carry_over_correction(df_full, min_quantile, max_quantile):
     of the detected signal (per-image) are calculated, and carry-over signal is normalized to
     the detected signal.
 
-    Indices of returned dataframes have the capacity to handle cross-channel carry-over, but
-    that is not implemented (channel_detected always equals channel).
-
     This analysis assumes dots are well isolated to avoid contamination.
 
     Parameters
     ----------
-    df_coords: pd.DataFrame
-    df_signal: pd.DataFrame
-    df_segment_join: pd.DataFrame
+    df_full: pd.DataFrame
     min_quantile: float
     max_quantile: float
 
@@ -173,7 +182,7 @@ def correction_matrix(
 
 
 def filter_data(df_full):
-    """Selects relevant data for carry-over analysis and removes autofluoresence."""
+    """Removes autofluoresence and calculate signal quantile."""
     # Add detected signal and normalize.
     df_detect = df_full[df_full["round"] == df_full["round_detected"]]
     df_full["signal_detected"] = df_detect["signal"]
