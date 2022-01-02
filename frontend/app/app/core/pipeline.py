@@ -864,6 +864,7 @@ def viz_common(viz, key, kind, rnd=None):
 
 @pipeline_bp.route("/segment_viz/<string:key>/<string:kind>", methods=["GET"])
 def segment_viz(key, kind):
+    key = decode(key)
     try:
         state = visualization.segment_viz(models, key, kind)
     except (dj.DataJointError, ValueError) as err:
