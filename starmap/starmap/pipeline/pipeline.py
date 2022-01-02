@@ -1924,9 +1924,10 @@ def get_schema_and_models(db_name=None):
 
                 from starmap import quantification as quant
 
-                ddf_full = quant.prefilter(ddf_coords, ddf_signal, df_segjoin)
+                logger.warning("reading data")
+                df_coords, df_signal = utils_lib.compute(ddf_coords, ddf_signal)
                 logger.warning("starting prefilter")
-                (df_full,) = utils_lib.compute(ddf_full)
+                df_full = quant.prefilter(df_coords, df_signal, df_segjoin)
                 logger.warning("finished prefilter")
 
                 df_filter, df_stats, df_chan = quant.calculate_carry_over_correction(
