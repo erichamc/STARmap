@@ -28,7 +28,7 @@ def prefilter(df_coords, df_signal, df_segment_join):
     -------
     df: dask.DataFrame or pd.DataFrame
     """
-    df = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
+    df = df_coords.join(df_segment_join.astype({"segment_id": "Int32"}))
     df = df[df["segment_id"].isnull()]
     df.drop(columns="segment_id", inplace=True)
     return pd.merge(
