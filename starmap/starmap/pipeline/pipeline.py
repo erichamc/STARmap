@@ -1234,6 +1234,11 @@ def get_schema_and_models(db_name=None):
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 ddf_signal.attrs.setdefault("processing", []).append(params)
 
+                # ddf_signal has a lot of small partitions which can be combined.
+                # Note that ddf_coords cannot be repartitioned because its partitions
+                # will be joined one-to-one to array blocks in FeatureSparseSegmentJoin.
+                signal_partitions = min(ddf_signal.npartitions, 30)
+                ddf_signal = ddf_signal.repartition(npartitions=signal_partitions)
                 tasks = [
                     storage.write_df(ddf_coords, coords_path, overwrite=True),
                     storage.write_df(ddf_signal, signal_path, overwrite=True),
