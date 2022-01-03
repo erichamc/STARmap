@@ -596,6 +596,8 @@ def specification_create():
                     f'Created new specification "{form.specification_params_name.data}"',
                     category="success",
                 )
+                url = url_for("pipeline.specifications")
+                return redirect(url)
 
     return render_template("specification_create.html", form=form)
 
