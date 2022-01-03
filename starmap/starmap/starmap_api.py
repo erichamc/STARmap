@@ -220,8 +220,8 @@ class DataApi:
             Column: hull (list of coordinates)
         """
         query = self.models.ConvexHull * self.models.Specification & self.key
-        df_bytes = query.fetch1("convex_hull")
-        return storage.bytes_to_pd(df_bytes)
+        path = query.fetch1("convex_hull_path")
+        return storage.read_df(path).compute()
 
     def segment_metadata(self):
         """Returns coordinates sizes of segments.

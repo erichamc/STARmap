@@ -1783,7 +1783,7 @@ def get_schema_and_models(db_name=None):
             -> CellExpand
             ---
             convex_hull_begin_ts: timestamp
-            convex_hull: longblob
+            convex_hull_path: owned_filepath@processing
             convex_hull_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1821,11 +1821,11 @@ def get_schema_and_models(db_name=None):
                 depth = tuple(d + f for d, f in zip(diameter_px, footprint_px))
 
                 ddf = segmentation.find_hulls(cell_expand, depth)
+                ddf = ddf.repartition(npartitions=10)
 
-                # This is O(100MB), so can be brought into memory and stored in db.
-                (df,) = utils_lib.compute(ddf)
-
-                key["convex_hull"] = storage.pd_to_bytes(df)
+                path = self.owned_filepath("convex_hull_path", key)
+                tasks = storage.write_df(ddf, path)
+                utils_lib.compute(tasks)
                 self.insert1(key)
 
         @schema
