@@ -1225,11 +1225,15 @@ def get_schema_and_models(db_name=None):
                 # The slicing by contiguous rounds created an offset that needs to be applied.
                 # The slicing by non-contiguous channels needs to be remapped.
                 ddf_coords["round_detected"] = ddf_coords["round_detected"] + rounds[0]
-                ddf_coords["channel_detected"] = ddf_coords["channel_detected"].map(
-                    channels.__getitem__
+                ddf_coords["channel_detected"] = (
+                    ddf_coords["channel_detected"]
+                    .map(channels.__getitem__)
+                    .astype(np.int8)
                 )
                 ddf_signal["round"] = ddf_signal["round"] + rounds[0]
-                ddf_signal["channel"] = ddf_signal["channel"].map(channels.__getitem__)
+                ddf_signal["channel"] = (
+                    ddf_signal["channel"].map(channels.__getitem__).astype(np.int8)
+                )
 
                 ddf_coords.attrs.setdefault("processing", []).append(params)
                 ddf_signal.attrs.setdefault("processing", []).append(params)
