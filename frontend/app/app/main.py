@@ -32,11 +32,9 @@ if "FRONTEND_CLIENT_ID" in os.environ:
         # by health and readiness monitors.
         if request.path == "/":
             return
+        session["next_url"] = request.url
         if not google.authorized:
-            session["next_url"] = request.url
             return redirect(url_for("google.login"))
-        if "next_url" in session:
-            del session["next_url"]
         try:
             resp = google.get("/oauth2/v1/userinfo")
         except TokenExpiredError as e:
