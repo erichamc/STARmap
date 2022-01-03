@@ -9,6 +9,8 @@ META = dd.utils.make_meta(
     [
         ("round", np.int8),
         ("channel", np.int8),
+        ("in_round_detected", np.bool_),
+        ("in_channel_detected", np.bool_),
         ("signal", np.float32),
     ],
     index=pd.Int64Index([0], name="feature"),
@@ -87,11 +89,22 @@ def measure_chunk(chunk, df, crop, depth, rnd, offset):
         signal[index] = np.sum(chunk[slices], axis=(2, 3, 4))
 
     idx = np.repeat(df.index, num_channels)
+    round_detected = np.repeat(df["round_detected"], num_channels)
+    in_round_detected = round_detected == rnd
     channel = np.tile(range(num_channels), num_features)
+    channel_detected = np.repeat(df["channel_detected"], num_channels)
+    in_channel_detected = channel_detected == channel
     signal = signal.flatten()
 
     df_signal = pd.DataFrame(
-        {"round": rnd, "channel": channel, "signal": signal}, index=idx
+        {
+            "round": rnd,
+            "channel": channel,
+            "in_round_detected": in_round_detected,
+            "in_channel_detected": in_channel_detected,
+            "signal": signal,
+        },
+        index=idx,
     )
     df_signal.index.name = df.index.name
     return df_signal.astype(META.dtypes)

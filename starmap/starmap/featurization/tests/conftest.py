@@ -63,7 +63,9 @@ def comb_testdata():
         ],
         dtype=np.float32,
     )
-    df_signal = array_to_dataframe(signal)
+    round_detected = [0, 0, 0, 0]
+    channel_detected = [0, 1, 0, 1]
+    df_signal = array_to_dataframe(signal, round_detected, channel_detected)
 
     barcode_to_gene = {
         (0, 0): "geneA",
@@ -132,10 +134,10 @@ def seq_testdata():
 
     df_coords = df_create(
         [
-            [0, 10, 24, 11, 9360.47, 1, 0],
-            [1, 10, 26, 29, 14012.18, 0, 1],
-            [2, 20, 14, 28, 3860.12, 0, 0],
-            [3, 39, 20, 29, 16219.83, 1, 1],
+            [0, 10, 24, 11, 9360.47, 1, 0],  # positions[1]
+            [1, 10, 26, 29, 14012.18, 0, 1],  # positions[2]
+            [2, 20, 14, 28, 3860.12, 0, 0],  # positions[0]
+            [3, 39, 20, 29, 16219.83, 1, 1],  # positions[3]
         ]
     )
     signal = np.array(
@@ -147,7 +149,9 @@ def seq_testdata():
         ],
         dtype=np.float32,
     )
-    df_signal = array_to_dataframe(signal)
+    round_detected = [0, 1, 0, 1]
+    channel_detected = [1, 0, 0, 1]
+    df_signal = array_to_dataframe(signal, round_detected, channel_detected)
     return SequentialTestData(image, df_coords, df_signal)
 
 
@@ -169,14 +173,22 @@ def seq_testdata_chunked(seq_testdata):
     )
 
 
-def array_to_dataframe(signal):
+def array_to_dataframe(signal, round_detected, channel_detected):
     index_iters = tuple(range(s) for s in signal.shape)
     index = pd.MultiIndex.from_product(
         index_iters, names=["feature", "round", "channel"]
     )
     df = pd.Series(signal.reshape(-1), index=index, name="signal")
-    dtypes = {"round": np.int8, "channel": np.int8}
-    return df.reset_index(level=["round", "channel"]).astype(dtypes)
+    df = df.reset_index(level=["round", "channel"])
+
+    n_measures = np.prod(signal.shape[1:])  # round * channel
+    round_detected = np.repeat(round_detected, n_measures)
+    channel_detected = np.repeat(channel_detected, n_measures)
+    df.insert(2, "in_round_detected", df["round"] == round_detected)
+    df.insert(3, "in_channel_detected", df["channel"] == channel_detected)
+
+    dtypes = {"round": np.int8, "channel": np.int8, "in_channel_detected": np.bool_}
+    return df.astype(dtypes)
 
 
 def df2array(df):
