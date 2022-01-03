@@ -118,8 +118,9 @@ class DaskClusterManager:
         old_cluster_query = self._cluster_details_model & restrict
         if len(old_cluster_query):
             old_cluster_details = old_cluster_query.fetch1()
-            logger.error("Existing cluster being removed: %s", old_cluster_details)
-            gateway.stop_cluster(old_cluster_details["cluster_name"])
+            logger.info("Existing cluster being removed: %s", old_cluster_details)
+            if kind != "local":
+                gateway.stop_cluster(old_cluster_details["cluster_name"])
             old_cluster_query.delete_quick()
         self._cluster_details_model.insert1(self._cluster_details)
         logger.info("Successfully created cluster: %s", self._cluster_details)
