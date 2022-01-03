@@ -20,8 +20,8 @@ def prefilter(df_coords, df_signal, df_segment_join):
 
     Parameters
     ----------
-    df_coords: dask.DataFrame or pd.DataFrame
-    df_signal: dask.DataFrame or pd.DataFrame
+    df_coords: pd.DataFrame
+    df_signal: pd.DataFrame
     df_segment_join: pd.DataFrame
 
     Returns
@@ -30,9 +30,13 @@ def prefilter(df_coords, df_signal, df_segment_join):
     """
     df = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
     df = df[df["segment_id"].isnull()]
-    df = df.join(df_signal)
-    df = df[df["channel_detected"] == df["channel"]]
-    return df
+    df.drop(columns="segment_id", inplace=True)
+    return pd.merge(
+        df,
+        df_signal,
+        left_on=["feature", "channel_detected"],
+        right_on=["feature", "channel"],
+    )
 
 
 def calculate_carry_over_correction(df, min_quantile, max_quantile):
@@ -55,7 +59,7 @@ def calculate_carry_over_correction(df, min_quantile, max_quantile):
     df_filtered: pd.DataFrame
         index: feature
         columns: round_detected, channel_detected, segment_id, signal, round, channel,
-                 signal_detected, signal_norm, quantile
+                 signal_norm, quantile
     df_stats: pd.DataFrame
         Carry over from round_detected to round.
         index: round_detected, channel_detected, round, channel
@@ -190,6 +194,7 @@ def filter_data(df_full):
     logger.warning("calculate_carry_over_correction 2")
     df_full["signal_norm"] = df_full["signal"] / df_full["signal_detected"]
     logger.warning("calculate_carry_over_correction 3")
+    df_full.drop(columns="signal_detected", inplace=True)
 
     # Remove auto-fluoresence
     df_filtered = filter_autofluoresence(df_full)
