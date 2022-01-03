@@ -1933,6 +1933,9 @@ def get_schema_and_models(db_name=None):
 
                 from starmap import quantification as quant
 
+                # Optimization: Filter unused signal prior to reading into memory.
+                ddf_signal = ddf_signal[ddf_signal["in_channel_detected"]]
+
                 logger.warning("reading data")
                 df_coords, df_signal = utils_lib.compute(ddf_coords, ddf_signal)
                 logger.warning("starting prefilter")
