@@ -1936,23 +1936,16 @@ def get_schema_and_models(db_name=None):
                 # Optimization: Filter unused signal prior to reading into memory.
                 ddf_signal = ddf_signal[ddf_signal["in_channel_detected"]]
 
-                logger.warning("reading data")
                 df_coords, df_signal = utils_lib.compute(ddf_coords, ddf_signal)
-                logger.warning("starting prefilter")
                 df_full = quant.prefilter(df_coords, df_signal, df_segjoin)
-                logger.warning("finished prefilter")
 
                 df_filter, df_stats, df_chan = quant.calculate_carry_over_correction(
                     df_full, min_quantile, max_quantile
                 )
 
-                logger.warning("to_bytes 1")
                 key["analyze_carry_over_filtered"] = storage.pd_to_bytes(df_filter)
-                logger.warning("to_bytes 2")
                 key["analyze_carry_over"] = storage.pd_to_bytes(df_stats)
-                logger.warning("to_bytes 3")
                 key["analyze_carry_over_per_channel"] = storage.pd_to_bytes(df_chan)
-                logger.warning("done")
 
                 self.insert1(key)
 

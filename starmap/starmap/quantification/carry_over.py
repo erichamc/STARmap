@@ -186,28 +186,20 @@ def correction_matrix(
 
 def filter_data(df_full):
     """Removes autofluoresence and calculate signal quantile."""
-    logger.warning("calculate_carry_over_correction::filter_data")
     # Add detected signal and normalize.
     df_detect = df_full[df_full["round"] == df_full["round_detected"]]
-    logger.warning("calculate_carry_over_correction 1")
     df_full["signal_detected"] = df_detect["signal"]
-    logger.warning("calculate_carry_over_correction 2")
     df_full["signal_norm"] = df_full["signal"] / df_full["signal_detected"]
-    logger.warning("calculate_carry_over_correction 3")
     df_full.drop(columns="signal_detected", inplace=True)
 
     # Remove auto-fluoresence
     df_filtered = filter_autofluoresence(df_full)
-    logger.warning("calculate_carry_over_correction 4")
     logger.debug("Number of filtered dots: %d", len(df_filtered.index.unique()))
 
     # Add quantile for later analysis.
     df_detect = df_filtered[df_filtered["round"] == df_filtered["round_detected"]]
-    logger.warning("calculate_carry_over_correction 5")
     grouped = df_detect.groupby(["round_detected", "channel_detected"])
-    logger.warning("calculate_carry_over_correction 6")
     df_filtered["quantile"] = grouped["signal"].rank(pct=True)
-    logger.warning("calculate_carry_over_correction 7")
 
     return df_filtered
 
@@ -218,26 +210,20 @@ def filter_autofluoresence(df_norm):
     # neccesary (signal_norm).
     # filter_autofluoresence = lambda df: np.count_nonzero(df['signal_norm'] > 0.5) == 1
     # df_filtered_auto = df_norm.groupby('feature').filter(filter_autofluoresence)
-    logger.warning("filter_autofluoresence 1")
     calc_autofluoresence = lambda s: np.count_nonzero(s.values > 0.5)
     high_signal = df_norm["signal_norm"].groupby("feature").apply(calc_autofluoresence)
-    logger.warning("filter_autofluoresence 2")
     keep_features = high_signal[high_signal == 1].index.unique()
-    logger.warning("filter_autofluoresence 3")
     result = df_norm.loc[keep_features]
-    logger.warning("filter_autofluoresence 4")
     return result
 
 
 def calc_stats(df_data, min_quantile, max_quantile):
-    logger.warning("calculate_carry_over_correction::calc_stats")
     # Copy to avoid problems with adding column to view later on...
     df_ana = df_data[
         (df_data["quantile"] >= min_quantile)
         & (df_data["quantile"] <= max_quantile)
         & (df_data["round"] > df_data["round_detected"])
     ].copy()
-    logger.warning("calculate_carry_over_correction copy done")
 
     # TODO: This catches when no data is present.  Catch any combination of round/channel with no features.
     if len(df_ana.index) == 0:
@@ -253,19 +239,13 @@ def calc_stats(df_data, min_quantile, max_quantile):
         return pd.Series({"num": num, "median": median, "mad": mad})
 
     grouped = df_ana.groupby(["round_detected", "channel_detected", "round", "channel"])
-    logger.warning("calculate_carry_over_correction groupby 1")
     df_stats = grouped[["signal_norm"]].apply(agg_func)
-    logger.warning("calculate_carry_over_correction apply")
     df_stats = df_stats.astype({"num": np.int64})
-    logger.warning("calculate_carry_over_correction astype 1")
 
     df_ana["round_delta"] = df_ana["round"] - df_ana["round_detected"]
-    logger.warning("calculate_carry_over_correction round_delta")
     df_stats_chan = df_ana.groupby(["channel_detected", "channel", "round_delta"])[
         ["signal_norm"]
     ].apply(agg_func)
-    logger.warning("calculate_carry_over_correction apply 2")
     df_stats_chan = df_stats_chan.astype({"num": np.int64})
-    logger.warning("calculate_carry_over_correction astype 2")
 
     return df_stats, df_stats_chan
