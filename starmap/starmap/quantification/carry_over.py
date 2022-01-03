@@ -12,7 +12,7 @@ class CarryOverError(Exception):
     """Problem occurred during calculation or application of carry over correction."""
 
 
-def prefilter(ddf_coords, ddf_signal, df_segment_join):
+def prefilter(df_coords, df_signal, df_segment_join):
     """Filter for isolated dots and only measurements from same channel as detection.
 
     Coordinate and signal data can be large dask dataframes.  This filter is intended
@@ -20,23 +20,22 @@ def prefilter(ddf_coords, ddf_signal, df_segment_join):
 
     Parameters
     ----------
-    ddf_coords: dask.DataFrame
-    ddf_signal: dask.DataFrame
+    df_coords: dask.DataFrame or pd.DataFrame
+    df_signal: dask.DataFrame or pd.DataFrame
     df_segment_join: pd.DataFrame
 
     Returns
     -------
+    df: dask.DataFrame or pd.DataFrame
     """
-    ddf_coords = ddf_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
-    ddf_coords = ddf_coords[ddf_coords["segment_id"].isnull()]
-
-    ddf_full = ddf_coords.join(ddf_signal)
-    ddf_full = ddf_full[ddf_full["channel_detected"] == ddf_full["channel"]]
-
-    return ddf_full
+    df = df_coords.join(df_segment_join.astype({"segment_id": "Int64"}))
+    df = df[df["segment_id"].isnull()]
+    df = df.join(df_signal)
+    df = df[df["channel_detected"] == df["channel"]]
+    return df
 
 
-def calculate_carry_over_correction(df_full, min_quantile, max_quantile):
+def calculate_carry_over_correction(df, min_quantile, max_quantile):
     """Analyze amount of signal present in later rounds for a detected dot.
 
     Analyzes is filtered for same-channel analysis with autofluoresence removed.  Quantiles
@@ -47,7 +46,7 @@ def calculate_carry_over_correction(df_full, min_quantile, max_quantile):
 
     Parameters
     ----------
-    df_full: pd.DataFrame
+    df: pd.DataFrame
     min_quantile: float
     max_quantile: float
 
@@ -66,9 +65,9 @@ def calculate_carry_over_correction(df_full, min_quantile, max_quantile):
         index: channel_detected, channel, round_delta
         columns: num, median, mad
     """
-    df_filtered = filter_data(df_full)
-    df_stats, df_stats_chan = calc_stats(df_filtered, min_quantile, max_quantile)
-    return df_filtered, df_stats, df_stats_chan
+    df = filter_data(df)
+    df_stats, df_stats_chan = calc_stats(df, min_quantile, max_quantile)
+    return df, df_stats, df_stats_chan
 
 
 def isin_filter(df, cols, vals):
