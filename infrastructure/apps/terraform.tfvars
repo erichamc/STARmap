@@ -1,7 +1,7 @@
 starmap_image_tag = "2021.12.9"
 
 runner_specs = {
-  "local" : { "memory" : "10G", "replicas" : 1 },
+  "local" : { "memory" : "40G", "replicas" : 1 },
   "cpu-45" : { "memory" : "10G", "replicas" : 3 },
   "gpu-21" : { "memory" : "10G", "replicas" : 3 },
   "segment-90" : { "memory" : "10G", "replicas" : 3 },
