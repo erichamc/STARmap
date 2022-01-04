@@ -1,6 +1,6 @@
 # Container for serving the STARmap pipeline controller app.
 
-FROM tiangolo/uwsgi-nginx-flask:python3.8-2020-08-16
+FROM tiangolo/uwsgi-nginx-flask:python3.8-2021-10-26
 
 LABEL maintainer "Chris Roat <croat@stanford.edu>"
 
@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y \
 ENV UWSGI_CHEAPER 0
 ENV UWSGI_PROCESSES 1
 ENV STATIC_PATH /app/app/static
+ENV UWSGI_BUFFER_SIZE 32768
 
 # Setup python environment.
 RUN python3.8 -m pip install --upgrade pip pipenv setuptools
