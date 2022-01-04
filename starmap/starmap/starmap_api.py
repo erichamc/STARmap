@@ -1,5 +1,10 @@
 """Simple API for common data access operations."""
+import datajoint as dj
 from starmap import pipeline, storage
+
+
+class BadOrMissingDataError(Exception):
+    """Requested data not found."""
 
 
 class DataApi:
@@ -194,7 +199,10 @@ class DataApi:
     def _dot_helper(self, kind):
         """Helper function for return dots."""
         query = self.models.Featurize * self.models.Specification & self.key
-        path = query.fetch1(f"featurize_{kind}_path")
+        try:
+            path = query.fetch1(f"featurize_{kind}_path")
+        except dj.DataJointError as err:
+            raise BadOrMissingDataError(f"Dot dataframe missing: {kind}") from err
         return storage.read_df(path).compute()
 
     def dot_cell_join(self):
@@ -341,3 +349,67 @@ class DataApi:
         query = self.models.CorrectCarryOver * self.models.Specification & self.key
         series_bytes = query.fetch1("correct_carry_over_signal")
         return storage.bytes_to_pd(series_bytes)
+
+    def dump_cell_data(self, filename=None, format=None, save_hulls=False):
+        """Creates hdf file with cell metadata, signal, and convex hulls.
+
+        Parameters
+        ----------
+        filename: str or pathlib.Path
+            Name of output file.  If not specified, then: {acq}__{spec}_cells_{format}.hdf
+
+        format: str or None
+            Data format within hdf5.  Either "fixed" or "table".  See pandas.DataFrame.to_hdf.
+
+        save_hulls: bool
+            If True, hdf5 also includes the convex hull information for each cell.  Can be large.
+
+        Returns
+        -------
+        None
+        """
+        if filename is None:
+            acq = self.key["acquisition_name"]
+            spec = self.key["specification_params_name"]
+            filename = f"{acq}__{spec}_cells_{format}.hdf"
+
+        df_metadata = self.segment_metadata()
+        df_metadata.loc["cell"].to_hdf(filename, "segment_metadata", format=format)
+
+        df_signal = self.segment_signal_corrected()
+        df_signal.loc["cell"].to_hdf(filename, "segment_signal", format=format)
+
+        if save_hulls:
+            df_hulls = self.hulls()
+            # Only fixed format (which uses pickle) works for hulls
+            df_hulls.to_hdf(filename, "hulls", format="fixed")
+
+    def dump_dot_data(self, filename=None, format=None):
+        """Creates hdf file with dot metadata, signal, barcode, gene calls, and cell location.
+
+        Parameters
+        ----------
+        filename: str or pathlib.Path
+            Name of output file.  If not specified, then: {acq}__{spec}_cells_{format}.hdf
+
+        format: str or None
+            Data format within hdf5.  Either "fixed" or "table".  See pandas.DataFrame.to_hdf.
+
+        Returns
+        -------
+        None
+        """
+        if filename is None:
+            acq = self.key["acquisition_name"]
+            spec = self.key["specification_params_name"]
+            filename = f"{acq}__{spec}_dots_{format}.hdf"
+
+        data = [
+            ("dot_metadata", self.dot_metadata()),
+            ("dot_signal", self.dot_signal()),
+            ("dot_gene_call", self.dot_gene_call()),
+            ("dot_barcode", self.dot_barcode()),
+            ("dot_cell_join", self.dot_cell_join()),
+        ]
+        for name, df in data:
+            df.to_hdf(filename, name, format=format)
