@@ -389,4 +389,4 @@ class PodKillerForm(FlaskForm):
     """Form use to select which dask cluster to kill busy pods on.."""
 
     cluster_name = SelectField("Dask Cluster", validators=[DataRequired()])
-    num_to_kill = IntegerField("Number of pods to kill", default=1)
+    num_to_kill = IntegerField("Number of busy pods to kill", default=1)

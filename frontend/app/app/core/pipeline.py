@@ -260,7 +260,10 @@ def pod_killer():
                     )
                     k8s_api.delete_namespaced_pod(pod_name, namespace)
                     num += 1
-            flash(f"Killed {num} pods in cluster {cluster_name}", category="success")
+            flash(
+                f"Killed the {num} most busy pods in cluster {cluster_name}",
+                category="success",
+            )
 
     return render_template("pod_killer.html", form=form)
 
