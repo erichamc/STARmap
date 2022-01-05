@@ -249,13 +249,15 @@ class DataApi:
 
         Returns
         -------
-        ddf_segment_signal: dask.DataFrame
-            Index: --unused--
-            Columns: segment, round, kind, channel, sum
+        df_segment_signal: pd.DataFrame
+            Index: kind, round, channel, segment
+            Columns: sum, fluorophore, encoding
         """
         query = self.models.Analyze * self.models.Specification & self.key
         df_bytes = query.fetch1("analyze_signal")
-        return storage.bytes_to_pd(df_bytes)
+        df = storage.bytes_to_pd(df_bytes).to_frame()
+        df_encodings = self.encodings()
+        return df.join(df_encodings, on=["round", "channel"])
 
     def sparse_dot_metadata(self):
         """Returns sparse dot locations.
@@ -346,9 +348,19 @@ class DataApi:
         return query.fetch1("correct_carry_over_matrix")
 
     def segment_signal_corrected(self):
+        """Returns the carry-over corrected signal of segments.
+
+        Returns
+        -------
+        df_segment_signal_corrected: pd.DataFrame
+            Index: kind, round, channel, segment
+            Columns: sum, fluorophore, encoding
+        """
         query = self.models.CorrectCarryOver * self.models.Specification & self.key
         series_bytes = query.fetch1("correct_carry_over_signal")
-        return storage.bytes_to_pd(series_bytes)
+        df = storage.bytes_to_pd(series_bytes).to_frame()
+        df_encodings = self.encodings()
+        return df.join(df_encodings, on=["round", "channel"])
 
     def dump_cell_data(self, filename=None, format=None, save_hulls=False):
         """Creates hdf file with cell metadata, signal, and convex hulls.
