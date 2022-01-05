@@ -3,8 +3,8 @@
         "worker_cores": 6,
         "reserved_cores": 6,
         "worker_memory": 45,
-        "min_workers": 80,
-        "num_workers": 200,
+        "min_workers": 100,
+        "num_workers": 300,
         "num_gpus": 0,
         "node_pool": "worker8",
         "adapt": true
@@ -19,14 +19,14 @@
         "node_pool": "worker4-gpu",
         "adapt": true
     },
-    "segment-90": {
+    "segment-45": {
         "worker_cores": 1,
         "reserved_cores": 1,
-        "worker_memory": 90,
-        "min_workers": 40,
-        "num_workers": 100,
+        "worker_memory": 45,
+        "min_workers": 50,
+        "num_workers": 150,
         "num_gpus": 1,
-        "node_pool": "worker16-gpu",
+        "node_pool": "worker8-gpu",
         "adapt": true
     },
     "stitch": {

@@ -117,12 +117,12 @@
         },
         {
             "table": "CellSegment",
-            "kind": "segment-90",
+            "kind": "segment-45",
             "max_calls": 1
         },
         {
             "table": "NucleusSegment",
-            "kind": "segment-90",
+            "kind": "segment-45",
             "max_calls": 1
         },
         {
