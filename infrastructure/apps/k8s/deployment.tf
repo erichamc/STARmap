@@ -282,7 +282,7 @@ resource "kubernetes_deployment" "igneous" {
 
         toleration {
           effect   = "NoSchedule"
-          key      = "cloud.google.com/gke-preemptible"
+          key      = "cloud.google.com/gke-spot"
           operator = "Equal"
           value    = "true"
         }
@@ -299,7 +299,7 @@ resource "kubernetes_deployment" "igneous" {
             required_during_scheduling_ignored_during_execution {
               node_selector_term {
                 match_expressions {
-                  key      = "cloud.google.com/gke-preemptible"
+                  key      = "cloud.google.com/gke-spot"
                   operator = "Exists"
                 }
                 match_expressions {

@@ -39,6 +39,7 @@ locals {
   }
 }
 resource "google_container_node_pool" "worker" {
+  provider = google-beta
   for_each = local.worker_config
 
   name               = each.key
@@ -57,10 +58,10 @@ resource "google_container_node_pool" "worker" {
       "https://www.googleapis.com/auth/monitoring"
     ]
 
-    preemptible = "true"
+    spot = "true"
     taint {
       effect = "NO_SCHEDULE"
-      key    = "cloud.google.com/gke-preemptible"
+      key    = "cloud.google.com/gke-spot"
       value  = "true"
     }
 

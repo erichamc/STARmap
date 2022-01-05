@@ -211,7 +211,7 @@ dask-gateway:
                 },
                 "worker_extra_pod_config": {
                     "tolerations": [{
-                        "key": "cloud.google.com/gke-preemptible",
+                        "key": "cloud.google.com/gke-spot",
                         "operator": "Equal",
                         "value": "true",
                         "effect": "NoSchedule"
@@ -221,7 +221,7 @@ dask-gateway:
                             "requiredDuringSchedulingIgnoredDuringExecution": {
                                 "nodeSelectorTerms": [{
                                     "matchExpressions": [{
-                                        "key": "cloud.google.com/gke-preemptible",
+                                        "key": "cloud.google.com/gke-spot",
                                         "operator": "Exists"
                                     }]
                                 }]

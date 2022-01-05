@@ -21,3 +21,9 @@ provider "google" {
   region  = var.cluster_region
   zone    = var.cluster_zone
 }
+
+provider "google-beta" {
+  project = var.project
+  region  = var.cluster_region
+  zone    = var.cluster_zone
+}
