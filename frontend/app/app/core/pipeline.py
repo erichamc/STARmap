@@ -10,8 +10,11 @@ import re
 import urllib.parse
 import zlib
 
+import dask_gateway
 import datajoint as dj
+import kubernetes
 import numpy as np
+import pandas as pd
 import stringcase
 from app.core import forms, visualization
 from bokeh import embed, layouts
@@ -157,6 +160,11 @@ def cid2link(cluster_id):
     return f"{dask_gateway_services}/clusters/{cluster_id}/status"
 
 
+def cid2workers(cluster_id):
+    dask_gateway_services = os.environ["DASK_GATEWAY_SERVICES"]
+    return f"{dask_gateway_services}/clusters/{cluster_id}/info/main/workers.html"
+
+
 @pipeline_bp.route("/jobs", methods=["GET", "POST"])
 @register_breadcrumb(pipeline_bp, ".jobs", "Jobs")
 def jobs():
@@ -208,6 +216,53 @@ def clusters():
     for cluster in clusters:
         cluster["cluster_link"] = cid2link(cluster["cluster_name"])
     return render_template("clusters.html", clusters=clusters)
+
+
+@pipeline_bp.route("/pod_killer", methods=["GET", "POST"])
+@register_breadcrumb(pipeline_bp, ".pod_killer", "Pod Killer")
+def pod_killer():
+    gateway = dask_gateway.Gateway()
+    cluster_names = sorted([c.name for c in gateway.list_clusters()])
+
+    form = forms.PodKillerForm()
+    form.cluster_name.choices = cluster_names
+
+    if request.method == "POST":
+        cluster_name = form.cluster_name.data
+        num_to_kill = form.num_to_kill.data
+
+        # This works on distributed clusters, but not dask-gateway. Instead, use
+        # HTML scraping of worker info page.
+        # cluster = gateway.connect(cluster_name)
+        # workers = cluster.scheduler.workers
+        # processing = [(len(state.processing), state.name) for state in workers.values()]
+        # sorted_pods = sorted(processing, reverse=True)
+        workers_link = cid2workers(cluster_name)
+        tables = pd.read_html(workers_link)
+        df = tables[0]
+        sorted_pods = (
+            df[["Processing", "Name"]].sort_values("Processing", ascending=False).values
+        )
+
+        if not len(sorted_pods):
+            flash("No workers found in cluster {cluster_name}", category="danger")
+        else:
+            kubernetes.config.load_incluster_config()
+            namespace = "starmap"
+            with kubernetes.client.ApiClient() as api_client:
+                k8s_api = kubernetes.client.CoreV1Api(api_client)
+                num = 0
+                for num_processing, pod_name in sorted_pods[:num_to_kill]:
+                    logger.info(
+                        "Deleting pod %s with %d processing tasks",
+                        pod_name,
+                        num_processing,
+                    )
+                    k8s_api.delete_namespaced_pod(pod_name, namespace)
+                    num += 1
+            flash(f"Killed {num} pods in cluster {cluster_name}", category="success")
+
+    return render_template("pod_killer.html", form=form)
 
 
 @pipeline_bp.route("/todo", methods=["GET"])

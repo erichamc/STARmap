@@ -383,3 +383,10 @@ class ProcessingForm(FlaskForm):
     specification_params_name = SelectField(
         "Specification Name", validators=[DataRequired()]
     )
+
+
+class PodKillerForm(FlaskForm):
+    """Form use to select which dask cluster to kill busy pods on.."""
+
+    cluster_name = SelectField("Dask Cluster", validators=[DataRequired()])
+    num_to_kill = IntegerField("Number of pods to kill", default=1)

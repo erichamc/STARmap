@@ -1,0 +1,15 @@
+{% from "_macros.html" import display_form %}
+
+{% extends "base.html" %}
+
+{% block title %}Pod Killer{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col">
+        {{ display_form(form, submit="Kill") }}
+    </div>
+</div>
+
+{% endblock %}

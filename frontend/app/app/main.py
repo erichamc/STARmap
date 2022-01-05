@@ -13,6 +13,8 @@ from flask_dance.contrib.google import google, make_google_blueprint
 from flask_moment import Moment
 from oauthlib.oauth2.rfc6749.errors import TokenExpiredError
 
+logging.basicConfig(level=logging.INFO)
+
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)

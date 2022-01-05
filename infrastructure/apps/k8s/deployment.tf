@@ -99,6 +99,43 @@ resource "kubernetes_deployment" "runner" {
   }
 }
 
+resource "kubernetes_service_account_v1" "frontend" {
+  metadata {
+    name      = "frontend"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+}
+
+resource "kubernetes_role_v1" "frontend_pods" {
+  metadata {
+    name      = "frontend_pods"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["pods"]
+    verbs      = ["get", "list", "delete"]
+  }
+}
+
+resource "kubernetes_role_binding_v1" "frontend_pods" {
+  metadata {
+    name      = "frontend_pods"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+  }
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "Role"
+    name      = kubernetes_role_v1.frontend_pods.metadata[0].name
+  }
+  subject {
+    kind      = "ServiceAccount"
+    name      = kubernetes_service_account_v1.frontend.metadata[0].name
+    namespace = kubernetes_service_account_v1.frontend.metadata[0].namespace
+  }
+}
+
 resource "kubernetes_deployment" "frontend" {
   metadata {
     name      = "frontend"
@@ -114,6 +151,7 @@ resource "kubernetes_deployment" "frontend" {
         labels = { app = "frontend" }
       }
       spec {
+        service_account_name = kubernetes_service_account_v1.frontend.metadata[0].name
         container {
           name              = "frontend"
           image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
@@ -133,18 +171,6 @@ resource "kubernetes_deployment" "frontend" {
           port {
             name           = "http"
             container_port = "80"
-          }
-          liveness_probe {
-            http_get {
-              port = "http"
-              path = "/"
-            }
-          }
-          readiness_probe {
-            http_get {
-              port = "http"
-              path = "/"
-            }
           }
 
           # TODO: This cannot be part of env_from (below) because the
