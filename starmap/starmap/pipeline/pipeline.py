@@ -14,6 +14,10 @@ from . import pipeline_utils
 
 logger = logging.getLogger(__name__)
 
+# Do not analyze or deconv DAPI, RNA, or RFP.
+# In addition, upstream code may use different designations for no-encoding. <sigh>
+SKIP_ENCODINGS = {"DAPI", "RNA", "RFP", "null", "empty", "", None}
+
 
 class PipelineError(Exception):
     pass
@@ -242,10 +246,7 @@ def get_schema_and_models(db_name=None):
                 if "acquisition_round" in ekey:
                     del ekey["acquisition_round"]
 
-                restrict = [
-                    {"acquisition_channel_encoding": e}
-                    for e in {"DAPI", "RNA", "null", "", None}
-                ]
+                restrict = [{"acquisition_channel_encoding": e} for e in SKIP_ENCODINGS]
                 query = (self.AcquisitionRound * self.AcquisitionChannel) & ekey
                 query = query - {"acquisition_round_kind": "combinatorial"} - restrict
                 rounds, channels = query.fetch(
@@ -604,7 +605,7 @@ def get_schema_and_models(db_name=None):
                 acq_channels = query.fetch(order_by="acquisition_channel")
                 for acq_channel in acq_channels:
                     encoding = acq_channel["acquisition_channel_encoding"]
-                    if encoding not in {"DAPI", "RNA", "", "null", None}:
+                    if encoding not in SKIP_ENCODINGS:
                         deconv_channels.append(acq_channel["acquisition_channel"])
 
                 path = self.owned_filepath("preprocess_round_path", key)
