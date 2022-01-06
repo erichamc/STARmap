@@ -1,4 +1,4 @@
-starmap_image_tag = "2022.1.4"
+starmap_image_tag = "2022.1.5"
 
 runner_specs = {
   "local" : { "memory" : "45G", "replicas" : 1 },

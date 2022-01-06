@@ -42,12 +42,12 @@ def reconcile_clusters(models, gateway):
     dask_clusters = set(dask_clusters)
 
     extra_gateway = gateway_clusters - dask_clusters
-    logging.info("Extra gateway clusters: ", extra_gateway)
+    logging.info("Extra gateway clusters: %s", extra_gateway)
     for c in extra_gateway:
         gateway.stop_cluster(c)
 
     extra_dask = dask_clusters - gateway_clusters
-    logging.info("Extra dask clusters: ", extra_dask)
+    logging.info("Extra dask clusters: %s", extra_dask)
     for c in extra_dask:
         (models.DaskClusterDetails & {"cluster_name": c}).delete()
 

@@ -3,7 +3,7 @@
 {% block title %}Dask Clusters{% endblock %}
 
 {% block content %}
-<table class="table table-bordered w-auto">
+<table class="table table-bordered w-auto data-table">
     <caption>List of Dask Clusters</caption>
     <thead class="table-light">
         <tr>
@@ -28,5 +28,14 @@
         {% endfor %}
     </tbody>
 </table>
+
+
+{% block scripts %}
+<script type="text/javascript">
+    $(document).ready(function () {
+        $('.data-table').DataTable();
+    });
+</script>
+{% endblock %}
 
 {% endblock %}

@@ -10,7 +10,6 @@ import re
 import urllib.parse
 import zlib
 
-import dask_gateway
 import datajoint as dj
 import kubernetes
 import numpy as np
@@ -204,9 +203,10 @@ def jobs():
 @register_breadcrumb(pipeline_bp, ".clusters", "Dask Clusters")
 def clusters():
     """View state of dask clusters."""
-    api_token = os.environ.get("JUPYTERHUB_API_TOKEN")
-    if not api_token:
-        abort(403)
+    try:
+        api_token = os.environ["JUPYTERHUB_API_TOKEN"]
+    except KeyError:
+        return render_template("not_available_local.html", title="Dask Clusters")
 
     hash_object = hashlib.md5(api_token.encode("utf-8"))
     api_token_hash = hash_object.hexdigest()
@@ -221,6 +221,11 @@ def clusters():
 @pipeline_bp.route("/pod_killer", methods=["GET", "POST"])
 @register_breadcrumb(pipeline_bp, ".pod_killer", "Pod Killer")
 def pod_killer():
+    try:
+        import dask_gateway
+    except RuntimeError:
+        return render_template("not_available_local.html", title="Pod Killer")
+
     gateway = dask_gateway.Gateway()
     cluster_names = sorted([c.name for c in gateway.list_clusters()])
 
@@ -274,10 +279,13 @@ def todo():
     table_names = get_sorted_computed_tables(models.schema, models)
     work = []
 
-    join = os.environ["DASK_TABLE_JOIN"]
-    join = json.loads(join)
-    join = join["join_data"]
-    join = {e["table"]: e["kind"] for e in join}
+    join = os.environ.get("DASK_TABLE_JOIN")
+    if join:
+        join = json.loads(join)
+        join = join["join_data"]
+        join = {e["table"]: e["kind"] for e in join}
+    else:
+        join = {}
 
     processing = getattr(models, "Processing")
     specification = getattr(models, "Specification")
@@ -290,7 +298,7 @@ def todo():
             {
                 "order": order,
                 "table_name": table_name,
-                "cluster_kind": join[table_name],
+                "cluster_kind": join.get(table_name),
                 "num_jobs": num_jobs,
             }
         )
