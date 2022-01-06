@@ -26,6 +26,7 @@ setuptools.setup(
     python_requires=">=3.7",
     scripts=[
         "starmap/pipeline/starmap_runner.py",
+        "starmap/pipeline/starmap_scavenger.py",
     ],
     package_data={
         "starmap": ["segmentation/cellpose_models/*"],

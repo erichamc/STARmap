@@ -99,6 +99,73 @@ resource "kubernetes_deployment" "runner" {
   }
 }
 
+resource "kubernetes_deployment" "scavenger" {
+
+  metadata {
+    name      = "scavenger"
+    namespace = kubernetes_namespace.starmap.metadata[0].name
+    labels    = { app = "scavenger" }
+  }
+  spec {
+    replicas = 1
+    selector {
+      match_labels = { app = "scavenger" }
+    }
+    template {
+      metadata {
+        labels = { app = "scavenger" }
+      }
+      spec {
+        container {
+          name              = "runner"
+          image             = "gcr.io/starmap-251322/starmap_worker:${var.starmap_image_tag}"
+          image_pull_policy = "Always"
+
+          command = ["starmap_scavenger.py"]
+
+          resources {
+            limits = {
+              cpu    = "0.1"
+              memory = "1GB"
+            }
+            requests = {
+              cpu    = "0.1"
+              memory = "1GB"
+            }
+          }
+
+          # TODO: This cannot be part of env_from (below) because the
+          # variable name is different than the key name.  We should unify
+          # these names in the code where this variable is implicitly used,
+          # and have the code always use WORKER_TOKEN.
+          env {
+            name = "JUPYTERHUB_API_TOKEN"
+            value_from {
+              secret_key_ref {
+                key      = "WORKER_TOKEN"
+                name     = "common-secrets"
+                optional = "false"
+              }
+            }
+          }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.output_directory_config.metadata.0.name
+              optional = false
+            }
+          }
+          env_from {
+            secret_ref {
+              name     = kubernetes_secret.db_secrets.metadata.0.name
+              optional = false
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 resource "kubernetes_service_account_v1" "frontend" {
   metadata {
     name      = "frontend"
