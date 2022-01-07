@@ -1,7 +1,7 @@
 """Common utilities for multiple piplines."""
 import logging
-from starmap import storage
 
+from starmap import storage
 from starmap.utils import os_lib
 
 logger = logging.getLogger(__name__)

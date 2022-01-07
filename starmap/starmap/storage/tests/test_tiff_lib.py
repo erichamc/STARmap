@@ -1,5 +1,6 @@
 """Tests for tiff_lib.py module."""
 import os
+
 import pytest
 from xmldiff.main import diff_texts
 

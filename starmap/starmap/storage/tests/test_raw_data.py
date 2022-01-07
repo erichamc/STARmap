@@ -6,7 +6,6 @@ import pytest
 
 from starmap.storage import raw_data
 
-
 ROUND_NAME = "2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct"
 
 

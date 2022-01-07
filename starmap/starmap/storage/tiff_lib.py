@@ -1,9 +1,11 @@
-import dask
 import json
+
+import dask
 import numpy as np
 from jinja2 import Template
 
 from starmap.utils import io_lib, os_lib
+
 from . import common
 
 
