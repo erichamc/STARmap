@@ -362,7 +362,7 @@ class DataApi:
         df_encodings = self.encodings()
         return df.join(df_encodings, on=["round", "channel"])
 
-    def dump_cell_data(self, filename=None, format=None, save_hulls=False):
+    def dump_cell_data(self, filename=None, format="fixed", save_hulls=False):
         """Creates hdf file with cell metadata, signal, and convex hulls.
 
         Parameters
@@ -396,7 +396,7 @@ class DataApi:
             # Only fixed format (which uses pickle) works for hulls
             df_hulls.to_hdf(filename, "hulls", format="fixed")
 
-    def dump_dot_data(self, filename=None, format=None):
+    def dump_dot_data(self, filename=None, format="fixed"):
         """Creates hdf file with dot metadata, signal, barcode, gene calls, and cell location.
 
         Parameters
