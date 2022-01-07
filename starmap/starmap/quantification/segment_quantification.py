@@ -173,9 +173,9 @@ def analyze_signal_chunk(image, nucleus, cell, rnd):
     cell_body = cell.copy()
     cell_body[nucleus > 0] = 0
 
-    df_n = analyze_signal_mask(image, nucleus, rnd)
-    df_c = analyze_signal_mask(image, cell, rnd)
-    df_cb = analyze_signal_mask(image, cell_body, rnd)
+    df_n = analyze_signal_mask(image, nucleus)
+    df_c = analyze_signal_mask(image, cell)
+    df_cb = analyze_signal_mask(image, cell_body)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -187,7 +187,7 @@ def analyze_signal_chunk(image, nucleus, cell, rnd):
     return df.astype({"kind": KIND_DTYPE})
 
 
-def analyze_signal_mask(image, mask, rnd):
+def analyze_signal_mask(image, mask):
     assert image.shape[0] == 1
 
     objs, segments = find_objects(mask)
