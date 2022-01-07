@@ -250,7 +250,7 @@ def pod_killer():
         )
 
         if not len(sorted_pods):
-            flash("No workers found in cluster {cluster_name}", category="danger")
+            flash(f"No workers found in cluster {cluster_name}", category="danger")
         else:
             kubernetes.config.load_incluster_config()
             namespace = "starmap"
