@@ -17,7 +17,7 @@ resource "null_resource" "k8s_creds" {
 
 resource "null_resource" "node_termination_handler" {
   provisioner "local-exec" {
-    command = "TEMPDIR=$(mktemp -d) && git clone https://github.com/GoogleCloudPlatform/k8s-node-termination-handler.git $TEMPDIR && kubectl apply -k $TEMPDIR/deploy"
+    command = "TEMPDIR=$(mktemp -d) && git clone https://github.com/deisseroth-lab/k8s-node-termination-handler.git $TEMPDIR && cd $TEMPDIR && git checkout fd02a053c5597bdc78d1cb79c5d9a750c2ec5393 && kubectl apply -k deploy"
   }
   triggers = {
     k8s_creds = null_resource.k8s_creds.id
