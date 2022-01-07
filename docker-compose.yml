@@ -19,7 +19,7 @@ services:
   # WORKER - starmap_worker is based on rebuilds of 2 existing images using cuda as base container
 
   miniforge3:
-    image: gcr.io/starmap-251322/miniforge3:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/miniforge3:${TAG}
     build:
       context: github.com/deisseroth-lab/miniforge-images.git#base-arg:ubuntu
       dockerfile: Dockerfile
@@ -28,26 +28,26 @@ services:
         TARGETPLATFORM: "amd64"
 
   dask_worker:
-    image: gcr.io/starmap-251322/dask_worker:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/dask_worker:${TAG}
     build:
       context: github.com/dask/dask-docker.git#main:base
       dockerfile: Dockerfile
       args:
-        BASE_CONTAINER: gcr.io/starmap-251322/miniforge3:${TAG}
+        BASE_CONTAINER: us-central1-docker.pkg.dev/starmap-251322/starmap/miniforge3:${TAG}
         python: "3.8"
         release: "2021.12.0"
 
   starmap_worker:
-    image: gcr.io/starmap-251322/starmap_worker:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_worker:${TAG}
+        - BASE_CONTAINER=us-central1-docker.pkg.dev/starmap-251322/starmap/dask_worker:${TAG}
         - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
 
   # NOTEBOOK - starmap_notebook is based on rebuilds of 2 existing images using cuda as base container
   base_notebook:
-    image: gcr.io/starmap-251322/base-notebook:lab
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/base-notebook:lab
     build:
       context: github.com/jupyter/docker-stacks.git#master:base-notebook
       dockerfile: Dockerfile
@@ -56,31 +56,31 @@ services:
         PYTHON_VERSION: "3.8"
 
   dask_notebook:
-    image: gcr.io/starmap-251322/dask_notebook:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/dask_notebook:${TAG}
     build:
       context: github.com/deisseroth-lab/dask-docker.git#dlab:notebook
       dockerfile: Dockerfile
       args:
-        base: gcr.io/starmap-251322
+        base: us-central1-docker.pkg.dev/starmap-251322/starmap
         python: "3.8"
         release: "2021.12.0"
 
   starmap_notebook:
-    image: gcr.io/starmap-251322/starmap_notebook:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_notebook:${TAG}
     build:
       context: ./starmap
       args:
-        - BASE_CONTAINER=gcr.io/starmap-251322/dask_notebook:${TAG}
+        - BASE_CONTAINER=us-central1-docker.pkg.dev/starmap-251322/starmap/dask_notebook:${TAG}
         - DEVEL_CONTAINER=nvidia/cuda:10.2-devel-ubuntu18.04
 
   # FRONTEND
 
   starmap_frontend:
-    image: gcr.io/starmap-251322/starmap_frontend:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_frontend:${TAG}
     build: ./frontend
 
   # VIEWER
 
   starmap_viewer:
-    image: gcr.io/starmap-251322/starmap_viewer:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_viewer:${TAG}
     build: ./viewer

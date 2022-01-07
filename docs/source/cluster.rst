@@ -16,6 +16,21 @@ Data Portal.
 One Time Setup
 ==============
 
+gcloud login
+------------
+
+The commands to setup the cluster require logging into a Google Cloud Project,
+and seeting up some basic permissions.  The docker authentication below
+allows you to push images to the internal docker repository -- use the location
+you are planning to launch the cluster.
+
+```shell
+gcloud auth login
+gcloud auth application-default Login
+# Modify us-central1 to be your location
+gcloud auth configure-docker us-central1-docker.pkg.dev
+```
+
 Domain Name
 ------------
 

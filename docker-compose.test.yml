@@ -28,7 +28,7 @@ services:
       retries: 6
 
   test:
-    image: gcr.io/starmap-251322/starmap_worker:${TAG}
+    image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${TAG}
     volumes:
       - ${TESTDATA_BIG:?TESTDATA_BIG env var not set}:/testdata_big
     environment:

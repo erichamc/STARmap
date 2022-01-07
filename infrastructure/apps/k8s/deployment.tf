@@ -27,7 +27,7 @@ resource "kubernetes_deployment" "runner" {
       spec {
         container {
           name              = "runner"
-          image             = "gcr.io/starmap-251322/starmap_worker:${var.starmap_image_tag}"
+          image             = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${var.starmap_image_tag}"
           image_pull_policy = "Always"
 
           command = ["starmap_runner.py"]
@@ -118,7 +118,7 @@ resource "kubernetes_deployment" "scavenger" {
       spec {
         container {
           name              = "runner"
-          image             = "gcr.io/starmap-251322/starmap_worker:${var.starmap_image_tag}"
+          image             = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${var.starmap_image_tag}"
           image_pull_policy = "Always"
 
           command = ["starmap_scavenger.py"]
@@ -227,7 +227,7 @@ resource "kubernetes_deployment" "frontend" {
         service_account_name = kubernetes_service_account_v1.frontend.metadata[0].name
         container {
           name              = "frontend"
-          image             = "gcr.io/starmap-251322/starmap_frontend:${var.starmap_image_tag}"
+          image             = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_frontend:${var.starmap_image_tag}"
           image_pull_policy = "Always"
 
           resources {

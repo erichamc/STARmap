@@ -60,7 +60,7 @@ jupyterhub:
       limit: 7
       guarantee: 7
     image:
-      name: gcr.io/starmap-251322/starmap_notebook
+      name: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_notebook
       tag: null
       pullPolicy: Always
     startTimeout: 600
@@ -164,7 +164,7 @@ dask-gateway:
         apiToken: UNSET
     backend:
       image:
-        name: gcr.io/starmap-251322/starmap_worker
+        name: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker
         tag: null
         pullPolicy: Always
       scheduler:

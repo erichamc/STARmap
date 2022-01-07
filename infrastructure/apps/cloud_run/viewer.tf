@@ -5,7 +5,7 @@ resource "google_cloud_run_service" "viewer" {
   template {
     spec {
       containers {
-        image = "gcr.io/starmap-251322/starmap_viewer:${var.starmap_image_tag}"
+        image = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_viewer:${var.starmap_image_tag}"
         ports {
           name           = "http1"
           container_port = 80
