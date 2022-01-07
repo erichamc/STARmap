@@ -186,13 +186,23 @@ class DaskClusterManager:
         min_workers = 1 if num_workers == 1 else num_workers // 2
         self.client.wait_for_workers(min_workers)
 
-    def adapt(self, min_workers=None, num_workers=None):
+    def adapt(self, start_workers=None, num_workers=None):
+        """Set cluster in adaptive mode
+
+        An adaptive cluster adapts betweeen 0 and num_workers, but will not start
+        processing until start_workers workers are present.
+
+        Parameters start_workers and num_workers must be passed in or be part of the
+        cluster definition.
+        """
         if not self.cluster:
             return
-        if min_workers is None:
-            min_workers = self._cluster_defn["min_workers"]
+        if start_workers is None:
+            start_workers = self._cluster_defn["min_workers"]
         if num_workers is None:
             num_workers = self._cluster_defn["num_workers"]
-        logger.info("Adapting cluster in range %d - %d", min_workers, num_workers)
-        self.cluster.adapt(min_workers, num_workers)
-        self.client.wait_for_workers(min_workers)
+        logger.info("Adapting cluster in range %d - %d", start_workers, num_workers)
+        self.cluster.adapt(start_workers, num_workers)
+        self.client.wait_for_workers(start_workers)
+        logger.info("Adapting cluster in range 0 - %d", num_workers)
+        self.cluster.adapt(0, num_workers)

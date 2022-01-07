@@ -84,7 +84,7 @@ def cluster_mgr(schema_models):
         "worker_cores": 0,
         "reserved_cores": 0,
         "worker_memory": 0,
-        "min_workers": 0,
+        "start_workers": 0,
         "num_workers": 0,
         "num_gpus": 0,
         "node_pool": None,
