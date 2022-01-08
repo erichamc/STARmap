@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TeraStitcher volume_format="TiledXY|3Dseries">
+	<stacks_dir value="."/>
+	<ref_sys ref1="-2" ref2="1" ref3="3"/>
+	<voxel_dims D="1.96" H="0.3" V="-0.3"/>
+	<origin D="0.0" H="0.0" V="0.0"/>
+	<mechanical_displacements H="586.7" V="-586.7"/>
+	<dimensions stack_columns="2" stack_rows="2" stack_slices="-1"/>
+	<subimage resolution="0" timepoint="0"/>
+	<STACKS>
+		<Stack ABS_D="0" ABS_H="0" ABS_V="0" COL="0" ROW="0" DIR_NAME="." IMG_REGEX="2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct_F07.ims" N_BYTESxCHAN="2" N_CHANS="2" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="1946" ABS_V="0" COL="1" ROW="0" DIR_NAME="." IMG_REGEX="2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct_F00.ims" N_BYTESxCHAN="2" N_CHANS="2" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="0" ABS_V="1946" COL="0" ROW="1" DIR_NAME="." IMG_REGEX="2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct_F06.ims" N_BYTESxCHAN="2" N_CHANS="2" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+		<Stack ABS_D="0" ABS_H="1946" ABS_V="1946" COL="1" ROW="1" DIR_NAME="." IMG_REGEX="2020-02-03_14.16.23_degas_r1_dapi_stitchtest4x4w5pct_F01.ims" N_BYTESxCHAN="2" N_CHANS="2" STITCHABLE="no">
+			<NORTH_displacements/>
+			<EAST_displacements/>
+			<SOUTH_displacements/>
+			<WEST_displacements/>
+		</Stack>
+	</STACKS>
+</TeraStitcher>

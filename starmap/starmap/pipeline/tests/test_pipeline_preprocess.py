@@ -11,7 +11,7 @@ def test_qa(schema_models, cluster_mgr, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = testdata_big / "preprocess" / acq_name / (prefix + ".done")
+    done_file = testdata_big / acq_name / (prefix + ".done")
 
     # Insert metadata.
     models.AcquisitionDoneFile().insert1(
@@ -43,7 +43,7 @@ def test_pipeline_stitch_nodeconv(schema_models, cluster_mgr, testdata_big):
     schema, models = schema_models
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = testdata_big / "preprocess" / acq_name / (prefix + ".done")
+    done_file = testdata_big / acq_name / (prefix + ".done")
 
     models.PreprocessParams().insert1(
         dict(preprocess_params_name="passthrough", color_correction_version=0)
@@ -118,7 +118,7 @@ def test_pipeline_deconvolve(schema_models, cluster_mgr, testdata_big):
 
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = str(testdata_big / "preprocess" / acq_name / (prefix + ".done"))
+    done_file = str(testdata_big / acq_name / (prefix + ".done"))
 
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(
@@ -182,7 +182,7 @@ def test_pipeline_passthrough(schema_models, cluster_mgr, testdata_big):
 
     acq_name = "testacq"
     prefix = "testacq_round0_2020-02-03_14.16.23"
-    done_file = str(testdata_big / "preprocess" / acq_name / (prefix + ".done"))
+    done_file = str(testdata_big / acq_name / (prefix + ".done"))
 
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(dict(preprocess_params_name="noop"))
@@ -225,7 +225,7 @@ def test_pipeline_tiff_input_stitch(schema_models, cluster_mgr, testdata_big):
     schema, models = schema_models
 
     acq_name = "thick_comb_20211129"
-    done_file = str(testdata_big / "preprocess" / acq_name / (acq_name + ".done"))
+    done_file = str(testdata_big / acq_name / (acq_name + ".done"))
 
     # Insert a set of desired processing parameters
     models.PreprocessParams().insert1(

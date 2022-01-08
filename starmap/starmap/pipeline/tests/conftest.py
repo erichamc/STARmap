@@ -1,5 +1,4 @@
 import os
-import pathlib
 import uuid
 
 import pytest
@@ -33,11 +32,6 @@ def find_free_port():
         return portnum
 
     return _find_free_port
-
-
-@pytest.fixture
-def testdata():
-    return pathlib.Path(__file__).parent / "testdata"
 
 
 @pytest.fixture(autouse=True)

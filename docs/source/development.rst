@@ -8,9 +8,8 @@ Environment
 Code is written in python_ (v3.8) and uses pipenv_ to manage dependencies and
 virtual environments.
 
-Other than the ``starmap`` directory, any directory containing a ``Pipfile``
-has code that needs the dependencies in the ``Pipfile``.  To setup an environment
-for a given directory:
+Any directory containing a ``Pipfile`` has code that needs the dependencies
+in the ``Pipfile``.  To setup an environment for a given directory:
 
 .. code-block:: bash
 
@@ -20,19 +19,34 @@ for a given directory:
     pipenv install # Only needs to be done the first time.
 
 
-Updating starmap dependencies
-=================================
+Updating dependencies
+=====================
 
-The ``starmap`` directory contains a release library, and needs special care
-to update its dependencies.   The ``Pipfile`` tracks the dev dependencies, but
-the main code dependencies are tracked in ``starmap/setup.py``.
-After dependencies are changed, run the following
-command to update both the ``starmap/Pipfile.lock`` and ``starmap/requirements.txt``.
+The python packages (``starmap``, ``frontend``, ``docs``, and
+``infrastructure/apps/cloud_function/code``) maintain its direct dependencies
+within a ``Pipfile``.  For released packages, the dependencies are in the
+``setup.py`` file, and the Pipfile references the package itself.
+
+A full list of dependencies is generated in the ``Pipfile.lock`` file for
+reproducibility.  The list of dependencies, a dependency graph, and package
+licenses is recreated using:
 
 .. code-block:: bash
 
-    cd starmap
-    ./upgrade_deps.sh
+    ./requirements_update.sh <directory>
+
+Large File Storage
+==================
+
+Some of the bigger regression tests use large files that are tracked via
+`Data Version Control`_ (DVC).   These tests will be skipped if the
+data is not checked out.  To run these tests, `install DVC`_ and then
+issue the following command from within the repository:
+
+.. code-block:: bash
+
+    dvc pull
+
 
 Git Submodules
 ===============
@@ -48,3 +62,5 @@ out the submodule code, run the following within the repository.
 .. _Python: https://www.python.org/
 .. _pipenv: https://docs.pipenv.org/
 .. _git submodule: https://git-scm.com/book/en/v2/Git-Tools-Submodules
+.. _Data Version Control: https://dvc.org/
+.. _install DVC: https://dvc.org/doc/install

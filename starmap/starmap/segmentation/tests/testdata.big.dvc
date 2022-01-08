@@ -1,0 +1,5 @@
+outs:
+- md5: 46fc4dc7b0eca613d8285e482438b429.dir
+  size: 41649183
+  nfiles: 9
+  path: testdata.big

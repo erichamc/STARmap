@@ -74,7 +74,7 @@ def test_terastitch(tmp_path, testdata_big, force_remote):
     shape = (55, 2048, 2048)
 
     result = stitch.stitch_round(
-        str(testdata_big / "stitch_lib"),
+        str(testdata_big / "terastitch"),
         shape,
         NUM_CHANNELS,
         DTYPE,
@@ -83,6 +83,7 @@ def test_terastitch(tmp_path, testdata_big, force_remote):
         solutions_path=solutions_path,
         algorithm="terastitch",
         chunks=(128, 512, 512),
+        stitch_channel=0,
         stitch_params=(1, 50, 50),
         debug=DEBUG,
         force_remote=force_remote,

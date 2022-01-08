@@ -29,10 +29,7 @@ services:
 
   test:
     image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${TAG}
-    volumes:
-      - ${TESTDATA_BIG:?TESTDATA_BIG env var not set}:/testdata_big
     environment:
-      - TESTDATA_BIG=/testdata_big
       - DJ_HOST=testdb
       - DJ_USER=root
       - DJ_PASS=simple

@@ -24,9 +24,9 @@ def dask_sync():
 def test_calculate_shifts_chunk(
     benchmark, testdata_big, upsample_factor, expected_shift
 ):
-    chunk_base = tifffile.imread(testdata_big / "registration" / "cells.tiff")
+    chunk_base = tifffile.imread(testdata_big / "cells.tiff")
     # shift = (3.19, -22.42, 13.32)
-    chunk = tifffile.imread(testdata_big / "registration" / "cells_shifted.tiff")
+    chunk = tifffile.imread(testdata_big / "cells_shifted.tiff")
 
     actual = benchmark(
         registration_lib.calculate_shifts_chunk, chunk_base, chunk, upsample_factor
@@ -55,7 +55,7 @@ def test_apply_shifts():
 @pytest.mark.smoke
 @pytest.mark.gpu
 def test_apply_shift_chunk(benchmark, testdata_big):
-    data = tifffile.imread(testdata_big / "registration" / "cells.tiff")
+    data = tifffile.imread(testdata_big / "cells.tiff")
     shift = [2.2, -1.1, 3.2]
     expected = ndimage.shift(data, shift)
 

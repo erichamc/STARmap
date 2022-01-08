@@ -21,9 +21,9 @@ UPDATE_TESTDATA = False
         ("80x224x448_input", None, True, "80x224x448_expected"),
     ],
 )
-def test_segment_nucleus(testdata, image, sigma, chunked, expected):
+def test_segment_nucleus(testdata_big, image, sigma, chunked, expected):
     """Tests segmentation on dask array."""
-    data_image = read(testdata, image)
+    data_image = read(testdata_big, image)
 
     if chunked:
         data_image = data_image.rechunk({2: 224})
@@ -43,9 +43,9 @@ def test_segment_nucleus(testdata, image, sigma, chunked, expected):
         data_actual = data_actual.compute()
 
     if UPDATE_TESTDATA:
-        write(testdata, expected, data_actual)
+        write(testdata_big, expected, data_actual)
 
-    data_expected = read(testdata, expected)
+    data_expected = read(testdata_big, expected)
     assert_eq(data_actual, data_expected)
 
 
@@ -54,10 +54,10 @@ def test_segment_nucleus(testdata, image, sigma, chunked, expected):
 @pytest.mark.parametrize(
     "sigma,expected", [(None, "expected"), ((1, 3, 3), "filter_expected")]
 )
-def test_segment_cell(testdata, sigma, expected):
+def test_segment_cell(testdata_big, sigma, expected):
     """Tests cell segmentation on dask array."""
-    data_cell = read(testdata, "cell_80x224x224_input_rna")
-    data_nucleus = read(testdata, "cell_80x224x224_input_dapi")
+    data_cell = read(testdata_big, "cell_80x224x224_input_rna")
+    data_nucleus = read(testdata_big, "cell_80x224x224_input_dapi")
 
     data_actual = segmentation.segment_cell(
         data_cell,
@@ -68,9 +68,9 @@ def test_segment_cell(testdata, sigma, expected):
     )
 
     if UPDATE_TESTDATA:
-        write(testdata, f"cell_80x224x224_{expected}", data_actual)
+        write(testdata_big, f"cell_80x224x224_{expected}", data_actual)
 
-    data_expected = read(testdata, f"cell_80x224x224_{expected}")
+    data_expected = read(testdata_big, f"cell_80x224x224_{expected}")
     assert_eq(data_actual, data_expected)
 
 

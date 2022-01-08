@@ -90,17 +90,15 @@ def test_com_benchmark(benchmark, testdata_big):
     test_com_benchmark     8.6770  8.7183  8.6952  0.0152  8.6909  0.0171       2;0  0.1150       5           1
     -----------------------------------------------------------------------------------------------------------
     """
-    data_dir = testdata_big / "quantification"
-
-    nuc = storage.read_array(str(data_dir / "nucleus"))
-    cell = storage.read_array(str(data_dir / "cell"))
+    nuc = storage.read_array(str(testdata_big / "nucleus"))
+    cell = storage.read_array(str(testdata_big / "cell"))
 
     # Setup dask graph
     ddf = quantification.quantify_com(nuc, cell)
 
     (df,) = benchmark(dask.compute, ddf)
 
-    df_expected = pd.read_parquet(data_dir / "com.parquet")
+    df_expected = pd.read_parquet(testdata_big / "com.parquet")
     pd.testing.assert_frame_equal(df, df_expected)
 
 
@@ -113,16 +111,14 @@ def test_signal_benchmark(benchmark, testdata_big):
     test_signal_benchmark     6.9290  6.9517  6.9426  0.0097  6.9480  0.0149       1;0  0.1440       5           1
     --------------------------------------------------------------------------------------------------------------
     """
-    data_dir = testdata_big / "quantification"
-
-    data = storage.read_array(str(data_dir / "data"))
-    nuc = storage.read_array(str(data_dir / "nucleus"))
-    cell = storage.read_array(str(data_dir / "cell"))
+    data = storage.read_array(str(testdata_big / "data"))
+    nuc = storage.read_array(str(testdata_big / "nucleus"))
+    cell = storage.read_array(str(testdata_big / "cell"))
 
     # Setup dask graph
     ddf = quantification.quantify_signal(data, nuc, cell)
 
     (df,) = benchmark(dask.compute, ddf)
 
-    df_expected = pd.read_parquet(data_dir / "signal.parquet")
+    df_expected = pd.read_parquet(testdata_big / "signal.parquet")
     pd.testing.assert_series_equal(df, df_expected["sum"])

@@ -98,11 +98,10 @@ def test_single_round_combinatorial(
         models,
         cluster_mgr,
         tmp_path,
-        testdata_big,
+        testdata_big / "single_round_combinatorial",
         spec_pipeline,
         acq_name=acq_name,
         json_file=testdata / "single_round_combinatorial_test_config.json",
-        subdir="single_round_combinatorial",
         resolution=(236, 100, 100),
     )
 
@@ -203,11 +202,10 @@ def test_bOt16smv2(
         models,
         cluster_mgr,
         tmp_path,
-        testdata_big,
+        testdata_big / "bOt16smv2",
         spec_pipeline,
         acq_name=acq_name,
         json_file=testdata / "bOt16smv2_OFC40_odt_config.json",
-        subdir="bOt16smv2",
         resolution=(1000, 300, 300),
     )
 
@@ -317,11 +315,10 @@ def test_20201028ofc200retro4v2(
         models,
         cluster_mgr,
         tmp_path,
-        testdata_big,
+        testdata_big / "20201028ofc200retro4v2",
         spec_pipeline,
         acq_name=acq_name,
         json_file=testdata / "20201028ofc200retro4v2_ofc200_bc5_t4sm_v2_config.json",
-        subdir="20201028ofc200retro4v2",
         resolution=(236, 100, 100),
     )
 
@@ -405,11 +402,10 @@ def setup_pipeline(
     models,
     cluster_mgr,
     tmp_path,
-    testdata_big,
+    data_dir,
     spec_pipeline,
     acq_name,
     json_file,
-    subdir,
     resolution,
 ):
     # Setup the parameters for the pipeline
@@ -423,9 +419,7 @@ def setup_pipeline(
     models.Processing.insert1(proc)
 
     # Insert fake metadata and data for everything up to stitch.
-    shape_zyx = setup_fake_data(
-        subdir, spec_acq, models, tmp_path, testdata_big, resolution
-    )
+    shape_zyx = setup_fake_data(data_dir, spec_acq, models, tmp_path, resolution)
 
     # The topological sort order that `pipeline.populate` is not guaranteed to
     # fully complete an acquisition in less than 3 passes.
@@ -635,8 +629,8 @@ def setup_fake_acq(models, tmp_path, acq_name, json_file):
     return {"acquisition_name": acq_name}
 
 
-def setup_fake_data(subdir, spec_acq, models, tmp_path, testdata_big, resolution):
-    data_arr = storage.read_array(str(testdata_big / "pipeline" / subdir))
+def setup_fake_data(data_dir, spec_acq, models, tmp_path, resolution):
+    data_arr = storage.read_array(str(data_dir))
 
     acq_rounds = models.Acquisition.AcquisitionRound() & spec_acq
     for acq_round in acq_rounds.fetch("KEY"):
