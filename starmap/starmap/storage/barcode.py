@@ -6,12 +6,26 @@ class BarcodeError(Exception):
 
 
 def normalize_schema(raw_schema):
-    schema = {"rounds": round_encoding(raw_schema)}
+    schema = {
+        "rounds": round_encoding(raw_schema),
+        "meta": reformat_meta(raw_schema.get("meta", {})),
+    }
     if "gene_to_barcode" in raw_schema["mappings"]:
         schema["barcode_map"] = barcode_to_gene_dict_from_mappings(
             raw_schema["mappings"]
         )
     return schema
+
+
+def reformat_meta(meta):
+    """Reformat metadata into standard naming, using empty string for missing info."""
+    return {
+        "lab": meta.get("lab", ""),
+        "location": meta.get("location", meta.get("device", "")),
+        "user": meta.get("user", meta.get("name", "")),
+        "protocol": meta.get("protocol", meta.get("chemistry", "")),
+        "project": meta.get("project", ""),
+    }
 
 
 def round_encoding(raw_schema):

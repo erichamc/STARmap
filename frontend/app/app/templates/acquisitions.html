@@ -12,6 +12,8 @@
     <thead class="table-light">
         <tr>
             <th>Acquisition</th>
+            <th>User</th>
+            <th>Lab</th>
             <th>Num Rounds</th>
             <th>FOV Layout</th>
             <th>FOV Shape</th>
@@ -28,6 +30,8 @@
                     {{ a.acquisition_name }}
                 </a>
             </td>
+            <td>{{ a.user }}</td>
+            <td>{{ a.lab }}</td>
             <td>{{ a.num_rounds }}</td>
             <td>{{ a.acquisition_round_layout_shape|cross }}</td>
             <td>{{ a.acquisition_round_shape|cross }}</td>

@@ -215,11 +215,18 @@ def get_schema_and_models(db_name=None):
             acquisition_done_file_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+        # TODO: Once the following is resolved, migrate to element-lab
+        # https://github.com/datajoint/datajoint-python/issues/979
         @schema
         class Acquisition(dj.Computed):
             definition = """
             -> AcquisitionDoneFile
             ---
+            user: varchar(32)
+            lab: varchar(24)
+            location: varchar(32)
+            project: varchar(32)
+            protocol: varchar(16)
             acquisition_path: varchar(2000)
             acquisition_barcode_map = NULL: blob
             acquisition_ts = CURRENT_TIMESTAMP : timestamp

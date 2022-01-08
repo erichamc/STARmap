@@ -700,3 +700,9 @@ rounds:
   - encoding: null
     fluorophore: '565'
   kind: stain
+meta:
+  lab: ''
+  location: 'alpha1_3'
+  user: 'Ethan Richman'
+  protocol: 'STARmap2.0'
+  project: ''

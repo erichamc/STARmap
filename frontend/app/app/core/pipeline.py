@@ -22,7 +22,6 @@ from bokeh import plotting
 from flask import (
     Blueprint,
     Markup,
-    abort,
     flash,
     jsonify,
     redirect,

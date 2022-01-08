@@ -1696,3 +1696,9 @@ rounds:
   - encoding: null
     fluorophore: '594'
   kind: stain
+meta:
+  lab: ''
+  location: ''
+  user: ''
+  protocol: ''
+  project: ''

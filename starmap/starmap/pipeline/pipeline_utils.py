@@ -22,7 +22,9 @@ def add_acquisition(models, key):
         logger.error("Done file does not correspond to final JSON file")
 
     acq_dct = dict(
-        acquisition_path=path, acquisition_barcode_map=schema.get("barcode_map")
+        acquisition_path=path,
+        acquisition_barcode_map=schema.get("barcode_map"),
+        **schema["meta"],
     )
     acq_key = {**key, **acq_dct}
     models.Acquisition.insert1(acq_key)

@@ -3,12 +3,27 @@
 {% block title %}Acquisition: {{ acquisition_info.acquisition_name }}{% endblock %}
 
 {% block content %}
-
+{% set missing='--none--' %}
 
 <div class="row">
     <div class="col-md-6">
 
         <dl>
+            <dt>User</dt>
+            <dd>{{ acquisition_info.acquisition.user or missing }}</dd>
+
+            <dt>Lab</dt>
+            <dd>{{ acquisition_info.acquisition.lab or missing }}</dd>
+
+            <dt>Location</dt>
+            <dd>{{ acquisition_info.acquisition.location or missing }}</dd>
+
+            <dt>Project</dt>
+            <dd>{{ acquisition_info.acquisition.project or missing }}</dd>
+
+            <dt>Protocol</dt>
+            <dd>{{ acquisition_info.acquisition.protocol or missing }}</dd>
+
             <dt>
                 Raw IMS (HDF5) GCS Directories
             </dt>
@@ -145,7 +160,7 @@
                 <tr>
                     <td>{{ channel.acquisition_round }}</td>
                     <td>{{ channel.acquisition_channel }}</td>
-                    <td>{{ channel.acquisition_channel_encoding or '--none--' }}</td>
+                    <td>{{ channel.acquisition_channel_encoding or missing }}</td>
                 </tr>
                 {% endfor %}
             </tbody>

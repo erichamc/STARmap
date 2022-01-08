@@ -1,4 +1,11 @@
 {
+    "meta": {
+        "lab": "",
+        "location": "",
+        "user": "",
+        "protocol": "",
+        "project": ""
+    },
     "rounds": [
         {
             "channels": [

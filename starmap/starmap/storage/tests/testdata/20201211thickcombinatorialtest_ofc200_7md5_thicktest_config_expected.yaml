@@ -1672,3 +1672,9 @@ rounds:
   - encoding: combinatorial
     fluorophore: '594'
   kind: combinatorial
+meta:
+  lab: ''
+  location: ''
+  user: ''
+  protocol: ''
+  project: ''
