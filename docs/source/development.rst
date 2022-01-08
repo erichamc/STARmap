@@ -38,8 +38,37 @@ licenses is recreated using:
 Large File Storage
 ==================
 
+Large files are stored using two different systems.
+
+1. Required files are
+stored in `Git LFS`_, and will automatically be checked out when the
+repository is cloned if Git LFS is installed.  The cellpose models fall
+into this category.
+
+2. Optional files are stored in `Data Version Control`_.  These include
+files used in large regression tests, and are *not* checked out when cloning
+the repository.  To run these tests, the data nees to be separate pulled.
+
+Git LFS
+-------
+
+Large files required for StarMap operation are stored within
+`Git LFS`_.   First install Git LFS, and then do a second install
+for your user with the following command.  (Yes, both operations are
+called ``install`` to make things confusing.)  With Git LFS properly
+installed, the files will automatically be downloaded when cloning
+ths repository.
+
+.. code-block:: bash
+
+    git lfs install
+
+
+Data Version Control
+--------------------
+
 Some of the bigger regression tests use large files that are tracked via
-`Data Version Control`_ (DVC).   These tests will be skipped if the
+`Data Version Control`_ (DVC).  These tests will be skipped if the
 data is not checked out.  To run these tests, `install DVC`_ and then
 issue the following command from within the repository:
 
