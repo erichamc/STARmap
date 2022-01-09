@@ -127,7 +127,7 @@ def test_single_round_combinatorial(
     )
 
 
-@pytest.mark.slow(reason="45 seconds")
+@pytest.mark.slow(reason="33 seconds")
 @pytest.mark.filterwarnings(
     "ignore:No maxima survived mass- and size-based filtering:UserWarning:trackpy.feature"
 )
@@ -240,7 +240,7 @@ def test_bOt16smv2(
     )
 
 
-@pytest.mark.slow(reason="4 minutes")
+@pytest.mark.slow(reason="220 seconds")
 def test_20201028ofc200retro4v2(
     schema_models,
     cluster_mgr,
@@ -451,6 +451,11 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
     assert len(models.StitchRound()) == num_rounds
     assert len(models.StitchDone()) == 1
 
+    for rnd in range(num_rounds):
+        data_stitch = api.stitched_dask(rnd)
+        assert data_stitch.shape == (num_channels,) + shape_zyx
+        assert data_stitch.dtype == np.uint16
+
     assert len(models.StitchConvertRound()) == num_rounds
     for rnd in range(num_rounds):
         query = models.StitchConvertRound & proc & {"acquisition_round": rnd}
@@ -473,6 +478,7 @@ def check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx
         assert shifts.shape == (num_channels, 1, 1, 1, 3)
         data_reg = api.registered_dask(rnd)
         assert data_reg.shape == (num_channels,) + shape_zyx
+        assert data_reg.dtype == np.uint16
 
     assert len(models.RegisterFullDone & proc) == 1
 

@@ -81,13 +81,13 @@ def make_df(kind, segment, total):
     ).astype({"kind": quantification.KIND_DTYPE})
 
 
-@pytest.mark.slow(reason="10 seconds")
-def test_com_benchmark(benchmark, testdata_big):
+@pytest.mark.smoke
+def test_com_benchmark(benchmark, testdata, testdata_big):
     """
     -------------------------------------------- benchmark: 1 tests -------------------------------------------
     Name (time in s)          Min     Max    Mean  StdDev  Median     IQR  Outliers     OPS  Rounds  Iterations
     -----------------------------------------------------------------------------------------------------------
-    test_com_benchmark     8.6770  8.7183  8.6952  0.0152  8.6909  0.0171       2;0  0.1150       5           1
+    test_com_benchmark     1.4434  1.4598  1.4533  0.0066  1.4524  0.0095       1;0  0.6881       5           1
     -----------------------------------------------------------------------------------------------------------
     """
     nuc = storage.read_array(str(testdata_big / "nucleus"))
@@ -98,18 +98,18 @@ def test_com_benchmark(benchmark, testdata_big):
 
     (df,) = benchmark(dask.compute, ddf)
 
-    df_expected = pd.read_parquet(testdata_big / "com.parquet")
+    df_expected = pd.read_parquet(testdata / "com.parquet")
     pd.testing.assert_frame_equal(df, df_expected)
 
 
-@pytest.mark.slow(reason="10 seconds")
-def test_signal_benchmark(benchmark, testdata_big):
+@pytest.mark.smoke
+def test_signal_benchmark(benchmark, testdata, testdata_big):
     """
-    --------------------------------------------- benchmark: 1 tests ---------------------------------------------
-    Name (time in s)             Min     Max    Mean  StdDev  Median     IQR  Outliers     OPS  Rounds  Iterations
-    --------------------------------------------------------------------------------------------------------------
-    test_signal_benchmark     6.9290  6.9517  6.9426  0.0097  6.9480  0.0149       1;0  0.1440       5           1
-    --------------------------------------------------------------------------------------------------------------
+    -------------------------------------------------- benchmark: 1 tests --------------------------------------------------
+    Name (time in ms)              Min       Max      Mean   StdDev    Median      IQR  Outliers     OPS  Rounds  Iterations
+    ------------------------------------------------------------------------------------------------------------------------
+    test_signal_benchmark     576.7428  622.7488  591.4016  18.5054  582.6236  19.9818       1;0  1.6909       5           1
+    ------------------------------------------------------------------------------------------------------------------------
     """
     data = storage.read_array(str(testdata_big / "data"))
     nuc = storage.read_array(str(testdata_big / "nucleus"))
@@ -120,5 +120,5 @@ def test_signal_benchmark(benchmark, testdata_big):
 
     (df,) = benchmark(dask.compute, ddf)
 
-    df_expected = pd.read_parquet(testdata_big / "signal.parquet")
+    df_expected = pd.read_parquet(testdata / "signal.parquet")
     pd.testing.assert_series_equal(df, df_expected["sum"])

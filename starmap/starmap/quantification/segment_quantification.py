@@ -6,11 +6,11 @@ import dask.array as da
 import dask.dataframe as dd
 import numpy as np
 import pandas as pd
-from scipy import ndimage
-from scipy.ndimage import measurements
-from skimage import segmentation
 
 KIND_DTYPE = pd.CategoricalDtype(["nucleus", "cell", "cell_body"])
+FAST_DTYPES = {
+    np.dtype(d) for d in ["int32", "float16", "float32", "float64", "uint32", "uint64"]
+}
 
 
 def quantify_com(nucleus, cell):
@@ -29,6 +29,9 @@ def quantify_com(nucleus, cell):
         index: kind, segment
         columns: count, weight, com_0, com_1, ...
     """
+    assert nucleus.dtype in FAST_DTYPES
+    assert cell.dtype in FAST_DTYPES
+
     nucleus = da.asarray(nucleus)
     cell = da.asarray(cell)
     assert nucleus.chunks == cell.chunks
@@ -62,12 +65,15 @@ def make_meta_com(ndim):
 
 
 def analyze_com_chunk(nucleus, cell, offset):
-    cell_body = cell.copy()
-    cell_body[nucleus > 0] = 0
+    import cupy as cp
+
+    nucleus = cp.asarray(nucleus)
+    cell = cp.asarray(cell)
 
     df_n = analyze_com_mask(nucleus, offset)
     df_c = analyze_com_mask(cell, offset)
-    df_cb = analyze_com_mask(cell_body, offset)
+    cell[nucleus > 0] = 0  # OK to modify because it is a local copy
+    df_cb = analyze_com_mask(cell, offset)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -77,28 +83,29 @@ def analyze_com_chunk(nucleus, cell, offset):
 
 
 def analyze_com_mask(mask, offset):
-    objs, segments = find_objects(mask)
+    import cupy as cp
+    from cupyx.scipy import ndimage
 
-    count = np.empty(len(segments), np.int32)
-    com = np.empty((len(segments), mask.ndim), dtype=np.float32)
+    index = cp.unique(mask)
+    assert index[0] == 0
+    index = index[1:]
+    index_np = cp.asnumpy(index)
 
-    for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
-        mask_idx = mask[obj]
+    # Bool triggers slow CUDA path, so use a dtype that takes fast-path.
+    mask_bool32 = (mask > 0).astype(cp.int32)
 
-        count_idx = np.count_nonzero(mask_idx == segment)
-        count[idx_obj] = count_idx
+    count = ndimage.sum_labels(mask_bool32, mask, index)
+    count = count.astype(np.int32)
 
-        image_ones = np.ones(mask_idx.shape, dtype=np.int64)
-        com_idx = measurements.center_of_mass(image_ones, mask_idx, segment)
+    com = ndimage.center_of_mass(mask, mask, index)
+    com = cp.asarray(com)
 
-        obj_offset = np.array([o.start for o in obj])
-        com[idx_obj] = count_idx * (com_idx + obj_offset + offset)
+    data = {"count": cp.asnumpy(count)}
+    for dim in range(mask.ndim):
+        com_dim = count * (com[:, dim] + offset[dim])
+        data[f"com_{dim}"] = cp.asnumpy(com_dim.astype(cp.float32))
 
-    data = {"count": count}
-    for d in range(com.shape[1]):
-        data[f"com_{d}"] = com[:, d]
-
-    return pd.DataFrame(data, index=pd.Int64Index(segments, name="segment"))
+    return pd.DataFrame(data, index=pd.Int64Index(index_np, name="segment"))
 
 
 def quantify_signal(image, nucleus, cell):
@@ -121,6 +128,13 @@ def quantify_signal(image, nucleus, cell):
         index: kind, round, channel, segment
         columns: sum
     """
+    assert nucleus.dtype in FAST_DTYPES
+    assert cell.dtype in FAST_DTYPES
+    if image.dtype == np.uint16:
+        image = image.astype(np.float32)
+    else:
+        assert image.dtype in FAST_DTYPES
+
     image = da.asarray(image).rechunk({0: 1, 1: -1})
     nucleus = da.asarray(nucleus)
     cell = da.asarray(cell)
@@ -170,12 +184,18 @@ def make_meta_signal():
 
 
 def analyze_signal_chunk(image, nucleus, cell, rnd):
-    cell_body = cell.copy()
-    cell_body[nucleus > 0] = 0
+    import cupy as cp
 
+    image = cp.asarray(image)
+
+    nucleus = cp.asarray(nucleus)
     df_n = analyze_signal_mask(image, nucleus)
+
+    cell = cp.asarray(cell)
     df_c = analyze_signal_mask(image, cell)
-    df_cb = analyze_signal_mask(image, cell_body)
+
+    cell[nucleus > 0] = 0  # OK to modify because it is a local copy.
+    df_cb = analyze_signal_mask(image, cell)
 
     df_n["kind"] = "nucleus"
     df_c["kind"] = "cell"
@@ -190,36 +210,21 @@ def analyze_signal_chunk(image, nucleus, cell, rnd):
 def analyze_signal_mask(image, mask):
     assert image.shape[0] == 1
 
-    objs, segments = find_objects(mask)
+    import cupy as cp
+    from cupyx.scipy import ndimage
 
-    total = np.empty(len(segments), np.float32)
+    index = cp.unique(mask)
+    assert index[0] == 0
+    index = index[1:]
+    index_np = cp.asnumpy(index)
+
     df = []
     for channel in range(image.shape[1]):
-        img_chan = image[0, channel]
-        for idx_obj, (obj, segment) in enumerate(zip(objs, segments)):
-            total[idx_obj] = measurements.sum(
-                img_chan[obj], labels=mask[obj], index=segment
-            )
+        total = ndimage.sum_labels(image[0, channel], mask, index)
+        total = cp.asnumpy(total.astype(cp.float32))
         df_channel = pd.DataFrame(
             {"sum": total, "channel": np.int8(channel)},
-            index=pd.Int64Index(segments, name="segment"),
+            index=pd.Int64Index(index_np, name="segment"),
         )
         df.append(df_channel)
     return pd.concat(df)
-
-
-def find_objects(mask):
-    """Find object bounding boxes.
-
-    Returns
-    -------
-    objects: list of tuples of slices
-        Object bounding boxes as tuples of slices
-    labels: list of int
-        List of labels for the `objects` list.
-    """
-    # Need to relabel sequentially to `objects` will length len(labels).
-    # Otherwise `objects` will have length of max(label), which can be huge.
-    relabelled, fmap, _ = segmentation.relabel_sequential(mask)
-    objects = ndimage.find_objects(relabelled)
-    return objects, fmap.in_values[1:]

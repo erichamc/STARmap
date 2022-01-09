@@ -2003,9 +2003,10 @@ def get_schema_and_models(db_name=None):
 
                 # TODO: Understand data, make analysis more robust, and remove this.
                 if bg_subtraction:
+                    bg_subtraction = np.array(bg_subtraction, data_reg.dtype)
                     # Broadcast in channel dimension.
-                    bg_subtraction = np.array(bg_subtraction)[None, :, None, None, None]
-                    # Type is uint, so use where to be careful about negative values.
+                    bg_subtraction = bg_subtraction[None, :, None, None, None]
+                    # Type may be uint, so use where to be careful about negative values.
                     data_reg = da.where(
                         data_reg > bg_subtraction, data_reg - bg_subtraction, 0
                     )
