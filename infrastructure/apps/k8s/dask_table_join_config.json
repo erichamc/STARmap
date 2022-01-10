@@ -80,7 +80,7 @@
         },
         {
             "table": "Analyze",
-            "kind": "cpu-45",
+            "kind": "gpu-21",
             "max_calls": 1,
             "memory_gb": 45
         },

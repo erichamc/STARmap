@@ -2,8 +2,8 @@ starmap_image_tag = "2022.1.8"
 
 runner_specs = {
   "local" : { "memory" : "45G", "replicas" : 1 },
-  "cpu-45" : { "memory" : "10G", "replicas" : 0 },
-  "gpu-21" : { "memory" : "10G", "replicas" : 0 },
+  "cpu-45" : { "memory" : "10G", "replicas" : 2 },
+  "gpu-21" : { "memory" : "10G", "replicas" : 2 },
   "segment-45" : { "memory" : "10G", "replicas" : 0 },
   "stitch" : { "memory" : "10G", "replicas" : 0 },
 }
