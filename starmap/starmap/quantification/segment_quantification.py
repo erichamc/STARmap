@@ -95,8 +95,10 @@ def analyze_com_mask(mask, offset):
         # If the mask is empty, do not run any computation.
         # Also, center_of_mass will return an empty list in this case, not
         # a list of size mask.ndim that the code expects.)
-        data = {f"com_{dim}": [] for dim in range(mask.ndim)}
-        data["count"] = []
+        # NOTE: Keep columns in the same order
+        data = {"count": []}
+        for dim in range(mask.ndim):
+            data[f"com_{dim}"] = []
     else:
         # Bool triggers slow CUDA path, so use a dtype that takes fast-path.
         mask_bool32 = (mask > 0).astype(cp.int32)
