@@ -82,7 +82,7 @@
             "table": "Analyze",
             "kind": "gpu-21",
             "max_calls": 1,
-            "memory_gb": 45
+            "memory_gb": 21
         },
         {
             "table": "FeaturizeSparse",
