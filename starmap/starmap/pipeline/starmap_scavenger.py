@@ -14,10 +14,7 @@ def main():
     while True:
         start = time.time()
 
-        # Use a db transaction to be sure only one program attempts
-        # to reconcile at a time.
-        with models.DaskClusterDetails.connection.transaction:
-            reconcile_clusters(models, gateway)
+        reconcile_clusters(models, gateway)
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
