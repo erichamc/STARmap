@@ -1,5 +1,5 @@
 #!/bin/bash
 #
-# Copy state and vars to the cloud for safe-keeping
+# Copy sensitive vars to the cloud.
 
-for f in $(ls */*.auto.tfvars); do gsutil cp $f gs://starmap-terraform/tfvars/$f; done
+for f in $(ls */sensitive.auto.tfvars); do gsutil cp $f gs://starmap-terraform/tfvars/$f; done
