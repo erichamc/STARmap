@@ -46,7 +46,7 @@ def reconcile_clusters(models, gateway):
     extra_dask = dask_clusters - gateway_clusters
     logging.info("Extra dask clusters: %s", extra_dask)
     for c in extra_dask:
-        (models.DaskClusterDetails & {"cluster_name": c}).delete()
+        (models.DaskClusterDetails & {"cluster_name": c}).delete_quick()
 
 
 if __name__ == "__main__":
