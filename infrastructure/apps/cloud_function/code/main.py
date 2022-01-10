@@ -19,10 +19,12 @@ def gcs():
 
 def done_file_by_http(request):
     """Main entry point for handling StarMap done files based on http trigger."""
-    filename = request.args['filename']
+    filename = request.args["filename"]
     print('HTTP notification for "%s"' % filename)
+    if not filename.endswith(".done"):
+        return
     done_file_monitor(filename)
-    return 'OK'
+    return "OK"
 
 
 def done_file_by_trigger(data, context):
@@ -37,29 +39,24 @@ def done_file_by_trigger(data, context):
 
 
 def done_file_monitor(filename):
-    file_prefix = filename[:-5]
+    assert filename[-5:] == ".done"
 
-    json_filename = file_prefix + ".json"
+    json_filename = filename[:-5] + ".json"
     if gcs().exists(json_filename):
         print("Schema done file")
-        acquisition_name = get_acquisition_name_from_schema(filename)
+        acquisition_name = get_acquisition_name(filename)
         insert_acquisition(acquisition_name, filename)
     else:
         print("Round done file")
-        base_prefix = os.path.basename(file_prefix)
-        acquisition_name, rnd = get_round_details(filename)
-        # Real json_filename needs to be constructed.
-        json_filename = get_json_filename_from_round_done_file(
-            acquisition_name, filename
-        )
-        insert_round(acquisition_name, rnd, base_prefix)
+        acquisition_name, rnd, prefix = get_round_details(filename)
+        insert_round(acquisition_name, rnd, prefix)
 
 
-def get_acquisition_name_from_schema(done_filename):
+def get_acquisition_name(done_filename):
     """Return aquisition_name from filename pattern.
 
     Valid format: 20200106OFC8s3_OFC36retro4_config.done
-      name = 20200106OFC8s3
+      name = "20200106OFC8s3"
     """
     basename = os.path.basename(done_filename)
     match = re.match(r"^(?P<name>[^_]+).*_config\.done$", basename)
@@ -68,33 +65,34 @@ def get_acquisition_name_from_schema(done_filename):
     return match.group("name")
 
 
-def get_json_filename_from_round_done_file(acquisition_name, done_filename):
-    json_pattern = os.path.join(
-        os.path.dirname(done_filename), acquisition_name + "*.json"
-    )
-    globs = gcs().glob(json_pattern)
-    if len(globs) != 1:
-        raise DoneFileMonitorError(
-            "Could not locate schema json file: %s" % json_pattern
-        )
-    return globs[0]
-
-
 def get_round_details(done_filename):
     """Return tuple of aquisition_name and round number from filename pattern.
 
-    Valid format: 20200106OFC8s3_round9_2020-05-31_06.11.40.done
-      name = 20200106OFC8s3
+    Valid format (old): 20200106OFC8s3_round9_2020-05-31_06.11.40.done
+    Valid format (new): 20200106OFC8s3/experimental/round9_2020-05-31_06.11.40.done
+      name = "20200106OFC8s3"
       round = 9
+      prefix = "20200106OFC8s3_round9_2020-05-31_06.11.40"
     """
     basename = os.path.basename(done_filename)
-    match = re.match(
-        r"^(?P<name>[^_]+)_round(?P<round>\d+)_\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.\d{2}\.done$",
+    match_old = re.match(
+        r"^(?P<name>.+)_round(?P<round>\d+)_\d{4}-\d{2}-\d{2}_\d{2}\.\d{2}\.\d{2}\.done$",
         basename,
     )
-    if not match:
-        raise DoneFileMonitorError("Invalid format for done file: %s" % basename)
-    return match.groups(["name", "round"])
+    if match_old:
+        dct = match_old.groupdict()
+        return dct["name"], int(dct["round"]), basename[:-5]
+
+    match_new = re.match(
+        r".*/(?P<name>[^/]+)/experimental/(?P<prefix>round(?P<round>\d+)_\d{8}_\d{6})\.done$",
+        done_filename,
+    )
+
+    if match_new:
+        dct = match_new.groupdict()
+        return dct["name"], int(dct["round"]), dct["prefix"]
+
+    raise DoneFileMonitorError("Invalid format for done file: %s" % done_filename)
 
 
 def insert_acquisition(name, done_filename):

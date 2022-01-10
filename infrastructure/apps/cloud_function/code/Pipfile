@@ -8,6 +8,7 @@ flake8 = "*"
 isort = "*"
 black = "*"
 pip-licenses = "*"
+pytest = "*"
 
 [packages]
 datajoint = ">=0.12.6"
