@@ -87,23 +87,29 @@ def analyze_com_mask(mask, offset):
     from cupyx.scipy import ndimage
 
     index = cp.unique(mask)
-    assert index[0] == 0
-    index = index[1:]
+    if index[0] == 0:  # Do not analyze background pixels
+        index = index[1:]
     index_np = cp.asnumpy(index)
 
-    # Bool triggers slow CUDA path, so use a dtype that takes fast-path.
-    mask_bool32 = (mask > 0).astype(cp.int32)
+    if index_np.size == 0:
+        # If the mask is empty, do not run any computation.
+        # Also, center_of_mass will return an empty list in this case, not
+        # a list of size mask.ndim that the code expects.)
+        data = {f"com_{dim}": [] for dim in range(mask.ndim)}
+        data["count"] = []
+    else:
+        # Bool triggers slow CUDA path, so use a dtype that takes fast-path.
+        mask_bool32 = (mask > 0).astype(cp.int32)
+        count = ndimage.sum_labels(mask_bool32, mask, index)
+        count = count.astype(np.int32)
 
-    count = ndimage.sum_labels(mask_bool32, mask, index)
-    count = count.astype(np.int32)
+        com = ndimage.center_of_mass(mask, mask, index)
+        com = cp.asarray(com)
 
-    com = ndimage.center_of_mass(mask, mask, index)
-    com = cp.asarray(com)
-
-    data = {"count": cp.asnumpy(count)}
-    for dim in range(mask.ndim):
-        com_dim = count * (com[:, dim] + offset[dim])
-        data[f"com_{dim}"] = cp.asnumpy(com_dim.astype(cp.float32))
+        data = {"count": cp.asnumpy(count)}
+        for dim in range(mask.ndim):
+            com_dim = count * (com[:, dim] + offset[dim])
+            data[f"com_{dim}"] = cp.asnumpy(com_dim.astype(cp.float32))
 
     return pd.DataFrame(data, index=pd.Int64Index(index_np, name="segment"))
 

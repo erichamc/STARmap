@@ -122,3 +122,23 @@ def test_signal_benchmark(benchmark, testdata, testdata_big):
 
     df_expected = pd.read_parquet(testdata / "signal.parquet")
     pd.testing.assert_series_equal(df, df_expected["sum"])
+
+
+@pytest.mark.smoke
+@pytest.mark.gpu
+def test_analyze_com_mask_zeros():
+    """Verify the code does not crash when mask is all zeros."""
+    from starmap.quantification import segment_quantification
+    import cupy as cp
+
+    segment_quantification.analyze_com_mask(cp.zeros((5, 5, 5)), [0, 0, 0])
+
+
+@pytest.mark.smoke
+@pytest.mark.gpu
+def test_analyze_com_mask_constant():
+    """Verify the code does not crash when mask is all non-zero."""
+    from starmap.quantification import segment_quantification
+    import cupy as cp
+
+    segment_quantification.analyze_com_mask(cp.ones((5, 5, 5)), [0, 0, 0])
