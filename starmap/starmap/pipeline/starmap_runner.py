@@ -45,6 +45,7 @@ def main(cluster_kind, dask_clusters, dask_table_join):
     # This might not be necessary, but there seems to be some way for
     # the normal cleanup not to happen, perhaps if processing is ongoing.
     def cleanup():
+        logger.info("Running cleanup")
         mgr_to_cleanup.shutdown_gracefully()
 
     atexit.register(cleanup)

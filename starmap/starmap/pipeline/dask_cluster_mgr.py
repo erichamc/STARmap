@@ -129,6 +129,7 @@ class DaskClusterManager:
         return self
 
     def __exit__(self, exception_type, exception_value, traceback):
+        logger.info("Running __exit__")
         self.shutdown_gracefully()
 
     def shutdown_gracefully(self, signum=None, frame=None):
