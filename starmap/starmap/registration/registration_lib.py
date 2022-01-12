@@ -3,6 +3,7 @@ import dask.array as da
 import numpy as np
 from skimage import transform
 from scipy import interpolate
+from scipy import ndimage
 
 
 def calculate_shifts(base, data, upsample_factor=1):
@@ -142,13 +143,7 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
     for dim in range(ndim):
         dst_coords[dim] -= offset[dim]
 
-    import cupy as cp
-    from cupyx.scipy import ndimage as ndimage_cp
-
-    chunk = cp.asarray(chunk)
-    dst_coords = cp.asarray(dst_coords)
-    result = ndimage_cp.map_coordinates(chunk, dst_coords, mode="nearest")
-    return cp.asnumpy(result)
+    return ndimage.map_coordinates(chunk, dst_coords, mode="nearest")
 
 
 def get_offset(ndim, depth, block_info):
