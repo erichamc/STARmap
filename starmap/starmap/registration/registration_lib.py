@@ -3,7 +3,6 @@ import dask.array as da
 import numpy as np
 from skimage import transform
 from scipy import interpolate
-from scipy import ndimage
 
 
 def calculate_shifts(base, data, upsample_factor=1):
@@ -103,7 +102,7 @@ def create_transform(shifts, chunks):
     for dim in range(ndim):
         coords[dim] = np.concatenate([[0], coords[dim], [shape[dim]]])
     src_extended = np.stack(np.meshgrid(*coords, indexing="ij"))
-    src_extended = src_extended.reshape(ndim, -1).T  # shape (ndim, npoints)
+    src_extended = src_extended.reshape(ndim, -1).T  # shape = (ndim, npoints)
 
     # Gets the shifts for the extended set of points by interpolating
     # the edges as nearest-neighbors.
@@ -134,7 +133,13 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
     for dim in range(ndim):
         dst_coords[dim] -= offset[dim]
 
-    return ndimage.map_coordinates(chunk, dst_coords, mode="nearest")
+    import cupy as cp
+    from cupyx.scipy import ndimage as ndimage_cp
+
+    chunk = cp.asarray(chunk)
+    dst_coords = cp.asarray(dst_coords)
+    result = ndimage_cp.map_coordinates(chunk, dst_coords, mode="nearest")
+    return cp.asnumpy(result)
 
 
 def get_offset(ndim, depth, block_info):

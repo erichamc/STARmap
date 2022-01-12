@@ -323,18 +323,18 @@ def test_20201028ofc200retro4v2(
     )
 
     check_to_registration(models, proc, api, num_rounds, num_channels, shape_zyx)
-    check_segmentation(models, proc, api, shape_zyx, num_hulls=506)
-    check_sequential(api, num_analyze_stats=1066, num_analyze_signals=4264)
+    check_segmentation(models, proc, api, shape_zyx, num_hulls=594)
+    check_sequential(api, num_analyze_stats=1261, num_analyze_signals=5044)
 
     # fmt: off
     detected_genes = {
-        'Bcl11b', 'Bhlhe40', 'Calb2', 'Caln1', 'Camk2d', 'Car2', 'Cck', 'Cdh13', 'Cdh2', 'Chodl', 'Clstn2', 'Col11a1',
-        'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Ddit4l', 'Dpy19l1', 'Enpp2', 'Fam19a2', 'Gad1', 'Garnl3',
-        'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Id2', 'Igfbp4', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl', 'Lsp1', 'Necab1',
-        'Nell1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4', 'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7',
-        'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pitpnc1', 'Ptn', 'Ptprd', 'Ptpru', 'Rasgrf2', 'Rhou', 'Satb1',
-        'Serpini1', 'Shisa6', 'Slc17a7', 'Sncg', 'Sobp', 'Sox5', 'Spon1', 'Stxbp6', 'Sv2c', 'Tac2', 'Tenm2', 'Timp2',
-        'Tle4', 'Tox', 'Tshz2', 'Unc5b', 'Vwc2', 'Wnt5a', 'Zbtb18'
+        'Bcl11b', 'Bhlhe40', 'Btbd3', 'Calb2', 'Caln1', 'Camk2d', 'Car2', 'Cck', 'Cdh13', 'Cdh2', 'Chodl', 'Clstn2',
+        'Col11a1', 'Cort', 'Cox6a2', 'Cryab', 'Ctgf', 'Dcn', 'Ddah1', 'Ddit4l', 'Dpy19l1', 'Enpp2', 'Fam19a2', 'Gad1',
+        'Garnl3', 'Gnal', 'Gnb4', 'Gpc6', 'Gpr139', 'Hs3st4', 'Id2', 'Igfbp4', 'Igfbp5', 'Inadl', 'Lgals1', 'Lpl',
+        'Lsp1', 'Lypd1', 'Myl4', 'Necab1', 'Nell1', 'Nfia', 'Nfib', 'Nnat', 'Nr2f2', 'Ntng1', 'Nxph1', 'Nxph4',
+        'Olig1', 'Pcdh11x', 'Pcdh17', 'Pcdh7', 'Pcp4', 'Pcp4l1', 'Pdgfra', 'Pdyn', 'Penk', 'Pthlh', 'Ptn', 'Ptprd',
+        'Ptpru', 'Rasgrf2', 'Rhou', 'Satb1', 'Serpini1', 'Shisa6', 'Slc17a7', 'Snca', 'Sncg', 'Sobp', 'Sox5', 'Spon1',
+        'Stxbp6', 'Sv2c', 'Tac2', 'Tenm2', 'Timp2', 'Tle4', 'Tox', 'Tshz2', 'Unc5b', 'Vwc2', 'Wnt5a', 'Zbtb18'
     }
     # fmt: on
     check_combinatorial(
@@ -344,9 +344,9 @@ def test_20201028ofc200retro4v2(
         num_comb_rounds,
         num_comb_channels,
         shape_zyx,
-        num_features=592,
-        num_feature_segments_join=334,
-        num_gene_calls=328,
+        num_features=594,
+        num_feature_segments_join=434,
+        num_gene_calls=374,
         detected_genes=detected_genes,
     )
 

@@ -51,4 +51,4 @@ def test_apply_shifts(testdata):
     shifts = np.array([[[[[0, 50, 0], [0, 50, 50]], [[0, 50, 0], [0, 50, 50]]]]])
     actual = registration_lib.apply_shifts(data, shifts, depth=(0, 60, 60))
     expected = tifffile.imread(testdata / "apply_shifts.tiff")
-    assert_eq(actual, expected)
+    assert_eq(actual, expected, atol=1)
