@@ -19,7 +19,7 @@ def dask_sync():
 @pytest.mark.gpu
 @pytest.mark.parametrize(
     "upsample_factor,expected_shift",
-    [(1, (-3, 22, -13)), (10, (-3.2, 22.4, -13.3)), (100, (-3.19, 22.42, -13.32))],
+    [(1, (-3, 22, -13)), (10, (-3.1, 22.4, -13.3)), (100, (-3.14, 22.41, -13.31))],
 )
 def test_calculate_shifts_chunk(
     benchmark, testdata_big, upsample_factor, expected_shift

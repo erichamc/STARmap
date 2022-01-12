@@ -23,6 +23,8 @@ def calculate_shifts(base, data, upsample_factor=1):
     """
     assert base.ndim == 3
     assert data.ndim == 3
+    base = da.asarray(base)
+    data = da.asarray(data)
     assert base.chunks == data.chunks
 
     return da.map_blocks(
@@ -36,14 +38,21 @@ def calculate_shifts(base, data, upsample_factor=1):
     )
 
 
-def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1):
+def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1, trim_frac=0.1):
     """Calculate 5 shift parameters (3d shift, error, diffphase), expaned to shape amenable to 3-d chunking."""
     import cupy as cp
     from cucim.skimage import registration
 
-    chunk_base = cp.asarray(chunk_base)
-    chunk = cp.asarray(chunk)
-    shift, error, diffphase = registration.phase_cross_correlation(
+    # Trim off a small percentage of both chunks around the edges.
+    def trim(val):
+        delta = int(trim_frac * val)
+        return slice(delta, -delta)
+
+    slices = tuple(trim(s) for s in chunk.shape)
+    chunk_base = cp.asarray(chunk_base[slices])
+    chunk = cp.asarray(chunk[slices])
+
+    shift, _, _ = registration.phase_cross_correlation(
         chunk_base, chunk, upsample_factor=upsample_factor
     )
     shift = cp.asnumpy(shift)
