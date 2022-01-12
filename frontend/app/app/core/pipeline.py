@@ -797,8 +797,8 @@ def raw_data_qa(key):
                         ],
                         active_scroll="wheel_zoom",
                         match_aspect=True,
-                        plot_height=400,
-                        plot_width=400,
+                        plot_height=300,
+                        plot_width=300,
                         x_range=x_range,
                         y_range=y_range,
                         x_axis_label="x",
@@ -843,56 +843,57 @@ def register_qa(key):
     except dj.DataJointError as err:
         return "Register qa not available: %s\n%s" % (key, err), 500
 
+    x_range, y_range = (0, data.shape[3]), (data.shape[2], 0)
+
     plots = []
-    x_range, y_range = None, None
-
     for chn, data_chn in enumerate(data):
-        plots_chn = []
-        for idx, dim in enumerate(["z", "y", "x"]):
-            data_dim = np.flipud(data_chn[0, ..., idx])
-            plot = plotting.figure(
-                title=f"Channel {chn} {dim}-shifts",
-                tooltips=[
-                    ("x_block", "$x{int}"),
-                    ("y_block", "$y{int}"),
-                    ("value", "@image{0.1}"),
-                ],
-                active_scroll="wheel_zoom",
-                match_aspect=True,
-                x_range=x_range,
-                y_range=y_range,
-                x_axis_label="x-block",
-                y_axis_label="y-block",
-            )
+        for z_slice in range(data_chn.shape[0]):
+            plots_slice = []
+            for idx, dim in enumerate(["z", "y", "x"]):
+                data_dim = np.flipud(data_chn[z_slice, ..., idx])
+                plot = plotting.figure(
+                    title=f"Z-slice {z_slice} Chan {chn} {dim}",
+                    tooltips=[
+                        ("x_block", "$x{int}"),
+                        ("y_block", "$y{int}"),
+                        ("value", "@image{0.1}"),
+                    ],
+                    active_scroll="wheel_zoom",
+                    match_aspect=True,
+                    plot_height=200,
+                    plot_width=200,
+                    x_range=x_range,
+                    y_range=y_range,
+                    x_axis_label="x-block",
+                    y_axis_label="y-block",
+                )
 
-            color_mapper = bokeh_models.LinearColorMapper(
-                palette="Viridis256", low=data_dim.min(), high=data_dim.max()
-            )
-            color_bar = bokeh_models.ColorBar(
-                color_mapper=color_mapper,
-                ticker=bokeh_models.BasicTicker(),
-                location=(0, 0),
-            )
-            plot.add_layout(color_bar, "right")
+                color_mapper = bokeh_models.LinearColorMapper(
+                    palette="Viridis256", low=data_dim.min(), high=data_dim.max()
+                )
+                color_bar = bokeh_models.ColorBar(
+                    color_mapper=color_mapper,
+                    ticker=bokeh_models.BasicTicker(),
+                    location=(0, 0),
+                    width=10,
+                )
+                plot.add_layout(color_bar, "right")
 
-            plot.x_range.range_padding = 0
-            plot.y_range.range_padding = 0
+                plot.image(
+                    image=[data_dim],
+                    y=data_dim.shape[0],
+                    x=0,
+                    dh=data_dim.shape[0],
+                    dw=data_dim.shape[1],
+                    palette="Viridis256",
+                )
+                plot.grid.grid_line_width = 0
 
-            plot.image(
-                image=[data_dim],
-                y=0,
-                x=0,
-                dh=data_dim.shape[0],
-                dw=data_dim.shape[1],
-                palette="Viridis256",
-            )
-            plot.grid.grid_line_width = 0
+                x_range, y_range = plot.x_range, plot.y_range
+                plots_slice.append(plot)
+            plots.append(plots_slice)
 
-            x_range, y_range = plot.x_range, plot.y_range
-            plots_chn.append(plot)
-        plots.append(plots_chn)
-
-    plots = layouts.gridplot(plots)
+    plots = layouts.gridplot(plots, toolbar_location=None)
     script, div = embed.components(plots)
 
     return render_template("register_qa.html", key=key, script=script, div=div)
