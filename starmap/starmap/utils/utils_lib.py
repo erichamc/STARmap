@@ -33,25 +33,27 @@ def df_filter(df, rounds, channels, suffix=""):
     return df[df["round" + suffix].isin(rounds) & df["channel" + suffix].isin(channels)]
 
 
-def trim_small_chunks(chunks, min_chunk):
+def trim_small_chunks(chunks, min_chunks):
     """Trim small edge chunks from a dataset.
 
     Parameters
     ----------
     chunks: tuple of tuples
         Dask chunk sizes.  Length is number of dimensions.
-    min_chunk: int
+    min_chunks: tuple of ints
         Minimum edge chunk size.  Edge chunks smaller than this are removed,
-        unless they are the only chunk in given dimension.
+        unless they are the only chunk in given dimension.  Length is the
+        number of dimensions.
     Returns
     -------
     shape: tuple with same length as `chunks`
         Original data with edge chunks possibly removed.
     """
+    assert len(chunks) == len(min_chunks)
     if not da.core._check_regular_chunks(chunks):
         raise ValueError("Cannot trim chunks with irregular chunking: %s" % chunks)
 
-    return tuple(get_limit(c, min_chunk) for c in chunks)
+    return tuple(get_limit(c, m) for c, m in zip(chunks, min_chunks))
 
 
 def get_limit(chunks, min_chunk):
@@ -59,37 +61,6 @@ def get_limit(chunks, min_chunk):
         if chunks[-1] < min_chunk:
             return np.sum(chunks[:-1])
     return np.sum(chunks)
-
-
-# Adapted from dask.array.map_overlap and dask.array.blockwise
-def blockwise_overlap(
-    func, out_ind, arr, arr_ind, aux, aux_ind, depth, boundary=None, trim=True, **kwargs
-):
-    """Variation on map_overlap using blockwise that maps data and aux data, with overlaps in the data."""
-    depth2 = da.overlap.coerce_depth(arr.ndim, depth)
-    boundary2 = da.overlap.coerce_boundary(arr.ndim, boundary)
-
-    for i in range(arr.ndim):
-        if isinstance(depth2[i], tuple) and boundary2[i] != "none":
-            raise NotImplementedError(
-                "Asymmetric overlap is currently only implemented "
-                "for boundary='none', however boundary for dimension "
-                "{} is {}".format(i, boundary2[i])
-            )
-
-    assert all(type(c) is int for cc in arr.chunks for c in cc)
-    arr_overlap = da.overlap.overlap(arr, depth=depth2, boundary=boundary2)
-    assert all(type(c) is int for cc in arr_overlap.chunks for c in cc)
-
-    arr_result = da.blockwise(
-        func, out_ind, arr_overlap, arr_ind, aux, aux_ind, **kwargs
-    )
-
-    assert all(type(c) is int for cc in arr_result.chunks for c in cc)
-    if trim:
-        return da.overlap.trim_internal(arr_result, depth2, boundary2)
-    else:
-        return arr_result
 
 
 def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
