@@ -5,7 +5,7 @@ runner_specs = {
   "cpu-45" : { "memory" : "10G", "replicas" : 2 },
   "gpu-21" : { "memory" : "10G", "replicas" : 2 },
   "gpu-45" : { "memory" : "10G", "replicas" : 2 },
-  "segment-45" : { "memory" : "10G", "replicas" : 0 },
+  "segment-45" : { "memory" : "10G", "replicas" : 2 },
   "stitch" : { "memory" : "10G", "replicas" : 0 },
 }
 
