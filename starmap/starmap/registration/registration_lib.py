@@ -133,7 +133,7 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
 
     offset = get_offset(ndim, orig_depth, block_info)
 
-    src_coords = np.indices(shape)
+    src_coords = np.indices(shape, np.int32)
     src_coords = src_coords.reshape(ndim, -1).T
     src_coords += offset
     dst_coords = tform(src_coords)
