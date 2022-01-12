@@ -15,7 +15,7 @@ pytest-benchmark = "*"
 pip-licenses = "*"
 xmldiff = "*"
 dask-gateway-server = "*"  # for testing dask cluster management
-sqlalchemy = "*"  # for testing dask cluster management
+pooch = "*"  # for using skimage testdata
 
 [packages]
 starmap = {editable = true,path = "."}

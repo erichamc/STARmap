@@ -1,10 +1,10 @@
 """Tests for registration.py"""
 import dask
+import dask.array as da
 import numpy as np
 import pytest
 import tifffile
 from dask.array.utils import assert_eq
-from scipy import ndimage
 
 from starmap.registration import registration_lib
 
@@ -36,33 +36,19 @@ def test_calculate_shifts_chunk(
 
 
 @pytest.mark.smoke
-@pytest.mark.gpu
-def test_apply_shifts():
-    data = np.arange(16).reshape((2, 2, 2, 2))
-    shifts = np.array([[0, 1, 0], [-1, 0, 0]]).reshape((2, 1, 1, 1, 3))
-    actual = registration_lib.apply_shifts(data, shifts, depth=(1, 1, 1))
-
-    expected = np.array(
-        [
-            [[[0, 1], [0, 1]], [[4, 5], [4, 5]]],
-            [[[12, 13], [14, 15]], [[12, 13], [14, 15]]],
-        ]
-    )
-
-    assert_eq(actual, expected)
+def test_apply_shifts_zeros(testdata):
+    data_np = tifffile.imread(testdata / "brain.tiff")
+    data = da.asarray(data_np, chunks=128)
+    shifts = np.array([[[[[0, 0, 0], [0, 0, 0]], [[0, 0, 0], [0, 0, 0]]]]])
+    actual = registration_lib.apply_shifts(data, shifts, depth=(0, 10, 10))
+    assert_eq(actual, data_np)
 
 
 @pytest.mark.smoke
-@pytest.mark.gpu
-def test_apply_shift_chunk(benchmark, testdata_big):
-    data = tifffile.imread(testdata_big / "cells.tiff")
-    shift = [2.2, -1.1, 3.2]
-    expected = ndimage.shift(data, shift)
-
-    data = data[None]
-    expected = expected[None]
-    # Expected to have size=1 z/y/x dimensions.
-    shift = np.array(shift).reshape((1, 1, 1, 1, 3))
-
-    actual = benchmark(registration_lib.apply_shift_chunk, data, shift)
-    np.testing.assert_allclose(actual, expected)
+def test_apply_shifts(testdata):
+    data_np = tifffile.imread(testdata / "brain.tiff")
+    data = da.asarray(data_np, chunks=128)
+    shifts = np.array([[[[[0, 50, 0], [0, 50, 50]], [[0, 50, 0], [0, 50, 50]]]]])
+    actual = registration_lib.apply_shifts(data, shifts, depth=(0, 60, 60))
+    expected = tifffile.imread(testdata / "apply_shifts.tiff")
+    assert_eq(actual, expected)
