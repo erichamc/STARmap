@@ -399,7 +399,10 @@ def acquisition(acquisition_name):
     restrict = {"acquisition_name": acquisition_name}
 
     query = models.Specification - (models.Processing & restrict)
-    spec_choices = [k["specification_params_name"] for k in query.fetch("KEY")]
+    spec_choices = [
+        k["specification_params_name"]
+        for k in query.fetch("KEY", order_by="specification_params_name")
+    ]
 
     form = None
     if spec_choices:
