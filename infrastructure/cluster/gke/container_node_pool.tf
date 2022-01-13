@@ -95,7 +95,7 @@ resource "google_container_node_pool" "worker" {
     }
   }
   autoscaling {
-    max_node_count = 400
+    max_node_count = 1000
     min_node_count = 0
   }
   lifecycle {

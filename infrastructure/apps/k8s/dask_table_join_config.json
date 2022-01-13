@@ -97,7 +97,7 @@
         },
         {
             "table": "RegisterFullRound",
-            "kind": "gpu-21",
+            "kind": "cpu-45",
             "max_calls": 1
         },
         {
