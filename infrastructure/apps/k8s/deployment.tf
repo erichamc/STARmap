@@ -166,6 +166,12 @@ resource "kubernetes_deployment" "scavenger" {
               optional = false
             }
           }
+          env_from {
+            config_map_ref {
+              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
+              optional = false
+            }
+          }
         }
       }
     }
@@ -281,12 +287,6 @@ resource "kubernetes_deployment" "frontend" {
           env_from {
             config_map_ref {
               name     = kubernetes_config_map.dask_gateway_config.metadata.0.name
-              optional = false
-            }
-          }
-          env_from {
-            config_map_ref {
-              name     = kubernetes_config_map.dask_cluster_config.metadata.0.name
               optional = false
             }
           }

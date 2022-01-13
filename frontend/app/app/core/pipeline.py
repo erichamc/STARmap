@@ -2,7 +2,6 @@
 import base64
 import collections
 import hashlib
-import json
 import logging
 import os
 import pickle
@@ -275,32 +274,7 @@ def pod_killer():
 @pipeline_bp.route("/todo", methods=["GET"])
 @register_breadcrumb(pipeline_bp, ".todo", "To Do")
 def todo():
-    table_names = get_sorted_computed_tables(models.schema, models)
-    work = []
-
-    join = os.environ.get("DASK_TABLE_JOIN")
-    if join:
-        join = json.loads(join)
-        join = join["join_data"]
-        join = {e["table"]: e["kind"] for e in join}
-    else:
-        join = {}
-
-    processing = getattr(models, "Processing")
-    specification = getattr(models, "Specification")
-
-    for order, table_name in enumerate(table_names):
-        table = getattr(models, table_name)
-        query = (table()._jobs_to_do([]) - table()) & (processing * specification)
-        num_jobs = len(query)
-        work.append(
-            {
-                "order": order,
-                "table_name": table_name,
-                "cluster_kind": join.get(table_name),
-                "num_jobs": num_jobs,
-            }
-        )
+    work = models.UpcomingWork().fetch(as_dict=True)
     return render_template("todo.html", work=work)
 
 

@@ -196,6 +196,16 @@ def get_schema_and_models(db_name=None):
             """
 
         @schema
+        class UpcomingWork(dj.Manual):
+            definition = """
+            order: int
+            ---
+            table_name: varchar(200)
+            cluster_kind: varchar(32)
+            num_jobs: int
+            """
+
+        @schema
         class Fluorophore(dj.Lookup):
             definition = """
             fluorophore: varchar(30)
