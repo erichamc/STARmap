@@ -168,6 +168,9 @@ def correction_matrix(
     matrix = np.zeros((nchannels, nrounds, nrounds))
     matrix[:] = np.identity(nrounds)
 
+    if len(df_full.index) == 0:
+        return matrix
+
     # Start with a baseline of the average across rounds.
     df_chan = df_chan.set_index(["channel", "round_delta"])
     for (chn, delta), value in df_chan["median"].iteritems():
@@ -225,9 +228,26 @@ def calc_stats(df_data, min_quantile, max_quantile):
         & (df_data["round"] > df_data["round_detected"])
     ].copy()
 
-    # TODO: This catches when no data is present.  Catch any combination of round/channel with no features.
     if len(df_ana.index) == 0:
-        raise CarryOverError("Carry-over found no features")
+        index = pd.Index([], name="feature")
+        data = {
+            "round_detected": np.array([], np.int8),
+            "channel_detected": np.array([], np.int8),
+            "round": np.array([], np.int8),
+            "channel": np.array([], np.int8),
+            "signal": np.array([], np.float32),
+            "signal_norm": np.array([], np.float32),
+            "quantile": np.array([], np.float32),
+        }
+        df_stats = pd.DataFrame(data, index=index)
+
+        index = pd.MultiIndex(
+            levels=[[], [], []],
+            codes=[[], [], []],
+            names=["channel_detected", "channel", "round_delta"],
+        )
+        df_stats_chan = pd.DataFrame({"num": [], "median": [], "mad": []}, index=index)
+        return df_stats, df_stats_chan
 
     # Do stats using median to avoid outlier problems.
     # TODO: Use to Poisson stats

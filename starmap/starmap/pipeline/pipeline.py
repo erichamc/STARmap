@@ -72,6 +72,33 @@ def get_schema_and_models(db_name=None):
         },
     }
 
+    def encoding_first(encoding):
+        acq = Pipeline.Acquisition
+        query = acq.AcquisitionChannel & {"acquisition_channel_encoding": encoding}
+        return acq.aggr(query, acquisition_round="min(acquisition_round)") * query
+
+    def combinatorial_channels(key):
+        query = (
+            Pipeline.Acquisition.AcquisitionChannel
+            & key
+            & {"acquisition_channel_encoding": "combinatorial"}
+        )
+        channels = query.fetch("acquisition_channel")
+        return sorted(set(channels))
+
+    def sequential_encodings(key):
+        comb = {"acquisition_round_kind": "combinatorial"}
+        skip = [{"acquisition_channel_encoding": e} for e in SKIP_ENCODINGS]
+        rnd_query = Pipeline.Acquisition.AcquisitionRound - comb
+        chn_query = Pipeline.Acquisition.AcquisitionChannel - skip
+
+        rnds, chns = ((rnd_query & key) * chn_query).fetch(
+            "acquisition_round", "acquisition_channel"
+        )
+        check_full(rnds, chns)
+
+        return np.unique(rnds), np.unique(chns)
+
     class ParamsMixin:
         @property
         def key_source(self):
@@ -232,40 +259,6 @@ def get_schema_and_models(db_name=None):
             acquisition_ts = CURRENT_TIMESTAMP : timestamp
             """
 
-            def combinatorial_encodings(self, key):
-                # Encodings are not round specific, so remove round from key.
-                ekey = key.copy()
-                if "acquisition_round" in ekey:
-                    del ekey["acquisition_round"]
-
-                query = (self.AcquisitionRound * self.AcquisitionChannel) & ekey
-                query = query & {"acquisition_round_kind": "combinatorial"}
-                query = query & {"acquisition_channel_encoding": "combinatorial"}
-                rounds, channels = query.fetch(
-                    "acquisition_round", "acquisition_channel"
-                )
-                check_full(rounds, channels)
-                return sorted(set(rounds)), sorted(set(channels))
-
-            def sequential_encodings(self, key):
-                # Encodings are not round specific, so remove round from key.
-                ekey = key.copy()
-                if "acquisition_round" in ekey:
-                    del ekey["acquisition_round"]
-
-                restrict = [{"acquisition_channel_encoding": e} for e in SKIP_ENCODINGS]
-                query = (self.AcquisitionRound * self.AcquisitionChannel) & ekey
-                query = query - {"acquisition_round_kind": "combinatorial"} - restrict
-                rounds, channels = query.fetch(
-                    "acquisition_round", "acquisition_channel"
-                )
-                check_full(rounds, channels)
-
-                def coerce(arr):
-                    return np.array(sorted(set(arr)), dtype=np.int8)
-
-                return coerce(rounds), coerce(channels)
-
             class AcquisitionRound(dj.Part):
                 definition = """
                 -> master
@@ -282,19 +275,6 @@ def get_schema_and_models(db_name=None):
                 -> Fluorophore
                 acquisition_channel_encoding = NULL: varchar(200)
                 """
-
-                def encoding_first_appearance(self, encoding):
-                    query = self & {"acquisition_channel_encoding": encoding}
-                    rnds, chns = query.fetch(
-                        "acquisition_round",
-                        "acquisition_channel",
-                        order_by="acquisition_round",
-                    )
-                    if not len(rnds):
-                        raise PipelineError(
-                            "Could not find %s in table:\n%s" % (encoding, self)
-                        )
-                    return rnds[0], chns[0]
 
             def make(self, key):
                 pipeline_utils.add_acquisition(Pipeline, key)
@@ -717,8 +697,11 @@ def get_schema_and_models(db_name=None):
                 trim = params["trim"]
                 use_gpu = params["use_gpu"]
 
-                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
-                _, stitch_channel = encoding_query.encoding_first_appearance("DAPI")
+                chn = (
+                    Pipeline.Acquisition.AcquisitionChannel()
+                    & key
+                    & {"acquisition_channel_encoding": "DAPI"}
+                ).fetch1("acquisition_channel")
 
                 layout = params_layout if params_layout is not None else mdata_layout
 
@@ -737,7 +720,7 @@ def get_schema_and_models(db_name=None):
                     stitch_params=stitch_params,
                     overwrite=True,
                     layout=layout,
-                    stitch_channel=stitch_channel,
+                    stitch_channel=chn,
                     num_threads=num_threads,
                     trim=trim,
                     use_gpu=use_gpu,
@@ -759,23 +742,24 @@ def get_schema_and_models(db_name=None):
                 -> StitchRound
                 """
 
-            def make(self, key):
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound() & key)
-                query = Pipeline.StitchRound() & key
-                stitch_rnds = query.fetch(
-                    "acquisition_round", order_by="acquisition_round"
+            @property
+            def key_source(self):
+                # Only process once all rounds are fully stitched.
+                acq = Pipeline.Acquisition.aggr(
+                    Pipeline.Acquisition.AcquisitionRound,
+                    count_acq="count(1)",
                 )
-                stitch_rnds = list(stitch_rnds)
-                if num_acq != len(stitch_rnds):
-                    logger.info(
-                        "Stitch still in process for %s - #acquired: %d, stitched: %s",
-                        key,
-                        num_acq,
-                        stitch_rnds,
-                    )
-                    return
+                stitch = Pipeline.Stitch.aggr(
+                    Pipeline.StitchRound,
+                    count_stitch="count(1)",
+                )
+                restrict = acq * stitch & {"count_acq=count_stitch"}
+                return super().key_source & restrict
 
-                paths = (Pipeline.StitchRound & key).fetch("stitch_round_path")
+            def make(self, key):
+                rnds, paths = (Pipeline.StitchRound & key).fetch(
+                    "acquisition_round", "stitch_round_path"
+                )
 
                 shapes_trim = []
                 for path in paths:
@@ -792,10 +776,7 @@ def get_schema_and_models(db_name=None):
                 orig_key = key.copy()
                 key["stitch_final_shape"] = stitch_final_shape
                 self.insert1(key)
-
-                self.Round.insert(
-                    [{**orig_key, "acquisition_round": rnd} for rnd in stitch_rnds]
-                )
+                self.Round.insert([{**orig_key, "acquisition_round": r} for r in rnds])
 
         @schema
         class StitchConvert(dj.Computed):
@@ -864,26 +845,24 @@ def get_schema_and_models(db_name=None):
             register_stain_round_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
+            @property
+            def key_source(self):
+                # Only after the first round containing DAPI has been stitched.
+                return super().key_source & (
+                    Pipeline.Stitch & (Pipeline.StitchRound & encoding_first("DAPI"))
+                )
+
             def make(self, key):
                 key["register_stain_round_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.RegisterStainParams & key).fetch1()
                 upsample_factor = params["register_stain_upsample_factor"]
 
-                acq_key = {"acquisition_name": key["acquisition_name"]}
-                encoding_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
-                round_base, chn_base = encoding_query.encoding_first_appearance("DAPI")
-
-                rnd_base_key = {**key, "acquisition_round": round_base}
-                # TODO: Can this check be moved up into the key_source.
-                if len(Pipeline.StitchRound & rnd_base_key) == 0:
-                    rnd = key["acquisition_round"]
-                    logger.info(
-                        "Cannot register round %d until base rnd %d is done",
-                        rnd,
-                        round_base,
-                    )
-                    return
+                chn_base = (
+                    Pipeline.Acquisition.AcquisitionChannel
+                    & key
+                    & {"acquisition_channel_encoding": "DAPI"}
+                ).fetch1("acquisition_channel")
 
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
                 sel = (chn_base,) + tuple(slice(s) for s in shape)
@@ -892,9 +871,12 @@ def get_schema_and_models(db_name=None):
                 data_stitch = storage.read_array(stitch_path)
                 data_stitch = data_stitch[sel]
 
-                stitch_base_path = (Pipeline.StitchRound & rnd_base_key).fetch1(
-                    "stitch_round_path"
-                )
+                stitch_base_path = (
+                    Pipeline.StitchRound
+                    & encoding_first("DAPI")
+                    & (Pipeline.Stitch & key)
+                ).fetch1("stitch_round_path")
+
                 data_base = storage.read_array(stitch_base_path)
                 data_base = data_base[sel]
 
@@ -934,46 +916,56 @@ def get_schema_and_models(db_name=None):
                 -> StitchRound
                 """
 
+            @property
+            def key_source(self):
+                # Wait until all combinatorial rounds are stitched.
+                sum_comb = "sum(acquisition_round_kind='combinatorial')"
+                acq = Pipeline.Acquisition
+                acq_comb = acq.aggr(
+                    acq.AcquisitionRound,
+                    acq_comb=sum_comb,
+                    keep_all_rows=True,
+                )
+                stitch_comb = Pipeline.Stitch.aggr(
+                    Pipeline.StitchRound * acq.AcquisitionRound,
+                    stitch_comb=sum_comb,
+                    keep_all_rows=True,
+                )
+                return super().key_source & (
+                    acq_comb * stitch_comb & "acq_comb=stitch_comb"
+                )
+
             def make(self, key):
                 orig_key = key.copy()
                 key["register_comb_begin_ts"] = datetime.utcnow()
 
-                rounds, channels = Pipeline.Acquisition().combinatorial_encodings(key)
+                query = Pipeline.StitchRound * Pipeline.Acquisition.AcquisitionRound
+                query = query & key & {"acquisition_round_kind": "combinatorial"}
+                rounds, paths = query.fetch(
+                    "acquisition_round",
+                    "stitch_round_path",
+                    order_by="acquisition_round",
+                )
 
                 if len(rounds) <= 1:
                     self.insert1(key)
                     return
 
-                restrict = [{"acquisition_round": r} for r in rounds]
-                stitch_rnds, paths = (Pipeline.StitchRound & key & restrict).fetch(
-                    "acquisition_round",
-                    "stitch_round_path",
-                    order_by="acquisition_round",
-                )
-                if len(paths) != len(rounds):
-                    logger.info(
-                        "Waiting on stitching Comb rounds: %s, # Stitched: %s",
-                        rounds,
-                        stitch_rnds,
-                    )
-                    return
-
                 params = (Pipeline.RegisterCombParams & key).fetch1()
                 upsample_factor = params["register_comb_upsample_factor"]
 
-                encoding_query = Pipeline.Acquisition.AcquisitionChannel & key
-                _, channel_base = encoding_query.encoding_first_appearance("DAPI")
-
                 shape = (Pipeline.StitchDone & key).fetch1("stitch_final_shape")
 
-                sel = (slice(None), channels) + tuple(slice(s) for s in shape)
+                chns = combinatorial_channels(key)
+                sel = (slice(None), chns) + tuple(slice(s) for s in shape)
                 data = storage.read_rounds(paths)
                 data = data[sel]
 
                 from starmap import registration
 
+                # TODO: Register to highest SNR channel
                 shifts = registration.calculate_dot_shifts(
-                    data, chn_idx=channel_base, upsample_factor=upsample_factor
+                    data, chn_idx=0, upsample_factor=upsample_factor
                 )
                 (shifts,) = utils_lib.compute(shifts)
                 key["register_comb"] = shifts
@@ -1051,7 +1043,7 @@ def get_schema_and_models(db_name=None):
                     shifts_comb = (Pipeline.RegisterComb & key).fetch1("register_comb")
                     if shifts_comb is not None:
                         # Combinatorial data is relative to first combinatorial round.
-                        _, chns = Pipeline.Acquisition().combinatorial_encodings(key)
+                        chns = combinatorial_channels(key)
 
                         # curr_rnd = key["acquisition_round"]
                         # shifts_comb_rnd = shifts_comb[curr_rnd - rnds[0]]
@@ -1111,24 +1103,22 @@ def get_schema_and_models(db_name=None):
                 -> RegisterFullRound
                 """
 
+            @property
+            def key_source(self):
+                # Only process once all rounds are fully registered.
+                acq = Pipeline.Acquisition.aggr(
+                    Pipeline.Acquisition.AcquisitionRound, count_acq="count(1)"
+                )
+                reg = Pipeline.RegisterFull.aggr(
+                    Pipeline.RegisterFullRound, count_reg="count(1)"
+                )
+                restrict = acq * reg & {"count_acq=count_reg"}
+                return super().key_source & restrict
+
             def make(self, key):
-                num_acq = len(Pipeline.Acquisition.AcquisitionRound & key)
-                reg_rnds = (Pipeline.RegisterFullRound & key).fetch(
-                    "acquisition_round", order_by="acquisition_round"
-                )
-                reg_rnds = list(reg_rnds)
-                if num_acq != len(reg_rnds):
-                    logger.info(
-                        "Registration still in process for %s - #acquired: %d, viz complete: %s",
-                        key,
-                        num_acq,
-                        reg_rnds,
-                    )
-                    return
+                rnds = (Pipeline.RegisterFullRound & key).fetch("acquisition_round")
                 self.insert1(key)
-                self.Round.insert(
-                    [{**key, "acquisition_round": rnd} for rnd in reg_rnds]
-                )
+                self.Round.insert([{**key, "acquisition_round": r} for r in rnds])
 
         @schema
         class RegisterConvert(dj.Computed):
@@ -1219,7 +1209,7 @@ def get_schema_and_models(db_name=None):
                 )
 
                 # Filter to just the sequential rounds/channels
-                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
+                rounds, channels = sequential_encodings(key)
                 # Multi-dim fancy indexing does not work
                 # data_reg = data_reg[rounds, channels]
                 data_reg = data_reg[rounds][:, channels]
@@ -1290,9 +1280,9 @@ def get_schema_and_models(db_name=None):
             @property
             def key_source(self):
                 # Only normalize combinatorial rounds.
-                return (super().key_source * Pipeline.Acquisition.AcquisitionRound) & {
-                    "acquisition_round_kind": "combinatorial"
-                }
+                comb = {"acquisition_round_kind": "combinatorial"}
+                restrict = Pipeline.Acquisition.AcquisitionRound & comb
+                return super().key_source & restrict
 
             def make(self, key):
                 key["normalize_round_begin_ts"] = datetime.utcnow()
@@ -1304,7 +1294,7 @@ def get_schema_and_models(db_name=None):
                 )
                 data = storage.read_array(path_reg)
 
-                _, channels = Pipeline.Acquisition().combinatorial_encodings(key)
+                channels = combinatorial_channels(key)
                 data = data[channels]
 
                 from starmap import featurization
@@ -1331,33 +1321,28 @@ def get_schema_and_models(db_name=None):
                 -> NormalizeRound
                 """
 
+            @property
+            def key_source(self):
+                # Wait until all combinatorial rounds are normalized.
+                sum_comb = "sum(acquisition_round_kind='combinatorial')"
+                acq = Pipeline.Acquisition
+                acq_comb = acq.aggr(
+                    acq.AcquisitionRound,
+                    acq_comb=sum_comb,
+                    keep_all_rows=True,
+                )
+                norm_comb = Pipeline.Normalize.aggr(
+                    Pipeline.NormalizeRound * acq.AcquisitionRound,
+                    norm_comb=sum_comb,
+                    keep_all_rows=True,
+                )
+                restrict = acq_comb * norm_comb & "acq_comb=norm_comb"
+                return super().key_source & restrict
+
             def make(self, key):
-                is_comb = {"acquisition_round_kind": "combinatorial"}
-
-                comb_query = Pipeline.Acquisition.AcquisitionRound() & key & is_comb
-                comb_rnds = comb_query.fetch(
-                    "acquisition_round", order_by="acquisition_round"
-                )
-                comb_rnds = list(comb_rnds)
-
-                norm_query = Pipeline.NormalizeRound() & key
-                norm_rnds = norm_query.fetch(
-                    "acquisition_round", order_by="acquisition_round"
-                )
-                norm_rnds = list(norm_rnds)
-
-                if comb_rnds != norm_rnds:
-                    logger.info(
-                        "Normalization still in progress for %s -- combinatorial rounds: %s, normalized rounds: %s",
-                        key,
-                        comb_rnds,
-                        norm_rnds,
-                    )
-                    return
+                rnds = (Pipeline.NormalizeRound & key).fetch("acquisition_round")
                 self.insert1(key)
-                self.Round.insert(
-                    [{**key, "acquisition_round": rnd} for rnd in comb_rnds]
-                )
+                self.Round.insert([{**key, "acquisition_round": r} for r in rnds])
 
         @schema
         class FeaturizeParams(dj.Manual):
@@ -1417,7 +1402,7 @@ def get_schema_and_models(db_name=None):
 
                 res_query = Pipeline.PreprocessRound & key & {"acquisition_round": 0}
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
-                _, channels = Pipeline.Acquisition().combinatorial_encodings(key)
+                channels = combinatorial_channels(key)
 
                 # The barcode map needs to be adjusted from the raw channels numbers into
                 # the combinatorial-channel numbers, which start from zero and are contiguous.
@@ -1493,35 +1478,36 @@ def get_schema_and_models(db_name=None):
                 -> RegisterFullRound.proj(nucleus_round='acquisition_round')
                 """
 
+            @property
+            def key_source(self):
+                # Only process an acquisition with the first DAPI round registered.
+                return super().key_source & (
+                    Pipeline.RegisterFull
+                    & (Pipeline.RegisterFullRound & encoding_first("DAPI"))
+                )
+
             def make(self, key):
                 orig_key = key.copy()
                 key["nucleus_segment_begin_ts"] = datetime.utcnow()
 
                 params = (Pipeline.NucleusSegmentParams & key).fetch1()
-
-                acq_key = {"acquisition_name": key["acquisition_name"]}
-                encoding_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
-                nuc_rnd, nuc_chn = encoding_query.encoding_first_appearance("DAPI")
-
-                rnd_key = {"acquisition_round": nuc_rnd}
-
-                reg_query = Pipeline.RegisterFullRound & key & rnd_key
-                if not len(reg_query):
-                    logging.info("Segmentation waiting for reg: %s", rnd_key)
-                    return
-
                 model_type = params["model_type"]
                 diameter_um = params["diameter_um"]
                 filter_sigma_nm = params["filter_sigma_nm"]
                 fast_mode = params["fast_mode"]
                 use_anisotropy = params["use_anisotropy"]
 
-                res_query = Pipeline.PreprocessRound & key & rnd_key
+                dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
+                    "acquisition_round", "acquisition_channel"
+                )
+
+                res_query = Pipeline.PreprocessRound & key & encoding_first("DAPI")
                 resolution_nm = res_query.fetch1("preprocess_round_resolution")
 
+                reg_query = Pipeline.RegisterFullRound & key & encoding_first("DAPI")
                 path_reg = reg_query.fetch1("register_full_round_path")
                 data_reg = storage.read_array(path_reg)
-                data_reg = data_reg[nuc_chn]
+                data_reg = data_reg[dapi_chn]
 
                 from starmap import segmentation
 
@@ -1542,7 +1528,7 @@ def get_schema_and_models(db_name=None):
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils_lib.compute(tasks)
                 self.insert1(key)
-                nuc_proj_key = {"nucleus_round": nuc_rnd}
+                nuc_proj_key = {"nucleus_round": dapi_rnd}
                 self.Round.insert1({**orig_key, **nuc_proj_key})
 
         @schema
@@ -1608,31 +1594,24 @@ def get_schema_and_models(db_name=None):
                 -> RegisterFullRound.proj(nucleus_round='acquisition_round')
                 """
 
+            @property
+            def key_source(self):
+                # Only process an acquisition with the first DAPI and RNA rounds registered.
+                return (
+                    super().key_source
+                    & (
+                        Pipeline.RegisterFull
+                        & (Pipeline.RegisterFullRound & encoding_first("DAPI"))
+                    )
+                    & (
+                        Pipeline.RegisterFull
+                        & (Pipeline.RegisterFullRound & encoding_first("RNA"))
+                    )
+                )
+
             def make(self, key):
                 orig_key = key.copy()
                 key["cell_segment_begin_ts"] = datetime.utcnow()
-
-                acq_key = {"acquisition_name": key["acquisition_name"]}
-                enc_query = Pipeline.Acquisition.AcquisitionChannel & acq_key
-                nuc_rnd, nuc_chn = enc_query.encoding_first_appearance("DAPI")
-                try:
-                    cell_rnd, cell_chn = enc_query.encoding_first_appearance("RNA")
-                except PipelineError as err:
-                    logger.warning("Error in cell segmentation: %s", str(err))
-                    cell_rnd, cell_chn = nuc_rnd, nuc_chn
-
-                cell_rnd_key = {"acquisition_round": cell_rnd}
-                nuc_rnd_key = {"acquisition_round": nuc_rnd}
-
-                cell_query = Pipeline.RegisterFullRound & key & cell_rnd_key
-                if not len(cell_query):
-                    logging.info("Cell seg. round not registered: %s", cell_rnd_key)
-                    return
-
-                nuc_query = Pipeline.RegisterFullRound & key & nuc_rnd_key
-                if not len(nuc_query):
-                    logging.info("Nuc seg. round not registered: %s", nuc_rnd_key)
-                    return
 
                 params = (Pipeline.CellSegmentParams & key).fetch1()
                 diameter_um = params["diameter_um"]
@@ -1640,17 +1619,26 @@ def get_schema_and_models(db_name=None):
                 fast_mode = params["fast_mode"]
                 use_anisotropy = params["use_anisotropy"]
 
-                cell_path = cell_query.fetch1("register_full_round_path")
-                cell_data = storage.read_array(cell_path)
-                cell_data = cell_data[cell_chn]
+                dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
+                    "acquisition_round", "acquisition_channel"
+                )
 
+                rna_rnd, rna_chn = (encoding_first("RNA") & key).fetch1(
+                    "acquisition_round", "acquisition_channel"
+                )
+
+                nuc_query = Pipeline.RegisterFullRound & key & encoding_first("DAPI")
                 nuc_path = nuc_query.fetch1("register_full_round_path")
                 nuc_data = storage.read_array(nuc_path)
-                nuc_data = nuc_data[nuc_chn]
+                nuc_data = nuc_data[dapi_chn]
 
-                resolution_nm = (Pipeline.PreprocessRound & key & cell_rnd_key).fetch1(
-                    "preprocess_round_resolution"
-                )
+                cell_query = Pipeline.RegisterFullRound & key & encoding_first("RNA")
+                cell_path = cell_query.fetch1("register_full_round_path")
+                cell_data = storage.read_array(cell_path)
+                cell_data = cell_data[rna_chn]
+
+                res_query = Pipeline.PreprocessRound & key & encoding_first("RNA")
+                resolution_nm = res_query.fetch1("preprocess_round_resolution")
 
                 from starmap import segmentation
 
@@ -1671,8 +1659,8 @@ def get_schema_and_models(db_name=None):
                 tasks = storage.write_array(data, path, overwrite=True)
                 utils_lib.compute(tasks)
                 self.insert1(key)
-                cell_proj_key = {"cell_round": cell_rnd}
-                nuc_proj_key = {"nucleus_round": nuc_rnd}
+                cell_proj_key = {"cell_round": rna_rnd}
+                nuc_proj_key = {"nucleus_round": dapi_rnd}
                 self.Round.insert1({**orig_key, **cell_proj_key, **nuc_proj_key})
 
         @schema
@@ -2012,7 +2000,7 @@ def get_schema_and_models(db_name=None):
                     )
 
                 # Filter to just the sequential rounds/channels
-                rounds, channels = Pipeline.Acquisition().sequential_encodings(key)
+                rounds, channels = sequential_encodings(key)
 
                 # Multi-dim fancy indexing does not work
                 # data_reg = data_reg[rounds, channels]

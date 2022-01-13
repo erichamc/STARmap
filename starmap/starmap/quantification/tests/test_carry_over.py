@@ -67,6 +67,26 @@ def test_calculate_carry_over_correction():
 
 
 @pytest.mark.smoke
+def test_calculate_carry_over_correction_empty():
+    """Basic test that analysis works."""
+    index = pd.Int64Index([], name="feature")
+    df = pd.DataFrame(
+        {
+            "round_detected": np.array([], np.int8),
+            "channel_detected": np.array([], np.int8),
+            "round": np.array([], np.int8),
+            "channel": np.array([], np.int8),
+            "signal": np.array([], np.float32),
+        },
+        index=index,
+    )
+
+    _, df_stats, df_stats_chan = quantification.calculate_carry_over_correction(
+        df, min_quantile=0, max_quantile=1
+    )
+
+
+@pytest.mark.smoke
 def test_prefilter():
     """Basic test that prefilter works."""
     index = pd.Index([1, 3], name="feature")
