@@ -3,11 +3,11 @@
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 7,
-        "min_workers": 300,
-        "num_workers": 500,
+        "min_workers": 500,
+        "num_workers": 1000,
         "num_gpus": 0,
         "node_pool": "worker8",
-        "adapt": false
+        "adapt": true
     },
     "gpu-21": {
         "worker_cores": 1,
