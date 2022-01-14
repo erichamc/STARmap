@@ -134,16 +134,16 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
 
     offset = get_offset(ndim, orig_depth, block_info)
 
-    src_coords = np.indices(shape, np.int32)
-    src_coords = src_coords.reshape(ndim, -1).T
-    src_coords += offset
-    dst_coords = tform(src_coords)
-    dst_coords = dst_coords.T.reshape((-1,) + shape)
+    coords = np.indices(shape, np.int32)
+    coords = coords.reshape(ndim, -1).T
+    coords += offset
+    coords = tform(coords)
+    coords = coords.T.reshape((-1,) + shape)
 
     for dim in range(ndim):
-        dst_coords[dim] -= offset[dim]
+        coords[dim] -= offset[dim]
 
-    return ndimage.map_coordinates(chunk, dst_coords, mode="nearest")
+    return ndimage.map_coordinates(chunk, coords, mode="nearest")
 
 
 def get_offset(ndim, depth, block_info):
