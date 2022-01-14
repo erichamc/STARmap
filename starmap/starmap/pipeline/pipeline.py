@@ -777,7 +777,7 @@ def get_schema_and_models(db_name=None):
                     # TODO: Remove this hard-coding that removes small edge chunks
                     # and do something more intelligent.
                     shape_trim = utils_lib.trim_small_chunks(
-                        arr.chunks[1:], min_chunks=(30, 120, 120)
+                        arr.chunks[1:], min_chunks=(30, 9999, 9999)
                     )
                     shapes_trim.append(shape_trim)
 
