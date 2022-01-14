@@ -88,20 +88,19 @@ RUN apt-get update \
 ENV LIBRARY_PATH /usr/local/cuda/lib64/stubs
 
 USER $USER_INSTALL
-RUN mkdir ${HOMEDIR}/wheels
-WORKDIR ${HOMEDIR}/wheels
 
 # crcmod needs to be compiled for gsutil chunked upload/download.
 # mpi4py needed to run terastitcher in parallel mode
 # posix-ipc needed for igneous-pipeline
 RUN pip wheel \
+    --wheel-dir ${HOMEDIR}/wheels \
     crcmod==1.7 \
     mpi4py==3.0.3 \
     posix-ipc==1.0.5
 
-###############################################################
-# Install final deps using wheels out of wheel_builder stage  #
-###############################################################
+##############################################################
+# Install final deps using wheels from  wheel_builder stage  #
+##############################################################
 
 FROM base AS starmap_base
 
@@ -128,10 +127,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
 # we take advantage of docker's caching of build steps, and install the dependencies early.
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} requirements.txt requirements_dev.txt /starmap/
-RUN pip install --requirement /starmap/requirements.txt \
-    && pip install --requirement /starmap/requirements_dev.txt
+RUN pip install --requirement /starmap/requirements.txt
 
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} . /starmap/
-RUN pip install --no-deps /starmap
-
-RUN pip install git+https://github.com/fjetter/distributed.git@96d4fd43682c379f9b39b6dc55f568872b766a47
+RUN pip install --editable --no-deps /starmap
