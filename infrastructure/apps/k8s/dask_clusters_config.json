@@ -1,10 +1,10 @@
 {
     "cpu-45": {
-        "worker_cores": 1,
-        "reserved_cores": 1,
-        "worker_memory": 7,
-        "min_workers": 500,
-        "num_workers": 1000,
+        "worker_cores": 5,
+        "reserved_cores": 5,
+        "worker_memory": 45,
+        "min_workers": 150,
+        "num_workers": 400,
         "num_gpus": 0,
         "node_pool": "worker8",
         "adapt": true
