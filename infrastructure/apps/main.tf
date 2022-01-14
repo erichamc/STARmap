@@ -64,4 +64,6 @@ module "prod_cloud_function" {
   db_instance_private_ip = local.db_instance_private_ip
   db_user_name           = local.db_user_name
   db_user_password       = local.db_user_password
+
+  enable_done_file_monitor = var.enable_done_file_monitor
 }

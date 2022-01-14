@@ -33,3 +33,7 @@ variable "db_user_name" {
 variable "db_user_password" {
   type = string
 }
+
+variable "enable_done_file_monitor" {
+  default = true
+}

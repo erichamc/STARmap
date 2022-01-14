@@ -1,5 +1,7 @@
 starmap_image_tag = "2022.1.19"
 
+enable_done_file_monitor = false
+
 runner_specs = {
   "local" : { "memory" : "45G", "replicas" : 0 },
   "cpu-45" : { "memory" : "21G", "replicas" : 0 },

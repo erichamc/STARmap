@@ -34,3 +34,7 @@ variable "google_client_id" {
 variable "google_client_secret" {
   type = string
 }
+
+variable "enable_done_file_monitor" {
+  default = true
+}

@@ -20,6 +20,8 @@ resource "google_cloudfunctions_function" "done_file_by_trigger" {
   name        = "done_file_by_trigger-${var.cluster_name}"
   description = "Inserts acquisition metadata into StarMap database when new done file detected."
 
+  count = var.enable_done_file_monitor ? 1 : 0
+
   event_trigger {
     event_type = "google.storage.object.finalize"
     resource   = var.gcs_bucket_data
