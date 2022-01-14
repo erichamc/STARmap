@@ -10,8 +10,9 @@ from starmap.segmentation import segmentation_utils
 
 logger = logging.getLogger(__name__)
 
-dir_path = os.path.dirname(os.path.realpath(__file__))
-os.environ["CELLPOSE_LOCAL_MODELS_PATH"] = os.path.join(dir_path, "cellpose_models")
+if "CELLPOSE_LOCAL_MODELS_PATH" not in os.environ:
+    dir_path = os.path.dirname(os.path.realpath(__file__))
+    os.environ["CELLPOSE_LOCAL_MODELS_PATH"] = os.path.join(dir_path, "cellpose_models")
 
 
 class SegmentationError(Exception):
