@@ -6,7 +6,7 @@ variable "runner_specs" {
   type = map(any)
   default = {
     "local" : { "memory" : "45G", "replicas" : 0 },
-    "cpu-45" : { "memory" : "21G", "replicas" : 0 },
+    "cpu" : { "memory" : "21G", "replicas" : 0 },
     "gpu-21" : { "memory" : "10G", "replicas" : 0 },
     "gpu-45" : { "memory" : "10G", "replicas" : 0 },
     "segment-45" : { "memory" : "10G", "replicas" : 0 },

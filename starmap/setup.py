@@ -44,6 +44,7 @@ setuptools.setup(
         "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@4232bdef5bc9edbde1b06290f6d78a51e7ccb753",  # noqa
         "gcsfs>=0.8",
         "h5py>=2.10",
+        "kubernetes>=21.7.0",
         "lmfit>=1.0.0",
         "mpi4py==3.0.3",
         "numpy>=1.20.2",

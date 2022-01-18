@@ -1,43 +1,43 @@
 {
-    "cpu-45": {
-        "worker_cores": 5,
-        "reserved_cores": 5,
-        "worker_memory": 45,
-        "min_workers": 150,
-        "num_workers": 400,
+    "cpu": {
+        "worker_cores": 95,
+        "reserved_cores": 95,
+        "worker_memory": 720,
+        "min_workers": 6,
+        "num_workers": 6,
         "num_gpus": 0,
-        "node_pool": "worker8",
-        "adapt": true
+        "node_pool": "worker96",
+        "adapt": false
     },
     "gpu-21": {
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 21,
-        "min_workers": 50,
-        "num_workers": 200,
+        "min_workers": 95,
+        "num_workers": 100,
         "num_gpus": 1,
         "node_pool": "worker4-gpu",
-        "adapt": true
+        "adapt": false
     },
     "gpu-45": {
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 45,
-        "min_workers": 50,
-        "num_workers": 200,
+        "min_workers": 95,
+        "num_workers": 100,
         "num_gpus": 1,
         "node_pool": "worker8-gpu",
-        "adapt": true
+        "adapt": false
     },
     "segment-45": {
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 45,
-        "min_workers": 50,
+        "min_workers": 190,
         "num_workers": 200,
         "num_gpus": 1,
         "node_pool": "worker8-gpu",
-        "adapt": true
+        "adapt": false
     },
     "stitch": {
         "worker_cores": 1,

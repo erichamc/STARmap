@@ -327,6 +327,7 @@ class Stitcher:
             "-n",
             str(self.num_threads),
             "--allow-run-as-root",
+            "--use-hwthread-cpus",
             "python",
             "/usr/local/bin/paraconverter.py",
         ]

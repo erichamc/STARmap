@@ -5,6 +5,8 @@ import json
 import os
 import time
 
+import kubernetes
+
 from starmap import pipeline
 
 logger = logging.getLogger(__name__)
@@ -18,9 +20,10 @@ def main():
 
         reconcile_clusters(models, gateway)
         update_upcoming_work(schema, models)
+        unstick_clusters(gateway)
 
         elapsed_sec = time.time() - start
-        wait_sec = 60 - elapsed_sec
+        wait_sec = 300 - elapsed_sec
         if wait_sec > 0:
             logger.info("Waiting %d seconds", int(wait_sec))
             time.sleep(wait_sec)
@@ -78,6 +81,66 @@ def update_upcoming_work(schema, models):
     logger.info("Upcoming work: %s", work)
     models.UpcomingWork.delete_quick()
     models.UpcomingWork.insert(work)
+
+
+def unstick_clusters(gateway, min_cpu=3):
+    """Detects and fixes deadlocked clusters."""
+    for report in gateway.list_clusters():
+        unstick_cluster(gateway, report.name, min_cpu)
+
+
+def unstick_cluster(gateway, cluster_name, min_cpu):
+    """Detects and fixes a deadlocked cluster."""
+    logger.info("Unsticking cluster: %s", cluster_name)
+    cluster = gateway.connect(cluster_name)
+    client = cluster.get_client()
+
+    for i in range(2):
+        if i:
+            time.sleep(15)
+        cpu = get_cpu(client)
+        logger.info(" cpu: %s", cpu)
+        if cpu > min_cpu:
+            logger.info(" cluster ok")
+            return
+
+    busy_pod = get_busy_pod(client)
+    logger.info(" killing busy pod: %s", busy_pod)
+    kill_pod(busy_pod)
+
+
+def get_cpu(client):
+    """Returns average CPU per worker for a cluster."""
+    scheduler_info = client.scheduler_info()
+    workers = scheduler_info["workers"]
+    return sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
+
+
+def get_busy_pod(client):
+    """Returns the highest occupancy pod for a cluster."""
+    processing = client.processing()
+    high = -1
+    high_worker = None
+    for worker, tasks in processing.items():
+        ntasks = len(tasks)
+        if ntasks > high:
+            high = ntasks
+            high_worker = worker
+
+    if high_worker is None:
+        return None
+
+    scheduler_info = client.scheduler_info()
+    workers = scheduler_info["workers"]
+    return workers[high_worker]["id"]
+
+
+def kill_pod(pod_name, namespace="starmap"):
+    """Deletes a pod."""
+    kubernetes.config.load_incluster_config()
+    with kubernetes.client.ApiClient() as api_client:
+        k8s_api = kubernetes.client.CoreV1Api(api_client)
+        k8s_api.delete_namespaced_pod(pod_name, namespace)
 
 
 if __name__ == "__main__":

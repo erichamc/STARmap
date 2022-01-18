@@ -116,6 +116,7 @@ resource "kubernetes_deployment" "scavenger" {
         labels = { app = "scavenger" }
       }
       spec {
+        service_account_name = kubernetes_service_account_v1.frontend.metadata[0].name
         container {
           name              = "runner"
           image             = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${var.starmap_image_tag}"

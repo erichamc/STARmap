@@ -43,8 +43,26 @@ def read_rounds(paths):
     return da.stack([read_array(p) for p in paths])
 
 
-def write_array(obj, path, overwrite=False):
-    return obj.to_zarr(path, overwrite=overwrite, compute=False)
+def write_array(arr, path, regions=None, overwrite=False):
+    if regions is None:
+        return arr.to_zarr(path, overwrite=overwrite, compute=False)
+
+    import zarr
+
+    mapper = da.core.get_mapper(path)
+    chunks = [c[0] for c in arr.chunks]
+    z = zarr.create(
+        shape=arr.shape,
+        chunks=chunks,
+        dtype=arr.dtype,
+        store=mapper,
+        path=None,  # Path within zarr group
+        overwrite=overwrite,
+    )
+    return [
+        da.core.store(arr[r], z, regions=[r], lock=False, compute=False)
+        for r in regions
+    ]
 
 
 def read_array(path):

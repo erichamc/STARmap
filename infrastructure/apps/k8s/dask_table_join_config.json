@@ -2,49 +2,49 @@
     "join_data": [
         {
             "table": "CellExpandConvert",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "CellSegmentConvert",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "ConvexHull",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "FeatureSegmentJoin",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "FeatureSparseSegmentJoin",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "Featurize",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "NormalizeRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "NucleusSegmentConvert",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
@@ -55,26 +55,26 @@
         },
         {
             "table": "RegisterConvertRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "StitchRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "algo": "adjacent",
             "max_calls": 1,
             "memory_gb": 45
         },
         {
             "table": "StitchConvertRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "TiffStackRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 7
         },
@@ -86,7 +86,7 @@
         },
         {
             "table": "FeaturizeSparse",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1,
             "memory_gb": 45
         },
@@ -97,7 +97,7 @@
         },
         {
             "table": "RegisterFullRound",
-            "kind": "cpu-45",
+            "kind": "cpu",
             "max_calls": 1
         },
         {
