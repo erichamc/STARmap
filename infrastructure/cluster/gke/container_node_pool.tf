@@ -31,12 +31,12 @@ resource "google_container_node_pool" "manager" {
 
 locals {
   worker_config = {
-    "worker2" : { "machine_type" : "n2-highmem-2", "gpu" : false },
-    "worker96" : { "machine_type" : "n2d-highmem-96", "gpu" : false },
-    "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : true },
-    "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : true },
-    "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : false },
-    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : true, "disk_size_gb" : 5000 },
+    "worker2" : { "machine_type" : "n2-highmem-2", "gpu" : 0 },
+    "worker96" : { "machine_type" : "n2d-standard-96", "gpu" : 0 },
+    "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : 1 },
+    "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1 },
+    "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : 0 },
+    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : 1, "disk_size_gb" : 5000 },
   }
 }
 resource "google_container_node_pool" "worker" {
@@ -46,7 +46,7 @@ resource "google_container_node_pool" "worker" {
   name               = each.key
   cluster            = google_container_cluster.starmap_cluster.name
   location           = var.cluster_region
-  node_locations     = each.value.gpu ? var.gpu_node_zones : [var.cluster_zone]
+  node_locations     = each.value.gpu > 0 ? var.gpu_node_zones : [var.cluster_zone]
   initial_node_count = 0
   node_config {
     machine_type = each.value.machine_type
@@ -75,15 +75,12 @@ resource "google_container_node_pool" "worker" {
       value  = each.key
     }
 
-    dynamic "guest_accelerator" {
-      for_each = each.value.gpu ? [0] : []
-      content {
-        count = 1
-        type  = "nvidia-tesla-t4"
-      }
+    guest_accelerator {
+      count = each.value.gpu
+      type  = "nvidia-tesla-t4"
     }
     dynamic "taint" {
-      for_each = each.value.gpu ? [0] : []
+      for_each = each.value.gpu > 0 ? [0] : []
       content {
         effect = "NO_SCHEDULE"
         key    = "nvidia.com/gpu"

@@ -3,50 +3,42 @@
         {
             "table": "CellExpandConvert",
             "kind": "cpu-2",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "CellSegmentConvert",
             "kind": "cpu-2",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "ConvexHull",
-            "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "kind": "cpu-2",
+            "max_calls": 1
         },
         {
             "table": "FeatureSegmentJoin",
-            "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "kind": "cpu-2",
+            "max_calls": 1
         },
         {
             "table": "FeatureSparseSegmentJoin",
-            "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "kind": "cpu-2",
+            "max_calls": 1
         },
         {
             "table": "Featurize",
             "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "NormalizeRound",
             "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "NucleusSegmentConvert",
             "kind": "cpu-2",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "RawDataQaRound",
@@ -56,8 +48,7 @@
         {
             "table": "RegisterConvertRound",
             "kind": "cpu-2",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "StitchRound",
@@ -69,26 +60,22 @@
         {
             "table": "StitchConvertRound",
             "kind": "cpu-2",
-            "max_calls": 1,
-            "memory_gb": 7
+            "max_calls": 1
         },
         {
             "table": "TiffStackRound",
-            "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 7
+            "kind": "cpu-2",
+            "max_calls": 1
         },
         {
             "table": "Analyze",
             "kind": "gpu-45",
-            "max_calls": 1,
-            "memory_gb": 45
+            "max_calls": 1
         },
         {
             "table": "FeaturizeSparse",
             "kind": "cpu",
-            "max_calls": 1,
-            "memory_gb": 45
+            "max_calls": 1
         },
         {
             "table": "CellExpand",

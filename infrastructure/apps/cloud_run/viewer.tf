@@ -1,9 +1,13 @@
+data "google_compute_default_service_account" "default" {
+}
+
 resource "google_cloud_run_service" "viewer" {
   name     = "viewer-${var.cluster_name}"
   location = var.cluster_region
 
   template {
     spec {
+      service_account_name = data.google_compute_default_service_account.default.email
       containers {
         image = "us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_viewer:${var.starmap_image_tag}"
         ports {
