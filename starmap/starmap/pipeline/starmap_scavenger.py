@@ -95,23 +95,21 @@ def unstick_cluster(gateway, cluster_name, min_cpu):
     """Detects and fixes a deadlocked cluster."""
     logger.info("Unsticking cluster: %s", cluster_name)
     cluster = gateway.connect(cluster_name)
-    client = cluster.get_client()
-
-    if not len(client.processing()):
-        return
-
-    for i in range(4):
-        if i:
-            time.sleep(30)
-        cpu = get_cpu(client)
-        logger.info(" cpu: %s", cpu)
-        if cpu > min_cpu:
-            logger.info(" cluster ok")
+    with cluster.get_client() as client:
+        if not len(client.processing()):
             return
+        for i in range(4):
+            if i:
+                time.sleep(30)
+            cpu = get_cpu(client)
+            logger.info(" cpu: %s", cpu)
+            if cpu > min_cpu:
+                logger.info(" cluster ok")
+                return
 
-    busy_pod = get_busy_pod(client)
-    logger.info(" killing busy pod: %s", busy_pod)
-    kill_pod(busy_pod)
+        busy_pod = get_busy_pod(client)
+        logger.info(" killing busy pod: %s", busy_pod)
+        kill_pod(busy_pod)
 
 
 def get_cpu(client):
