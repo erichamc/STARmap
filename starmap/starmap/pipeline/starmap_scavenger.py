@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Process using to run periodic cleanup."""
+import argparse
 import logging
 import json
 import os
@@ -12,7 +13,7 @@ from starmap import pipeline
 logger = logging.getLogger(__name__)
 
 
-def main():
+def main(disable_deadlock_handler):
     schema, models = pipeline.get_schema_and_models()
     gateway = pipeline.create_gateway()
     while True:
@@ -20,7 +21,8 @@ def main():
 
         reconcile_clusters(models, gateway)
         update_upcoming_work(schema, models)
-        unstick_clusters(gateway)
+        if not disable_deadlock_handler:
+            unstick_clusters(gateway)
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
@@ -145,4 +147,11 @@ def kill_pod(pod_name, namespace="starmap"):
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--disable-deadlock-handler",
+        action="store_true",
+        help="Turn off cluster deadlock handler",
+    )
+    args = parser.parse_args()
+    main(args.disable_deadlock_handler)
