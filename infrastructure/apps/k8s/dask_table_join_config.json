@@ -69,7 +69,7 @@
         },
         {
             "table": "Analyze",
-            "kind": "gpu-45",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
@@ -79,7 +79,7 @@
         },
         {
             "table": "CellExpand",
-            "kind": "gpu-21",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
@@ -89,27 +89,27 @@
         },
         {
             "table": "RegisterComb",
-            "kind": "gpu-21",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
             "table": "RegisterStainRound",
-            "kind": "gpu-21",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
             "table": "PreprocessRound",
-            "kind": "gpu-21",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
             "table": "CellSegment",
-            "kind": "segment-45",
+            "kind": "segment",
             "max_calls": 1
         },
         {
             "table": "NucleusSegment",
-            "kind": "segment-45",
+            "kind": "segment",
             "max_calls": 1
         },
         {
