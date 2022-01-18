@@ -31,6 +31,7 @@ resource "google_container_node_pool" "manager" {
 
 locals {
   worker_config = {
+    "worker2" : { "machine_type" : "n2d-highmem-2", "gpu" : false },
     "worker96" : { "machine_type" : "n2d-highmem-96", "gpu" : false },
     "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : true },
     "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : true },

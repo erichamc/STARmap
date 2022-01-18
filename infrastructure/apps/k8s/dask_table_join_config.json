@@ -2,13 +2,13 @@
     "join_data": [
         {
             "table": "CellExpandConvert",
-            "kind": "cpu",
+            "kind": "cpu-2",
             "max_calls": 1,
             "memory_gb": 7
         },
         {
             "table": "CellSegmentConvert",
-            "kind": "cpu",
+            "kind": "cpu-2",
             "max_calls": 1,
             "memory_gb": 7
         },
@@ -44,7 +44,7 @@
         },
         {
             "table": "NucleusSegmentConvert",
-            "kind": "cpu",
+            "kind": "cpu-2",
             "max_calls": 1,
             "memory_gb": 7
         },
@@ -55,7 +55,7 @@
         },
         {
             "table": "RegisterConvertRound",
-            "kind": "cpu",
+            "kind": "cpu-2",
             "max_calls": 1,
             "memory_gb": 7
         },
@@ -68,7 +68,7 @@
         },
         {
             "table": "StitchConvertRound",
-            "kind": "cpu",
+            "kind": "cpu-2",
             "max_calls": 1,
             "memory_gb": 7
         },

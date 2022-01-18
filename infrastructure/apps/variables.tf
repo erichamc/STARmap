@@ -7,6 +7,7 @@ variable "runner_specs" {
   default = {
     "local" : { "memory" : "45G", "replicas" : 0 },
     "cpu" : { "memory" : "21G", "replicas" : 0 },
+    "cpu-2" : { "memory" : "10G", "replicas" : 0 },
     "gpu-21" : { "memory" : "10G", "replicas" : 0 },
     "gpu-45" : { "memory" : "10G", "replicas" : 0 },
     "segment-45" : { "memory" : "10G", "replicas" : 0 },

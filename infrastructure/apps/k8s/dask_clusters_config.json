@@ -1,4 +1,14 @@
 {
+    "cpu-2": {
+        "worker_cores": 2,
+        "reserved_cores": 1.8,
+        "worker_memory": 12,
+        "min_workers": 50,
+        "num_workers": 200,
+        "num_gpus": 0,
+        "node_pool": "worker2",
+        "adapt": true
+    },
     "cpu": {
         "worker_cores": 95,
         "reserved_cores": 95,
