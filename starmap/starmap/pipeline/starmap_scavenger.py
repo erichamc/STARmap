@@ -22,7 +22,10 @@ def main(disable_deadlock_handler):
         reconcile_clusters(models, gateway)
         update_upcoming_work(schema, models)
         if not disable_deadlock_handler:
-            unstick_clusters(gateway)
+            try:
+                unstick_clusters(gateway)
+            except ValueError:
+                logger.info("Cluster no longer reachable")
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
@@ -94,34 +97,42 @@ def unstick_clusters(gateway, min_cpu=3):
 def unstick_cluster(gateway, cluster_name, min_cpu):
     """Detects and fixes a deadlocked cluster."""
     logger.info("Unsticking cluster: %s", cluster_name)
+
     cluster = gateway.connect(cluster_name)
     with cluster.get_client() as client:
         if not len(client.processing()):
             return
-        for i in range(4):
-            if i:
-                time.sleep(30)
-            cpu = get_cpu(client)
-            logger.info(" cpu: %s", cpu)
-            if cpu > min_cpu:
-                logger.info(" cluster ok")
-                return
 
-        busy_pod = get_busy_pod(client)
+    for i in range(10):
+        if i:
+            time.sleep(30)
+        cpu = get_cpu(gateway, cluster_name)
+        logger.info(" cpu: %s", cpu)
+        if cpu > min_cpu:
+            logger.info(" cluster ok")
+            return
+
+        busy_pod = get_busy_pod(gateway, cluster_name)
         logger.info(" killing busy pod: %s", busy_pod)
         kill_pod(busy_pod)
 
 
-def get_cpu(client):
+def get_cpu(gateway, cluster_name):
     """Returns average CPU per worker for a cluster."""
-    scheduler_info = client.scheduler_info()
+    cluster = gateway.connect(cluster_name)
+    with cluster.get_client() as client:
+        scheduler_info = client.scheduler_info()
     workers = scheduler_info["workers"]
     return sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
 
 
-def get_busy_pod(client):
+def get_busy_pod(gateway, cluster_name):
     """Returns the highest occupancy pod for a cluster."""
-    processing = client.processing()
+    cluster = gateway.connect(cluster_name)
+    with cluster.get_client() as client:
+        processing = client.processing()
+        scheduler_info = client.scheduler_info()
+
     high = -1
     high_worker = None
     for worker, tasks in processing.items():
@@ -133,7 +144,6 @@ def get_busy_pod(client):
     if high_worker is None:
         return None
 
-    scheduler_info = client.scheduler_info()
     workers = scheduler_info["workers"]
     return workers[high_worker]["id"]
 
