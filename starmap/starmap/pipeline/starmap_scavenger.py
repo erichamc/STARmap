@@ -97,9 +97,12 @@ def unstick_cluster(gateway, cluster_name, min_cpu):
     cluster = gateway.connect(cluster_name)
     client = cluster.get_client()
 
-    for i in range(2):
+    if not len(client.processing()):
+        return
+
+    for i in range(4):
         if i:
-            time.sleep(15)
+            time.sleep(30)
         cpu = get_cpu(client)
         logger.info(" cpu: %s", cpu)
         if cpu > min_cpu:
