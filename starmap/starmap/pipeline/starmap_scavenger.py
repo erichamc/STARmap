@@ -128,7 +128,7 @@ def unstick_clusters(gateway, min_cpu=3):
         try:
             unstick_cluster(gateway, report.name, min_cpu)
         except (ValueError, TimeoutError):
-            logger.info(f"%s not reachable", report.name)
+            logger.info("%s not reachable", report.name)
 
 
 def unstick_cluster(gateway, cluster_name, min_cpu):
