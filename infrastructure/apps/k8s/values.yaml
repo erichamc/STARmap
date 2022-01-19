@@ -178,6 +178,8 @@ dask-gateway:
           env:
             - name: DASK_DISTRIBUTED__SCHEDULER__WORKER_TTL
               value: "120s"
+            - name: DASK_DISTRIBUTED__SCHEDULER__ALLOWED_FAILURES
+              value: "10"
             # - name: DASK_DISTRIBUTED__SCHEDULER__ACTIVE_MEMORY-MANAGER__START
             #   value: "true"
 
