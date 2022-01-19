@@ -20,7 +20,7 @@ class TimeoutError(Exception):
     pass
 
 
-def timeout(seconds=5, error_message=os.strerror(errno.ETIME)):
+def timeout(seconds=15, error_message=os.strerror(errno.ETIME)):
     def decorator(func):
         def _handle_timeout(signum, frame):
             raise TimeoutError(error_message)
@@ -40,26 +40,73 @@ def timeout(seconds=5, error_message=os.strerror(errno.ETIME)):
     return decorator
 
 
-@timeout(5)
-def connect(gateway, cluster_name):
-    return gateway.connect(cluster_name)
+@timeout()
+def connect(cluster_name):
+    time.sleep(1)
+    logger.info(" creating gateway")
+    gateway = pipeline.create_gateway()
+    logger.info(" connecting to %s", cluster_name)
+    cluster = gateway.connect(cluster_name)
+    logger.info(" connected")
+    return cluster
 
 
-@timeout(5)
+@timeout()
+def list_clusters():
+    time.sleep(1)
+    logger.info(" creating gateway")
+    gateway = pipeline.create_gateway()
+    logger.info(" listing clusters")
+    cluster = gateway.list_clusters()
+    logger.info(" listed clusters")
+    return cluster
+
+
+@timeout()
+def stop_cluster(gateway, cluster_name):
+    time.sleep(1)
+    logger.info(" stopping %s", cluster_name)
+    cluster = gateway.stop_cluster(cluster_name)
+    logger.info(" stopped")
+    return cluster
+
+
+@timeout()
 def get_client(cluster):
-    return cluster.get_client()
+    time.sleep(1)
+    logger.info(" getting client")
+    client = cluster.get_client()
+    logger.info(" got client")
+    return client
+
+
+@timeout()
+def get_processing(client):
+    time.sleep(1)
+    logger.info(" getting processing")
+    processing = client.processing()
+    logger.info(" got processing")
+    return processing
+
+
+@timeout()
+def get_scheduler_info(client):
+    time.sleep(1)
+    logger.info(" getting scheduler_info")
+    info = client.scheduler_info()
+    logger.info(" got scheduler_info")
+    return info
 
 
 def main(disable_deadlock_handler):
     schema, models = pipeline.get_schema_and_models()
-    gateway = pipeline.create_gateway()
     while True:
         start = time.time()
 
-        reconcile_clusters(models, gateway)
+        reconcile_clusters(models)
         update_upcoming_work(schema, models)
         if not disable_deadlock_handler:
-            unstick_clusters(gateway)
+            unstick_clusters()
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
@@ -68,7 +115,7 @@ def main(disable_deadlock_handler):
             time.sleep(wait_sec)
 
 
-def reconcile_clusters(models, gateway):
+def reconcile_clusters(models):
     """Correct any drift in the dask cluster book-keeping.
 
     Sometimes the db models and the dask gateway get out of sync in
@@ -76,7 +123,7 @@ def reconcile_clusters(models, gateway):
     upgrading starmap_runners, even though every attempt is made to
     clean them up properly.
     """
-    gateway_clusters = set([c.name for c in gateway.list_clusters()])
+    gateway_clusters = set([c.name for c in list_clusters()])
 
     dask_clusters = [
         c["cluster_name"] for c in models.DaskClusterDetails() if c["cluster_name"]
@@ -84,12 +131,13 @@ def reconcile_clusters(models, gateway):
     dask_clusters = set(dask_clusters)
 
     extra_gateway = gateway_clusters - dask_clusters
-    logging.info("Extra gateway clusters: %s", extra_gateway)
+    logger.info("Extra gateway clusters: %s", extra_gateway)
+    gateway = pipeline.create_gateway()
     for c in extra_gateway:
-        gateway.stop_cluster(c)
+        stop_cluster(gateway, c)
 
     extra_dask = dask_clusters - gateway_clusters
-    logging.info("Extra dask clusters: %s", extra_dask)
+    logger.info("Extra dask clusters: %s", extra_dask)
     for c in extra_dask:
         (models.DaskClusterDetails & {"cluster_name": c}).delete_quick()
 
@@ -122,66 +170,58 @@ def update_upcoming_work(schema, models):
     models.UpcomingWork.insert(work)
 
 
-def unstick_clusters(gateway, min_cpu=3):
+def unstick_clusters(min_cpu=3):
     """Detects and fixes deadlocked clusters."""
-    for report in gateway.list_clusters():
+    for report in list_clusters():
         try:
-            unstick_cluster(gateway, report.name, min_cpu)
-        except (ValueError, TimeoutError):
-            logger.info("%s not reachable", report.name)
+            unstick_cluster(report.name, min_cpu)
+        except (ValueError, TimeoutError) as err:
+            logger.info("%s not reachable: %s", report.name, err)
 
 
-def unstick_cluster(gateway, cluster_name, min_cpu):
+def unstick_cluster(cluster_name, min_cpu):
     """Detects and fixes a deadlocked cluster."""
     logger.info("Unsticking cluster: %s", cluster_name)
 
-    logger.info(" making an initial connection")
-    cluster = connect(gateway, cluster_name)
-    logger.info(" connected")
+    logger.info(" checking if cluster is live")
+    cluster = connect(cluster_name)
     with get_client(cluster) as client:
-        logger.info(" client1")
-        if not len(client.processing()):
+        cnt = sum(len(v) for v in get_processing(client).values())
+        if cnt == 0:
+            logging.info(" no tasks processing")
             return
 
     for i in range(2):
         if i:
             time.sleep(30)
-        logger.info(" getting cpu")
-        cpu = get_cpu(gateway, cluster_name)
-        logger.info(" cpu: %s", cpu)
+        cpu = get_cpu(cluster_name)
         if cpu > min_cpu:
             logger.info(" cluster ok")
             return
 
-    logger.info("  looking for busy pod")
-    busy_pod = get_busy_pod(gateway, cluster_name)
-    logger.info(" killing busy pod: %s", busy_pod)
+    busy_pod = get_busy_pod(cluster_name)
     kill_pod(busy_pod)
 
 
-def get_cpu(gateway, cluster_name):
+def get_cpu(cluster_name):
     """Returns average CPU per worker for a cluster."""
-    logger.info(" making connection for cpu")
-    cluster = connect(gateway, cluster_name)
-    logger.info(" connected")
+    logger.info(" getting cpu")
+    cluster = connect(cluster_name)
     with get_client(cluster) as client:
-        logger.info(" getting scheduler info")
-        scheduler_info = client.scheduler_info()
-        logger.info(" done")
+        scheduler_info = get_scheduler_info(client)
     workers = scheduler_info["workers"]
-    return sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
+    cpu = sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
+    logger.info(" cpu: %s", cpu)
+    return cpu
 
 
-def get_busy_pod(gateway, cluster_name):
+def get_busy_pod(cluster_name):
     """Returns the highest occupancy pod for a cluster."""
-    logger.info(" making connection for busy")
-    cluster = connect(gateway, cluster_name)
+    logger.info(" getting busy pod")
+    cluster = connect(cluster_name)
     with get_client(cluster) as client:
-        logger.info(" getting processing")
-        processing = client.processing()
-        logger.info(" getting scheduler info")
-        scheduler_info = client.scheduler_info()
-        logger.info(" done")
+        processing = get_processing(client)
+        scheduler_info = get_scheduler_info(client)
 
     high = -1
     high_worker = None
@@ -200,6 +240,7 @@ def get_busy_pod(gateway, cluster_name):
 
 def kill_pod(pod_name, namespace="starmap"):
     """Deletes a pod."""
+    logger.info(" killing busy pod: %s", pod_name)
     kubernetes.config.load_incluster_config()
     with kubernetes.client.ApiClient() as api_client:
         k8s_api = kubernetes.client.CoreV1Api(api_client)
