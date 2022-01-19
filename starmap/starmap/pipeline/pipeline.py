@@ -1096,11 +1096,13 @@ def get_schema_and_models(db_name=None):
 
                 # This is an overlap graph that is just way to big for dask.  Break it up and
                 # compute by individual slices.
-                regions = da.core.slices_from_chunks(data_reg.chunks[:1])
+                regions = da.core.slices_from_chunks(data_reg.chunks[:2])
                 tasks = storage.write_array(
                     data_reg, path, regions=regions, overwrite=True
                 )
-                for task in tasks:
+                logger.info("Total registration graphs: %d", len(tasks))
+                for task_num, task in enumerate(tasks):
+                    logger.info(" ... computing graph %d", task_num)
                     utils_lib.compute(task)
                 # tasks = storage.write_array(data_reg, path, overwrite=True)
 
