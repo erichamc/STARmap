@@ -10,13 +10,13 @@
         "adapt": true
     },
     "cpu": {
-        "worker_cores": 95,
-        "reserved_cores": 95,
-        "worker_memory": 720,
-        "min_workers": 6,
-        "num_workers": 6,
+        "worker_cores": 15,
+        "reserved_cores": 15,
+        "worker_memory": 110,
+        "min_workers": 36,
+        "num_workers": 36,
         "num_gpus": 0,
-        "node_pool": "worker96",
+        "node_pool": "worker16",
         "adapt": false
     },
     "gpu": {

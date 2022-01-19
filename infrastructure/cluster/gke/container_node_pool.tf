@@ -32,7 +32,7 @@ resource "google_container_node_pool" "manager" {
 locals {
   worker_config = {
     "worker2" : { "machine_type" : "n2-highmem-2", "gpu" : 0 },
-    "worker96" : { "machine_type" : "n2d-highmem-96", "gpu" : 0 },
+    "worker16" : { "machine_type" : "n2d-highmem-16", "gpu" : 0 },
     "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : 1 },
     "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1 },
     "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : 0 },
