@@ -12,7 +12,7 @@
     "cpu": {
         "worker_cores": 95,
         "reserved_cores": 95,
-        "worker_memory": 720,
+        "worker_memory": 320,
         "min_workers": 6,
         "num_workers": 6,
         "num_gpus": 0,
