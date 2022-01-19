@@ -40,8 +40,8 @@ setuptools.setup(
         "dask[complete]==2022.1.0",
         "dask_gateway==0.9.0",
         "dask_image>=0.6",
-        # Datajoint is a custom version which adds support for fsspec and `owned_filepath`.
-        "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@4232bdef5bc9edbde1b06290f6d78a51e7ccb753",  # noqa
+        # Datajoint is a custom version which adds support for fsspec, `owned_filepath`, and longer error stacks.
+        "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@97b002648b30d7d8cc9488e0843a6a3a3263156d",  # noqa
         "gcsfs>=0.8",
         "h5py>=2.10",
         "kubernetes>=21.7.0",
