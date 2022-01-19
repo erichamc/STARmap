@@ -1,16 +1,48 @@
 #!/usr/bin/env python3
 """Process using to run periodic cleanup."""
 import argparse
+import errno
 import logging
 import json
 import os
+import signal
 import time
+from functools import wraps
 
 import kubernetes
 
 from starmap import pipeline
 
 logger = logging.getLogger(__name__)
+
+
+class TimeoutError(Exception):
+    pass
+
+
+def timeout(seconds=5, error_message=os.strerror(errno.ETIME)):
+    def decorator(func):
+        def _handle_timeout(signum, frame):
+            raise TimeoutError(error_message)
+
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            signal.signal(signal.SIGALRM, _handle_timeout)
+            signal.alarm(seconds)
+            try:
+                result = func(*args, **kwargs)
+            finally:
+                signal.alarm(0)
+            return result
+
+        return wrapper
+
+    return decorator
+
+
+@timeout(5)
+def connect(gateway, cluster_name):
+    return gateway.connect(cluster_name)
 
 
 def main(disable_deadlock_handler):
@@ -24,8 +56,8 @@ def main(disable_deadlock_handler):
         if not disable_deadlock_handler:
             try:
                 unstick_clusters(gateway)
-            except ValueError:
-                logger.info("Cluster no longer reachable")
+            except (ValueError, TimeoutError):
+                logger.info("Cluster not reachable")
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
@@ -98,40 +130,53 @@ def unstick_cluster(gateway, cluster_name, min_cpu):
     """Detects and fixes a deadlocked cluster."""
     logger.info("Unsticking cluster: %s", cluster_name)
 
-    cluster = gateway.connect(cluster_name)
+    logger.info(" making an initial connection")
+    cluster = connect(gateway, cluster_name)
+    logger.info(" connected")
     with cluster.get_client() as client:
+        logger.info(" client1")
         if not len(client.processing()):
             return
 
-    for i in range(10):
+    for i in range(2):
         if i:
             time.sleep(30)
+        logger.info(" getting cpu")
         cpu = get_cpu(gateway, cluster_name)
         logger.info(" cpu: %s", cpu)
         if cpu > min_cpu:
             logger.info(" cluster ok")
             return
 
-        busy_pod = get_busy_pod(gateway, cluster_name)
-        logger.info(" killing busy pod: %s", busy_pod)
-        kill_pod(busy_pod)
+    logger.info("  looking for busy pod")
+    busy_pod = get_busy_pod(gateway, cluster_name)
+    logger.info(" killing busy pod: %s", busy_pod)
+    kill_pod(busy_pod)
 
 
 def get_cpu(gateway, cluster_name):
     """Returns average CPU per worker for a cluster."""
-    cluster = gateway.connect(cluster_name)
+    logger.info(" making connection for cpu")
+    cluster = connect(gateway, cluster_name)
+    logger.info(" connected")
     with cluster.get_client() as client:
+        logger.info(" getting scheduler info")
         scheduler_info = client.scheduler_info()
+        logger.info(" done")
     workers = scheduler_info["workers"]
     return sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
 
 
 def get_busy_pod(gateway, cluster_name):
     """Returns the highest occupancy pod for a cluster."""
-    cluster = gateway.connect(cluster_name)
+    logger.info(" making connection for busy")
+    cluster = connect(gateway, cluster_name)
     with cluster.get_client() as client:
+        logger.info(" getting processing")
         processing = client.processing()
+        logger.info(" getting scheduler info")
         scheduler_info = client.scheduler_info()
+        logger.info(" done")
 
     high = -1
     high_worker = None
