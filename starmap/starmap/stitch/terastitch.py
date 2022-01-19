@@ -229,7 +229,7 @@ class Stitcher:
 
         # Store terastitcher's output TIFF stacks dask zarr storage.
         arr = tiff_round(dirname_stitched_tiff, self.chunks, self.dtype)
-        task = storage.write_array(arr, self.processed_path, self.overwrite)
+        task = storage.write_array(arr, self.processed_path, overwrite=self.overwrite)
 
         logger.debug("Writing out stitched tiff stacks to zarr array")
         return dask.compute(task, scheduler="processes", num_workers=self.num_threads)
