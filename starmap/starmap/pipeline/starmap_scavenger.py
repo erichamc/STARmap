@@ -45,6 +45,11 @@ def connect(gateway, cluster_name):
     return gateway.connect(cluster_name)
 
 
+@timeout(5)
+def get_client(cluster):
+    return cluster.get_client()
+
+
 def main(disable_deadlock_handler):
     schema, models = pipeline.get_schema_and_models()
     gateway = pipeline.create_gateway()
@@ -54,10 +59,7 @@ def main(disable_deadlock_handler):
         reconcile_clusters(models, gateway)
         update_upcoming_work(schema, models)
         if not disable_deadlock_handler:
-            try:
-                unstick_clusters(gateway)
-            except (ValueError, TimeoutError):
-                logger.info("Cluster not reachable")
+            unstick_clusters(gateway)
 
         elapsed_sec = time.time() - start
         wait_sec = 300 - elapsed_sec
@@ -123,7 +125,10 @@ def update_upcoming_work(schema, models):
 def unstick_clusters(gateway, min_cpu=3):
     """Detects and fixes deadlocked clusters."""
     for report in gateway.list_clusters():
-        unstick_cluster(gateway, report.name, min_cpu)
+        try:
+            unstick_cluster(gateway, report.name, min_cpu)
+        except (ValueError, TimeoutError):
+            logger.info(f"%s not reachable", report.name)
 
 
 def unstick_cluster(gateway, cluster_name, min_cpu):
@@ -133,7 +138,7 @@ def unstick_cluster(gateway, cluster_name, min_cpu):
     logger.info(" making an initial connection")
     cluster = connect(gateway, cluster_name)
     logger.info(" connected")
-    with cluster.get_client() as client:
+    with get_client(cluster) as client:
         logger.info(" client1")
         if not len(client.processing()):
             return
@@ -159,7 +164,7 @@ def get_cpu(gateway, cluster_name):
     logger.info(" making connection for cpu")
     cluster = connect(gateway, cluster_name)
     logger.info(" connected")
-    with cluster.get_client() as client:
+    with get_client(cluster) as client:
         logger.info(" getting scheduler info")
         scheduler_info = client.scheduler_info()
         logger.info(" done")
@@ -171,7 +176,7 @@ def get_busy_pod(gateway, cluster_name):
     """Returns the highest occupancy pod for a cluster."""
     logger.info(" making connection for busy")
     cluster = connect(gateway, cluster_name)
-    with cluster.get_client() as client:
+    with get_client(cluster) as client:
         logger.info(" getting processing")
         processing = client.processing()
         logger.info(" getting scheduler info")
