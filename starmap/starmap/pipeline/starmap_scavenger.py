@@ -210,7 +210,7 @@ def cpu_ok(cluster_name, min_cpu):
         scheduler_info = get_scheduler_info(client)
     workers = scheduler_info["workers"]
     cpu_all = [v["metrics"]["cpu"] for v in workers.values()]
-    logging.info(" cpu: %s".cpu_all)
+    logging.info(" cpu: %s", cpu_all)
     return any([c > min_cpu for c in cpu_all])
 
 
