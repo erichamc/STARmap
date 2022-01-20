@@ -170,7 +170,7 @@ def update_upcoming_work(schema, models):
     models.UpcomingWork.insert(work)
 
 
-def unstick_clusters(min_cpu=3):
+def unstick_clusters(min_cpu=5):
     """Detects and fixes deadlocked clusters."""
     for report in list_clusters():
         try:
@@ -194,25 +194,24 @@ def unstick_cluster(cluster_name, min_cpu):
     for i in range(2):
         if i:
             time.sleep(30)
-        cpu = get_cpu(cluster_name)
-        if cpu > min_cpu:
+        if cpu_ok(cluster_name, min_cpu):
             logger.info(" cluster ok")
             return
 
     busy_pod = get_busy_pod(cluster_name)
-    kill_pod(busy_pod)
+    kill_pod(cluster_name, busy_pod)
 
 
-def get_cpu(cluster_name):
+def cpu_ok(cluster_name, min_cpu):
     """Returns average CPU per worker for a cluster."""
     logger.info(" getting cpu")
     cluster = connect(cluster_name)
     with get_client(cluster) as client:
         scheduler_info = get_scheduler_info(client)
     workers = scheduler_info["workers"]
-    cpu = sum(v["metrics"]["cpu"] for v in workers.values()) / len(workers)
-    logger.info(" cpu: %s", cpu)
-    return cpu
+    cpu_all = [v["metrics"]["cpu"] for v in workers.values()]
+    logging.info(" cpu: %s".cpu_all)
+    return any([c > min_cpu for c in cpu_all])
 
 
 def get_busy_pod(cluster_name):
