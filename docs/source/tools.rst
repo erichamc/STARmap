@@ -29,17 +29,25 @@ The Neuroglancer_ project is used to view multi-dimensional data up to Petabytes
 JupyterHub
 ==========
 
-JupyterHub_ allows groups of StarMap users to access their data and to use
-the StarMap libraries directly.
+JupyterHub_ allows groups of StarMap users to access their data and to use the StarMap 
+libraries directly.
 
 Flask
 =====
 
 Flask_ is a lightweight web app framework.  It was chosen primarily because it is written in python, like
-the rest of the project.
+the rest of the project.  It is used for the data portal.
+
+Terraform
+=========
+
+Terraform_ is an excellent tool for storing cloud cluster configuration.  It avoids the need to use the web UI
+to setup a cluster, and has a nice declarative syntax.  It is used to do basic cluster setup, app deployment,
+and turning up/down resources.
 
 .. _Dask: https://dask.org/
 .. _DataJoint: https://datajoint.io/
 .. _Neuroglancer: https://github.com/google/neuroglancer
 .. _JupyterHub: https://zero-to-jupyterhub.readthedocs.io/en/latest/
 .. _Flask: https://flask.palletsprojects.com/
+.. _Terraform: https://www.terraform.io/
