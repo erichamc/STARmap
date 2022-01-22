@@ -10,7 +10,12 @@ import numpy as np
 from starmap import storage
 from starmap.utils import os_lib, utils_lib
 
-from . import pipeline_utils
+from .pipeline_utils import (
+    add_acquisition,
+    refresh_dask_config,
+    update_default_durations,
+    update_metadata_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -287,7 +292,7 @@ def get_schema_and_models(db_name=None):
                 """
 
             def make(self, key):
-                pipeline_utils.add_acquisition(Pipeline, key)
+                add_acquisition(Pipeline, key)
 
         @schema
         class AcquisitionRoundPrefix(dj.Manual):
@@ -347,7 +352,7 @@ def get_schema_and_models(db_name=None):
             """
 
             def make(self, key):
-                pipeline_utils.update_metadata_key(Pipeline, key)
+                update_metadata_key(Pipeline, key)
                 self.insert1(key)
 
         @schema
@@ -1101,10 +1106,13 @@ def get_schema_and_models(db_name=None):
                     data_reg, path, regions=regions, overwrite=True
                 )
                 logger.info("Total registration graphs: %d", len(tasks))
+
+                update_default_durations({"stack-trim-getitem": "500s"})
                 for task_num, task in enumerate(tasks):
                     logger.info(" ... computing graph %d", task_num)
                     utils_lib.compute(task)
                 # tasks = storage.write_array(data_reg, path, overwrite=True)
+                refresh_dask_config()
 
                 self.insert1(key)
 

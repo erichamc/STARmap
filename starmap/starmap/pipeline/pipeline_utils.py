@@ -70,3 +70,35 @@ def update_metadata_key(models, key):
     key["acquisition_round_fov_len"] = imaging_metadata.fov_len
     key["acquisition_round_displacement"] = imaging_metadata.displacement
     return key
+
+
+def update_default_durations(dct):
+    run_on_scheduler(_update_default_durations, dct)
+
+
+def refresh_dask_config():
+    run_on_scheduler(_refresh_dask_config)
+
+
+def run_on_scheduler(func, *args, **kwargs):
+    try:
+        import distributed
+
+        client = distributed.get_client()
+        client.run_on_scheduler(func, *args, **kwargs)
+    except ValueError:
+        func(*args, **kwargs)
+
+
+def _update_default_durations(dct):
+    import dask
+
+    prefix = "distributed.scheduler.default-task-durations"
+    full_dct = {f"{prefix}.{k}": v for k, v in dct.items()}
+    dask.config.set(full_dct)
+
+
+def _refresh_dask_config():
+    import dask
+
+    dask.config.refresh()
