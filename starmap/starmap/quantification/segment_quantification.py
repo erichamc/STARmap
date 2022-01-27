@@ -61,7 +61,9 @@ def make_meta_com(ndim):
     for d in range(ndim):
         meta_com.append((f"com_{d}", np.float32))
     meta_com.append(("kind", KIND_DTYPE))
-    return dd.utils.make_meta(meta_com, index=pd.Int64Index([0], name="segment"))
+    return dd.utils.make_meta(
+        meta_com, index=pd.Index([0], dtype=np.int64, name="segment")
+    )
 
 
 def analyze_com_chunk(nucleus, cell, offset):
@@ -113,7 +115,7 @@ def analyze_com_mask(mask, offset):
             com_dim = count * (com[:, dim] + offset[dim])
             data[f"com_{dim}"] = cp.asnumpy(com_dim.astype(cp.float32))
 
-    return pd.DataFrame(data, index=pd.Int64Index(index_np, name="segment"))
+    return pd.DataFrame(data, index=pd.Index(index_np, dtype=np.int64, name="segment"))
 
 
 def quantify_signal(image, nucleus, cell):
@@ -187,7 +189,7 @@ def make_meta_signal():
             ("kind", KIND_DTYPE),
             ("round", np.int8),
         ],
-        index=pd.Int64Index([0], name="segment"),
+        index=pd.Index([0], dtype=np.int64, name="segment"),
     )
 
 
@@ -232,7 +234,7 @@ def analyze_signal_mask(image, mask):
         total = cp.asnumpy(total.astype(cp.float32))
         df_channel = pd.DataFrame(
             {"sum": total, "channel": np.int8(channel)},
-            index=pd.Int64Index(index_np, name="segment"),
+            index=pd.Index(index_np, dtype=np.int64, name="segment"),
         )
         df.append(df_channel)
     return pd.concat(df)

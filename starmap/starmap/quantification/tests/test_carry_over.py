@@ -69,7 +69,7 @@ def test_calculate_carry_over_correction():
 @pytest.mark.smoke
 def test_calculate_carry_over_correction_empty():
     """Basic test that analysis works."""
-    index = pd.Int64Index([], name="feature")
+    index = pd.Index([], dtype=np.int64, name="feature")
     df = pd.DataFrame(
         {
             "round_detected": np.array([], np.int8),

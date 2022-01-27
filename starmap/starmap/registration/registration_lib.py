@@ -1,9 +1,7 @@
 """Module for registering a group of rounds to another image based on a single channel."""
 import dask.array as da
 import numpy as np
-from skimage import transform
 from scipy import interpolate
-from scipy import ndimage
 
 
 def calculate_shifts(base, data, upsample_factor=1):
@@ -122,19 +120,33 @@ def create_transform(shifts, chunks):
         shifts_extended[:, dim] = interp(*src_extended.T).T
 
     # Defines a transform over the entire volume on the extended set of points.
+    import cupy as cp
+    from cucim.skimage import transform
+
     tform = transform.PiecewiseAffineTransform()
-    assert tform.estimate(src_extended, src_extended - shifts_extended)
+    assert tform.estimate(
+        cp.asarray(src_extended), cp.asarray(src_extended - shifts_extended)
+    )
+    for affine in tform.affines:
+        assert not cp.any(cp.isnan(affine.params))
+    for affine in tform.inverse_affines:
+        assert not cp.any(cp.isnan(affine.params))
     return tform
 
 
 def transform_chunk(chunk, orig_depth, tform, block_info=None):
     """Apply a transform function on an overlapped chunk."""
+    import cupy as cp
+    from cupyx.scipy import ndimage
+
+    chunk = cp.asarray(chunk)
     ndim = chunk.ndim
     shape = chunk.shape
 
     offset = get_offset(ndim, orig_depth, block_info)
+    offset = cp.asarray(offset)
 
-    coords = np.indices(shape, np.int32)
+    coords = cp.indices(shape, np.int32)
     coords = coords.reshape(ndim, -1).T
     coords += offset
     coords = tform(coords)
@@ -145,9 +157,10 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
 
     order = 3
     prefilter = order > 1
-    return ndimage.map_coordinates(
+    result = ndimage.map_coordinates(
         chunk, coords, order=order, mode="nearest", prefilter=prefilter
     )
+    return cp.asnumpy(result)
 
 
 def get_offset(ndim, depth, block_info):

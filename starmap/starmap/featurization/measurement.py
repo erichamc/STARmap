@@ -13,7 +13,7 @@ META = dd.utils.make_meta(
         ("in_channel_detected", np.bool_),
         ("signal", np.float32),
     ],
-    index=pd.Int64Index([0], name="feature"),
+    index=pd.Index([0], dtype=np.int64, name="feature"),
 )
 
 

@@ -6,7 +6,7 @@ import pandas as pd
 
 META_BARCODE = dd.utils.make_meta(
     [("round", np.int8), ("call", np.int8), ("confidence", np.float32)],
-    index=pd.Int64Index([0], name="feature"),
+    index=pd.Index([0], dtype=np.int64, name="feature"),
 )
 
 
@@ -52,7 +52,7 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
 
     meta_gene = dd.utils.make_meta(
         [("gene", gene_dtype), ("num_bad_calls", np.int8)],
-        index=pd.Int64Index([0], name="feature"),
+        index=pd.Index([0], dtype=np.int64, name="feature"),
     )
     ddf_gene = dd.from_delayed(ddf_gene_delayed, meta=meta_gene)
     ddf_barcode = dd.from_delayed(ddf_barcode_delayed, meta=META_BARCODE)

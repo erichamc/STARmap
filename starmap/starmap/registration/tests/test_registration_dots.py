@@ -29,7 +29,6 @@ def vol():
         (37, 12, 37),
         (37, 37, 12),
         (37, 37, 37),
-        (25, 25, 25),
     ]
 
     data00 = artificial.draw_spots(shape, pos, size=3, bitdepth=8).astype(np.uint16)

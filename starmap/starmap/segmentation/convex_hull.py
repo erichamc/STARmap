@@ -5,7 +5,7 @@ import dask.dataframe as dd
 import numpy as np
 import pandas as pd
 from scipy import ndimage
-from scipy.spatial import qhull
+from scipy import spatial
 from skimage import segmentation
 
 
@@ -99,8 +99,8 @@ def find_hulls_chunk(segments, depth=None, offset=None):
 
 def get_hull_points(pnts):
     try:
-        hull = qhull.ConvexHull(pnts)
-    except qhull.QhullError:
+        hull = spatial.ConvexHull(pnts)
+    except spatial.QhullError:
         return None
     return hull.points[hull.vertices]
 

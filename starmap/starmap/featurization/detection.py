@@ -22,7 +22,7 @@ META = dd.utils.make_meta(
         ("channel_detected", np.int8),
         ("round_detected", np.int8),
     ],
-    index=pd.Int64Index([0], name="feature"),
+    index=pd.Index([0], dtype=np.int64, name="feature"),
 )
 
 META_CHAN_CHUNK = dd.utils.make_meta(
@@ -32,7 +32,7 @@ META_CHAN_CHUNK = dd.utils.make_meta(
         ("x", np.float32),
         ("mass", np.float32),
     ],
-    index=pd.Int64Index([0], name="feature"),
+    index=pd.Index([0], dtype=np.int64, name="feature"),
 )
 
 
