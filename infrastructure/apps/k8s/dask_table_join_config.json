@@ -59,12 +59,12 @@
         },
         {
             "table": "StitchConvertRound",
-            "kind": "cpu-2",
+            "kind": "cpu",
             "max_calls": 1
         },
         {
             "table": "TiffStackRound",
-            "kind": "cpu-2",
+            "kind": "cpu",
             "max_calls": 1
         },
         {
