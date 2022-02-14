@@ -29,7 +29,7 @@
         "node_pool": "worker4-gpu",
         "adapt": false
     },
-    "segment": {
+    "gpu-2": {
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 45,

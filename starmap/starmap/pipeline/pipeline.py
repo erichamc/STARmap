@@ -7,8 +7,10 @@ from datetime import datetime
 import dask.array as da
 import numpy as np
 
+
 from starmap import storage
 from starmap.utils import os_lib, utils_lib
+from starmap.reconstruction import rescaling
 
 from . import pipeline_utils
 
@@ -159,7 +161,14 @@ def get_schema_and_models(db_name=None):
 
             column_tiff = f"{prefix}_tiff_path"
             path_tiff = self.owned_filepath(column_tiff, key)
-            task_tiff = storage.write_imagej_tiff(arr_z, path_tiff, resolution)
+
+            xy_scaling = tuple(int(np.ceil(s / 2048)) for s in arr_z.shape[-2:])
+            factor = np.max(xy_scaling)
+            factors = np.ones_like(arr_z.shape)
+            factors[-2:] = [factor, factor]
+            image = rescaling.coarsen(arr_z, factor)
+
+            task_tiff = storage.write_imagej_tiff(image, path_tiff, resolution * factors[-3:])
             return {"write_z": task_z, "write_tiff": task_tiff}
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
@@ -968,14 +977,13 @@ def get_schema_and_models(db_name=None):
 
                 chns = combinatorial_channels(key)
                 sel = (slice(None), chns) + tuple(slice(s) for s in shape)
-                data = storage.read_rounds(paths)
-                data = data[sel]
+                data = da.stack([storage.read_array(p)[sel[1:]] for p in paths])
 
                 from starmap import registration
 
                 # TODO: Register to highest SNR channel
                 shifts = registration.calculate_dot_shifts(
-                    data, chn_idx=0, upsample_factor=upsample_factor
+                    data, chn_idx=1, upsample_factor=upsample_factor
                 )
                 (shifts,) = utils_lib.compute(shifts)
                 key["register_comb"] = shifts

@@ -99,17 +99,17 @@
         },
         {
             "table": "PreprocessRound",
-            "kind": "gpu",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {
             "table": "CellSegment",
-            "kind": "segment",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {
             "table": "NucleusSegment",
-            "kind": "segment",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {
