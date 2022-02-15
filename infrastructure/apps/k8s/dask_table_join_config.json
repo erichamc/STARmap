@@ -89,7 +89,7 @@
         },
         {
             "table": "RegisterComb",
-            "kind": "gpu",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {

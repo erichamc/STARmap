@@ -6,11 +6,11 @@ from datetime import datetime
 
 import dask.array as da
 import numpy as np
+from skimage import transform
 
 
 from starmap import storage
 from starmap.utils import os_lib, utils_lib
-from starmap.reconstruction import rescaling
 
 from . import pipeline_utils
 
@@ -166,7 +166,7 @@ def get_schema_and_models(db_name=None):
             factor = np.max(xy_scaling)
             factors = np.ones_like(arr_z.shape)
             factors[-2:] = [factor, factor]
-            image = rescaling.coarsen(arr_z, factor)
+            image = transform.downscale_local_mean(arr_z, factors)
 
             task_tiff = storage.write_imagej_tiff(image, path_tiff, resolution * factors[-3:])
             return {"write_z": task_z, "write_tiff": task_tiff}
