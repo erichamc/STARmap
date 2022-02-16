@@ -167,7 +167,7 @@ def get_schema_and_models(db_name=None):
             factors[-2:] = [factor, factor]
             image = rescaling.downscale_xy(arr_z, factor)
 
-            task_tiff = storage.write_imagej_tiff(image, path_tiff, resolution * factors[-3:])
+            task_tiff = storage.write_imagej_tiff(image, path_tiff, tuple(resolution * factors[-3:]))
             return {"write_z": task_z, "write_tiff": task_tiff}
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
