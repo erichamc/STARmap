@@ -55,12 +55,13 @@ def round_details(hist, channel_names):
         )
         return bins[bin_q]
 
-    range_min = get_quantile(0.9)
+    #range_min = get_quantile(0.9)
     range_max = get_quantile(0.99)
+    range_min = np.zeros_like(range_max)
     range_max = np.maximum(range_max, range_min + 15)
 
-    window_min = [0]*cumsum.shape[0] #get_quantile(0.001)
     window_max = get_quantile(0.995)
+    window_min = get_quantile(0.001)
     window_max = np.maximum(window_max, window_min + 100)
 
     ranges = [list(r) for r in zip(range_min, range_max)]
