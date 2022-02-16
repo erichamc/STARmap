@@ -161,24 +161,27 @@ def interchannel_reg(data_shifted, chn_idx, upsample_factor):
     # Each round-channel slice is added to GPU in each inner loop to avoid consuming too much memory.
     # Perform FFT outside of registration.phase_cross_correlation and use space='fourier', which avoids
     # having to do multiple FFTs on the base slice.
-    data_base = cp.asarray(data_shifted[chn_idx])
-    data_fft_base = fft.fftn(data_base)
-    del data_base
-    for chn in range(num_channels):
-        if chn == chn_idx:
-            continue
-        data_slice = cp.asarray(data_shifted[chn])
-        data_fft = fft.fftn(data_slice)
-        del data_slice
-        from cucim.skimage import registration
 
-        shift, _, _ = registration.phase_cross_correlation(
-            data_fft_base,
-            data_fft,
-            upsample_factor=upsample_factor,
-            space="fourier",
-        )
-        del data_fft
-        shifts[chn] = cp.asnumpy(shift)
-    del data_fft_base
+    # Avoid running on empty slices
+    if data_shifted[chn_idx].size:
+        data_base = cp.asarray(data_shifted[chn_idx])
+        data_fft_base = fft.fftn(data_base)
+        del data_base
+        for chn in range(num_channels):
+            if chn == chn_idx:
+                continue
+            data_slice = cp.asarray(data_shifted[chn])
+            data_fft = fft.fftn(data_slice)
+            del data_slice
+            from cucim.skimage import registration
+
+            shift, _, _ = registration.phase_cross_correlation(
+                data_fft_base,
+                data_fft,
+                upsample_factor=upsample_factor,
+                space="fourier",
+            )
+            del data_fft
+            shifts[chn] = cp.asnumpy(shift)
+        del data_fft_base
     return shifts
