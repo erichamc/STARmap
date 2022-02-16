@@ -59,7 +59,7 @@ def round_details(hist, channel_names):
     range_max = get_quantile(0.99)
     range_max = np.maximum(range_max, range_min + 15)
 
-    window_min = 0 #get_quantile(0.001)
+    window_min = [0]*cumsum.shape[0] #get_quantile(0.001)
     window_max = get_quantile(0.995)
     window_max = np.maximum(window_max, window_min + 100)
 
