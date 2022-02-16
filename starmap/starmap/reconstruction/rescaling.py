@@ -90,3 +90,11 @@ def coarsen(image, pixel_rescale_xy):
     return transform.resize(
         image, shape, order=3, preserve_range=True, anti_aliasing=True
     )
+
+def downscale_xy(image, factor):
+    assert image.ndim == 4
+    final_xy_sizes = (np.array(image.shape[-2:]) / factor).astype("int")
+    trim_xy_sizes = ((np.array(image.shape[-2:]) / factor).astype('int')*factor).astype("int")
+    image_trim = image[:,:,:trim_xy_sizes[0], :trim_xy_sizes[1]]
+    shapes = (image_trim.shape[0], image_trim.shape[1], final_xy_sizes[0], factor, final_xy_sizes[1], factor) 
+    return image_trim.reshape(shapes).mean(-1).mean(-2)
