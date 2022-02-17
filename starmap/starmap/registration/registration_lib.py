@@ -143,7 +143,7 @@ def transform_chunk(chunk, orig_depth, tform, block_info=None):
     for dim in range(ndim):
         coords[dim] -= offset[dim]
 
-    order = 0
+    order = 1
     prefilter = order > 1
     return ndimage.map_coordinates(
         chunk, coords, order=order, mode="nearest", prefilter=prefilter

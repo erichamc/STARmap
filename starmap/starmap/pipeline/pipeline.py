@@ -165,7 +165,7 @@ def get_schema_and_models(db_name=None):
             factor = np.max(xy_scaling)
             factors = np.ones_like(arr_z.shape)
             factors[-2:] = [factor, factor]
-            image = rescaling.downscale_xy(arr_z, factor)
+            image = rescaling.downscale_xy(arr_z, factor).astype('int16')
 
             task_tiff = storage.write_imagej_tiff(image, path_tiff, tuple(resolution * factors[-3:]))
             return {"write_z": task_z, "write_tiff": task_tiff}
