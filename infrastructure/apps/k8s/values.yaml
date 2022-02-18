@@ -6,7 +6,7 @@ jupyterhub:
       enabled: true
       hosts: []
       letsencrypt:
-        contactEmail: richman@stanford.edu
+        contactEmail: erichamc@gmail.edu
     secretToken: UNSET
   hub:
     config:
