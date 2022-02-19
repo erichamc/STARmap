@@ -342,6 +342,7 @@ class Stitcher:
             f"--width={width}",
             f"--depth={depth}",
             "--libtiff_uncompress",
+            "--algorithm="NOBLEND"
         ]
 
         output = command_lib.execute(teraconverter_command + teraconverter_args)
