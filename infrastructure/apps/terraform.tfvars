@@ -1,4 +1,4 @@
-starmap_image_tag = "2022.2.53"
+starmap_image_tag = "2022.2.54"
 
 enable_done_file_monitor = false
 
@@ -8,7 +8,7 @@ runner_specs = {
   "cpu-2" : { "memory" : "10G", "replicas" : 2 },
   "gpu" : { "memory" : "10G", "replicas" : 2 },
   "gpu-2" : { "memory" : "10G", "replicas" : 2 },
-  "stitch" : { "memory" : "10G", "replicas" : 8 },
+  "stitch" : { "memory" : "10G", "replicas" : 2 },
 }
 
 aws_region = "us-west-1"
