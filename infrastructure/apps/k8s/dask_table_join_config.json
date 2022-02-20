@@ -84,7 +84,7 @@
         },
         {
             "table": "RegisterFullRound",
-            "kind": "cpu",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
