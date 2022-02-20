@@ -1,7 +1,9 @@
 """Module for registering a group of rounds to another image based on a single channel."""
 import dask.array as da
 import numpy as np
-from starmap.utils import utils_lib
+from skimage import transform
+from scipy import interpolate
+from scipy import ndimage
 
 
 def calculate_shifts(base, data, upsample_factor=1):
@@ -58,8 +60,10 @@ def calculate_shifts_chunk(chunk_base, chunk, upsample_factor=1, trim_frac=0.1):
     # Add the z_chunk, y_chunk, x_chunk dimensions -- used to concat the chunks during map_blocks.
     return np.expand_dims(shift, (0, 1, 2)).astype(np.float32)  # shape = (1, 1, 1, 3)
 
+
 def apply_shifts(data, shifts, depth):
     """Apply chunked shifts to each channel of the data.
+
     Parameters
     ----------
     data: array with dims: channels, z, y, x
@@ -67,54 +71,93 @@ def apply_shifts(data, shifts, depth):
     shifts: nd.array of shape (channels, z_chunks, y_chunks, x_chunks, 3)
     depth : tuple of int of size 3
         Number of pixels each parallel block should share with its neighbors when applying shifts (z, y, x).
+
     Returns
     -------
     array with same shape as `data`
     """
-    data = da.asarray(data).rechunk({0: 1})
-    shifts = da.asarray(shifts).rechunk((1, 1, 1, 1, -1))
+    data = da.asarray(data)
+    result = []
+    for chn in range(shifts.shape[0]):
+        tform = create_transform(shifts[chn], data[chn].chunks)
+        result_chn = data[chn].map_overlap(
+            transform_chunk,
+            tform=tform,
+            orig_depth=depth,
+            depth=depth,
+            boundary="nearest",
+            meta=np.array((), data.dtype),
+        )
+        result.append(result_chn)
+    return da.stack(result)
 
-    data_chunks = [len(c) for c in data.chunks]
-    shifts_chunks = [len(c) for c in shifts.chunks[:-1]]
-    assert data_chunks == shifts_chunks
 
-    depth = (0,) + tuple(depth)
+def create_transform(shifts, chunks):
+    shifts = np.moveaxis(shifts, -1, 0)
 
-    # Notes about parameters used here:
-    #  align_arrays: False because `data` and `shifts` have different sizes (data has zyx data, while shifts has the
-    #                shift vectors) but are chunked the same.  If this is True, it is assumed both arrays have the
-    #                same shape.
-    #  concatenate: Instead of using lists for broadcasted dimensions, just concatenate them into ndarrrays.  In this
-    #               case, all lists are size 1 (no repeats), so the extra dimensions are easily squeezable in the
-    #               called function.
-    return utils_lib.blockwise_overlap(
-        apply_shift_chunk,
-        "czyx",
-        data,
-        "czyx",
-        shifts,
-        "czyxs",
-        depth=depth,
-        dtype=data.dtype,
-        boundary="reflect",
-        align_arrays=False,
-        concatenate=True,
+    ndim = len(chunks)
+    shape = [sum(c) for c in chunks]
+
+    # Gets the coordinates of every chunk's center, which can be used to
+    # define a transform interior to the points.
+    coords = []
+    for c in chunks:
+        acc = np.cumsum((0,) + c)
+        coords.append((acc[1:] + acc[:-1]) / 2)
+    src = np.stack(np.meshgrid(*coords, indexing="ij"))
+    src = src.reshape(ndim, -1).T  # shape = (ndim, nchunks)
+
+    # Creates and extended set of points that also include the grid
+    # centers projected onto the edges of the volume.
+    for dim in range(ndim):
+        coords[dim] = np.concatenate([[0], coords[dim], [shape[dim]]])
+    src_extended = np.stack(np.meshgrid(*coords, indexing="ij"))
+    src_extended = src_extended.reshape(ndim, -1).T  # shape = (ndim, npoints)
+
+    # Gets the shifts for the extended set of points by interpolating
+    # the edges as nearest-neighbors.
+    shifts_extended = np.empty(src_extended.shape)
+    for dim in range(ndim):
+        interp = interpolate.NearestNDInterpolator(src, shifts[dim].flatten())
+        shifts_extended[:, dim] = interp(*src_extended.T).T
+
+    # Defines a transform over the entire volume on the extended set of points.
+    tform = transform.PiecewiseAffineTransform()
+    assert tform.estimate(src_extended, src_extended - shifts_extended)
+    return tform
+
+
+def transform_chunk(chunk, orig_depth, tform, block_info=None):
+    """Apply a transform function on an overlapped chunk."""
+    ndim = chunk.ndim
+    shape = chunk.shape
+
+    offset = get_offset(ndim, orig_depth, block_info)
+
+    coords = np.indices(shape, np.int32)
+    coords = coords.reshape(ndim, -1).T
+    coords += offset
+    coords = tform(coords)
+    coords = coords.T.reshape((-1,) + shape)
+
+    for dim in range(ndim):
+        coords[dim] -= offset[dim]
+
+    order = 0
+    prefilter = order > 1
+    return ndimage.map_coordinates(
+        chunk, coords, order=order, mode="nearest", prefilter=prefilter
     )
 
-def apply_shift_chunk(data, shift):
-    """Apply czyx shift to czyx data, for use within blockwise context."""
-    assert data.ndim == 4
-    assert shift.shape == (1, 1, 1, 1, 3)
 
-    if np.count_nonzero(shift) == 0:  # No shift to do.
-        return data
+def get_offset(ndim, depth, block_info):
+    """Gets the chunk offset for a overlap computation."""
+    depth = da.overlap.coerce_depth(ndim, depth)
+    depth = np.array([depth[i] for i in range(ndim)])
 
-    data = data.squeeze(0)  # channel dimension.
-    shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk
+    array_location = block_info[None]["array-location"]
+    array_location = np.array([a[0] for a in array_location])
 
-    import cupy as cp
-    from cupyx.scipy import ndimage
+    chunk_location = block_info[None]["chunk-location"]
 
-    data_cp = cp.asarray(data)
-    data_cp[:] = ndimage.shift(data_cp, shift)
-    return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.
+    return array_location - 2 * depth * chunk_location - depth
