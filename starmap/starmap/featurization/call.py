@@ -40,7 +40,7 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
     # memory permits.
     # If memory becomes an issue, a full sort needs to be triggered by removing and re-adding
     # the feature index; and the delayed call needs to be applied per-partition.
-    # ddf_signal = ddf_signal.repartition(npartitions=1)
+    ddf_signal = ddf_signal.repartition(npartitions=1)
     
     # This removes the unsorted "feature" index, and then re-adds it (which triggers sorting).
     ddf_signal = ddf_signal.reset_index().set_index("feature", npartitions="auto")
