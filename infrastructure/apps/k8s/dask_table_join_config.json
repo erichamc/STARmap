@@ -104,12 +104,12 @@
         },
         {
             "table": "CellSegment",
-            "kind": "gpu-2",
+            "kind": "segment",
             "max_calls": 1
         },
         {
             "table": "NucleusSegment",
-            "kind": "gpu-2",
+            "kind": "segment",
             "max_calls": 1
         },
         {
