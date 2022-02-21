@@ -36,7 +36,7 @@
         "min_workers": 190,
         "num_workers": 200,
         "num_gpus": 1,
-        "node_pool": "worker8-gpu",
+        "node_pool": "a2-gpu",
         "adapt": false
     },
     "stitch": {
