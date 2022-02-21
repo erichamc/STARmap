@@ -32,11 +32,11 @@
     "gpu-2": {
         "worker_cores": 1,
         "reserved_cores": 1,
-        "worker_memory": 45,
+        "worker_memory": 90,
         "min_workers": 190,
         "num_workers": 200,
         "num_gpus": 1,
-        "node_pool": "a2-gpu",
+        "node_pool": "worker16-gpu",
         "adapt": false
     },
     "stitch": {
