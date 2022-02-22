@@ -200,6 +200,12 @@ class Stitcher:
             fname_channel_xml = self.initial_processing(xml_fname_solve, compute)
             os_lib.copy(fname_channel_xml, dirname_stitched_tiff)
 
+        # A "placetiles.xml" should now exist in dirname_stitched_tiff
+        # Each of the channels besides stitch_channel need to have their
+        # fname_channel_xml updated so that their "STACKS" field matches that
+        # of the placetiles.xml one (transferring solutions over).
+        # TODO update xml files in dirname_stitched_tiff before running full_stitch.
+
         # Ingest each channel's XML files and do final conversion to a stitched TIFF stack.
         self.full_stitch(dirname_stitched_tiff)
 
