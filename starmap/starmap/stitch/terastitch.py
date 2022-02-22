@@ -204,7 +204,12 @@ class Stitcher:
         # Each of the channels besides stitch_channel need to have their
         # fname_channel_xml updated so that their "STACKS" field matches that
         # of the placetiles.xml one (transferring solutions over).
-        # TODO update xml files in dirname_stitched_tiff before running full_stitch.
+        xml_placetiles_data = os_lib.fopen(list(os_lib.glob(os_lib.join(dirname_stitched_tiff, "*placetiles.xml")))[0], "r").read()
+        for channel_dir in os_lib.listdir(data_directory):
+            channel_xml_fn = list(os_lib.glob(os_lib.join(dirname_stitched_tiff, f"{channel_dir}*.xml")))[0]
+            channel_xml_data = os_lib.fopen(channel_xml_fn, "r").read()
+            channel_solution_xml_data = terastitcher_xml.copy_solution(channel_xml_data, xml_placetiles_data)
+            os_lib.fopen(channel_xml_fn, "w").write(channel_solution_xml_data)
 
         # Ingest each channel's XML files and do final conversion to a stitched TIFF stack.
         self.full_stitch(dirname_stitched_tiff)
@@ -321,7 +326,7 @@ class Stitcher:
                 f"--vxl1={voxel_dims[0]}",
                 f"--vxl2={voxel_dims[1]}",
                 f"--vxl3={voxel_dims[2]}",
-                f"--imin_channel={self.stitch_channel}",
+                #f"--imin_channel={self.stitch_channel}",
             ]
         )
 

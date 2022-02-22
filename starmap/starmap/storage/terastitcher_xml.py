@@ -147,3 +147,13 @@ def update_dir(terastitcher_xml, dirname):
     stacks_dir = root.find("stacks_dir")
     stacks_dir.attrib["value"] = dirname
     return ElementTree.tostring(root).decode("utf-8")
+
+def copy_solution(terastitcher_xml, terastitcher_solution):
+    """Copies the STACKS data from terastitcher_solution to terastitcher_xml ."""
+    root = ElementTree.fromstring(terastitcher_xml)
+    solution_root = ElementTree.fromstring(terastitcher_solution)
+    stacks = root.find("STACKS")
+    solution_stacks = solution_root.find("STACKS")
+    for i in range(len(stacks)):
+        stacks[i] = solution_stacks[i]
+    return ElementTree.tostring(root).decode("utf-8")
