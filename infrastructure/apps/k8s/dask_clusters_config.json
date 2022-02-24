@@ -42,7 +42,7 @@
     "segment": {
         "worker_cores": 1,
         "reserved_cores": 1,
-        "worker_memory": 90,
+        "worker_memory": 75,
         "min_workers": 90,
         "num_workers": 100,
         "num_gpus": 1,
