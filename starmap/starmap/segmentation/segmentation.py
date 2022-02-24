@@ -174,7 +174,9 @@ def segment(
     anisotropy = diameter[0] / diameter[1] if use_anisotropy else None
 
     image = da.asarray(image)
-    image = image.rechunk({-1: -1})  # color channel is chunked together
+    chunksizes = image.chunksize
+    # double chunk sizes for beefer GPU and to reduce task graph
+    image = image.rechunk({1: chunksizes[1]*2, 2: chunksizes[2]*2, -1: -1})  # color channel is chunked together
 
     depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
@@ -250,6 +252,8 @@ def segment(
             block_labeled, depth, boundary=boundary
         )
 
+    # back to previous chunksizes for downstream processing
+    block_labeled = block_labeled.rechunk(chunksizes[:3])
     return block_labeled
 
 
