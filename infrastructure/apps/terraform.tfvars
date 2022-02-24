@@ -9,7 +9,7 @@ runner_specs = {
   "gpu" : { "memory" : "10G", "replicas" : 0 },
   "gpu-2" : { "memory" : "10G", "replicas" : 0 },
   "segment" : { "memory" : "10G", "replicas" : 0 },
-  "stitch" : { "memory" : "10G", "replicas" : 8 },
+  "stitch" : { "memory" : "10G", "replicas" : 0 },
 }
 
 aws_region = "us-west-1"
