@@ -174,9 +174,8 @@ def segment(
     anisotropy = diameter[0] / diameter[1] if use_anisotropy else None
 
     image = da.asarray(image)
-    chunksizes = image.chunksize
-    # double chunk sizes (for y) to reduce task graph
-    image = image.rechunk({1: chunksizes[1]*2, 2: chunksizes[2]*2, -1: -1})  # color channel is chunked together
+
+    image = image.rechunk({-1: -1})  # color channel is chunked together
 
     depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
@@ -294,7 +293,7 @@ def segment_chunk(
     logger.info("Evaluating model")
     segments, _, _, _ = model.eval(
         chunk,
-        batch_size=2,
+        batch_size=4,
         channels=channels,
         z_axis=0,
         channel_axis=3,
