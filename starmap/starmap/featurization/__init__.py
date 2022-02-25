@@ -59,7 +59,7 @@ def featurize(
     from . import detection, measurement
 
     # double chunksize in x and y to reduce dask task graph
-    chunksizes = image.chunksizes
+    chunksizes = image.chunksize
     image = image.rechunk({3: chunksizes[3]*2, 4: chunksizes[4]*2})
 
     image_detect = image[[0]] if detect_first_round_only else image
