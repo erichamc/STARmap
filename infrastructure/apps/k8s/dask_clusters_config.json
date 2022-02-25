@@ -43,8 +43,8 @@
         "worker_cores": 1,
         "reserved_cores": 1,
         "worker_memory": 45,
-        "min_workers": 45,
-        "num_workers": 50,
+        "min_workers": 190,
+        "num_workers": 200,
         "num_gpus": 1,
         "node_pool": "segment-gpu",
         "adapt": false
