@@ -43,7 +43,9 @@ def call_gene(ddf_signal, barcode_to_gene, confidence_threshold):
     #ddf_signal = ddf_signal.repartition(npartitions=1)
     
     # This removes the unsorted "feature" index, and then re-adds it (which triggers sorting).
-    ddf_signal = ddf_signal.reset_index().set_index("feature", npartitions="auto")
+    # Predetermining the number of partitions avoids issues in auto-determining
+    npartitions = np.max([1, len(ddf_signal.index) // 5000000])
+    ddf_signal = ddf_signal.reset_index().set_index("feature", npartitions=npartitions)
 
     gene_dtype = pd.CategoricalDtype(barcode_to_gene.values())
     ddf_gene_delayed = []
