@@ -252,8 +252,6 @@ def segment(
             block_labeled, depth, boundary=boundary
         )
 
-    # back to previous chunksizes for downstream processing
-    block_labeled = block_labeled.rechunk(chunksizes[:3])
     return block_labeled
 
 
