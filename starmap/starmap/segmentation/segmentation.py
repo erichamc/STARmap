@@ -174,8 +174,9 @@ def segment(
     anisotropy = diameter[0] / diameter[1] if use_anisotropy else None
 
     image = da.asarray(image)
-
-    image = image.rechunk({-1: -1})  # color channel is chunked together
+    chunksizes = image.chunksize
+    # halve chunk sizes (for y) to reduce memory
+    image = image.rechunk({1: chunksizes[1]//2, -1: -1})  # color channel is chunked together
 
     depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
