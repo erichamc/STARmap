@@ -175,8 +175,8 @@ def segment(
 
     image = da.asarray(image)
     chunksizes = image.chunksize
-    # double chunk sizes for beefer GPU and to reduce task graph
-    image = image.rechunk({1: chunksizes[1]*2, 2: chunksizes[2]*2, -1: -1})  # color channel is chunked together
+    # double chunk sizes (for y) to reduce task graph
+    image = image.rechunk({1: chunksizes[1], 2: chunksizes[2]*2, -1: -1})  # color channel is chunked together
 
     depth = np.array(diameter, dtype=np.float64)
     if sigma is not None:
