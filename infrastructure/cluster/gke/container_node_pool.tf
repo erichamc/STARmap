@@ -33,11 +33,11 @@ locals {
   worker_config = {
     "worker2" : { "machine_type" : "n2-highmem-2", "gpu" : 0 },
     "worker16" : { "machine_type" : "n2d-highmem-16", "gpu" : 0 },
-    "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : 1, "gpu_type" : "nvidia-tesla-t4"},
-    "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1, "gpu_type" : "nvidia-tesla-t4"},
-    "segment-gpu" : { "machine_type" : "a2-highgpu-1g", "gpu" : 1 },
+    "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : 1 },
+    "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1 },
+    "segment-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1 },
     "igneous" : { "machine_type" : "n1-highmem-8", "gpu" : 0 },
-    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : 1, "disk_size_gb" : 5000, "gpu_type" : "nvidia-tesla-t4"},
+    "stitcher" : { "machine_type" : "n1-highmem-16", "gpu" : 1, "disk_size_gb" : 5000 },
   }
 }
 resource "google_container_node_pool" "worker" {
@@ -75,6 +75,12 @@ resource "google_container_node_pool" "worker" {
       key    = "starmap.org/dedicated"
       value  = each.key
     }
+
+    guest_accelerator {
+      count = each.value.gpu
+      type  = "nvidia-tesla-t4"
+    }
+    
     dynamic "taint" {
       for_each = each.value.gpu > 0 ? [0] : []
       content {

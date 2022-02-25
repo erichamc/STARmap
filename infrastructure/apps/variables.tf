@@ -10,6 +10,7 @@ variable "runner_specs" {
     "cpu-2" : { "memory" : "10G", "replicas" : 0 },
     "gpu" : { "memory" : "10G", "replicas" : 0 },
     "gpu-2" : { "memory" : "10G", "replicas" : 0 },
+    "segment" : { "memory" : "10G", "replicas" : 0 },
     "stitch" : { "memory" : "10G", "replicas" : 0 },
   }
 }
