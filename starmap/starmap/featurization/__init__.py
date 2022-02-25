@@ -45,7 +45,7 @@ def featurize(
         Columns are "round", "channel", "signal"
     """
     depth = None
-
+    
     if overlap:
         # Depth must be large enough to accomodate the radial size of the expected
         # dot size, as well as the crop area used for measuring dot intensity.
@@ -57,6 +57,10 @@ def featurize(
         depth = depth.astype(np.int64)
 
     from . import detection, measurement
+
+    # double chunksize in x and y to reduce dask task graph
+    chunksizes = image.chunksizes
+    image = image.rechunk({3: chunksizes[3]*2, 4: chunksizes[4]*2})
 
     image_detect = image[[0]] if detect_first_round_only else image
     ddf_array = detection.detect_features(
