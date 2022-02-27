@@ -144,11 +144,11 @@ def get_schema_and_models(db_name=None):
                 raise PipelineError(
                     "Invalid #dims (only 3 or 4 supported): %d" % arr.ndim
                 )
-            #results_z = self.write_z_proj(arr_z, resolution, prefix, key)
+            results_z = self.write_z_proj(arr_z, resolution, prefix, key)
             results_viz = self.write_viz(
                 arr, arr_z, resolution, prefix, key, layer_type
             )
-            #results_z, results_viz = utils_lib.compute(results_z, results_viz)
+            results_z, results_viz = utils_lib.compute(results_z, results_viz)
             results_viz = utils_lib.compute(results_viz)
             if layer_type == "image":
                 key[f"{prefix}_viz_hist"] = results_viz["hist"]
@@ -162,14 +162,14 @@ def get_schema_and_models(db_name=None):
             column_tiff = f"{prefix}_tiff_path"
             path_tiff = self.owned_filepath(column_tiff, key)
 
-            xy_scaling = tuple(int(np.ceil(s / 2048)) for s in arr_z.shape[-2:])
-            factor = np.max(xy_scaling)
-            factors = np.ones_like(arr_z.shape)
-            factors[-2:] = [factor, factor]
-            image = rescaling.downscale_xy(arr_z, factor).astype('int16')
+            #xy_scaling = tuple(int(np.ceil(s / 2048)) for s in arr_z.shape[-2:])
+            #factor = np.max(xy_scaling)
+            #factors = np.ones_like(arr_z.shape)
+            #factors[-2:] = [factor, factor]
+            #image = rescaling.downscale_xy(arr_z, factor).astype('int16')
 
-            task_tiff = storage.write_imagej_tiff(image, path_tiff, tuple(resolution * factors[-3:]))
-            return {"write_z": task_z, "write_tiff": task_tiff}
+            #task_tiff = storage.write_imagej_tiff(image, path_tiff, tuple(resolution * factors[-3:]))
+            return {"write_z": task_z}#, "write_tiff": task_tiff}
 
         def write_viz(self, arr, arr_z, resolution, prefix, key, layer_type):
             column = f"{prefix}_viz_path"
