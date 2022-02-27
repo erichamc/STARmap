@@ -144,11 +144,12 @@ def get_schema_and_models(db_name=None):
                 raise PipelineError(
                     "Invalid #dims (only 3 or 4 supported): %d" % arr.ndim
                 )
-            results_z = self.write_z_proj(arr_z, resolution, prefix, key)
+            #results_z = self.write_z_proj(arr_z, resolution, prefix, key)
             results_viz = self.write_viz(
                 arr, arr_z, resolution, prefix, key, layer_type
             )
-            results_z, results_viz = utils_lib.compute(results_z, results_viz)
+            #results_z, results_viz = utils_lib.compute(results_z, results_viz)
+            results_viz = utils_lib.compute(results_viz)
             if layer_type == "image":
                 key[f"{prefix}_viz_hist"] = results_viz["hist"]
                 key[f"{prefix}_viz_z_hist"] = results_viz["hist_z"]
