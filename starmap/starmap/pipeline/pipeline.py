@@ -149,7 +149,6 @@ def get_schema_and_models(db_name=None):
                 arr, arr_z, resolution, prefix, key, layer_type
             )
             results_z, results_viz = utils_lib.compute(results_z, results_viz)
-            results_viz = utils_lib.compute(results_viz)
             if layer_type == "image":
                 key[f"{prefix}_viz_hist"] = results_viz["hist"]
                 key[f"{prefix}_viz_z_hist"] = results_viz["hist_z"]
@@ -159,8 +158,8 @@ def get_schema_and_models(db_name=None):
             path_z = self.owned_filepath(column_z, key)
             task_z = storage.write_array(arr_z, path_z, overwrite=True)
 
-            column_tiff = f"{prefix}_tiff_path"
-            path_tiff = self.owned_filepath(column_tiff, key)
+            #column_tiff = f"{prefix}_tiff_path"
+            #path_tiff = self.owned_filepath(column_tiff, key)
 
             #xy_scaling = tuple(int(np.ceil(s / 2048)) for s in arr_z.shape[-2:])
             #factor = np.max(xy_scaling)
