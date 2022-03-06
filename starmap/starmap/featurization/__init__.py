@@ -58,9 +58,11 @@ def featurize(
 
     from . import detection, measurement
 
-    # double chunksize in x and y to reduce dask task graph
+    # No chunking on round and channel, so the downstream gene calling
+    # has all the data it needs by feature index / measure output.
+    # If necessary for memory can halve the chunksizes in y, x 
     chunksizes = image.chunksize
-    image = image.rechunk({3: chunksizes[3]*2, 4: chunksizes[4]*2})
+    image = image.rechunk({0: -1, 1: -1, 3: chunksizes[3]*1, 4: chunksizes[4]*1})
 
     image_detect = image[[0]] if detect_first_round_only else image
     ddf_array = detection.detect_features(
