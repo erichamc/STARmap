@@ -326,7 +326,7 @@ class Stitcher:
                 f"--vxl1={voxel_dims[0]}",
                 f"--vxl2={voxel_dims[1]}",
                 f"--vxl3={voxel_dims[2]}",
-                #f"--imin_channel={self.stitch_channel}",
+                f"--imin_channel={self.stitch_channel}",
             ]
         )
 
@@ -346,14 +346,14 @@ class Stitcher:
         teraconverter_args = [
             "--sfmt=TIFF (unstitched, 3D)",
             "--dfmt=TIFF (tiled, 4D)",
+            "--algorithm=NOBLEND"
             "--fixed_tiling",
             f"-s={fname_stitch_import_xml}",
             f"-d={dirname_stitched_tiff}",
             f"--height={height}",
             f"--width={width}",
             f"--depth={depth}",
-            "--libtiff_uncompress",
-            "--algorithm=NOBLEND"
+            "--libtiff_uncompress"
         ]
 
         output = command_lib.execute(teraconverter_command + teraconverter_args)
