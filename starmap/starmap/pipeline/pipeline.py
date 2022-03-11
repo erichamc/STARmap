@@ -1476,7 +1476,8 @@ def get_schema_and_models(db_name=None):
                 ddf_signal = storage.read_df(featurize_signal_path)
 
                 # Returns: ddf_gene, ddf_barcode 
-                result = featurization.call.call_gene(
+                from starmap.featurization import call
+                result = call.call_gene(
                     ddf_signal, barcode_map, confidence_threshold
                 )
                 tasks = []
