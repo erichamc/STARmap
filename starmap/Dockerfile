@@ -119,7 +119,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     mpi4py==3.0.3 \
     posix-ipc==1.0.5 \
     jupyter-server-proxy \
-    igneous-pipeline \
+    igneous-pipeline==2.0.0 \
     && rm -rf ${HOMEDIR}/wheels
 
 # Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
