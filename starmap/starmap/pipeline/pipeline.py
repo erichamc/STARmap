@@ -1444,7 +1444,8 @@ def get_schema_and_models(db_name=None):
                     resolution_nm, diameter_nm, separation_nm, crop_nm
                 )
 
-                # Returns: ddf_coords, ddf_signal, ddf_gene, ddf_barcode
+                # Execute dot finding and measurement first
+                # Returns: ddf_coords, ddf_signal
                 result = featurization.featurize_combinatorial(
                     data_norm,
                     diameter,
@@ -1459,6 +1460,27 @@ def get_schema_and_models(db_name=None):
                 paths = [
                     featurize_coords_path,
                     featurize_signal_path,
+                ]
+                for ddf, path in zip(result, paths):
+                    ddf.attrs.setdefault("processing", []).append(params)
+                    task = storage.write_df(ddf, path, overwrite=True)
+                    tasks.append(task)
+                
+                utils_lib.compute(tasks)
+
+                # This is a workaround to force the call function
+                # to use the ddf_signal read from storage
+                # to avoid a bug with reset_index / set_index
+                # and to minimize task graph size
+                del result
+                ddf_signal = storage.read_df(featurize_signal_path)
+
+                # Returns: ddf_gene, ddf_barcode 
+                result = featurization.call.call_gene(
+                    ddf_signal, barcode_map, confidence_threshold
+                )
+                tasks = []
+                paths = [
                     featurize_gene_path,
                     featurize_barcode_path,
                 ]
@@ -1466,8 +1488,9 @@ def get_schema_and_models(db_name=None):
                     ddf.attrs.setdefault("processing", []).append(params)
                     task = storage.write_df(ddf, path, overwrite=True)
                     tasks.append(task)
-
+                
                 utils_lib.compute(tasks)
+
                 self.insert1(key)
 
         @schema

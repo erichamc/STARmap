@@ -126,12 +126,13 @@ def featurize_combinatorial(
         crop,
         detect_first_round_only=True,
     )
-    from . import call
+    #from . import call
 
-    ddf_gene, ddf_barcode = call.call_gene(
-        ddf_signal, barcode_to_gene, confidence_threshold
-    )
-    return ddf_coords, ddf_signal, ddf_gene, ddf_barcode
+    #ddf_gene, ddf_barcode = call.call_gene(
+    #    ddf_signal, barcode_to_gene, confidence_threshold
+    #)
+    return ddf_coords, ddf_signal#, ddf_gene, ddf_barcode
+
 
 
 def to_odd_int(x):
