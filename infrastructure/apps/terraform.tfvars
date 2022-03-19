@@ -1,4 +1,4 @@
-starmap_image_tag = "2022.3.17"
+starmap_image_tag = "2022.3.18"
 
 enable_done_file_monitor = false
 
