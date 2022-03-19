@@ -103,7 +103,7 @@ RUN pip wheel \
 ##############################################################
 
 FROM base AS starmap_base
-
+ENV LD_LIBRARY_PATH=/usr/local/cuda-11.2/compat
 ENV GROUP_INSTALL=${NB_GID:-root}
 COPY --chown=${USER_INSTALL}:${GROUP_INSTALL} --from=wheel_builder ${HOMEDIR}/wheels ${HOMEDIR}/wheels
 
