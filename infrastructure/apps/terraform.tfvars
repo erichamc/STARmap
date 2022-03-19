@@ -1,14 +1,14 @@
-starmap_image_tag = "2022.3.13"
+starmap_image_tag = "2022.3.14"
 
 enable_done_file_monitor = false
 
 runner_specs = {
-  "local" : { "memory" : "45G", "replicas" : 0 },
-  "cpu" : { "memory" : "10G", "replicas" : 0 },
-  "cpu-2" : { "memory" : "10G", "replicas" : 0 },
-  "gpu" : { "memory" : "10G", "replicas" : 0 },
-  "gpu-2" : { "memory" : "10G", "replicas" : 0 },
-  "segment" : { "memory" : "10G", "replicas" : 0 },
+  "local" : { "memory" : "45G", "replicas" : 0},
+  "cpu" : { "memory" : "10G", "replicas" : 0},
+  "cpu-2" : { "memory" : "10G", "replicas" : 0},
+  "gpu" : { "memory" : "10G", "replicas" : 0},
+  "gpu-2" : { "memory" : "10G", "replicas" : 0},
+  "segment" : { "memory" : "10G", "replicas" : 0},
   "stitch" : { "memory" : "10G", "replicas" : 0 },
 }
 
