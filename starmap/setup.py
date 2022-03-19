@@ -36,7 +36,7 @@ setuptools.setup(
         # Cellpose is a custom version which removes global logging.
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@34258c92d1db819cb522ed296a86f9dace64b02d",
         "cupy-cuda112>=9.1",
-        "cucim>=21.06.0",
+        "cucim @ git+https://github.com/rapidsai/cucim.git@f0ad6c70c63af5418cfdd3e43278a40f2e42a274#egg=cucim&subdirectory=python/cucim",
         "dask[complete]==2022.1.0",
         "dask_gateway==0.9.0",
         "dask_image>=0.6",
