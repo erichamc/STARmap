@@ -4,6 +4,7 @@ import numpy as np
 from starmap.utils import utils_lib
 
 
+
 def calculate_shifts(base, data, upsample_factor=1):
     """Calculate per-chunk shifts between base and data.
 
@@ -87,6 +88,7 @@ def apply_shifts(data, shifts, depth):
     return da.stack(result)
 
 def create_transform(shifts, chunks):
+    from scipy import interpolate
     shifts = np.moveaxis(shifts, -1, 0)
 
     ndim = len(chunks)
