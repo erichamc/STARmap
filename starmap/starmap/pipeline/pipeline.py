@@ -1092,9 +1092,8 @@ def get_schema_and_models(db_name=None):
                         # shifts[chns] = shifts_comb_rnd + shifts_base
 
                         # The "minor correction" based on the initial rounds of combinatorial shifts:
-                        #shifts[chns] = shifts_comb - shifts[chns]
+                        shifts[chns] = shifts[chns] + shifts_comb[0]
                         ######################################################################################
-                        shifts[chns] = shifts_comb
                 key["register_full_round_shifts"] = shifts
 
                 data_reg = registration.apply_shifts(data_stitch, shifts, depth)
