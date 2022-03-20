@@ -1770,7 +1770,7 @@ def get_schema_and_models(db_name=None):
                 footprint_nm = params["footprint_nm"]
                 iterations = params["iterations"]
 
-                cell_rnd = (Pipeline.CellSegment.Round & key).fetch1("cell_round")
+                cell_rnd = (Pipeline.NucleusSegment.Round & key).fetch1("nucleus_round")
                 res_key = {**key, "acquisition_round": cell_rnd}
                 resolution_nm = (Pipeline.PreprocessRound & res_key).fetch1(
                     "preprocess_round_resolution"
@@ -1781,7 +1781,7 @@ def get_schema_and_models(db_name=None):
                 )
                 footprint = utils_lib.ellipsoid(*footprint_px)
 
-                segment_path = (Pipeline.CellSegment & key).fetch1("cell_segment_path")
+                segment_path = (Pipeline.NucleusSegment & key).fetch1("nucleus_segment_path")
                 data_seg = storage.read_array(segment_path)
 
                 from starmap import segmentation
