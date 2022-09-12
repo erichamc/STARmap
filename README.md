@@ -15,5 +15,6 @@ Top-level:
    runners.
 1. `viewer`: Docker deployment built from a [git submodule](https://git-scm.com/book/en/v2/Git-Tools-Submodules) of
    [Neuroglancer](https://github.com/google/neuroglancer). Used for viewing volumetric data.
+1. `notebooks`: Possibly useful python notebooks.
 
 For details, documentation is with the [docs](docs) directory.
