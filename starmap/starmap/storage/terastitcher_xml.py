@@ -52,7 +52,7 @@ def extract_layout(data):
     ncols = int(dims.attrib["stack_columns"])
     nrows = int(dims.attrib["stack_rows"])
     nslices = int(dims.attrib["stack_slices"])
-    assert nslices == -1
+    #assert nslices == -1
 
     matrix = np.full((1, nrows, ncols), -1, dtype=np.int64)
 
@@ -68,6 +68,83 @@ def extract_layout(data):
             field = int(field_search.group("field"))
             matrix[0, row, col] = field
     return matrix
+
+def get_priority(fov, layout):
+    """Return whether a given FOV was obtained before its neighbors (top, bottom, left, right).
+    Handle only 2D layouts for now.
+    """
+    
+    layout = np.squeeze(layout)
+    # get idx of fov in layout
+    idx = np.squeeze(np.array(np.where(layout==fov)))
+
+    if idx[0]==0:
+        top = True
+    else:
+        top = fov < layout[idx[0]-1, idx[1]]
+        
+    if idx[0]==(layout.shape[0]-1):
+        bottom = True
+    else:
+        bottom = fov < layout[idx[0]+1, idx[1]]
+    
+    if idx[1]==0:
+        left = True
+    else:
+        left = fov < layout[idx[0], idx[1]-1]
+        
+    if idx[1]==(layout.shape[1]-1):
+        right = True
+    else:
+        right = fov < layout[idx[0], idx[1]+1]
+        
+    return {"top": top, "bottom": bottom, "left": left, "right": right}
+    
+
+def get_abs_position(data):
+    root = ElementTree.fromstring(data)
+    stacks = root.find("STACKS")
+    positions = {}
+    for stack in stacks:
+        img = stack.attrib["IMG_REGEX"]
+        field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
+        y_pos = int(stack.attrib["ABS_V"])
+        x_pos = int(stack.attrib["ABS_H"])
+        field = int(field_search.group("field"))
+        positions[field] = np.array([y_pos, x_pos]).astype(np.float32)
+    return positions
+
+def get_priority_bounds(data, layout, fov_shape=(2048, 2048)):
+    root = ElementTree.fromstring(data)
+    stacks = root.find("STACKS")
+    priority_bounds = {}
+    for stack in stacks:
+        img = stack.attrib["IMG_REGEX"]
+        field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
+        y_pos = int(stack.attrib["ABS_V"])
+        x_pos = int(stack.attrib["ABS_H"])
+        field = int(field_search.group("field"))
+        priority = get_priority(field, layout)
+        bounds = {}
+        if priority['top']:
+            bounds['top'] = 0
+        else:
+            bounds['top'] = fov_shape[0]+int(stack.find("NORTH_displacements")[0].find("V").attrib["displ"])
+        if priority['bottom']:
+            bounds['bottom'] = fov_shape[0]
+        else:
+            bounds['bottom'] = int(stack.find("SOUTH_displacements")[0].find("V").attrib["displ"])
+        if priority['left']:
+            bounds['left'] = 0
+        else:
+            bounds['left'] = fov_shape[1]+int(stack.find("WEST_displacements")[0].find("H").attrib["displ"])
+        if priority['right']:
+            bounds['right'] = fov_shape[1]
+        else:
+            bounds['right'] = int(stack.find("EAST_displacements")[0].find("H").attrib["displ"])
+        
+        priority_bounds[field] = bounds
+    return priority_bounds
 
 
 def extract_resolution(data):

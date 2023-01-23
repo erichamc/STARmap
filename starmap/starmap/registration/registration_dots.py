@@ -1,6 +1,7 @@
 """Methods for registering dots across multiple rounds and channels."""
 import dask.array as da
 import numpy as np
+import dask
 
 # TODO: Determine depth automatically from shift sizes
 
@@ -185,3 +186,163 @@ def interchannel_reg(data_shifted, chn_idx, upsample_factor):
             shifts[chn] = cp.asnumpy(shift)
         del data_fft_base
     return shifts
+
+def calculate_channel_affines(
+    central_fovs,
+    dapi_ref_chn,
+    comb_ref_chn,
+    comb_channels,
+    ref_round,
+    ref_round_path,
+    comb_rounds,
+    comb_round_paths,
+    resolution,
+    fov_len):
+    """ Returns a list of transformation dictionaries for given FOVs.
+    Used to calculate chromatic corrections for the dataset,
+    which should be consistent across FOVs but benefits from averaging.
+    """
+
+    transforms = []
+    for fov in central_fovs:
+        transforms.append(
+            dask.delayed(_calculate_channel_affine)(
+                comb_round_paths,
+                ref_round_path,
+                ref_round,
+                fov,
+                fov_len,
+                dapi_ref_chn,
+                comb_ref_chn,
+                comb_channels,
+                comb_rounds,
+                resolution
+            )
+        )
+                            
+    return transforms
+
+def _compute_rotation_scale_translation(ref, im, upsample_factor=100, resolution=100):
+    """ Returns an angle, scale factor, and 2D-shift aligning im to ref.
+    Finds transform between two 2D images using phase-cross-correlation.
+    Adapted from https://scikit-image.org/docs/stable/auto_examples/registration/plot_register_rotation.html
+    """
+    import cupy as cp
+    from cucim.skimage.registration import phase_cross_correlation
+    from cucim.skimage.filters import difference_of_gaussians
+    from cucim.skimage.filters import window
+    from cupyx.scipy import fft
+    from cucim.skimage import transform
+    from cupyx.scipy import ndimage
+
+    # units are in nm
+    low_s, high_s = np.max([200//resolution, 1]), 500//resolution
+    wim = difference_of_gaussians(im,low_s,high_s)*window(window_type='hann', shape=im.shape)
+    wref = difference_of_gaussians(ref,low_s,high_s)*window(window_type='hann', shape=ref.shape)
+    image_fs = cp.abs(fft.fftshift(fft.fft2(wref)))
+    rts_fs = cp.abs(fft.fftshift(fft.fft2(wim)))
+    shape = image_fs.shape
+    radius = shape[0]//2 # can divide further for lower frequencies
+    warped_image_fs = transform.warp_polar(image_fs, radius=radius, output_shape=shape,
+                                 scaling='log', order=0)
+    warped_rts_fs = transform.warp_polar(rts_fs, radius=radius, output_shape=shape,
+                               scaling='log', order=0)
+
+    warped_image_fs = warped_image_fs[:shape[0] // 2, :] 
+    warped_rts_fs = warped_rts_fs[:shape[0] // 2, :] 
+
+    shifts, _, _ = phase_cross_correlation(
+        warped_image_fs,
+        warped_rts_fs,
+        upsample_factor=upsample_factor)
+    # Use translation parameters to calculate rotation and scaling parameters
+    shiftr, shiftc = shifts[:2]
+    recovered_angle = (360 / shape[0]) * shiftr
+    klog = shape[1] / np.log(radius)
+    shift_scale = np.exp(shiftc / klog)
+    corrected_im = transform.rescale(ndimage.rotate(im, cp.array(-recovered_angle), reshape=False), float(1/shift_scale))
+    yfill = (ref.shape[0]-corrected_im.shape[0])/2
+    xfill = (ref.shape[1]-corrected_im.shape[1])/2
+    pad_array = [[np.max([0,np.floor(yfill).astype('int')]),np.max([0,np.ceil(yfill).astype('int')])],
+                 [np.max([0,np.floor(xfill).astype('int')]),np.max([0,np.ceil(xfill).astype('int')])]]
+    if (yfill>0) or (xfill>0):
+        corrected_im = cp.pad(corrected_im, pad_array)
+    if (yfill<0):
+        corrected_im = corrected_im[np.floor(np.abs(yfill)).astype('int'):-np.ceil(np.abs(yfill)).astype('int'), :][:ref.shape[0],:]
+    if (xfill<0):
+        corrected_im = corrected_im[:, np.floor(np.abs(xfill)).astype('int'):-np.ceil(np.abs(xfill)).astype('int')][:,:ref.shape[1]]
+
+    upsample_min = np.min([upsample_factor, 10.])
+
+    shifts_tr, _, _ = phase_cross_correlation(ref*window(window_type='hann', shape=ref.shape),
+                                              corrected_im*window(window_type='hann', shape=im.shape),
+                                              upsample_factor=upsample_min)
+    return recovered_angle, shift_scale, cp.asnumpy(shifts_tr)
+
+def _calculate_channel_affine(
+    comb_round_paths,
+    ref_round_path,
+    ref_round,
+    fov,
+    fov_len,
+    dapi_ref_chn,
+    comb_ref_chn,
+    comb_channels,
+    comb_rounds,
+    resolution):
+
+    import cupy as cp
+    from cucim.skimage.registration import phase_cross_correlation
+    from cupyx.scipy import ndimage
+    from cupyx.scipy import fft
+    from cucim.skimage import transform
+    from cucim.skimage.filters import difference_of_gaussians
+    from cucim.skimage.filters import window
+    from starmap.utils import os_lib
+    from starmap.utils import io_lib
+
+    paths = [p for i,p in enumerate(comb_round_paths) if comb_rounds[i]!=ref_round]
+    dapi_files = [os_lib.glob(os_lib.join(path,f'CH_{dapi_ref_chn}',f'F{fov.zfill(fov_len)}.tif'))[0] for path in paths]
+    ref_dapi_path = os_lib.glob(os_lib.join(ref_round_path,f'CH_{dapi_ref_chn}',f'F{fov.zfill(fov_len)}.tif'))[0]
+    ref_im = cp.array(io_lib.read_tiff(ref_dapi_path).max(0)).astype(np.float32)
+
+    # find max-proj round-by-round shifts
+    shifts = []
+    upsample_min = np.min([upsample_factor, 10])
+    for dapi_fn in dapi_files:
+        dapi_im = cp.array(io_lib.read_tiff(dapi_fn).max(0).astype(np.float32))
+        shift,_,_ = phase_cross_correlation(ref_im,
+                                            dapi_im,
+                                            upsample_factor=upsample_min)
+        shifts.append(shift)
+    shifted_rounds = [r for r in comb_rounds if r!=ref_round]
+    shift_dict = dict(zip(shifted_rounds, shifts)) # first round is the ref
+    
+    transforms = {}
+    
+    combinatorial_reference = cp.zeros(ref_im.shape)
+    # build combinatorial reference channel (max stack across rounds for one channel)
+    for i, r in enumerate(comb_rounds):
+        path = comb_round_paths[i]
+        im = cp.array(io_lib.read_tiff(os_lib.glob(os_lib.join(path,f'CH_{comb_ref_chn}',f'F{fov.zfill(fov_len)}.tif'))[0]).max(0).astype(np.float32))
+        if r != ref_round:
+            im = ndimage.shift(im, shift_dict[r])
+        combinatorial_reference = cp.max(cp.stack([combinatorial_reference, im]),0)
+    
+    # max project each channel across combinatorial rounds and then align it to the reference channel round-max
+    channels = [c for c in comb_channels if c!=comb_ref_chn]
+    for ch in channels:
+        channel_max_im = cp.zeros(ref_im.shape)
+        for i, r in enumerate(comb_rounds):
+            path = comb_round_paths[i]
+            im = cp.array(io_lib.read_tiff(os_lib.glob(os_lib.join(path,f'CH_{ch}',f'F{fov.zfill(fov_len)}.tif'))[0]).max(0).astype(np.float32))
+            if r != ref_round:
+                im = ndimage.shift(im, shift_dict[r])
+            channel_max_im = cp.max(cp.stack([channel_max_im, im]),0)
+        
+        transforms[ch] = _compute_rotation_scale_translation(combinatorial_reference, channel_max_im, upsample_factor=upsample_factor, resolution=resolution)
+
+    # set a passthrough transformation for reference channel    
+    transforms[comb_ref_chn] = [0., 1., np.zeros(2)]
+
+    return transforms

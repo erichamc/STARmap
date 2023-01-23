@@ -41,6 +41,7 @@ def terastitch_round(
     overwrite=False,
     use_gpu=False,
     force_remote=False,
+    solve_only=False,
     **kwargs,
 ):
     """Stitch fov tiles for all rounds of a dataset.
@@ -109,6 +110,7 @@ def terastitch_round(
         worker_tmp,
         overwrite,
         use_gpu,
+        solve_only
     )
 
     return stitcher.stitch()
@@ -132,6 +134,7 @@ class Stitcher:
         worker_tmp,
         overwrite,
         use_gpu,
+        solve_only=False
     ):
         self.tiff_directory = tiff_directory
         self.dtype = dtype
@@ -146,6 +149,7 @@ class Stitcher:
         self.worker_tmp = worker_tmp
         self.overwrite = overwrite
         self.use_gpu = use_gpu
+        self.solve_only = solve_only
 
     @dask.delayed
     def stitch(self):
@@ -244,6 +248,55 @@ class Stitcher:
 
         logger.debug("Writing out stitched tiff stacks to zarr array")
         return dask.compute(task, scheduler="processes", num_workers=self.num_threads)
+
+    def stitch_solve(self, data_directory, dirname_solve, dirname_stitched_tiff):
+        """Code for terastitcher solving a tiff dataset.
+
+        Parameters
+        ----------
+        data_directory : str
+            Full path directory to raw TIFF data for one round.
+        dirname_solve : str
+            Output directroy to store XML files from terastitcher solution.
+        dirname_stitched_tiff : str
+            Output directroy to store the TIFF files.
+        """
+        if os_lib.exists(dirname_solve):
+            os_lib.rmtree(dirname_solve, ignore_errors=False)
+        os_lib.makedirs(dirname_solve)
+
+        # The `stitch_channel` is used to calculate the stitching solution.
+        if os_lib.exists(dirname_stitched_tiff):
+            os_lib.rmtree(dirname_stitched_tiff, ignore_errors=False)
+        os_lib.makedirs(dirname_stitched_tiff)
+
+        for channel_dir in os_lib.listdir(data_directory):
+            if not channel_dir.startswith("CH_"):
+                raise ValueError("Bad channel directory: %s" % channel_dir)
+            channel = int(channel_dir[3:])
+
+            fname_channel_xml = None
+
+            if channel == self.stitch_channel:
+                xml_fname_orig = os_lib.join(
+                    data_directory, channel_dir, channel_dir + ".xml"
+                )
+                dirname_solve_channel = os_lib.join(dirname_solve, channel_dir)
+                os_lib.makedirs(dirname_solve_channel)
+                xml_fname_solve = os_lib.join(dirname_solve_channel, channel_dir + ".xml")
+
+                xml_data = os_lib.fopen(xml_fname_orig, "r").read()
+                xml_data = terastitcher_xml.update_dir(
+                    xml_data, os_lib.join(data_directory, f"CH_{channel}")
+                )
+                os_lib.fopen(xml_fname_solve, "w").write(xml_data)
+
+                compute = (
+                    channel == self.stitch_channel
+                )  # Only do full computation on one channel.
+                fname_channel_xml = self.initial_processing(xml_fname_solve, compute)
+            
+            return fname_channel_xml
 
     def initial_processing(self, fname_xml, compute):
         logger.debug("Running terastitcher: %s", fname_xml)
@@ -390,9 +443,15 @@ class LocalStitcher(Stitcher):
     def stitch(self):
         dirname_stitched_solve = os_lib.join(self.worker_tmp, "stitched_solve")
         dirname_stitched_tiff = os_lib.join(self.worker_tmp, "stitched_tiff")
-        return self.stitch_common(
-            self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff
-        )
+        if self.solve_only:
+            placetiles = self.stitch_solve(
+                self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff
+            )
+            return os_lib.fopen(placetiles, "r").read()
+        else:
+            return self.stitch_common(
+                self.tiff_directory, dirname_stitched_solve, dirname_stitched_tiff
+            )
 
 
 class RemoteStitcher(Stitcher):
@@ -407,20 +466,30 @@ class RemoteStitcher(Stitcher):
             dirname_stitched_tiff = os_lib.join(workdir, "stitched_tiff")
 
             os_lib.makedirs(dirname_raw_tiff)
+            if self.solve_only:
+                # only copy the data we need
+                source_path = self.tiff_directory + f"/CH_{self.stitch_channel}"
+            else:
+                source_path = self.tiff_directory + "/*"
             command_lib.execute(
                 [
                     "gsutil",
                     "-mq",
                     "cp",
                     "-r",
-                    self.tiff_directory + "/*",
+                    source_path,
                     dirname_raw_tiff,
                 ]
             )
-
-            return self.stitch_common(
-                dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff
-            )
+            if self.solve_only:
+                placetiles = self.stitch_solve(
+                    dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff
+                )
+                return os_lib.fopen(placetiles, "r").read()
+            else:
+                return self.stitch_common(
+                    dirname_raw_tiff, dirname_stitched_solve, dirname_stitched_tiff
+                )
 
 
 def tiff_round(dirname, chunks, dtype):

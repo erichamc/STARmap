@@ -1,9 +1,13 @@
 """Package for detecting and decoding barcoded dots."""
 
 import dask.dataframe as dd
+import dask
+import dask.array as da
 import numpy as np
 
 from .normalization import normalize  # noqa
+
+
 
 
 def featurize(
@@ -155,3 +159,180 @@ def convert_featurization_params(resolution_nm, diameter_nm, separation_nm, crop
     crop_px = tuple(to_odd_int(v) for v in crop_nm / resolution_nm)
 
     return diameter_px, separation_px, crop_px
+
+
+def detect_combinatorial(
+    fovs,
+    fov_len,
+    fov_coords_paths,
+    combinatorial_ref_path,
+    comb_channels,
+    shape,
+    diameter,
+    separation,
+    minmass,
+    depth,
+    priority_bounds_map
+):
+    
+    tasks = []
+    for fov in fovs:
+        tasks.append(
+            dask.delayed(_detect_combinatorial_fov)(
+                fov,
+                fov_len,
+                fov_coords_paths[fov],
+                combinatorial_ref_path,
+                comb_channels,
+                shape,
+                diameter,
+                separation,
+                minmass,
+                depth,
+                priority_bounds_map[fov]
+            )
+        )
+    return tasks
+
+
+def _detect_combinatorial_fov(
+    fov,
+    fov_len,
+    fov_coords_path,
+    combinatorial_ref_path,
+    comb_channels,
+    shape,
+    diameter,
+    separation,
+    minmass,
+    depth,
+    priority_bounds
+):
+    from starmap.utils import io_lib
+    from starmap.utils import os_lib
+
+    data = []
+    for ch in comb_channels:
+        data.append(
+            np.squeeze(
+                io_lib.read_tiff(os_lib.join(combinatorial_ref_path, f'CH_{ch}', f'F{fov.zfill(fov_len)}.tif'))
+            )
+        )
+    data = da.from_array([data], chunks=[1, len(comb_channels), shape[0]//2, shape[1]//4, shape[2]//4])
+    from . import detection
+    ddf_array = detection.detect_features(
+        data, diameter, minmass, separation, depth,
+    )
+    ddf_coords = dd.concat(ddf_array.flatten().tolist())
+    # restrict detected amplicons to only ones within the FOV priority bounds
+    ddf_coords = ddf_coords[ddf_coords['y'].between(priority_bounds['top'], priority_bounds['bottom']) & ddf_coords['x'].between(priority_bounds['left'], priority_bounds['right'])]
+    from starmap import storage
+    storage.write_df(ddf_coords, fov_coords_path).compute(scheduler='processes')
+
+
+def measure_dots(
+    fovs,
+    fov_len,
+    fov_coords_paths,
+    fov_signal_paths,
+    comb_round_paths,
+    comb_channels,
+    shape,
+    dtype,
+    crop
+):
+    tasks = []
+    for fov in fovs:
+        tasks.append(
+            dask.delayed(_measure_dots_fov)(
+                fov,
+                fov_len,
+                fov_coords_paths[fov],
+                fov_signal_paths[fov],
+                comb_round_paths,
+                comb_channels,
+                shape,
+                dtype,
+                crop
+            )
+        )
+    return tasks
+
+def _measure_dots_fov(
+    fov,
+    fov_len,
+    fov_coords_path,
+    fov_signal_path,
+    comb_round_paths,
+    comb_channels,
+    shape,
+    dtype,
+    crop
+):
+    from starmap.utils import io_lib
+    from starmap.utils import os_lib
+    from . import measurement
+
+    data = []
+    for round_p in comb_round_paths:
+        chan_dat = []
+        for ch in comb_channels:
+            path = os_lib.join(round_p, f'CH_{ch}', f'F{fov.zfill(fov_len)}.tif')
+            chan_dat.append(
+                da.squeeze(
+                    da.from_delayed(
+                        dask.delayed(io_lib.read_tiff)(path), shape=shape, dtype=dtype
+                    )
+                )
+            )
+        data.append(da.squeeze(da.stack(chan_dat)))
+    data = da.squeeze(da.stack(data,0))
+
+    from starmap import storage
+    fov_amplicon_coords = storage.read_df(fov_coords_path)
+
+    signal = measurement.measure_signal_fov(data, fov_amplicon_coords, crop, depth=None)
+    storage.write_df(signal, fov_signal_path).compute(scheduler='processes')
+
+
+def decode_amplicons(
+    fovs,
+    fov_signal_paths,
+    fov_genes_paths,
+    barcode_map
+):
+    tasks = []
+    for fov in fovs:
+        tasks.append(
+            dask.delayed(_decode_fov)(
+                fov_signal_paths[fov],
+                fov_genes_paths[fov],
+                barcode_map
+            )
+        )
+    return tasks
+
+def _decode_fov(
+    fov_signal_path,
+    fov_genes_path,
+    barcode_map
+):
+    from starmap import storage
+    from . import decode
+    
+    fov_signal = storage.read_df(fov_signal_path)
+    fov_signal['feature'] = fov_signal.index
+    unique_indices = np.sort(np.unique(fov_signal.index.values))
+    barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
+    spot_values = decode.pivot_table_3d(fov_signal, 'feature', 'channel', 'round', 'signal')
+    rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
+    out = decode.decoding_function(spot_values, barcode_array)
+
+    for j,r in enumerate(codes):
+        codes[j] = ''.join(np.array(r).astype('str'))
+    df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
+    df_class_codes = np.concatenate((codes,['inf','0000','NA']))
+    decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
+    decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
+    
+    storage.write_df(dd.from_pandas(decoded_spots_df, npartitions=1), fov_genes_path).compute()

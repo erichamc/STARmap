@@ -29,6 +29,18 @@ def add_acquisition(models, key):
     acq_key = {**key, **acq_dct}
     models.Acquisition.insert1(acq_key)
 
+    # Extract the max FOV field number
+    fname_pattern = f"{acquisition_name}*_F*.ims"
+    pattern = os_lib.join(data_dir, fname_pattern)
+    fov_strs = [fn.split('.ims')[-2].split('_F')[-1] for fn in os_lib.glob(pattern)]
+    fov_len = len(fov_strs[0])
+    max_fov_id = max(map(int, fov_strs))
+    for fov in range(max_fov_id+1):
+        fov_dct = dict(fov_number=fov, fov_basename=f"F{str(fov).zfill(fov_len)}.tif")
+        fov_key = {**key, **fov_dct}
+        models.Acquisition.AcquisitionFOV.insert1(fov_key)
+
+
     for rnd, round_info in enumerate(schema["rounds"]):
         rnd_dct = dict(acquisition_round=rnd, acquisition_round_kind=round_info["kind"])
         rnd_key = {**key, **rnd_dct}

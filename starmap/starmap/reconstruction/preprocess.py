@@ -12,7 +12,6 @@ logger = logging.getLogger(__name__)
 class PreprocessError(Exception):
     """Error occurred in StarMap Preprocessing code."""
 
-
 # Found deconv uses 12GB on GPU when:
 # - ~300 z-slices
 # - xy chunks for 256
@@ -28,9 +27,13 @@ def preprocess_image(
     tophat_filter_sigma,
     deconv_psf,
     deconv_iters,
+    footprint,
+    sigmas,
+    mincut,
     block_size_voxels=2 ** 24,
 ):
     """Apply background filtering and run deconvolution on a dask.array.
+    Alternatively apply white-tophat filtering and mincut.
 
     Parameters
     ----------
@@ -46,18 +49,25 @@ def preprocess_image(
         PSF for deconvolutions
     deconv_iters : int
         Number of iterations to perform of the Richardson-Lucy deconvolution step.
+    footprint : int
+        Pixel size of footprint for white-tophat structuring element
+    sigmas : tuple
+        Low, high sigma for Difference of Gaussians filter
+    mincut : float
+        Number to subtract from the image to remove background post filtering.
 
     Returns
     -------
     data_preprocessed: dask.Array shaped like `data`
     """
     image = da.asarray(image).astype(np.float32)
-    if bg_subtract is not None:
-        image = da.clip(image - bg_subtract, 0, None)
 
     # Take a fastpath if no GPU work is needed.
-    if deconv_psf is None and tophat_selem is None and tophat_filter_sigma is None:
+    if bg_subtract is not None and deconv_psf is None and tophat_selem is None and tophat_filter_sigma is None and footprint is None:
         return image
+
+    if bg_subtract is not None:
+        image = da.clip(image - bg_subtract, 0, None)
 
     if deconv_psf is not None:
         assert image.ndim == deconv_psf.ndim
@@ -77,7 +87,7 @@ def preprocess_image(
 
     block_size_limit = block_size_voxels * image.itemsize
     image = image.rechunk("auto", block_size_limit=block_size_limit)
-    logger.info("deconv chunks set to %s", image.chunks)
+    logger.info("chunks set to %s", image.chunks)
 
     return da.map_overlap(
         preprocess_chunk,
@@ -89,11 +99,14 @@ def preprocess_image(
         tophat_filter_sigma=tophat_filter_sigma,
         psf=deconv_psf,
         deconv_iters=deconv_iters,
+        footprint=footprint,
+        sigmas=sigmas,
+        mincut=mincut
     )
 
 
 def preprocess_chunk(
-    chunk, tophat_selem, tophat_filter_sigma, psf, deconv_iters, block_info=None
+    chunk, tophat_selem, tophat_filter_sigma, psf, deconv_iters, footprint, sigmas, mincut, block_info=None
 ):
     """Apply background removal followed by deconvolution for a single chunk.
 
@@ -110,4 +123,103 @@ def preprocess_chunk(
         psf_cp = cp.asarray(psf)
         chunk_cp = deconvolution.deconvolve(chunk_cp, psf_cp, deconv_iters)
 
+    if footprint is not None:
+        chunk_cp = filters.white_tophat(chunk_cp, footprint, mincut)
+        
+    if sigmas is not None:
+        chunk_cp = filters.dog(chunk_cp, sigmas[0], sigmas[1], mincut)
+
     return cp.asnumpy(chunk_cp)
+
+                       
+def apply_affine(img, transformation, max_img_slice_bytes=6e8):
+    
+    img_mem = img.size * img.itemsize
+    if img_mem <= max_img_slice_bytes:
+        return _apply_affine(img, transformation)
+
+    # Too big for GPU, slice along z-dimension.
+    num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
+    step = int(np.ceil(img.shape[0] / num_slices))
+
+    result = np.empty_like(img)
+    for start in range(0, img.shape[0], step):
+        result[start : start + step] = _apply_affine(
+            img[start : start + step], transformation
+        )
+    return result
+
+def _apply_affine(im, transformation):
+    """ Apply a rotation, rescaling, and translation (in 2D) to a 3D image stack.
+    Transform is a tuple of 2D (XY) (rotation, scale) and 3D translation, defined from reference->im.
+    Applying the transformation is rotate(-rotation), rescale(1/rescale), shift(translation)
+    """
+    import cupy as cp
+    from cupyx.scipy import ndimage
+
+    orig_shape = im.shape
+    angle, scale, translation = transformation
+    
+    doRotate = not (np.abs(angle)<1e-6)
+    doScale = not ((scale-1)<1e-6)
+    #doShift = not (np.all(np.abs(translation)<1e-6))
+    
+    # if no transform to be done, pass through
+    if (not doRotate) and (not doScale):# and (not doShift):
+        return im
+    
+    angle = cp.array(-angle)
+    scale = cp.array([1.00, float(1/scale), float(1/scale)])
+    translation = cp.hstack([0.0, cp.array(translation)])
+    
+    im = cp.asarray(im)
+    if doRotate:
+        im = ndimage.rotate(im, angle, axes=(1,2), reshape=False)
+    if doScale:
+        im = ndimage.zoom(im, scale)
+    
+    # pad/crop result to same shape as original im (only in xy)
+    yfill = (orig_shape[1]-im.shape[1])/2
+    xfill = (orig_shape[2]-im.shape[2])/2
+    pad_array = [0,
+                 [np.max([0,np.floor(yfill).astype('int')]),np.max([0,np.ceil(yfill).astype('int')])],
+                 [np.max([0,np.floor(xfill).astype('int')]),np.max([0,np.ceil(xfill).astype('int')])]]
+    if (yfill>0) or (xfill>0):
+        im = cp.pad(im, pad_array)
+    if (yfill<0):
+        im = im[:, np.floor(np.abs(yfill)).astype('int'):-np.ceil(np.abs(yfill)).astype('int'), :][:,:orig_shape[1],:]
+    if (xfill<0):
+        im = im[:, :, np.floor(np.abs(xfill)).astype('int'):-np.ceil(np.abs(xfill)).astype('int')][:,:,:orig_shape[2]]
+    return cp.asnumpy(im)
+
+def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
+    
+    import cupy as cp
+    from cupyx.scipy import ndimage
+    from starmap import registration
+
+    img_mem = img.size * img.itemsize
+    # If we can fit the whole thing onto the GPU, just go for it
+    if img_mem <= max_img_slice_bytes:
+        img = cp.array(img)
+        img = _apply_affine(img, affine)
+        img = ndimage.shift(img, cp.array(shift), output=img)
+
+    # Otherwise, subdivide along z -- first with Dask, then by chunking on CPU
+    else:
+        num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
+        # chunk along z
+        step = int(np.ceil(img.shape[0]/num_slices))
+        img = da.from_array(np.expand_dims(img,0), chunks=[1, step, img.shape[1], img.shape[2]])
+        depth = np.ceil(shift).copy().astype(np.int32)
+        depth[1:] = 0
+        # use dask to chunk shift operation in z while using data from borders 
+        affine_translate = np.hstack([0.0, affine[2]])
+        shifts = np.expand_dims(shift+affine_translate, (0, 1, 2, 3)).astype(np.float32)
+        shifts = da.from_array(np.tile(shifts, (1, num_slices, 1, 1, 1))).rechunk({1: 1})
+        img = apply_affine(img, affine, max_img_slice_bytes=max_img_slice_bytes)
+        img = registration.apply_shifts(img, shifts, depth).compute(scheduler="synchronous")
+    return img
+
+
+                    

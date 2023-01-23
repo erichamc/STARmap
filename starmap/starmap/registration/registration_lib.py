@@ -1,7 +1,10 @@
 """Module for registering a group of rounds to another image based on a single channel."""
 import dask.array as da
+import dask
 import numpy as np
 from starmap.utils import utils_lib
+from starmap.utils import os_lib
+from starmap.utils import io_lib
 
 
 def calculate_shifts(base, data, upsample_factor=1):
@@ -118,3 +121,69 @@ def apply_shift_chunk(data, shift):
     data_cp = cp.asarray(data)
     data_cp[:] = ndimage.shift(data_cp, shift)
     return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.
+
+
+
+def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_len):
+    """ Calculates ZYX rigid translation alignment of fields of view by round to
+    a reference round.
+    """
+    
+    fov_round_shifts = []
+    for fov in fovs:
+        fov_round_shifts.append(
+            dask.delayed(_calculate_orthoreg)(
+                fov,
+                ref_round,
+                ref_path,
+                ref_chn,
+                rounds,
+                paths,
+                fov_len
+            )
+        )
+    
+    return fov_round_shifts
+
+def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len):
+    """ Calculates ZYX rigid translation alignment of one FOV by round to
+    a reference round. Includes data loading.
+    """
+
+    align_rounds = [r for r in rounds if r != ref_round]
+    align_paths = [p for p in paths if p != ref_path]
+
+    dapi_ref = os_lib.glob(os_lib.join(ref_path, f'CH_{ref_chn}', f'F{fov.zfill(fov_len)}.tif'))[0]
+    img = io_lib.read_tiff(dapi_ref)
+    # (yx, zx, zy) projections
+    ref_projections = [img.max(dim).astype(np.float32) for dim in range(3)]
+
+    shifts = []
+    for i,r in enumerate(align_rounds):
+        fov_round_fn = os_lib.glob(os_lib.join(align_paths[i], f'CH_{ref_chn}', f'F{fov.zfill(fov_len)}.tif'))[0]
+        img = io_lib.read_tiff(fov_round_fn)
+        shifts.append(find_projection_shifts(ref_projections, img, upsample_factor=10))
+    
+    fov_shifts = dict(zip(align_rounds, shifts))
+    fov_shifts[ref_round] = np.zeros(3) # reference round has zero shifts
+    return fov_shifts
+
+def find_projection_shifts(ref_projections, img, upsample_factor=10):
+
+    from skimage.registration import phase_cross_correlation as cpu_pcc
+
+    #ref_xy_proj, ref_zx_proj, ref_zy_proj = projections
+    projections = [img.max(dim).astype(np.float32) for dim in range(3)]
+    ortho_shifts = [cpu_pcc(
+                    ref_projections[dim],
+                    projections[dim],
+                    upsample_factor=upsample_factor)[0] for dim in range(3)]
+
+    # combine shifts and average (2 estimates per dimension)
+    shifts = np.zeros(3)
+    shifts[1:] += ortho_shifts[0]
+    shifts[[0,2]] += ortho_shifts[1]
+    shifts[[0,1]] += ortho_shifts[2]
+    shifts /= 2.
+    
+    return shifts

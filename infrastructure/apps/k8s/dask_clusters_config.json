@@ -10,9 +10,9 @@
         "adapt": true
     },
     "cpu": {
-        "worker_cores": 15,
-        "reserved_cores": 15,
-        "worker_memory": 110,
+        "worker_cores": 30,
+        "reserved_cores": 30,
+        "worker_memory": 220,
         "min_workers": 50,
         "num_workers": 55,
         "num_gpus": 0,

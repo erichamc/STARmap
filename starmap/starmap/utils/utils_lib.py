@@ -62,6 +62,26 @@ def get_limit(chunks, min_chunk):
             return np.sum(chunks[:-1])
     return np.sum(chunks)
 
+def get_central_fovs(layout):
+    """Return central fov(s) from a layout matrix"""
+    sy, sx = layout.shape
+
+    if sy == 1:
+        wy1, wy2 = (0, 1)
+    elif (sy % 2) == 0:
+        wy1, wy2 = (sy//2)-1, (sy//2)+1
+    else:
+        wy1, wy2 = np.int(np.floor(sy/2))-1, np.int(np.floor(sy/2))+1
+
+    if sx == 1:
+        wx1, wx2 = (0, 1)
+    elif (sx % 2) == 0:
+        wx1, wx2 = (sx//2)-1, (sx//2)+1
+    else:
+        wx1, wx2 = np.int(np.floor(sx/2))-1, np.int(np.floor(sx/2))+1
+
+    return layout[wy1:wy2, wx1:wx2].flatten()
+
 
 def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):
     """Return a ellipsoid for use as a structuring element in morphology and filtering algorithms."""

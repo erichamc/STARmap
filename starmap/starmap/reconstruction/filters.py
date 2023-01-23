@@ -75,3 +75,25 @@ def background(chunk, seed):
     if result.redchi > 400:
         return median
     return center
+
+def white_tophat(chunk, footprint, mincut):
+    """Perform a white tophat filter followed by a clip of background.
+    Runs on GPU via cupy.
+    """
+    import cupy as cp
+    from cupyx.scipy import ndimage
+    structure = cp.array(np.ones((footprint,footprint,footprint)).astype('bool'))
+    img = ndimage.white_tophat(input=chunk, structure=structure)
+    img = cp.clip(img - mincut, 0, None, out=img)
+    return img
+
+def dog(chunk, low, high, mincut):
+    """Perform a difference of gaussians filter.
+    Runs on GPU via cupy.
+    """
+    import cupy as cp
+    from cupyx.scipy import ndimage
+    img = ndimage.gaussian_filter(chunk, low)
+    img -= ndimage.gaussian_filter(img, high)
+    img = cp.clip(img - mincut, 0, None, out=img)
+    return img

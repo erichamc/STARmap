@@ -1,4 +1,5 @@
 import dask
+import numpy as np
 
 from starmap.storage import terastitcher_xml
 from starmap.utils import io_lib, os_lib
@@ -18,6 +19,8 @@ def preprocess_tiff_stack(
     tophat_filter_sigma,
     psf_data,
     deconv_iters,
+    footprint,
+    mincut
 ):
     """Copies over updated terastitcher XML files and returns dasks tasks to preprocess a tiff stack."""
 
@@ -57,6 +60,8 @@ def preprocess_tiff_stack(
                         tophat_filter_sigma,
                         psf,
                         deconv_iters,
+                        footprint,
+                        mincut
                     )
                 else:
                     task = dask.delayed(os_lib.copy)(in_file, out_file)
@@ -76,6 +81,8 @@ def preprocess_tiff(
     tophat_filter_sigma,
     deconv_psf,
     deconv_iters,
+    footprint,
+    mincut
 ):
     data = io_lib.read_tiff(in_file)
     orig_type = data.dtype
@@ -93,9 +100,95 @@ def preprocess_tiff(
         tophat_filter_sigma=tophat_filter_sigma,
         deconv_psf=deconv_psf,
         deconv_iters=deconv_iters,
+        footprint=footprint,
+        mincut=mincut
     )
 
     # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially
     # using 'synchronous'
     data = data.astype(orig_type).compute(scheduler="synchronous")
     io_lib.write_tiff(out_file, data)
+
+
+def align_and_filter(
+    fovs,
+    fov_len,
+    resolution_nm,
+    round_n,
+    tiff_path,
+    processed_path,
+    fov_round_shifts,
+    channel_affine_transforms,
+    shift_channels,
+    filter_channels):
+    """ Returns dask delayed tasks over FOVs for aligning, filtering, and writing data.
+    """
+    
+    tasks = []
+
+    for channel_dir in os_lib.listdir(tiff_path):
+
+        channel = int(channel_dir[3:])  # e.g., CH_1
+
+        in_subdir = os_lib.join(tiff_path, channel_dir)
+        out_subdir = os_lib.join(processed_path, channel_dir)
+        os_lib.makedirs(out_subdir, exist_ok=True)
+
+        if (channel in shift_channels) or (channel in filter_channels):
+            try:
+                channel_affine = channel_affine_transforms[channel]
+            except:
+                channel_affine = [0., 1., np.zeros(2)]
+
+            for fov in fovs:
+                fov_inpath = os_lib.join(in_subdir, f"F{fov.zfill(fov_len)}.tif")
+                fov_outpath = os_lib.join(out_subdir, f"F{fov.zfill(fov_len)}.tif")
+                tasks.append(
+                    dask.delayed(_align_and_filter)(
+                        fov_inpath,
+                        fov_outpath,
+                        resolution_nm,
+                        round_n,
+                        fov_round_shifts[fov][round_n], # check this
+                        channel_affine,
+                        channel in shift_channels, # do_shift
+                        channel in filter_channels # do_filter
+                    )
+                )
+    
+    return tasks
+
+def _align_and_filter(
+    fov_inpath,
+    fov_outpath,
+    resolution_nm,
+    round_n,
+    fov_shift,
+    channel_affine,
+    do_shift, # do_shift
+    do_filter # do_filter
+):
+    """ Aligns, filters a given round-channel-fov stack, and writes the data.
+    """
+    if do_shift or do_filter:
+        img = io_lib.read_tiff(fov_inpath)
+        orig_type = img.dtype
+        if do_shift:
+            img = preprocess.apply_transforms(img, channel_affine, fov_shift)
+        if do_filter:
+            sigma_low = np.array([200.,100.,100.])/resolution_nm
+            sigma_high = 3*sigma_low
+            img = preprocess.preprocess_image(
+                        img,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        None,
+                        (sigma_low, sigma_high),
+                        2,
+                        block_size_voxels=2 ** 24,
+            )
+            img = img.astype(orig_type).compute(scheduler="synchronous")
+        io_lib.write_tiff(fov_outpath, img)

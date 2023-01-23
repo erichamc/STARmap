@@ -32,7 +32,7 @@ resource "google_container_node_pool" "manager" {
 locals {
   worker_config = {
     "worker2" : { "machine_type" : "n2-highmem-2", "gpu" : 0 },
-    "worker16" : { "machine_type" : "n2d-highmem-16", "gpu" : 0 },
+    "worker16" : { "machine_type" : "n2d-highmem-32", "gpu" : 0, "disk_size_gb": 200 },
     "worker4-gpu" : { "machine_type" : "n1-highmem-4", "gpu" : 1 },
     "worker8-gpu" : { "machine_type" : "n1-highmem-8", "gpu" : 1 },
     "segment-gpu" : { "machine_type" : "n1-highmem-16", "gpu" : 1 },
@@ -109,7 +109,7 @@ locals {
   jhub_config = {
     "jhub4" : { "machine_type" : "n1-highmem-8", "gpu" : false }
     "jhub32" : { "machine_type" : "n1-highmem-32", "gpu" : false }
-    "jhub32-gpu" : { "machine_type" : "n1-highmem-32", "gpu" : true }
+    "jhub32-gpu" : { "machine_type" : "n1-highmem-32", "gpu" : true}
   }
 }
 resource "google_container_node_pool" "jhub" {
