@@ -33,8 +33,8 @@ def join(ddf_coords, segments):
     segments = da.asarray(segments)
 
     # double the chunksize of segments in xy to match the ddf_coords chunksizes
-    chunksizes = segments.chunksize
-    segments = segments.rechunk({1: chunksizes[1]*2, 2: chunksizes[2]*2})
+    #chunksizes = segments.chunksize
+    #segments = segments.rechunk({1: chunksizes[1]*2, 2: chunksizes[2]*2})
 
     if ddf_coords.npartitions != segments.npartitions:
         raise ValueError("Dask dataframe npartitions != dask array npartitions")

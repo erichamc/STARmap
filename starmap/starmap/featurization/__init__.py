@@ -175,9 +175,9 @@ def detect_combinatorial(
     priority_bounds_map
 ):
     
-    tasks = []
+    ddfs = []
     for fov in fovs:
-        tasks.append(
+        ddfs.append(
             dask.delayed(_detect_combinatorial_fov)(
                 fov,
                 fov_len,
@@ -189,10 +189,11 @@ def detect_combinatorial(
                 separation,
                 minmass,
                 depth,
-                priority_bounds_map[fov]
+                priority_bounds_map[fov],
+                len(fovs)
             )
         )
-    return tasks
+    return ddfs
 
 
 def _detect_combinatorial_fov(
@@ -206,10 +207,10 @@ def _detect_combinatorial_fov(
     separation,
     minmass,
     depth,
-    priority_bounds
+    priority_bounds,
+    n_fov
 ):
-    from starmap.utils import io_lib
-    from starmap.utils import os_lib
+    from starmap.utils import io_lib, os_lib, utils_lib
 
     data = []
     for ch in comb_channels:
@@ -226,8 +227,15 @@ def _detect_combinatorial_fov(
     ddf_coords = dd.concat(ddf_array.flatten().tolist())
     # restrict detected amplicons to only ones within the FOV priority bounds
     ddf_coords = ddf_coords[ddf_coords['y'].between(priority_bounds['top'], priority_bounds['bottom']) & ddf_coords['x'].between(priority_bounds['left'], priority_bounds['right'])]
+    ddf_coords = ddf_coords.repartition(npartitions=1)
+    # change feature index values to be unique per FOV
+    shift = int(np.ceil(np.log2(n_fov)))
+    # left shift the binary representation of the indices and add the fov number
+    ddf_coords.index = (ddf_coords.index.values << shift) + fov
     from starmap import storage
-    storage.write_df(ddf_coords, fov_coords_path).compute(scheduler='processes')
+    out = storage.write_df(ddf_coords, fov_coords_path, overwrite=True)
+    (ddf_coords, out) = utils_lib.compute(ddf_coords, out, scheduler='processes')
+    return ddf_coords
 
 
 def measure_dots(
@@ -269,8 +277,7 @@ def _measure_dots_fov(
     dtype,
     crop
 ):
-    from starmap.utils import io_lib
-    from starmap.utils import os_lib
+    from starmap.utils import io_lib, os_lib, utils_lib
     from . import measurement
 
     data = []
@@ -292,7 +299,8 @@ def _measure_dots_fov(
     fov_amplicon_coords = storage.read_df(fov_coords_path)
 
     signal = measurement.measure_signal_fov(data, fov_amplicon_coords, crop, depth=None)
-    storage.write_df(signal, fov_signal_path).compute(scheduler='processes')
+    out = storage.write_df(signal, fov_signal_path)
+    utils_lib.compute(out, scheduler='processes')
 
 
 def decode_amplicons(
@@ -319,8 +327,10 @@ def _decode_fov(
 ):
     from starmap import storage
     from . import decode
-    
+    from starmap.utils import utils_lib
+
     fov_signal = storage.read_df(fov_signal_path)
+    (fov_signal,) = utils_lib.compute(fov_signal, scheduler="processes")
     fov_signal['feature'] = fov_signal.index
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
@@ -334,5 +344,99 @@ def _decode_fov(
     df_class_codes = np.concatenate((codes,['inf','0000','NA']))
     decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
     decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
+    decoded_spots_df.index.name = 'feature'
     
-    storage.write_df(dd.from_pandas(decoded_spots_df, npartitions=1), fov_genes_path).compute()
+    out = storage.write_df(dd.from_pandas(decoded_spots_df, npartitions=1), fov_genes_path)
+    utils_lib.compute(out, scheduler="processes")
+
+def feature_join_fovs(
+    fovs,
+    fov_cyto_seg_paths,
+    fov_dot_seg_labels,
+    fov_com_paths,
+    fov_hulls_paths,
+    running_max_n,
+    global_comb_coords,
+    abs_position_map,
+    shape
+):
+    """Assign amplicons to segments in each FOV.
+    Segment assignments are tagged by segment size for downstream deduplication.
+    """
+    joins = []
+    for fov in fovs:
+        joins.append(
+            dask.delayed(_feature_join_fov)(
+                fov,
+                fov_cyto_seg_paths[fov],
+                fov_dot_seg_labels[fov],
+                fov_com_paths[fov],
+                fov_hulls_paths[fov],
+                running_max_n[fov],
+                global_comb_coords,
+                abs_position_map[fov],
+                shape
+            )
+        )
+    return joins
+
+def _feature_join_fov(
+    fov,
+    fov_cyto_seg_path,
+    fov_dot_seg_labels,
+    fov_com_path,
+    fov_hull_path,
+    max_n,
+    global_comb_coords,
+    abs_position,
+    shape
+):
+    """
+    For each FOV segment labels
+        - relabel segments by cumsum of max_n
+        - renumber fov_com
+        - renumber fov_hulls for later use
+        - pull features in global coordinate bounds of FOV, shift to local
+        - Assign to segment labels, tag by fov_com count for segment
+        - Save all updated dataframes and arrays out
+    """
+    from starmap import storage
+    from starmap.utils import utils_lib
+
+    # renumber segmentation label values to be unique across FOVs
+    labels = storage.read_array(fov_cyto_seg_path)
+    label_offset = da.where(labels > 0, max_n, np.int32(0))
+    labels += label_offset
+    # rechunk all dimensions to no-chunking
+    labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
+    lout = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+
+    # renumber ddf_com index values to be unique across FOVs
+    ddf_com = storage.read_df(fov_com_path)
+    ddf_com.index = ddf_com.index.values + max_n
+    com_write = storage.write_df(ddf_com, fov_com_path, overwrite=True)
+    ddf_com, com_write = utils_lib.compute(ddf_com, com_write, scheduler="processes")
+
+    ddf_hulls = storage.read_df(fov_hull_path)
+    ddf_hulls.index = ddf_hulls.index.values + max_n
+    hulls_write = storage.write_df(ddf_hulls, fov_hull_path, overwrite=True)
+    utils_lib.compute(hulls_write, scheduler="processes")
+
+    local_features = global_comb_coords[
+        global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1]) &
+        global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2])
+    ]
+    # OK to overwrite underlying coord ddf in memory
+    # Convert position to FOV-local coordinates
+    local_features.loc[:, ['y','x']] -=  abs_position
+
+    from . import feature_segment_join
+    # index is dots feature index, column is segment_id
+    df_join = feature_segment_join.join(local_features, labels)
+    df_join, lout = utils_lib.compute(df_join, lout, scheduler="processes")
+    
+    # tag by segment count
+    df_join["size"] = ddf_com[df_join["segment_id"]]["count"]
+    out = storage.write_df(dd.from_pandas(df_join, 1), fov_dot_seg_labels, overwrite=True)
+    utils_lib.compute(out)
+

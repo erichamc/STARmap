@@ -100,11 +100,6 @@ def get_schema_and_models(db_name=None):
 
         return np.unique(rnds), np.unique(chns)
 
-    class ParamsMixin:
-        @property
-        def key_source(self):
-            return super().key_source & (Pipeline.Processing * Pipeline.Specification)
-
     class PathTableMixin:
         """Provides methods for creating paths unique to a db key."""
 
@@ -880,6 +875,7 @@ def get_schema_and_models(db_name=None):
             -> Stitch
             ---
             featurize_combinatorial_begin_ts: timestamp
+            global_coords: longblob
             featurize_combinatorial_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -921,8 +917,12 @@ def get_schema_and_models(db_name=None):
                         "acquisition_round_layout"
                     )
 
-                    priority_bounds_map = (Pipeline.Stitch & key).fetch1(
-                        "priority_bounds_map"
+                    (
+                        priority_bounds_map,
+                        abs_position_map
+                    ) = (Pipeline.Stitch & key).fetch1(
+                        "priority_bounds_map",
+                        "abs_position_map"
                     )
 
                     comb_channels = combinatorial_channels(key)
@@ -955,7 +955,22 @@ def get_schema_and_models(db_name=None):
                         depth,
                         priority_bounds_map
                     )
-                    utils_lib.compute(tasks)
+                    (ddfs,) = utils_lib.compute(tasks)
+
+                    # Merge detected amplicons from all FOV to global coordinates
+                    # Can do this in memory since shouldn't be too large?
+                    # If too big, may need separate stage/beefier machine to handle.
+                    ddfs_global = []
+                    for i, fov in enumerate(fovs):
+                        global_ddf = ddfs[i]
+                        # update local coordinates to global based on stitching
+                        global_ddf.loc[:,['z', 'y', 'x']] += abs_position_map[fov]
+                        ddfs_global.append(global_ddf)
+
+                    import dask.dataframe as dd
+                    global_comb_coords = dd.concat(ddfs_global).repartition(n_partitions=1)
+                    (global_comb_coords,) = utils_lib.compute(global_comb_coords, scheduler='processes')
+                    key["global_coords"] = storage.pd_to_bytes(global_comb_coords)
 
                     fov_signal_paths = (Pipeline.FeaturizePaths & key).fetch(
                         "fov_signal_path"
@@ -1060,6 +1075,7 @@ def get_schema_and_models(db_name=None):
             -> FeaturizeCombinatorialFOV
             ---
             segment_begin_ts: timestamp
+            fov_max_ns: blob
             segment_end_ts: CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1071,9 +1087,8 @@ def get_schema_and_models(db_name=None):
                 res_query = Pipeline.AcquisitionRoundMetadata & key & encoding_first("DAPI")
                 resolution_nm = res_query.fetch1("acquisition_round_resolution")
 
-                diameter_um = 30#params["diameter_um"]
+                diameter_pixels= ((np.array([0.2, 0.1, 0.1])/resolution_nm)*np.array([30, 60, 60])).astype(np.int)#params["diameter_um"]
                 fast_mode = False#params["fast_mode"]
-                anisotropy = resolution_nm[0]/resolution_nm[1]#params["use_anisotropy"]
 
                 dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
                     "acquisition_round", "acquisition_channel"
@@ -1081,6 +1096,15 @@ def get_schema_and_models(db_name=None):
 
                 rna_rnd, rna_chn = (encoding_first("RNA") & key).fetch1(
                     "acquisition_round", "acquisition_channel"
+                )
+
+                query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
+                (
+                    shape,
+                    fov_len,
+                ) = query.fetch1(
+                    "acquisition_round_shape",
+                    "acquisition_round_fov_len",
                 )
 
                 query = Pipeline.TiffStackRound & key & encoding_first("DAPI")
@@ -1091,49 +1115,110 @@ def get_schema_and_models(db_name=None):
 
                 (
                     fovs,
-                    fov_comb_coords_paths,
-                    fov_seq_coords_paths,
                     fov_cyto_seg_path,
-                    fov_nuc_seg_path,
                     fov_hulls_path,
                     fov_com_path,
-                    fov_dot_seg_labels,
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
-                        "fov_comb_coords_path",
-                        "fov_seq_coords_path",
                         "fov_cyto_seg_path",
-                        "fov_nuc_seg_path",
                         "fov_hulls_path",
                         "fov_com_path",
-                        "fov_dot_seg_labels",
                         order_by="fov_number"
                 )
 
                 from starmap import segmentation
 
                 # Per FOV:
-                # - segments cell and nuclei, calculates qhull and center of mass
+                # - segments cell, calculates qhull and center of mass
                 # and assigns amplicons to segment labels.
                 # Each step is written to storage.
-                tasks = segmentation.label_fov(
+                # get segment max n out
+                seg_max_n = segmentation.label_fovs(
                     fovs,
-                    fov_comb_coords_paths,
-                    fov_seq_coords_paths,
+                    fov_len,
                     fov_cyto_seg_path,
-                    fov_nuc_seg_path,
                     fov_hulls_path,
                     fov_com_path,
-                    fov_dot_seg_labels,
                     path_dapi,
                     path_rna,
                     dapi_chn,
                     rna_chn,
-                    diameter_um,
-                    fast_mode,
-                    anisotropy
+                    shape,
+                    diameter_pixels,
+                    fast_mode
                 )
-                utils_lib.compute(tasks)
+                (seg_max_n,) = utils_lib.compute(seg_max_n)
+
+                key["fov_max_ns"] = seg_max_n
+
+                self.insert1(key)
+
+        @schema
+        class FeatureSegmentJoin(dj.Computed, PathTableMixin):
+            definition = """
+            -> SegmentFOV
+            ---
+            featuresegmentjoin_begin_ts: timestamp
+            featuresegmentjoin_end_ts: CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+
+                key["featuresegmentjoin_begin_ts"] = datetime.utcnow()
+
+                # For each FOV segment labels
+                # - relabel segments by cumsum of max_n
+                # - renumber fov_com by cumsum of max_n
+                # - pull features in global coordinate bounds of FOV, shift to local
+                # - Assign to segment labels, tag by fov_com count for segment
+                # - Save all updated dataframes and arrays out
+
+                (
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_com_path,
+                    fov_dot_seg_labels,
+                    fov_hulls_path,
+                ) = (Pipeline.FOVPaths & key).fetch(
+                        "fov_number",
+                        "fov_cyto_seg_path",
+                        "fov_com_path",
+                        "fov_dot_seg_labels",
+                        "fov_hulls_path",
+                        order_by="fov_number"
+                )
+
+                abs_position_map = (Pipeline.Stitch & key).fetch1(
+                    "abs_position_map"
+                )
+
+                query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": 0}
+                shape = query.fetch1(
+                    "acquisition_round_shape",
+                )
+                
+                global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
+                    'global_comb_coords'
+                )
+                global_comb_coords = storage.bytes_to_pd(global_comb_coords)
+
+                seg_max_n = (Pipeline.SegmentFOV & key).fetch1(
+                    'fov_max_ns'
+                )
+
+                from starmap import featurization
+                dot_seg_labels = featurization.feature_join_fovs(
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_dot_seg_labels,
+                    fov_com_path,
+                    fov_hulls_path,
+                    np.cumsum(seg_max_n),
+                    global_comb_coords,
+                    abs_position_map,
+                    shape
+                )
+                utils_lib.compute(dot_seg_labels)
 
                 self.insert1(key)
         
@@ -1147,17 +1232,14 @@ def get_schema_and_models(db_name=None):
             dataset_begin_ts: timestamp
             ddf_amplicon: longblob
             ddf_cell: longblob
-            ddf_expression: longblob
+            ddf_hull: longblob
             """
 
             def make(self, key):
 
                 # join together data from all FOV
                 (
-                    fov_numbers,
-                    fov_comb_coords_paths,
-                    fov_seq_coords_paths,
-                    fov_signal_paths,
+                    fovs,
                     fov_combinatorial_genes_paths,
                     fov_sequential_genes_paths,
                     fov_raw_signal_paths,
@@ -1166,9 +1248,6 @@ def get_schema_and_models(db_name=None):
                     fov_dot_seg_labels
                 ) = (Pipeline.FOVPaths & key).fetch(
                     "fov_number"
-                    "fov_comb_coords_path",
-                    "fov_seq_coords_path",
-                    "fov_signal_path",
                     "fov_combinatorial_genes_path",
                     "fov_sequential_genes_path",
                     "fov_raw_signal_path",
@@ -1182,52 +1261,56 @@ def get_schema_and_models(db_name=None):
                 # output ddf_cell (hull, c-o-m, volume)
                 key["dataset_begin_ts"] = datetime.utcnow()
 
-                # re-index amplicon ids by shifting binary representation
-                # using shift and each fov index...
-                # save map from local to global index
-
-                # re-index segmentation indices by max n, in fov order
-                # save map for each fov from local to global segmentation index
                 # deduplicate fov_dot_seg_labels
                 ## get all duplicates of assigned amplicon ID
                 ## for duplicates, sort by hull volume and deduplicate amplicon ID keeping largest hull
                 ## join back with non-duplicates
+                from starmap import storage
+                import dask.dataframe as dd
+                import pandas as pd
+                all_assignments = dd.concat([storage.read_df(dot_seg_path) for dot_seg_path in fov_dot_seg_labels]).repartition(n_partitions=1)
+                (all_assignments,) = utils_lib.compute(all_assignments, scheduler='processes')
+                ix = all_assignments.index.duplicated(keep=False)
+                # the following operation deduplicates cell segments across FOVs
+                deduplicated = all_assignments[ix].sort("count").drop_duplicates(keep='last')
+                unique_assignments = pd.concat([all_assignments[~ix], deduplicated])
+                assigned_segments = np.unique(unique_assignments["segment_id"])
 
-                # join fov ddf_coords (amplicons should be unique)
-                ### join hull IDs into ddf_coords
+                global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
+                    'global_comb_coords'
+                )
+                global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
-                # join fov amplicon gene assignments
-                ## join amplicon gene assignments to ddf_coords
+                global_comb_coords = global_comb_coords.join(unique_assignments)
+                global_comb_coords = global_comb_coords.rename(column={'segment_id': "cell_id"})
                 
+                # join fov amplicon gene assignments
+                all_decoding = dd.concat([storage.read_df(comb_gene_path) for comb_gene_path in fov_combinatorial_genes_paths]).repartition(n_partitions=1)
+                (all_decoding,) = utils_lib.compute(all_decoding, scheduler='processes')
+
+                all_amplicons = global_comb_coords.join(all_decoding)
+
                 # join fov ddf_hull
-                # add total amplicon count to ddf_hull
-                # filter ddf_hull to cells with > 0 amplicons
+                all_hulls = dd.concat([storage.read_df(fov_hulls_path) for fov_hulls_path in fov_hulls_paths]).repartition(n_partitions=1)
+                # filter hulls with no assigned_segments
+                all_hulls = all_hulls[assigned_segments]
+                (all_hulls,) = utils_lib.compute(all_hulls, scheduler='processes')
 
-                # pivot table of ddf_amplicon for cell x gene expression table
-                # as ddf_expression
+                # join fov com
+                all_com = dd.concat([storage.read_df(fov_com_path) for fov_com_path in fov_com_paths]).repartition(n_partitions=1)
+                all_com = all_com[assigned_segments]
+                (all_com,) = utils_lib.compute(all_com, scheduler='processes')
 
-                key["ddf_amplicon"] = None
-                key["ddf_cell"] = None
+                key["ddf_amplicon"] = storage.pd_to_bytes(all_amplicons)
+                key["ddf_cell"] = storage.pd_to_bytes(all_com)
+                key["ddf_hull"] = storage.pd_to_bytes(all_hulls)
+
                 self.insert1(key)
-
-        @schema
-        class Specification(dj.Manual):
-            definition = """
-            specification_params_name: varchar(30)
-            ---
-            -> [nullable] PreprocessParams
-            -> [nullable] StitchParams
-            -> [nullable] FeaturizeParams
-            -> [nullable] DecodeParams
-            -> [nullable] NucleusSegmentParams
-            -> [nullable] CellSegmentParams
-            """
 
         @schema
         class Processing(dj.Manual):
             definition = """
             -> Acquisition
-            -> Specification
             """
 
     return schema, Pipeline

@@ -307,3 +307,88 @@ def segment_chunk(
     logger.info("Done segmenting chunk")
 
     return segments.astype(np.int32), segments.max()
+
+
+def label_fovs(
+    fovs,
+    fov_len,
+    fov_cyto_seg_path,
+    fov_hulls_path,
+    fov_com_path,
+    path_dapi,
+    path_rna,
+    dapi_chn,
+    rna_chn,
+    shape,
+    diameter_um,
+    fast_mode
+):
+    max_n = []
+    for fov in fovs:
+        max_n.append(
+            dask.delayed(label_fov)(
+                fov,
+                fov_len,
+                fov_cyto_seg_path[fov],
+                fov_hulls_path[fov],
+                fov_com_path[fov],
+                path_dapi,
+                path_rna,
+                dapi_chn,
+                rna_chn,
+                shape,
+                diameter_um,
+                fast_mode,
+            )
+        )
+    return max_n
+
+
+def label_fov(
+    fov,
+    fov_len,
+    fov_cyto_seg_path,
+    fov_hulls_path,
+    fov_com_path,
+    path_dapi,
+    path_rna,
+    dapi_chn,
+    rna_chn,
+    shape,
+    diameter_um,
+    fast_mode,
+):
+    from starmap.utils import io_lib, os_lib, utils_lib
+    cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
+    dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
+    morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
+    morph_im = da.from_array(morph_im, chunks=[shape[0], shape[1]//2, shape[2]//2, -1]).rechunk({0: 200})
+    labels = segment(
+                morph_im,
+                [0,0],
+                'cyto2',
+                diameter_um,
+                sigma=None,
+                fast_mode=fast_mode,
+                use_anisotropy=True,
+                iou_depth=2,
+                iou_threshold=0.7,
+            )
+    (labels,) = utils_lib.compute(labels, scheduler='synchronous')
+
+    from starmap import storage
+    task = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    utils_lib.compute(task)
+
+    from segmentation import convex_hull
+    hulls = convex_hull.find_hulls(labels)
+    task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
+    utils_lib.compute(task)
+
+    from starmap.quantification import segment_quantification
+    
+    df_com = segment_quantification.quantify_com_seg(labels)
+    out = storage.write_df(df_com, fov_com_path, overwrite=True)
+    utils_lib.compute(out, scheduler='synchronous')
+
+    return df_com.index.values.max()
