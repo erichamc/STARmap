@@ -49,7 +49,7 @@ services:
   base_notebook:
     image: us-central1-docker.pkg.dev/starmap-251322/starmap/base-notebook:lab
     build:
-      context: github.com/jupyter/docker-stacks.git#master:base-notebook
+      context: github.com/jupyter/docker-stacks.git#main:base-notebook
       dockerfile: Dockerfile
       args:
         ROOT_CONTAINER: nvidia/cuda:11.2.2-runtime-ubuntu20.04
