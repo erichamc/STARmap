@@ -8,7 +8,6 @@ import dask.array as da
 import numpy as np
 
 from starmap import storage
-from starmap.reconstruction import rescaling
 from starmap.utils import os_lib, utils_lib
 
 from . import pipeline_utils
@@ -465,19 +464,6 @@ def get_schema_and_models(db_name=None):
                 self.insert1(key)
                 self.Round.insert([{**key, "acquisition_round": r} for r in rnds])
 
-        #@schema
-        #class StitchParams(dj.Manual):
-        #    definition = """
-        #    stitch_params_name: varchar(30)
-        #    ---
-        #    algorithm: varchar(200)
-        #    layout = NULL: blob
-        #    chunks: blob
-        #    num_threads = NULL: int
-        #    trim = NULL: blob
-        #    use_gpu = NULL: tinyint
-        #    """
-
         @schema
         class Stitch(dj.Computed, PathTableMixin):
             definition = """
@@ -524,7 +510,7 @@ def get_schema_and_models(db_name=None):
 
                 algorithm = "terastitcher" #params["algorithm"]
                 params_layout = None #params["layout"]
-                chunks = =(256, 512, 512) #params["chunks"]
+                chunks = (256, 512, 512) #params["chunks"]
                 num_threads = 7 #params["num_threads"]
                 trim = None #params["trim"]
                 use_gpu = True #params["use_gpu"]

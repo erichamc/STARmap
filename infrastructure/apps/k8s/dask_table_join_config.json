@@ -1,65 +1,8 @@
 {
     "join_data": [
         {
-            "table": "CellExpandConvert",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "CellSegmentConvert",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "ConvexHull",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "FeatureSegmentJoin",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "FeatureSparseSegmentJoin",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "Featurize",
-            "kind": "cpu",
-            "max_calls": 1
-        },
-        {
-            "table": "NormalizeRound",
-            "kind": "cpu",
-            "max_calls": 1
-        },
-        {
-            "table": "NucleusSegmentConvert",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
             "table": "RawDataQaRound",
             "kind": "local",
-            "max_calls": 1
-        },
-        {
-            "table": "RegisterConvertRound",
-            "kind": "cpu-2",
-            "max_calls": 1
-        },
-        {
-            "table": "StitchRound",
-            "kind": "cpu",
-            "algo": "adjacent",
-            "max_calls": 1,
-            "memory_gb": 45
-        },
-        {
-            "table": "StitchConvertRound",
-            "kind": "cpu",
             "max_calls": 1
         },
         {
@@ -68,63 +11,53 @@
             "max_calls": 1
         },
         {
-            "table": "Analyze",
-            "kind": "gpu",
-            "max_calls": 1
-        },
-        {
-            "table": "FeaturizeSparse",
-            "kind": "cpu",
-            "max_calls": 1
-        },
-        {
-            "table": "CellExpand",
-            "kind": "gpu",
-            "max_calls": 1
-        },
-        {
-            "table": "RegisterFullRound",
-            "kind": "gpu",
-            "max_calls": 1
-        },
-        {
-            "table": "RegisterComb",
-            "kind": "gpu",
-            "max_calls": 1
-        },
-        {
-            "table": "RegisterStainRound",
-            "kind": "gpu",
-            "max_calls": 1
-        },
-        {
             "table": "PreprocessRound",
             "kind": "gpu-2",
             "max_calls": 1
         },
         {
-            "table": "CellSegment",
-            "kind": "segment",
-            "max_calls": 1
-        },
-        {
-            "table": "NucleusSegment",
-            "kind": "segment",
-            "max_calls": 1
-        },
-        {
-            "table": "StitchRound",
+            "table": "Stitch",
             "kind": "stitch",
             "algo": "terastitch",
             "max_calls": 1
         },
         {
-            "table": "AnalyzeCarryOver",
-            "kind": "local",
+            "table": "RegisterChromatic",
+            "kind": "cpu-2",
             "max_calls": 1
         },
         {
-            "table": "CorrectCarryOver",
+            "table": "RegisterFOV",
+            "kind": "cpu-2",
+            "max_calls": 1
+        },
+        {
+            "table": "FeaturizeCombinatorialFOV",
+            "kind": "cpu",
+            "max_calls": 1
+        },
+        {
+            "table": "FeaturizeSequentialFOV",
+            "kind": "cpu",
+            "max_calls": 1
+        },
+        {
+            "table": "DecodeCombinatorialFOV",
+            "kind": "gpu-2",
+            "max_calls": 1
+        },
+        {
+            "table": "SegmentFOV",
+            "kind": "segment",
+            "max_calls": 1
+        },
+        {
+            "table": "FeatureSegmentJoin",
+            "kind": "cpu-2",
+            "max_calls": 1
+        },
+        {
+            "table": "Dataset",
             "kind": "local",
             "max_calls": 1
         },
@@ -141,47 +74,23 @@
             "kind": "local"
         },
         {
-            "table": "Normalize",
-            "kind": "local"
-        },
-        {
-            "table": "NormalizeDone",
-            "kind": "local"
-        },
-        {
             "table": "Preprocess",
             "kind": "local"
         },
         {
-            "table": "RegisterStain",
+            "table": "PreprocessDone",
             "kind": "local"
         },
         {
-            "table": "RegisterFull",
-            "kind": "local"
-        },
-        {
-            "table": "RegisterFullDone",
-            "kind": "local"
-        },
-        {
-            "table": "RegisterConvert",
-            "kind": "local"
-        },
-        {
-            "table": "Stitch",
-            "kind": "local"
-        },
-        {
-            "table": "StitchDone",
-            "kind": "local"
-        },
-        {
-            "table": "StitchConvert",
+            "table": "FOVPaths",
             "kind": "local"
         },
         {
             "table": "TiffStack",
+            "kind": "local"
+        },
+        {
+            "table": "TiffStackDone",
             "kind": "local"
         }
     ]

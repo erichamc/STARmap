@@ -492,55 +492,10 @@ def get_schema_and_models(db_name=None):
             definition = """
             -> TiffStack
             -> PreprocessParams
-            ---
-            preprocess_begin_ts: timestamp
-            preprocess_channels_affine: blob
-            preprocess_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
 
-                key["preprocess_begin_ts"] = datetime.utcnow()
-
-                query = Pipeline.Acquisition.AcquisitionRound
-                query = query & key & {"acquisition_round_kind": "combinatorial"}
-                rounds = query.fetch(
-                    "acquisition_round",
-                    order_by="acquisition_round",
-                )
-
-                if len(rounds)<=1:
-                    self.insert1(key)
-                    return
-
-                layout_round = 0
-                layout = (Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": layout_round}).fetch1(
-                    "acquisition_round_layout"
-                )
-                layout = np.array(layout)
-                middle_FOVs = layout[0,
-                (layout.shape[1]//2)-1:(layout.shape[1]//2)+1,
-                (layout.shape[2]//2)-1:(layout.shape[2]//2)+1].flatten()
-
-                chn_base = (
-                    Pipeline.Acquisition.AcquisitionChannel
-                    & key
-                    & {"acquisition_channel_encoding": "DAPI"}
-                ).fetch1("acquisition_channel")
-
-                transforms = []
-                for fov in middle_FOVs:
-                    transforms.append(registration.calculate_channel_affine(
-                        fov,
-                        chn_base,
-                        rounds[0],
-                        rounds[1:]
-                    ))
-                (transforms,) = utils_lib.compute(transforms)
-                
-
-                affine_matrices = np.zeros((4, 4, 4)) # 4 ch homogenous matrix
-                key["preprocess_channels_affine"] = affine_matrices
                 self.insert1(key)
 
         @schema

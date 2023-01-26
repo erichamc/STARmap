@@ -31,7 +31,7 @@ def add_acquisition(models, key):
 
     # Extract the max FOV field number
     fname_pattern = f"{acquisition_name}*_F*.ims"
-    pattern = os_lib.join(data_dir, fname_pattern)
+    pattern = os_lib.join(path, fname_pattern)
     fov_strs = [fn.split('.ims')[-2].split('_F')[-1] for fn in os_lib.glob(pattern)]
     fov_len = len(fov_strs[0])
     max_fov_id = max(map(int, fov_strs))
