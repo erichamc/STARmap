@@ -12,6 +12,40 @@ FAST_DTYPES = {
     np.dtype(d) for d in ["int32", "float16", "float32", "float64", "uint32", "uint64"]
 }
 
+def quantify_com_seg(segments):
+    """Analyze the center of mass for the given segments.
+
+    Parameters
+    ----------
+    segments: array with spatial dims
+        Cell segment labels.
+
+    Returns
+    -------
+    ddf_stats: dask.DataFrame
+        index: kind, segment
+        columns: count, weight, com_0, com_1, ...
+    """
+    assert cell.dtype in FAST_DTYPES
+    cell = da.asarray(cell)
+
+    slices = da.core.slices_from_chunks(cell.chunks)
+    cell_chunks = cell.blocks.ravel()
+    offsets = [tuple(c.start for c in aslice) for aslice in slices]
+
+    block_iter = zip(cell_chunks, offsets)
+    ddf_com = [dask.delayed(analyze_com_seg_chunk)(c, o) for c, o in block_iter]
+    com_meta = make_meta_com(cell.ndim)
+    ddf_com = dd.from_delayed(ddf_com, meta=com_meta)
+
+    # The data is small, so can fit in memory for the groupby and cross-chunk
+    # COM calculation.
+    ddf_com = ddf_com.groupby(["kind", "segment"], observed=True).sum()
+
+    for dim in range(cell.ndim):
+        ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
+
+    return ddf_com
 
 def quantify_com(nucleus, cell):
     """Analyze the center of mass for the given segments.
@@ -62,6 +96,17 @@ def make_meta_com(ndim):
         meta_com.append((f"com_{d}", np.float32))
     meta_com.append(("kind", KIND_DTYPE))
     return dd.utils.make_meta(meta_com, index=pd.Int64Index([0], name="segment"))
+
+def analyze_com_seg_chunk(cell, offset):
+    import cupy as cp
+
+    cell = cp.asarray(cell)
+
+    df_c = analyze_com_mask(cell, offset)
+
+    df_c["kind"] = "cell"
+
+    return df_c.astype({"kind": KIND_DTYPE})
 
 
 def analyze_com_chunk(nucleus, cell, offset):

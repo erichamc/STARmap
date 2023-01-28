@@ -5,6 +5,11 @@ from starmap.storage import raw_data
 
 from . import terastitch
 
+import numpy as np
+from xml.etree import ElementTree
+
+
+
 
 def stitch_round(
     tiff_path,
@@ -77,3 +82,4 @@ def stitch_adjacent_round(
         trim,
     )
     return storage.write_array(arr, processed_path, overwrite=overwrite)
+

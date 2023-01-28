@@ -289,7 +289,8 @@ def _calculate_channel_affine(
     comb_ref_chn,
     comb_channels,
     comb_rounds,
-    resolution):
+    resolution,
+    upsample_factor=100):
 
     import cupy as cp
     from cucim.skimage.registration import phase_cross_correlation
