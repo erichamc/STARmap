@@ -1010,7 +1010,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             # gpu
             -> FeaturizeCombinatorialFOV
-            -> FeaturizeSequentiallFOV
             ---
             decode_combinatorial_begin_ts: timestamp
             decode_combinatorial_end_ts = CURRENT_TIMESTAMP : timestamp
@@ -1058,7 +1057,7 @@ def get_schema_and_models(db_name=None):
         class SegmentFOV(dj.Computed, PathTableMixin):
             definition = """
             # gpu
-            -> FeaturizeCombinatorialFOV
+            -> PreprocessRound
             ---
             segment_begin_ts: timestamp
             fov_max_ns: blob
@@ -1143,6 +1142,8 @@ def get_schema_and_models(db_name=None):
         class FeatureSegmentJoin(dj.Computed, PathTableMixin):
             definition = """
             -> SegmentFOV
+            -> FeaturizeSequentialFOV
+            -> FeaturizeCombinatorialFOV
             ---
             featuresegmentjoin_begin_ts: timestamp
             featuresegmentjoin_end_ts: CURRENT_TIMESTAMP : timestamp

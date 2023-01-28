@@ -162,3 +162,18 @@ def detect_features_chunk_channel(chunk, diameter, minmass, separation, depth):
 
     df.index.name = "feature"
     return df.astype(META_CHAN_CHUNK.dtypes)
+
+def deduplicate_sequential_features(df, search_radius, intensity_ratio):
+    """ Removes features that are residual signal from round to round.
+    Uses Trackpy's link function to identify persistent features and
+    keeps only the one in the first-detected round, subject to intensity-ratio
+    criteria (expecting that persistent features should be dimmer). 
+    """
+
+    # per channel
+    ## df_linked = tp.link...
+    ## duplicates = df_linked.duplicated(keep=False, subset="particle")
+    ## grouped = sorted_df_linked[duplicates.sort(column="round_detected")].groupby("particle")
+    ## true_duplicates = grouped.apply(lambda x: x.iloc[0]["mass"]/x.iloc[1]["mass"] > intensity_ratio).index.values
+    ## df_linked.loc[df_linked["particle"].isin(true_duplicates) & ...not the first occurrence]
+    ## duplicates = duplicates.loc[duplicates["particle"].isin(true_duplicates)].duplicated(keep=, subset="particle")
