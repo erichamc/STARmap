@@ -37,7 +37,7 @@ setuptools.setup(
         "cellpose @ git+https://github.com/deisseroth-lab/cellpose.git@34258c92d1db819cb522ed296a86f9dace64b02d",
         "cupy-cuda112>=9.1",
         "cucim>=21.06.0",
-        "dask[complete]==2022.1.0",
+        "dask[complete]==2022.4.0",
         "dask_gateway==2023.1.1",
         "dask_image>=0.6",
         # Datajoint is a custom version which adds support for fsspec, `owned_filepath`, and longer error stacks.
