@@ -38,7 +38,7 @@ setuptools.setup(
         "cupy-cuda112>=9.1",
         "cucim>=21.06.0",
         "dask[complete]==2022.1.0",
-        "dask_gateway==0.9.0",
+        "dask_gateway==2023.1.1",
         "dask_image>=0.6",
         # Datajoint is a custom version which adds support for fsspec, `owned_filepath`, and longer error stacks.
         "datajoint @ git+https://github.com/deisseroth-lab/datajoint-python.git@97b002648b30d7d8cc9488e0843a6a3a3263156d",  # noqa
