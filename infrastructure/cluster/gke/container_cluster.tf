@@ -10,7 +10,7 @@ resource "google_container_cluster" "starmap_cluster" {
 
   # Move to v1.22 and delete node termination handler once dask-gateway can support v1.22.
   # https://issuetracker.google.com/issues/204415098
-  min_master_version = "1.22"
+  min_master_version = "1.24.8-gke.2000"
   release_channel {
     channel = "REGULAR"
   }
