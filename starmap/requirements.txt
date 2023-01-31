@@ -1,5 +1,5 @@
 -i https://pypi.org/simple
-aiobotocore>=2.1.0; python_version >= '3.6'
+aiobotocore==2.4.2; python_version >= '3.6'
 aiohttp==3.8.1; python_version >= '3.6'
 aioitertools==0.8.0; python_version >= '3.6'
 aiosignal==1.2.0; python_version >= '3.6'
