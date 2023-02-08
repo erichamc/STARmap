@@ -1300,4 +1300,180 @@ def get_schema_and_models(db_name=None):
             -> Acquisition
             """
 
+        # Temporary extra params classes for compatibility with old webpage
+        @schema
+        class PreprocessParams(dj.Manual):
+            definition = """
+            preprocess_params_name: varchar(30)
+            ---
+            -> [nullable] ColorCorrectionVersion
+
+            preprocess_pixel_rescale_xy = NULL : float
+            preprocess_pixel_step_z = NULL : int
+
+            preprocess_psf_method = NULL : varchar(30)
+            preprocess_psf_wavelengths_nm = NULL : blob
+            preprocess_psf_index_of_refraction = NULL : float
+            preprocess_psf_numerical_aperture = NULL : float
+            preprocess_psf_diameter_um = NULL : float
+
+            preprocess_deconv_iters = NULL: int
+
+            preprocess_bg_subtract = NULL: float
+
+            preprocess_tophat_diameter_nm = NULL : float
+            preprocess_tophat_filter_sigma_nm = NULL : float
+
+            preprocess_footprint_nm = NULL : float
+            preprocess_mincut = NULL : float
+            """
+        
+        @schema
+        class StitchParams(dj.Manual):
+            definition = """
+            stitch_params_name: varchar(30)
+            ---
+            algorithm: varchar(200)
+            layout = NULL: blob
+            chunks: blob
+            num_threads = NULL: int
+            trim = NULL: blob
+            use_gpu = NULL: tinyint
+            """
+
+        @schema
+        class FeaturizeParams(dj.Manual):
+            definition = """
+            featurize_params_name: varchar(30)
+            ---
+            featurize_minmass = NULL : int
+            featurize_diameter_nm: int
+            featurize_separation_nm: int
+            featurize_crop_nm: int
+            featurize_confidence_threshold: float
+            """
+
+        @schema
+        class RegisterStainParams(dj.Manual):
+            definition = """
+            register_stain_params_name: varchar(30)
+            ---
+            register_stain_upsample_factor: int
+            """
+        
+        @schema
+        class RegisterCombParams(dj.Manual):
+            definition = """
+            register_comb_params_name: varchar(30)
+            ---
+            register_comb_upsample_factor = NULL : int
+            """
+        @schema
+        class RegisterFullParams(dj.Manual):
+            definition = """
+            register_full_params_name: varchar(30)
+            ---
+            register_full_depth: blob
+            register_full_params_ts = CURRENT_TIMESTAMP : timestamp
+            """
+        @schema
+        class FeaturizeSparseParams(dj.Manual):
+            definition = """
+            featurize_sparse_params_name: varchar(30)
+            ---
+            featurize_sparse_minmass = NULL : int
+            featurize_sparse_diameter_nm: int
+            featurize_sparse_separation_nm: int
+            featurize_sparse_crop_nm: int
+            """
+        @schema
+        class NormalizeParams(dj.Manual):
+            definition = """
+            normalize_params_name: varchar(30)
+            ---
+            normalize_channel_base: int
+            """
+        @schema
+        class FeaturizeParams(dj.Manual):
+            definition = """
+            featurize_params_name: varchar(30)
+            ---
+            featurize_minmass = NULL : int
+            featurize_diameter_nm: int
+            featurize_separation_nm: int
+            featurize_crop_nm: int
+            featurize_confidence_threshold: float
+            """
+        @schema
+        class NucleusSegmentParams(dj.Manual):
+            definition = """
+            nucleus_segment_params_name: varchar(30)
+            ---
+            model_type = 'cyto' : enum("cyto", "nuclei")
+            diameter_um: float
+            filter_sigma_nm = NULL : int
+            fast_mode = 0 : tinyint
+            use_anisotropy = 0 : tinyint
+            """
+        @schema
+        class CellSegmentParams(dj.Manual):
+            definition = """
+            cell_segment_params_name: varchar(30)
+            ---
+            diameter_um: float
+            filter_sigma_nm = NULL : int
+            fast_mode = 0 : tinyint
+            use_anisotropy = 0 : tinyint
+            """
+        @schema
+        class CellExpandParams(dj.Manual):
+            definition = """
+            cell_expand_params_name: varchar(30)
+            ---
+            footprint_nm: int
+            iterations: int
+            """
+        @schema
+        class AnalyzeCarryOverParams(dj.Manual):
+            definition = """
+            analyze_carry_over_params_name: varchar(30)
+            ---
+            analyze_carry_over_min_quantile: float
+            analyze_carry_over_max_quantile: float
+            """
+        @schema
+        class AnalyzeParams(dj.Manual):
+            definition = """
+            analyze_params_name: varchar(30)
+            ---
+            analyse_params_bg_subtract = NULL: blob
+            """
+        @schema
+        class CorrectCarryOverParams(dj.Manual):
+            definition = """
+            correct_carry_over_params_name: varchar(30)
+            ---
+            correct_carry_over_max_delta: int
+            correct_carry_over_min_frac: float
+            """
+        @schema
+        class Specification(dj.Manual):
+            definition = """
+            specification_params_name: varchar(30)
+            ---
+            -> [nullable] PreprocessParams
+            -> [nullable] StitchParams
+            -> [nullable] RegisterStainParams
+            -> [nullable] RegisterCombParams
+            -> [nullable] RegisterFullParams
+            -> [nullable] FeaturizeSparseParams
+            -> [nullable] AnalyzeCarryOverParams
+            -> [nullable] NormalizeParams
+            -> [nullable] FeaturizeParams
+            -> [nullable] NucleusSegmentParams
+            -> [nullable] CellSegmentParams
+            -> [nullable] CellExpandParams
+            -> [nullable] AnalyzeParams
+            -> [nullable] CorrectCarryOverParams
+            """    
     return schema, Pipeline
