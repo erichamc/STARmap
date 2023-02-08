@@ -1061,7 +1061,7 @@ def get_schema_and_models(db_name=None):
             ---
             segment_begin_ts: timestamp
             fov_max_ns: blob
-            segment_end_ts: CURRENT_TIMESTAMP : timestamp
+            segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):

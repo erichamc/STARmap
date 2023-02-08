@@ -1,154 +1,154 @@
 -i https://pypi.org/simple
-aiobotocore==2.1.0; python_version >= '3.6'
-aiohttp==3.8.1; python_version >= '3.6'
-aioitertools==0.8.0; python_version >= '3.6'
-aiosignal==1.2.0; python_version >= '3.6'
-appdirs==1.4.4
-asciitree==0.3.3
-asteval==0.9.26; python_version >= '3.6'
-asttokens==2.0.5
-async-timeout==4.0.2; python_version >= '3.6'
-attrs==21.4.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
-backcall==0.2.0
-black==21.12b0; python_full_version >= '3.6.2'
-bokeh==2.4.2
-botocore==1.23.24; python_version >= '3.6'
-cachetools==4.2.4; python_version ~= '3.5'
-certifi==2021.10.8
-cffi==1.15.0
-charset-normalizer==2.0.10; python_version >= '3'
-click==8.0.3; python_version >= '3.6'
-cloudpickle==2.0.0; python_version >= '3.6'
-cryptography==36.0.1; python_version >= '3.6'
-cucim==21.12.1; python_version >= '3.6'
-cupy-cuda112==10.0.0; python_version >= '3.7'
-cycler==0.11.0; python_version >= '3.6'
-cython==0.29.26; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
-dask-gateway==0.9.0
-dask-image==2021.12.0; python_version >= '3.6'
-dask[array,complete]==2022.1.0; python_version >= '3.7'
-decorator==5.1.1; python_version >= '3.5'
-distributed==2022.1.0
-executing==0.8.2
-fasteners==0.17.2; python_version >= '3.6'
-fastrlock==0.8
-flask==2.0.2; python_version >= '3.6'
-fonttools==4.28.5; python_version >= '3.7'
-frozenlist==1.3.0; python_version >= '3.7'
-fsspec[gcs,s3]==2022.1.0; python_version >= '3.6'
-future==0.18.2; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
-gcsfs==2022.1.0
+aiobotocore
+aiohttp
+aioitertools
+aiosignal
+appdirs
+asciitree
+asteval
+asttokens
+async-timeout
+attrs
+backcall
+black
+bokeh
+botocore
+cachetools
+certifi
+cffi
+charset-normalizer
+click
+cloudpickle
+cryptography
+cucim
+cupy-cuda112
+cycler
+cython
+dask-gateway
+dask-image
+dask[array,complete]
+decorator
+distributed
+executing
+fasteners
+fastrlock
+flask
+fonttools
+frozenlist
+fsspec[gcs,s3]
+future
+gcsfs
 git+https://github.com/deisseroth-lab/cellpose.git@34258c92d1db819cb522ed296a86f9dace64b02d#egg=cellpose
 git+https://github.com/deisseroth-lab/datajoint-python.git@97b002648b30d7d8cc9488e0843a6a3a3263156d#egg=datajoint
-google-api-core==2.4.0; python_version >= '3.6'
-google-auth-oauthlib==0.4.6; python_version >= '3.6'
-google-auth==2.3.3; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
-google-cloud-core==2.2.2; python_version >= '3.6'
-google-cloud-storage==2.1.0; python_version >= '3.7'
-google-crc32c==1.3.0; python_version >= '3.6'
-google-resumable-media==2.1.0; python_version >= '3.6'
-googleapis-common-protos==1.54.0; python_version >= '3.6'
-h5py==3.6.0; python_version >= '3.7'
-heapdict==1.0.1
-idna==3.3; python_version >= '3'
-imagecodecs==2021.11.20; python_version >= '3.7'
-imageio==2.13.5; python_version >= '3.5'
-ipython==8.0.1; python_version >= '3.8'
-itsdangerous==2.0.1; python_version >= '3.6'
-jedi==0.18.1; python_version >= '3.6'
-jinja2==3.0.3
-jmespath==0.10.0; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2'
-joblib==1.1.0; python_version >= '3.6'
-kiwisolver==1.3.2; python_version >= '3.7'
-kubernetes==21.7.0; python_version >= '3.6'
-llvmlite==0.38.0; python_version < '3.11' and python_version >= '3.7'
-lmfit==1.0.3; python_version >= '3.6'
-locket==0.2.1
-markupsafe==2.0.1; python_version >= '3.6'
-matplotlib-inline==0.1.3; python_version >= '3.5'
-matplotlib==3.5.1; python_version >= '3.7'
-minio==7.1.2
+google-api-core
+google-auth-oauthlib
+google-auth
+google-cloud-core
+google-cloud-storage
+google-crc32c
+google-resumable-media
+googleapis-common-protos
+h5py
+heapdict
+idna
+imagecodecs
+imageio
+ipython
+itsdangerous
+jedi
+jinja2
+jmespath
+joblib
+kiwisolver
+kubernetes
+llvmlite
+lmfit
+locket
+markupsafe
+matplotlib-inline
+matplotlib
+minio
 mpi4py==3.0.3
-msgpack==1.0.3
-multidict==5.2.0; python_version >= '3.6'
-mypy-extensions==0.4.3
-natsort==8.0.2; python_version >= '3.6'
-networkx==2.6.3; python_version >= '3.7'
-numba==0.55.0; python_version < '3.11' and python_version >= '3.7'
-numcodecs==0.9.1; python_version >= '3.6' and python_version < '4'
-numexpr==2.8.1
-numpy==1.21.5
-nvidia-cublas-cu11==11.10.3.66; platform_system == 'Linux'
-nvidia-cuda-nvrtc-cu11==11.7.99; platform_system == 'Linux'
-nvidia-cuda-runtime-cu11==11.7.99; platform_system == 'Linux'
-nvidia-cudnn-cu11==8.5.0.96; platform_system == 'Linux'
-oauthlib==3.1.1; python_version >= '3.6'
-opencv-python-headless==4.5.5.62; python_version >= '3.6'
-opt-einsum==3.3.0; python_version >= '3.5'
-otumat==0.3.0
-packaging==21.3; python_version >= '3.6'
-pandas==1.3.5
-parso==0.8.3; python_version >= '3.6'
-partd==1.2.0; python_version >= '3.5'
-pathspec==0.9.0
-pexpect==4.8.0; sys_platform != 'win32'
-pickleshare==0.7.5
-pillow==9.0.0; python_version >= '3.7'
-pims==0.5
-platformdirs==2.4.1; python_version >= '3.7'
-prometheus-client==0.12.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'
-prompt-toolkit==3.0.24; python_full_version >= '3.6.2'
-protobuf==3.19.3; python_version >= '3.5'
-psutil==5.9.0; python_version >= '2.6' and python_version not in '3.0, 3.1, 3.2, 3.3'
-ptyprocess==0.7.0
-pure-eval==0.2.1
-pyarrow==6.0.1; python_version >= '3.6'
-pyasn1-modules==0.2.8
-pyasn1==0.4.8
-pycparser==2.21
-pydot==1.4.2; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'
-pygments==2.11.2; python_version >= '3.5'
-pymysql==1.0.2; python_version >= '3.6'
-pyparsing==3.0.6; python_version >= '3.6'
-pyro-api==0.1.2
-pyro-ppl==1.8.4
-python-dateutil==2.8.2; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'
-pytz==2021.3
-pywavelets==1.2.0; python_version >= '3.7'
-pyyaml==6.0; python_version >= '3.6'
-requests-oauthlib==1.3.0
-requests==2.27.1; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4, 3.5'
-rsa==4.8; python_version >= '3.6'
-s3fs==2022.1.0
-scikit-image==0.19.1; python_version >= '3.7'
-scikit-learn==1.0.2; python_version >= '3.7'
-scipy==1.7.3; python_version < '3.11' and python_version >= '3.7'
-six==1.16.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2'
-slicerator==1.0.0
-sortedcontainers==2.4.0
-stack-data==0.1.4
-stringcase==1.2.0
-tables==3.7.0; python_version >= '3.6'
-tblib==1.7.0; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
-tenacity==8.0.1; python_version >= '3.6'
-tensorstore==0.1.11; python_version >= '3.5'
-threadpoolctl==3.0.0; python_version >= '3.6'
-tifffile==2021.11.2; python_version >= '3.7'
-tomli==1.2.3; python_version >= '3.6'
-toolz==0.11.2; python_version >= '3.5'
-torch==1.13.1; python_version >= '3.7'
-tornado==6.1; python_version >= '3.8'
-tqdm==4.62.3; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3'
-trackpy==0.5.0; python_version >= '3.6'
-traitlets==5.1.1; python_version >= '3.7'
-typing-extensions==4.0.1; python_version >= '3.6'
-uncertainties==3.1.6
-urllib3==1.26.8; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4' and python_version < '4'
-watchdog==2.1.6; python_version >= '3.6'
-wcwidth==0.2.5
-websocket-client==1.2.3; python_version >= '3.6'
-werkzeug==2.0.2; python_version >= '3.6'
-wrapt==1.13.3; python_version >= '2.7' and python_version not in '3.0, 3.1, 3.2, 3.3, 3.4'
-yarl==1.7.2; python_version >= '3.6'
-zarr==2.10.3; python_version >= '3.7' and python_version < '4'
-zict==2.0.0
+msgpack
+multidict
+mypy-extensions
+natsort
+networkx
+numba
+numcodecs
+numexpr
+numpy
+nvidia-cublas-cu11
+nvidia-cuda-nvrtc-cu11
+nvidia-cuda-runtime-cu11
+nvidia-cudnn-cu11
+oauthlib
+opencv-python-headless
+opt-einsum
+otumat
+packaging
+pandas
+parso
+partd
+pathspec
+pexpect
+pickleshare
+pillow
+pims
+platformdirs
+prometheus-client
+prompt-toolkit
+protobuf
+psutil
+ptyprocess
+pure-eval
+pyarrow
+pyasn1-modules
+pyasn1
+pycparser
+pydot
+pygments
+pymysql
+pyparsing
+pyro-api
+pyro-ppl
+python-dateutil
+pytz
+pywavelets
+pyyaml
+requests-oauthlib
+requests
+rsa
+s3fs
+scikit-image
+scikit-learn
+scipy
+six
+slicerator
+sortedcontainers
+stack-data
+stringcase
+tables
+tblib
+tenacity
+tensorstore
+threadpoolctl
+tifffile
+tomli
+toolz
+torch
+tornado
+tqdm
+trackpy
+traitlets
+typing-extensions
+uncertainties
+urllib3
+watchdog
+wcwidth
+websocket-client
+werkzeug
+wrapt
+yarl
+zarr
+zict

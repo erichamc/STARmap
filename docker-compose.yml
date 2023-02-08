@@ -35,7 +35,7 @@ services:
       args:
         BASE_CONTAINER: us-central1-docker.pkg.dev/starmap-251322/starmap/miniforge3:${TAG}
         python: "3.8"
-        release: "2022.1.0"
+        release: "2023.1.1"
 
   starmap_worker:
     image: us-central1-docker.pkg.dev/starmap-251322/starmap/starmap_worker:${TAG}
@@ -63,7 +63,7 @@ services:
       args:
         base: us-central1-docker.pkg.dev/starmap-251322/starmap
         python: "3.8"
-        release: "2022.1.0"
+        release: "2023.1.1"
         PYTHON_VERSION: "3.8"
 
   starmap_notebook:
