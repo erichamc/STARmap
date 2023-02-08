@@ -56,7 +56,7 @@ setuptools.setup(
         "scipy>=1.4",
         "stringcase",
         "tenacity>=7",
-        "tensorstore==0.1.11",
+        "tensorstore>=0.1.11",
         "tifffile>=2020.2.16",
         "trackpy>=0.4",
         "zarr>=2.4",
