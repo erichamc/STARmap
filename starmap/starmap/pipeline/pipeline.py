@@ -1306,8 +1306,6 @@ def get_schema_and_models(db_name=None):
             definition = """
             preprocess_params_name: varchar(30)
             ---
-            -> [nullable] ColorCorrectionVersion
-
             preprocess_pixel_rescale_xy = NULL : float
             preprocess_pixel_step_z = NULL : int
 
