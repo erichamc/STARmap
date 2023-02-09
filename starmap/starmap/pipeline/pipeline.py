@@ -560,6 +560,7 @@ def get_schema_and_models(db_name=None):
         @schema
         class RegisterChromatic(dj.Computed):
             definition = """
+            # gpu
             -> TiffStackDone
             ---
             registerchromatic_begin_ts: timestamp
