@@ -268,16 +268,6 @@ def get_schema_and_models(db_name=None):
             def make(self, key):
                 pipeline_utils.add_acquisition(Pipeline, key)
 
-
-        @schema
-        class AcquisitionRoundPrefix(dj.Manual):
-            definition = """
-            -> Acquisition.AcquisitionRound
-            ---
-            acquisition_round_prefix: varchar(2000)
-            acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
         @schema
         class AcquisitionMetadata(dj.Computed):
             definition = """
@@ -307,6 +297,18 @@ def get_schema_and_models(db_name=None):
                     ]:
                         key[f"acquisition_{md}"] = getattr(tiff_metadata, md)
 
+                self.insert1(key)
+
+        @schema
+        class AcquisitionRoundPrefix(dj.Computed):
+            definition = """
+            -> Acquisition.AcquisitionRound
+            ---
+            acquisition_round_prefix: varchar(2000)
+            acquisition_round_prefix_ts = CURRENT_TIMESTAMP : timestamp
+            """
+            def make(self, key):
+                key["acquisition_round_prefix"] = pipeline_utils.get_prefix(Pipeline, key)
                 self.insert1(key)
 
         @schema

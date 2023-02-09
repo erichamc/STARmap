@@ -56,6 +56,15 @@ def add_acquisition(models, key):
             chn_key = {**key, **chn_dct}
             models.Acquisition.AcquisitionChannel.insert1(chn_key)
 
+def get_prefix(models, key):
+    name, path = (models.Acquisition & key).fetch1(
+        "acquisition_name", "acquisition_path"
+    )
+    round_n = key["acquisition_round"]
+
+    prefix = os_lib.glob(os_lib.join(path, f"{name}_round{round_n}*.done"))[0]
+    prefix = os_lib.basename(prefix).split(".done")[0]
+    return prefix
 
 def update_metadata_key(models, key):
     name, path = (models.Acquisition & key).fetch1(
