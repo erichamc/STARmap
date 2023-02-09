@@ -35,7 +35,8 @@ def add_acquisition(models, key):
     fov_strs = [fn.split('.ims')[-2].split('_F')[-1] for fn in os_lib.glob(pattern)]
     fov_len = len(fov_strs[0])
     max_fov_id = max(map(int, fov_strs))
-    for fov in map(int,fov_strs):
+    fov_ids = set(map(int,fov_strs))
+    for fov in fov_ids:
         fov_dct = dict(fov_number=fov, fov_basename=f"F{str(fov).zfill(fov_len)}.tif")
         fov_key = {**key, **fov_dct}
         models.Acquisition.AcquisitionFOV.insert1(fov_key)

@@ -74,6 +74,10 @@
             "kind": "local"
         },
         {
+            "table": "AcquisitionRoundPrefix",
+            "kind": "local"
+        },
+        {
             "table": "Preprocess",
             "kind": "local"
         },
