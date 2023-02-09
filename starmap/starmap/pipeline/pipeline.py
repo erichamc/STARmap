@@ -1146,7 +1146,7 @@ def get_schema_and_models(db_name=None):
             -> FeaturizeCombinatorialFOV
             ---
             featuresegmentjoin_begin_ts: timestamp
-            featuresegmentjoin_end_ts: CURRENT_TIMESTAMP : timestamp
+            featuresegmentjoin_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
             def make(self, key):
