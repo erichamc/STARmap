@@ -574,7 +574,7 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_kind",
                     order_by="acquisition_round",
                 )
-                num_combinatorial_rounds = encodings.count("combinatorial")
+                num_combinatorial_rounds = list(encodings).count("combinatorial")
                 
                 # only do combinatorial dot-based chromatic correction
                 # if more than 1 round of combinatorial
@@ -887,7 +887,7 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_kind",
                     order_by="acquisition_round",
                 )
-                num_combinatorial_rounds = encodings.count("combinatorial")
+                num_combinatorial_rounds = list(encodings).count("combinatorial")
                 
                 if num_combinatorial_rounds > 0:
 
@@ -1037,7 +1037,7 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_kind",
                     order_by="acquisition_round",
                 )
-                num_combinatorial_rounds = encodings.count("combinatorial")
+                num_combinatorial_rounds = list(encodings).count("combinatorial")
                 
                 if num_combinatorial_rounds > 0:
 

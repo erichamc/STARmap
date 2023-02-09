@@ -23,7 +23,7 @@
         },
         {
             "table": "RegisterChromatic",
-            "kind": "cpu-2",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
