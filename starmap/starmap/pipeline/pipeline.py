@@ -852,6 +852,17 @@ def get_schema_and_models(db_name=None):
             """
 
             def make(self, key):
+                fov_comb_coords_path = self.owned_filepath("fov_comb_coords_path", key)
+                fov_seq_coords_path = self.owned_filepath("fov_seq_coords_path", key)
+                fov_signal_path = self.owned_filepath("fov_signal_path", key)
+                fov_combinatorial_genes_path = self.owned_filepath("fov_combinatorial_genes_path", key)
+                fov_sequential_genes_path = self.owned_filepath("fov_sequential_genes_path", key)
+                fov_raw_signal_path = self.owned_filepath("fov_raw_signal_path", key)
+                fov_cyto_seg_path = self.owned_filepath("fov_cyto_seg_path", key)
+                fov_nuc_seg_path = self.owned_filepath("fov_nuc_seg_path", key)
+                fov_hulls_path = self.owned_filepath("fov_hulls_path", key)
+                fov_com_path = self.owned_filepath("fov_com_path", key)
+                fov_dot_seg_labels = self.owned_filepath("fov_dot_seg_labels", key)
                 self.insert1(key)
 
         @schema
