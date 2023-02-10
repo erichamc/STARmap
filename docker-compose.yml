@@ -30,7 +30,7 @@ services:
   dask_worker:
     image: us-central1-docker.pkg.dev/starmap-251322/starmap/dask_worker:${TAG}
     build:
-      context: github.com/deisseroth-lab/dask-docker.git#main:base
+      context: github.com/deisseroth-lab/dask-docker.git#dlab:base
       dockerfile: Dockerfile
       args:
         BASE_CONTAINER: us-central1-docker.pkg.dev/starmap-251322/starmap/miniforge3:${TAG}
