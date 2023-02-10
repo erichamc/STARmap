@@ -110,7 +110,7 @@ def get_abs_position(data):
         field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
         y_pos = int(stack.attrib["ABS_V"])
         x_pos = int(stack.attrib["ABS_H"])
-        field = int(field_search.group("field"))
+        field = str(int(field_search.group("field")))
         positions[field] = np.array([y_pos, x_pos]).astype(np.float32)
     return positions
 
@@ -123,7 +123,7 @@ def get_priority_bounds(data, layout, fov_shape=(2048, 2048)):
         field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
         y_pos = int(stack.attrib["ABS_V"])
         x_pos = int(stack.attrib["ABS_H"])
-        field = int(field_search.group("field"))
+        field = str(int(field_search.group("field")))
         priority = get_priority(field, layout)
         bounds = {}
         if priority['top']:

@@ -251,7 +251,7 @@ def get_schema_and_models(db_name=None):
             class AcquisitionFOV(dj.Part):
                 definition = """
                 -> master
-                fov_number : int
+                fov_number : varchar(32)
                 ---
                 fov_basename: varchar(200)
                 """
@@ -931,7 +931,6 @@ def get_schema_and_models(db_name=None):
                         "fov_number",
                         "fov_coords_path",
                         "fov_signal_path",
-                        order_by="fov_number"
                     )
 
                     # hardcoding these structuring parameters in for now
@@ -1046,7 +1045,6 @@ def get_schema_and_models(db_name=None):
                             "fov_number",
                             "fov_signal_path",
                             "fov_combinatorial_genes_path",
-                            order_by="fov_number"
                     )
 
                     barcode_map = (Pipeline.Acquisition & key).fetch1("acquisition_barcode_map")
@@ -1122,7 +1120,6 @@ def get_schema_and_models(db_name=None):
                         "fov_cyto_seg_path",
                         "fov_hulls_path",
                         "fov_com_path",
-                        order_by="fov_number"
                 )
 
                 from starmap import segmentation

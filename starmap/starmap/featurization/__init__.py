@@ -176,12 +176,12 @@ def detect_combinatorial(
 ):
     
     ddfs = []
-    for fov in fovs:
+    for i, fov in enumerate(fovs):
         ddfs.append(
             dask.delayed(_detect_combinatorial_fov)(
                 fov,
                 fov_len,
-                fov_coords_paths[fov],
+                fov_coords_paths[i],
                 combinatorial_ref_path,
                 comb_channels,
                 shape,
@@ -250,13 +250,13 @@ def measure_dots(
     crop
 ):
     tasks = []
-    for fov in fovs:
+    for i, fov in enumerate(fovs):
         tasks.append(
             dask.delayed(_measure_dots_fov)(
                 fov,
                 fov_len,
-                fov_coords_paths[fov],
-                fov_signal_paths[fov],
+                fov_coords_paths[i],
+                fov_signal_paths[i],
                 comb_round_paths,
                 comb_channels,
                 shape,
@@ -310,11 +310,11 @@ def decode_amplicons(
     barcode_map
 ):
     tasks = []
-    for fov in fovs:
+    for i, fov in enumerate(fovs):
         tasks.append(
             dask.delayed(_decode_fov)(
-                fov_signal_paths[fov],
-                fov_genes_paths[fov],
+                fov_signal_paths[i],
+                fov_genes_paths[i],
                 barcode_map
             )
         )
@@ -364,15 +364,15 @@ def feature_join_fovs(
     Segment assignments are tagged by segment size for downstream deduplication.
     """
     joins = []
-    for fov in fovs:
+    for i, fov in enumerate(fovs):
         joins.append(
             dask.delayed(_feature_join_fov)(
                 fov,
-                fov_cyto_seg_paths[fov],
-                fov_dot_seg_labels[fov],
-                fov_com_paths[fov],
-                fov_hulls_paths[fov],
-                running_max_n[fov],
+                fov_cyto_seg_paths[i],
+                fov_dot_seg_labels[i],
+                fov_com_paths[i],
+                fov_hulls_paths[i],
+                running_max_n[i],
                 global_comb_coords,
                 abs_position_map[fov],
                 shape

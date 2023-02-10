@@ -324,14 +324,14 @@ def label_fovs(
     fast_mode
 ):
     max_n = []
-    for fov in fovs:
+    for i, fov in enumerate(fovs):
         max_n.append(
             dask.delayed(label_fov)(
                 fov,
                 fov_len,
-                fov_cyto_seg_path[fov],
-                fov_hulls_path[fov],
-                fov_com_path[fov],
+                fov_cyto_seg_path[i],
+                fov_hulls_path[i],
+                fov_com_path[i],
                 path_dapi,
                 path_rna,
                 dapi_chn,
