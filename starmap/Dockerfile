@@ -122,6 +122,7 @@ RUN pip install --find-links ${HOMEDIR}/wheels \
     igneous-pipeline==2.0.0 \
     && rm -rf ${HOMEDIR}/wheels
 
+ENV LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/cuda/compat
 # Installing starmap dependencies can be automatically done below as part of "pip install /starmap".
 # However, that means every time the starmap code changes, these dependencies will be re-computed,
 # re-downloaded, and re-installed.  Since the dependencies change less often than the source code,
