@@ -18,7 +18,7 @@ build_base:
 	docker-compose build --quiet --parallel dask_worker dask_notebook
 
 build: build_base
-	docker-compose build --quiet --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
+	docker-compose build --progress=plain --parallel starmap_worker starmap_notebook starmap_viewer starmap_frontend
 
 push: build
 	docker-compose push starmap_worker starmap_notebook starmap_viewer starmap_frontend
