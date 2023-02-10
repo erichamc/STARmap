@@ -54,10 +54,10 @@ def populate(
         stitch_algorithm, max_calls, memory_gb = cluster_mgr.table_join[table_name]
 
         restrict = []
-        if stitch_algorithm:
-            restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
-            restrict.append(restrict_query.fetch("KEY"))
-            logger.info("restriction:\n%s", restrict)
+        #if stitch_algorithm:
+        #    restrict_query = models.StitchParams() & {"algorithm": stitch_algorithm}
+        #    restrict.append(restrict_query.fetch("KEY"))
+        #    logger.info("restriction:\n%s", restrict)
 
         reserved = (schema.jobs & {"table_name": table.table_name}).fetch("key")
         work = table()._jobs_to_do(restrict) - table() - reserved

@@ -64,7 +64,7 @@ def get_limit(chunks, min_chunk):
 
 def get_central_fovs(layout):
     """Return central fov(s) from a layout matrix"""
-    sy, sx = layout.shape
+    _, sy, sx = layout.shape
 
     if sy == 1:
         wy1, wy2 = (0, 1)
