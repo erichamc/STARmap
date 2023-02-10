@@ -510,7 +510,7 @@ def get_schema_and_models(db_name=None):
 
                 #params = (Pipeline.StitchParams & key).fetch1()
 
-                algorithm = "terastitcher" #params["algorithm"]
+                algorithm = "terastitch" #params["algorithm"]
                 params_layout = None #params["layout"]
                 chunks = (256, 512, 512) #params["chunks"]
                 num_threads = 7 #params["num_threads"]
