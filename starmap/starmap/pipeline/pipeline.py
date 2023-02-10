@@ -600,7 +600,7 @@ def get_schema_and_models(db_name=None):
                     ) = query.fetch1(
                         "acquisition_round_shape",
                         "acquisition_round_dtype",
-                        "acquisition_round_resolution"
+                        "acquisition_round_resolution",
                         "acquisition_round_fov_len",
                         "acquisition_round_layout"
                     )
@@ -886,7 +886,7 @@ def get_schema_and_models(db_name=None):
                 rounds, encodings = (Pipeline.Acquisition.AcquisitionRound & key).fetch(
                     "acquisition_round",
                     "acquisition_round_kind",
-                    order_by="acquisition_round",
+                    order_by="acquisition_round"
                 )
                 num_combinatorial_rounds = list(encodings).count("combinatorial")
                 
@@ -912,7 +912,7 @@ def get_schema_and_models(db_name=None):
                     ) = query.fetch1(
                         "acquisition_round_shape",
                         "acquisition_round_dtype",
-                        "acquisition_round_resolution"
+                        "acquisition_round_resolution",
                         "acquisition_round_fov_len",
                         "acquisition_round_layout"
                     )
@@ -930,7 +930,7 @@ def get_schema_and_models(db_name=None):
                     fovs, fov_coords_paths, fov_signal_paths = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
                         "fov_coords_path",
-                        "fov_signal_path",
+                        "fov_signal_path"
                     )
 
                     # hardcoding these structuring parameters in for now
@@ -1035,7 +1035,7 @@ def get_schema_and_models(db_name=None):
                 rounds, encodings = (Pipeline.Acquisition.AcquisitionRound & key).fetch(
                     "acquisition_round",
                     "acquisition_round_kind",
-                    order_by="acquisition_round",
+                    order_by="acquisition_round"
                 )
                 num_combinatorial_rounds = list(encodings).count("combinatorial")
                 
@@ -1044,7 +1044,7 @@ def get_schema_and_models(db_name=None):
                     fovs, fov_signal_paths, fov_genes_paths = (Pipeline.FOVPaths & key).fetch(
                             "fov_number",
                             "fov_signal_path",
-                            "fov_combinatorial_genes_path",
+                            "fov_combinatorial_genes_path"
                     )
 
                     barcode_map = (Pipeline.Acquisition & key).fetch1("acquisition_barcode_map")
@@ -1101,7 +1101,7 @@ def get_schema_and_models(db_name=None):
                     fov_len,
                 ) = query.fetch1(
                     "acquisition_round_shape",
-                    "acquisition_round_fov_len",
+                    "acquisition_round_fov_len"
                 )
 
                 query = Pipeline.TiffStackRound & key & encoding_first("DAPI")
@@ -1119,7 +1119,7 @@ def get_schema_and_models(db_name=None):
                         "fov_number",
                         "fov_cyto_seg_path",
                         "fov_hulls_path",
-                        "fov_com_path",
+                        "fov_com_path"
                 )
 
                 from starmap import segmentation
