@@ -607,7 +607,7 @@ def get_schema_and_models(db_name=None):
 
                     # Get central FOVs
 
-                    central_fovs = utils_lib.get_central_fovs(layout)
+                    central_fovs = utils_lib.get_central_fovs(np.array(layout))
 
                     comb_channels = combinatorial_channels(key)
 
