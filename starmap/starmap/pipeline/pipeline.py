@@ -517,12 +517,7 @@ def get_schema_and_models(db_name=None):
                 trim = None #params["trim"]
                 use_gpu = True #params["use_gpu"]
 
-                chn = (
-                    Pipeline.Acquisition.AcquisitionChannel()
-                    & key
-                    & encoding_first("DAPI")
-                    & {"acquisition_channel_encoding": "DAPI"}
-                ).fetch1("acquisition_channel")
+                chn = (encoding_first("DAPI") & key).fetch1("acquisition_channel")
 
                 layout = mdata_layout #params_layout if params_layout is not None else mdata_layout
 

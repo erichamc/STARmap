@@ -20,8 +20,8 @@ charset-normalizer
 click
 cloudpickle
 cryptography
-cucim
-cupy-cuda112
+cucim==22.12.0
+cupy-cuda112==10.6.0
 cycler
 cython
 dask-gateway
