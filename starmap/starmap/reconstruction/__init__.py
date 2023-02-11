@@ -1,6 +1,7 @@
 from starmap.utils import utils_lib
 
 from .preprocess_tiff import preprocess_tiff_stack  # noqa
+from .preprocess_tiff import align_and_filter # noqa
 from .psf import create_theoretical_psf  # noqa
 
 
