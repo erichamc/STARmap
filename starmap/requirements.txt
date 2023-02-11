@@ -20,6 +20,7 @@ charset-normalizer
 click
 cloudpickle
 cryptography
+cucim
 cupy-cuda112==10.6.0
 cycler
 cython
