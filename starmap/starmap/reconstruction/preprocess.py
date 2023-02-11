@@ -134,6 +134,8 @@ def preprocess_chunk(
                        
 def apply_affine(img, transformation, max_img_slice_bytes=6e8):
     
+    img = np.squeeze(img)
+
     img_mem = img.size * img.itemsize
     if img_mem <= max_img_slice_bytes:
         return _apply_affine(img, transformation)
@@ -207,6 +209,7 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
 
     # Otherwise, subdivide along z -- first with Dask, then by chunking on CPU
     else:
+        img = apply_affine(img, affine, max_img_slice_bytes=max_img_slice_bytes)
         num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
         # chunk along z
         step = int(np.ceil(img.shape[0]/num_slices))
@@ -217,8 +220,7 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
         affine_translate = np.hstack([0.0, affine[2]])
         shifts = np.expand_dims(shift+affine_translate, (0, 1, 2, 3)).astype(np.float32)
         shifts = da.from_array(np.tile(shifts, (1, num_slices, 1, 1, 1))).rechunk({1: 1})
-        img = apply_affine(img, affine, max_img_slice_bytes=max_img_slice_bytes)
-        img = registration.apply_shifts(img, shifts, depth).compute(scheduler="synchronous")
+        img = np.squeeze(registration.apply_shifts(img, shifts, depth).compute(scheduler="synchronous"))
     return img
 
 

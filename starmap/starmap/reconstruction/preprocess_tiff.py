@@ -180,14 +180,14 @@ def _align_and_filter(
             sigma_high = 3*sigma_low
             img = preprocess.preprocess_image(
                         img,
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                        None,
-                        (sigma_low, sigma_high),
-                        2,
+                        bg_subtract=None,
+                        tophat_selem=None,
+                        tophat_filter_sigma=None,
+                        deconv_psf=None,
+                        deconv_iters=None,
+                        footprint=None,
+                        sigmas=(sigma_low, sigma_high),
+                        mincut=2,
                         block_size_voxels=2 ** 24,
             )
             img = img.astype(orig_type).compute(scheduler="synchronous")
