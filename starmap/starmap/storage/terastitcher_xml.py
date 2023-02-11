@@ -45,7 +45,7 @@ def extract_coords(data):
     return ref_sys, vxl_dims
 
 
-def extract_layout(data):
+def extract_layout(data, is_tif=False):
     """Return the layout of the fields as a 2d numpy matrix"""
     root = ElementTree.fromstring(data)
     dims = root.find("dimensions")
@@ -62,7 +62,10 @@ def extract_layout(data):
     else:
         for stack in stacks:
             img = stack.attrib["IMG_REGEX"]
-            field_search = re.search(r"_F(?P<field>\d+)\.ims$", img)
+            if is_tif:
+                field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
+            else:
+                field_search = re.search(r"_F(?P<field>\d+)\.ims$", img)
             col = int(stack.attrib["COL"])
             row = int(stack.attrib["ROW"])
             field = int(field_search.group("field"))

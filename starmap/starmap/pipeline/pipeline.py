@@ -643,8 +643,8 @@ def get_schema_and_models(db_name=None):
 
                     transforms = utils_lib.compute(transforms)[0]
                     mean_tforms = transforms[0]
-                    tforms_chans = mean_tforms.keys()
-                    tforms_keys = mean_tforms[tforms_chans[0]].keys()
+                    tforms_chans = list(mean_tforms.keys())
+                    tforms_keys = list(mean_tforms[tforms_chans[0]].keys())
                     for tform in transforms[1:]:
                         for c in tforms_chans:
                             for k in tforms_keys:
