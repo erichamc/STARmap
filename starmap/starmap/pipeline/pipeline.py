@@ -965,10 +965,6 @@ def get_schema_and_models(db_name=None):
                     (global_comb_coords,) = utils_lib.compute(global_comb_coords, scheduler='processes')
                     key["global_coords"] = storage.pd_to_bytes(global_comb_coords)
 
-                    fov_signal_paths = (Pipeline.FeaturizePaths & key).fetch(
-                        "fov_signal_path"
-                    )
-
                     crop = np.ceil(np.array([400,300,300])/resolution).astype(np.int)
 
                     tasks = featurization.measure_dots(
