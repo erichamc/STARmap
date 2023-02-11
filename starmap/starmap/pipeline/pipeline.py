@@ -644,13 +644,13 @@ def get_schema_and_models(db_name=None):
                     transforms = utils_lib.compute(transforms)[0]
                     mean_tforms = transforms[0]
                     tforms_chans = list(mean_tforms.keys())
-                    tforms_keys = list(mean_tforms[tforms_chans[0]].keys())
+                    tforms_inds_len = len(mean_tforms[tforms_chans[0]])
                     for tform in transforms[1:]:
                         for c in tforms_chans:
-                            for k in tforms_keys:
+                            for k in range(tforms_inds_len):
                                 mean_tforms[c][k] += tform[c][k]
                     for c in tforms_chans:
-                        for k in tforms_keys:
+                        for k in range(tforms_inds_len):
                             mean_tforms[c][k] /= len(transforms)
 
                     key["channel_affine_transforms"] = mean_tforms

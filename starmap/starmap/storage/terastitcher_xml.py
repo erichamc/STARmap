@@ -126,7 +126,7 @@ def get_priority_bounds(data, layout, fov_shape=(2048, 2048)):
         field_search = re.search(r"F(?P<field>\d+)\.tif$", img)
         y_pos = int(stack.attrib["ABS_V"])
         x_pos = int(stack.attrib["ABS_H"])
-        field = str(int(field_search.group("field")))
+        field = int(field_search.group("field"))
         priority = get_priority(field, layout)
         bounds = {}
         if priority['top']:
@@ -146,7 +146,7 @@ def get_priority_bounds(data, layout, fov_shape=(2048, 2048)):
         else:
             bounds['right'] = int(stack.find("EAST_displacements")[0].find("H").attrib["displ"])
         
-        priority_bounds[field] = bounds
+        priority_bounds[str(field)] = bounds
     return priority_bounds
 
 

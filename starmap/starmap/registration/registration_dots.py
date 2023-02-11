@@ -285,7 +285,7 @@ def _compute_rotation_scale_translation(ref, im, upsample_factor=100, resolution
     shifts_tr, _, _ = phase_cross_correlation(ref*window(window_type='hann', shape=ref.shape),
                                               corrected_im*window(window_type='hann', shape=im.shape),
                                               upsample_factor=upsample_min)
-    return recovered_angle, shift_scale, shifts_tr
+    return [recovered_angle, shift_scale, shifts_tr]
 
 def _calculate_channel_affine(
     comb_round_paths,
