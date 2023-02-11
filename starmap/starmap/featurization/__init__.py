@@ -231,7 +231,7 @@ def _detect_combinatorial_fov(
     # change feature index values to be unique per FOV
     shift = int(np.ceil(np.log2(n_fov)))
     # left shift the binary representation of the indices and add the fov number
-    ddf_coords.index = (ddf_coords.index.values << shift) + fov
+    ddf_coords.index = (ddf_coords.index.values << shift) + int(fov)
     from starmap import storage
     out = storage.write_df(ddf_coords, fov_coords_path, overwrite=True)
     (ddf_coords, out) = utils_lib.compute(ddf_coords, out, scheduler='processes')
