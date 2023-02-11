@@ -1063,7 +1063,7 @@ def get_schema_and_models(db_name=None):
         class SegmentFOV(dj.Computed, PathTableMixin):
             definition = """
             # gpu
-            -> PreprocessRound
+            -> PreprocessDone
             ---
             segment_begin_ts: timestamp
             fov_max_ns: blob
