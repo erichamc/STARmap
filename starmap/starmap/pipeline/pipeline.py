@@ -923,7 +923,7 @@ def get_schema_and_models(db_name=None):
 
                     fovs, fov_coords_paths, fov_signal_paths = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
-                        "fov_coords_path",
+                        "fov_comb_coords_path",
                         "fov_signal_path"
                     )
 
