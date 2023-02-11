@@ -545,7 +545,7 @@ def get_schema_and_models(db_name=None):
                     solve_only=True
                 )
                 solution = utils_lib.compute(solution)[0]
-                layout = terastitcher_xml.extract_layout(solution)
+                layout = terastitcher_xml.extract_layout(solution, is_tif=True)
                 key["layout"] = np.squeeze(layout)
                 key["abs_position_map"] = terastitcher_xml.get_abs_position(solution)
                 key["priority_bounds_map"] = terastitcher_xml.get_priority_bounds(solution, layout, shape[1:])
