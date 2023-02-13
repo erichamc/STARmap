@@ -777,7 +777,7 @@ def get_schema_and_models(db_name=None):
                         filter_channels.append(acq_channel["acquisition_channel"])
                     if (encoding != "DAPI") and not is_morph:
                         shift_channels.append(acq_channel["acquisition_channel"])
-                    if (encoding == "DAPI") and is_morph:
+                    if (encoding == "RNA") and is_morph:
                         shift_channels.append(acq_channel["acquisition_channel"])
                     
 
