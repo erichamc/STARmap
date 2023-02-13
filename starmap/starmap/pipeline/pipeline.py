@@ -1045,7 +1045,7 @@ def get_schema_and_models(db_name=None):
 
                     from starmap import featurization
 
-                    tasks = featurization.decode_combinatorial(
+                    tasks = featurization.decode_amplicons(
                         fovs,
                         fov_signal_paths,
                         fov_genes_paths,
