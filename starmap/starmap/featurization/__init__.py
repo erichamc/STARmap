@@ -231,7 +231,7 @@ def _detect_combinatorial_fov(
     # change feature index values to be unique per FOV
     shift = int(np.ceil(np.log2(n_fov)))
     # left shift the binary representation of the indices and add the fov number
-    (ddf_coords,) = utils_lib.compute(ddf_coords, scheduler='processes')
+    (ddf_coords,) = utils_lib.compute(ddf_coords)
     ddf_coords.index = (ddf_coords.index.values << shift) + int(fov)
     ddf_coords.to_parquet(fov_coords_path, engine='pyarrow')
     #from starmap import storage
@@ -302,7 +302,7 @@ def _measure_dots_fov(
 
     signal = measurement.measure_signal_fov(data, fov_amplicon_coords, crop, depth=None)
     out = storage.write_df(signal, fov_signal_path)
-    utils_lib.compute(out, scheduler='processes')
+    #utils_lib.compute(out, scheduler='processes')
 
 
 def decode_amplicons(

@@ -109,7 +109,7 @@ def detect_features_chunk(
     for channel in range(chunk.shape[1]):
         chunk_channel = chunk[:, channel]
         df_cc = detect_features_chunk_channel(
-            chunk_channel, diameter, minmass, separation, depth
+            chunk_channel, diameter, minmass[channel], separation, depth
         )
         df_cc["channel_detected"] = channel
         df.append(df_cc)
