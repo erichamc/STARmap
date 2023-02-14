@@ -362,7 +362,7 @@ def label_fov(
     cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
     dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
     morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
-    morph_im = da.from_array(morph_im, chunks=[shape[0], shape[1]//2, shape[2]//2, -1]).rechunk({0: 200})
+    morph_im = da.from_array(morph_im, chunks=[shape[0], shape[1]//2, shape[2]//2, -1]).rechunk({0: 64})
     labels = segment(
                 morph_im,
                 [0,0],
@@ -374,7 +374,7 @@ def label_fov(
                 iou_depth=2,
                 iou_threshold=0.7,
             )
-    (labels,) = utils_lib.compute(labels, scheduler='synchronous')
+    (labels,) = utils_lib.compute(labels)
 
     from starmap import storage
     task = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)

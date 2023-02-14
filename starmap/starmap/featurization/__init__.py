@@ -301,7 +301,7 @@ def _measure_dots_fov(
     fov_amplicon_coords = storage.read_df(fov_coords_path)
 
     signal = measurement.measure_signal_fov(data, fov_amplicon_coords, crop, depth=None)
-    signal = utils_lib.compute(signal)
+    (signal,) = utils_lib.compute(signal)
     signal.to_parquet(fov_signal_path, engine='pyarrow')
     return
 
@@ -348,7 +348,7 @@ def _decode_fov(
     decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
     decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
     decoded_spots_df.index.name = 'feature'
-    decoded_spots_df.write_parquet(fov_genes_path, engine='pyarrow')
+    decoded_spots_df.to_parquet(fov_genes_path, engine='pyarrow')
     #utils_lib.compute(out)
 
 def feature_join_fovs(
@@ -439,7 +439,7 @@ def _feature_join_fov(
     
     # tag by segment count
     df_join["size"] = ddf_com[df_join["segment_id"]]["count"]
-    df_join.write_parquet(fov_dot_seg_labels, engine='pyarrow')
+    df_join.to_parquet(fov_dot_seg_labels, engine='pyarrow')
     #out = storage.write_df(dd.from_pandas(df_join, 1), fov_dot_seg_labels, overwrite=True)
     #utils_lib.compute(out)
 
