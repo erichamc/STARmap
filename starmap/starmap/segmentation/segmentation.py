@@ -366,7 +366,7 @@ def label_fov(
     labels = segment(
                 morph_im,
                 [0,0],
-                'cyto2',
+                'cyto2',#os.abs_path('../cellpose_models/custom_20230201'),#'cyto2',
                 diameter_um,
                 sigma=None,
                 fast_mode=fast_mode,
@@ -374,11 +374,10 @@ def label_fov(
                 iou_depth=2,
                 iou_threshold=0.7,
             )
-    (labels,) = utils_lib.compute(labels)
 
     from starmap import storage
-    task = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
-    utils_lib.compute(task)
+    out = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    labels, out = utils_lib.compute(labels, task, scheduler='synchronous')
 
     from segmentation import convex_hull
     hulls = convex_hull.find_hulls(labels)
