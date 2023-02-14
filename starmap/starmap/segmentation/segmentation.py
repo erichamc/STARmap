@@ -288,17 +288,18 @@ def segment_chunk(
 
     from cellpose import models
 
-    model = models.Cellpose(gpu=True, model_type=model_type, net_avg=not fast_mode)
+    model = models.CellposeModel(gpu=True, model_type=model_type, net_avg=not fast_mode)
 
     logger.info("Evaluating model")
-    segments, _, _, _ = model.eval(
+    segments, _, _, = model.eval(
         chunk,
         batch_size=4,
         channels=channels,
         z_axis=0,
         channel_axis=3,
         diameter=diameter_yx,
-        do_3D=True,
+        do_3D=False,
+        stitch_threshold=0.25,
         anisotropy=anisotropy,
         net_avg=not fast_mode,
         augment=not fast_mode,
@@ -365,8 +366,8 @@ def label_fov(
     morph_im = da.from_array(morph_im, chunks=[shape[0], shape[1]//2, shape[2]//2, -1]).rechunk({0: 64})
     labels = segment(
                 morph_im,
-                [0,0],
-                'cyto2',#os.abs_path('../cellpose_models/custom_20230201'),#'cyto2',
+                [1,2],
+                'custom_20230201',#'cyto2',
                 diameter_um,
                 sigma=None,
                 fast_mode=fast_mode,
@@ -376,8 +377,9 @@ def label_fov(
             )
 
     from starmap import storage
-    out = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
-    labels, out = utils_lib.compute(labels, task, scheduler='synchronous')
+    (labels,) = utils_lib.compute(labels, scheduler='synchronous')
+    out = storage.write_array(da.from_array(labels, chunks=-1), fov_cyto_seg_path, overwrite=True)
+    out = utils_lib.compute(out, scheduler='synchronous')
 
     from segmentation import convex_hull
     hulls = convex_hull.find_hulls(labels)
