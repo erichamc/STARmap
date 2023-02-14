@@ -886,7 +886,7 @@ def get_schema_and_models(db_name=None):
                 
                 if num_combinatorial_rounds > 0:
 
-                    rounds, comb_round_paths = (Pipeline.PreprocessRound
+                    rounds, comb_round_paths = (Pipeline.PreprocessRound * Pipeline.Acquisition.AcquisitionRound
                                                 & key
                                                 & {"acquisition_round_kind": "combinatorial"}).fetch(
                         "acquisition_round",
@@ -957,12 +957,12 @@ def get_schema_and_models(db_name=None):
                     for i, fov in enumerate(fovs):
                         global_ddf = ddfs[i]
                         # update local coordinates to global based on stitching
-                        global_ddf.loc[:,['z', 'y', 'x']] += abs_position_map[fov]
+                        global_ddf.loc[:,['z', 'y', 'x']] += np.insert(abs_position_map[fov], 0, 0.)
                         ddfs_global.append(global_ddf)
 
                     import dask.dataframe as dd
-                    global_comb_coords = dd.concat(ddfs_global).repartition(n_partitions=1)
-                    (global_comb_coords,) = utils_lib.compute(global_comb_coords, scheduler='processes')
+                    global_comb_coords = dd.concat(ddfs_global).repartition(npartitions=1)
+                    (global_comb_coords,) = utils_lib.compute(global_comb_coords)
                     key["global_coords"] = storage.pd_to_bytes(global_comb_coords)
 
                     crop = np.ceil(np.array([400,300,300])/resolution).astype(np.int)

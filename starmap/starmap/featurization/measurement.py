@@ -90,7 +90,7 @@ def measure_signal_fov(image, ddf_array, crop, depth=None):
     """
     #assert image.numblocks[2:] == ddf_array.shape
 
-    image = da.asarray(image).rechunk({0: 1, 1: -1})
+    image = da.asarray(image).rechunk({0: 1, 1: 1})
 
     slices_orig = da.core.slices_from_chunks(image.chunks)
     offsets = [tuple(c.start for c in aslice[2:]) for aslice in slices_orig]
@@ -108,9 +108,10 @@ def measure_signal_fov(image, ddf_array, crop, depth=None):
     signal = []
     for idx_chunk, chunk, offset in zip(indices, chunks, offsets):
         rnd = idx_chunk[0]
-        ddf = ddf_array#[idx_chunk[2:]]
+        channel = idx_chunk[1]
+        ddf = ddf_array#ddf_array[idx_chunk[2:]]
         ddf_signal_chunk = dask.delayed(measure_fov)(
-            chunk, ddf, crop, depth, rnd, offset
+            chunk, ddf, crop, depth, rnd, offset, channel
         )
         signal.append(ddf_signal_chunk)
 
@@ -160,7 +161,6 @@ def measure_chunk(chunk, df, crop, depth, rnd, offset):
 
 def measure_fov(chunk, df, crop, depth, rnd, offset, channel):
     """Measures statistics of dots in a numpy-based image."""
-    chunk = da.squeeze(chunk, 0)
     assert chunk.shape[0] == 1
 
     centers = df[["z", "y", "x"]].values - offset
