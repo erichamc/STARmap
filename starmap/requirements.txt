@@ -77,7 +77,7 @@ networkx
 numba
 numcodecs
 numexpr
-numpy
+numpy==1.23.5
 nvidia-cublas-cu11
 nvidia-cuda-nvrtc-cu11
 nvidia-cuda-runtime-cu11

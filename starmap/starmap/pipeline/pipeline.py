@@ -1186,7 +1186,7 @@ def get_schema_and_models(db_name=None):
                 )
                 
                 global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
-                    'global_comb_coords'
+                    'global_coords'
                 )
                 global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
@@ -1265,7 +1265,7 @@ def get_schema_and_models(db_name=None):
                 assigned_segments = np.unique(unique_assignments["segment_id"])
 
                 global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
-                    'global_comb_coords'
+                    'global_coords'
                 )
                 global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
