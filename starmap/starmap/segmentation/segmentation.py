@@ -378,10 +378,10 @@ def label_fov(
 
     from starmap import storage
     (labels,) = utils_lib.compute(labels, scheduler='synchronous')
-    out = storage.write_array(da.from_array(labels, chunks=[60, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
+    out = storage.write_array(da.from_array(labels, chunks=[64, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
     out = utils_lib.compute(out, scheduler='synchronous')
 
-    from segmentation import convex_hull
+    from starmap.segmentation import convex_hull
     hulls = convex_hull.find_hulls(labels)
     task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
     utils_lib.compute(task)

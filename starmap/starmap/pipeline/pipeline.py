@@ -1085,7 +1085,7 @@ def get_schema_and_models(db_name=None):
                 resolution_nm = res_query.fetch1("acquisition_round_resolution")
 
                 diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
-                fast_mode = False#params["fast_mode"]
+                fast_mode = True#params["fast_mode"]
 
                 dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
                     "acquisition_round", "acquisition_channel"

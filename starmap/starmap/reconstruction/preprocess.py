@@ -214,7 +214,7 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
         # chunk along z
         step = int(np.ceil(img.shape[0]/num_slices))
         img = da.from_array(np.expand_dims(img,0), chunks=[1, step, img.shape[1], img.shape[2]])
-        depth = np.ceil(shift).copy().astype(np.int32)
+        depth = np.ceil(np.abs(shift)).copy().astype(np.int32)
         depth[1:] = 0
         # use dask to chunk shift operation in z while using data from borders 
         affine_translate = np.hstack([0.0, affine[2]])
