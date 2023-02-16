@@ -23,12 +23,12 @@
         },
         {
             "table": "RegisterChromatic",
-            "kind": "cpu-2",
+            "kind": "cpu",
             "max_calls": 1
         },
         {
             "table": "RegisterFOV",
-            "kind": "cpu-2",
+            "kind": "cpu",
             "max_calls": 1
         },
         {

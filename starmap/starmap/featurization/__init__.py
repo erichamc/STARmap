@@ -349,6 +349,7 @@ def _decode_fov(
     decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
     decoded_spots_df.index.name = 'feature'
     decoded_spots_df.to_parquet(fov_genes_path, engine='pyarrow')
+    #return out["params"]
     #utils_lib.compute(out)
 
 def feature_join_fovs(
