@@ -157,12 +157,14 @@ def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_le
     img = io_lib.read_tiff(dapi_ref)
     # (yx, zx, zy) projections
     ref_projections = [img.max(dim).astype(np.float32) for dim in range(3)]
+    del img
 
     shifts = []
     for i,r in enumerate(align_rounds):
         fov_round_fn = os_lib.glob(os_lib.join(align_paths[i], f'CH_{ref_chn}', f'F{fov.zfill(fov_len)}.tif'))[0]
         img = io_lib.read_tiff(fov_round_fn)
         shifts.append(find_projection_shifts(ref_projections, img, upsample_factor=10))
+        del img
     
     fov_shifts = dict(zip(align_rounds, shifts))
     fov_shifts[ref_round] = np.zeros(3) # reference round has zero shifts

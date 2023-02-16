@@ -508,6 +508,10 @@ def get_schema_and_models(db_name=None):
 
                 solutions_path = self.owned_filepath("stitch_solution_path", key)
 
+                fovs = (Pipeline.Acquisition.AcquisitionFOV & key).fetch(
+                    "fov_number"
+                )
+
                 #params = (Pipeline.StitchParams & key).fetch1()
 
                 algorithm = "terastitch" #params["algorithm"]
@@ -524,31 +528,37 @@ def get_schema_and_models(db_name=None):
                 from starmap import stitch
                 from starmap.storage import terastitcher_xml
 
-                # solution contains the text of placetiles.xml from TeraStitcher
-                solution = stitch.stitch_round(
-                    tiff_path,
-                    shape,
-                    chn,
-                    dtype,
-                    fov_len,
-                    solutions_path,
-                    algorithm=algorithm,
-                    chunks=chunks,
-                    solutions_path=solutions_path,
-                    stitch_params=stitch_params,
-                    overwrite=True,
-                    layout=layout,
-                    stitch_channel=chn,
-                    num_threads=num_threads,
-                    trim=trim,
-                    use_gpu=use_gpu,
-                    solve_only=True
-                )
-                solution = utils_lib.compute(solution)[0]
-                layout = terastitcher_xml.extract_layout(solution, is_tif=True)
-                key["layout"] = np.squeeze(layout)
-                key["abs_position_map"] = terastitcher_xml.get_abs_position(solution)
-                key["priority_bounds_map"] = terastitcher_xml.get_priority_bounds(solution, layout, shape[1:])
+                if len(fovs)>1:
+
+                    # solution contains the text of placetiles.xml from TeraStitcher
+                    solution = stitch.stitch_round(
+                        tiff_path,
+                        shape,
+                        chn,
+                        dtype,
+                        fov_len,
+                        solutions_path,
+                        algorithm=algorithm,
+                        chunks=chunks,
+                        solutions_path=solutions_path,
+                        stitch_params=stitch_params,
+                        overwrite=True,
+                        layout=layout,
+                        stitch_channel=chn,
+                        num_threads=num_threads,
+                        trim=trim,
+                        use_gpu=use_gpu,
+                        solve_only=True
+                    )
+                    solution = utils_lib.compute(solution)[0]
+                    layout = terastitcher_xml.extract_layout(solution, is_tif=True)
+                    key["layout"] = np.squeeze(layout)
+                    key["abs_position_map"] = terastitcher_xml.get_abs_position(solution)
+                    key["priority_bounds_map"] = terastitcher_xml.get_priority_bounds(solution, layout, shape[1:])
+                else:
+                    key["layout"] = np.array([[int(fovs[0])]])
+                    key["abs_position_map"] = {fovs[0]: np.array([0., 0.]).astype(np.float32)}
+                    key["priority_bounds_map"] = {fovs[0]: {"top": 0, "bottom": shape[-1], "left":0, "right": shape[-1]}}
 
                 self.insert1(key)
         
@@ -575,7 +585,7 @@ def get_schema_and_models(db_name=None):
                 # if more than 1 round of combinatorial
                 if num_combinatorial_rounds > 1:
 
-                    rounds, comb_round_paths = (Pipeline.TiffStackRound
+                    rounds, comb_round_paths = (Pipeline.TiffStackRound * Pipeline.Acquisition.AcquisitionRound
                                                 & key
                                                 & {"acquisition_round_kind": "combinatorial"}).fetch(
                         "acquisition_round",
