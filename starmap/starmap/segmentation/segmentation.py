@@ -352,8 +352,8 @@ def copy_morph_fov(
     dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
     morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
     morph_im = da.from_array(morph_im, chunks=[96, shape[1]//2, shape[2]//2, -1])
-    storage.write_array(morph_im, morph_path)
-    return
+    out = storage.write_array(morph_im, morph_path)
+    return out
 
 
 def label_fovs(
