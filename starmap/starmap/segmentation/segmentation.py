@@ -345,14 +345,15 @@ def copy_morph_fov(
     rna_chn,
     shape
 ):
-    from starmap.utils import io_lib, os_lib
+    from starmap.utils import io_lib, os_lib, utils_lib
     from starmap import storage
 
     cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
     dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
     morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
     morph_im = da.from_array(morph_im, chunks=[96, shape[1]//2, shape[2]//2, -1])
-    out = storage.write_array(morph_im, morph_path)
+    tasks = storage.write_array(morph_im, morph_path, overwrite=True)
+    out = utils_lib.compute(tasks)
     return out
 
 
