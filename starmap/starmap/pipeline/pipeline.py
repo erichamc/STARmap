@@ -1088,7 +1088,7 @@ def get_schema_and_models(db_name=None):
                         "acquisition_round", "acquisition_channel"
                     )
                 else:
-                    rna_rnd, rn_chn = dapi_rnd, dapi_chn
+                    rna_rnd, rna_chn = dapi_rnd, dapi_chn
 
                 query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
                 (
@@ -1155,6 +1155,10 @@ def get_schema_and_models(db_name=None):
                 diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
                 fast_mode = True#params["fast_mode"]
 
+                dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
+                    "acquisition_round", "acquisition_channel"
+                )
+                
                 query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
                 (
                     shape,
