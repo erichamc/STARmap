@@ -12,7 +12,7 @@ FAST_DTYPES = {
     np.dtype(d) for d in ["int32", "float16", "float32", "float64", "uint32", "uint64"]
 }
 
-def quantify_com_seg(segments):
+def quantify_com_seg(cell):
     """Analyze the center of mass for the given segments.
 
     Parameters
