@@ -1103,7 +1103,10 @@ def get_schema_and_models(db_name=None):
                 path_dapi = query.fetch1("tiff_stack_round_path")
 
                 query = Pipeline.PreprocessRound & key & encoding_first("RNA")
-                path_rna = query.fetch1("preprocess_round_path")
+                if len(query) != 0:
+                    path_rna = query.fetch1("preprocess_round_path")
+                else:
+                    path_rna = path_dapi
 
                 (
                     fovs,
