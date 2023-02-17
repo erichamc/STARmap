@@ -1069,7 +1069,7 @@ def get_schema_and_models(db_name=None):
         @schema
         class PrepareMorphologyFOV(dj.Computed, PathTableMixin):
             definition = """
-            --> PreprocessDone
+            -> PreprocessDone
             ---
             prepare_begin_ts: timestamp
             prepare_end_ts = CURRENT_TIMESTAMP : timestamp
