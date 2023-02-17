@@ -1158,7 +1158,7 @@ def get_schema_and_models(db_name=None):
                 dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
                     "acquisition_round", "acquisition_channel"
                 )
-                
+
                 query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
                 (
                     shape,
@@ -1176,7 +1176,7 @@ def get_schema_and_models(db_name=None):
                     fov_com_path,
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
-                        "fov_raw_signal_path"
+                        "fov_raw_signal_path",
                         "fov_cyto_seg_path",
                         "fov_hulls_path",
                         "fov_com_path"
