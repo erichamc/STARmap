@@ -377,7 +377,6 @@ def label_fovs(
                 fov_cyto_seg_path[i],
                 fov_hulls_path[i],
                 fov_com_path[i],
-                shape,
                 diameter_um,
                 fast_mode,
             )
