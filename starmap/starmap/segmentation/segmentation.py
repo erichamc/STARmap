@@ -310,16 +310,59 @@ def segment_chunk(
     return segments.astype(np.int32), segments.max()
 
 
-def label_fovs(
+def copy_morph(
     fovs,
     fov_len,
-    fov_cyto_seg_path,
-    fov_hulls_path,
-    fov_com_path,
+    morph_signal_paths,
     path_dapi,
     path_rna,
     dapi_chn,
     rna_chn,
+    shape
+):
+    tasks = []
+    for i, fov in enumerate(fovs):
+        tasks.append(
+            dask.delayed(copy_morph_fov)(
+                fov,
+                fov_len,
+                morph_signal_paths[i],
+                path_dapi,
+                path_rna,
+                dapi_chn,
+                rna_chn,
+                shape
+            )
+        )
+
+def copy_morph_fov(
+    fov,
+    fov_len,
+    morph_path,
+    path_dapi,
+    path_rna,
+    dapi_chn,
+    rna_chn,
+    shape
+):
+    from starmap.utils import io_lib, os_lib
+    from starmap import storage
+
+    cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
+    dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
+    morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
+    morph_im = da.from_array(morph_im, chunks=[96, shape[1]//2, shape[2]//2, -1])
+    storage.write_array(morph_im, morph_path)
+    return
+
+
+def label_fovs(
+    fovs,
+    fov_len,
+    morph_paths,
+    fov_cyto_seg_path,
+    fov_hulls_path,
+    fov_com_path,
     shape,
     diameter_um,
     fast_mode
@@ -330,13 +373,10 @@ def label_fovs(
             dask.delayed(label_fov)(
                 fov,
                 fov_len,
+                morph_paths[i],
                 fov_cyto_seg_path[i],
                 fov_hulls_path[i],
                 fov_com_path[i],
-                path_dapi,
-                path_rna,
-                dapi_chn,
-                rna_chn,
                 shape,
                 diameter_um,
                 fast_mode,
@@ -344,30 +384,24 @@ def label_fovs(
         )
     return max_n
 
-
 def label_fov(
     fov,
     fov_len,
+    morph_path,
     fov_cyto_seg_path,
     fov_hulls_path,
     fov_com_path,
-    path_dapi,
-    path_rna,
-    dapi_chn,
-    rna_chn,
-    shape,
     diameter_um,
-    fast_mode,
+    fast_mode
 ):
-    from starmap.utils import io_lib, os_lib, utils_lib
-    cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
-    dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
-    morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
-    morph_im = da.from_array(morph_im, chunks=[shape[0], shape[1]//2, shape[2]//2, -1]).rechunk({0: 64})
+
+    #from starmap.utils import io_lib, os_lib, utils_lib
+    from starmap import storage
+    morph_im = storage.read_array(morph_path)
     labels = segment(
                 morph_im,
                 [1,2],
-                'custom_20230201',#'cyto2',
+                'custom_20230201',
                 diameter_um,
                 sigma=None,
                 fast_mode=fast_mode,
@@ -377,19 +411,21 @@ def label_fov(
             )
 
     from starmap import storage
-    (labels,) = utils_lib.compute(labels, scheduler='synchronous')
-    out = storage.write_array(da.from_array(labels, chunks=[64, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
-    out = utils_lib.compute(out, scheduler='synchronous')
+    #(labels,) = utils_lib.compute(labels, scheduler='synchronous')
+    storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    #out = storage.write_array(da.from_array(labels, chunks=[64, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
+    #out = utils_lib.compute(out, scheduler='synchronous')
 
     from starmap.segmentation import convex_hull
-    hulls = convex_hull.find_hulls(labels)
+    hulls = convex_hull.find_hulls(labels, tuple(np.zeros_like(labels.shape)))
     task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
-    utils_lib.compute(task)
+    del hulls
+    #utils_lib.compute(task)
 
     from starmap.quantification import segment_quantification
     
     df_com = segment_quantification.quantify_com_seg(labels)
     out = storage.write_df(df_com, fov_com_path, overwrite=True)
-    (df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
+    #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
 
     return df_com.index.values.max()

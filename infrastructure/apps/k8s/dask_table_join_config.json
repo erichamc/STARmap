@@ -47,8 +47,13 @@
             "max_calls": 1
         },
         {
+            "table": "PrepareMorphologyFOV",
+            "kind": "cpu",
+            "max_calls": 1
+        },
+        {
             "table": "SegmentFOV",
-            "kind": "segment",
+            "kind": "gpu",
             "max_calls": 1
         },
         {

@@ -970,9 +970,10 @@ def get_schema_and_models(db_name=None):
                         global_ddf.loc[:,['z', 'y', 'x']] += np.insert(abs_position_map[fov], 0, 0.)
                         ddfs_global.append(global_ddf)
 
-                    import dask.dataframe as dd
-                    global_comb_coords = dd.concat(ddfs_global).repartition(npartitions=1)
-                    (global_comb_coords,) = utils_lib.compute(global_comb_coords)
+                    #import dask.dataframe as dd
+                    import pandas as pd
+                    global_comb_coords = pd.concat(ddfs_global)#.repartition(npartitions=1)
+                    #(global_comb_coords,) = utils_lib.compute(global_comb_coords)
                     key["global_coords"] = storage.pd_to_bytes(global_comb_coords)
 
                     crop = np.ceil(np.array([400,300,300])/resolution).astype(np.int)
@@ -1066,34 +1067,28 @@ def get_schema_and_models(db_name=None):
                 self.insert1(key)
 
         @schema
-        class SegmentFOV(dj.Computed, PathTableMixin):
+        class PrepareMorphologyFOV(dj.Computed, PathTableMixin):
             definition = """
-            # gpu
-            -> PreprocessDone
+            --> PreprocessDone
             ---
-            segment_begin_ts: timestamp
-            fov_max_ns: blob
-            segment_end_ts = CURRENT_TIMESTAMP : timestamp
+            prepare_begin_ts: timestamp
+            prepare_end_ts = CURRENT_TIMESTAMP : timestamp
             """
-
             def make(self, key):
 
-                key["segment_begin_ts"] = datetime.utcnow()
-
-
-                res_query = Pipeline.AcquisitionRoundMetadata & key & encoding_first("DAPI")
-                resolution_nm = res_query.fetch1("acquisition_round_resolution")
-
-                diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
-                fast_mode = True#params["fast_mode"]
+                key["prepare_begin_ts"] = datetime.utcnow()
 
                 dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
                     "acquisition_round", "acquisition_channel"
                 )
 
-                rna_rnd, rna_chn = (encoding_first("RNA") & key).fetch1(
-                    "acquisition_round", "acquisition_channel"
-                )
+                query = (encoding_first("RNA") & key)
+                if len(query) != 0:
+                    rna_rnd, rna_chn = query.fetch1(
+                        "acquisition_round", "acquisition_channel"
+                    )
+                else:
+                    rna_rnd, rn_chn = dapi_rnd, dapi_chn
 
                 query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
                 (
@@ -1112,11 +1107,69 @@ def get_schema_and_models(db_name=None):
 
                 (
                     fovs,
+                    fov_raw_signal_paths,
+                ) = (Pipeline.FOVPaths & key).fetch(
+                        "fov_number",
+                        "fov_raw_signal_path",
+                )
+
+                from starmap import segmentation
+
+                tasks = segmentation.copy_morph(
+                    fovs,
+                    fov_len,
+                    fov_raw_signal_paths,
+                    path_dapi,
+                    path_rna,
+                    dapi_chn,
+                    rna_chn,
+                    shape
+                )
+                utils_lib.compute(tasks)
+
+                self.insert1(key)
+
+
+        @schema
+        class SegmentFOV(dj.Computed, PathTableMixin):
+            definition = """
+            # gpu
+            -> PrepareMorphologyFOV
+            ---
+            segment_begin_ts: timestamp
+            fov_max_ns: blob
+            segment_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+
+                key["segment_begin_ts"] = datetime.utcnow()
+
+
+                res_query = Pipeline.AcquisitionRoundMetadata & key & encoding_first("DAPI")
+                resolution_nm = res_query.fetch1("acquisition_round_resolution")
+
+                diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
+                fast_mode = True#params["fast_mode"]
+
+                query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
+                (
+                    shape,
+                    fov_len,
+                ) = query.fetch1(
+                    "acquisition_round_shape",
+                    "acquisition_round_fov_len"
+                )
+
+                (
+                    fovs,
+                    fov_raw_signal_paths,
                     fov_cyto_seg_path,
                     fov_hulls_path,
                     fov_com_path,
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
+                        "fov_raw_signal_path"
                         "fov_cyto_seg_path",
                         "fov_hulls_path",
                         "fov_com_path"
@@ -1132,13 +1185,10 @@ def get_schema_and_models(db_name=None):
                 seg_max_n = segmentation.label_fovs(
                     fovs,
                     fov_len,
+                    fov_raw_signal_paths,
                     fov_cyto_seg_path,
                     fov_hulls_path,
                     fov_com_path,
-                    path_dapi,
-                    path_rna,
-                    dapi_chn,
-                    rna_chn,
                     shape,
                     diameter_pixels,
                     fast_mode
