@@ -412,6 +412,7 @@ def label_fov(
             )
 
     from starmap import storage
+    from starmap.utils import utils_lib
     #(labels,) = utils_lib.compute(labels, scheduler='synchronous')
     storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
     #out = storage.write_array(da.from_array(labels, chunks=[64, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
@@ -429,4 +430,5 @@ def label_fov(
     out = storage.write_df(df_com, fov_com_path, overwrite=True)
     #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
 
-    return df_com.index.values.max()
+    (df_com_max, out) = utils_lib.compute(df_com.index.values.max(), out)
+    return df_com_max
