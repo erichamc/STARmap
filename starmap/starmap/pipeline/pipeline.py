@@ -1126,9 +1126,9 @@ def get_schema_and_models(db_name=None):
                     path_rna,
                     dapi_chn,
                     rna_chn,
-                    shape
+                    shapes
                 )
-                utils_lib.compute(tasks)
+                utils_lib.compute(tasks, scheduler='synchronous')
 
                 self.insert1(key)
 
