@@ -57,6 +57,16 @@
             "max_calls": 1
         },
         {
+            "table": "ComputeHullsFOV",
+            "kind": "gpu",
+            "max_calls": 1
+        },
+        {
+            "table": "CenterOfMassFOV",
+            "kind": "gpu",
+            "max_calls": 1
+        },
+        {
             "table": "FeatureSegmentJoin",
             "kind": "cpu-2",
             "max_calls": 1

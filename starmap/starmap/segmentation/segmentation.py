@@ -360,38 +360,26 @@ def copy_morph_fov(
 
 def label_fovs(
     fovs,
-    fov_len,
     morph_paths,
     fov_cyto_seg_path,
-    fov_hulls_path,
-    fov_com_path,
-    shape,
     diameter_um,
     fast_mode
 ):
-    max_n = []
-    for i, fov in enumerate(fovs):
-        max_n.append(
+    tasks = []
+    for i, _ in enumerate(fovs):
+        tasks.append(
             dask.delayed(label_fov)(
-                fov,
-                fov_len,
                 morph_paths[i],
                 fov_cyto_seg_path[i],
-                fov_hulls_path[i],
-                fov_com_path[i],
                 diameter_um,
                 fast_mode,
             )
         )
-    return max_n
+    return tasks
 
 def label_fov(
-    fov,
-    fov_len,
     morph_path,
     fov_cyto_seg_path,
-    fov_hulls_path,
-    fov_com_path,
     diameter_um,
     fast_mode
 ):
@@ -411,21 +399,64 @@ def label_fov(
                 iou_threshold=0.7,
             )
 
-    from starmap import storage
     from starmap.utils import utils_lib
     #(labels,) = utils_lib.compute(labels, scheduler='synchronous')
-    storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    out = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
     #out = storage.write_array(da.from_array(labels, chunks=[64, shape[1]//4, shape[2]//4]), fov_cyto_seg_path, overwrite=True)
-    #out = utils_lib.compute(out, scheduler='synchronous')
+    return utils_lib.compute(out)
 
+def hull_fovs(
+    fovs,
+    fov_cyto_seg_path,
+    fov_hulls_path
+):
+    tasks = []
+    for i, _ in enumerate(fovs):
+        tasks.append(
+            dask.delayed(hull_fov)(
+                fov_cyto_seg_path[i],
+                fov_hulls_path[i]
+            )
+        )
+    return tasks
+
+def hull_fov(
+    fov_cyto_seg_path,
+    fov_hulls_path
+):
+    from starmap import storage
     from starmap.segmentation import convex_hull
+    from starmap.utils import utils_lib
+    labels = storage.read_array(fov_cyto_seg_path)
     hulls = convex_hull.find_hulls(labels, tuple(np.zeros_like(labels.shape)))
     task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
-    del hulls
-    #utils_lib.compute(task)
+    return utils_lib.compute(task)
 
+
+def center_of_mass_fovs(
+    fovs,
+    fov_cyto_seg_path,
+    fov_com_path
+):
+    max_n = []
+    for i, _ in enumerate(fovs):
+        max_n.append(
+            dask.delayed(center_of_mass_fov)(
+                fov_cyto_seg_path[i],
+                fov_com_path[i]
+            )
+        )
+    return max_n
+
+def center_of_mass_fov(
+    fov_cyto_seg_path,
+    fov_com_path
+):
+    from starmap import storage
+    from starmap.utils import utils_lib
     from starmap.quantification import segment_quantification
     
+    labels = storage.read_array(fov_cyto_seg_path)
     df_com = segment_quantification.quantify_com_seg(labels)
     out = storage.write_df(df_com, fov_com_path, overwrite=True)
     #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')

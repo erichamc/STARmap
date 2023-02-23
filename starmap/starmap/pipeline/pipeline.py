@@ -1140,7 +1140,6 @@ def get_schema_and_models(db_name=None):
             -> PrepareMorphologyFOV
             ---
             segment_begin_ts: timestamp
-            fov_max_ns: blob
             segment_end_ts = CURRENT_TIMESTAMP : timestamp
             """
 
@@ -1155,53 +1154,98 @@ def get_schema_and_models(db_name=None):
                 diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
                 fast_mode = True#params["fast_mode"]
 
-                dapi_rnd, dapi_chn = (encoding_first("DAPI") & key).fetch1(
-                    "acquisition_round", "acquisition_channel"
-                )
-
-                query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": dapi_rnd}
-                (
-                    shape,
-                    fov_len,
-                ) = query.fetch1(
-                    "acquisition_round_shape",
-                    "acquisition_round_fov_len"
-                )
-
                 (
                     fovs,
                     fov_raw_signal_paths,
-                    fov_cyto_seg_path,
-                    fov_hulls_path,
-                    fov_com_path,
+                    fov_cyto_seg_path
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
                         "fov_raw_signal_path",
-                        "fov_cyto_seg_path",
-                        "fov_hulls_path",
-                        "fov_com_path"
+                        "fov_cyto_seg_path"
                 )
 
                 from starmap import segmentation
 
-                # Per FOV:
-                # - segments cell, calculates qhull and center of mass
-                # and assigns amplicons to segment labels.
-                # Each step is written to storage.
-                # get segment max n out
-                seg_max_n = segmentation.label_fovs(
+                tasks = segmentation.label_fovs(
                     fovs,
-                    fov_len,
                     fov_raw_signal_paths,
                     fov_cyto_seg_path,
-                    fov_hulls_path,
-                    fov_com_path,
-                    shape,
                     diameter_pixels,
                     fast_mode
                 )
-                (seg_max_n,) = utils_lib.compute(seg_max_n)
+                utils_lib.compute(tasks)
 
+
+                self.insert1(key)
+
+        @schema
+        class ComputeHullsFOV(dj.Computed, PathTableMixin):
+            definition = """
+            # gpu
+            -> SegmentFOV
+            ---
+            hulls_begin_ts: timestamp
+            hulls_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+
+                key["hulls_begin_ts"] = datetime.utcnow()
+
+                (
+                    fovs,
+                    fov_cytoß_seg_path,
+                    fov_hulls_path,
+                ) = (Pipeline.FOVPaths & key).fetch(
+                        "fov_number",
+                        "fov_cyto_seg_path",
+                        "fov_hulls_path",
+                )
+
+                from starmap import segmentation
+
+                tasks = segmentation.hull_fovs(
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_hulls_path
+                )
+                utils_lib.compute(tasks)
+
+                self.insert1(key)
+
+        @schema
+        class CenterOfMassFOV(dj.Computed, PathTableMixin):
+            definition = """
+            # gpu
+            -> SegmentFOV
+            ---
+            com_begin_ts: timestamp
+            fov_max_ns: blob
+            com_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+
+                key["com_begin_ts"] = datetime.utcnow()
+
+                (
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_com_path,
+                ) = (Pipeline.FOVPaths & key).fetch(
+                        "fov_number",
+                        "fov_cyto_seg_path",
+                        "fov_com_path",
+                )
+
+                from starmap import segmentation
+
+                seg_max_n = segmentation.center_of_mass_fovs(
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_com_path
+                )
+                (seg_max_n,) = utils_lib.compute(seg_max_n)
                 key["fov_max_ns"] = seg_max_n
 
                 self.insert1(key)
@@ -1209,7 +1253,8 @@ def get_schema_and_models(db_name=None):
         @schema
         class FeatureSegmentJoin(dj.Computed, PathTableMixin):
             definition = """
-            -> SegmentFOV
+            -> ComputeHullsFOV
+            -> CenterOfMassFOV
             -> FeaturizeSequentialFOV
             -> FeaturizeCombinatorialFOV
             ---
@@ -1257,7 +1302,7 @@ def get_schema_and_models(db_name=None):
                 )
                 global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
-                seg_max_n = (Pipeline.SegmentFOV & key).fetch1(
+                seg_max_n = (Pipeline.CenterOfMassFOV & key).fetch1(
                     'fov_max_ns'
                 )
 
