@@ -1194,7 +1194,7 @@ def get_schema_and_models(db_name=None):
 
                 (
                     fovs,
-                    fov_cytoß_seg_path,
+                    fov_cyto_seg_path,
                     fov_hulls_path,
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
