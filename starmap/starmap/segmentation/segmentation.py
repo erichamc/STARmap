@@ -417,7 +417,7 @@ def hull_fovs(
             dask.delayed(hull_fov)(
                 fov_cyto_seg_path[i],
                 fov_hulls_path[i],
-                max_n[i]
+                max_ns[i]
             )
         )
     return tasks

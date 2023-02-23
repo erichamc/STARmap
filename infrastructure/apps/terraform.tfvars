@@ -1,4 +1,4 @@
-starmap_image_tag = "2023.2.22.6"
+starmap_image_tag = "2023.2.22.7"
 
 enable_done_file_monitor = false
 
