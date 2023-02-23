@@ -1351,8 +1351,6 @@ def get_schema_and_models(db_name=None):
                     "fov_combinatorial_genes_path",
                     "fov_sequential_genes_path",
                     "fov_raw_signal_path",
-                    "fov_cyto_seg_path",
-                    "fov_nuc_seg_path",
                     "fov_hulls_path",
                     "fov_com_path",
                     "fov_dot_seg_labels"

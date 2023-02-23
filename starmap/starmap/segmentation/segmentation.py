@@ -460,8 +460,8 @@ def center_of_mass_fov(
     
     labels = storage.read_array(fov_cyto_seg_path)
     df_com = segment_quantification.quantify_com_seg(labels)
-    task = storage.write_df(df_com, fov_com_path, overwrite=True)
+    (df_com,) = utils_lib.compute(df_com)
+    df_com.to_parquet(fov_com_path, engine='pyarrow')
     #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
     df_com_max = df_com.index.values.max()
-    (task,) = utils_lib.compute(task)
     return df_com_max
