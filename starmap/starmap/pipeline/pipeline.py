@@ -1326,7 +1326,7 @@ def get_schema_and_models(db_name=None):
         @schema
         class Dataset(dj.Computed, PathTableMixin):
             definition = """
-            -> SegmentFOV
+            -> FeatureSegmentJoin
             -> DecodeCombinatorialFOV
             ---
             dataset_begin_ts: timestamp
@@ -1347,7 +1347,7 @@ def get_schema_and_models(db_name=None):
                     fov_com_paths,
                     fov_dot_seg_labels
                 ) = (Pipeline.FOVPaths & key).fetch(
-                    "fov_number"
+                    "fov_number",
                     "fov_combinatorial_genes_path",
                     "fov_sequential_genes_path",
                     "fov_raw_signal_path",

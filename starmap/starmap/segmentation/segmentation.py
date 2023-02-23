@@ -429,8 +429,10 @@ def hull_fov(
     from starmap.utils import utils_lib
     labels = storage.read_array(fov_cyto_seg_path)
     hulls = convex_hull.find_hulls(labels, tuple(np.zeros_like(labels.shape)))
-    task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
-    return utils_lib.compute(task)
+    (hulls,) = utils_lib.compute(hulls)
+    hulls.to_parquet(fov_hulls_path, engine='pyarrow')
+    #task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
+    return None
 
 
 def center_of_mass_fovs(
@@ -458,8 +460,8 @@ def center_of_mass_fov(
     
     labels = storage.read_array(fov_cyto_seg_path)
     df_com = segment_quantification.quantify_com_seg(labels)
-    out = storage.write_df(df_com, fov_com_path, overwrite=True)
+    task = storage.write_df(df_com, fov_com_path, overwrite=True)
     #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
-
-    (df_com_max, out) = utils_lib.compute(df_com.index.values.max(), out)
+    df_com_max = df_com.index.values.max()
+    (task,) = utils_lib.compute(task)
     return df_com_max
