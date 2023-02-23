@@ -1211,7 +1211,7 @@ def get_schema_and_models(db_name=None):
                     fov_com_path
                 )
                 (seg_max_n,) = utils_lib.compute(seg_max_n)
-                key["fov_max_ns"] = np.array([max_n[1] for max_n in seg_max_n])
+                key["fov_max_ns"] = np.array(seg_max_n)
 
                 self.insert1(key)
 

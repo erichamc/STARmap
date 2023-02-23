@@ -408,7 +408,7 @@ def _feature_join_fov(
 
     # renumber segmentation label values to be unique across FOVs
     labels = storage.read_array(fov_cyto_seg_path)
-    label_offset = da.where(labels > 0, max_n, np.int32(0))
+    label_offset = da.where(labels > 0, np.int32(max_n), np.int32(0))
     labels += label_offset
     # rechunk all dimensions to no-chunking
     labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
@@ -416,14 +416,9 @@ def _feature_join_fov(
 
     # renumber ddf_com index values to be unique across FOVs
     ddf_com = storage.read_df(fov_com_path)
-    ddf_com.index = ddf_com.index + max_n
+    ddf_com.index += max_n
     com_write = storage.write_df(ddf_com, fov_com_path, overwrite=True)
     ddf_com, com_write = utils_lib.compute(ddf_com, com_write)
-
-    ddf_hulls = storage.read_df(fov_hull_path)
-    ddf_hulls.index = ddf_hulls.index + max_n
-    hulls_write = storage.write_df(ddf_hulls, fov_hull_path, overwrite=True)
-    utils_lib.compute(hulls_write)
 
     local_features = global_comb_coords[
         global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1]) &
