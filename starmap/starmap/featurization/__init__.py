@@ -430,7 +430,7 @@ def _feature_join_fov(
 
     from . import feature_segment_join
     # index is dots feature index, column is segment_id
-    df_join = feature_segment_join.join(local_features, labels)
+    df_join = feature_segment_join.join(dd.from_pandas(local_features, npartitions=1), labels)
     df_join, lout = utils_lib.compute(df_join, lout)
     
     # tag by segment count
