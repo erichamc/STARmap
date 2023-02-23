@@ -410,9 +410,9 @@ def _feature_join_fov(
     labels = storage.read_array(fov_cyto_seg_path)
     label_offset = da.where(labels > 0, np.int32(max_n), np.int32(0))
     labels += label_offset
-    # rechunk all dimensions to no-chunking
-    labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
     lout = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    
+
 
     # renumber ddf_com index values to be unique across FOVs
     ddf_com = storage.read_df(fov_com_path)
@@ -430,6 +430,8 @@ def _feature_join_fov(
 
     from . import feature_segment_join
     # index is dots feature index, column is segment_id
+    # rechunk all dimensions to no-chunking
+    labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
     df_join = feature_segment_join.join(dd.from_pandas(local_features, npartitions=1), labels)
     df_join, lout = utils_lib.compute(df_join, lout)
     
