@@ -23,7 +23,7 @@ def quantify_com_seg(cell):
     Returns
     -------
     ddf_stats: dask.DataFrame
-        index: kind, segment
+        index: segment
         columns: count, weight, com_0, com_1, ...
     """
     assert cell.dtype in FAST_DTYPES
@@ -40,7 +40,7 @@ def quantify_com_seg(cell):
 
     # The data is small, so can fit in memory for the groupby and cross-chunk
     # COM calculation.
-    ddf_com = ddf_com.groupby(["kind", "segment"], observed=True).sum()
+    ddf_com = ddf_com.groupby(["segment"], observed=True).sum()
 
     for dim in range(cell.ndim):
         ddf_com[f"com_{dim}"] /= ddf_com["count"].astype(np.float32)
@@ -94,7 +94,7 @@ def make_meta_com(ndim):
     meta_com = [("count", np.int32)]
     for d in range(ndim):
         meta_com.append((f"com_{d}", np.float32))
-    meta_com.append(("kind", KIND_DTYPE))
+    #meta_com.append(("kind", KIND_DTYPE))
     return dd.utils.make_meta(meta_com, index=pd.Int64Index([0], name="segment"))
 
 def analyze_com_seg_chunk(cell, offset):
@@ -104,9 +104,7 @@ def analyze_com_seg_chunk(cell, offset):
 
     df_c = analyze_com_mask(cell, offset)
 
-    df_c["kind"] = "cell"
-
-    return df_c.astype({"kind": KIND_DTYPE})
+    return df_c
 
 
 def analyze_com_chunk(nucleus, cell, offset):

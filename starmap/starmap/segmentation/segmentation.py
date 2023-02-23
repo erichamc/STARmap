@@ -408,21 +408,24 @@ def label_fov(
 def hull_fovs(
     fovs,
     fov_cyto_seg_path,
-    fov_hulls_path
+    fov_hulls_path,
+    max_ns
 ):
     tasks = []
     for i, _ in enumerate(fovs):
         tasks.append(
             dask.delayed(hull_fov)(
                 fov_cyto_seg_path[i],
-                fov_hulls_path[i]
+                fov_hulls_path[i],
+                max_n[i]
             )
         )
     return tasks
 
 def hull_fov(
     fov_cyto_seg_path,
-    fov_hulls_path
+    fov_hulls_path,
+    max_n
 ):
     from starmap import storage
     from starmap.segmentation import convex_hull
@@ -430,6 +433,7 @@ def hull_fov(
     labels = storage.read_array(fov_cyto_seg_path)
     hulls = convex_hull.find_hulls(labels, tuple(np.zeros_like(labels.shape)))
     (hulls,) = utils_lib.compute(hulls)
+    hulls.index += max_n
     hulls.to_parquet(fov_hulls_path, engine='pyarrow')
     #task = storage.write_df(hulls, fov_hulls_path, overwrite=True)
     return None

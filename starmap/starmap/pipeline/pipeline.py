@@ -1179,41 +1179,6 @@ def get_schema_and_models(db_name=None):
                 self.insert1(key)
 
         @schema
-        class ComputeHullsFOV(dj.Computed, PathTableMixin):
-            definition = """
-            # gpu
-            -> SegmentFOV
-            ---
-            hulls_begin_ts: timestamp
-            hulls_end_ts = CURRENT_TIMESTAMP : timestamp
-            """
-
-            def make(self, key):
-
-                key["hulls_begin_ts"] = datetime.utcnow()
-
-                (
-                    fovs,
-                    fov_cyto_seg_path,
-                    fov_hulls_path,
-                ) = (Pipeline.FOVPaths & key).fetch(
-                        "fov_number",
-                        "fov_cyto_seg_path",
-                        "fov_hulls_path",
-                )
-
-                from starmap import segmentation
-
-                tasks = segmentation.hull_fovs(
-                    fovs,
-                    fov_cyto_seg_path,
-                    fov_hulls_path
-                )
-                utils_lib.compute(tasks)
-
-                self.insert1(key)
-
-        @schema
         class CenterOfMassFOV(dj.Computed, PathTableMixin):
             definition = """
             # gpu
@@ -1247,6 +1212,47 @@ def get_schema_and_models(db_name=None):
                 )
                 (seg_max_n,) = utils_lib.compute(seg_max_n)
                 key["fov_max_ns"] = np.array([max_n[1] for max_n in seg_max_n])
+
+                self.insert1(key)
+
+        @schema
+        class ComputeHullsFOV(dj.Computed, PathTableMixin):
+            definition = """
+            # gpu
+            -> CenterOfMassFOV
+            ---
+            hulls_begin_ts: timestamp
+            hulls_end_ts = CURRENT_TIMESTAMP : timestamp
+            """
+
+            def make(self, key):
+
+                key["hulls_begin_ts"] = datetime.utcnow()
+
+                (
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_hulls_path,
+                ) = (Pipeline.FOVPaths & key).fetch(
+                        "fov_number",
+                        "fov_cyto_seg_path",
+                        "fov_hulls_path",
+                )
+
+                seg_max_n = (Pipeline.CenterOfMassFOV & key).fetch1(
+                    'fov_max_ns'
+                )
+                seg_max_n = np.cumsum(seg_max_n)
+
+                from starmap import segmentation
+
+                tasks = segmentation.hull_fovs(
+                    fovs,
+                    fov_cyto_seg_path,
+                    fov_hulls_path,
+                    seg_max_n
+                )
+                utils_lib.compute(tasks)
 
                 self.insert1(key)
 
