@@ -411,7 +411,7 @@ def _feature_join_fov(
     label_offset = da.where(labels > 0, np.int32(max_n), np.int32(0))
     labels += label_offset
     lout = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
-    
+    lout = utils_lib.compute(lout)
 
 
     # renumber ddf_com index values to be unique across FOVs
@@ -433,7 +433,7 @@ def _feature_join_fov(
     # rechunk all dimensions to no-chunking
     labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
     df_join = feature_segment_join.join(dd.from_pandas(local_features, npartitions=1), labels)
-    df_join, lout = utils_lib.compute(df_join, lout)
+    (df_join,) = utils_lib.compute(df_join)
     
     # tag by segment count
     df_join["size"] = ddf_com[df_join["segment_id"]]["count"]
