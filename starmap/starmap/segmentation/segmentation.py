@@ -352,7 +352,7 @@ def copy_morph_fov(
     cyto_fn = os_lib.join(path_rna, f"CH_{rna_chn}", f"F{fov.zfill(fov_len)}.tif")
     dapi_fn = os_lib.join(path_dapi, f"CH_{dapi_chn}", f"F{fov.zfill(fov_len)}.tif")
     morph_im = np.stack([io_lib.read_tiff(cyto_fn), io_lib.read_tiff(dapi_fn)], axis=-1)
-    morph_im = da.from_array(morph_im, chunks=[96, shape[1]//2, shape[2]//2, -1])
+    morph_im = da.from_array(morph_im, chunks=[96, shape[1]//4, shape[2]//4, -1])
     task = storage.write_array(morph_im, morph_path, overwrite=True)
     out = utils_lib.compute(task)
     return out
@@ -431,7 +431,7 @@ def hull_fov(
     from starmap.segmentation import convex_hull
     from starmap.utils import utils_lib
     labels = storage.read_array(fov_cyto_seg_path)
-    hulls = convex_hull.find_hulls(labels, tuple(np.zeros_like(labels.shape)))
+    hulls = convex_hull.find_hulls(labels, tuple(128*np.ones_like(labels.shape)))
     (hulls,) = utils_lib.compute(hulls)
     hulls.index += max_n
     hulls.to_parquet(fov_hulls_path, engine='pyarrow')
