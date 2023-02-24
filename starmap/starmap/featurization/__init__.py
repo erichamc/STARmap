@@ -436,7 +436,7 @@ def _feature_join_fov(
     (df_join,) = utils_lib.compute(df_join)
     
     # tag by segment count
-    df_join["size"] = ddf_com[df_join["segment_id"]]["count"]
+    df_join["size"] = ddf_com.loc[df_join["segment_id"],:]["count"]
     df_join.to_parquet(fov_dot_seg_labels, engine='pyarrow')
     #out = storage.write_df(dd.from_pandas(df_join, 1), fov_dot_seg_labels, overwrite=True)
     #utils_lib.compute(out)
