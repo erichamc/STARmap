@@ -1152,7 +1152,7 @@ def get_schema_and_models(db_name=None):
                 resolution_nm = res_query.fetch1("acquisition_round_resolution")
 
                 diameter_pixels= (np.array([8, 8, 8]) / (np.array(resolution_nm) * 0.001)).astype(np.int16)
-                fast_mode = True#params["fast_mode"]
+                fast_mode = False#params["fast_mode"]
 
                 (
                     fovs,
@@ -1372,11 +1372,11 @@ def get_schema_and_models(db_name=None):
                 from starmap import storage
                 import dask.dataframe as dd
                 import pandas as pd
-                all_assignments = dd.concat([storage.read_df(dot_seg_path) for dot_seg_path in fov_dot_seg_labels]).repartition(n_partitions=1)
+                all_assignments = dd.concat([storage.read_df(dot_seg_path) for dot_seg_path in fov_dot_seg_labels]).repartition(npartitions=1)
                 (all_assignments,) = utils_lib.compute(all_assignments, scheduler='processes')
                 ix = all_assignments.index.duplicated(keep=False)
                 # the following operation deduplicates cell segments across FOVs
-                deduplicated = all_assignments[ix].sort("count").drop_duplicates(keep='last')
+                deduplicated = all_assignments[ix].sort_values("size").drop_duplicates(keep='last')
                 unique_assignments = pd.concat([all_assignments[~ix], deduplicated])
                 assigned_segments = np.unique(unique_assignments["segment_id"])
 
@@ -1386,22 +1386,22 @@ def get_schema_and_models(db_name=None):
                 global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
                 global_comb_coords = global_comb_coords.join(unique_assignments)
-                global_comb_coords = global_comb_coords.rename(column={'segment_id': "cell_id"})
+                global_comb_coords = global_comb_coords.rename(columns={'segment_id': "cell_id"})
                 
                 # join fov amplicon gene assignments
-                all_decoding = dd.concat([storage.read_df(comb_gene_path) for comb_gene_path in fov_combinatorial_genes_paths]).repartition(n_partitions=1)
+                all_decoding = dd.concat([storage.read_df(comb_gene_path) for comb_gene_path in fov_combinatorial_genes_paths]).repartition(npartitions=1)
                 (all_decoding,) = utils_lib.compute(all_decoding, scheduler='processes')
 
                 all_amplicons = global_comb_coords.join(all_decoding)
 
                 # join fov ddf_hull
-                all_hulls = dd.concat([storage.read_df(fov_hulls_path) for fov_hulls_path in fov_hulls_paths]).repartition(n_partitions=1)
+                all_hulls = dd.concat([storage.read_df(fov_hulls_path) for fov_hulls_path in fov_hulls_paths]).repartition(npartitions=1)
                 # filter hulls with no assigned_segments
                 all_hulls = all_hulls[assigned_segments]
                 (all_hulls,) = utils_lib.compute(all_hulls, scheduler='processes')
 
                 # join fov com
-                all_com = dd.concat([storage.read_df(fov_com_path) for fov_com_path in fov_com_paths]).repartition(n_partitions=1)
+                all_com = dd.concat([storage.read_df(fov_com_path) for fov_com_path in fov_com_paths]).repartition(npartitions=1)
                 all_com = all_com[assigned_segments]
                 (all_com,) = utils_lib.compute(all_com, scheduler='processes')
 
