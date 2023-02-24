@@ -421,8 +421,8 @@ def _feature_join_fov(
     ddf_com, com_write = utils_lib.compute(ddf_com, com_write)
 
     local_features = global_comb_coords[
-        global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1]) &
-        global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2])
+        global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1], inclusive='left') &
+        global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2], inclusive='left')
     ]
     # OK to overwrite underlying coord ddf in memory
     # Convert position to FOV-local coordinates
