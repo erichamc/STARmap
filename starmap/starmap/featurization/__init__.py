@@ -410,8 +410,8 @@ def _feature_join_fov(
     labels = storage.read_array(fov_cyto_seg_path)
     label_offset = da.where(labels > 0, np.int32(max_n), np.int32(0))
     labels += label_offset
-    lout = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
-    lout = utils_lib.compute(lout)
+    #lout = storage.write_array(labels, fov_cyto_seg_path, overwrite=True)
+    #lout = utils_lib.compute(lout)
 
 
     # renumber ddf_com index values to be unique across FOVs
