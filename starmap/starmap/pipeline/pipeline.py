@@ -940,7 +940,7 @@ def get_schema_and_models(db_name=None):
                     # hardcoding these structuring parameters in for now
                     diameter = np.hstack([5, (np.array([500, 500])/resolution[1:]).astype(np.int)])
                     separation = np.array([600,300,300])/resolution
-                    minmass = [50, 50, 200, 200]
+                    minmass = [20, 50, 50, 50]
                     depth = np.max([diameter//2, separation], axis=0)
 
                     from starmap import featurization
