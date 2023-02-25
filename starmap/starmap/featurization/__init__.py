@@ -420,8 +420,9 @@ def _feature_join_fov(
     # renumber ddf_com index values to be unique across FOVs
     ddf_com = storage.read_df(fov_com_path)
     ddf_com.index += max_n
-    com_write = storage.write_df(ddf_com, fov_com_path, overwrite=True)
-    ddf_com, com_write = utils_lib.compute(ddf_com, com_write)
+    (ddf_com,) = utils_lib.compute(ddf_com)
+    #com_write = storage.write_df(ddf_com, fov_com_path, overwrite=True)
+    #ddf_com, com_write = utils_lib.compute(ddf_com, com_write)
 
     local_features = global_comb_coords[
         global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1], inclusive='left') &

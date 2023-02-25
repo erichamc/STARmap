@@ -940,7 +940,7 @@ def get_schema_and_models(db_name=None):
                     # hardcoding these structuring parameters in for now
                     diameter = np.hstack([5, (np.array([500, 500])/resolution[1:]).astype(np.int)])
                     separation = np.array([600,300,300])/resolution
-                    minmass = [20, 50, 50, 50]
+                    minmass = [20, 50, 100, 100]
                     depth = np.max([diameter//2, separation], axis=0)
 
                     from starmap import featurization
@@ -1394,15 +1394,25 @@ def get_schema_and_models(db_name=None):
 
                 all_amplicons = global_comb_coords.join(all_decoding)
 
+                seg_max_n = (Pipeline.CenterOfMassFOV & key).fetch1(
+                    'fov_max_ns'
+                )
+                seg_max_n = np.cumsum(seg_max_n)
+
                 # join fov ddf_hull
                 all_hulls = dd.concat([storage.read_df(fov_hulls_path) for fov_hulls_path in fov_hulls_paths]).repartition(npartitions=1)
                 # filter hulls with no assigned_segments
-                all_hulls = all_hulls[assigned_segments]
+                all_hulls = all_hulls.loc[assigned_segments,:]
                 (all_hulls,) = utils_lib.compute(all_hulls, scheduler='processes')
 
                 # join fov com
-                all_com = dd.concat([storage.read_df(fov_com_path) for fov_com_path in fov_com_paths]).repartition(npartitions=1)
-                all_com = all_com[assigned_segments]
+                df_list = []
+                for i,fov_com_path in enumerate(fov_com_paths):
+                    com = storage.read_df(fov_com_path)
+                    com.index += seg_max_n[i]
+                    df_list.append(com)
+                all_com = dd.concat(df_list).repartition(npartitions=1)
+                all_com = all_com.loc[assigned_segments,:]
                 (all_com,) = utils_lib.compute(all_com, scheduler='processes')
 
                 key["ddf_amplicon"] = storage.pd_to_bytes(all_amplicons)
