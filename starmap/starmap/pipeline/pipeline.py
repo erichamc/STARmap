@@ -707,6 +707,8 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_fov_len"
                 )
 
+                max_shift = 120.
+
                 from starmap import registration
                 fov_round_shifts = registration.calculate_orthoreg(
                     fovs,
@@ -715,7 +717,8 @@ def get_schema_and_models(db_name=None):
                     dapi_ref_chn,
                     rounds,
                     round_paths,
-                    fov_len
+                    fov_len,
+                    max_shift
                     )
                 
                 fov_round_shifts = utils_lib.compute(fov_round_shifts)[0]

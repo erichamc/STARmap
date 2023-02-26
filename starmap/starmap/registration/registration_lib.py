@@ -124,7 +124,7 @@ def apply_shift_chunk(data, shift):
 
 
 
-def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_len):
+def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift):
     """ Calculates ZYX rigid translation alignment of fields of view by round to
     a reference round.
     """
@@ -139,13 +139,14 @@ def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_le
                 ref_chn,
                 rounds,
                 paths,
-                fov_len
+                fov_len,
+                max_shift
             )
         )
     
     return fov_round_shifts
 
-def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len):
+def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift=120.):
     """ Calculates ZYX rigid translation alignment of one FOV by round to
     a reference round. Includes data loading.
     """
@@ -163,14 +164,14 @@ def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_le
     for i,r in enumerate(align_rounds):
         fov_round_fn = os_lib.glob(os_lib.join(align_paths[i], f'CH_{ref_chn}', f'F{fov.zfill(fov_len)}.tif'))[0]
         img = io_lib.read_tiff(fov_round_fn)
-        shifts.append(find_projection_shifts(ref_projections, img, upsample_factor=10))
+        shifts.append(find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=max_shift))
         del img
     
     fov_shifts = dict(zip(align_rounds, shifts))
     fov_shifts[ref_round] = np.zeros(3) # reference round has zero shifts
     return fov_shifts
 
-def find_projection_shifts(ref_projections, img, upsample_factor=10):
+def find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=120.):
 
     from skimage.registration import phase_cross_correlation as cpu_pcc
 
@@ -187,5 +188,7 @@ def find_projection_shifts(ref_projections, img, upsample_factor=10):
     shifts[[0,2]] += ortho_shifts[1]
     shifts[[0,1]] += ortho_shifts[2]
     shifts /= 2.
+    if np.any(shifts>max_shift):
+        shifts = np.zeros(3)
     
     return shifts
