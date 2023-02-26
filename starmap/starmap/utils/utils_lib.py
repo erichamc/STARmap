@@ -80,7 +80,7 @@ def get_central_fovs(layout):
     else:
         wx1, wx2 = np.int(np.floor(sx/2))-1, np.int(np.floor(sx/2))+1
 
-    return layout[wy1:wy2, wx1:wx2].flatten().astype('str')
+    return layout[:, wy1:wy2, wx1:wx2].flatten().astype('str')
 
 
 def ellipsoid(radius_z, radius_y, radius_x, dtype=np.uint8):

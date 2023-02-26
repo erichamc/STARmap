@@ -6,8 +6,18 @@ import os
 import re
 import shutil
 from urllib import request
+import subprocess
+
+from tenacity import (
+    before_sleep_log,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_fixed,
+)
 
 from starmap.utils import command_lib
+
 
 logger = logging.getLogger(__name__)
 
@@ -110,7 +120,15 @@ def remove(path):
         return gcs().rm(path)
     return os.remove(path)
 
-
+# Not sure if there is any reason not to decorate this with a
+# retry loop. Empirically gcloud seems to randomly fail on
+# copies and succeeds on second attempt.
+@retry(
+    retry=(retry_if_exception_type(subprocess.CalledProcessError)),
+    stop=stop_after_attempt(2),
+    wait=wait_fixed(30),
+    before_sleep=before_sleep_log(logger, logging.DEBUG),
+)
 def copy(src, dst):
     src_gcs = is_gcs(src)
     dst_gcs = is_gcs(dst)

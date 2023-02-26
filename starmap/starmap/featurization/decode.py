@@ -164,10 +164,10 @@ def decoding_function(spots, barcodes_01,
     # 'norm_const': constants used for normalization of spots prior to model fitting
 
     # if cuda available, runs on gpu
-    #if torch.cuda.is_available():
-    #    torch.set_default_tensor_type('torch.cuda.FloatTensor')
-    #else:
-    torch.set_default_tensor_type("torch.FloatTensor")
+    if torch.cuda.is_available():
+        torch.set_default_tensor_type('torch.cuda.FloatTensor')
+    else:
+        torch.set_default_tensor_type("torch.FloatTensor")
             
     N = spots.shape[0]
     if N == 0:

@@ -1378,6 +1378,7 @@ def get_schema_and_models(db_name=None):
                 # the following operation deduplicates cell segments across FOVs
                 deduplicated = all_assignments[ix].sort_values("size").drop_duplicates(keep='last')
                 unique_assignments = pd.concat([all_assignments[~ix], deduplicated])
+                unique_assignments.segment_id = unique_assignments.segment_id.astype("Int64")
                 assigned_segments = np.unique(unique_assignments["segment_id"])
 
                 global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
@@ -1387,7 +1388,7 @@ def get_schema_and_models(db_name=None):
 
                 global_comb_coords = global_comb_coords.join(unique_assignments)
                 global_comb_coords = global_comb_coords.rename(columns={'segment_id': "cell_id"})
-                
+
                 # join fov amplicon gene assignments
                 all_decoding = dd.concat([storage.read_df(comb_gene_path) for comb_gene_path in fov_combinatorial_genes_paths]).repartition(npartitions=1)
                 (all_decoding,) = utils_lib.compute(all_decoding, scheduler='processes')
@@ -1399,21 +1400,32 @@ def get_schema_and_models(db_name=None):
                 )
                 seg_max_n = np.cumsum(seg_max_n)
 
+                abs_position_map = (Pipeline.Stitch & key).fetch1(
+                    "abs_position_map"
+                )
+
                 # join fov ddf_hull
-                all_hulls = dd.concat([storage.read_df(fov_hulls_path) for fov_hulls_path in fov_hulls_paths]).repartition(npartitions=1)
+                hull_list = []
+                for i,fov in enumerate(fovs):
+                    hulls = storage.read_df(fov_hulls_paths[i])
+                    (hulls,) = utils_lib.compute(hulls, scheduler='processes')
+                    hulls.hull = hulls.hull.apply(lambda h: np.stack(h) + np.hstack([0, abs_position_map[fov]]).astype(np.int32))
+                    hull_list.append(hulls)
+                all_hulls = pd.concat(hull_list)
                 # filter hulls with no assigned_segments
-                all_hulls = all_hulls.loc[assigned_segments,:]
-                (all_hulls,) = utils_lib.compute(all_hulls, scheduler='processes')
+                all_hulls = all_hulls.loc[all_hulls.index.isin(assigned_segments),:]
 
                 # join fov com
                 df_list = []
-                for i,fov_com_path in enumerate(fov_com_paths):
-                    com = storage.read_df(fov_com_path)
+                for i,fov in enumerate(fovs):
+                    com = storage.read_df(fov_com_paths[i])
+                    (com,) = utils_lib.compute(com, scheduler='processes')
                     com.index += seg_max_n[i]
+                    com.com_1 += abs_position_map[fov][0]
+                    com.com_2 += abs_position_map[fov][1]
                     df_list.append(com)
-                all_com = dd.concat(df_list).repartition(npartitions=1)
+                all_com = pd.concat(df_list)
                 all_com = all_com.loc[assigned_segments,:]
-                (all_com,) = utils_lib.compute(all_com, scheduler='processes')
 
                 key["ddf_amplicon"] = storage.pd_to_bytes(all_amplicons)
                 key["ddf_cell"] = storage.pd_to_bytes(all_com)
