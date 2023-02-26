@@ -222,7 +222,7 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
         shifts = np.expand_dims(shift+affine_translate, (0, 1, 2, 3)).astype(np.float32)
         shifts = da.from_array(np.tile(shifts, (1, num_slices, 1, 1, 1))).rechunk({1: 1})
         img = registration.apply_shifts(img, shifts, depth)
-        (img,) = utils_lib.compute(img, scheduler="synchronous")
+        (img,) = utils_lib.compute(img)
         img = np.squeeze(img)
     return img
 
