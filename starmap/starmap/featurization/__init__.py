@@ -225,9 +225,6 @@ def _detect_combinatorial_fov(
         data, diameter, minmass, separation, depth,
     )
     ddf_coords = dd.concat(ddf_array.flatten().tolist())
-    # exclude borders
-    ddf_coords = ddf_coords[ddf_coords.x.between(0.001, shape[2]-0.001) & 
-                            ddf_coords.y.between(0.001, shape[1]-0.001)]
     # restrict detected amplicons to only ones within the FOV priority bounds
     ddf_coords = ddf_coords[ddf_coords['y'].between(priority_bounds['top'], priority_bounds['bottom']) & ddf_coords['x'].between(priority_bounds['left'], priority_bounds['right'])]
     ddf_coords = ddf_coords.repartition(npartitions=1)
