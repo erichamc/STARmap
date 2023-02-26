@@ -2,7 +2,7 @@ import dask
 import numpy as np
 
 from starmap.storage import terastitcher_xml
-from starmap.utils import io_lib, os_lib
+from starmap.utils import io_lib, os_lib, utils_lib
 
 from . import preprocess, rescaling
 
@@ -106,7 +106,8 @@ def preprocess_tiff(
 
     # Cannot have multiple threads accessing GPU on the worker, so process each chunk sequentially
     # using 'synchronous'
-    data = data.astype(orig_type).compute(scheduler="synchronous")
+    data = data.astype(orig_type)
+    (data,) = utils_lib.compute(data, scheduler="synchronous")
     io_lib.write_tiff(out_file, data)
 
 
@@ -173,8 +174,6 @@ def _align_and_filter(
     if do_shift or do_filter:
         img = io_lib.read_tiff(fov_inpath)
         orig_type = img.dtype
-        if do_shift:
-            img = preprocess.apply_transforms(img, channel_affine, fov_shift)
         if do_filter:
             sigma_low = np.array([200.,100.,100.])/resolution_nm
             sigma_high = 3*sigma_low
@@ -190,5 +189,9 @@ def _align_and_filter(
                         mincut=2,
                         block_size_voxels=2 ** 24,
             )
-            img = img.astype(orig_type).compute(scheduler="synchronous")
+            img = img.astype(orig_type)
+            (img,) = utils_lib.compute(img, scheduler="synchronous")
+        if do_shift:
+            img = preprocess.apply_transforms(img, channel_affine, fov_shift)
+            img = img.astype(orig_type)
         io_lib.write_tiff(fov_outpath, img)

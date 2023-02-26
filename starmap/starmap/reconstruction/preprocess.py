@@ -199,6 +199,7 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
     import cupy as cp
     from cupyx.scipy import ndimage
     from starmap import registration
+    from starmap.utils import utils_lib
 
     img_mem = img.size * img.itemsize
     # If we can fit the whole thing onto the GPU, just go for it
@@ -220,7 +221,8 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
         affine_translate = np.hstack([0.0, affine[2]])
         shifts = np.expand_dims(shift+affine_translate, (0, 1, 2, 3)).astype(np.float32)
         shifts = da.from_array(np.tile(shifts, (1, num_slices, 1, 1, 1))).rechunk({1: 1})
-        img = np.squeeze(registration.apply_shifts(img, shifts, depth).compute(scheduler="synchronous"))
+        img = np.squeeze(registration.apply_shifts(img, shifts, depth))
+        (img,) = utils_lib.compute(img, scheduler="synchronous")
     return img
 
 
