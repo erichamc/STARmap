@@ -43,7 +43,7 @@
         },
         {
             "table": "DecodeCombinatorialFOV",
-            "kind": "cpu",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {

@@ -165,8 +165,6 @@ def decoding_function(spots, barcodes_01,
 
     # if cuda available, runs on gpu
     if torch.cuda.is_available():
-        import os
-        os.unsetenv("LD_LIBRARY_PATH")
         torch.set_default_tensor_type('torch.cuda.FloatTensor')
     else:
         torch.set_default_tensor_type("torch.FloatTensor")
@@ -196,6 +194,8 @@ def decoding_function(spots, barcodes_01,
 
     # normalize spot values
     ind_keep = np.where(np.sum(data.cpu().numpy() < np.percentile(data.cpu().numpy(), up_prc_to_remove, axis=0), axis=1) == D)[0] if up_prc_to_remove < 100 else np.arange(0, N)
+    if len(ind_keep)==0:
+        ind_keep = np.arange(0,N)
     s = torch.tensor(np.percentile(data[ind_keep, :].cpu().numpy(), 60, axis=0))
     max_s = torch.tensor(np.percentile(data[ind_keep, :].cpu().numpy(), 99.9, axis=0))
     min_s = torch.min(data[ind_keep, :], dim=0).values
