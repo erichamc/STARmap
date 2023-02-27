@@ -219,13 +219,13 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
         num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
         # chunk along z
         step = int(np.ceil(img.shape[0]/num_slices))
-        img = da.from_array(np.expand_dims(img,0), chunks=[1, step, img.shape[1], img.shape[2]])
+        img = da.from_array(np.expand_dims(img,0), chunks=[1, step, img.shape[1]//2, img.shape[2]//2])
         depth = np.ceil(np.abs(shift)).copy().astype(np.int32)
-        depth[1:] = 0
+        #depth[1:] = 0
         # use dask to chunk shift operation in z while using data from borders 
         affine_translate = np.hstack([0.0, affine[2]])
         shifts = np.expand_dims(shift+affine_translate, (0, 1, 2, 3)).astype(np.float32)
-        shifts = da.from_array(np.tile(shifts, (1, num_slices, 1, 1, 1))).rechunk({1: 1})
+        shifts = da.from_array(np.tile(shifts, (1, num_slices, 2, 2, 1))).rechunk({1: 1, 2: 1, 3: 1})
         img = registration.apply_shifts(img, shifts, depth)
         (img,) = utils_lib.compute(img, scheduler='synchronous')
         img = np.squeeze(img)
