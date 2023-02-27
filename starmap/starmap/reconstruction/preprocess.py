@@ -215,6 +215,10 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
     # Otherwise, subdivide along z -- first with Dask, then by chunking on CPU
     else:
         img = apply_affine(img, affine, max_img_slice_bytes=max_img_slice_bytes)
+        mempool = cp.get_default_memory_pool()
+        pinned_mempool = cp.get_default_pinned_memory_pool()
+        mempool.free_all_blocks()
+        pinned_mempool.free_all_blocks()
         num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
         # chunk along z
         step = int(np.ceil(img.shape[0]/num_slices))
