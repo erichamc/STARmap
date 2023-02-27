@@ -129,7 +129,9 @@ def preprocess_chunk(
     if sigmas is not None:
         chunk_cp = filters.dog(chunk_cp, sigmas[0], sigmas[1], mincut)
 
-    return cp.asnumpy(chunk_cp)
+    chunk = cp.asnumpy(chunk_cp)
+    del chunk_cp
+    return chunk
 
                        
 def apply_affine(img, transformation, max_img_slice_bytes=6e8):
@@ -151,7 +153,7 @@ def apply_affine(img, transformation, max_img_slice_bytes=6e8):
         )
     return result
 
-def _apply_affine(im, transformation):
+def _apply_affine(img, transformation):
     """ Apply a rotation, rescaling, and translation (in 2D) to a 3D image stack.
     Transform is a tuple of 2D (XY) (rotation, scale) and 3D translation, defined from reference->im.
     Applying the transformation is rotate(-rotation), rescale(1/rescale), shift(translation)
@@ -159,7 +161,7 @@ def _apply_affine(im, transformation):
     import cupy as cp
     from cupyx.scipy import ndimage
 
-    orig_shape = im.shape
+    orig_shape = img.shape
     angle, scale, translation = transformation
     
     doRotate = not (np.abs(angle)<1e-6)
@@ -168,13 +170,13 @@ def _apply_affine(im, transformation):
     
     # if no transform to be done, pass through
     if (not doRotate) and (not doScale):# and (not doShift):
-        return im
+        return img
     
     angle = cp.array(-angle)
     scale = cp.array([1.00, float(1/scale), float(1/scale)])
     translation = cp.hstack([0.0, cp.array(translation)])
     
-    im = cp.asarray(im)
+    im = cp.asarray(img)
     if doRotate:
         im = ndimage.rotate(im, angle, axes=(1,2), reshape=False)
     if doScale:
@@ -192,7 +194,9 @@ def _apply_affine(im, transformation):
         im = im[:, np.floor(np.abs(yfill)).astype('int'):-np.ceil(np.abs(yfill)).astype('int'), :][:,:orig_shape[1],:]
     if (xfill<0):
         im = im[:, :, np.floor(np.abs(xfill)).astype('int'):-np.ceil(np.abs(xfill)).astype('int')][:,:,:orig_shape[2]]
-    return cp.asnumpy(im)
+    img = cp.asnumpy(im)
+    del im
+    return img
 
 def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
     
