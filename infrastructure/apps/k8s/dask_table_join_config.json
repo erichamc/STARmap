@@ -38,12 +38,12 @@
         },
         {
             "table": "FeaturizeSequentialFOV",
-            "kind": "cpu",
+            "kind": "gpu-2",
             "max_calls": 1
         },
         {
             "table": "DecodeCombinatorialFOV",
-            "kind": "gpu-2",
+            "kind": "cpu",
             "max_calls": 1
         },
         {

@@ -165,6 +165,8 @@ def decoding_function(spots, barcodes_01,
 
     # if cuda available, runs on gpu
     if torch.cuda.is_available():
+        import os
+        os.unsetenv("LD_LIBRARY_PATH")
         torch.set_default_tensor_type('torch.cuda.FloatTensor')
     else:
         torch.set_default_tensor_type("torch.FloatTensor")
