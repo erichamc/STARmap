@@ -188,7 +188,7 @@ def find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=1
     shifts[[0,2]] += ortho_shifts[1]
     shifts[[0,1]] += ortho_shifts[2]
     shifts /= 2.
-    if np.any(shifts>max_shift):
+    if np.any(np.abs(shifts)>max_shift):
         shifts = np.zeros(3)
     
     return shifts
