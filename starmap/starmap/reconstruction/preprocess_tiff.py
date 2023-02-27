@@ -190,7 +190,7 @@ def _align_and_filter(
                         block_size_voxels=2 ** 24,
             )
             img = img.astype(orig_type)
-            (img,) = utils_lib.compute(img)
+            (img,) = utils_lib.compute(img, scheduler="synchronous")
         if do_shift:
             img = preprocess.apply_transforms(img, channel_affine, fov_shift)
             img = img.astype(orig_type)

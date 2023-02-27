@@ -12,7 +12,7 @@
         },
         {
             "table": "PreprocessRound",
-            "kind": "gpu-2",
+            "kind": "gpu",
             "max_calls": 1
         },
         {
