@@ -208,17 +208,14 @@ def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
     img_mem = img.size * img.itemsize
     # If we can fit the whole thing onto the GPU, just go for it
     if img_mem <= max_img_slice_bytes:
-        img = cp.array(img)
+        img = cp.array(img.astype(np.float32))
         img = _apply_affine(img, affine)
         img = ndimage.shift(img, cp.array(shift), output=img)
 
     # Otherwise, subdivide along z -- first with Dask, then by chunking on CPU
     else:
+        img = img.astype(np.float32)
         img = apply_affine(img, affine, max_img_slice_bytes=max_img_slice_bytes)
-        mempool = cp.get_default_memory_pool()
-        pinned_mempool = cp.get_default_pinned_memory_pool()
-        mempool.free_all_blocks()
-        pinned_mempool.free_all_blocks()
         num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
         # chunk along z
         step = int(np.ceil(img.shape[0]/num_slices))
