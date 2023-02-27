@@ -467,5 +467,8 @@ def center_of_mass_fov(
     (df_com,) = utils_lib.compute(df_com)
     df_com.to_parquet(fov_com_path, engine='pyarrow')
     #(df_com, out) = utils_lib.compute(df_com, out, scheduler='synchronous')
-    df_com_max = df_com.index.values.max()
+    if df_com.shape[0] == 0:
+        df_com_max = 0
+    else:
+        df_com_max = df_com.index.values.max()
     return df_com_max
