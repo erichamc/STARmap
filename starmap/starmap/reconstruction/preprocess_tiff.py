@@ -171,6 +171,7 @@ def _align_and_filter(
 ):
     """ Aligns, filters a given round-channel-fov stack, and writes the data.
     """
+    import cupy as cp
     if do_shift or do_filter:
         img = io_lib.read_tiff(fov_inpath)
         orig_type = img.dtype
@@ -191,6 +192,10 @@ def _align_and_filter(
             )
             img = img.astype(orig_type)
             (img,) = utils_lib.compute(img, scheduler="synchronous")
+            mempool = cupy.get_default_memory_pool()
+            pinned_mempool = cupy.get_default_pinned_memory_pool()
+            mempool.free_all_blocks()
+            pinned_mempool.free_all_blocks()
         if do_shift:
             img = preprocess.apply_transforms(img, channel_affine, fov_shift)
             img = img.astype(orig_type)
