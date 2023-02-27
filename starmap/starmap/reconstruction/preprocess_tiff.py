@@ -192,8 +192,8 @@ def _align_and_filter(
             )
             img = img.astype(orig_type)
             (img,) = utils_lib.compute(img, scheduler="synchronous")
-            mempool = cupy.get_default_memory_pool()
-            pinned_mempool = cupy.get_default_pinned_memory_pool()
+            mempool = cp.get_default_memory_pool()
+            pinned_mempool = cp.get_default_pinned_memory_pool()
             mempool.free_all_blocks()
             pinned_mempool.free_all_blocks()
         if do_shift:
