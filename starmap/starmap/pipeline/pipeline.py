@@ -996,7 +996,6 @@ def get_schema_and_models(db_name=None):
 
                 self.insert1(key)
 
-
         @schema
         class FeaturizeSequentialFOV(dj.Computed, PathTableMixin):
             definition = """

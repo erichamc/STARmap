@@ -341,7 +341,7 @@ def _decode_fov(
     spot_values = decode.pivot_table_3d(fov_signal, 'feature', 'channel', 'round', 'signal')
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     try:
-        out = decode.decoding_function(spot_values, barcode_array, batch_size=500)
+        out = decode.decoding_function(spot_values, barcode_array, batch_size=15000)
 
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
