@@ -373,6 +373,14 @@ def feature_join_fovs(
     """
     joins = []
     for i, fov in enumerate(fovs):
+        abs_position = abs_position_map[fov]
+        local_features = global_comb_coords[
+            global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1], inclusive='left') &
+            global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2], inclusive='left')
+        ].copy()
+        # OK to overwrite underlying coord ddf in memory
+        # Convert position to FOV-local coordinates
+        local_features.loc[:, ['y','x']] -=  abs_position
         joins.append(
             dask.delayed(_feature_join_fov)(
                 fov,
@@ -382,8 +390,8 @@ def feature_join_fovs(
                 fov_hulls_paths[i],
                 running_max_n[i],
                 global_comb_coords,
-                abs_position_map[fov],
-                shape
+                shape,
+                local_features
             )
         )
     return joins
@@ -396,8 +404,8 @@ def _feature_join_fov(
     fov_hull_path,
     max_n,
     global_comb_coords,
-    abs_position,
-    shape
+    shape,
+    local_features
 ):
     """
     For each FOV segment labels
@@ -425,14 +433,6 @@ def _feature_join_fov(
     (ddf_com,) = utils_lib.compute(ddf_com)
     #com_write = storage.write_df(ddf_com, fov_com_path, overwrite=True)
     #ddf_com, com_write = utils_lib.compute(ddf_com, com_write)
-
-    local_features = global_comb_coords[
-        global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1], inclusive='left') &
-        global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2], inclusive='left')
-    ]
-    # OK to overwrite underlying coord ddf in memory
-    # Convert position to FOV-local coordinates
-    local_features.loc[:, ['y','x']] -=  abs_position
 
     from . import feature_segment_join
     # index is dots feature index, column is segment_id

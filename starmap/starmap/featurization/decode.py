@@ -78,15 +78,10 @@ def chol_sigma_from_vec(sigma_vec, D):
 
 
 def e_step(data, w, theta, sigma, N, K, print_training_progress):
-    class_probs = torch.ones(N, K)
-    if print_training_progress:
-        for k in range(K):
-            dist = MultivariateNormal(theta[k], sigma)
-            class_probs[:, k] = w[k] * torch.exp(dist.log_prob(data))
-    else:
-        for k in range(K):
-            dist = MultivariateNormal(theta[k], sigma)
-            class_probs[:, k] = w[k] * torch.exp(dist.log_prob(data))
+    class_probs = torch.ones(N, K, device='cpu')
+    for k in range(K):
+        dist = MultivariateNormal(theta[k], sigma)
+        class_probs[:, k] = (w[k] * torch.exp(dist.log_prob(data))).cpu()
 
     class_prob_norm = class_probs.div(torch.sum(class_probs, dim=1, keepdim=True))
     # class_prob_norm[torch.isnan(class_prob_norm)] = 0

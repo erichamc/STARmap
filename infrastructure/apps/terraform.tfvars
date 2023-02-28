@@ -1,4 +1,4 @@
-starmap_image_tag = "2023.2.27.4"
+starmap_image_tag = "2023.2.27.5"
 
 enable_done_file_monitor = false
 
@@ -8,6 +8,7 @@ runner_specs = {
   "cpu-2" : { "memory" : "10G", "replicas" : 2},
   "gpu" : { "memory" : "10G", "replicas" : 2},
   "gpu-2" : { "memory" : "10G", "replicas" : 2},
+  "decode" : { "memory" : "10G", "replicas" : 1},
   "segment" : { "memory" : "10G", "replicas" : 2},
   "stitch" : { "memory" : "10G", "replicas" : 2},
 }
