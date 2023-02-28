@@ -350,7 +350,7 @@ def _decode_fov(
         decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
         decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
 
-    except (IndexError, ValueError) as e:
+    except (IndexError, ValueError, KeyError) as e:
         decoded_spots_df = pd.DataFrame(index=unique_indices, columns=['Name', 'Code', 'Probability'])
     decoded_spots_df.index.name = 'feature'
     decoded_spots_df.to_parquet(fov_genes_path, engine='pyarrow')

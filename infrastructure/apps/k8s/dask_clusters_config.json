@@ -40,9 +40,9 @@
         "adapt": true
     },
     "decode": {
-        "worker_cores": 16,
-        "reserved_cores": 16,
-        "worker_memory": 104,
+        "worker_cores": 14,
+        "reserved_cores": 14,
+        "worker_memory": 91,
         "min_workers": 1,
         "num_workers": 100,
         "num_gpus": 1,
