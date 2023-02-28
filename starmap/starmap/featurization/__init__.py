@@ -334,23 +334,23 @@ def _decode_fov(
     import pandas as pd
 
     fov_signal = storage.read_df(fov_signal_path)
-    (fov_signal,) = utils_lib.compute(fov_signal)
+    (fov_signal,) = utils_lib.compute(fov_signal, scheduler='synchronous')
     fov_signal['feature'] = fov_signal.index
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
     spot_values = decode.pivot_table_3d(fov_signal, 'feature', 'channel', 'round', 'signal')
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
-    try:
-        out = decode.decoding_function(spot_values, barcode_array, batch_size=15000)
-
+    batch_size = 15000
+    if spot_values.shape[0] >= batch_size:
+        out = dask.delayed(decode.decoding_function)(spot_values, barcode_array, batch_size=batch_size)
+        (out,) = utils_lib.compute(out, scheduler='synchronous')
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
         df_class_codes = np.concatenate((codes,['inf','0000','NA']))
         decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
         decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
-
-    except (IndexError, ValueError) as e:
+    else:
         decoded_spots_df = pd.DataFrame(index=unique_indices, columns=['Name', 'Code', 'Probability'])
     decoded_spots_df.index.name = 'feature'
     decoded_spots_df.to_parquet(fov_genes_path, engine='pyarrow')
