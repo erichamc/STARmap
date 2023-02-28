@@ -1298,19 +1298,10 @@ def get_schema_and_models(db_name=None):
                         order_by="fov_number"
                 )
 
-                abs_position_map = (Pipeline.Stitch & key).fetch1(
-                    "abs_position_map"
-                )
-
                 query = Pipeline.AcquisitionRoundMetadata & key & {"acquisition_round": 0}
                 shape = query.fetch1(
                     "acquisition_round_shape",
                 )
-                
-                global_comb_coords = (Pipeline.FeaturizeCombinatorialFOV & key).fetch1(
-                    'global_coords'
-                )
-                global_comb_coords = storage.bytes_to_pd(global_comb_coords)
 
                 seg_max_n = (Pipeline.CenterOfMassFOV & key).fetch1(
                     'fov_max_ns'
@@ -1324,8 +1315,6 @@ def get_schema_and_models(db_name=None):
                     fov_com_path,
                     fov_hulls_path,
                     np.cumsum(seg_max_n),
-                    global_comb_coords,
-                    abs_position_map,
                     shape,
                     fov_comb_coords_path
                 )

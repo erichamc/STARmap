@@ -129,6 +129,7 @@ auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor
 
 
 def train(svi, num_iterations, data, N, D, C, R, K, codes, print_training_progress, batch_size):
+    pyro.clear_param_store()
     losses = []
     if print_training_progress:
         for j in range(num_iterations):

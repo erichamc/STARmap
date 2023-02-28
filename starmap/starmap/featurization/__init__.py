@@ -364,8 +364,6 @@ def feature_join_fovs(
     fov_com_paths,
     fov_hulls_paths,
     running_max_n,
-    global_comb_coords,
-    abs_position_map,
     shape,
     local_coords
 ):
@@ -382,7 +380,6 @@ def feature_join_fovs(
                 fov_com_paths[i],
                 fov_hulls_paths[i],
                 running_max_n[i],
-                global_comb_coords,
                 shape,
                 local_coords[i]
             )
@@ -396,7 +393,6 @@ def _feature_join_fov(
     fov_com_path,
     fov_hull_path,
     max_n,
-    global_comb_coords,
     shape,
     local_features
 ):
