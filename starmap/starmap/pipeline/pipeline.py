@@ -1277,7 +1277,7 @@ def get_schema_and_models(db_name=None):
                 # For each FOV segment labels
                 # - relabel segments by cumsum of max_n
                 # - renumber fov_com by cumsum of max_n
-                # - pull features in global coordinate bounds of FOV, shift to local
+                # - pull features in FOV local coords
                 # - Assign to segment labels, tag by fov_com count for segment
                 # - Save all updated dataframes and arrays out
 
@@ -1287,12 +1287,14 @@ def get_schema_and_models(db_name=None):
                     fov_com_path,
                     fov_dot_seg_labels,
                     fov_hulls_path,
+                    fov_comb_coords_path
                 ) = (Pipeline.FOVPaths & key).fetch(
                         "fov_number",
                         "fov_cyto_seg_path",
                         "fov_com_path",
                         "fov_dot_seg_labels",
                         "fov_hulls_path",
+                        "fov_comb_coords_path",
                         order_by="fov_number"
                 )
 
@@ -1324,7 +1326,8 @@ def get_schema_and_models(db_name=None):
                     np.cumsum(seg_max_n),
                     global_comb_coords,
                     abs_position_map,
-                    shape
+                    shape,
+                    fov_comb_coords_path
                 )
                 utils_lib.compute(dot_seg_labels)
 

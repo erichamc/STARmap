@@ -366,21 +366,14 @@ def feature_join_fovs(
     running_max_n,
     global_comb_coords,
     abs_position_map,
-    shape
+    shape,
+    local_coords
 ):
     """Assign amplicons to segments in each FOV.
     Segment assignments are tagged by segment size for downstream deduplication.
     """
     joins = []
     for i, fov in enumerate(fovs):
-        abs_position = abs_position_map[fov]
-        local_features = global_comb_coords[
-            global_comb_coords['y'].between(abs_position[0],abs_position[0]+shape[1], inclusive='left') &
-            global_comb_coords['x'].between(abs_position[1],abs_position[1]+shape[2], inclusive='left')
-        ].copy()
-        # OK to overwrite underlying coord ddf in memory
-        # Convert position to FOV-local coordinates
-        local_features.loc[:, ['y','x']] -=  abs_position
         joins.append(
             dask.delayed(_feature_join_fov)(
                 fov,
@@ -391,7 +384,7 @@ def feature_join_fovs(
                 running_max_n[i],
                 global_comb_coords,
                 shape,
-                local_features
+                local_coords[i]
             )
         )
     return joins
@@ -438,7 +431,7 @@ def _feature_join_fov(
     # index is dots feature index, column is segment_id
     # rechunk all dimensions to no-chunking
     labels = labels.rechunk(dict(zip(range(len(labels.shape)), len(labels.shape)*[-1])))
-    df_join = feature_segment_join.join(dd.from_pandas(local_features, npartitions=1), labels)
+    df_join = feature_segment_join.join(storage.read_df(local_features), labels)
     (df_join,) = utils_lib.compute(df_join)
     
     # tag by segment count
