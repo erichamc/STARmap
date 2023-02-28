@@ -78,6 +78,11 @@ def chol_sigma_from_vec(sigma_vec, D):
 
 
 def e_step(data, w, theta, sigma, N, K, print_training_progress):
+    if torch.cuda.is_available():
+        data = data.to('cuda')
+        w = w.to('cuda')
+        theta = theta.to('cuda')
+        sigma = sigma.to('cuda')
     class_probs = torch.ones(N, K, device='cpu')
     for k in range(K):
         dist = MultivariateNormal(theta[k], sigma)
