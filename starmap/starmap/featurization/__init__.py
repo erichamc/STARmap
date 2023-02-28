@@ -341,7 +341,7 @@ def _decode_fov(
     spot_values = decode.pivot_table_3d(fov_signal, 'feature', 'channel', 'round', 'signal')
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     try:
-        out = decode.decoding_function(spot_values, barcode_array, batch_size=500)
+        out = decode.decoding_function(spot_values, barcode_array, batch_size=15000)
 
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
@@ -350,7 +350,7 @@ def _decode_fov(
         decoded_spots_df = decode.decoding_output_to_dataframe(out, df_class_names, codes)
         decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
 
-    except (IndexError, ValueError, KeyError) as e:
+    except (IndexError, ValueError) as e:
         decoded_spots_df = pd.DataFrame(index=unique_indices, columns=['Name', 'Code', 'Probability'])
     decoded_spots_df.index.name = 'feature'
     decoded_spots_df.to_parquet(fov_genes_path, engine='pyarrow')
