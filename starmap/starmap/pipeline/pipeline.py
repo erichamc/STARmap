@@ -1066,7 +1066,6 @@ def get_schema_and_models(db_name=None):
                     )
                     utils_lib.compute(tasks,
                                       resources={
-                                        "GPU": 1,
                                         "process": 1
                                       })
 
