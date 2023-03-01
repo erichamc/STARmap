@@ -1064,7 +1064,11 @@ def get_schema_and_models(db_name=None):
                         fov_genes_paths,
                         barcode_map
                     )
-                    utils_lib.compute(tasks)
+                    utils_lib.compute(tasks,
+                                      resources={
+                                        "GPU": 1,
+                                        "process": 1
+                                      })
 
                 self.insert1(key)
 
