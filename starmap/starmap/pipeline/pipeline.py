@@ -1069,7 +1069,7 @@ def get_schema_and_models(db_name=None):
                             fov_signal_paths[i],
                             fov_genes_paths[i],
                             barcode_map) for i in range(len(fovs))]
-                    tasks = [client.submit(featurization.synchronous_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
+                    tasks = [featurization.synchronous_wrapper(arg, worker) for arg, worker in zip(args, workers)]
                     
                     #tasks = featurization.decode_amplicons(
                     #    fovs,
