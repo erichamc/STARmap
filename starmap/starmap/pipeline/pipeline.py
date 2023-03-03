@@ -1058,13 +1058,26 @@ def get_schema_and_models(db_name=None):
 
                     from starmap import featurization
 
-                    tasks = featurization.decode_amplicons(
-                        fovs,
-                        fov_signal_paths,
-                        fov_genes_paths,
-                        barcode_map
-                    )
-                    utils_lib.compute(tasks)
+                    from distributed import get_client
+
+                    client = get_client()
+                    client.scale(min(52, len(fovs)))
+                    client.wait_for_workers(min(52, len(fovs)))
+                    workers = client.scheduler_info()['workers']
+
+                    args = [featurization.decode_fov(
+                            fov_signal_paths[i],
+                            fov_genes_paths[i],
+                            barcode_map) for i in range(len(fovs))]
+                    tasks = [client.submit(featurization.synchronous_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
+                    
+                    #tasks = featurization.decode_amplicons(
+                    #    fovs,
+                    #    fov_signal_paths,
+                    #    fov_genes_paths,
+                    #    barcode_map
+                    #)
+                    #utils_lib.compute(tasks)
 
                 self.insert1(key)
 

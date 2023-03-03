@@ -320,7 +320,7 @@ def decode_amplicons(
     for i, fov in enumerate(fovs):
         tasks.append(
             synchronous_wrapper(
-                _decode_fov(
+                decode_fov(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map
@@ -330,7 +330,7 @@ def decode_amplicons(
     return tasks
 
 @dask.delayed
-def _decode_fov(
+def decode_fov(
     fov_signal_path,
     fov_genes_path,
     barcode_map
