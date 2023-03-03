@@ -1061,8 +1061,6 @@ def get_schema_and_models(db_name=None):
                     from distributed import get_client
 
                     client = get_client()
-                    client.scale(min(52, len(fovs)))
-                    client.wait_for_workers(min(52, len(fovs)))
                     workers = client.scheduler_info()['workers']
 
                     args = [featurization.decode_fov(
