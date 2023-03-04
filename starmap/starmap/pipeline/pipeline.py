@@ -1342,9 +1342,9 @@ def get_schema_and_models(db_name=None):
             -> DecodeCombinatorialFOV
             ---
             dataset_begin_ts: timestamp
-            ddf_amplicon: longblob
-            ddf_cell: longblob
-            ddf_hull: longblob
+            ddf_amplicon: owned_filepath@processing
+            ddf_cell: owned_filepath@processing
+            ddf_hull: owned_filepath@processing
             """
 
             def make(self, key):
@@ -1401,6 +1401,10 @@ def get_schema_and_models(db_name=None):
 
                 all_amplicons = global_comb_coords.join(all_decoding)
 
+                ddf_amplicon_path = self.owned_filepath("ddf_amplicon", key)
+                all_amplicons.to_parquet(ddf_amplicon_path, engine='pyarrow')
+                del all_amplicons, global_comb_coords, all_assignments, all_decoding
+
                 seg_max_n = (Pipeline.CenterOfMassFOV & key).fetch1(
                     'fov_max_ns'
                 )
@@ -1420,6 +1424,10 @@ def get_schema_and_models(db_name=None):
                 all_hulls = pd.concat(hull_list)
                 # filter hulls with no assigned_segments
                 all_hulls = all_hulls.loc[all_hulls.index.isin(assigned_segments),:]
+                
+                ddf_hull_path = self.owned_filepath("ddf_hull", key)
+                all_hulls.to_parquet(ddf_hull_path, engine='pyarrow')
+                del hull_list, all_hull
 
                 # join fov com
                 df_list = []
@@ -1433,9 +1441,12 @@ def get_schema_and_models(db_name=None):
                 all_com = pd.concat(df_list)
                 all_com = all_com.loc[assigned_segments,:]
 
-                key["ddf_amplicon"] = storage.pd_to_bytes(all_amplicons)
-                key["ddf_cell"] = storage.pd_to_bytes(all_com)
-                key["ddf_hull"] = storage.pd_to_bytes(all_hulls)
+                ddf_cell_path = self.owned_filepath("ddf_cell", key)
+                all_com.to_parquet(ddf_cell_path, engine='pyarrow')
+
+                key["ddf_amplicon"] = ddf_amplicon_path
+                key["ddf_cell"] = ddf_cell_path
+                key["ddf_hull"] = ddf_hull_path
 
                 self.insert1(key)
 
