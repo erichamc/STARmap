@@ -1062,13 +1062,14 @@ def get_schema_and_models(db_name=None):
 
                     client = get_client()
                     workers = client.scheduler_info()['workers']
+                    logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
 
                     args = [featurization.decode_fov(
                             fov_signal_paths[i],
                             fov_genes_paths[i],
                             barcode_map) for i in range(len(fovs))]
-                    tasks = [featurization.synchronous_wrapper(arg, worker) for arg, worker in zip(args, workers)]
-                    
+                    tasks = [client.submit(featurization.synchronous_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
+                    out = client.gather(tasks)
                     #tasks = featurization.decode_amplicons(
                     #    fovs,
                     #    fov_signal_paths,
