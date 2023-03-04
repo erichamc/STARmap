@@ -305,9 +305,9 @@ def _measure_dots_fov(
     signal.to_parquet(fov_signal_path, engine='pyarrow')
     return
 
-def synchronous_wrapper(fn):
+def compute_wrapper(fn):
     from starmap.utils import utils_lib
-    return utils_lib.compute(fn, scheduler='synchronous')
+    return utils_lib.compute(fn)
 
 def decode_amplicons(
     fovs,
