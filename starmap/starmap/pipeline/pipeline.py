@@ -1058,8 +1058,8 @@ def get_schema_and_models(db_name=None):
 
                     from starmap import featurization
 
+                    # sorry this is ugly, couldn't figure out how to do it properly otherwise in dask!
                     from distributed import get_client
-
                     client = get_client()
                     workers = client.scheduler_info()['workers']
                     logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
@@ -1067,19 +1067,21 @@ def get_schema_and_models(db_name=None):
                     nworkers = len(workers)
                     assigned_workers = 0
                     tasks = []
+                    todos = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           utils_lib.gather(client, tasks)
+                           utils_lib.wait(client, tasks[todos])
                            assigned_workers = 0
-                           tasks = []
+                           todos = []
                        worker = i % nworkers
                        args = (fov_signal_paths[i],
                                fov_genes_paths[i],
                                barcode_map)
                        tasks.append(utils_lib.submit(client, featurization.decode_fov, args, worker))
+                       todos.append(i)
                        assigned_workers += 1
-                    if tasks != []:
-                       utils_lib.gather(client, tasks)
+                    if todos != []:
+                       utils_lib.wait(client, tasks)
 
                     args = [featurization.decode_fov(
                            fov_signal_paths[i],
