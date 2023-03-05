@@ -1070,7 +1070,7 @@ def get_schema_and_models(db_name=None):
                     todos = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           utils_lib.wait(client, tasks[todos])
+                           utils_lib.wait(client, tasks[slice(min(todos), max(todos)+1)])
                            assigned_workers = 0
                            todos = []
                        worker = i % nworkers
