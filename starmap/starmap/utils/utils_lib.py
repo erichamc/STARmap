@@ -35,6 +35,15 @@ def compute(*args, **kwargs):
 def submit(client, fn, args, workers):
     return client.submit(fn, args, workers=workers)
 
+@retry(
+    retry=(retry_if_exception_type(CancelledError) | retry_if_exception_type(OSError)),
+    stop=stop_after_attempt(2),
+    wait=wait_fixed(30),
+    before_sleep=before_sleep_log(logger, logging.DEBUG),
+)
+def gather(client, tasks):
+    return client.gather(tasks)
+
 def df_filter(df, rounds, channels, suffix=""):
     rounds = list(set(rounds))
     channels = list(set(channels))

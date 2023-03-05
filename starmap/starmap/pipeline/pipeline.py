@@ -1069,7 +1069,7 @@ def get_schema_and_models(db_name=None):
                     tasks = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           client.gather(tasks)
+                           utils_lib.gather(client, tasks)
                            assigned_workers = 0
                            tasks = []
                        worker = i % nworkers
@@ -1079,7 +1079,7 @@ def get_schema_and_models(db_name=None):
                        tasks.append(utils_lib.submit(client, featurization.decode_fov, args, worker))
                        assigned_workers += 1
                     if tasks != []:
-                       client.gather(tasks)
+                       utils_lib.gather(client, tasks)
 
                     args = [featurization.decode_fov(
                            fov_signal_paths[i],
