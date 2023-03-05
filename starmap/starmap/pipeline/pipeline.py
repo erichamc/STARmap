@@ -1058,29 +1058,29 @@ def get_schema_and_models(db_name=None):
 
                     from starmap import featurization
 
-                    from distributed import get_client
+                    #from distributed import get_client
 
-                    client = get_client()
-                    workers = client.scheduler_info()['workers']
-                    logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
+                    #client = get_client()
+                    #workers = client.scheduler_info()['workers']
+                    #logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
 
-                    nworkers = len(workers)
-                    njobs = len(fovs)
-                    assigned_workers = 0
-                    tasks = []
-                    for i in range(len(fovs)):
-                        if assigned_workers == nworkers:
-                            client.gather(tasks)
-                            assigned_workers = 0
-                            tasks = []
-                        worker = i % nworkers
-                        args = (fov_signal_paths[i],
-                                fov_genes_paths[i],
-                                barcode_map)
-                        tasks.append(client.submit(featurization.decode_fov, args, workers=worker))
-                        assigned_workers += 1
-                    if tasks != []:
-                        client.gather(tasks)
+                    #nworkers = len(workers)
+                    #njobs = len(fovs)
+                    #assigned_workers = 0
+                    #tasks = []
+                    #for i in range(len(fovs)):
+                    #    if assigned_workers == nworkers:
+                    #        client.gather(tasks)
+                    #        assigned_workers = 0
+                    #        tasks = []
+                    #    worker = i % nworkers
+                    #    args = (fov_signal_paths[i],
+                    #            fov_genes_paths[i],
+                    #            barcode_map)
+                    #    tasks.append(client.submit(featurization.decode_fov, args, workers=worker))
+                    #    assigned_workers += 1
+                    #if tasks != []:
+                    #    client.gather(tasks)
 
                     #args = [featurization.decode_fov(
                     #        fov_signal_paths[i],
@@ -1088,13 +1088,13 @@ def get_schema_and_models(db_name=None):
                     #        barcode_map) for i in range(len(fovs))]
                     #tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
                     #out = client.gather(tasks)
-                    #tasks = featurization.decode_amplicons(
-                    #    fovs,
-                    #    fov_signal_paths,
-                    #    fov_genes_paths,
-                    #    barcode_map
-                    #)
-                    #utils_lib.compute(tasks)
+                    tasks = featurization.decode_amplicons(
+                        fovs,
+                        fov_signal_paths,
+                        fov_genes_paths,
+                        barcode_map
+                    )
+                    utils_lib.compute(tasks, optimize_graph=False)
 
                 self.insert1(key)
 
