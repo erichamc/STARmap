@@ -1094,13 +1094,13 @@ def get_schema_and_models(db_name=None):
 
                     #tasks = [client.submit(featurization.decode_fov, args, workers=worker) for arg, worker in zip(args, workers)]
                     #out = client.gather(tasks)
-                    tasks = featurization.decode_amplicons(
+                    tasks = featurization.compute_wrapper(
                        fovs,
                        fov_signal_paths,
                        fov_genes_paths,
                        barcode_map
                     )
-                    utils_lib.compute(tasks)
+                    utils_lib.compute(tasks, optimize_graph=False)
 
                 self.insert1(key)
 

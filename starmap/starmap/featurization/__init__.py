@@ -305,9 +305,12 @@ def _measure_dots_fov(
     signal.to_parquet(fov_signal_path, engine='pyarrow')
     return
 
+@dask.delayed
 def compute_wrapper(fn):
     from starmap.utils import utils_lib
-    return utils_lib.compute(fn)
+    annotations = {"resources": {"GPU": 1}}
+    with dask.annotate(**annotations):
+        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False)
 
 def decode_amplicons(
     fovs,
@@ -318,7 +321,7 @@ def decode_amplicons(
     tasks = []
     for i, fov in enumerate(fovs):
         tasks.append(
-                dask.delayed(decode_fov)(
+                compute_wrapper(decode_fov)(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map
@@ -326,6 +329,7 @@ def decode_amplicons(
             )
     return tasks
 
+@dask.delayed
 def decode_fov(
     fov_signal_path,
     fov_genes_path,
@@ -337,19 +341,16 @@ def decode_fov(
     import pandas as pd
 
     fov_signal = storage.read_df(fov_signal_path)
-    (fov_signal,) = utils_lib.compute(fov_signal)
+    (fov_signal,) = utils_lib.compute(fov_signal, optimize_graph=False)
     fov_signal['feature'] = fov_signal.index
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
     spot_values = dask.delayed(decode.pivot_table_3d)(fov_signal, 'feature', 'channel', 'round', 'signal')
-    (spot_values,) = utils_lib.compute(spot_values)
+    (spot_values,) = utils_lib.compute(spot_values, optimize_graph=False)
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if spot_values.shape[0] >= batch_size:
-        annotations = {"resources": {"GPU": 1}}
-        with dask.annotate(**annotations):
-            out = dask.delayed(decode.decoding_function)(spot_values, barcode_array, batch_size=batch_size)
-            (out,) = utils_lib.compute(out, scheduler='synchronous', optimize_graph=False)
+        out = decode.decoding_function(spot_values, barcode_array, batch_size=batch_size)
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))

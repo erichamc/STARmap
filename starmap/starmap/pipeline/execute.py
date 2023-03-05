@@ -71,7 +71,7 @@ def populate(
         if memory_gb:
             annotations = {"resources": {"MEMORY_GB": memory_gb}}
 
-        #if table.heading.table_status.get("comment") == "gpu":
+        # if table.heading.table_status.get("comment") == "gpu":
         #    if "resources" in annotations:
         #        annotations["resources"]["GPU"] = 1
         #    else:
