@@ -37,7 +37,7 @@ def submit(client, fn, args, workers):
 
 @retry(
     retry=(retry_if_exception_type(CancelledError) | retry_if_exception_type(OSError)),
-    stop=stop_after_attempt(6),
+    stop=stop_after_attempt(2),
     wait=wait_fixed(30),
     before_sleep=before_sleep_log(logger, logging.DEBUG),
 )

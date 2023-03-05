@@ -1073,7 +1073,8 @@ def get_schema_and_models(db_name=None):
                     todos = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           utils_lib.gather(client, tasks[slice(min(todos), max(todos)+1)])
+                           subtasks = utils_lib.submit(client, utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                           out = utils_lib.gather(client, subtasks)
                            assigned_workers = 0
                            todos = []
                        worker = i % nworkers
@@ -1084,14 +1085,17 @@ def get_schema_and_models(db_name=None):
                        todos.append(i)
                        assigned_workers += 1
                     if todos != []:
-                       utils_lib.gather(client, tasks)
+                        subtasks = utils_lib.submit(client, utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                        out = utils_lib.gather(client, subtasks)
 
-                    args = [featurization.decode_fov(
-                           fov_signal_paths[i],
-                           fov_genes_paths[i],
-                           barcode_map) for i in range(len(fovs))]
-                    tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
-                    out = client.gather(tasks)
+                    # args = [(fov_signal_paths[i],
+                    #          fov_genes_paths[i],
+                    #          barcode_map) for i in range(len(fovs))]
+                    
+
+
+                    # tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
+                    # out = client.gather(tasks)
                     #tasks = featurization.decode_amplicons(
                     #    fovs,
                     #    fov_signal_paths,
