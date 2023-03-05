@@ -348,7 +348,10 @@ def decode_fov(
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if len(fov_signal.index.unique()) >= batch_size:
-        out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
+        try:
+            out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
+        except IndexError:
+            raise IndexError(fov_signal_path)
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
