@@ -318,7 +318,7 @@ def decode_amplicons(
     tasks = []
     for i, fov in enumerate(fovs):
         tasks.append(
-                dask.delayed(decode_fov)(
+                decode_fov(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map
@@ -326,6 +326,7 @@ def decode_amplicons(
             )
     return tasks
 
+@dask.delayed
 def decode_fov(
     fov_signal_path,
     fov_genes_path,
