@@ -326,6 +326,7 @@ def decode_amplicons(
             )
     return tasks
 
+dask.delayed
 def decode_fov(
     fov_signal_path,
     fov_genes_path,
@@ -346,7 +347,10 @@ def decode_fov(
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if spot_values.shape[0] >= batch_size:
-        out = decode.decoding_function(spot_values, barcode_array, batch_size=batch_size)
+        annotations = {"resources": {"GPU": 1}}
+        with dask.annotate(**annotations):
+            out = dask.delayed(decode.decoding_function)(spot_values, barcode_array, batch_size=batch_size)
+            (out,) = utils_lib.compute(out, scheduler='synchronous', optimize_graph=False)
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
