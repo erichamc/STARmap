@@ -341,14 +341,15 @@ def decode_fov(
     import pandas as pd
 
     fov_signal = storage.read_df(fov_signal_path)
-    (fov_signal,) = utils_lib.compute(fov_signal, optimize_graph=False)
+    (fov_signal,) = utils_lib.compute(fov_signal, scheduler='synchronous')
     fov_signal['feature'] = fov_signal.index
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if len(fov_signal.index.unique()) >= batch_size:
-        out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
+        out = dask.delayed(decode.decoding_function)(fov_signal, barcode_array, batch_size=batch_size)
+        (out,) = utils_lib.compute(out, scheduler='sychronous')
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))

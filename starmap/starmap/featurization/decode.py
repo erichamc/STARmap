@@ -170,9 +170,7 @@ def decoding_function(spots, barcodes_01,
     param_store = pyro.get_param_store()
 
     with param_store.scope() as scope:
-
-        
-                
+    
         N = spots.shape[0]
         if N == 0:
             #print('There are no spots to decode.')
