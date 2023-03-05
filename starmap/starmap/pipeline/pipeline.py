@@ -1064,12 +1064,30 @@ def get_schema_and_models(db_name=None):
                     workers = client.scheduler_info()['workers']
                     logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
 
-                    args = [featurization.decode_fov(
-                            fov_signal_paths[i],
-                            fov_genes_paths[i],
-                            barcode_map) for i in range(len(fovs))]
-                    tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
-                    out = client.gather(tasks)
+                    nworkers = len(workers)
+                    njobs = len(fovs)
+                    assigned_workers = 0
+                    tasks = []
+                    for i in range(len(fovs)):
+                        if assigned_workers == nworkers:
+                            client.gather(tasks)
+                            assigned_workers = 0
+                            tasks = []
+                        worker = i % nworkers
+                        args = (fov_signal_paths[i],
+                                fov_genes_paths[i],
+                                barcode_map)
+                        tasks.append(client.submit(featurization.decode_fov, args, workers=worker))
+                        assigned_workers += 1
+                    if tasks != []:
+                        client.gather(tasks)
+
+                    #args = [featurization.decode_fov(
+                    #        fov_signal_paths[i],
+                    #        fov_genes_paths[i],
+                    #        barcode_map) for i in range(len(fovs))]
+                    #tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
+                    #out = client.gather(tasks)
                     #tasks = featurization.decode_amplicons(
                     #    fovs,
                     #    fov_signal_paths,
@@ -1416,10 +1434,11 @@ def get_schema_and_models(db_name=None):
 
                 # join fov ddf_hull
                 hull_list = []
+                from starmap.segmentation import convex_hull
                 for i,fov in enumerate(fovs):
                     hulls = storage.read_df(fov_hulls_paths[i])
                     (hulls,) = utils_lib.compute(hulls, scheduler='processes')
-                    hulls.hull = hulls.hull.apply(lambda h: np.stack(h) + np.hstack([0, abs_position_map[fov]]).astype(np.int32))
+                    hulls.hull = hulls.hull.apply(lambda h: convex_hull.format_hull(np.stack(h) + np.hstack([0, abs_position_map[fov]]).astype(np.int32)))
                     hull_list.append(hulls)
                 all_hulls = pd.concat(hull_list)
                 # filter hulls with no assigned_segments

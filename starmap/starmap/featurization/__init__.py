@@ -328,7 +328,6 @@ def decode_amplicons(
         )
     return tasks
 
-@dask.delayed
 def decode_fov(
     fov_signal_path,
     fov_genes_path,
