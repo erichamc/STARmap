@@ -1060,42 +1060,40 @@ def get_schema_and_models(db_name=None):
 
                     # sorry this is ugly, couldn't figure out how to do it properly otherwise in dask!
                     from distributed import get_client
-                    from dask.distributed import wait
-                    import time
+                    # from dask.distributed import wait
+                    # import time
 
                     client = get_client()
                     workers = client.scheduler_info()['workers']
                     logger.info(f"Found available workers: {','.join([str(w) for w in workers])}")
 
-                    nworkers = len(workers)
-                    assigned_workers = 0
-                    tasks = []
-                    todos = []
-                    for i in range(len(fovs)):
-                       if assigned_workers == nworkers:
-                           subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
-                           out = utils_lib.gather(client, subtasks)
-                           assigned_workers = 0
-                           todos = []
-                       worker = i % nworkers
-                       args = (fov_signal_paths[i],
-                               fov_genes_paths[i],
-                               barcode_map)
-                       tasks.append(utils_lib.submit(client, featurization.decode_fov, args, worker))
-                       todos.append(i)
-                       assigned_workers += 1
-                    if todos != []:
-                        subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
-                        out = utils_lib.gather(client, subtasks)
+                    # nworkers = len(workers)
+                    # assigned_workers = 0
+                    # tasks = []
+                    # todos = []
+                    # for i in range(len(fovs)):
+                    #    if assigned_workers == nworkers:
+                    #        subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                    #        out = utils_lib.gather(client, subtasks)
+                    #        assigned_workers = 0
+                    #        todos = []
+                    #    worker = i % nworkers
+                    #    args = (fov_signal_paths[i],
+                    #            fov_genes_paths[i],
+                    #            barcode_map)
+                    #    tasks.append(utils_lib.submit(client, featurization.decode_fov, args, worker))
+                    #    todos.append(i)
+                    #    assigned_workers += 1
+                    # if todos != []:
+                    #     subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                    #     out = utils_lib.gather(client, subtasks)
 
-                    # args = [(fov_signal_paths[i],
-                    #          fov_genes_paths[i],
-                    #          barcode_map) for i in range(len(fovs))]
-                    
+                    args = [(fov_signal_paths[i],
+                             fov_genes_paths[i],
+                             barcode_map) for i in range(len(fovs))]
 
-
-                    # tasks = [client.submit(featurization.compute_wrapper, arg, workers=worker) for arg, worker in zip(args, workers)]
-                    # out = client.gather(tasks)
+                    tasks = [client.submit(featurization.decode_fov, args, workers=worker) for arg, worker in zip(args, workers)]
+                    out = client.gather(tasks)
                     #tasks = featurization.decode_amplicons(
                     #    fovs,
                     #    fov_signal_paths,
