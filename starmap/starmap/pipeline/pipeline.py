@@ -1073,7 +1073,7 @@ def get_schema_and_models(db_name=None):
                     todos = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           subtasks = utils_lib.submit(client, utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                           subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
                            out = utils_lib.gather(client, subtasks)
                            assigned_workers = 0
                            todos = []
@@ -1085,7 +1085,7 @@ def get_schema_and_models(db_name=None):
                        todos.append(i)
                        assigned_workers += 1
                     if todos != []:
-                        subtasks = utils_lib.submit(client, utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
+                        subtasks = client.submit(utils_lib.compute, tasks[slice(min(todos), max(todos)+1)])
                         out = utils_lib.gather(client, subtasks)
 
                     # args = [(fov_signal_paths[i],
