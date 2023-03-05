@@ -43,8 +43,8 @@
         "worker_cores": 14,
         "reserved_cores": 14,
         "worker_memory": 91,
-        "min_workers": 64,
-        "num_workers": 64,
+        "min_workers": 168,
+        "num_workers": 168,
         "num_gpus": 1,
         "node_pool": "worker16-gpu",
         "adapt": false
