@@ -345,12 +345,10 @@ def decode_fov(
     fov_signal['feature'] = fov_signal.index
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
-    spot_values = dask.delayed(decode.pivot_table_3d)(fov_signal, 'feature', 'channel', 'round', 'signal')
-    (spot_values,) = utils_lib.compute(spot_values, optimize_graph=False)
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
-    if spot_values.shape[0] >= batch_size:
-        out = decode.decoding_function(spot_values, barcode_array, batch_size=batch_size)
+    if len(fov_signal.index.unique) >= batch_size:
+        out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))

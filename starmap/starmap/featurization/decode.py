@@ -162,6 +162,7 @@ def decoding_function(spots, barcodes_01,
     # 'class_ind': indices of different barcode classes (genes / background / infeasible / nan)
     # 'params': estimated model parameters
     # 'norm_const': constants used for normalization of spots prior to model fitting
+    spots = pivot_table_3d(spots, 'feature', 'channel', 'round', 'signal')
 
     # if cuda available, runs on gpu
     torch.set_default_tensor_type("torch.FloatTensor")
