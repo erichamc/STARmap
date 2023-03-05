@@ -1061,6 +1061,7 @@ def get_schema_and_models(db_name=None):
                     # sorry this is ugly, couldn't figure out how to do it properly otherwise in dask!
                     from distributed import get_client
                     from dask.distributed import wait
+                    import time
 
                     client = get_client()
                     workers = client.scheduler_info()['workers']
@@ -1072,7 +1073,7 @@ def get_schema_and_models(db_name=None):
                     todos = []
                     for i in range(len(fovs)):
                        if assigned_workers == nworkers:
-                           wait(tasks[slice(min(todos), max(todos)+1)])
+                           utils_lib.gather(client, tasks[slice(min(todos), max(todos)+1)])
                            assigned_workers = 0
                            todos = []
                        worker = i % nworkers
@@ -1083,7 +1084,7 @@ def get_schema_and_models(db_name=None):
                        todos.append(i)
                        assigned_workers += 1
                     if todos != []:
-                       wait(tasks)
+                       utils_lib.gather(client, tasks)
 
                     args = [featurization.decode_fov(
                            fov_signal_paths[i],
