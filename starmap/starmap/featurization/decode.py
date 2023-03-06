@@ -179,7 +179,9 @@ def decoding_function(spots, barcodes_01,
         R = spots.shape[2]
         K = barcodes_01.shape[0]
         D = C * R
-        data = torch_format(spots)
+        offset = np.random.random(spots.shape)
+        offset = offset - offset.min()
+        data = torch_format(spots+offset)
         codes = torch_format(barcodes_01)
 
         # include background / any additional barcode in codebook
