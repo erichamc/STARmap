@@ -320,7 +320,7 @@ def decode_amplicons(
     tasks = []
     for i, fov in enumerate(fovs):
         tasks.append(
-                compute_wrapper(decode_fov(
+                compute_wrapper(exec_decode(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map)

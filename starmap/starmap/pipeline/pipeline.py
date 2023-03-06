@@ -1454,7 +1454,7 @@ def get_schema_and_models(db_name=None):
                 
                 ddf_hull_path = self.owned_filepath("ddf_hull", key)
                 all_hulls.to_parquet(ddf_hull_path, engine='pyarrow')
-                del hull_list, all_hull
+                del hull_list, all_hulls
 
                 # join fov com
                 df_list = []

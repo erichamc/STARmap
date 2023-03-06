@@ -158,8 +158,9 @@ def decoding_function(spots, barcodes_01,
     # 'params': estimated model parameters
     # 'norm_const': constants used for normalization of spots prior to model fitting
     
-    spots = pivot_table_3d(spots, 'feature', 'channel', 'round', 'signal')
     auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
+
+    spots = pivot_table_3d(spots, 'feature', 'channel', 'round', 'signal')
 
     # if cuda available, runs on gpu
     torch.set_default_tensor_type("torch.FloatTensor")
@@ -321,13 +322,16 @@ if __name__ == "__main__":
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if len(fov_signal.index.unique()) >= batch_size:
-        out = decoding_function(fov_signal, barcode_array, batch_size=batch_size)
-        for j,r in enumerate(codes):
-            codes[j] = ''.join(np.array(r).astype('str'))
-        df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
-        df_class_codes = np.concatenate((codes,['inf','0000','NA']))
-        decoded_spots_df = decoding_output_to_dataframe(out, df_class_names, codes)
-        decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
+        try:
+            out = decoding_function(fov_signal, barcode_array, batch_size=batch_size)
+            for j,r in enumerate(codes):
+                codes[j] = ''.join(np.array(r).astype('str'))
+            df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
+            df_class_codes = np.concatenate((codes,['inf','0000','NA']))
+            decoded_spots_df = decoding_output_to_dataframe(out, df_class_names, codes)
+            decoded_spots_df.index = decoded_spots_df.index.map(rev_ix_map)
+        except:
+            decoded_spots_df = pd.DataFrame(index=unique_indices, columns=['Name', 'Code', 'Probability'])
     else:
         decoded_spots_df = pd.DataFrame(index=unique_indices, columns=['Name', 'Code', 'Probability'])
     decoded_spots_df.index.name = 'feature'
