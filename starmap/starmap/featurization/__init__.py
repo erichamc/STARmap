@@ -348,7 +348,7 @@ def exec_decode(
             pickle.dump(barcode_map, f)
         
         command_lib.execute(
-            ["python", "decode_exec.py", fov_signal_path, fov_genes_path, tfile],
+            ["python", "/starmap/starmap/featurization/decode_exec.py", fov_signal_path, fov_genes_path, tfile],
         )
         
 
