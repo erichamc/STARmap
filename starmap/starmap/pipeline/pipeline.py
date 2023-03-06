@@ -1471,10 +1471,6 @@ def get_schema_and_models(db_name=None):
                 ddf_cell_path = self.owned_filepath("ddf_cell", key)
                 all_com.to_parquet(ddf_cell_path, engine='pyarrow')
 
-                key["ddf_amplicon"] = ddf_amplicon_path
-                key["ddf_cell"] = ddf_cell_path
-                key["ddf_hull"] = ddf_hull_path
-
                 self.insert1(key)
 
         @schema
