@@ -1,9 +1,9 @@
-starmap_image_tag = "2023.3.5.18"
+starmap_image_tag = "2023.3.5.19"
 
 enable_done_file_monitor = false
 
 runner_specs = {
-  "local" : { "memory" : "45G", "replicas" : 1},
+  "local" : { "memory" : "45G", "replicas" : 1,
   "cpu" : { "memory" : "10G", "replicas" : 0},
   "cpu-2" : { "memory" : "10G", "replicas" : 0},
   "gpu" : { "memory" : "10G", "replicas" : 0},

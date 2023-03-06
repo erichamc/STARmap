@@ -1100,7 +1100,10 @@ def get_schema_and_models(db_name=None):
                        fov_genes_paths,
                        barcode_map
                     )
-                    utils_lib.compute(tasks, optimize_graph=False)
+                    import dask
+                    annotations = {"resources": {"GPU": 1}}
+                    with dask.annotate(**annotations):
+                        utils_lib.compute(tasks, optimize_graph=False)
 
                 self.insert1(key)
 
