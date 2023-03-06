@@ -345,7 +345,7 @@ def exec_decode(
     with ctx as tmpdir:
         tfile = os_lib.join(tmpdir, "bcmap.pkl")
         with open(tfile, 'wb') as f:
-            f.write(pickle.dumps(barcode_map))
+            pickle.dump(barcode_map, f)
         
         command_lib.execute(
             ["python", "decode_exec.py", fov_signal_path, fov_genes_path, tfile],

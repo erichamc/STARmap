@@ -92,8 +92,6 @@ def e_step(data, w, theta, sigma, N, K, print_training_progress):
     # class_prob_norm[torch.isnan(class_prob_norm)] = 0
     return class_prob_norm
 
-auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
-
 def map_states(data, N, D, C, R, K, codes, batch_size=None, temperature=0):
     inferred_model = infer_discrete(poutine.replay(model_constrained_tensor, trace=poutine.trace(auto_guide_constrained_tensor).get_trace(data, N, D, C, R, K, codes)), temperature=temperature, first_available_dim=-2)  # avoid conflict with data plate
     trace = poutine.trace(inferred_model).get_trace(data, N, D, C, R, K, codes)
@@ -128,6 +126,8 @@ def model_constrained_tensor(data, N, D, C, R, K, codes, batch_size=None):
     with pyro.plate('data', N, batch_size) as batch:
         z = pyro.sample('z', Categorical(w))
         pyro.sample('obs', MultivariateNormal(theta[z], sigma), obs=data[batch])
+
+auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
 
 def train(svi, num_iterations, data, N, D, C, R, K, codes, print_training_progress, batch_size):
     pyro.clear_param_store()
