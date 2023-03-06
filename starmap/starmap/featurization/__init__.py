@@ -339,6 +339,7 @@ def exec_decode(
     import pickle
     import subprocess
     from starmap.utils import os_lib
+    from starmap.utils import command_lib
 
     ctx = tempfile.TemporaryDirectory(dir="/workdir")
     with ctx as tmpdir:
@@ -346,9 +347,8 @@ def exec_decode(
         with open(tfile, 'wb') as f:
             f.write(pickle.dumps(barcode_map))
         
-        subprocess.run(
+        command_lib.execute(
             ["python", "decode_exec.py", fov_signal_path, fov_genes_path, tfile],
-            check=True,
         )
         
 
