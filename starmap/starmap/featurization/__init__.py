@@ -310,7 +310,7 @@ def compute_wrapper(fn):
     from starmap.utils import utils_lib
     annotations = {"resources": {"GPU": 1}}
     with dask.annotate(**annotations):
-        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False)
+        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False, num_workers=1)
 
 def decode_amplicons(
     fovs,
@@ -348,10 +348,7 @@ def decode_fov(
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
     batch_size = 15000
     if len(fov_signal.index.unique()) >= batch_size:
-        try:
-            out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
-        except IndexError:
-            raise IndexError(fov_signal_path)
+        out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
         for j,r in enumerate(codes):
             codes[j] = ''.join(np.array(r).astype('str'))
         df_class_names = np.concatenate((np.array(gene_list),['infeasible','background','nan']))
