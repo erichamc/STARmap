@@ -310,7 +310,7 @@ def compute_wrapper(fn):
     from starmap.utils import utils_lib
     annotations = {"resources": {"GPU": 1}}
     with dask.annotate(**annotations):
-        return utils_lib.compute(fn, scheduler="processes", optimize_graph=False, num_workers=1)
+        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False, num_workers=1)
 
 def decode_amplicons(
     fovs,
