@@ -128,8 +128,6 @@ def model_constrained_tensor(data, N, D, C, R, K, codes, batch_size=None):
         z = pyro.sample('z', Categorical(w))
         pyro.sample('obs', MultivariateNormal(theta[z], sigma), obs=data[batch])
 
-auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
-
 def train(svi, num_iterations, data, N, D, C, R, K, codes, print_training_progress, batch_size):
     pyro.clear_param_store()
     losses = []
@@ -161,6 +159,7 @@ def decoding_function(spots, barcodes_01,
     # 'norm_const': constants used for normalization of spots prior to model fitting
     
     spots = pivot_table_3d(spots, 'feature', 'channel', 'round', 'signal')
+    auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
 
     # if cuda available, runs on gpu
     torch.set_default_tensor_type("torch.FloatTensor")

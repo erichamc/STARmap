@@ -309,7 +309,7 @@ def _measure_dots_fov(
 def compute_wrapper(fn):
     from starmap.utils import utils_lib
     with dask.annotate(resources={"GPU":1}):
-        return utils_lib.compute(fn, scheduler="single-threaded", optimize_graph=False)
+        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False)
 
 def decode_amplicons(
     fovs,
@@ -320,7 +320,7 @@ def decode_amplicons(
     tasks = []
     for i, fov in enumerate(fovs):
         tasks.append(
-                compute_wrapper(exec_decode(
+                compute_wrapper(decode_fov(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map)
