@@ -308,9 +308,8 @@ def _measure_dots_fov(
 @dask.delayed
 def compute_wrapper(fn):
     from starmap.utils import utils_lib
-    annotations = {"resources": {"GPU": 1}}
-    with dask.annotate(**annotations):
-        return utils_lib.compute(fn, scheduler="synchronous", optimize_graph=False, num_workers=1)
+    with dask.annotate(resources={"GPU":1}):
+        return utils_lib.compute(fn, scheduler="single-threaded", optimize_graph=False)
 
 def decode_amplicons(
     fovs,

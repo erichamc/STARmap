@@ -1101,8 +1101,7 @@ def get_schema_and_models(db_name=None):
                        barcode_map
                     )
                     import dask
-                    annotations = {"resources": {"GPU": 1}}
-                    with dask.annotate(**annotations):
+                    with dask.annotate(resources={'GPU': 1}):
                         utils_lib.compute(tasks, optimize_graph=False)
 
                 self.insert1(key)
