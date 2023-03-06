@@ -321,13 +321,36 @@ def decode_amplicons(
     tasks = []
     for i, fov in enumerate(fovs):
         tasks.append(
-                compute_wrapper(decode_fov(
+                compute_wrapper(exec_decode(
                     fov_signal_paths[i],
                     fov_genes_paths[i],
                     barcode_map)
                 )
             )
     return tasks
+
+@dask.delayed
+def exec_decode(
+    fov_signal_path,
+    fov_genes_path,
+    barcode_map
+):
+    import tempfile
+    import json
+    import subprocess
+    from starmap.utils import os_lib
+
+    ctx = tempfile.TemporaryDirectory(dir="/workdir")
+    with ctx as tmpdir:
+        tfile = os_lib.join(tmpdir, "bcmap.json")
+        with open(tfile, 'w') as f:
+            f.write(json.dumps(barcode_map))
+        
+        subprocess.run(
+            ["python", "decode_exec.py", fov_signal_path, fov_genes_path, tfile],
+            check=True,
+        )
+        
 
 @dask.delayed
 def decode_fov(
