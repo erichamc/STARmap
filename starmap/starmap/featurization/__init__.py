@@ -343,7 +343,7 @@ def exec_decode(
     ctx = tempfile.TemporaryDirectory(dir="/workdir")
     with ctx as tmpdir:
         tfile = os_lib.join(tmpdir, "bcmap.pkl")
-        with open(tfile, 'w') as f:
+        with open(tfile, 'wb') as f:
             f.write(pickle.dumps(barcode_map))
         
         subprocess.run(
