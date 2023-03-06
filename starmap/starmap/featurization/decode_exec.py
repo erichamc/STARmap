@@ -300,7 +300,7 @@ def decoding_output_to_dataframe(out, df_class_names, df_class_codes):
 if __name__ == "__main__":
 
     import pandas as pd
-    import json
+    import pickle
     import argparse
 
     parser = argparse.ArgumentParser()
@@ -311,8 +311,8 @@ if __name__ == "__main__":
     fov_signal_path = args.fov_signal_path
     fov_genes_path = args.fov_genes_path
     barcode_map_path = args.barcode_map_path
-    with open(barcode_map_path, 'r') as f:
-        barcode_map = json.loads(f.read())
+    with open(barcode_map_path, 'rb') as f:
+        barcode_map = pickle.loads(f.read())
 
     fov_signal = pd.read_parquet(fov_signal_path)
     #(fov_signal,) = utils_lib.compute(fov_signal, scheduler='synchronous')
