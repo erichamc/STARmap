@@ -341,7 +341,7 @@ def exec_decode(
     from starmap.utils import os_lib
     from starmap.utils import command_lib
 
-    ctx = tempfile.TemporaryDirectory(dir="/workdir")
+    ctx = tempfile.TemporaryDirectory(dir="/tmp")
     with ctx as tmpdir:
         tfile = os_lib.join(tmpdir, "bcmap.pkl")
         with open(tfile, 'wb') as f:
