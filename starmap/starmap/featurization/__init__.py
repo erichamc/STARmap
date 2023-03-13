@@ -368,7 +368,7 @@ def decode_fov(
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = decode.barcode_map_to_array(barcode_map)
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
-    batch_size = 15000
+    batch_size = 500
     if len(fov_signal.index.unique()) >= batch_size:
         try:
             out = decode.decoding_function(fov_signal, barcode_array, batch_size=batch_size)
