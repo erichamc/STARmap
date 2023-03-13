@@ -161,9 +161,15 @@ def decoding_function(spots, barcodes_01,
     auto_guide_constrained_tensor = AutoDelta(poutine.block(model_constrained_tensor, expose=['weights', 'codes_tr_v', 'codes_tr_consts_v', 'sigma_ch_v', 'sigma_ro_v']))
 
     spots = pivot_table_3d(spots, 'feature', 'channel', 'round', 'signal')
+    # Hack for now -- drop 750 channel from scheme
+    spots = spots[:,1:,:]
+    barcodes_01 = barcodes_01[:,1:,:]
 
     # if cuda available, runs on gpu
-    torch.set_default_tensor_type("torch.FloatTensor")
+    if torch.cuda.is_available():
+        torch.set_default_tensor_type('torch.cuda.FloatTensor')
+    else:
+        torch.set_default_tensor_type("torch.FloatTensor")
 
     param_store = pyro.get_param_store()
 
@@ -211,15 +217,20 @@ def decoding_function(spots, barcodes_01,
         svi = SVI(model_constrained_tensor, auto_guide_constrained_tensor, optim, loss=TraceEnum_ELBO(max_plate_nesting=1))
         pyro.set_rng_seed(set_seed)
         losses = train(svi, num_iter, data_norm[ind_keep, :], len(ind_keep), D, C, R, codes.shape[0], codes, print_training_progress, min(len(ind_keep), batch_size))
+
+        torch.set_default_tensor_type("torch.FloatTensor")
+
         # collect estimated parameters
-        w_star = pyro.param('weights').detach()
-        sigma_ch_v_star = pyro.param('sigma_ch_v').detach()
-        sigma_ro_v_star = pyro.param('sigma_ro_v').detach()
-        sigma_ro_star = chol_sigma_from_vec(sigma_ro_v_star, R)
-        sigma_ch_star = chol_sigma_from_vec(sigma_ch_v_star, C)
-        sigma_star = kronecker_product(sigma_ro_star, sigma_ch_star)
-        codes_tr_v_star = pyro.param('codes_tr_v').detach()
-        codes_tr_consts_v_star = pyro.param('codes_tr_consts_v').detach()
+        w_star = pyro.param('weights').detach().cpu()
+        sigma_ch_v_star = pyro.param('sigma_ch_v').detach().cpu()
+        sigma_ro_v_star = pyro.param('sigma_ro_v').detach().cpu()
+        sigma_ro_star = chol_sigma_from_vec(sigma_ro_v_star, R).cpu()
+        sigma_ch_star = chol_sigma_from_vec(sigma_ch_v_star, C).cpu()
+        sigma_star = kronecker_product(sigma_ro_star, sigma_ch_star).cpu()
+        codes_tr_v_star = pyro.param('codes_tr_v').detach().cpu()
+        codes_tr_consts_v_star = pyro.param('codes_tr_consts_v').detach().cpu()
+        codes = codes.cpu()
+        data_norm = data_norm.cpu()
         theta_star = torch.matmul(codes * codes_tr_v_star + codes_tr_consts_v_star, mat_sqrt(sigma_star, D))
 
         # computing class probabilities with appropriate prior probabilities
@@ -320,7 +331,7 @@ if __name__ == "__main__":
     unique_indices = np.sort(np.unique(fov_signal.index.values))
     barcode_array, gene_list, codes = barcode_map_to_array(barcode_map)
     rev_ix_map = dict(zip(np.arange(len(unique_indices)), unique_indices))
-    batch_size = 15000
+    batch_size = 500
     if len(fov_signal.index.unique()) >= batch_size:
         try:
             out = decoding_function(fov_signal, barcode_array, batch_size=batch_size)
