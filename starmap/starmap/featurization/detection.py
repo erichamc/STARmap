@@ -126,8 +126,6 @@ def detect_features_chunk(
             df_cc = detect_features_chunk_channel(
                 chunk_channel, diameter, minmass[channel], separation, depth
             )
-        if "z" not in df_cc.columns:
-            df_cc["z"] = 0. # add z column to resulting df
         df_cc["channel_detected"] = channel
         df.append(df_cc)
     df = pd.concat(df)
@@ -170,6 +168,8 @@ def detect_features_chunk_channel(chunk, diameter, minmass, separation, depth):
             engine="numba",
             characterize=False,  # Characterization is time-intensive (I think)
         )
+        if "z" not in df.columns:
+            df["z"] = 0. # add z column to resulting df
 
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
     # so return an (empty) frame with correct metadata.
