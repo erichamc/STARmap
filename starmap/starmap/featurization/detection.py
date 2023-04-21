@@ -107,10 +107,15 @@ def detect_features_chunk(
 ):
     df = []
     for channel in range(chunk.shape[1]):
+        # Handle edge case of single remaining z slice in chunk:
+        if chunk.shape[2]==1:
+            diameter = diameter[1:] # trim z off and do 2D detection
         chunk_channel = chunk[:, channel]
         df_cc = detect_features_chunk_channel(
             chunk_channel, diameter, minmass[channel], separation, depth
         )
+        if "z" not in df_cc.columns:
+            df_cc["z"] = 0. # add z column to resulting df
         df_cc["channel_detected"] = channel
         df.append(df_cc)
     df = pd.concat(df)
