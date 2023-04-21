@@ -112,7 +112,9 @@ def detect_features_chunk(
         _separation = separation[1:]
         if depth is not None:
             _depth = depth[1:]
-            
+        else:
+            _depth = depth
+
     for channel in range(chunk.shape[1]):
         
         chunk_channel = chunk[:, channel]

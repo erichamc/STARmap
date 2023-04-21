@@ -431,7 +431,9 @@ def hull_fov(
     from starmap.segmentation import convex_hull
     from starmap.utils import utils_lib
     labels = storage.read_array(fov_cyto_seg_path)
-    hulls = convex_hull.find_hulls(labels, tuple(128*np.ones_like(labels.shape)))
+    depth = tuple(128*np.ones_like(labels.shape))
+    depth[0] = min(labels.shape[0], 128)
+    hulls = convex_hull.find_hulls(labels, depth)
     (hulls,) = utils_lib.compute(hulls)
     hulls.index += max_n
     hulls.to_parquet(fov_hulls_path, engine='pyarrow')
