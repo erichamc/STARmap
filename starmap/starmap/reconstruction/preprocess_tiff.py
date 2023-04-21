@@ -193,5 +193,6 @@ def _align_and_filter(
             (img,) = utils_lib.compute(img, scheduler="synchronous")
         if do_shift:
             img = preprocess.apply_transforms(img, channel_affine, fov_shift)
+            img[img<0.] = 0 # cut negative values to avoid numerical issues
             img = img.astype(orig_type)
         io_lib.write_tiff(fov_outpath, img)
