@@ -110,6 +110,9 @@ def detect_features_chunk(
         # Handle edge case of single remaining z slice in chunk:
         if chunk.shape[2]==1:
             diameter = diameter[1:] # trim z off and do 2D detection
+            separation = separation[1:]
+            if depth is not None:
+                depth = depth[1:]
         chunk_channel = chunk[:, channel]
         df_cc = detect_features_chunk_channel(
             chunk_channel, diameter, minmass[channel], separation, depth

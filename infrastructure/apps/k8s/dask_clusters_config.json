@@ -34,7 +34,7 @@
         "reserved_cores": 1,
         "worker_memory": 45,
         "min_workers": 1,
-        "num_workers": 100,
+        "num_workers": 200,
         "num_gpus": 1,
         "node_pool": "worker8-gpu",
         "adapt": true
