@@ -170,6 +170,7 @@ def detect_features_chunk_channel(chunk, diameter, minmass, separation, depth):
         )
         if "z" not in df.columns:
             df["z"] = 0. # add z column to resulting df
+            df = df[["z", "y", "x", "mass"]] # reorder columns
 
     # If nothing is detected, trackpy generates an empty frame with wrong dtypes,
     # so return an (empty) frame with correct metadata.
