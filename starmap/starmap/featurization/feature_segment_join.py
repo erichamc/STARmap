@@ -82,8 +82,8 @@ def join_chunk(frame, chunk, offset):
 
     frame -= offset
 
-    frame_min = frame.min()
-    frame_max = frame.max()
+    frame_min = frame.min().astype(np.int64)
+    frame_max = frame.max().astype(np.int64)
     if (frame_min < 0).any() or (frame_max >= chunk.shape).any():
         msg = (
             "Frame and chunks are not aligned: offsets=%s chunk_shape=%s frame_shape=%s min=%s max=%s"

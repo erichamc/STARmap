@@ -116,11 +116,17 @@ def apply_shift_chunk(data, shift):
     shift = shift.squeeze((0, 1, 2, 3))  # channel, z_chunk, y_chunk, x_chunk
 
     import cupy as cp
-    from cupyx.scipy import ndimage
 
-    data_cp = cp.asarray(data)
-    data_cp[:] = ndimage.shift(data_cp, shift)
-    return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.
+    if cp.cuda.is_available():
+        from cupyx.scipy import ndimage
+
+        data_cp = cp.asarray(data)
+        data_cp[:] = ndimage.shift(data_cp, shift)
+        return cp.asnumpy(data_cp)[None]  # Add back singleton channel dimension.
+    else:
+        from scipy import ndimage
+        data[:] = ndimage.shift(data, shift)
+        return data_cp[None]  # Add back singleton channel dimension.
 
 
 
