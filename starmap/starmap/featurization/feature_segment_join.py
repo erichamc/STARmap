@@ -82,6 +82,11 @@ def join_chunk(frame, chunk, offset):
 
     frame -= offset
 
+    # Reassign edge values to any amplicons lying on the border
+    frame.loc[frame.z>=chunk.shape[0],"z"] = chunk.shape[0]-1
+    frame.loc[frame.y>=chunk.shape[1],"y"] = chunk.shape[1]-1
+    frame.loc[frame.x>=chunk.shape[2],"x"] = chunk.shape[2]-1
+
     frame_min = frame.min().astype(np.int64)
     frame_max = frame.max().astype(np.int64)
     if (frame_min < 0).any() or (frame_max >= chunk.shape).any():
@@ -92,6 +97,7 @@ def join_chunk(frame, chunk, offset):
         raise ValueError(msg)
 
     points = frame.to_numpy().astype(np.int64)
+
     # format into a tuple of 3 arrays, for multi-dim fancy indexing.
     points = tuple(points.T.tolist())
     values = chunk[points]
