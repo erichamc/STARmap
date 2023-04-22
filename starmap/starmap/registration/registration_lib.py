@@ -152,7 +152,7 @@ def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_le
     
     return fov_round_shifts
 
-def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift=120.):
+def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift=200.):
     """ Calculates ZYX rigid translation alignment of one FOV by round to
     a reference round. Includes data loading.
     """
@@ -186,7 +186,8 @@ def find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=1
     ortho_shifts = [cpu_pcc(
                     ref_projections[dim],
                     projections[dim],
-                    upsample_factor=upsample_factor)[0] for dim in range(3)]
+                    upsample_factor=upsample_factor,
+                    normalization=None)[0] for dim in range(3)]
 
     # combine shifts and average (2 estimates per dimension)
     shifts = np.zeros(3)

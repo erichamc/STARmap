@@ -262,7 +262,8 @@ def _compute_rotation_scale_translation(ref, im, upsample_factor=100, resolution
     shifts, _, _ = phase_cross_correlation(
         warped_image_fs,
         warped_rts_fs,
-        upsample_factor=upsample_factor)
+        upsample_factor=upsample_factor,
+        normalization=None)
     # Use translation parameters to calculate rotation and scaling parameters
     shiftr, shiftc = shifts[:2]
     recovered_angle = (360 / shape[0]) * shiftr
@@ -284,7 +285,8 @@ def _compute_rotation_scale_translation(ref, im, upsample_factor=100, resolution
 
     shifts_tr, _, _ = phase_cross_correlation(ref*window(window_type='hann', shape=ref.shape),
                                               corrected_im*window(window_type='hann', shape=im.shape),
-                                              upsample_factor=upsample_min)
+                                              upsample_factor=upsample_min,
+                                              normalization=None)
     return [recovered_angle, shift_scale, shifts_tr]
 
 def _calculate_channel_affine(
@@ -329,7 +331,8 @@ def _calculate_channel_affine(
         dapi_im = np.array(io_lib.read_tiff(dapi_fn).max(0).astype(np.float32))
         shift,_,_ = phase_cross_correlation(ref_im,
                                             dapi_im,
-                                            upsample_factor=upsample_min)
+                                            upsample_factor=upsample_min,
+                                            normalization=None)
         shifts.append(shift)
     shifted_rounds = [r for r in comb_rounds if r!=ref_round]
     shift_dict = dict(zip(shifted_rounds, shifts)) # first round is the ref

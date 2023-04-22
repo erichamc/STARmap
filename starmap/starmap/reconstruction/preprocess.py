@@ -89,8 +89,14 @@ def preprocess_image(
     image = image.rechunk("auto", block_size_limit=block_size_limit)
     logger.info("chunks set to %s", image.chunks)
 
+    import cupy as cp
+    if not cp.cuda.is_available():
+        process_fn = preprocess_chunk_cpu
+    else:
+        process_fn = preprocess_chunk
+
     return da.map_overlap(
-        preprocess_chunk,
+        process_fn,
         image,
         depth=depth,
         boundary="reflect",
@@ -133,14 +139,34 @@ def preprocess_chunk(
     del chunk_cp
     return chunk
 
+def preprocess_chunk_cpu(
+    chunk, tophat_selem, tophat_filter_sigma, psf, deconv_iters, footprint, sigmas, mincut, block_info=None
+):
+    """Apply background removal followed by deconvolution for a single chunk.
+
+    See `preprocess` for parameter descriptions.
+    """
+        
+    if sigmas is not None:
+        chunk = filters.dog_cpu(chunk, sigmas[0], sigmas[1], mincut)
+
+    return chunk
+
                        
 def apply_affine(img, transformation, max_img_slice_bytes=6e8):
     
     img = np.squeeze(img)
 
     img_mem = img.size * img.itemsize
+
+    import cupy as cp
+    if not cp.cuda.is_available():
+        affine_fn = _apply_affine_cpu
+    else:
+        affine_fn = _apply_affine
+
     if img_mem <= max_img_slice_bytes:
-        return _apply_affine(img, transformation)
+        return affine_fn(img, transformation)
 
     # Too big for GPU, slice along z-dimension.
     num_slices = int(np.ceil(img_mem / max_img_slice_bytes))
@@ -148,7 +174,7 @@ def apply_affine(img, transformation, max_img_slice_bytes=6e8):
 
     result = np.empty_like(img)
     for start in range(0, img.shape[0], step):
-        result[start : start + step] = _apply_affine(
+        result[start : start + step] = affine_fn(
             img[start : start + step], transformation
         )
     return result
@@ -198,19 +224,71 @@ def _apply_affine(img, transformation):
     del im
     return img
 
+def _apply_affine_cpu(img, transformation):
+    """ Apply a rotation, rescaling, and translation (in 2D) to a 3D image stack.
+    Transform is a tuple of 2D (XY) (rotation, scale) and 3D translation, defined from reference->im.
+    Applying the transformation is rotate(-rotation), rescale(1/rescale), shift(translation)
+    """
+    from scipy import ndimage
+
+    orig_shape = img.shape
+    angle, scale, translation = transformation
+    
+    doRotate = not (np.abs(angle)<1e-6)
+    doScale = not ((scale-1)<1e-6)
+    #doShift = not (np.all(np.abs(translation)<1e-6))
+    
+    # if no transform to be done, pass through
+    if (not doRotate) and (not doScale):# and (not doShift):
+        return img
+    
+    angle = np.array(-angle)
+    scale = np.array([1.00, float(1/scale), float(1/scale)])
+    translation = np.hstack([0.0, cp.array(translation)])
+    
+    im = img
+    if doRotate:
+        im = ndimage.rotate(im, angle, axes=(1,2), reshape=False)
+    if doScale:
+        im = ndimage.zoom(im, scale)
+    
+    # pad/crop result to same shape as original im (only in xy)
+    yfill = (orig_shape[1]-im.shape[1])/2
+    xfill = (orig_shape[2]-im.shape[2])/2
+    pad_array = [0,
+                 [np.max([0,np.floor(yfill).astype('int')]),np.max([0,np.ceil(yfill).astype('int')])],
+                 [np.max([0,np.floor(xfill).astype('int')]),np.max([0,np.ceil(xfill).astype('int')])]]
+    if (yfill>0) or (xfill>0):
+        im = np.pad(im, pad_array)
+    if (yfill<0):
+        im = im[:, np.floor(np.abs(yfill)).astype('int'):-np.ceil(np.abs(yfill)).astype('int'), :][:,:orig_shape[1],:]
+    if (xfill<0):
+        im = im[:, :, np.floor(np.abs(xfill)).astype('int'):-np.ceil(np.abs(xfill)).astype('int')][:,:,:orig_shape[2]]
+    img = im
+    return img
+
 def apply_transforms(img, affine, shift, max_img_slice_bytes=6e8):
     
     import cupy as cp
-    from cupyx.scipy import ndimage
+    if not cp.cuda.is_available():
+        from scipy import ndimage
+    else:
+        from cupyx.scipy import ndimage
     from starmap import registration
     from starmap.utils import utils_lib
 
     img_mem = img.size * img.itemsize
     # If we can fit the whole thing onto the GPU, just go for it
     if img_mem <= max_img_slice_bytes:
-        img = cp.array(img.astype(np.float32))
-        img = _apply_affine(img, affine)
-        img = ndimage.shift(img, cp.array(shift), output=img)
+        if not cp.cuda.is_available():
+            img = img.astype(np.float32)
+            img = _apply_affine_cpu(img, affine)
+            img = ndimage.shift(img, shift, output=img)
+        else:
+            img = cp.array(img.astype(np.float32))
+            img = _apply_affine(img, affine)
+            img = ndimage.shift(img, cp.array(shift), output=img)
+        
 
     # Otherwise, subdivide along z -- first with Dask, then by chunking on CPU
     else:
