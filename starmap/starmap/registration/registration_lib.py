@@ -152,7 +152,7 @@ def calculate_orthoreg(fovs, ref_round, ref_path, ref_chn, rounds, paths, fov_le
     
     return fov_round_shifts
 
-def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift=200.):
+def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_len, max_shift=300.):
     """ Calculates ZYX rigid translation alignment of one FOV by round to
     a reference round. Includes data loading.
     """
@@ -177,7 +177,7 @@ def _calculate_orthoreg(fov, ref_round, ref_path, ref_chn, rounds, paths, fov_le
     fov_shifts[ref_round] = np.zeros(3) # reference round has zero shifts
     return fov_shifts
 
-def find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=120.):
+def find_projection_shifts(ref_projections, img, upsample_factor=10, max_shift=300.):
 
     from skimage.registration import phase_cross_correlation as cpu_pcc
 

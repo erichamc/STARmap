@@ -244,7 +244,7 @@ def _apply_affine_cpu(img, transformation):
     
     angle = np.array(-angle)
     scale = np.array([1.00, float(1/scale), float(1/scale)])
-    translation = np.hstack([0.0, cp.array(translation)])
+    translation = np.hstack([0.0, translation])
     
     im = img
     if doRotate:

@@ -97,3 +97,13 @@ def dog(chunk, low, high, mincut):
     img -= ndimage.gaussian_filter(img, high)
     img = cp.clip(img - mincut, 0, None, out=img)
     return img
+
+def dog_cpu(chunk, low, high, mincut):
+    """Perform a difference of gaussians filter.
+    Runs on CPU via numpy.
+    """
+    from scipy import ndimage
+    img = ndimage.gaussian_filter(chunk, low)
+    img -= ndimage.gaussian_filter(img, high)
+    img = np.clip(img - mincut, 0, None, out=img)
+    return img

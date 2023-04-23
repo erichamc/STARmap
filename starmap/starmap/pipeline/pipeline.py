@@ -707,7 +707,7 @@ def get_schema_and_models(db_name=None):
                     "acquisition_round_fov_len"
                 )
 
-                max_shift = 200.
+                max_shift = 300.
 
                 from starmap import registration
                 fov_round_shifts = registration.calculate_orthoreg(
